@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+const UniversalDiseaseTwinBridgePanel = lazy(() => import('./UniversalDiseaseTwinBridgePanel'))
 import type { BodySystemId } from '../../lib/bodySystemSourceWave'
 import {
   BODY_PATHOPHYSIOLOGY_BOUNDARY,
