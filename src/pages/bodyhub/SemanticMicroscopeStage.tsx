@@ -8,10 +8,12 @@ const AlphaGenomeAtlas = lazy(() => import('./AlphaGenomeAtlas'))
 const VertikalMolekulerPanel = lazy(() => import('./VertikalMolekulerPanel'))
 const MolecularChemistryStage = lazy(() => import('./MolecularChemistryStage'))
 const VirtualHistologyMicroscope = lazy(() => import('./VirtualHistologyMicroscope'))
+const CompleteOrganAtlasStage = lazy(() => import('./CompleteOrganAtlasStage'))
 
 interface SemanticMicroscopeStageProps {
   scale: BodySemanticScale
   selectedSystemId: BodySystemId
+  onOpenGenome?: () => void
 }
 
 const SYSTEM_LABEL: Partial<Record<BodySystemId, string>> = {
@@ -66,13 +68,23 @@ function NamedTargets({ targets }: { targets: readonly string[] }) {
   )
 }
 
-export default function SemanticMicroscopeStage({ scale, selectedSystemId }: SemanticMicroscopeStageProps) {
+export default function SemanticMicroscopeStage({ scale, selectedSystemId, onOpenGenome }: SemanticMicroscopeStageProps) {
   const systemLabel = SYSTEM_LABEL[selectedSystemId] ?? selectedSystemId
   // A system may own more than one requirement record (reproductive splits
   // male/female, sensory-ent splits eye/ear, integumentary-surface splits
   // skin/breast) — all of their named structures belong at this boundary,
   // not just the first record found.
   const namedTargets = ownRequirementsForSystem(selectedSystemId).flatMap((item) => item.examples)
+
+  if (scale === 'organ') {
+    return (
+      <section className="space-y-3">
+        <Suspense fallback={<Loader label="20-Organ 3D Atlas Gallery" />}>
+          <CompleteOrganAtlasStage selectedSystemId={selectedSystemId} />
+        </Suspense>
+      </section>
+    )
+  }
 
   if (scale === 'tissue') {
     return (
@@ -103,7 +115,7 @@ export default function SemanticMicroscopeStage({ scale, selectedSystemId }: Sem
     return (
       <section className="space-y-3">
         <Suspense fallback={<Loader label="molecular chemistry reference" />}>
-          <MolecularChemistryStage selectedSystemId={selectedSystemId} />
+          <MolecularChemistryStage selectedSystemId={selectedSystemId} onOpenGenome={onOpenGenome} />
         </Suspense>
         {selectedSystemId === 'respiratory' ? (
           <Suspense fallback={<Loader label="respiratory molecular vertical" />}>
