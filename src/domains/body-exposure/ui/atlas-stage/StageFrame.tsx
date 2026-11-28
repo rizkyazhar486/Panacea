@@ -60,6 +60,18 @@ export function WideStage({ plate, depth, viewer, search, rail, regionChips, ref
               <a href="#/radiology" style={{ color: TONE.dim, textDecoration: 'none', padding: '2px 8px', borderRadius: 6, border: `1px solid ${TONE.line}`, background: 'rgba(255,255,255,0.02)' }}>
                 Radiology MPR
               </a>
+              <a href="#/fitness-hub?view=life-continuum" style={{ color: TONE.liveText, textDecoration: 'none', padding: '2px 8px', borderRadius: 6, border: `1px solid ${TONE.live}`, background: 'rgba(0, 191, 99, 0.08)', fontWeight: 700 }}>
+                Life 3D (12 Levels)
+              </a>
+              <a href="#/fitness-hub?view=twin-studio" style={{ color: TONE.dim, textDecoration: 'none', padding: '2px 8px', borderRadius: 6, border: `1px solid ${TONE.line}`, background: 'rgba(255,255,255,0.02)' }}>
+                CAD/CAE Twin
+              </a>
+              <a href="#/clinical-hub" style={{ color: TONE.dim, textDecoration: 'none', padding: '2px 8px', borderRadius: 6, border: `1px solid ${TONE.line}`, background: 'rgba(255,255,255,0.02)' }}>
+                Clinical
+              </a>
+              <a href="#/emr" style={{ color: TONE.ref, textDecoration: 'none', padding: '2px 8px', borderRadius: 6, border: `1px solid ${TONE.ref}`, background: 'rgba(56, 189, 248, 0.08)', fontWeight: 700 }}>
+                AI EMR ↗
+              </a>
               <button
                 type="button"
                 onClick={() => {
@@ -101,7 +113,7 @@ export function WideStage({ plate, depth, viewer, search, rail, regionChips, ref
             <div style={{ position: 'absolute', left: 14, top: 72, bottom: WIDE_STRIP + 8, display: 'flex', alignItems: 'center', pointerEvents: 'none' }}>
               <div style={{ pointerEvents: 'auto' }}>{rail}</div>
             </div>
-            {simulation && <div style={{ position: 'absolute', right: 14, top: 72, pointerEvents: 'auto', width: 232, maxWidth: 'calc(100% - 220px)' }}>{simulation}</div>}
+            {!panelOpen && simulation && <div style={{ position: 'absolute', right: 14, top: 72, pointerEvents: 'auto', width: 232, maxWidth: 'calc(100% - 220px)' }}>{simulation}</div>}
             <div style={{ position: 'absolute', left: 14, right: 14, bottom: 14, display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, pointerEvents: 'none' }}>
               <div style={{ ...glass, borderRadius: 12, padding: '6px 10px', pointerEvents: 'auto' }}>{referenceChip}</div>
               <div style={{ pointerEvents: 'auto', minWidth: 0 }}>{regionChips}</div>
@@ -111,6 +123,7 @@ export function WideStage({ plate, depth, viewer, search, rail, regionChips, ref
           {panelOpen && (
             <aside aria-label="Atlas inspector" data-testid="atlas-side-panel" className="as-panel-scroll" style={{ minHeight: 0, overflowY: 'auto', padding: 18, borderLeft: `1px solid ${TONE.line}`, background: TONE.panelSolid, display: 'flex', flexDirection: 'column', gap: 16 }}>
               <div style={{ paddingBottom: 14, borderBottom: `1px solid ${TONE.line}` }}>{inspectorHeader}</div>
+              {simulation && <div data-docked-simulation-deck="true">{simulation}</div>}
               {inspectorBody}
             </aside>
           )}
