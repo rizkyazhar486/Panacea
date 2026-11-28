@@ -183,3 +183,15 @@ export {
   type IslandPiece,
 } from "./engine/endoscopy/airwayIslands.ts";
 export { BRONCHIAL_TREE, type BronchusDef } from "./data/bronchialTree.ts";
+export {
+  publishBodyToEmrHandoff,
+  readBodyToEmrHandoff,
+  clearBodyToEmrHandoff,
+  subscribeBodyToEmrHandoff,
+  formatBodyHandoffForEmrDraft,
+  extractEmrPatientToBodyTwin,
+  type BodyTwinClinicalHandoff,
+  type BodyTwinCadCaeSnapshot,
+  type BodyTwinEnvironmentSnapshot,
+  type ExtractedEmrPatientTwinContext,
+} from "./engine/bodyDigitalTwinEmrBus.ts";

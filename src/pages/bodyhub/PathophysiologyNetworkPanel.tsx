@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+const UniversalDiseaseTwinBridgePanel = lazy(() => import('./UniversalDiseaseTwinBridgePanel'))
 import type { BodySystemId } from '../../lib/bodySystemSourceWave'
 import {
   BODY_PATHOPHYSIOLOGY_BOUNDARY,
@@ -185,6 +186,10 @@ export default function PathophysiologyNetworkPanel({ selectedAtlasSystemId, sel
             </article>
           </aside>
         </div>
+
+        <Suspense fallback={<div className="mt-4 rounded-2xl border border-white/10 bg-slate-950 p-4 text-xs text-slate-300">Loading 732 SKDI Disease &amp; AI EMR Digital Twin Bridge…</div>}>
+          <UniversalDiseaseTwinBridgePanel />
+        </Suspense>
 
         <p className="mt-3 rounded-2xl border border-rose-300/10 bg-rose-300/[.025] p-3 text-[8px] leading-relaxed text-rose-50/45"><span className="font-black text-rose-100/65">Boundary:</span> {BODY_PATHOPHYSIOLOGY_BOUNDARY}</p>
       </div>

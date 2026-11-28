@@ -23,6 +23,7 @@ import { api, backendEnabled } from '../../lib/api'
 import { searchICD, matchICD, icd11, type ICDCode } from '../../lib/icd'
 import { evaluateVitals, overallStatus, STATUS_COLOR, STATUS_LABEL } from '../../lib/chronic'
 import { projectEmrToBodyClinicalBridge } from '../../lib/bodyClinicalBridge'
+import { clearBodyToEmrHandoff, formatBodyHandoffForEmrDraft, readBodyToEmrHandoff, subscribeBodyToEmrHandoff, type BodyTwinClinicalHandoff } from '../../domains/body-exposure/engine/bodyDigitalTwinEmrBus'
 import { KunjunganEmr } from '../../components/KunjunganEmr'
 import { statusSistemFisik } from '../../lib/bodyClinicalFindings'
 import { statusTinjauRekam } from '../../lib/statusTandaTangan'
@@ -163,6 +164,8 @@ export function EMR() {
   const [encounterLoading, setEncounterLoading] = useState(false)
   const [encounterError, setEncounterError] = useState('')
   const [showCodeMaxSdk, setShowCodeMaxSdk] = useState(false)
+  const [bodyTwinHandoff, setBodyTwinHandoff] = useState<BodyTwinClinicalHandoff | null>(() => readBodyToEmrHandoff())
+  useEffect(() => subscribeBodyToEmrHandoff(setBodyTwinHandoff), [])
 
   useEffect(() => {
     setDraft(state.records[activePatient.id] ?? null)
@@ -331,18 +334,73 @@ export function EMR() {
         />
       </Suspense>
 
-      {/* CodeMax Doctor AI-EMR Environment Ecosystem SDK Console (on-demand lazy) */}
+      {/* Live Body 3D / Digital Twin / CAD-CAE Handoff Receiver (only mounts when pushed from Body) */}
+      {bodyTwinHandoff && (
+        <Card>
+          <div data-emr-body-twin-handoff="v1" className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div className="text-xs font-bold uppercase tracking-wide text-cyan-800">
+                Body 3D · Digital Twin &amp; CAD/CAE Context Received (Unverified Draft)
+              </div>
+              <div className="mt-1 text-sm font-bold text-neutral-900">
+                {bodyTwinHandoff.selectedDiseaseName ?? 'Custom Physiological Twin'} · {bodyTwinHandoff.selectedSystem} ({bodyTwinHandoff.severityPct}% severity)
+              </div>
+              <p className="mt-1 text-xs text-neutral-700">
+                CO {bodyTwinHandoff.simOutput.cardiacOutput.toFixed(1)} L/min · BP {Math.round(bodyTwinHandoff.simOutput.systolic)}/{Math.round(bodyTwinHandoff.simOutput.diastolic)} · SaO₂ {bodyTwinHandoff.simOutput.sao2.toFixed(1)}% · GFR {Math.round(bodyTwinHandoff.simOutput.gfr)} mL/min · L4–L5 {bodyTwinHandoff.cadCae.lumbarL4L5CompressionN} N · PM2.5 {bodyTwinHandoff.environment.pm25UgM3} µg/m³
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={historicalReadOnly}
+                onClick={() => {
+                  const formatted = formatBodyHandoffForEmrDraft(bodyTwinHandoff)
+                  patch((r) => ({
+                    ...r,
+                    aiExamDraft: {
+                      vitalsNote: [r.aiExamDraft?.vitalsNote, formatted.vitalsNote].filter(Boolean).join('\n'),
+                      perSystem: [r.aiExamDraft?.perSystem, formatted.perSystem].filter(Boolean).join('\n'),
+                    },
+                    updatedAt: new Date().toISOString(),
+                  }))
+                  clearBodyToEmrHandoff()
+                }}
+                className="min-h-11 rounded-xl bg-neutral-950 px-3 text-xs font-bold text-white hover:opacity-95 disabled:opacity-50"
+              >
+                Insert into AI Exam Draft
+              </button>
+              <button
+                type="button"
+                onClick={() => clearBodyToEmrHandoff()}
+                className="min-h-11 rounded-xl border border-neutral-300 px-3 text-xs font-semibold text-neutral-700 hover:bg-neutral-50"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {/* CodeMax Doctor AI-EMR Environment Ecosystem SDK Console + Inline 3D Body Twin Bridge */}
       <div className="print:hidden">
-        <button
-          type="button"
-          onClick={() => setShowCodeMaxSdk((v) => !v)}
-          aria-expanded={showCodeMaxSdk}
-          data-emr-codemax-toggle
-          className="mb-2 inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-cyan-500/35 bg-neutral-950 px-3.5 font-mono text-xs font-black text-cyan-200 transition hover:border-cyan-400"
-        >
-          <IconSparkle size={14} />
-          <span>{showCodeMaxSdk ? 'Hide' : 'Open'} CodeMax Doctor AI-EMR SDK · Environment &amp; Pipeline</span>
-        </button>
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowCodeMaxSdk((v) => !v)}
+            aria-expanded={showCodeMaxSdk}
+            data-emr-codemax-toggle
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-cyan-500/35 bg-neutral-950 px-3.5 font-mono text-xs font-black text-cyan-200 transition hover:border-cyan-400"
+          >
+            <IconSparkle size={14} />
+            <span>{showCodeMaxSdk ? 'Hide' : 'Open'} CodeMax Doctor AI-EMR SDK · Environment &amp; Pipeline</span>
+          </button>
+          <a
+            href="#/fitness-hub?view=body-exposure&domain=pathophysiology"
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-neutral-950 px-3.5 font-mono text-xs font-black text-emerald-200 transition hover:border-emerald-400"
+          >
+            <span>3D Body Twin &amp; 732 Diseases ↗</span>
+          </a>
+        </div>
         {showCodeMaxSdk && (
           <Suspense fallback={<Card><p className="text-sm text-neutral-500">Loading CodeMax Doctor SDK Console…</p></Card>}>
             <CodeMaxDoctorSdkConsole
