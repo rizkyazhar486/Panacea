@@ -1,0 +1,110 @@
+// The levels of organisation below the body, as three small pieces the stage places where they fit:
+//   ScalePicker  — one native select (Body … Atom), so a phone shows its own picker and nothing else is added;
+//   ScaleChoices — one row under the specimen: the legend switches (meshes) or the molecule to show (atoms);
+//   ScaleSource  — where the specimen comes from, stated in full, including that it is not from this body.
+
+import type { CSSProperties } from 'react'
+import {
+  MOLECULE_CHOICES, ORGANELLE_STYLE, SCALE_LEVELS, SPECIMENS,
+  type ScaleLevelId, type ScaleSpecimen,
+} from '../../engine/scale/scaleLadder'
+import { TONE, TOUCH, eyebrow, glass, paragraph } from './stageTokens'
+
+const chip: CSSProperties = {
+  minHeight: 36, borderRadius: 9999, padding: '0 12px', fontSize: 12, fontWeight: 700, cursor: 'pointer',
+  display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap', flex: 'none',
+}
+
+export function ScalePicker({ level, onLevel }: { level: ScaleLevelId; onLevel: (next: ScaleLevelId) => void }) {
+  return (
+    // The app's dark theme paints every select (index.css, !important), so the select itself is the pill.
+    <label style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
+      <span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Level of organisation</span>
+      <select
+        data-scale-picker
+        value={level}
+        onChange={(event) => onLevel(event.target.value as ScaleLevelId)}
+        className="as-focus"
+        style={{ ...glass, appearance: 'none', WebkitAppearance: 'none', borderRadius: 9999, color: TONE.text, fontSize: 13, fontWeight: 800, minHeight: TOUCH, padding: '0 30px 0 14px', cursor: 'pointer' }}
+      >
+        {SCALE_LEVELS.map((l) => <option key={l.id} value={l.id}>{l.label} · {l.typicalSize}</option>)}
+      </select>
+      <span aria-hidden style={{ position: 'absolute', right: 12, fontSize: 10, color: TONE.dim, pointerEvents: 'none' }}>▼</span>
+    </label>
+  )
+}
+
+interface ScaleChoicesProps {
+  specimen: ScaleSpecimen
+  hiddenClasses: ReadonlySet<string>
+  onToggleClass: (cls: string) => void
+  onMolecule: (id: string) => void
+}
+
+export function ScaleChoices({ specimen, hiddenClasses, onToggleClass, onMolecule }: ScaleChoicesProps) {
+  if (specimen.kind === 'mesh') {
+    return (
+      <div role="group" aria-label="Show or hide" data-scale-legend style={{ display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none' }}>
+        {(specimen.classes ?? []).map((cls) => {
+          const style = ORGANELLE_STYLE[cls]
+          const on = !hiddenClasses.has(cls)
+          return (
+            <button key={cls} type="button" aria-pressed={on} onClick={() => onToggleClass(cls)} className="as-focus as-fade"
+              style={{ ...chip, background: on ? 'rgba(255,255,255,0.08)' : 'transparent', border: `1px solid ${on ? TONE.lineStrong : TONE.line}`, color: on ? TONE.text : TONE.faint }}>
+              <span aria-hidden style={{ width: 10, height: 10, borderRadius: 5, background: style?.color ?? '#bbb', opacity: on ? 1 : 0.35 }} />
+              {style?.label ?? cls}
+            </button>
+          )
+        })}
+      </div>
+    )
+  }
+  return (
+    <div role="radiogroup" aria-label="Molecule" data-scale-molecules style={{ display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none' }}>
+      {MOLECULE_CHOICES.map((id) => {
+        const on = specimen.id === id
+        return (
+          <button key={id} type="button" role="radio" aria-checked={on} onClick={() => onMolecule(id)} className="as-focus as-fade"
+            style={{ ...chip, background: on ? 'rgba(0, 191, 99, 0.14)' : 'transparent', border: `1px solid ${on ? TONE.live : TONE.line}`, color: on ? TONE.liveText : TONE.dim }}>
+            {SPECIMENS[id].name}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+export function ScaleSource({ specimen, atomStyle }: { specimen: ScaleSpecimen; atomStyle: 'element' | 'chain' }) {
+  const rows: [string, string][] = [
+    ['Organism', specimen.organism],
+    ['How it was measured', specimen.evidence],
+    ['Size on screen', specimen.extent],
+    ['Source', specimen.source],
+    ['Licence', specimen.licence],
+  ]
+  return (
+    <div data-scale-source={specimen.id} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div>
+        <div style={eyebrow}>Real specimen</div>
+        <div style={{ fontSize: 16, fontWeight: 800, color: TONE.text, marginTop: 4 }}>{specimen.label}</div>
+        <p style={paragraph}>{specimen.relation}</p>
+      </div>
+      <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: 'auto minmax(0, 1fr)', gap: '6px 12px', fontSize: 12 }}>
+        {rows.map(([k, v]) => (
+          <div key={k} style={{ display: 'contents' }}>
+            <dt style={{ color: TONE.faint }}>{k}</dt>
+            <dd style={{ margin: 0, color: TONE.dim, overflowWrap: 'anywhere' }}>{v}</dd>
+          </div>
+        ))}
+      </dl>
+      {specimen.kind === 'atoms' && (
+        <p style={{ ...paragraph, fontSize: 12 }}>
+          {atomStyle === 'element'
+            ? 'Each sphere is one atom at its van der Waals radius, in the standard CPK colours: carbon grey, nitrogen blue, oxygen red, sulfur yellow, iron orange.'
+            : 'Each sphere is one atom, drawn small so the chain shows; colour marks the protein or DNA chain it belongs to.'}
+        </p>
+      )}
+      <p style={{ ...paragraph, fontSize: 12 }}>Moving between levels is a link by meaning, not a zoom into this body. Shown for learning; it says nothing about any person.</p>
+    </div>
+  )
+}

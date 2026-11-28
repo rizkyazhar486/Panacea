@@ -6,6 +6,7 @@
 
 import { lazy, Suspense, useMemo } from 'react'
 import { Body3D, CT_WINDOWS, MOTION_OFF, type AnatomyLayer } from '../components/bodyhub/Body3D'
+import { ScaleViewer } from '../components/bodyhub/ScaleViewer'
 // The stage component is React (.tsx); the domain index stays importable from plain Node, so it is reached here
 // directly, as src/app may (only domain-to-domain imports must go through an index).
 import { BodyExposureAtlasHome } from '../domains/body-exposure/ui/BodyExposureAtlasHome.tsx'
@@ -51,7 +52,7 @@ export function sendCamera(command: AtlasCameraCommand) {
 
 /** The living whole-body stage on its own: BODY (/fitness-hub) opens on it, so the body is visible without a click. */
 export function BodyAtlasStage() {
-  return <BodyExposureAtlasHome Viewer={AtlasViewer} sendCamera={sendCamera} />
+  return <BodyExposureAtlasHome Viewer={AtlasViewer} sendCamera={sendCamera} ScaleViewer={ScaleViewer} />
 }
 
 export default function BodyExposureAtlasRoute() {
