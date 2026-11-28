@@ -12,16 +12,18 @@ interface DepthRailProps {
   depth: number
   /** Show every stop's name (wide stage) or only the active one (phone). */
   labelled: boolean
+  /** A row of named stops under the body (the phone's simple stage) instead of the column beside it. */
+  row?: boolean
   onDepth: (depth: number) => void
 }
 
-export function DepthRail({ layers, depth, labelled, onDepth }: DepthRailProps) {
+export function DepthRail({ layers, depth, labelled, row = false, onDepth }: DepthRailProps) {
   const groupRef = useRef<HTMLDivElement | null>(null)
 
   const move = (event: KeyboardEvent<HTMLDivElement>) => {
     const last = layers.length - 1
-    const next = event.key === 'ArrowDown' ? Math.min(last, depth + 1)
-      : event.key === 'ArrowUp' ? Math.max(0, depth - 1)
+    const next = event.key === 'ArrowDown' || event.key === 'ArrowRight' ? Math.min(last, depth + 1)
+      : event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? Math.max(0, depth - 1)
       : event.key === 'Home' ? 0
       : event.key === 'End' ? last
       : null
@@ -36,12 +38,14 @@ export function DepthRail({ layers, depth, labelled, onDepth }: DepthRailProps) 
       ref={groupRef}
       role="radiogroup"
       aria-label="Depth: skin to skeleton"
-      aria-orientation="vertical"
+      aria-orientation={row ? 'horizontal' : 'vertical'}
       onKeyDown={move}
       data-atlas-depth-rail="v1"
-      style={{ ...glass, borderRadius: 22, padding: 4, display: 'flex', flexDirection: 'column', gap: 0, width: labelled ? 148 : TOUCH + 8 }}
+      style={row
+        ? { display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none', paddingBottom: 2 }
+        : { ...glass, borderRadius: 22, padding: 4, display: 'flex', flexDirection: 'column', gap: 0, width: labelled ? 148 : TOUCH + 8 }}
     >
-      {labelled && (
+      {labelled && !row && (
         <div style={{ ...eyebrow, color: TONE.faint, padding: '8px 10px 4px' }}>Depth</div>
       )}
       {layers.map((layer) => {
@@ -64,7 +68,8 @@ export function DepthRail({ layers, depth, labelled, onDepth }: DepthRailProps) 
               gap: 10,
               padding: labelled ? '0 10px' : 0,
               justifyContent: labelled ? 'flex-start' : 'center',
-              border: 'none',
+              flex: 'none',
+              border: row ? `1px solid ${active ? TONE.live : TONE.line}` : 'none',
               borderRadius: 18,
               background: active ? 'rgba(0, 191, 99, 0.16)' : 'transparent',
               color: active ? TONE.text : TONE.dim,

@@ -43,7 +43,8 @@ export function SimulationDial({
   liveInput, liveOutput, isCustomModified = false, onChangeInput, onResetInput, environment, onChangeEnvironment,
 }: SimulationDialProps) {
   // Hiding folds the card to one chip; the simulation keeps running so the lit body on the stage does not change.
-  const [hidden, setHidden] = useState(false)
+  // On a phone the card would cover the body, so it starts folded.
+  const [hidden, setHidden] = useState(compact)
   const [editOpen, setEditOpen] = useState(false)
   if (hidden) {
     return (
@@ -51,6 +52,7 @@ export function SimulationDial({
         type="button"
         onClick={() => setHidden(false)}
         aria-label="Show simulation controls"
+        data-sim-dial={result.ok ? result.scenarioKey : 'unavailable'}
         data-sim-dial-collapsed
         style={{ ...glass, minHeight: TOUCH, borderRadius: 9999, padding: '0 14px', display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer', color: TONE.text, fontSize: 12, fontWeight: 800 }}
       >

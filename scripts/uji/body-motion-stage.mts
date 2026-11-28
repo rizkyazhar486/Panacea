@@ -81,11 +81,13 @@ gagal('organ-tampak-tanpa-tombol-lihat-ke-dalam', () => {
 gagal('hasil-sistem-terlipat-di-ponsel-terbuka-di-desktop', () => {
   const compact = dial({ compact: true })
   const wide = dial({ compact: false })
-  assert.match(compact, /<details>/)
+  // Di ponsel kartu mulai terlipat menjadi satu cip agar tubuh tidak tertutup; angka utamanya tetap terbaca.
+  assert.match(compact, /data-sim-dial-collapsed/); assert.doesNotMatch(compact, /<details/)
+  assert.match(compact, /L\/min/)
   assert.match(wide, /<details open=""/)
   const motion = planScenarioMotion('normal')
   assert.ok(motion.ok)
-  for (const markup of [compact, wide]) {
+  for (const markup of [wide]) {
     for (const value of [
       motion.readout.mapMmHg.toFixed(0) + ' mmHg',
       motion.readout.sao2Pct.toFixed(0) + '%',
