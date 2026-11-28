@@ -1,15 +1,16 @@
-// What a hand on a specimen can grab, and the four moves it can make. Pure: no rendering, no DOM.
+// What a hand on a specimen can grab, and the moves it can make. Pure: no rendering, no DOM.
 //
 // A part is something real in the file: one segmented object in an electron-microscopy mesh (its size is its
 // measured bounding box), or one residue in a crystal structure (chain + residue number exactly as deposited).
-// The moves change only the view — isolating, slicing or pulling parts apart never changes the data.
+// The moves change only the view — isolating, slicing or pulling parts apart never changes the data — and the one
+// move that reads a number (measure) works only on the unmoved specimen, so the number is the file's own.
 
-export type AbilityId = 'isolate' | 'slice' | 'explode' | 'reset'
+export type AbilityId = 'isolate' | 'slice' | 'explode' | 'reset' | 'measure'
 
 export interface Ability {
   id: AbilityId
   /** Keyboard key, shown on the button the way a game shows its hotkeys. */
-  key: 'Q' | 'W' | 'E' | 'R'
+  key: 'Q' | 'W' | 'E' | 'R' | 'D'
   label: string
   hint: string
 }
@@ -19,6 +20,7 @@ export const ABILITIES: readonly Ability[] = [
   { id: 'slice', key: 'W', label: 'Slice', hint: 'Cut through the specimen; drag to move the cut' },
   { id: 'explode', key: 'E', label: 'Pull apart', hint: 'Move parts away from the centre so the inside shows' },
   { id: 'reset', key: 'R', label: 'Reset', hint: 'Put everything back and frame the whole specimen' },
+  { id: 'measure', key: 'D', label: 'Measure', hint: 'Tap two points to read the straight-line distance between them' },
 ]
 
 export function abilityForKey(key: string): Ability | undefined {
@@ -102,4 +104,24 @@ export function segmentId(name: string): string | null {
  */
 export function explodeOffset(part: readonly number[], centre: readonly number[], amount: number): [number, number, number] {
   return [(part[0] - centre[0]) * amount, (part[1] - centre[1]) * amount, (part[2] - centre[2]) * amount]
+}
+
+/** Length units a specimen file can declare; anything else is not measured. */
+export type LengthUnit = 'Å' | 'µm'
+
+/** The unit a mesh file states in its scene extras, or null when it states none we can trust. */
+export function declaredUnit(extras: unknown): LengthUnit | null {
+  const unit = (extras as { unit?: unknown } | null)?.unit
+  return unit === 'micrometre' ? 'µm' : null
+}
+
+/**
+ * A straight-line distance in the file's own unit, stepped to the next unit down when it is small, with three
+ * significant figures: ångström coordinates are deposited to 0.001 Å and the meshes come from 4 nm voxels, so
+ * more digits would claim a precision the data does not have.
+ */
+export function formatDistance(value: number, unit: LengthUnit): string {
+  const sig = (v: number) => (v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2))
+  if (unit === 'Å') return value >= 10 ? `${sig(value / 10)} nm` : `${sig(value)} Å`
+  return value < 1 ? `${sig(value * 1000)} nm` : `${sig(value)} µm`
 }

@@ -3,8 +3,8 @@
 //
 // It is meant to be handled, not watched: point at a part to read what it is, tap to select it (the camera flies
 // to it and a ring marks it), and use four moves on hotkeys — Q isolate, W slice, E pull apart, R reset — with
-// the rotation carrying on under its own inertia. Every label it shows is read from the specimen file; the moves
-// change only the view.
+// the rotation carrying on under its own inertia, plus D to measure between two tapped points. Every label and
+// every distance it shows is read from the specimen file; the moves change only the view.
 
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
@@ -13,8 +13,8 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { ORGANELLE_STYLE } from '../../domains/body-exposure/engine/scale/scaleLadder.ts'
 import {
-  ABILITIES, abilityForKey, describeAtom, explodeOffset, formatSize, groupResidues, partName, residueKey,
-  type AbilityId, type AtomRecord,
+  ABILITIES, abilityForKey, declaredUnit, describeAtom, explodeOffset, formatDistance, formatSize, groupResidues, partName,
+  residueKey, type AbilityId, type AtomRecord, type LengthUnit,
 } from '../../domains/body-exposure/engine/scale/specimenParts.ts'
 import type { ScaleViewerProps } from '../../domains/body-exposure/engine/scale/scaleViewerContract.ts'
 
@@ -38,12 +38,20 @@ function loadElements(): Promise<ElementFile> {
 
 /** Something the hand can grab: one segmented object, or one residue. */
 interface Pick { key: string; title: string; detail: string; centre: THREE.Vector3; radius: number }
+/** One end of a measurement: an atom centre, or a point on a segmented surface. */
+interface Mark { point: THREE.Vector3; label: string }
+/** Hits the slice has cut away are not there to touch. */
+type Keep = (point: THREE.Vector3) => boolean
 
 /** A loaded specimen with everything the moves need; built once per specimen. */
 interface Specimen {
   root: THREE.Object3D
   materials: THREE.Material[]
-  pickAt(raycaster: THREE.Raycaster): Pick | null
+  pickAt(raycaster: THREE.Raycaster, keep: Keep): Pick | null
+  /** Where a measurement lands: snapped to the atom centre, or the exact surface point. */
+  pointAt(raycaster: THREE.Raycaster, keep: Keep): Mark | null
+  /** The unit the file's coordinates are in; null means the file does not say, so nothing is measured. */
+  unit: LengthUnit | null
   /** Where a part is now (it moves when the specimen is pulled apart). */
   centreOf(key: string): THREE.Vector3 | null
   /** Light the hovered and selected parts. */
@@ -101,13 +109,19 @@ function buildAtoms(molecule: MoleculeFile, table: ElementFile, atomStyle: Scale
   }
   layout({ hidden: new Set(), isolate: null, explode: 0 })
 
+  const atomAt = (raycaster: THREE.Raycaster, keep: Keep) => {
+    // Hidden (isolated-away) atoms are scaled to zero and never hit.
+    const hit = raycaster.intersectObject(mesh, false).find((h) => h.instanceId !== undefined && keep(h.point))
+    return hit?.instanceId ?? null
+  }
+
   return {
     root: mesh,
     materials: [material],
-    pickAt(raycaster) {
-      const hit = raycaster.intersectObject(mesh, false).find((h) => h.instanceId !== undefined)
-      if (hit?.instanceId === undefined) return null
-      const i = hit.instanceId
+    unit: 'Å',
+    pickAt(raycaster, keep) {
+      const i = atomAt(raycaster, keep)
+      if (i === null) return null
       const key = residueKey(molecule, i)
       const atoms = residues.get(key) ?? [i]
       const { title, detail } = describeAtom(molecule, i, table.elements[molecule.element[i]]?.name ?? molecule.element[i])
@@ -115,6 +129,15 @@ function buildAtoms(molecule: MoleculeFile, table: ElementFile, atomStyle: Scale
       const c = residueCentre(key)!
       for (const a of atoms) reach = Math.max(reach, Math.hypot(molecule.xyz[a * 3] - c.x, molecule.xyz[a * 3 + 1] - c.y, molecule.xyz[a * 3 + 2] - c.z))
       return { key, title, detail: `${detail} · ${atoms.length} atoms in this residue`, centre: c, radius: Math.max(reach + radius[i], 2) }
+    },
+    pointAt(raycaster, keep) {
+      const i = atomAt(raycaster, keep)
+      if (i === null) return null
+      const [dx, dy, dz] = chainOffset.get(molecule.chain[i])!
+      return {
+        point: new THREE.Vector3(molecule.xyz[i * 3] + dx, molecule.xyz[i * 3 + 1] + dy, molecule.xyz[i * 3 + 2] + dz),
+        label: `${molecule.atomName?.[i] ?? molecule.element[i]} · ${describeAtom(molecule, i, '').title}`,
+      }
     },
     centreOf: residueCentre,
     highlight(hover, selected) {
@@ -132,7 +155,7 @@ function buildAtoms(molecule: MoleculeFile, table: ElementFile, atomStyle: Scale
   }
 }
 
-function buildMesh(scene: THREE.Group): Specimen {
+function buildMesh(scene: THREE.Group, unit: LengthUnit | null): Specimen {
   interface Part { node: THREE.Mesh; cls: string; base: THREE.Vector3; centre: THREE.Vector3; size: THREE.Vector3; material: THREE.MeshStandardMaterial; colour: THREE.Color; opacity: number }
   const parts = new Map<string, Part>()
   const materials: THREE.Material[] = []
@@ -157,26 +180,36 @@ function buildMesh(scene: THREE.Group): Specimen {
   })
   const centre = new THREE.Box3().setFromObject(scene).getCenter(new THREE.Vector3()).toArray()
   const where = (part: Part) => part.centre.clone().add(part.node.position).sub(part.base)
+  const partAt = (raycaster: THREE.Raycaster, keep: Keep) => {
+    const hits = raycaster.intersectObject(scene, true).filter((h) => {
+      for (let o: THREE.Object3D | null = h.object; o; o = o.parent) if (!o.visible) return false
+      return keep(h.point)
+    })
+    // A see-through membrane wraps the whole cell; it is picked only when nothing solid lies behind it.
+    const hit = hits.find((h) => !((h.object as THREE.Mesh).material as THREE.Material).transparent) ?? hits[0]
+    const part = hit && parts.get(hit.object.uuid)
+    return part ? { part, point: hit.point } : null
+  }
+  const nameOf = (part: Part) => partName(part.cls, String(part.node.userData.name ?? part.node.name))
 
   return {
     root: scene,
     materials,
-    pickAt(raycaster) {
-      const hits = raycaster.intersectObject(scene, true).filter((h) => {
-        for (let o: THREE.Object3D | null = h.object; o; o = o.parent) if (!o.visible) return false
-        return true
-      })
-      // A see-through membrane wraps the whole cell; it is picked only when nothing solid lies behind it.
-      const hit = hits.find((h) => !((h.object as THREE.Mesh).material as THREE.Material).transparent) ?? hits[0]
-      const part = hit && parts.get(hit.object.uuid)
+    unit,
+    pickAt(raycaster, keep) {
+      const part = partAt(raycaster, keep)?.part
       if (!part) return null
       return {
         key: part.node.uuid,
-        title: partName(part.cls, String(part.node.userData.name ?? part.node.name)),
+        title: nameOf(part),
         detail: `${formatSize([part.size.x, part.size.y, part.size.z])} · measured bounding box`,
         centre: where(part),
         radius: part.size.length() / 2,
       }
+    },
+    pointAt(raycaster, keep) {
+      const found = partAt(raycaster, keep)
+      return found ? { point: found.point.clone(), label: `surface of ${nameOf(found.part)}` } : null
     },
     centreOf(key) {
       const part = parts.get(key)
@@ -211,13 +244,19 @@ const easeOut = (t: number) => 1 - (1 - t) ** 3
 interface Hud {
   hover: { key: string; title: string; detail: string; x: number; y: number } | null
   selected: { key: string; title: string; detail: string } | null
-  active: { isolate: boolean; slice: boolean; explode: boolean }
+  active: { isolate: boolean; slice: boolean; explode: boolean; measure: boolean }
   slice: number
+  /** The two ends and the distance between them, once both are placed. */
+  measure: { from: string | null; to: string | null; distance: string | null }
   cast: AbilityId | null
   notice: string | null
 }
 
-const EMPTY_HUD: Hud = { hover: null, selected: null, active: { isolate: false, slice: false, explode: false }, slice: 0.5, cast: null, notice: null }
+const NO_MEASURE: Hud['measure'] = { from: null, to: null, distance: null }
+const EMPTY_HUD: Hud = {
+  hover: null, selected: null, active: { isolate: false, slice: false, explode: false, measure: false }, slice: 0.5,
+  measure: NO_MEASURE, cast: null, notice: null,
+}
 
 interface Controller {
   cast(id: AbilityId): void
@@ -230,6 +269,7 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
   const hiddenRef = useRef(hiddenClasses)
   const relayout = useRef<(() => void) | null>(null)
   const controller = useRef<Controller | null>(null)
+  const rulerRef = useRef<SVGSVGElement | null>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [hud, setHud] = useState<Hud>(EMPTY_HUD)
 
@@ -281,6 +321,8 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
     let sliceT = 0.5
     let explodeTarget = 0
     let explodeNow = 0
+    let measureOn = false
+    let marks: Mark[] = []
     let dirty = true
     let pointerDirty = false
     let pointerIn = false
@@ -294,8 +336,9 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
       setHud((h) => ({
         ...h,
         selected: selected && { key: selected.key, title: selected.title, detail: selected.detail },
-        active: { isolate, slice: sliceOn, explode: explodeTarget > 0 },
+        active: { isolate, slice: sliceOn, explode: explodeTarget > 0, measure: measureOn },
         slice: sliceT,
+        measure: measureNow(),
         ...patch,
       }))
     }
@@ -308,6 +351,13 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
       window.clearTimeout(castTimer)
       sync({ cast: id })
       castTimer = window.setTimeout(() => sync({ cast: null }), 420)
+    }
+
+    const measureNow = (): Hud['measure'] => {
+      if (!measureOn) return NO_MEASURE
+      const [a, b] = marks
+      const unit = built?.unit
+      return { from: a?.label ?? null, to: b?.label ?? null, distance: a && b && unit ? formatDistance(a.point.distanceTo(b.point), unit) : null }
     }
 
     const applyLayout = () => {
@@ -358,7 +408,20 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
         applySlice()
       } else if (id === 'explode') {
         explodeTarget = explodeTarget > 0 ? 0 : 1
+        // A pulled-apart specimen has moved parts, so a distance read from it would be false.
+        if (explodeTarget > 0 && measureOn) { measureOn = false; marks = []; dirty = true }
+      } else if (id === 'measure') {
+        if (!built.unit) { notice('This file does not state its unit, so it is not measured'); return }
+        measureOn = !measureOn
+        marks = []
+        if (measureOn) {
+          if (explodeTarget > 0) explodeTarget = 0
+          notice('Tap two points to measure between them')
+        }
+        dirty = true
       } else {
+        measureOn = false
+        marks = []
         isolate = false
         sliceOn = false
         explodeTarget = 0
@@ -374,7 +437,7 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
       clear() { select(null) },
     }
 
-    const render = () => { keyLight.position.copy(camera.position); renderer.render(scene, camera) }
+    const render = () => { keyLight.position.copy(camera.position); renderer.render(scene, camera); drawRuler() }
     const resize = () => {
       const w = host.clientWidth || 1, h = host.clientHeight || 1
       renderer.setSize(w, h, false)
@@ -388,10 +451,46 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
     observer?.observe(host)
     resize()
 
+    const keep: Keep = (point) => !sliceOn || slicePlane.distanceToPoint(point) >= 0
     const pickAtPointer = () => {
       if (!built) return null
       raycaster.setFromCamera(pointer, camera)
-      return built.pickAt(raycaster)
+      return built.pickAt(raycaster, keep)
+    }
+    const placeMark = () => {
+      if (!built || explodeNow !== 0) return
+      raycaster.setFromCamera(pointer, camera)
+      const mark = built.pointAt(raycaster, keep)
+      if (!mark) return
+      // A third tap starts a new measurement.
+      marks = marks.length >= 2 ? [mark] : [...marks, mark]
+      dirty = true
+      sync()
+    }
+    const projected = new THREE.Vector3()
+    const toScreen = (point: THREE.Vector3) => {
+      projected.copy(point).project(camera)
+      const w = host.clientWidth, h = host.clientHeight
+      return { x: (projected.x + 1) / 2 * w, y: (1 - projected.y) / 2 * h, front: projected.z < 1 }
+    }
+    // The ruler is drawn over the canvas, so its ends and line stay crisp at any zoom.
+    const drawRuler = () => {
+      const svg = rulerRef.current
+      if (!svg) return
+      const ends = measureOn ? marks.map((m) => toScreen(m.point)) : []
+      svg.style.display = ends.length ? 'block' : 'none'
+      ends.forEach((e, i) => {
+        const dot = svg.children[1 + i] as SVGCircleElement
+        dot.setAttribute('cx', String(e.x)); dot.setAttribute('cy', String(e.y))
+        dot.style.display = e.front ? '' : 'none'
+      })
+      for (let i = ends.length; i < 2; i++) (svg.children[1 + i] as SVGCircleElement).style.display = 'none'
+      const line = svg.children[0] as SVGLineElement
+      line.style.display = ends.length === 2 ? '' : 'none'
+      if (ends.length === 2) {
+        line.setAttribute('x1', String(ends[0].x)); line.setAttribute('y1', String(ends[0].y))
+        line.setAttribute('x2', String(ends[1].x)); line.setAttribute('y2', String(ends[1].y))
+      }
     }
     const setPointer = (event: PointerEvent) => {
       const rect = renderer.domElement.getBoundingClientRect()
@@ -412,6 +511,7 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
       down = null
       if (moved > 6 || !quick) return
       setPointer(event)
+      if (measureOn) { placeMark(); return }
       const pick = pickAtPointer()
       // Tapping empty space clears the selection; tapping the selected part again keeps it.
       if (!pick) { if (selected) select(null); return }
@@ -483,7 +583,7 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
         fetch(specimen.url).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json() as Promise<MoleculeFile> }),
         loadElements(),
       ]).then(([molecule, table]) => buildAtoms(molecule, table, atomStyle))
-      : new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(specimen.url).then((gltf) => buildMesh(gltf.scene))
+      : new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(specimen.url).then((gltf) => buildMesh(gltf.scene, declaredUnit(gltf.scene.userData)))
     build.then((loaded) => {
       if (disposed) return
       built = loaded
@@ -534,6 +634,11 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
     <div data-scale-viewer={specimen.id} data-scale-status={status} data-scale-selected={hud.selected?.title ?? ''} style={{ position: 'absolute', inset: 0 }}>
       <style>{HUD_CSS}</style>
       <div ref={hostRef} style={{ position: 'absolute', inset: 0 }} />
+      <svg ref={rulerRef} aria-hidden className="sv-ruler" style={{ display: 'none' }}>
+        <line className="sv-ruler-line" />
+        <circle r={6} className="sv-ruler-end" />
+        <circle r={6} className="sv-ruler-end" />
+      </svg>
       {status !== 'ready' && (
         <div role={status === 'failed' ? 'alert' : 'status'} style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', padding: 24, textAlign: 'center', fontSize: 13, color: '#9fb3c8', pointerEvents: 'none' }}>
           {status === 'failed' ? 'This specimen could not be loaded, so nothing is drawn in its place.' : `Loading ${specimen.label}…`}
@@ -579,6 +684,22 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
                 onChange={(e) => controller.current?.setSlice(Number(e.target.value))} />
             </label>
           )}
+          {hud.active.measure && (
+            <div role="status" aria-live="polite" className="sv-measure" data-scale-measure={hud.measure.distance ?? ''}
+              style={{ bottom: hud.active.slice ? 116 : 12 }}>
+              <div className="sv-measure-value">{hud.measure.distance ?? (hud.measure.from ? 'Tap the second point' : 'Tap the first point')}</div>
+              {hud.measure.from && (
+                <div className="sv-measure-ends">
+                  {hud.measure.from}{hud.measure.to && <> → {hud.measure.to}</>}
+                </div>
+              )}
+              {hud.measure.distance && (
+                <div className="sv-measure-ends">
+                  {specimen.kind === 'atoms' ? 'Straight line between atom centres, as deposited' : 'Straight line between the two surface points, in the file’s unit'}
+                </div>
+              )}
+            </div>
+          )}
           {hud.notice && <div role="status" className="sv-notice">{hud.notice}</div>}
         </>
       )}
@@ -586,7 +707,7 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
   )
 }
 
-const GLYPH: Record<AbilityId, string> = { isolate: '◎', slice: '⟋', explode: '✥', reset: '↺' }
+const GLYPH: Record<AbilityId, string> = { isolate: '◎', slice: '⟋', explode: '✥', reset: '↺', measure: '⟷' }
 
 const HUD_CSS = `
 .sv-tip{position:absolute;pointer-events:none;max-width:260px;padding:8px 10px;border-radius:10px;font-size:12px;
@@ -617,6 +738,13 @@ const HUD_CSS = `
 .sv-close:focus-visible{outline:2px solid ${LIVE}}
 .sv-notice{position:absolute;left:50%;top:64px;transform:translateX(-50%);padding:8px 14px;border-radius:9999px;font-size:12px;font-weight:700;
   color:#eef6ff;background:rgba(8,14,22,.92);border:1px solid rgba(255,255,255,.2);z-index:3;white-space:nowrap}
+.sv-ruler{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;overflow:visible}
+.sv-ruler-line{stroke:#ffd34d;stroke-width:2.5;stroke-dasharray:7 5;filter:drop-shadow(0 0 3px rgba(0,0,0,.8))}
+.sv-ruler-end{fill:#ffd34d;stroke:#081018;stroke-width:2}
+.sv-measure{position:absolute;right:12px;bottom:12px;max-width:min(320px,calc(100% - 86px));padding:10px 14px;border-radius:14px;
+  background:rgba(8,14,22,.92);border:1px solid rgba(255,211,77,.55);box-shadow:0 12px 28px rgba(0,0,0,.5);z-index:2}
+.sv-measure-value{font-size:20px;font-weight:900;color:#ffd34d;font-variant-numeric:tabular-nums}
+.sv-measure-ends{font-size:11px;color:#9fb3c8;margin-top:3px;overflow-wrap:anywhere}
 @keyframes sv-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion: reduce){.sv-ability,.sv-frame{transition:none;animation:none}.sv-ability.sv-cast::after{animation:none}}
 `
