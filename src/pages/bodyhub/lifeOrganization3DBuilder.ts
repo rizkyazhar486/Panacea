@@ -1,5 +1,7 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
+import { penjagaMuatan } from '../../lib/gltfSesudahLepas'
 import { sampleOrbitalProbabilityCloud } from '../../lib/kimia/orbitalKuantum'
 import { parseSdfV2000 } from '../../lib/kimia/sdfV2000'
 import { parsePdb } from '../../lib/molekul/struktur'
@@ -7,6 +9,7 @@ import { buildCartoon } from './structure/cartoon'
 import type { LifeContinuumSnapshot, LifeOrganizationLevelId } from '../../domains/body-exposure/engine/lifeOrganizationContinuum'
 
 const gltfLoader = new GLTFLoader()
+gltfLoader.setMeshoptDecoder(MeshoptDecoder)
 const glbCache = new Map<string, Promise<THREE.Group>>()
 const textCache = new Map<string, Promise<string>>()
 
@@ -163,6 +166,8 @@ export function buildLifeSpecimenScene(
   onReady?: () => void,
 ): BuiltLifeScene {
   const root = new THREE.Group()
+  const muatan = penjagaMuatan()
+  const cleanup = () => { muatan.lepas(); disposeGroup(root) }
   let updater: (t: number, snap: LifeContinuumSnapshot) => void = (t) => { root.rotation.y = t * 0.24 }
 
   // 1. QUANTUM: Exact 3,800-sample |psi_{n,l,m}|^2 volumetric probability cloud
@@ -237,18 +242,21 @@ export function buildLifeSpecimenScene(
       const pdbRel = specimenId === 'dna' ? 'struktur/1BNA.pdb' : 'struktur/4HHB.pdb'
       loadText(pdbRel)
         .then((txt) => {
+          if (!muatan.hidup) return
           const parsed = parsePdb(txt)
           const cartoon = buildCartoon(parsed, specimenId === 'dna' ? 'chain' : 'hydrophobicity')
+          if (!muatan.terima(cartoon.group)) return
           normalizeAndMount(cartoon.group, root, 2.65)
           onReady?.()
         })
         .catch(() => onReady?.())
       updater = (t) => { root.rotation.y = t * 0.34 }
-      return { root, update: updater, dispose: () => disposeGroup(root), isLoadingAsset: true }
+      return { root, update: updater, dispose: cleanup, isLoadingAsset: true }
     }
     if (specimenId === 'atp') {
       loadText('molecules/atp.sdf')
         .then((txt) => {
+          if (!muatan.hidup) return
           const mol = parseSdfV2000(txt)
           const g = new THREE.Group()
           const sGeo = new THREE.SphereGeometry(0.32, 22, 22)
@@ -272,12 +280,13 @@ export function buildLifeSpecimenScene(
             cyl.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p2.clone().sub(p1).normalize())
             g.add(cyl)
           })
+          if (!muatan.terima(g)) return
           normalizeAndMount(g, root, 2.5)
           onReady?.()
         })
         .catch(() => onReady?.())
       updater = (t, snap) => { root.rotation.y = t * (0.32 + snap.atpProductionIndex * 0.22) }
-      return { root, update: updater, dispose: () => disposeGroup(root), isLoadingAsset: true }
+      return { root, update: updater, dispose: cleanup, isLoadingAsset: true }
     }
     // Real 3D Fluid-Mosaic Phospholipid Bilayer + Transmembrane Ion Channel + Streaming Ions
     const headGeo = new THREE.SphereGeometry(0.11, 20, 20)
@@ -449,6 +458,7 @@ export function buildLifeSpecimenScene(
     loadGlb(glbPath)
       .then((src) => {
         const clone = src.clone(true)
+        if (!muatan.terima(clone)) return
         clone.traverse((obj) => {
           if (obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshStandardMaterial) {
             const m = new THREE.MeshPhysicalMaterial({
@@ -479,7 +489,7 @@ export function buildLifeSpecimenScene(
         root.scale.set(1 + b * 0.055, 1 + b * 0.035, 1 + b * 0.055)
       }
     }
-    return { root, update: updater, dispose: () => disposeGroup(root), isLoadingAsset: true }
+    return { root, update: updater, dispose: cleanup, isLoadingAsset: true }
   }
 
   // 10. POPULATION: 100-Person 3D Spatial SEIR Epidemiological Cohort
@@ -561,5 +571,5 @@ export function buildLifeSpecimenScene(
       ringMat.color.copy(cool).lerp(warm, snap.biosphereHeatStress01)
     }
   }
-  return { root, update: updater, dispose: () => disposeGroup(root) }
+  return { root, update: updater, dispose: cleanup }
 }
