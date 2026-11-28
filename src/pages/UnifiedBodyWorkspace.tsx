@@ -32,8 +32,9 @@ const DigitalTwinScanFlow = lazy(() =>
 const RealityViewCockpit = lazy(() =>
   import('../components/reality-view/RealityViewCockpit').then((m) => ({ default: m.RealityViewCockpit })),
 )
+const LifeOrganization3DStage = lazy(() => import('./bodyhub/LifeOrganization3DStage'))
 
-type BodyView = 'body' | 'body-exposure' | 'reality-view' | 'twin-studio' | 'body-tools' | 'character' | 'training' | 'ranked' | 'workout' | 'recovery' | 'numbers' | 'nutrition' | 'health-data' | 'labs' | 'longevity' | 'vitapulse'
+type BodyView = 'body' | 'life-continuum' | 'body-exposure' | 'reality-view' | 'twin-studio' | 'body-tools' | 'character' | 'training' | 'ranked' | 'workout' | 'recovery' | 'numbers' | 'nutrition' | 'health-data' | 'labs' | 'longevity' | 'vitapulse'
 type View = { key: BodyView; label: string; short: string; component: ComponentType; childTab?: string; description: string }
 
 // The living whole-body stage. One copy per page, kept mounted across the daily lenses below it so switching
@@ -42,6 +43,7 @@ const BodyAtlasStage = lazy(() => import('../app/BodyExposureAtlasRoute').then((
 
 const VIEWS: View[] = [
   { key: 'body', label: 'Your Body', short: 'Body', component: BodyComposition, description: 'Body composition and core metrics.' },
+  { key: 'life-continuum', label: 'Life 3D (12 Levels)', short: 'Life 3D', component: LifeOrganization3DStage, description: 'Real 3D biological organization from Quantum, Atom, Molecule & Cell to Organ, Organism, Population, Ecosystem & Biosphere.' },
   { key: 'body-exposure', label: 'Deep anatomy tools', short: 'Deep anatomy', component: BodyExposureOS, description: 'Multiscale, simulation projector, imaging and organ tools around the same body.' },
   { key: 'reality-view', label: 'Reality View', short: 'Reality View', component: RealityViewCockpit, description: 'System ontology, life-stage cohorts and the time axis.' },
   { key: 'twin-studio', label: 'Twin studio', short: 'Twin studio', component: DigitalTwinScanFlow, description: 'Digital twin scan, CAD/CAE, skin, brain/OSA and statistics tools.' },
@@ -65,6 +67,7 @@ const PRIMARY_VIEW_KEYS = new Set<BodyView>(['body', 'training', 'ranked', 'reco
 
 const BODY_DEPTH_BY_VIEW: Record<BodyView, string> = {
   body: 'today',
+  'life-continuum': 'domain',
   'body-exposure': 'domain',
   'reality-view': 'domain',
   'twin-studio': 'domain',
