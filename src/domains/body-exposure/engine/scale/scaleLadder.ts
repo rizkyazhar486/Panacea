@@ -1,0 +1,135 @@
+// The levels of organisation the Body stage can show, smallest last, and the real specimen behind each one.
+// Pure data and pure choice; no rendering. Every specimen names its source, licence and what kind of evidence it is.
+//
+// Moving down a level is a semantic link, not a continuous spatial zoom: the liver sample is a real piece of mouse
+// liver, not a region cut from the reference body above it. Each specimen says so in `relation`.
+
+export type ScaleLevelId = 'body' | 'tissue' | 'cell' | 'organelle' | 'molecule' | 'atom'
+
+export type SpecimenKind = 'mesh' | 'atoms'
+
+export interface ScaleSpecimen {
+  id: string
+  /** One or two words, for the phone's one-line title and the molecule chips. */
+  name: string
+  label: string
+  kind: SpecimenKind
+  /** Served from public/. */
+  url: string
+  organism: string
+  /** How the geometry was obtained, in words a reader can check against the source. */
+  evidence: string
+  source: string
+  licence: string
+  /** Physical size of what is on screen. */
+  extent: string
+  relation: string
+  /** Segmentation classes in a mesh specimen, in the order the legend lists them. */
+  classes?: readonly string[]
+  /** Classes that start switched off because they would hide the rest (the ER wraps the whole cell). */
+  startHidden?: readonly string[]
+}
+
+export interface ScaleLevel {
+  id: ScaleLevelId
+  label: string
+  /** Typical size at this level, for the ladder's scale bar. */
+  typicalSize: string
+}
+
+export const SCALE_LEVELS: readonly ScaleLevel[] = [
+  { id: 'body', label: 'Body', typicalSize: '≈1.7 m' },
+  { id: 'tissue', label: 'Tissue', typicalSize: '≈100 µm' },
+  { id: 'cell', label: 'Cell', typicalSize: '≈20 µm' },
+  { id: 'organelle', label: 'Organelle', typicalSize: '≈1 µm' },
+  { id: 'molecule', label: 'Molecule', typicalSize: '≈5 nm' },
+  { id: 'atom', label: 'Atom', typicalSize: '≈0.1 nm' },
+]
+
+const OPEN_ORGANELLE = 'OpenOrganelle, Janelia COSEM (registry.opendata.aws/janelia-cosem)'
+const FIB_SEM = 'FIB-SEM volume electron microscopy at 4 nm voxels; organelles are machine-learning segmentations'
+const NOT_THIS_BODY = 'A real sample shown for its level; it is not taken from the reference body or from you.'
+
+export const SPECIMENS: Readonly<Record<string, ScaleSpecimen>> = {
+  'tissue-liver': {
+    id: 'tissue-liver', name: 'Liver tissue', label: 'Liver tissue: nuclei and mitochondria', kind: 'mesh', url: '/scale/tissue-liver.glb',
+    organism: 'Mouse', evidence: FIB_SEM, source: `${OPEN_ORGANELLE}, dataset jrc_mus-liver`, licence: 'CC BY 4.0',
+    extent: '≈100 × 100 × 70 µm', relation: NOT_THIS_BODY, classes: ['nucleus_seg', 'mito_seg'],
+  },
+  'cell-macrophage': {
+    id: 'cell-macrophage', name: 'Macrophage', label: 'Macrophage: membrane, nucleus, mitochondria, ER, Golgi', kind: 'mesh', url: '/scale/cell-macrophage.glb',
+    organism: 'Cultured macrophage', evidence: `${FIB_SEM}; the dataset files do not state the species`,
+    source: `${OPEN_ORGANELLE}, dataset jrc_macrophage-2`, licence: 'CC BY 4.0',
+    extent: '26 × 26 µm window around the nucleus', relation: NOT_THIS_BODY,
+    classes: ['pm_seg', 'nucleus_seg', 'mito_seg', 'er_seg', 'golgi_seg'], startHidden: ['er_seg'],
+  },
+  mitochondrion: {
+    id: 'mitochondrion', name: 'Mitochondrion', label: 'Mitochondrial network', kind: 'mesh', url: '/scale/mitochondrion.glb',
+    organism: 'Cultured macrophage', evidence: `${FIB_SEM}; the dataset files do not state the species`,
+    source: `${OPEN_ORGANELLE}, dataset jrc_macrophage-2, mito_seg 380`, licence: 'CC BY 4.0',
+    extent: '≈4 × 1 × 4 µm', relation: NOT_THIS_BODY, classes: ['mito_seg'],
+  },
+  hemoglobin: {
+    id: 'hemoglobin', name: 'Haemoglobin', label: 'Haemoglobin (deoxy), 4 chains + 4 haem', kind: 'atoms', url: '/scale/hemoglobin-4hhb.json',
+    organism: 'Human', evidence: 'X-ray crystal structure, 1.74 Å (PDB 4HHB)', source: 'RCSB Protein Data Bank 4HHB', licence: 'CC0 1.0',
+    extent: '≈6.5 nm', relation: 'The protein that carries oxygen in every red blood cell.',
+  },
+  actin: {
+    id: 'actin', name: 'Actin', label: 'Actin bound to DNase I', kind: 'atoms', url: '/scale/actin-1atn.json',
+    organism: 'Rabbit actin, bovine DNase I', evidence: 'X-ray crystal structure, 2.8 Å (PDB 1ATN)', source: 'RCSB Protein Data Bank 1ATN', licence: 'CC0 1.0',
+    extent: '≈7 nm', relation: 'Actin is the thin filament of every muscle sarcomere.',
+  },
+  insulin: {
+    id: 'insulin', name: 'Insulin', label: 'Insulin', kind: 'atoms', url: '/scale/insulin-3i40.json',
+    organism: 'Human', evidence: 'X-ray crystal structure, 1.85 Å (PDB 3I40)', source: 'RCSB Protein Data Bank 3I40', licence: 'CC0 1.0',
+    extent: '≈3 nm', relation: 'The hormone made by pancreatic beta cells.',
+  },
+  dna: {
+    id: 'dna', name: 'DNA', label: 'B-DNA, 12 base pairs', kind: 'atoms', url: '/scale/dna-1bna.json',
+    organism: 'Synthetic dodecamer', evidence: 'X-ray crystal structure, 1.9 Å (PDB 1BNA)', source: 'RCSB Protein Data Bank 1BNA', licence: 'CC0 1.0',
+    extent: '≈4 nm long', relation: 'The double helix that stores every gene in the nucleus.',
+  },
+}
+
+/** Molecules offered at the molecule level, in the order shown. */
+export const MOLECULE_CHOICES = ['hemoglobin', 'dna', 'actin', 'insulin'] as const
+
+const MOLECULE_BY_STRUCTURE: readonly (readonly [RegExp, (typeof MOLECULE_CHOICES)[number]])[] = [
+  [/pancrea|islet/i, 'insulin'],
+  [/heart|cardi|myocard|muscle|musculus|biceps|triceps|deltoid|gluteus|quadriceps|soleus|gastrocnemius/i, 'actin'],
+  [/arter|vein|vena|aorta|blood|vessel|spleen|marrow/i, 'hemoglobin'],
+]
+
+/** The specimen shown at a level, given what the person last tapped on the body (if anything). */
+export function specimenFor(level: ScaleLevelId, structureName: string | null, moleculeChoice: string | null = null): ScaleSpecimen | null {
+  switch (level) {
+    case 'body':
+      return null
+    case 'tissue':
+      return SPECIMENS['tissue-liver']
+    case 'cell':
+      return SPECIMENS['cell-macrophage']
+    case 'organelle':
+      return SPECIMENS.mitochondrion
+    case 'molecule':
+    case 'atom': {
+      if (moleculeChoice && moleculeChoice in SPECIMENS && SPECIMENS[moleculeChoice].kind === 'atoms') return SPECIMENS[moleculeChoice]
+      const hit = structureName ? MOLECULE_BY_STRUCTURE.find(([pattern]) => pattern.test(structureName)) : undefined
+      return SPECIMENS[hit ? hit[1] : 'hemoglobin']
+    }
+  }
+}
+
+/** Colour and opacity per segmentation class in the OpenOrganelle meshes. */
+export const ORGANELLE_STYLE: Readonly<Record<string, { label: string; color: string; opacity: number }>> = {
+  nucleus_seg: { label: 'Nucleus', color: '#8a6fd1', opacity: 1 },
+  mito_seg: { label: 'Mitochondria', color: '#f0803c', opacity: 1 },
+  er_seg: { label: 'Endoplasmic reticulum', color: '#3fb8a0', opacity: 0.35 },
+  golgi_seg: { label: 'Golgi apparatus', color: '#e8c547', opacity: 1 },
+  pm_seg: { label: 'Plasma membrane', color: '#a9cbe8', opacity: 0.18 },
+}
+
+/** One line for the stage, honesty first: a real sample, not the person on screen, then whose and under what licence. */
+export function provenanceLine(specimen: ScaleSpecimen): string {
+  return `Real sample, not this body · ${specimen.organism} · ${specimen.licence}`
+}

@@ -1,0 +1,70 @@
+PANACEAMED LEVELS OF ORGANISATION — REAL SPECIMENS BELOW THE BODY
+==================================================================
+Every level below the body is a real sample shown for its level. It is a semantic link, not a spatial zoom:
+none of these specimens is taken from the reference body or from any person using the app.
+Built with scripts/bangun/ekstrak-sel-openorganelle.mjs and scripts/bangun/ekstrak-molekul-pdb.mjs, retrieved 2026-11-28.
+OpenOrganelle data: Janelia COSEM, accessed on 2026-11-28 from https://registry.opendata.aws/janelia-cosem.
+
+tissue-liver.glb
+  level: Tissue
+  content: jrc_mus-liver: nucleus_seg (30 largest), mito_seg (200 largest); 400 nm vertex clustering
+  source: OpenOrganelle, Janelia COSEM, https://registry.opendata.aws/janelia-cosem
+  licence: CC BY 4.0
+  evidence: FIB-SEM volume EM, machine-learning segmentation
+  sha256: 66f883f21b243614ad195c01c320ae79f42106c9f008cc44baee3a32633bc3ac
+
+cell-macrophage.glb
+  level: Cell
+  content: jrc_macrophage-2: pm, nucleus, mito, er, golgi within 13 µm of the nucleus; 120 nm vertex clustering
+  source: OpenOrganelle, Janelia COSEM, https://registry.opendata.aws/janelia-cosem
+  licence: CC BY 4.0
+  evidence: FIB-SEM volume EM, machine-learning segmentation
+  sha256: 2e99b1dc59b9a4fc5c204baf418437c7eaaa64108c41ef2bfdfb5c3c03fad3b3
+
+mitochondrion.glb
+  level: Organelle
+  content: jrc_macrophage-2: mito_seg 380, LOD 1; 40 nm vertex clustering
+  source: OpenOrganelle, Janelia COSEM, https://registry.opendata.aws/janelia-cosem
+  licence: CC BY 4.0
+  evidence: FIB-SEM volume EM, machine-learning segmentation
+  sha256: 1461034316a7eadd0c3a95357e817d3a3b5aa5694b8c462d1bc51d95f2504276
+
+hemoglobin-4hhb.json
+  level: Molecule/Atom
+  content: PDB 4HHB, waters removed, altloc A
+  source: RCSB PDB, https://www.rcsb.org/structure/4HHB
+  licence: CC0 1.0
+  evidence: X-ray crystallography
+  sha256: 96925a9751d6d176bbc5f6507e4e5d4641e3bc52432f8090a21426e6611bf65a
+
+dna-1bna.json
+  level: Molecule/Atom
+  content: PDB 1BNA, waters removed, altloc A
+  source: RCSB PDB, https://www.rcsb.org/structure/1BNA
+  licence: CC0 1.0
+  evidence: X-ray crystallography
+  sha256: d525cf1e876424e4c867f5ff5bff4278a4cb7ccd61dfdb2bf0b99a3b37c4e128
+
+actin-1atn.json
+  level: Molecule/Atom
+  content: PDB 1ATN, waters removed, altloc A
+  source: RCSB PDB, https://www.rcsb.org/structure/1ATN
+  licence: CC0 1.0
+  evidence: X-ray crystallography
+  sha256: 0a2d7218a576aa265c12fba85cf4d8bb7363cdfdf9dda70faa24dc299e5b26b4
+
+insulin-3i40.json
+  level: Molecule/Atom
+  content: PDB 3I40, waters removed, altloc A
+  source: RCSB PDB, https://www.rcsb.org/structure/3I40
+  licence: CC0 1.0
+  evidence: X-ray crystallography
+  sha256: b87bed60292a637696a05f6715bcebd8e6b029874363d28613f97bb6cd2d0737
+
+elements.json
+  level: Atom
+  content: 16 elements: CPK colour, van der Waals radius, configuration
+  source: PubChem periodic table, https://pubchem.ncbi.nlm.nih.gov/rest/pug/periodictable/JSON
+  licence: not stated in the file; NCBI data-use policy applies (https://www.ncbi.nlm.nih.gov/home/about/policies/)
+  evidence: Reference data
+  sha256: 5ff37cd373a48950ea2791fa083deac3e9270efe7917eb7a654857cb0831d243

@@ -25,13 +25,14 @@ import { ReferredPainDermatomeStudio } from './ReferredPainDermatomeStudio'
 import { KaloLumenVolumetricStudio } from './KaloLumenVolumetricStudio'
 import { LayerList, StructureCard, StructureHeader } from './atlas-stage/AnatomyInspector'
 import { DepthRail } from './atlas-stage/DepthRail'
-import { PhoneStage, WideStage } from './atlas-stage/StageFrame'
+import { PhoneStage, WideStage, type StageSlots } from './atlas-stage/StageFrame'
 import { CameraButton, CouplingBadge, DepthBadge, Note, ReferenceChip, RegionChips, ResetGlyph, Segmented, StageTabs, type SegmentOption } from './atlas-stage/StagePieces'
 import { StageSearch, type StageSearchHit } from './atlas-stage/StageSearch'
 import { SimulationDial } from './atlas-stage/SimulationDial'
 import { NORMAL, SKENARIO, simulate as solveBodySim, type SimInput } from '../../../lib/bodySim'
 import { planBodyMotion } from '../engine/body-motion/bodyMotion'
 import { applyEnvironmentToPhysiology, DEFAULT_ENVIRONMENT, type EnvironmentExposomeInput } from '../engine/environmentPhysiologyCoupling'
+import { ScaleChoices, ScalePicker, ScaleSource } from './atlas-stage/ScaleLadder'
 import { TONE, TOUCH, eyebrow, paragraph, primaryButton, subtleButton } from './atlas-stage/stageTokens'
 import { ATLAS_LAYERS, ANATOMICAL_REGIONS, type AtlasStage, type SelectedStructureInfo } from '../engine/atlasHomeConfig'
 import { planStageLayers, plateShows, type AtlasLayerId, type AtlasLayerOverrides, type AtlasPlateMode } from '../engine/atlas-stage/stageLayers'
@@ -40,6 +41,8 @@ import type { SheetSnap } from '../engine/atlas-stage/sheetSnap'
 import { describeStructure } from '../engine/atlas-stage/structureInfo'
 import { routePick } from '../engine/atlas-stage/pickRoute'
 import type { AtlasCameraCommand, AtlasViewerComponent } from '../engine/atlas-stage/viewerContract'
+import { provenanceLine, specimenFor, type ScaleLevelId } from '../engine/scale/scaleLadder'
+import type { LatestLab, ScaleViewerComponent } from '../engine/scale/scaleViewerContract'
 import {
   decksFor,
   type ClinicalTool,
@@ -58,6 +61,10 @@ interface BodyExposureAtlasHomeProps {
   Viewer: AtlasViewerComponent
   /** Sends a camera command to that viewer. */
   sendCamera: (command: AtlasCameraCommand) => void
+  /** Viewer for the levels below the body (tissue … atom); absent = the stage shows the body only. */
+  ScaleViewer?: ScaleViewerComponent
+  /** The person's latest lab entries, so a specimen can show the tests that read it next to their own values. */
+  latestLab?: LatestLab
   /** When it changes to a system, the stage opens that system's physiology card; null leaves the stage as it is. */
   focusSystem?: BodySystemId | null
 }
@@ -95,7 +102,7 @@ const layerSpec = (id: AtlasLayerId | null) => ATLAS_LAYERS.find((layer) => laye
 
 export { decksFor, type StructureCouplingContext }
 
-export function BodyExposureAtlasHome({ Viewer, sendCamera, focusSystem = null }: BodyExposureAtlasHomeProps) {
+export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestLab, focusSystem = null }: BodyExposureAtlasHomeProps) {
   const { isDesktop } = useAdaptive()
   const [stage, setStage] = useState<AtlasStage>(focusSystem ? 'physiology' : 'anatomy')
   const [depth, setDepth] = useState(0)
@@ -123,6 +130,10 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, focusSystem = null }
   const [simRunning, setSimRunning] = useState(true)
   /** The viewer stopped the light because this device could not keep up; Play tries again. */
   const [simStalled, setSimStalled] = useState(false)
+  // Below the body: one level at a time, each a real specimen. 'body' is the atlas above.
+  const [scale, setScale] = useState<ScaleLevelId>('body')
+  const [moleculeChoice, setMoleculeChoice] = useState<string | null>(null)
+  const [hiddenClasses, setHiddenClasses] = useState<ReadonlySet<string>>(() => new Set())
   const handleMotionStall = useCallback(() => { setSimRunning(false); setSimStalled(true) }, [])
 
   const handleSelectScenario = useCallback((nextKey: string) => {
@@ -211,7 +222,14 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, focusSystem = null }
     setRegionId(id)
   }, [sendCamera])
 
-  const resetView = useCallback(() => { setFocusName(null); setRegionId('all'); sendCamera({ action: 'reset' }) }, [sendCamera])
+  const resetView = useCallback(() => { setScale('body'); setFocusName(null); setRegionId('all'); sendCamera({ action: 'reset' }) }, [sendCamera])
+  const changeScale = useCallback((next: ScaleLevelId) => {
+    setScale(next)
+    setHiddenClasses(new Set(specimenFor(next, null)?.startHidden ?? []))
+  }, [])
+  const toggleClass = useCallback((cls: string) => {
+    setHiddenClasses((current) => { const next = new Set(current); if (!next.delete(cls)) next.add(cls); return next })
+  }, [])
   const focusSelected = useCallback(() => {
     if (!selectedStructure) return
     setFocusName(selectedStructure.meshName)
@@ -396,16 +414,33 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, focusSystem = null }
     ),
   }
   const resetButton = <CameraButton label="Reset to whole body" onPress={resetView}><ResetGlyph /></CameraButton>
+  const specimen = ScaleViewer ? specimenFor(scale, selectedStructure?.cleanName ?? null, moleculeChoice) : null
+  const atomStyle = scale === 'atom' ? 'element' : 'chain'
+  const choices = specimen && <ScaleChoices specimen={specimen} hiddenClasses={hiddenClasses} onToggleClass={toggleClass} onMolecule={setMoleculeChoice} />
+  // Below the body the stage shows the specimen: its legend where the region chips were, its source in the inspector.
+  const stageSlots: StageSlots = !ScaleViewer ? slots : {
+    ...slots,
+    scaleControl: <ScalePicker level={scale} onLevel={changeScale} />,
+    ...(specimen && {
+      viewer: <ScaleViewer specimen={specimen} atomStyle={atomStyle} hiddenClasses={hiddenClasses} />,
+      rail: null,
+      regionChips: choices,
+      referenceChip: <span data-scale-provenance style={{ display: 'block', fontSize: 11, color: TONE.dim, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{provenanceLine(specimen)}</span>,
+      simulation: undefined,
+      inspectorHeader: <ScaleSource specimen={specimen} atomStyle={atomStyle} latestLab={latestLab} />,
+      inspectorBody: null,
+    }),
+  }
 
   if (isDesktop) {
     return (
       <WideStage
-        {...slots}
+        {...stageSlots}
         title="Panacea Atlas Home"
         caption={`${ATLAS_LAYERS.length} source layers · Z-Anatomy`}
         panelOpen={isSidePanelOpen}
         onTogglePanel={() => setIsSidePanelOpen((open) => !open)}
-        cameraButtons={<>
+        cameraButtons={specimen ? resetButton : <>
           <CameraButton label="Zoom in" onPress={() => sendCamera({ action: 'zoomIn' })}><span aria-hidden style={{ fontSize: 20, lineHeight: 1 }}>+</span></CameraButton>
           <CameraButton label="Zoom out" onPress={() => sendCamera({ action: 'zoomOut' })}><span aria-hidden style={{ fontSize: 20, lineHeight: 1 }}>−</span></CameraButton>
           <CameraButton label="Front view" onPress={() => sendCamera({ action: 'front' })}><span aria-hidden style={{ fontSize: 11, fontWeight: 800 }}>FRONT</span></CameraButton>
@@ -418,14 +453,14 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, focusSystem = null }
 
   return (
     <PhoneStage
-      {...slots}
+      {...stageSlots}
       sheet={sheet}
       onSheet={setSheet}
       resetButton={resetButton}
-      depthWords={<DepthRail layers={ATLAS_LAYERS} depth={depth} labelled row onDepth={changeDepth} />}
-      depthBadge={depthLayer && <DepthBadge layer={depthLayer} count={ATLAS_LAYERS.length} />}
-      peekTitle={selectedStructure ? <>{selectedStructure.cleanName}{selectedStructure.side && <span style={{ color: TONE.dim, fontWeight: 600 }}> · {selectedStructure.side}</span>}</> : 'Tap any structure'}
-      peekAction={selectedStructure && (
+      depthWords={specimen ? choices : <DepthRail layers={ATLAS_LAYERS} depth={depth} labelled row onDepth={changeDepth} />}
+      depthBadge={!specimen && depthLayer && <DepthBadge layer={depthLayer} count={ATLAS_LAYERS.length} />}
+      peekTitle={specimen ? specimen.name : selectedStructure ? <>{selectedStructure.cleanName}{selectedStructure.side && <span style={{ color: TONE.dim, fontWeight: 600 }}> · {selectedStructure.side}</span>}</> : 'Tap any structure'}
+      peekAction={!specimen && selectedStructure && (
         <button type="button" onClick={focusSelected} aria-label="Focus on this structure" className="as-focus as-fade" style={{ ...primaryButton, width: 'auto', minHeight: TOUCH, padding: '0 14px', flex: 'none' }}>Focus</button>
       )}
     />
