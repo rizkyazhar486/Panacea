@@ -166,8 +166,8 @@ export function buildLifeSpecimenScene(
   onReady?: () => void,
 ): BuiltLifeScene {
   const root = new THREE.Group()
-  const muatan = penjagaMuatan()
-  const cleanup = () => { muatan.lepas(); disposeGroup(root) }
+  const penjaga = penjagaMuatan()
+  const cleanup = () => { penjaga.lepas(); disposeGroup(root) }
   let updater: (t: number, snap: LifeContinuumSnapshot) => void = (t) => { root.rotation.y = t * 0.24 }
 
   // 1. QUANTUM: Exact 3,800-sample |psi_{n,l,m}|^2 volumetric probability cloud
@@ -242,10 +242,10 @@ export function buildLifeSpecimenScene(
       const pdbRel = specimenId === 'dna' ? 'struktur/1BNA.pdb' : 'struktur/4HHB.pdb'
       loadText(pdbRel)
         .then((txt) => {
-          if (!muatan.hidup) return
+          if (!penjaga.hidup) return
           const parsed = parsePdb(txt)
           const cartoon = buildCartoon(parsed, specimenId === 'dna' ? 'chain' : 'hydrophobicity')
-          if (!muatan.terima(cartoon.group)) return
+          if (!penjaga.terima(cartoon.group)) return
           normalizeAndMount(cartoon.group, root, 2.65)
           onReady?.()
         })
@@ -256,7 +256,7 @@ export function buildLifeSpecimenScene(
     if (specimenId === 'atp') {
       loadText('molecules/atp.sdf')
         .then((txt) => {
-          if (!muatan.hidup) return
+          if (!penjaga.hidup) return
           const mol = parseSdfV2000(txt)
           const g = new THREE.Group()
           const sGeo = new THREE.SphereGeometry(0.32, 22, 22)
@@ -280,7 +280,7 @@ export function buildLifeSpecimenScene(
             cyl.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p2.clone().sub(p1).normalize())
             g.add(cyl)
           })
-          if (!muatan.terima(g)) return
+          if (!penjaga.terima(g)) return
           normalizeAndMount(g, root, 2.5)
           onReady?.()
         })
@@ -458,7 +458,7 @@ export function buildLifeSpecimenScene(
     loadGlb(glbPath)
       .then((src) => {
         const clone = src.clone(true)
-        if (!muatan.terima(clone)) return
+        if (!penjaga.terima(clone)) return
         clone.traverse((obj) => {
           if (obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshStandardMaterial) {
             const m = new THREE.MeshPhysicalMaterial({
