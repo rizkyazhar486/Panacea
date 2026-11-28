@@ -14,7 +14,7 @@ const metode = teks.split('\n').find((l) => l.startsWith('EXPDTA'))?.slice(10).t
 const organisme = [...new Set([...teks.matchAll(/^SOURCE .*ORGANISM_SCIENTIFIC: ([^;]+);?/gm)].map((m) => m[1].trim()))]
 const resolusi = /REMARK {3}2 RESOLUTION\.\s+([\d.]+) ANGSTROMS/.exec(teks)?.[1] ?? null
 
-const unsur = [], xyz = [], rantai = [], residu = []
+const unsur = [], xyz = [], rantai = [], residu = [], nomorRes = [], namaAtom = []
 for (const l of teks.split('\n')) {
   if (!l.startsWith('ATOM') && !l.startsWith('HETATM')) continue
   const namaRes = l.slice(17, 20).trim()
@@ -22,6 +22,8 @@ for (const l of teks.split('\n')) {
   if (l[16] !== ' ' && l[16] !== 'A') continue // konformasi alternatif: hanya A
   const e = (l.slice(76, 78).trim() || l.slice(12, 14).trim()).replace(/^(.)(.*)$/, (_, a, b) => a.toUpperCase() + b.toLowerCase())
   unsur.push(e); rantai.push(l[21]); residu.push(namaRes)
+  // Nomor residu (kolom 23–26) dan nama atom (13–16) persis dari berkas, agar memilih satu atom bisa menyebut residunya dengan tepat.
+  nomorRes.push(+l.slice(22, 26)); namaAtom.push(l.slice(12, 16).trim())
   xyz.push(+l.slice(30, 38), +l.slice(38, 46), +l.slice(46, 54))
 }
 // Dipusatkan pada titik berat geometris agar kamera penampil berporos di tengah molekul.
@@ -32,6 +34,6 @@ const pusat = xyz.map((v, i) => Math.round((v - c[i % 3]) * 100) / 100)
 writeFileSync(keluaran, JSON.stringify({
   source: `https://www.rcsb.org/structure/${id}`, licence: 'CC0 1.0 (wwPDB)', pdbId: id, title: judul, organism: organisme, method: metode,
   resolutionAngstrom: resolusi === null ? null : Number(resolusi), unit: 'angstrom',
-  element: unsur, chain: rantai.join(''), residue: residu, xyz: pusat,
+  element: unsur, chain: rantai.join(''), residue: residu, resSeq: nomorRes, atomName: namaAtom, xyz: pusat,
 }))
 console.log(`${keluaran}: ${id} ${n} atom, ${organisme.join('/') || 'tanpa organisme'}, ${metode} ${resolusi ?? '-'} Å — ${judul}`)
