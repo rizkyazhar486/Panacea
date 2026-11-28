@@ -35,7 +35,8 @@ hemoglobin-4hhb.json
   source: RCSB PDB, https://www.rcsb.org/structure/4HHB
   licence: CC0 1.0
   evidence: X-ray crystallography
-  sha256: 96925a9751d6d176bbc5f6507e4e5d4641e3bc52432f8090a21426e6611bf65a
+  fields: element, chain, residue, resSeq, atomName, xyz (centred, ångström)
+  sha256: 03eb949204a06deff1cb353c42c598dbd731596b4f2f91cf267dc51b1059a9db
 
 dna-1bna.json
   level: Molecule/Atom
@@ -43,7 +44,8 @@ dna-1bna.json
   source: RCSB PDB, https://www.rcsb.org/structure/1BNA
   licence: CC0 1.0
   evidence: X-ray crystallography
-  sha256: d525cf1e876424e4c867f5ff5bff4278a4cb7ccd61dfdb2bf0b99a3b37c4e128
+  fields: element, chain, residue, resSeq, atomName, xyz (centred, ångström)
+  sha256: b93b110eaf5ff90c5ba167cfa37b7e84ba786223b15d18839e3fa6626b001abf
 
 actin-1atn.json
   level: Molecule/Atom
@@ -51,7 +53,8 @@ actin-1atn.json
   source: RCSB PDB, https://www.rcsb.org/structure/1ATN
   licence: CC0 1.0
   evidence: X-ray crystallography
-  sha256: 0a2d7218a576aa265c12fba85cf4d8bb7363cdfdf9dda70faa24dc299e5b26b4
+  fields: element, chain, residue, resSeq, atomName, xyz (centred, ångström)
+  sha256: 78021999342e3d3b83cde6de23c5a7b2d901b7162ea761ece6f29825366b040e
 
 insulin-3i40.json
   level: Molecule/Atom
@@ -59,7 +62,8 @@ insulin-3i40.json
   source: RCSB PDB, https://www.rcsb.org/structure/3I40
   licence: CC0 1.0
   evidence: X-ray crystallography
-  sha256: b87bed60292a637696a05f6715bcebd8e6b029874363d28613f97bb6cd2d0737
+  fields: element, chain, residue, resSeq, atomName, xyz (centred, ångström)
+  sha256: fa8ff3a356413bbaab41d618d585f7b9a5961e766ecafe27a29424b9a5005150
 
 elements.json
   level: Atom
