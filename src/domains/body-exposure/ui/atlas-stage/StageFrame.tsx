@@ -16,7 +16,7 @@ const WIDE_STRIP = 66
 /** A press that travels less than this is a tap on the handle, not a drag (px). */
 const TAP_SLOP = 6
 
-interface StageSlots {
+export interface StageSlots {
   plate: AtlasPlateMode
   depth: number
   viewer: ReactNode
@@ -29,6 +29,8 @@ interface StageSlots {
   inspectorBody: ReactNode
   /** Whole-body simulation dial; absent = no simulation control on the stage. */
   simulation?: ReactNode
+  /** The level-of-organisation picker (Body … Atom); absent = the body only. */
+  scaleControl?: ReactNode
 }
 
 export interface WideStageProps extends StageSlots {
@@ -39,7 +41,7 @@ export interface WideStageProps extends StageSlots {
   onTogglePanel: () => void
 }
 
-export function WideStage({ plate, depth, viewer, search, rail, regionChips, referenceChip, tabs, inspectorHeader, inspectorBody, simulation, title, caption, cameraButtons, panelOpen, onTogglePanel }: WideStageProps) {
+export function WideStage({ plate, depth, viewer, search, rail, regionChips, referenceChip, tabs, inspectorHeader, inspectorBody, simulation, scaleControl, title, caption, cameraButtons, panelOpen, onTogglePanel }: WideStageProps) {
   return (
     <section data-atlas-stage="v2" data-atlas-projection="wide" data-atlas-plate={plate} data-atlas-depth={depth} data-pmd-body-exposure="true" data-pmd-unclamped="true" data-pmd-liquid="off" aria-label="Body Exposure 3D atlas" style={{ color: TONE.text }}>
       <style>{STAGE_CSS}</style>
@@ -108,7 +110,7 @@ export function WideStage({ plate, depth, viewer, search, rail, regionChips, ref
             <div aria-hidden style={stageGlow} />
             <div style={{ position: 'absolute', top: 14, left: 14, right: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, pointerEvents: 'none' }}>
               <div style={{ pointerEvents: 'auto', maxWidth: '60%' }}>{search}</div>
-              <div style={{ pointerEvents: 'auto', display: 'flex', gap: 6 }}>{cameraButtons}</div>
+              <div style={{ pointerEvents: 'auto', display: 'flex', gap: 6 }}>{scaleControl}{cameraButtons}</div>
             </div>
             <div style={{ position: 'absolute', left: 14, top: 72, bottom: WIDE_STRIP + 8, display: 'flex', alignItems: 'center', pointerEvents: 'none' }}>
               <div style={{ pointerEvents: 'auto' }}>{rail}</div>
@@ -146,7 +148,7 @@ export interface PhoneStageProps extends StageSlots {
   depthWords: ReactNode
 }
 
-export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, referenceChip, tabs, inspectorHeader, inspectorBody, simulation, resetButton, depthBadge, peekTitle, peekAction, sheet, onSheet, depthWords }: PhoneStageProps) {
+export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, referenceChip, tabs, inspectorHeader, inspectorBody, simulation, scaleControl, resetButton, depthBadge, peekTitle, peekAction, sheet, onSheet, depthWords }: PhoneStageProps) {
   // Simple by default: the body, its name when tapped, and the depth words. Everything else waits behind "More".
   const [more, setMore] = useState(false)
   const moreButton = (
@@ -210,6 +212,7 @@ export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, re
             </>
           )}
           <div style={{ position: 'absolute', top: 10, right: 10, display: 'flex', gap: 8, pointerEvents: 'auto' }}>
+            {scaleControl}
             {moreButton}
             {resetButton}
           </div>
