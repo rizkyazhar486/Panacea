@@ -129,9 +129,19 @@ export interface PhoneStageProps extends StageSlots {
   peekAction: ReactNode
   sheet: SheetSnap
   onSheet: (next: SheetSnap) => void
+  /** The seven depths as a row of words under the body: the one control the simple stage keeps. */
+  depthWords: ReactNode
 }
 
-export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, referenceChip, tabs, inspectorHeader, inspectorBody, simulation, resetButton, depthBadge, peekTitle, peekAction, sheet, onSheet }: PhoneStageProps) {
+export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, referenceChip, tabs, inspectorHeader, inspectorBody, simulation, resetButton, depthBadge, peekTitle, peekAction, sheet, onSheet, depthWords }: PhoneStageProps) {
+  // Simple by default: the body, its name when tapped, and the depth words. Everything else waits behind "More".
+  const [more, setMore] = useState(false)
+  const moreButton = (
+    <button type="button" onClick={() => setMore((m) => !m)} aria-pressed={more} data-atlas-more className="as-focus as-fade"
+      style={{ ...glass, minHeight: 44, borderRadius: 9999, padding: '0 16px', color: TONE.text, fontSize: 13, fontWeight: 800, cursor: 'pointer' }}>
+      {more ? 'Simple' : 'More'}
+    </button>
+  )
   const stageRef = useRef<HTMLDivElement | null>(null)
   const [stageHeight, setStageHeight] = useState(640)
   const drag = useRef<{ startY: number; from: SheetSnap; moved: number } | null>(null)
@@ -173,16 +183,23 @@ export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, re
         {/* The HUD layer lies over the canvas; only its controls take pointer events, so taps and drags reach the body. */}
         <div style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: SHEET_PEEK, pointerEvents: 'none' }}>
           <div aria-hidden style={stageGlow} />
-          <div style={{ position: 'absolute', top: 10, left: 10, right: 10, display: 'flex', alignItems: 'flex-start', gap: 8, pointerEvents: 'none' }}>
-            <div style={{ pointerEvents: 'auto', flex: 1, minWidth: 0, display: 'flex' }}>{search}</div>
-            <div style={{ pointerEvents: 'auto' }}>{resetButton}</div>
+          {more && (
+            <>
+            <div style={{ position: 'absolute', top: 10, left: 10, right: 150, display: 'flex', alignItems: 'flex-start', gap: 8, pointerEvents: 'none' }}>
+              <div style={{ pointerEvents: 'auto', flex: 1, minWidth: 0, display: 'flex' }}>{search}</div>
+            </div>
+            <div style={{ position: 'absolute', left: 10, top: 64, bottom: 62, display: 'flex', alignItems: 'center', pointerEvents: 'none' }}>
+              <div style={{ pointerEvents: 'auto' }}>{rail}</div>
+            </div>
+            <div style={{ position: 'absolute', right: 10, top: 64, pointerEvents: 'none' }}>{depthBadge}</div>
+            {simulation && <div style={{ position: 'absolute', left: 72, right: 10, bottom: 62, display: 'flex', justifyContent: 'flex-end', pointerEvents: 'none' }}><div style={{ pointerEvents: 'auto', maxWidth: '100%' }}>{simulation}</div></div>}
+            <div style={{ position: 'absolute', left: 10, right: 10, bottom: 8, pointerEvents: 'auto' }}>{regionChips}</div>
+            </>
+          )}
+          <div style={{ position: 'absolute', top: 10, right: 10, display: 'flex', gap: 8, pointerEvents: 'auto' }}>
+            {moreButton}
+            {resetButton}
           </div>
-          <div style={{ position: 'absolute', left: 10, top: 64, bottom: 62, display: 'flex', alignItems: 'center', pointerEvents: 'none' }}>
-            <div style={{ pointerEvents: 'auto' }}>{rail}</div>
-          </div>
-          <div style={{ position: 'absolute', right: 10, top: 64, pointerEvents: 'none' }}>{depthBadge}</div>
-          {simulation && <div style={{ position: 'absolute', left: 72, right: 10, bottom: 62, display: 'flex', justifyContent: 'flex-end', pointerEvents: 'none' }}><div style={{ pointerEvents: 'auto', maxWidth: '100%' }}>{simulation}</div></div>}
-          <div style={{ position: 'absolute', left: 10, right: 10, bottom: 8, pointerEvents: 'auto' }}>{regionChips}</div>
         </div>
 
         <div
@@ -215,7 +232,7 @@ export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, re
               </div>
               {peekAction}
             </div>
-            <div style={{ marginTop: 8 }}>{tabs}</div>
+            <div style={{ marginTop: 8 }}>{more ? tabs : depthWords}</div>
           </div>
           {/* A peeking sheet is only its header; its content is not rendered, so nothing invisible is focusable. */}
           {sheet !== 'peek' && (

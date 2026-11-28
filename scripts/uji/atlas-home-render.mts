@@ -93,12 +93,13 @@ gagal('ponsel-proyeksi-lembar-mengintip', () => {
   assert.match(ponsel, /bottom:148px"><div data-stub-viewer=/, 'kanvas berakhir tepat di atas lembar yang mengintip'); assert.match(ponsel, /Tap any structure/)
   assert.match(ponsel, /aria-label="Open the inspector" aria-expanded="false"/)
 })
-gagal('ponsel-kontrol-yang-sama-tetap-ada', () => {
+gagal('ponsel-panggung-sederhana-tubuh-tidak-tertutup', () => {
+  // Ponsel mulai sederhana: tubuh, tujuh kata kedalaman di lembar, "More" dan reset. Cari, wilayah dan tahap ada di balik "More".
   assert.deepEqual([...penampilPonsel.layers], ['surface']); assert.equal(hitung(ponsel, /data-depth-stop="/g), 7)
-  assert.equal(hitung(/aria-label="Frame a body region"[^>]*>(.*?)<\/div>/s.exec(ponsel)?.[1] ?? '', /<button/g), 7)
-  assert.match(ponsel, /aria-label="Search a structure"/); assert.match(ponsel, /aria-label="Reset to whole body"/)
-  assert.equal(hitung(ponsel, /role="tab"/g), 3)
-  for (const n of ['>Anatomy<', '>Physiology<', '>Clinical<']) assert.ok(ponsel.includes(n), `label pendek ${n}`)
+  assert.match(ponsel, /aria-orientation="horizontal"/, 'kata kedalaman berbaris di bawah tubuh')
+  assert.match(ponsel, /data-atlas-more[^>]*aria-pressed="false"|aria-pressed="false"[^>]*data-atlas-more/); assert.match(ponsel, /aria-label="Reset to whole body"/)
+  assert.doesNotMatch(ponsel, /aria-label="Frame a body region"/); assert.doesNotMatch(ponsel, /aria-label="Search a structure"/)
+  assert.equal(hitung(ponsel, /role="tab"/g), 0)
   assert.doesNotMatch(ponsel, />1\. Anatomy</, 'label panjang meluap di 390px; hanya sebagai aria-label')
 })
 gagal('ponsel-lembar-mengintip-tidak-menyisakan-kontrol-tersembunyi', () => {

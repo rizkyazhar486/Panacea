@@ -390,6 +390,7 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, focusSystem = null }
       sheet={sheet}
       onSheet={setSheet}
       resetButton={resetButton}
+      depthWords={<DepthRail layers={ATLAS_LAYERS} depth={depth} labelled row onDepth={changeDepth} />}
       depthBadge={depthLayer && <DepthBadge layer={depthLayer} count={ATLAS_LAYERS.length} />}
       peekTitle={selectedStructure ? <>{selectedStructure.cleanName}{selectedStructure.side && <span style={{ color: TONE.dim, fontWeight: 600 }}> · {selectedStructure.side}</span>}</> : 'Tap any structure'}
       peekAction={selectedStructure && (

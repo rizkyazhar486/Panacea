@@ -31,13 +31,15 @@ const systemMetrics = [
 
 export function SimulationDial({ scenario, onScenario, running, stalled = false, onToggle, result, compact, insideHidden, onSeeInside }: SimulationDialProps) {
   // Hiding folds the card to one chip; the simulation keeps running so the lit body on the stage does not change.
-  const [hidden, setHidden] = useState(false)
+  // On a phone the card would cover the body, so it starts folded.
+  const [hidden, setHidden] = useState(compact)
   if (hidden) {
     return (
       <button
         type="button"
         onClick={() => setHidden(false)}
         aria-label="Show simulation controls"
+        data-sim-dial={result.ok ? result.scenarioKey : 'unavailable'}
         data-sim-dial-collapsed
         style={{ ...glass, minHeight: TOUCH, borderRadius: 9999, padding: '0 14px', display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer', color: TONE.text, fontSize: 12, fontWeight: 800 }}
       >
@@ -72,7 +74,7 @@ export function SimulationDial({ scenario, onScenario, running, stalled = false,
             <span style={{ fontSize: compact ? 11 : 13, fontWeight: 700, color: TONE.dim }}> L/min</span>
           </span>
           <span style={{ fontSize: 11, color: TONE.dim }}>Cardiac output</span>
-          <details open={!compact} key={compact ? 'compact' : 'wide'}>
+          <details>
             <summary style={{ minHeight: TOUCH, alignContent: 'center', cursor: 'pointer', fontSize: 12, color: TONE.dim }}>System outputs</summary>
             {resting.ok && <small style={{ color: TONE.dim }}>Top · scenario　 Bottom · rest</small>}
             <dl style={{ display: 'grid', gridTemplateColumns: 'auto auto', gap: '4px 10px', margin: 0, fontSize: 12, fontVariantNumeric: 'tabular-nums' }}>
