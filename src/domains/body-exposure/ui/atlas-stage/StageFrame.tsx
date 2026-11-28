@@ -52,25 +52,25 @@ export function WideStage({ plate, depth, viewer, search, rail, regionChips, ref
             </div>
             <nav aria-label="Atlas modules" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11 }}>
               <a href="#/body-exposure/canonical" style={{ color: TONE.dim, textDecoration: 'none', padding: '2px 8px', borderRadius: 6, border: `1px solid ${TONE.line}`, background: 'rgba(255,255,255,0.02)' }}>
-                Canonical 3D
+                3D
               </a>
               <a href="#/body-exposure/fetal-dataset" style={{ color: TONE.dim, textDecoration: 'none', padding: '2px 8px', borderRadius: 6, border: `1px solid ${TONE.line}`, background: 'rgba(255,255,255,0.02)' }}>
-                Fetal Dataset
+                Fetal
               </a>
               <a href="#/radiology" style={{ color: TONE.dim, textDecoration: 'none', padding: '2px 8px', borderRadius: 6, border: `1px solid ${TONE.line}`, background: 'rgba(255,255,255,0.02)' }}>
-                Radiology MPR
+                MPR
               </a>
               <a href="#/fitness-hub?view=life-continuum" style={{ color: TONE.liveText, textDecoration: 'none', padding: '2px 8px', borderRadius: 6, border: `1px solid ${TONE.live}`, background: 'rgba(0, 191, 99, 0.08)', fontWeight: 700 }}>
-                Life 3D (12 Levels)
+                Life3D
               </a>
               <a href="#/fitness-hub?view=twin-studio" style={{ color: TONE.dim, textDecoration: 'none', padding: '2px 8px', borderRadius: 6, border: `1px solid ${TONE.line}`, background: 'rgba(255,255,255,0.02)' }}>
-                CAD/CAE Twin
+                Twin
               </a>
               <a href="#/clinical-hub" style={{ color: TONE.dim, textDecoration: 'none', padding: '2px 8px', borderRadius: 6, border: `1px solid ${TONE.line}`, background: 'rgba(255,255,255,0.02)' }}>
                 Clinical
               </a>
               <a href="#/emr" style={{ color: TONE.ref, textDecoration: 'none', padding: '2px 8px', borderRadius: 6, border: `1px solid ${TONE.ref}`, background: 'rgba(56, 189, 248, 0.08)', fontWeight: 700 }}>
-                AI EMR ↗
+                EMR
               </a>
               <button
                 type="button"
@@ -82,7 +82,7 @@ export function WideStage({ plate, depth, viewer, search, rail, regionChips, ref
                 }}
                 style={{ color: TONE.liveText, padding: '2px 8px', borderRadius: 6, border: `1px solid ${TONE.live}`, background: 'rgba(0, 191, 99, 0.12)', fontWeight: 700, cursor: 'pointer' }}
               >
-                Local Hub · QR
+                Hub
               </button>
             </nav>
           </div>
