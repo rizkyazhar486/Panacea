@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { Cell3D, keteranganCuplikan } from '../../components/Cell3D'
 import {
   ORGANEL, JALUR_METABOLIK, RANTAI, ringkasJalur, neracaGlukosa, neracaAsamLemak,
@@ -24,10 +24,13 @@ import { SubcellularMitochondrialAutophagyConsole } from '../../domains/quantum-
 // yang tidak punya mitokondria tetap hidup.
 // ─────────────────────────────────────────────────────────────────────────────
 
-type Tab = 'sel' | 'glikolisis' | 'tca' | 'rantai' | 'neraca' | 'mitokondria' | 'quantum-binder'
+const CellularImmunology3DViewport = lazy(() => import('./CellularImmunology3DViewport'))
+
+type Tab = 'atlas-sel' | 'sel' | 'glikolisis' | 'tca' | 'rantai' | 'neraca' | 'mitokondria' | 'quantum-binder'
 
 const TABS: Array<{ id: Tab; label: string }> = [
-  { id: 'sel', label: 'Cell' },
+  { id: 'atlas-sel', label: '3D Cells · Blood · Antibody · Cytokines' },
+  { id: 'sel', label: 'Organelles (3D Cell)' },
   { id: 'glikolisis', label: 'Glycolysis' },
   { id: 'tca', label: 'TCA cycle' },
   { id: 'rantai', label: 'Respiratory chain' },
@@ -37,7 +40,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
 ]
 
 export function CellLab() {
-  const [tab, setTab] = useState<Tab>('sel')
+  const [tab, setTab] = useState<Tab>('atlas-sel')
   const [sliceDepth, setSliceDepth] = useState<number>(1.5)
   const [organel, setOrganel] = useState<string | null>(null)
   const [tahapAktif, setTahapAktif] = useState(0)
@@ -116,6 +119,12 @@ export function CellLab() {
           </button>
         ))}
       </div>
+
+      {tab === 'atlas-sel' && (
+        <Suspense fallback={<div className="grid place-items-center rounded-2xl border border-white/10 bg-slate-950 p-6 font-mono text-xs text-slate-300" style={{ height: 300 }}>Loading 3D Blood, Immune, Antibody &amp; Cytokine Studio…</div>}>
+          <CellularImmunology3DViewport />
+        </Suspense>
+      )}
 
       {tab === 'sel' && (
         <>
