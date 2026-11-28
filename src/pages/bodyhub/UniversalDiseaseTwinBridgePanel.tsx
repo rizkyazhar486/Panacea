@@ -297,14 +297,14 @@ export function UniversalDiseaseTwinBridgePanel() {
             <div className="font-bold uppercase tracking-wider text-emerald-200">
               Multiscale Biological Cascade (Molecule → Ecosystem)
             </div>
-            <ul className="mt-2 grid gap-1.5">
-              <li><strong className="text-cyan-200">Molecule: </strong><span className="text-slate-100">{result.cascade.molecule}</span></li>
-              <li><strong className="text-cyan-200">Organelle: </strong><span className="text-slate-100">{result.cascade.organelle}</span></li>
-              <li><strong className="text-cyan-200">Cell: </strong><span className="text-slate-100">{result.cascade.cell}</span></li>
-              <li><strong className="text-cyan-200">Tissue: </strong><span className="text-slate-100">{result.cascade.tissue}</span></li>
-              <li><strong className="text-cyan-200">Organ &amp; System: </strong><span className="text-slate-100">{result.cascade.organ} · {result.cascade.organSystem}</span></li>
-              <li><strong className="text-emerald-200">Ecosystem / Exposome: </strong><span className="text-slate-100">{result.cascade.ecosystemDriver}</span></li>
-            </ul>
+            <div className="mt-2 grid gap-1.5">
+              <p><strong className="text-cyan-200">Molecule: </strong><span className="text-slate-100">{result.cascade.molecule}</span></p>
+              <p><strong className="text-cyan-200">Organelle: </strong><span className="text-slate-100">{result.cascade.organelle}</span></p>
+              <p><strong className="text-cyan-200">Cell: </strong><span className="text-slate-100">{result.cascade.cell}</span></p>
+              <p><strong className="text-cyan-200">Tissue: </strong><span className="text-slate-100">{result.cascade.tissue}</span></p>
+              <p><strong className="text-cyan-200">Organ &amp; System: </strong><span className="text-slate-100">{result.cascade.organ} · {result.cascade.organSystem}</span></p>
+              <p><strong className="text-emerald-200">Ecosystem / Exposome: </strong><span className="text-slate-100">{result.cascade.ecosystemDriver}</span></p>
+            </div>
           </div>
         </div>
       </div>
