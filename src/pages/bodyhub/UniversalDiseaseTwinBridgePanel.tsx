@@ -5,7 +5,7 @@ import { useOptionalStore } from '../../lib/store'
 import {
   extractEmrPatientToBodyTwin,
   publishBodyToEmrHandoff,
-} from '../../domains/body-exposure'
+} from '../../domains/body-exposure/engine/bodyDigitalTwinEmrBus'
 import {
   SKDI_ALL_SYSTEMS,
   SKDI_TOTAL_DISEASE_COUNT,

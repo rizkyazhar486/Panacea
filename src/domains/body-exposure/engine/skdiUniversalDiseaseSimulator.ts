@@ -53,18 +53,31 @@ export const SKDI_ALL_SYSTEMS: readonly SkdiDiseaseSystem[] = [
   'Forensik & Medikolegal',
 ]
 
+const CLINICAL_SEARCH_SYNONYMS: Record<string, readonly string[]> = {
+  stroke: ['infark serebral', 'serebrovaskular', 'perdarahan intraserebral', 'tia', 'iskemik', 'stroke'],
+  asthma: ['asma'],
+  'heart attack': ['infark miokard', 'angina'],
+  hypertension: ['hipertensi'],
+  kidney: ['ginjal', 'nefr', 'uremia'],
+  liver: ['hepat', 'sirosis', 'bilier'],
+  seizure: ['kejang', 'epilepsi'],
+  tuberculosis: ['tuberkulosis', 'tb'],
+  pneumonia: ['pneumonia', 'bronkopneumonia'],
+}
+
 export function searchSkdiDiseases(
   query: string,
   systemFilter: SkdiDiseaseSystem | 'ALL' = 'ALL',
   limit = 40,
 ): readonly SkdiDiseaseEntry[] {
   const q = query.trim().toLowerCase()
+  const terms = q ? [q, ...(CLINICAL_SEARCH_SYNONYMS[q] ?? [])] : []
   const out: SkdiDiseaseEntry[] = []
   for (const item of SKDI_DISEASE_LIST) {
     if (systemFilter !== 'ALL' && item.system !== systemFilter) continue
-    if (q) {
+    if (terms.length > 0) {
       const hay = `${item.disease} ${item.system} ${item.subsection ?? ''} ${item.level}`.toLowerCase()
-      if (!hay.includes(q)) continue
+      if (!terms.some((term) => hay.includes(term))) continue
     }
     out.push(item)
     if (out.length >= limit) break
