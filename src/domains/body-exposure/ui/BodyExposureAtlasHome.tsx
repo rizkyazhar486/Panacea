@@ -29,7 +29,9 @@ import { PhoneStage, WideStage } from './atlas-stage/StageFrame'
 import { CameraButton, CouplingBadge, DepthBadge, Note, ReferenceChip, RegionChips, ResetGlyph, Segmented, StageTabs, type SegmentOption } from './atlas-stage/StagePieces'
 import { StageSearch, type StageSearchHit } from './atlas-stage/StageSearch'
 import { SimulationDial } from './atlas-stage/SimulationDial'
-import { planScenarioMotion } from '../engine/body-motion/bodyMotion'
+import { NORMAL, SKENARIO, simulate as solveBodySim, type SimInput } from '../../../lib/bodySim'
+import { planBodyMotion } from '../engine/body-motion/bodyMotion'
+import { applyEnvironmentToPhysiology, DEFAULT_ENVIRONMENT, type EnvironmentExposomeInput } from '../engine/environmentPhysiologyCoupling'
 import { TONE, TOUCH, eyebrow, paragraph, primaryButton, subtleButton } from './atlas-stage/stageTokens'
 import { ATLAS_LAYERS, ANATOMICAL_REGIONS, type AtlasStage, type SelectedStructureInfo } from '../engine/atlasHomeConfig'
 import { planStageLayers, plateShows, type AtlasLayerId, type AtlasLayerOverrides, type AtlasPlateMode } from '../engine/atlas-stage/stageLayers'
@@ -115,11 +117,34 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, focusSystem = null }
   const [clinicalTool, setClinicalTool] = useState<ClinicalTool>('vascular')
   // Whole-body simulation lit on the anatomy. Starts at rest and running; the viewer keeps it still under reduced motion.
   const [simScenario, setSimScenario] = useState('normal')
+  const [customInput, setCustomInput] = useState<SimInput>(() => ({ ...NORMAL }))
+  const [customModified, setCustomModified] = useState(false)
+  const [envInput, setEnvInput] = useState<EnvironmentExposomeInput>(() => ({ ...DEFAULT_ENVIRONMENT }))
   const [simRunning, setSimRunning] = useState(true)
   /** The viewer stopped the light because this device could not keep up; Play tries again. */
   const [simStalled, setSimStalled] = useState(false)
   const handleMotionStall = useCallback(() => { setSimRunning(false); setSimStalled(true) }, [])
-  const simResult = useMemo(() => planScenarioMotion(simScenario), [simScenario])
+
+  const handleSelectScenario = useCallback((nextKey: string) => {
+    setSimScenario(nextKey)
+    const found = SKENARIO.find((item) => item.key === nextKey)
+    if (found) { setCustomInput({ ...found.input }); setCustomModified(false) }
+    setSimStalled(false)
+  }, [])
+  const handleChangeInput = useCallback((patch: Partial<SimInput>) => {
+    setCustomInput((prev) => ({ ...prev, ...patch })); setCustomModified(true); setSimStalled(false)
+  }, [])
+  const handleChangeEnvironment = useCallback((patch: Partial<EnvironmentExposomeInput>) => {
+    setEnvInput((prev) => ({ ...prev, ...patch })); setCustomModified(true); setSimStalled(false)
+  }, [])
+  const handleResetInput = useCallback(() => {
+    const found = SKENARIO.find((item) => item.key === simScenario)
+    setCustomInput({ ...(found ? found.input : NORMAL) }); setEnvInput({ ...DEFAULT_ENVIRONMENT }); setCustomModified(false); setSimStalled(false)
+  }, [simScenario])
+
+  const coupledEnv = useMemo(() => applyEnvironmentToPhysiology(customInput, envInput), [customInput, envInput])
+  const liveSimOutput = useMemo(() => solveBodySim(coupledEnv.effectiveInput), [coupledEnv])
+  const simResult = useMemo(() => planBodyMotion(coupledEnv.effectiveInput, simScenario), [coupledEnv, simScenario])
   const motion = simRunning && simResult.ok ? simResult : null
 
   const plan = useMemo(() => planStageLayers({ depth, mode, overrides }), [depth, mode, overrides])
@@ -349,10 +374,17 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, focusSystem = null }
     referenceChip: <ReferenceChip tight={!isDesktop} />,
     simulation: (
       <SimulationDial
-        scenario={simScenario} onScenario={setSimScenario} running={simRunning} stalled={simStalled} onToggle={() => { setSimStalled(false); setSimRunning((r) => !r) }}
+        scenario={simScenario} onScenario={handleSelectScenario} running={simRunning} stalled={simStalled} onToggle={() => { setSimStalled(false); setSimRunning((r) => !r) }}
         result={simResult} compact={!isDesktop}
         insideHidden={!layers.has('cardiovascular') && !layers.has('visceral')}
         onSeeInside={() => changeDepth(ATLAS_LAYERS.findIndex((l) => l.id === 'cardiovascular'))}
+        liveInput={customInput}
+        liveOutput={liveSimOutput}
+        isCustomModified={customModified}
+        onChangeInput={handleChangeInput}
+        onResetInput={handleResetInput}
+        environment={envInput}
+        onChangeEnvironment={handleChangeEnvironment}
       />
     ),
     tabs: <StageTabs tabs={STAGES} value={stage} compact={!isDesktop} onChange={openStage} />,

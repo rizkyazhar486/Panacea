@@ -343,7 +343,7 @@ function latarGradasi(atas: number, bawah: number): THREE.Texture {
 // Ganti dengan material fisik dielektrik per jenis jaringan (warna sumber tetap).
 // Pencahayaan studio mode anatomi: ambient rendah + key/rim kuat memberi
 // pemodelan bentuk (chiaroscuro) sehingga relief otot terbaca, bukan siluet datar.
-const STUDIO = { ambient: 0.12, key: 1.7, fill: 0.35, rim: 1.1, env: 0.55 } as const
+const STUDIO = { ambient: 0.26, key: 2.25, fill: 0.72, rim: 1.65, env: 0.92 } as const
 
 function shadeTissue(material: THREE.Material): THREE.Material {
   if (!(material instanceof THREE.MeshStandardMaterial)) return material.clone()
@@ -477,8 +477,8 @@ export function Body3D({
     }
     renderer.setClearColor(0x0a0a0f, 1)
     renderer.outputColorSpace = THREE.SRGBColorSpace
-    renderer.toneMapping = THREE.NeutralToneMapping
-    renderer.toneMappingExposure = 1.1
+    renderer.toneMapping = THREE.ACESFilmicToneMapping
+    renderer.toneMappingExposure = 1.18
     renderer.localClippingEnabled = true
     container.appendChild(renderer.domElement)
     rendererRef.current = renderer
@@ -494,7 +494,7 @@ export function Body3D({
     scene.environmentIntensity = STUDIO.env
     pmrem.dispose()
 
-    latarRef.current = latarGradasi(0x141922, 0x05070b)
+    latarRef.current = latarGradasi(0x182638, 0x060b14)
     scene.background = latarRef.current
 
     const ambient = new THREE.AmbientLight(0xffffff, STUDIO.ambient)
@@ -505,7 +505,7 @@ export function Body3D({
     const fill = new THREE.DirectionalLight(0xe8f0ff, STUDIO.fill)
     fill.position.set(-3, 1, -2)
     scene.add(fill)
-    const tepi = new THREE.DirectionalLight(0xdce8ff, STUDIO.rim)
+    const tepi = new THREE.DirectionalLight(0xbbeeff, STUDIO.rim)
     tepi.position.set(-2.5, 2.5, -3)
     scene.add(tepi)
     lightsRef.current = { ambient, key, fill, tepi }
