@@ -4,15 +4,16 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
-  ABILITIES, abilityForKey, describeAtom, explodeOffset, formatSize, groupResidues, partName, residueKey, residueName, segmentId,
+  ABILITIES, abilityForKey, declaredUnit, describeAtom, explodeOffset, formatDistance, formatSize, groupResidues, partName, residueKey, residueName, segmentId,
   type AtomRecord,
 } from '../../src/domains/body-exposure/engine/scale/specimenParts.ts'
 
 const gagal = (nama: string, f: () => void) => { try { f() } catch (e) { throw new Error(`[${nama}] ${(e as Error).message}`) } }
 
-gagal('empat-gerakan-dengan-tombol-unik', () => {
-  assert.deepEqual(ABILITIES.map((a) => a.key), ['Q', 'W', 'E', 'R'])
-  assert.equal(new Set(ABILITIES.map((a) => a.id)).size, 4)
+gagal('lima-gerakan-dengan-tombol-unik', () => {
+  assert.deepEqual(ABILITIES.map((a) => a.key), ['Q', 'W', 'E', 'R', 'D'])
+  assert.equal(new Set(ABILITIES.map((a) => a.id)).size, 5)
+  assert.equal(abilityForKey('d')?.id, 'measure')
   assert.equal(abilityForKey('e')?.id, 'explode')
   assert.equal(abilityForKey('x'), undefined)
 })
@@ -51,6 +52,40 @@ gagal('nama-segmen-dan-ukuran-terukur', () => {
 gagal('tarik-terpisah-menjauh-dari-pusat', () => {
   assert.deepEqual(explodeOffset([2, 0, -1], [0, 0, 0], 0.5), [1, 0, -0.5])
   assert.deepEqual(explodeOffset([3, 3, 3], [3, 3, 3], 1), [0, 0, 0])
+})
+
+gagal('jarak-dalam-satuan-berkas-tiga-angka-penting', () => {
+  assert.equal(formatDistance(2.137, 'Å'), '2.14 Å')
+  assert.equal(formatDistance(11.522, 'Å'), '1.15 nm')
+  assert.equal(formatDistance(4.6512, 'µm'), '4.65 µm')
+  assert.equal(formatDistance(0.0421, 'µm'), '42.1 nm')
+  assert.equal(formatDistance(125.4, 'µm'), '125 µm')
+})
+
+gagal('satuan-hanya-bila-berkas-menyatakannya', () => {
+  assert.equal(declaredUnit({ unit: 'micrometre' }), 'µm')
+  assert.equal(declaredUnit({}), null)
+  assert.equal(declaredUnit(null), null)
+  // Setiap mesh yang dibundel menyatakan satuannya di extras adegan, jadi Measure tersedia di semuanya.
+  for (const f of ['tissue-liver', 'cell-macrophage', 'mitochondrion']) {
+    const b = readFileSync(`public/scale/${f}.glb`)
+    const json = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8')) as { scenes: { extras?: unknown }[] }
+    assert.equal(declaredUnit(json.scenes[0].extras), 'µm', f)
+  }
+})
+
+gagal('besi-haem-berjarak-ikatan-dari-histidin-proksimal', () => {
+  // Uji kewarasan satuan ångström pada berkas nyata: tiap Fe haem duduk ~2 Å dari NE2 histidin proksimal
+  // (His87 pada rantai alfa A/C, His92 pada rantai beta B/D).
+  const m = JSON.parse(readFileSync('public/scale/hemoglobin-4hhb.json', 'utf8')) as AtomRecord & { xyz: number[] }
+  const at = (i: number) => m.xyz.slice(i * 3, i * 3 + 3)
+  for (const [ch, his] of [['A', 87], ['B', 92], ['C', 87], ['D', 92]] as const) {
+    const fe = m.element.findIndex((e, i) => e === 'Fe' && m.chain[i] === ch)
+    const ne = m.element.findIndex((_, i) => m.chain[i] === ch && m.resSeq![i] === his && m.atomName![i] === 'NE2')
+    assert.ok(fe >= 0 && ne >= 0, ch)
+    const d = Math.hypot(...at(fe).map((v, k) => v - at(ne)[k]))
+    assert.ok(d > 1.9 && d < 2.4, `${ch}: ${formatDistance(d, 'Å')}`)
+  }
 })
 
 console.log('specimen-parts: OK')
