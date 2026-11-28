@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Fold } from '../../shared/ui/Fold'
 import { WhenOpened } from '../../shared/ui/WhenOpened'
@@ -29,6 +29,7 @@ const PersonalAvatarCameraCapture = lazy(() => import('./PersonalAvatarCameraCap
 const QuantumElementStage = lazy(() => import('./QuantumElementStage'))
 const SurgicalRoboticsAnesthesiaLab = lazy(() => import('./SurgicalRoboticsAnesthesiaLab'))
 const EtCausalisExplorerPanel = lazy(() => import('../../components/reality-view/EtCausalisExplorerPanel'))
+const LifeOrganization3DStage = lazy(() => import('./LifeOrganization3DStage'))
 import { BodyScaleLadder, type BodyScaleRung } from './BodyScaleLadder'
 
 function mapBodySystemToAnatomicalSystem(systemId: BodySystemId | null): AnatomicalSystemId | null {
@@ -63,6 +64,7 @@ export type SimulationDomain =
   | 'robotics-anesthesia'
   | 'quantum-element'
   | 'pharmacology'
+  | 'life-continuum'
 
 interface UnifiedHumanSimulationProjectorProps {
   selectedSystemId: BodySystemId
@@ -161,6 +163,12 @@ const DOMAINS: DomainDefinition[] = [
     description: 'Biological periodic table and textbook hydrogenic quantum probability density clouds.',
   },
   {
+    id: 'life-continuum',
+    label: 'Life 3D (12 Levels)',
+    scale: '10⁻¹² m → 10⁷ m',
+    description: 'Interactive 3D continuum from Quantum, Atom, Molecule, Organelle, Cell & Tissue to Organ, System, Organism, Population, Ecosystem & Biosphere.',
+  },
+  {
     id: 'pharmacology',
     label: 'Pharmacology',
     scale: 'target → system effect',
@@ -206,6 +214,7 @@ export default function UnifiedHumanSimulationProjector({
   const [internalDomain, setInternalDomain] = useState<SimulationDomain>('anatomy')
   const [selectedStructureName, setSelectedStructureName] = useState<string | null>(null)
   const [semanticZoom, setSemanticZoom] = useState<{ scale: BodySemanticScale; relativeZoom: number }>({ scale: 'whole-body', relativeZoom: 1 })
+  const detailStageRef = useRef<HTMLDivElement | null>(null)
   const domain = requestedDomain ?? internalDomain
   const systems = useMemo(() => resolveBodySystemSourceWave(), [])
   const currentSystem = systems.find((system) => system.id === selectedSystemId) ?? systems[0]!
@@ -218,6 +227,10 @@ export default function UnifiedHumanSimulationProjector({
   const microscopic = isMicroscopicBodyScale(semanticZoom.scale)
   const isEndoscopy = domain === 'endoscopy'
   const hideReferenceAtlasCanvas = isEndoscopy
+  const microscopeAlreadyShowsDomain =
+    !hideReferenceAtlasCanvas &&
+    (((semanticZoom.scale === 'cell' || semanticZoom.scale === 'organelle') && domain === 'cell') ||
+      (semanticZoom.scale === 'genome' && domain === 'genome'))
   const selectedStructureEducation = useMemo(() => {
     if (!selectedStructureName) return ''
     return penjelasanTertulis(selectedStructureName, selectedStructureName).replace(/\*\*/g, '')
@@ -310,6 +323,8 @@ export default function UnifiedHumanSimulationProjector({
         return <SurgicalLab selectedSourceStructureName={selectedStructureName} />
       case 'robotics-anesthesia':
         return <SurgicalRoboticsAnesthesiaLab />
+      case 'life-continuum':
+        return <LifeOrganization3DStage />
       case 'quantum-element':
         return <QuantumElementStage />
       case 'pharmacology':
@@ -407,6 +422,9 @@ export default function UnifiedHumanSimulationProjector({
               setSemanticZoom({ scale: rung.scale, relativeZoom: stop.minRelativeZoom })
             }
             selectDomain(rung.domain)
+            if (rung.id !== 'body') {
+              requestAnimationFrame(() => detailStageRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+            }
           }}
         />
       )}
@@ -502,18 +520,26 @@ export default function UnifiedHumanSimulationProjector({
         />
       )}
 
-      {!hideReferenceAtlasCanvas && microscopic && (
+      <div ref={detailStageRef}>
+      {!hideReferenceAtlasCanvas && (microscopic || semanticZoom.scale === 'organ') && (
         <div className="border-t border-white/[.08] p-2 sm:p-3" data-semantic-microscope-active={semanticZoom.scale}>
           <Suspense fallback={<ProjectorLoader label={semanticStop.label + ' detail'} />}>
-            <SemanticMicroscopeStage scale={semanticZoom.scale} selectedSystemId={selectedSystemId} />
+            <SemanticMicroscopeStage
+              scale={semanticZoom.scale}
+              selectedSystemId={selectedSystemId}
+              onOpenGenome={() => { openScale('genome'); selectDomain('genome') }}
+            />
           </Suspense>
         </div>
       )}
 
-      <div className="border-t border-white/[.08] p-2 sm:p-3">
-        <Suspense fallback={<ProjectorLoader label={current.label} />}>
-          {renderDomain()}
-        </Suspense>
+      {!microscopeAlreadyShowsDomain && (
+        <div className="border-t border-white/[.08] p-2 sm:p-3">
+          <Suspense fallback={<ProjectorLoader label={current.label} />}>
+            {renderDomain()}
+          </Suspense>
+        </div>
+      )}
       </div>
     </section>
   )

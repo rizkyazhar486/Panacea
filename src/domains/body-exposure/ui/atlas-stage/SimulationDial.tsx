@@ -153,7 +153,7 @@ export function SimulationDial({
             onClick={() => setEditOpen((v) => !v)}
             style={{ width: '100%', minHeight: TOUCH, borderRadius: 10, border: `1px solid ${TONE.lineStrong}`, background: editOpen ? 'rgba(56, 189, 248, 0.14)' : TONE.panelSolid, color: TONE.ref, fontSize: 12, fontWeight: 700, padding: '0 12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}
           >
-            <span>Modify Vitals &amp; Environment {isCustomModified ? '(Custom)' : '(14 live inputs)'}</span>
+            <span>{isCustomModified ? 'Vitals (Custom)' : 'Edit Vitals'}</span>
             <span aria-hidden>{editOpen ? '▾' : '▸'}</span>
           </button>
 

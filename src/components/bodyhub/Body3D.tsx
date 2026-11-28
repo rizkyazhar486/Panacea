@@ -368,7 +368,7 @@ function shadeTissue(material: THREE.Material): THREE.Material {
     clearcoatRoughness: s.clearcoatRoughness,
     sheen: s.sheen,
     sheenRoughness: s.sheenRoughness,
-    sheenColor: material.color.clone().lerp(new THREE.Color(1, 1, 1), 0.35),
+    sheenColor: material.color.clone().lerp(new THREE.Color(s.tissue === 'muscle' || s.tissue === 'viscera' || s.tissue === 'skin' ? 0xffd2be : 0xffffff), 0.42),
   })
   fisik.userData = { ...material.userData, body3dTissue: s.tissue }
   return fisik
@@ -488,11 +488,33 @@ export function Body3D({
     // sementaranya langsung dilepas setelah render target terbentuk.
     const pmrem = new THREE.PMREMGenerator(renderer)
     const ruang = new RoomEnvironment()
-    const lingkungan = pmrem.fromScene(ruang, 0.04)
+    // Three sculptural clinical-studio softbox panels baked into PMREM for wet-organ & muscle rim highlights
+    const softboxGeo = new THREE.PlaneGeometry(5, 3)
+    const keyBox = new THREE.Mesh(softboxGeo, new THREE.MeshBasicMaterial({ color: 0xfff3e2, side: THREE.DoubleSide }))
+    keyBox.position.set(4, 5, 4); keyBox.lookAt(0, 1, 0)
+    const rimBox = new THREE.Mesh(softboxGeo, new THREE.MeshBasicMaterial({ color: 0x7dd3fc, side: THREE.DoubleSide }))
+    rimBox.position.set(-4.5, 3, -4.5); rimBox.lookAt(0, 1, 0)
+    const topBox = new THREE.Mesh(softboxGeo, new THREE.MeshBasicMaterial({ color: 0xeef6ff, side: THREE.DoubleSide }))
+    topBox.position.set(0, 7, 1); topBox.lookAt(0, 0, 0)
+    ruang.add(keyBox, rimBox, topBox)
+    const lingkungan = pmrem.fromScene(ruang, 0.035)
+    softboxGeo.dispose()
+    ;(keyBox.material as THREE.Material).dispose()
+    ;(rimBox.material as THREE.Material).dispose()
+    ;(topBox.material as THREE.Material).dispose()
     ruang.dispose()
     scene.environment = lingkungan.texture
     scene.environmentIntensity = STUDIO.env
     pmrem.dispose()
+
+    // Subtle grounded studio pedestal ring at y = 0 (kept outside anatomical layer groups)
+    const pedestalGeo = new THREE.RingGeometry(0.32, 0.56, 64)
+    const pedestalMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false })
+    const pedestal = new THREE.Mesh(pedestalGeo, pedestalMat)
+    pedestal.name = 'panacea-studio-pedestal'
+    pedestal.rotation.x = -Math.PI / 2
+    pedestal.position.y = 0.004
+    scene.add(pedestal)
 
     latarRef.current = latarGradasi(0x182638, 0x060b14)
     scene.background = latarRef.current
@@ -824,6 +846,9 @@ export function Body3D({
       groupsRef.current = {}
       senseRef.current = null
 
+      scene.remove(pedestal)
+      pedestalGeo.dispose()
+      pedestalMat.dispose()
       lingkungan.dispose()
       latarRef.current?.dispose()
       latarRef.current = null

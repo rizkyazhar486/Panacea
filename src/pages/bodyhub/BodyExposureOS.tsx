@@ -60,6 +60,10 @@ const DOMAIN_ALIASES: Record<string, SimulationDomain> = {
   elements: 'quantum-element',
   pharmacology: 'pharmacology',
   drugs: 'pharmacology',
+  'life-continuum': 'life-continuum',
+  life: 'life-continuum',
+  ecosystem: 'life-continuum',
+  biosphere: 'life-continuum',
 }
 
 function resolveExposureMode(value: string | null): ExposureMode | null {
@@ -74,7 +78,7 @@ function modeForDomain(domain: SimulationDomain): ExposureMode {
     : domain === 'imaging' ? 'imaging'
     : domain === 'endoscopy' ? 'endoscopy'
     : domain === 'surgery' || domain === 'robotics-anesthesia' ? 'surgery'
-    : domain === 'cell' || domain === 'genome' || domain === 'quantum-element' ? 'molecular'
+    : domain === 'cell' || domain === 'genome' || domain === 'quantum-element' || domain === 'life-continuum' ? 'molecular'
     : domain === 'pathophysiology' || domain === 'pharmacology' ? 'clinical'
     : 'atlas'
 }

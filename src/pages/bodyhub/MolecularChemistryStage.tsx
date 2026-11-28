@@ -5,6 +5,7 @@ import { Molecule3DViewer, type MoleculeRenderMode } from './Molecule3DViewer'
 
 interface MolecularChemistryStageProps {
   selectedSystemId: BodySystemId
+  onOpenGenome?: () => void
 }
 
 type CompoundCategory = 'all' | 'energy' | 'neuro' | 'hormone'
@@ -97,7 +98,7 @@ const CATEGORY_TABS: readonly { id: CompoundCategory; label: string }[] = [
   { id: 'hormone', label: 'Hormones & Lipid' },
 ]
 
-export default function MolecularChemistryStage({ selectedSystemId }: MolecularChemistryStageProps) {
+export default function MolecularChemistryStage({ selectedSystemId, onOpenGenome }: MolecularChemistryStageProps) {
   const [category, setCategory] = useState<CompoundCategory>('all')
   const [selectedId, setSelectedId] = useState<string>(() => SYSTEM_DEFAULT_COMPOUND[selectedSystemId] ?? 'atp')
   const [renderMode, setRenderMode] = useState<MoleculeRenderMode>('ball-and-stick')
@@ -173,6 +174,24 @@ export default function MolecularChemistryStage({ selectedSystemId }: MolecularC
             </div>
           </details>
         </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-white/[.07] bg-slate-950/70 px-3 py-2 font-mono text-xs">
+        <span className="text-slate-400">Core Life Molecules:</span>
+        <button type="button" onClick={() => { setCategory('energy'); setSelectedId('atp') }} className="min-h-[44px] rounded-lg border border-amber-300/35 bg-amber-500/10 px-2.5 font-bold text-amber-200">
+          ATP (Energy)
+        </button>
+        <button type="button" onClick={() => { setCategory('hormone'); setSelectedId('cholesterol') }} className="min-h-[44px] rounded-lg border border-rose-300/35 bg-rose-500/10 px-2.5 font-bold text-rose-200">
+          Lipid · Cholesterol (Bilayer)
+        </button>
+        <button type="button" onClick={() => { setCategory('energy'); setSelectedId('glucose') }} className="min-h-[44px] rounded-lg border border-emerald-300/35 bg-emerald-500/10 px-2.5 font-bold text-emerald-200">
+          Glucose (Metabolism)
+        </button>
+        {onOpenGenome && (
+          <button type="button" onClick={onOpenGenome} className="min-h-[44px] rounded-lg border border-violet-300/45 bg-violet-500/15 px-2.5 font-bold text-violet-200">
+            DNA Double Helix &amp; Proteins (14 PDB/AlphaFold) →
+          </button>
+        )}
       </div>
 
       <div className="relative h-[270px] border-b border-white/[.07] bg-[radial-gradient(circle_at_50%_45%,rgba(34,211,238,.10),transparent_62%)] sm:h-[340px]" data-molecule-selected={selected.id}>
