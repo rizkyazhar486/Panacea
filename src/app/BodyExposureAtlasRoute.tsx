@@ -4,13 +4,16 @@
 // reach into src/components. This file is the one place that knows both sides. It contains no decisions:
 // only the mapping from the stage's contract to the viewer's props and camera channel.
 
-import { lazy, Suspense, useMemo } from 'react'
+import { lazy, Suspense, useCallback, useMemo } from 'react'
+import { metricSnapshot } from '../lib/panaceaLongitudinalState'
+import { useOptionalLongitudinalState } from '../lib/useLongitudinalState'
 import { Body3D, CT_WINDOWS, MOTION_OFF, type AnatomyLayer } from '../components/bodyhub/Body3D'
 import { ScaleViewer } from '../components/bodyhub/ScaleViewer'
 // The stage component is React (.tsx); the domain index stays importable from plain Node, so it is reached here
 // directly, as src/app may (only domain-to-domain imports must go through an index).
 import { BodyExposureAtlasHome } from '../domains/body-exposure/ui/BodyExposureAtlasHome.tsx'
 import type { AtlasCameraCommand, AtlasViewerProps } from '../domains/body-exposure/engine/atlas-stage/viewerContract.ts'
+import type { LatestLab } from '../domains/body-exposure/engine/scale/scaleViewerContract.ts'
 
 const BodyExposureLocalHub = lazy(() =>
   import('../domains/body-exposure/ui/BodyExposureLocalHub.tsx').then((m) => ({ default: m.BodyExposureLocalHub })),
@@ -52,7 +55,14 @@ export function sendCamera(command: AtlasCameraCommand) {
 
 /** The living whole-body stage on its own: BODY (/fitness-hub) opens on it, so the body is visible without a click. */
 export function BodyAtlasStage() {
-  return <BodyExposureAtlasHome Viewer={AtlasViewer} sendCamera={sendCamera} ScaleViewer={ScaleViewer} />
+  // Lab entries come from the one canonical longitudinal state (labLongitudinalBridge names them `lab.<id>`).
+  const state = useOptionalLongitudinalState()?.state ?? null
+  const latestLab = useCallback<LatestLab>((labId) => {
+    const latest = state ? metricSnapshot(state, `lab.${labId}`)?.latest : undefined
+    if (!latest || typeof latest.value !== 'number') return null
+    return { value: latest.value, unit: latest.unit, recordedAt: latest.recordedAt, reviewed: latest.review.state === 'accepted' }
+  }, [state])
+  return <BodyExposureAtlasHome Viewer={AtlasViewer} sendCamera={sendCamera} ScaleViewer={ScaleViewer} latestLab={latestLab} />
 }
 
 export default function BodyExposureAtlasRoute() {

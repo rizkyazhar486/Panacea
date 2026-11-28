@@ -12,6 +12,8 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import {
   MOLECULE_CHOICES, ORGANELLE_STYLE, SCALE_LEVELS, SPECIMENS, provenanceLine, specimenFor,
 } from '../../src/domains/body-exposure/engine/scale/scaleLadder.ts'
+import { clinicalTests } from '../../src/domains/body-exposure/engine/scale/clinicalLinks.ts'
+import { UKURAN } from '../../src/lib/fhir.ts'
 
 const gagal = (nama: string, f: () => void) => { try { f() } catch (e) { throw new Error(`[${nama}] ${(e as Error).message}`) } }
 
@@ -91,14 +93,30 @@ gagal('registri-sumber-memuat-setiap-berkas-dengan-checksum', () => {
   assert.match(readFileSync('CREDITS.txt', 'utf8'), /OpenOrganelle.*CC BY 4\.0/)
 })
 
+gagal('tes-klinis-nyata-dan-kode-hanya-dari-tabel-bersama', () => {
+  const kode = new Set(UKURAN.map((u) => u.loinc).filter(Boolean))
+  assert.deepEqual(clinicalTests('tissue-liver').map((t) => t.loinc), ['1742-6', '1920-8', '6768-6', '1751-7'])
+  assert.deepEqual(clinicalTests('insulin').map((t) => t.labId), ['gdp', 'hba1c'])
+  // Hemoglobin total tidak punya kode di tabel bersama: tampil tanpa kode, bukan dengan kode karangan.
+  assert.equal(clinicalTests('hemoglobin')[0].loinc, undefined)
+  for (const id of Object.keys(SPECIMENS)) {
+    for (const t of clinicalTests(id)) {
+      assert.ok(t.name && t.unit && t.why, `${id}: ${t.labId}`)
+      if (t.loinc) assert.ok(kode.has(t.loinc), `${id}: ${t.loinc}`)
+    }
+  }
+  // Spesimen tanpa tes rutin dinyatakan kosong, tidak ditebak.
+  for (const id of ['mitochondrion', 'actin', 'dna']) assert.equal(clinicalTests(id).length, 0, id)
+})
+
 const { build } = await import('esbuild')
 const out = await build({
-  stdin: { contents: "export { BodyExposureAtlasHome } from './src/domains/body-exposure/ui/BodyExposureAtlasHome.tsx'", resolveDir: process.cwd(), loader: 'ts' },
+  stdin: { contents: "export { BodyExposureAtlasHome } from './src/domains/body-exposure/ui/BodyExposureAtlasHome.tsx'; export { ScaleSource } from './src/domains/body-exposure/ui/atlas-stage/ScaleLadder.tsx'", resolveDir: process.cwd(), loader: 'ts' },
   bundle: true, write: false, format: 'esm', platform: 'node', jsx: 'automatic', external: ['react', 'react/jsx-runtime', 'react-dom'], loader: { '.css': 'empty' }, logLevel: 'silent',
 })
 mkdirSync('node_modules/.cache', { recursive: true })
 writeFileSync('node_modules/.cache/scale-ladder.uji.mjs', out.outputFiles[0].text)
-const { BodyExposureAtlasHome } = await import(pathToFileURL(resolve('node_modules/.cache/scale-ladder.uji.mjs')).href)
+const { BodyExposureAtlasHome, ScaleSource } = await import(pathToFileURL(resolve('node_modules/.cache/scale-ladder.uji.mjs')).href)
 const Pengganti = () => createElement('div', { 'data-stub-viewer': '' })
 
 gagal('pemilih-skala-hanya-bila-penampil-skala-disuntikkan', () => {
@@ -111,6 +129,16 @@ gagal('pemilih-skala-hanya-bila-penampil-skala-disuntikkan', () => {
   // Mulai di tubuh: penampil tubuh yang tampil, bukan spesimen.
   assert.ok(dengan.includes('data-stub-viewer'))
   assert.ok(!dengan.includes('data-scale-provenance'))
+})
+
+gagal('kartu-spesimen-menaruh-nilai-pasien-di-samping-tesnya', () => {
+  const nilai = (id: string) => id === 'sgpt' ? { value: 41, unit: 'U/L', recordedAt: '2026-10-02T00:00:00.000Z', reviewed: false } : null
+  const html = renderToStaticMarkup(createElement(ScaleSource, { specimen: SPECIMENS['tissue-liver'], atomStyle: 'element', latestLab: nilai }))
+  assert.match(html, /LOINC 1742-6/)
+  assert.match(html, /Yours: 41 U\/L · 2026-10-02 · not yet reviewed/)
+  assert.match(html, /No entry of yours yet/)
+  const kosong = renderToStaticMarkup(createElement(ScaleSource, { specimen: SPECIMENS.dna, atomStyle: 'element' }))
+  assert.match(kosong, /No routine blood test measures this directly/)
 })
 
 console.log('scale-ladder: OK')

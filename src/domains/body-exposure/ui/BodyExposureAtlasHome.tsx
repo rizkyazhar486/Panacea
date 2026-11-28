@@ -42,7 +42,7 @@ import { describeStructure } from '../engine/atlas-stage/structureInfo'
 import { routePick } from '../engine/atlas-stage/pickRoute'
 import type { AtlasCameraCommand, AtlasViewerComponent } from '../engine/atlas-stage/viewerContract'
 import { provenanceLine, specimenFor, type ScaleLevelId } from '../engine/scale/scaleLadder'
-import type { ScaleViewerComponent } from '../engine/scale/scaleViewerContract'
+import type { LatestLab, ScaleViewerComponent } from '../engine/scale/scaleViewerContract'
 import {
   decksFor,
   type ClinicalTool,
@@ -63,6 +63,8 @@ interface BodyExposureAtlasHomeProps {
   sendCamera: (command: AtlasCameraCommand) => void
   /** Viewer for the levels below the body (tissue … atom); absent = the stage shows the body only. */
   ScaleViewer?: ScaleViewerComponent
+  /** The person's latest lab entries, so a specimen can show the tests that read it next to their own values. */
+  latestLab?: LatestLab
   /** When it changes to a system, the stage opens that system's physiology card; null leaves the stage as it is. */
   focusSystem?: BodySystemId | null
 }
@@ -100,7 +102,7 @@ const layerSpec = (id: AtlasLayerId | null) => ATLAS_LAYERS.find((layer) => laye
 
 export { decksFor, type StructureCouplingContext }
 
-export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, focusSystem = null }: BodyExposureAtlasHomeProps) {
+export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestLab, focusSystem = null }: BodyExposureAtlasHomeProps) {
   const { isDesktop } = useAdaptive()
   const [stage, setStage] = useState<AtlasStage>(focusSystem ? 'physiology' : 'anatomy')
   const [depth, setDepth] = useState(0)
@@ -425,7 +427,7 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, focusSy
       regionChips: choices,
       referenceChip: <span data-scale-provenance style={{ display: 'block', fontSize: 11, color: TONE.dim, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{provenanceLine(specimen)}</span>,
       simulation: undefined,
-      inspectorHeader: <ScaleSource specimen={specimen} atomStyle={atomStyle} />,
+      inspectorHeader: <ScaleSource specimen={specimen} atomStyle={atomStyle} latestLab={latestLab} />,
       inspectorBody: null,
     }),
   }

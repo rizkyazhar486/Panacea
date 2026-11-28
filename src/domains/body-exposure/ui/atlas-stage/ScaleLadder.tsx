@@ -8,6 +8,8 @@ import {
   MOLECULE_CHOICES, ORGANELLE_STYLE, SCALE_LEVELS, SPECIMENS,
   type ScaleLevelId, type ScaleSpecimen,
 } from '../../engine/scale/scaleLadder'
+import { clinicalTests } from '../../engine/scale/clinicalLinks'
+import type { LatestLab } from '../../engine/scale/scaleViewerContract'
 import { TONE, TOUCH, eyebrow, glass, paragraph } from './stageTokens'
 
 const chip: CSSProperties = {
@@ -74,7 +76,7 @@ export function ScaleChoices({ specimen, hiddenClasses, onToggleClass, onMolecul
   )
 }
 
-export function ScaleSource({ specimen, atomStyle }: { specimen: ScaleSpecimen; atomStyle: 'element' | 'chain' }) {
+export function ScaleSource({ specimen, atomStyle, latestLab }: { specimen: ScaleSpecimen; atomStyle: 'element' | 'chain'; latestLab?: LatestLab }) {
   const rows: [string, string][] = [
     ['Organism', specimen.organism],
     ['How it was measured', specimen.evidence],
@@ -104,7 +106,36 @@ export function ScaleSource({ specimen, atomStyle }: { specimen: ScaleSpecimen; 
             : 'Each sphere is one atom, drawn small so the chain shows; colour marks the protein or DNA chain it belongs to.'}
         </p>
       )}
-      <p style={{ ...paragraph, fontSize: 12 }}>Moving between levels is a link by meaning, not a zoom into this body. Shown for learning; it says nothing about any person.</p>
+      <InTheClinic specimenId={specimen.id} latestLab={latestLab} />
+      <p style={{ ...paragraph, fontSize: 12 }}>Moving between levels is a link by meaning, not a zoom into this body. The specimen itself says nothing about any person.</p>
+    </div>
+  )
+}
+
+/** The routine blood tests that read this level, with the person's own latest entry when there is one. */
+function InTheClinic({ specimenId, latestLab }: { specimenId: string; latestLab?: LatestLab }) {
+  const tests = clinicalTests(specimenId)
+  return (
+    <div data-scale-clinic={specimenId} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={eyebrow}>In the clinic</div>
+      {tests.length === 0 && <p style={{ ...paragraph, fontSize: 12, margin: 0 }}>No routine blood test measures this directly.</p>}
+      {tests.map((t) => {
+        const latest = latestLab?.(t.labId)
+        return (
+          <div key={t.labId} data-clinic-test={t.labId} style={{ fontSize: 12, borderTop: `1px solid ${TONE.line}`, paddingTop: 8 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+              <span style={{ color: TONE.text, fontWeight: 700 }}>{t.name}</span>
+              <span style={{ color: TONE.faint, whiteSpace: 'nowrap' }}>{t.loinc ? `LOINC ${t.loinc}` : 'no code yet'}</span>
+            </div>
+            <div style={{ color: TONE.dim, marginTop: 2 }}>{t.why}</div>
+            <div style={{ color: latest ? TONE.liveText : TONE.faint, marginTop: 2 }}>
+              {latest
+                ? `Yours: ${String(latest.value)} ${latest.unit ?? t.unit} · ${latest.recordedAt.slice(0, 10)}${latest.reviewed ? '' : ' · not yet reviewed'}`
+                : `No entry of yours yet (${t.unit})`}
+            </div>
+          </div>
+        )
+      })}
     </div>
   )
 }

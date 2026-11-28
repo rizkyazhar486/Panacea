@@ -13,3 +13,13 @@ export interface ScaleViewerProps {
 }
 
 export type ScaleViewerComponent = ComponentType<ScaleViewerProps>
+
+/** The person's latest entry for one lab test, read by the composition root from the canonical longitudinal state. */
+export interface LabEntry {
+  value: number
+  unit?: string
+  recordedAt: string
+  reviewed: boolean
+}
+
+export type LatestLab = (labId: string) => LabEntry | null
