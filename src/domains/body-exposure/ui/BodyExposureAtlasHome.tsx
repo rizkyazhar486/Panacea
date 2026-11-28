@@ -341,7 +341,7 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, focusSystem = null }
         The atlas stage could not be prepared, so nothing is shown rather than a wrong body.
       </div>
     ) : (
-      <Viewer layers={layers} dissect={plan.dissect} highlighted={highlighted} focusKeywords={focusKeywords} homeFrame={homeFrame} onPick={handlePick} motion={motion} onMotionStall={handleMotionStall} />
+      <Viewer layers={layers} dissect={plan.dissect} senses={plan.senses} highlighted={highlighted} focusKeywords={focusKeywords} homeFrame={homeFrame} onPick={handlePick} motion={motion} onMotionStall={handleMotionStall} />
     ),
     search: <StageSearch compact={!isDesktop} layers={ATLAS_LAYERS} onSelect={handleSearch} />,
     rail: <DepthRail layers={ATLAS_LAYERS} depth={depth} labelled={isDesktop} onDepth={changeDepth} />,

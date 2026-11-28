@@ -170,7 +170,8 @@ export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, re
       <style>{STAGE_CSS}</style>
       <div ref={stageRef} className={STAGE_ROOT_CLASS} style={{ ...rootFrame, minHeight: 560, position: 'relative', background: TONE.bg }}>
         <div style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: canvasInset }}>{viewer}</div>
-        <div style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: SHEET_PEEK }}>
+        {/* The HUD layer lies over the canvas; only its controls take pointer events, so taps and drags reach the body. */}
+        <div style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: SHEET_PEEK, pointerEvents: 'none' }}>
           <div aria-hidden style={stageGlow} />
           <div style={{ position: 'absolute', top: 10, left: 10, right: 10, display: 'flex', alignItems: 'flex-start', gap: 8, pointerEvents: 'none' }}>
             <div style={{ pointerEvents: 'auto', flex: 1, minWidth: 0, display: 'flex' }}>{search}</div>

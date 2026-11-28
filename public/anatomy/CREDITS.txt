@@ -33,6 +33,14 @@ occlusion values computed from the GLB files above by scripts/bake/bake-anatomy-
 contain no geometry of their own and are derivative works of those GLBs, therefore also licensed
 under CC BY-SA 4.0 with the same attribution.
 
+Sense organs: sensory.glb holds copies of eye, ear, nose and throat structures taken unchanged in
+shape from nervous.glb, visceral.glb and lymphoid.glb (named above) and from surface.glb (the outer
+ear) by scripts/bangun/ekstrak-organ-indera.mjs; each node records its source file in
+extras.source. The script only re-encodes the geometry and makes the cornea, lens, anterior chamber
+and vitreous body see-through. The parts from the three named files are CC BY-SA 4.0 with the
+attribution above. surface.glb is not named in this notice, so the outer-ear parts carry whatever
+terms surface.glb carries; that has not been established here.
+
 Note: other files that may appear in this folder are not covered by this notice
 unless they are explicitly named above; their provenance/license must be checked
 separately rather than inferred from proximity.

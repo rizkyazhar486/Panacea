@@ -18,6 +18,8 @@ export interface AtlasViewerProps {
   layers: ReadonlySet<AtlasLayerId>
   /** Dissection depth: layers shallower than this are faded to context. */
   dissect: number
+  /** Keep the sense organs of the head (eye, ear, nose, throat) on the stage, whatever the layers. */
+  senses: boolean
   /** Exact atlas node names to highlight. */
   highlighted: readonly string[]
   /** Lower-case keywords to highlight and fly to; empty leaves the camera alone. */
