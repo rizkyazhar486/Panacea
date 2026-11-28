@@ -29,6 +29,7 @@ const PersonalAvatarCameraCapture = lazy(() => import('./PersonalAvatarCameraCap
 const QuantumElementStage = lazy(() => import('./QuantumElementStage'))
 const SurgicalRoboticsAnesthesiaLab = lazy(() => import('./SurgicalRoboticsAnesthesiaLab'))
 const EtCausalisExplorerPanel = lazy(() => import('../../components/reality-view/EtCausalisExplorerPanel'))
+const LifeOrganization3DStage = lazy(() => import('./LifeOrganization3DStage'))
 import { BodyScaleLadder, type BodyScaleRung } from './BodyScaleLadder'
 
 function mapBodySystemToAnatomicalSystem(systemId: BodySystemId | null): AnatomicalSystemId | null {
@@ -63,6 +64,7 @@ export type SimulationDomain =
   | 'robotics-anesthesia'
   | 'quantum-element'
   | 'pharmacology'
+  | 'life-continuum'
 
 interface UnifiedHumanSimulationProjectorProps {
   selectedSystemId: BodySystemId
@@ -159,6 +161,11 @@ const DOMAINS: DomainDefinition[] = [
     label: 'Element & Quantum',
     scale: '18 bio-elements · |ψ(r,θ,φ)|²',
     description: 'Biological periodic table and textbook hydrogenic quantum probability density clouds.',
+  },
+  {
+    id: 'life-continuum',
+    label: 'Life 3D (12 Levels)',
+    description: 'Interactive 3D continuum from Quantum, Atom, Molecule, Organelle, Cell & Tissue to Organ, System, Organism, Population, Ecosystem & Biosphere.',
   },
   {
     id: 'pharmacology',
@@ -310,6 +317,8 @@ export default function UnifiedHumanSimulationProjector({
         return <SurgicalLab selectedSourceStructureName={selectedStructureName} />
       case 'robotics-anesthesia':
         return <SurgicalRoboticsAnesthesiaLab />
+      case 'life-continuum':
+        return <LifeOrganization3DStage />
       case 'quantum-element':
         return <QuantumElementStage />
       case 'pharmacology':
