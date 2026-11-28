@@ -93,7 +93,20 @@ export default function SemanticMicroscopeStage({ scale, selectedSystemId, onOpe
           Panacea has reached the resolution boundary of the gross atlas. A tissue view should load only when a source-backed histology or microanatomy asset is registered for this system; the engine must not manufacture a microscopic layer by enlarging the organ mesh.
         </SourceGap>
         <Suspense fallback={<Loader label="Virtual Histology Microscope" />}>
-          <VirtualHistologyMicroscope selectedSystemId={selectedSystemId} />
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-cyan-400/25 bg-cyan-500/10 p-3 text-xs">
+        <div>
+          <div className="font-bold text-cyan-200">Real 3D WebGL Histology &amp; Cellular Specimens Available</div>
+          <div className="text-slate-300">Inspect 360° PBR 3D Striated Muscle Fascicles, Columnar Epithelium with waving cilia, Neural Networks, Evans-Fung RBCs, Multipolar Neurons &amp; Mitochondria.</div>
+        </div>
+        <a
+          href="#/fitness-hub?view=life-continuum"
+          data-real-3d-histology-link="true"
+          className="inline-flex min-h-11 items-center rounded-xl border border-cyan-400/40 bg-cyan-500/20 px-3.5 text-xs font-bold text-white hover:bg-cyan-500/30"
+        >
+          Open Real 3D Tissue &amp; Cell Stage ↗
+        </a>
+      </div>
+      <VirtualHistologyMicroscope selectedSystemId={selectedSystemId} />
         </Suspense>
       </section>
     )
