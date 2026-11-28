@@ -79,6 +79,11 @@ export type StageLayerPlan =
       occluded: AtlasLayerId[]
       /** Dissection depth to hand to the viewer so that `solid` is opaque and `ghost` is faint. */
       dissect: number
+      /**
+       * Keep the sense organs of the head (eye, ear, nose, throat) on the stage. They belong to several systems,
+       * so a one-layer plate would otherwise show empty orbits; behind opaque skin they are not mounted.
+       */
+      senses: boolean
     }
   | { ok: false; error: StageLayerError }
 
@@ -124,11 +129,12 @@ export function planStageLayers(request: StageLayerRequest): StageLayerPlan {
       ghost: [],
       occluded: wanted.filter((layer) => layer !== ATLAS_SHELL_LAYER),
       dissect: 0,
+      senses: false,
     }
   }
 
   // The viewer fades every layer shallower than `dissect`; the shallowest solid layer therefore sets it.
   const dissect = wanted.length ? Math.min(...wanted.map((layer) => KEDALAMAN[layer])) : depth
   const ghost = dissect >= ATLAS_GHOST_FROM_DEPTH && overrides[ATLAS_SHELL_LAYER] !== false ? [ATLAS_SHELL_LAYER] : []
-  return { ok: true, focus, mount: [...ghost, ...wanted], solid: wanted, ghost, occluded: [], dissect }
+  return { ok: true, focus, mount: [...ghost, ...wanted], solid: wanted, ghost, occluded: [], dissect, senses: wanted.length > 0 }
 }

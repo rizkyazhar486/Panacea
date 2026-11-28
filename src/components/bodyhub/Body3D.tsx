@@ -62,6 +62,24 @@ export const ANATOMY_LAYERS: AnatomyLayer[] = [
   { key: 'lymphoid', label: 'Lymphatic', file: 'lymphoid.glb', defaultOn: false },
 ]
 
+/**
+ * The sense organs of the head (eye, ear, nose, throat), lifted out of the system files by
+ * scripts/bangun/ekstrak-organ-indera.mjs. Each node names the system it came from (userData.source); the root
+ * lists the system nodes it stands in for (userData.replaces), which are hidden while it is on the stage.
+ */
+const SENSE_ORGANS = { key: 'sensory', label: 'Sense organs', file: 'sensory.glb' } as const
+
+const layerLabel = (key: string) => ANATOMY_LAYERS.find((l) => l.key === key)?.label ?? (key === SENSE_ORGANS.key ? SENSE_ORGANS.label : key)
+
+/**
+ * Takes a node out of drawing and picking without touching its children: object layers are not inherited, so a
+ * shell over the eye can go while the aqueous chamber nested under it stays.
+ */
+function setDrawn(obj: THREE.Object3D, drawn: boolean) {
+  if (drawn) obj.layers.set(0)
+  else obj.layers.disableAll()
+}
+
 /** "Rectus femoris muscle.l" -> "Rectus femoris muscle (left)" */
 export function humanizeStructureName(raw: string): string {
   let n = raw
@@ -285,6 +303,8 @@ interface Props {
   motion: MotionState
   unfold: number
   dissect: number
+  /** Keep the head's sense organs on the stage whatever the layers (they belong to several systems). */
+  senses?: boolean
   /** `layer` is the atlas file the tapped structure came from (absent when it cannot be resolved). */
   onPick: (rawName: string, label: string, layer?: AnatomyLayer['key']) => void
   /** Replaces the default tall stage so a caller can keep one fact in the same viewport. */
@@ -394,6 +414,7 @@ export function Body3D({
   motion: _motion,
   unfold,
   dissect,
+  senses = false,
   onPick,
   stageClassName,
   homeFrame,
@@ -405,6 +426,10 @@ export function Body3D({
   homeFrameRef.current = homeFrame
   const flyToRef = useRef<(pose: CameraPose, limits: { minDistance: number; maxDistance: number }) => void>(() => undefined)
   const groupsRef = useRef<Partial<Record<AnatomyLayer['key'], THREE.Group>>>({})
+  const senseRef = useRef<THREE.Group | null>(null)
+  const [senseReady, setSenseReady] = useState(0)
+  /** Every mounted anatomy root, the sense organs included: what a tap or a search can reach. */
+  const mountedGroups = () => [...Object.values(groupsRef.current), senseRef.current].filter((g): g is THREE.Group => !!g)
   const layersRef = useRef(layers)
   layersRef.current = layers
   const loadGenerationRef = useRef(new Body3dLayerLoadGeneration())
@@ -659,8 +684,7 @@ export function Body3D({
       if (moved > 6) return
       toPointer(e)
       raycaster.setFromCamera(pointer, camera)
-      const targets = Object.values(groupsRef.current).filter((g): g is THREE.Group => !!g)
-      const hits = raycaster.intersectObjects(targets, true)
+      const hits = raycaster.intersectObjects(mountedGroups(), true)
       // Yang dipilih adalah benda terdekat yang BENAR-BENAR terlihat: lapisan yang dipudarkan diseksi dan
       // simpul yang disembunyikan dilewati, sehingga ketukan menembus ke struktur padat di baliknya.
       const pilih = firstPickableIndex(hits.map((hit) => kandidatPilih(hit.object)))
@@ -670,10 +694,13 @@ export function Body3D({
       while (obj && !obj.userData.originalName) obj = obj.parent
       if (obj) {
         const rawName = obj.userData.originalName as string
-        const sourceLayer = ANATOMY_LAYERS.find((def) => {
-          const group = groupsRef.current[def.key]
-          return Boolean(group && isDescendantOf(hitObject, group))
-        })
+        const sense = senseRef.current
+        const sourceLayer = sense && isDescendantOf(hitObject, sense)
+          ? ANATOMY_LAYERS.find((def) => def.key === obj?.userData.source)
+          : ANATOMY_LAYERS.find((def) => {
+            const group = groupsRef.current[def.key]
+            return Boolean(group && isDescendantOf(hitObject, group))
+          })
         publishAnatomySourceSelection(rawName, sourceLayer?.file)
         onPickRef.current(rawName, humanizeStructureName(rawName), sourceLayer?.key)
       }
@@ -792,11 +819,10 @@ export function Body3D({
       }
       highlightedMeshesRef.current.clear()
       runtimeRootLifecycle.dispose()
-      for (const group of Object.values(groupsRef.current)) {
-        if (group) disposeLayerMaterials(group)
-      }
+      for (const group of mountedGroups()) disposeLayerMaterials(group)
       for (const def of ANATOMY_LAYERS) clearAnatomySourceNodes(def.file)
       groupsRef.current = {}
+      senseRef.current = null
 
       lingkungan.dispose()
       latarRef.current?.dispose()
@@ -948,6 +974,66 @@ export function Body3D({
     }
   }, [layers, retryNonce])
 
+  // Organ indera kepala: satu berkas kecil, dipasang di atas lapisan apa pun selama `senses`.
+  useEffect(() => {
+    const scene = sceneRef.current
+    if (!scene) return
+    const have = senseRef.current
+    if (!senses) {
+      if (have) {
+        scene.remove(have)
+        disposeLayerMaterials(have)
+        senseRef.current = null
+        setSenseReady((n) => n + 1)
+        requestRenderRef.current()
+      }
+      return
+    }
+    if (have) return
+    let live = true
+    const { key, file } = SENSE_ORGANS
+    setFailedLayers((s) => { const n = new Set(s); n.delete(key); return n })
+    setLoadingLayers((s) => new Set(s).add(key))
+    loadLayer(file, (pct) => { if (live) setProgress((p) => ({ ...p, [key]: pct })) })
+      .then((group) => {
+        if (!live || sceneRef.current !== scene) return
+        const clone = group.clone(true)
+        cloneLayerMaterials(clone)
+        senseRef.current = clone
+        scene.add(clone)
+        setSenseReady((n) => n + 1)
+        requestRenderRef.current()
+      })
+      .catch(() => {
+        modelCache.delete(file)
+        if (live) setFailedLayers((s) => new Set(s).add(key))
+      })
+      .finally(() => {
+        if (live) setLoadingLayers((s) => { const n = new Set(s); n.delete(key); return n })
+      })
+    return () => { live = false }
+  }, [senses, retryNonce])
+
+  // Selama organ indera terpasang, salinannya di berkas sistem (dan cangkang wilayah yang menutupi bola mata)
+  // tidak digambar: satu struktur, satu permukaan.
+  useEffect(() => {
+    let replaced = new Set<string>()
+    senseRef.current?.traverse((obj) => {
+      if (Array.isArray(obj.userData.replaces)) replaced = new Set(obj.userData.replaces as string[])
+    })
+    for (const def of ANATOMY_LAYERS) {
+      groupsRef.current[def.key]?.traverse((obj) => {
+        const name = obj.userData.originalName as string | undefined
+        if (!name) return
+        const drawn = !replaced.has(name)
+        if (obj instanceof THREE.Mesh) setDrawn(obj, drawn)
+        // A node with several primitives keeps its meshes as unnamed children.
+        for (const child of obj.children) if (child instanceof THREE.Mesh && !child.userData.originalName) setDrawn(child, drawn)
+      })
+    }
+    requestRenderRef.current()
+  }, [senseReady, layers, loadingLayers])
+
   // Terapkan modalitas radiologi. Plane yang sama diperbarui in-place supaya
   // cache material selalu membaca posisi slice slider terbaru.
   useEffect(() => {
@@ -1080,7 +1166,7 @@ export function Body3D({
       }
     }
 
-    const groups = Object.values(groupsRef.current).filter((g): g is THREE.Group => !!g)
+    const groups = mountedGroups()
     const focusBox = focusKeywords && focusKeywords.length > 0 ? new THREE.Box3() : null
     for (const group of groups) {
       group.traverse((obj) => {
@@ -1131,7 +1217,7 @@ export function Body3D({
       }
     }
     requestRenderRef.current()
-  }, [highlighted, focusKeywords, loadingLayers, renderMode])
+  }, [highlighted, focusKeywords, loadingLayers, renderMode, senseReady])
 
   const isLoading = loadingLayers.size > 0
   // Initial anatomy load may cover the empty viewer, but once at least one
@@ -1168,12 +1254,11 @@ export function Body3D({
               {hasLoadedLayer ? 'Adding anatomy layer…' : 'Loading anatomy…'}
             </span>
             {[...loadingLayers].map((k) => {
-              const def = ANATOMY_LAYERS.find((l) => l.key === k)
               const pct = Math.round((progress[k] ?? 0) * 100)
               return (
                 <div key={k} className="mt-1.5">
                   <div className="flex justify-between text-[10px] text-neutral-300">
-                    <span>{def?.label ?? k}</span><span>{pct}%</span>
+                    <span>{layerLabel(k)}</span><span>{pct}%</span>
                   </div>
                   <div className="mt-0.5 h-1 overflow-hidden rounded-full bg-white/15">
                     <div className="h-full rounded-full bg-brand transition-[width]" style={{ width: `${pct}%` }} />
@@ -1191,7 +1276,7 @@ export function Body3D({
           aria-live="polite"
         >
           <span className="min-w-0 leading-relaxed">
-            Couldn’t load: {[...failedLayers].map((k) => ANATOMY_LAYERS.find((l) => l.key === k)?.label ?? k).join(', ')}.
+            Couldn’t load: {[...failedLayers].map(layerLabel).join(', ')}.
           </span>
           <button
             type="button"

@@ -8,7 +8,7 @@ import {
 } from '../../src/domains/body-exposure/engine/atlas-stage/stageLayers.ts'
 import { describeStructure } from '../../src/domains/body-exposure/engine/atlas-stage/structureInfo.ts'
 import { ATLAS_BODY_EXTENT, ATLAS_REGIONS, regionContains, regionFrame, regionFrameById } from '../../src/domains/body-exposure/engine/atlas-stage/regionFraming.ts'
-import { PICK_MIN_FADE, firstPickableIndex, isPickable } from '../../src/domains/body-exposure/engine/atlas-stage/pickPolicy.ts'
+import { PICK_MIN_FADE, PICK_MIN_OPACITY, firstPickableIndex, isPickable } from '../../src/domains/body-exposure/engine/atlas-stage/pickPolicy.ts'
 import { ATLAS_MIDLINE_TOLERANCE_M, readAtlasSide, sideFromCentreX } from '../../src/domains/body-exposure/engine/atlas-stage/sideLabel.ts'
 import { SHEET_SNAPS, nextSnap, sheetHeight, snapAfterDrag } from '../../src/domains/body-exposure/engine/atlas-stage/sheetSnap.ts'
 import { ATLAS_SIDE_LABEL_REVIEW } from '../../src/domains/body-exposure/data/atlasSideLabelReview.ts'
@@ -73,6 +73,15 @@ gagal('kulit-disembunyikan-tidak-menjadi-hantu', () => { const p = rencana(planS
 gagal('semua-disembunyikan-rencana-kosong-tetap-sah', () => {
   const p = rencana(planStageLayers({ depth: 6, mode: 'focus', overrides: { skeletal: false, surface: false } }))
   assert.deepEqual(p.mount, []); assert.deepEqual(p.solid, []); assert.equal(p.dissect, 6)
+})
+// ── organ indera kepala: tampil di setiap kedalaman begitu kulit tidak lagi buram, tidak pernah di balik kulit ──
+gagal('organ-indera-ikut-panggung-di-balik-kulit-tidak', () => {
+  for (const mode of ['focus', 'peeled'] as const) {
+    assert.equal(rencana(planStageLayers({ depth: 0, mode })).senses, false, `${mode}/0: kulit buram menutup mata`)
+    for (let d = 1; d <= 6; d += 1) assert.equal(rencana(planStageLayers({ depth: d, mode })).senses, true, `${mode}/${d}: orbita tidak boleh kosong`)
+  }
+  assert.equal(rencana(planStageLayers({ depth: 3, mode: 'peeled', overrides: { surface: true } })).senses, false)
+  assert.equal(rencana(planStageLayers({ depth: 6, mode: 'focus', overrides: { skeletal: false, surface: false } })).senses, false, 'panggung kosong tetap kosong')
 })
 // berpasangan: hanya penimpaan kulit yang berbeda
 gagal('berpasangan-hantu-kulit', () => {
@@ -151,7 +160,8 @@ gagal('ambang-pudar', () => assert.equal(PICK_MIN_FADE, 0.5))
 gagal('terlihat-dan-utuh-boleh-dipilih', () => { assert.equal(isPickable({ visible: true, opacity: 1, baseOpacity: 1 }), true); assert.equal(isPickable({ visible: true, opacity: 0.9, baseOpacity: 0.9 }), true) })
 gagal('batas-pudar-tepat', () => { assert.equal(isPickable({ visible: true, opacity: 0.5, baseOpacity: 1 }), true); assert.equal(isPickable({ visible: true, opacity: 0.4999, baseOpacity: 1 }), false); assert.equal(isPickable({ visible: true, opacity: 0.45, baseOpacity: 1 }), false); assert.equal(isPickable({ visible: true, opacity: 0.06, baseOpacity: 1 }), false) })
 gagal('sinar-x-diukur-terhadap-opasitas-dasarnya-sendiri', () => { assert.equal(isPickable({ visible: true, opacity: 0.252, baseOpacity: 0.252 }), true); assert.equal(isPickable({ visible: true, opacity: 0.252 * 0.45, baseOpacity: 0.252 }), false) })
-gagal('tersembunyi-tidak-boleh-dipilih', () => assert.equal(isPickable({ visible: false, opacity: 1, baseOpacity: 1 }), false))
+gagal('media-bening-ditembus-ketukan', () => { assert.equal(PICK_MIN_OPACITY, 0.1); assert.equal(isPickable({ visible: true, opacity: 0.04, baseOpacity: 0.04 }), false); assert.equal(isPickable({ visible: true, opacity: 0.1, baseOpacity: 0.1 }), true); assert.equal(firstPickableIndex([{ visible: true, opacity: 0.04, baseOpacity: 0.04 }, { visible: true, opacity: 1, baseOpacity: 1 }]), 1) })
+gagal('tersembunyi-tidak-boleh-dipilih',() => assert.equal(isPickable({ visible: false, opacity: 1, baseOpacity: 1 }), false))
 for (const [nama, c] of [['opasitas-nan', { visible: true, opacity: Number.NaN, baseOpacity: 1 }], ['dasar-nol', { visible: true, opacity: 0, baseOpacity: 0 }], ['dasar-nol-opasitas-positif', { visible: true, opacity: 0.3, baseOpacity: 0 }], ['dasar-negatif', { visible: true, opacity: 1, baseOpacity: -1 }], ['dasar-tak-hingga', { visible: true, opacity: 1, baseOpacity: Infinity }], ['opasitas-negatif', { visible: true, opacity: -0.5, baseOpacity: 1 }], ['visible-bukan-boolean', { visible: 1 as never, opacity: 1, baseOpacity: 1 }]] as const)
   gagal(`pilih-ditolak:${nama}`, () => assert.equal(isPickable(c), false))
 gagal('indeks-pertama-melewati-hantu-dan-tersembunyi', () => {

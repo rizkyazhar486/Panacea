@@ -17,10 +17,17 @@ export interface PickCandidate {
 /** A layer drawn at less than this share of its own opacity is context, not a target. */
 export const PICK_MIN_FADE = 0.5
 
+/**
+ * A surface drawn fainter than this is see-through by design (the eye's cornea and lens): the person is looking at
+ * what lies behind it, so the tap goes through. X-ray layers (about a quarter opacity) stay well above it.
+ */
+export const PICK_MIN_OPACITY = 0.1
+
 export function isPickable(candidate: PickCandidate): boolean {
   if (candidate.visible !== true) return false
   const { opacity, baseOpacity } = candidate
   if (!Number.isFinite(opacity) || !Number.isFinite(baseOpacity) || baseOpacity <= 0 || opacity < 0) return false
+  if (opacity < PICK_MIN_OPACITY) return false
   return opacity / baseOpacity >= PICK_MIN_FADE
 }
 
