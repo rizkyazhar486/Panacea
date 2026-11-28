@@ -165,6 +165,7 @@ const DOMAINS: DomainDefinition[] = [
   {
     id: 'life-continuum',
     label: 'Life 3D (12 Levels)',
+    scale: '10⁻¹² m → 10⁷ m',
     description: 'Interactive 3D continuum from Quantum, Atom, Molecule, Organelle, Cell & Tissue to Organ, System, Organism, Population, Ecosystem & Biosphere.',
   },
   {

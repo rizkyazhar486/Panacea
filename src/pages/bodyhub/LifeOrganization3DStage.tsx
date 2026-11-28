@@ -11,7 +11,6 @@ import {
 } from '../../domains/body-exposure/engine/lifeOrganizationContinuum'
 import { buatRendererAman, tandaiTanpaWebgl } from '../../lib/rendererAman'
 import { mulaiLoopTerjaga, type LoopTerjaga } from '../../lib/loopRenderTerjaga'
-import { body3dPixelRatio } from '../../lib/body3dQuality'
 import { buildLifeSpecimenScene, type BuiltLifeScene } from './lifeOrganization3DBuilder'
 
 const STATUS_DOT: Record<'optimal' | 'stressed' | 'critical', string> = {
@@ -52,7 +51,7 @@ export function LifeOrganization3DStage() {
     const renderer = buatRendererAman({ antialias: true, alpha: true, powerPreference: 'high-performance' })
     if (!renderer) return tandaiTanpaWebgl(host)
 
-    renderer.setPixelRatio(body3dPixelRatio())
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
     renderer.setSize(host.clientWidth || 640, host.clientHeight || 440)
     renderer.outputColorSpace = THREE.SRGBColorSpace
     renderer.toneMapping = THREE.ACESFilmicToneMapping

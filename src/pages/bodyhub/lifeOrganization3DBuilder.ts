@@ -238,7 +238,7 @@ export function buildLifeSpecimenScene(
       loadText(pdbRel)
         .then((txt) => {
           const parsed = parsePdb(txt)
-          const cartoon = buildCartoon(parsed, specimenId === 'dna' ? 'chain' : 'hydropathy')
+          const cartoon = buildCartoon(parsed, specimenId === 'dna' ? 'chain' : 'hydrophobicity')
           normalizeAndMount(cartoon.group, root, 2.65)
           onReady?.()
         })
