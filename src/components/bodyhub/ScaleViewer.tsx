@@ -2,7 +2,8 @@
 // crystal structure drawn atom by atom (molecule, atom). It satisfies the domain's ScaleViewerProps contract.
 //
 // It is meant to be handled, not watched: point at a part to read what it is, tap to select it (the camera flies
-// to it and a ring marks it), and use four moves on hotkeys — Q isolate, W slice, E pull apart, R reset — with
+// to it and a ring marks it), steer from the overview map in the corner, and use the moves on hotkeys — Q isolate,
+// W slice, E pull apart, R reset — with
 // the rotation carrying on under its own inertia, plus D to measure between two tapped points. Every label and
 // every distance it shows is read from the specimen file; the moves change only the view.
 
@@ -29,6 +30,11 @@ const LIVE = '#00d48a'
 /** How far parts travel when pulled apart, as a share of their distance from the centre. */
 const EXPLODE_MESH = 0.55
 const EXPLODE_ATOMS = 0.9
+/** Side of the overview map in the bottom-left corner, in CSS pixels, and its inset from the edges. */
+const MINI = 104
+const MINI_INSET = 12
+/** Overview markers live on their own layer, so the main view never draws them and picking never hits them. */
+const MAP_LAYER = 1
 
 let elementsCache: Promise<ElementFile> | null = null
 function loadElements(): Promise<ElementFile> {
@@ -248,7 +254,7 @@ interface Hud {
   slice: number
   /** The two ends and the distance between them, once both are placed. */
   measure: { from: string | null; to: string | null; distance: string | null }
-  cast: AbilityId | null
+  cast: AbilityId | 'map' | null
   notice: string | null
 }
 
@@ -260,6 +266,8 @@ const EMPTY_HUD: Hud = {
 
 interface Controller {
   cast(id: AbilityId): void
+  /** Tap on the overview map, in its own normalised coordinates (-1…1): the view travels there. */
+  mapTap(x: number, y: number): void
   setSlice(t: number): void
   clear(): void
 }
@@ -307,6 +315,15 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
     ring.visible = false
     scene.add(ring)
 
+    // The overview map: a fixed top-down view of the whole specimen with a dot where the view is looking and a short
+    // line pointing back toward the camera — the minimap of a game, drawn into a corner of the same canvas.
+    const mapCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 10000)
+    mapCamera.layers.enable(MAP_LAYER)
+    const eyeMarker = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false }))
+    const lookMarker = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 10), new THREE.MeshBasicMaterial({ color: LIVE, depthTest: false }))
+    const sightLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), new THREE.LineBasicMaterial({ color: 0xffffff, depthTest: false }))
+    for (const marker of [eyeMarker, lookMarker, sightLine]) { marker.layers.set(MAP_LAYER); marker.renderOrder = 1000; scene.add(marker) }
+
     const slicePlane = new THREE.Plane()
     const reduceMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
     const raycaster = new THREE.Raycaster()
@@ -347,7 +364,7 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
       sync({ notice: text })
       noticeTimer = window.setTimeout(() => sync({ notice: null }), 1600)
     }
-    const flash = (id: AbilityId) => {
+    const flash = (id: AbilityId | 'map') => {
       window.clearTimeout(castTimer)
       sync({ cast: id })
       castTimer = window.setTimeout(() => sync({ cast: null }), 420)
@@ -435,9 +452,35 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
       cast,
       setSlice(t) { sliceT = t; sliceOn = true; applySlice(); sync() },
       clear() { select(null) },
+      mapTap(x, y) {
+        if (!built) return
+        raycaster.setFromCamera(new THREE.Vector2(x, y), mapCamera)
+        const spot = built.pointAt(raycaster, keep)
+        if (!spot) return
+        flyTo(spot.point, camera.position.distanceTo(controls.target), 520)
+        flash('map')
+      },
     }
 
-    const render = () => { keyLight.position.copy(camera.position); renderer.render(scene, camera); drawRuler() }
+    const renderMap = () => {
+      const w = host.clientWidth, h = host.clientHeight
+      if (!home || w < MINI * 2.5 || h < MINI * 2.5) return
+      const r = bounds.radius * 0.05
+      const back = new THREE.Vector3().subVectors(camera.position, controls.target).setLength(bounds.radius * 0.45)
+      eyeMarker.position.copy(controls.target).add(back); eyeMarker.scale.setScalar(r * 0.7)
+      lookMarker.position.copy(controls.target); lookMarker.scale.setScalar(r)
+      sightLine.geometry.setFromPoints([eyeMarker.position, controls.target])
+      renderer.setScissorTest(true)
+      renderer.setScissor(MINI_INSET, MINI_INSET, MINI, MINI)
+      renderer.setViewport(MINI_INSET, MINI_INSET, MINI, MINI)
+      renderer.setClearColor(0x081018, 0.92)
+      // autoClear paints the map's backdrop inside the scissor before drawing.
+      renderer.render(scene, mapCamera)
+      renderer.setClearColor(0x000000, 0)
+      renderer.setScissorTest(false)
+      renderer.setViewport(0, 0, w, h)
+    }
+    const render = () => { keyLight.position.copy(camera.position); renderer.render(scene, camera); renderMap(); drawRuler() }
     const resize = () => {
       const w = host.clientWidth || 1, h = host.clientHeight || 1
       renderer.setSize(w, h, false)
@@ -600,6 +643,13 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
       controls.maxDistance = distance * 4
       controls.update()
       home = { position: camera.position.clone(), target: controls.target.clone() }
+      // Straight down, framing the whole specimen with a little margin.
+      const half = bounds.radius * 1.0
+      Object.assign(mapCamera, { left: -half, right: half, top: half, bottom: -half, near: distance / 200, far: distance * 10 })
+      mapCamera.position.copy(bounds.center).add(new THREE.Vector3(0, distance, 0))
+      mapCamera.up.set(0, 0, -1)
+      mapCamera.lookAt(bounds.center)
+      mapCamera.updateProjectionMatrix()
       dirty = true
       setStatus('ready')
     }).catch(() => { if (!disposed) setStatus('failed') })
@@ -686,7 +736,7 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
           )}
           {hud.active.measure && (
             <div role="status" aria-live="polite" className="sv-measure" data-scale-measure={hud.measure.distance ?? ''}
-              style={{ bottom: hud.active.slice ? 116 : 12 }}>
+              style={{ bottom: hud.active.slice ? 68 : 12 }}>
               <div className="sv-measure-value">{hud.measure.distance ?? (hud.measure.from ? 'Tap the second point' : 'Tap the first point')}</div>
               {hud.measure.from && (
                 <div className="sv-measure-ends">
@@ -700,6 +750,13 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
               )}
             </div>
           )}
+          <div className={`sv-map${hud.cast === 'map' ? ' sv-cast' : ''}`} data-scale-map aria-hidden title="Overview map: tap a spot to move the view there"
+            onPointerDown={(e) => {
+              const box = e.currentTarget.getBoundingClientRect()
+              controller.current?.mapTap(((e.clientX - box.left) / box.width) * 2 - 1, -((e.clientY - box.top) / box.height) * 2 + 1)
+            }}>
+            <span className="sv-map-label">MAP</span>
+          </div>
           {hud.notice && <div role="status" className="sv-notice">{hud.notice}</div>}
         </>
       )}
@@ -727,7 +784,7 @@ const HUD_CSS = `
 @keyframes sv-sweep{from{--sv-sweep:1turn}to{--sv-sweep:0turn}}
 .sv-glyph{font-size:20px;line-height:1}
 .sv-key{position:absolute;right:4px;bottom:3px;font-size:10px;font-weight:900;color:#9fb3c8;padding:0 4px;border-radius:5px;background:rgba(0,0,0,.45)}
-.sv-slice{position:absolute;left:74px;right:12px;bottom:64px;max-width:420px;display:flex;align-items:center;gap:10px;
+.sv-slice{position:absolute;left:${MINI + MINI_INSET * 2}px;right:12px;bottom:${MINI_INSET}px;max-width:420px;display:flex;align-items:center;gap:10px;
   padding:6px 14px;min-height:44px;border-radius:9999px;background:rgba(8,14,22,.86);border:1px solid rgba(255,255,255,.16);z-index:2}
 .sv-slice input{flex:1;accent-color:${LIVE};min-height:32px}
 .sv-frame{position:absolute;left:74px;right:12px;top:64px;max-width:320px;display:flex;align-items:flex-start;gap:10px;
@@ -745,6 +802,10 @@ const HUD_CSS = `
   background:rgba(8,14,22,.92);border:1px solid rgba(255,211,77,.55);box-shadow:0 12px 28px rgba(0,0,0,.5);z-index:2}
 .sv-measure-value{font-size:20px;font-weight:900;color:#ffd34d;font-variant-numeric:tabular-nums}
 .sv-measure-ends{font-size:11px;color:#9fb3c8;margin-top:3px;overflow-wrap:anywhere}
+.sv-map{position:absolute;left:${MINI_INSET}px;bottom:${MINI_INSET}px;width:${MINI}px;height:${MINI}px;border-radius:12px;cursor:crosshair;
+  border:1px solid rgba(255,255,255,.22);box-shadow:inset 0 0 0 1px rgba(0,0,0,.4),0 8px 20px rgba(0,0,0,.45);z-index:2;overflow:hidden;touch-action:none}
+.sv-map.sv-cast{border-color:${LIVE};box-shadow:0 0 0 1px ${LIVE},0 0 16px rgba(0,212,138,.45)}
+.sv-map-label{position:absolute;left:6px;top:4px;font-size:9px;font-weight:900;letter-spacing:.12em;color:#9fb3c8;pointer-events:none}
 @keyframes sv-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion: reduce){.sv-ability,.sv-frame{transition:none;animation:none}.sv-ability.sv-cast::after{animation:none}}
 `
