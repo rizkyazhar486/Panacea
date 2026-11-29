@@ -62,8 +62,8 @@ interface Specimen {
   centreOf(key: string): THREE.Vector3 | null
   /** Light the hovered and selected parts. */
   highlight(hover: string | null, selected: string | null): void
-  /** Hidden legend classes, isolation and pull-apart, applied together so they never fight. */
-  layout(state: { hidden: ReadonlySet<string>; isolate: string | null; explode: number }): void
+  /** Hidden legend classes, isolation, pull-apart and parts moved by hand, applied together so they never fight. */
+  layout(state: { hidden: ReadonlySet<string>; isolate: string | null; explode: number; moved: ReadonlyMap<string, THREE.Vector3> }): void
 }
 
 function buildAtoms(molecule: MoleculeFile, table: ElementFile, atomStyle: ScaleViewerProps['atomStyle']): Specimen {
@@ -92,28 +92,36 @@ function buildAtoms(molecule: MoleculeFile, table: ElementFile, atomStyle: Scale
   const chainCentre = new Map(chains.map((ch) => [ch, centreOfAtoms([...molecule.chain].flatMap((c, i) => (c === ch ? [i] : []))).toArray()]))
   const chainOffset = new Map(chains.map((ch) => [ch, [0, 0, 0] as [number, number, number]]))
   const matrix = new THREE.Matrix4()
+  const keyOf = Array.from({ length: count }, (_, i) => residueKey(molecule, i))
+  let moved: ReadonlyMap<string, THREE.Vector3> = new Map()
 
   const residueCentre = (key: string) => {
     const atoms = residues.get(key)
     if (!atoms) return null
     const [dx, dy, dz] = chainOffset.get(molecule.chain[atoms[0]])!
-    return centreOfAtoms(atoms).add(new THREE.Vector3(dx, dy, dz))
+    const centre = centreOfAtoms(atoms).add(new THREE.Vector3(dx, dy, dz))
+    const hand = moved.get(key)
+    return hand ? centre.add(hand) : centre
   }
 
-  const layout: Specimen['layout'] = ({ isolate, explode }) => {
+  const layout: Specimen['layout'] = ({ isolate, explode, moved: byHand }) => {
+    moved = byHand
     const isolatedChain = isolate ? isolate.split(':')[0] : null
     for (const ch of chains) chainOffset.set(ch, explodeOffset(chainCentre.get(ch)!, [0, 0, 0], explode * EXPLODE_ATOMS))
     for (let i = 0; i < count; i++) {
       const ch = molecule.chain[i]
       const [dx, dy, dz] = chainOffset.get(ch)!
       const r = isolatedChain && ch !== isolatedChain ? 0 : radius[i]
-      matrix.makeScale(r, r, r).setPosition(molecule.xyz[i * 3] + dx, molecule.xyz[i * 3 + 1] + dy, molecule.xyz[i * 3 + 2] + dz)
+      const hand = moved.get(keyOf[i])
+      matrix.makeScale(r, r, r).setPosition(
+        molecule.xyz[i * 3] + dx + (hand?.x ?? 0), molecule.xyz[i * 3 + 1] + dy + (hand?.y ?? 0), molecule.xyz[i * 3 + 2] + dz + (hand?.z ?? 0),
+      )
       mesh.setMatrixAt(i, matrix)
     }
     mesh.instanceMatrix.needsUpdate = true
     mesh.computeBoundingSphere()
   }
-  layout({ hidden: new Set(), isolate: null, explode: 0 })
+  layout({ hidden: new Set(), isolate: null, explode: 0, moved })
 
   const atomAt = (raycaster: THREE.Raycaster, keep: Keep) => {
     // Hidden (isolated-away) atoms are scaled to zero and never hit.
@@ -234,11 +242,13 @@ function buildMesh(scene: THREE.Group, unit: LengthUnit | null): Specimen {
         part.material.depthWrite = !transparent
       }
     },
-    layout({ hidden, isolate, explode }) {
+    layout({ hidden, isolate, explode, moved }) {
       for (const [key, part] of parts) {
         part.node.visible = !hidden.has(part.cls) && (!isolate || key === isolate)
         const [dx, dy, dz] = explodeOffset(part.centre.toArray(), centre, explode * EXPLODE_MESH)
         part.node.position.set(part.base.x + dx, part.base.y + dy, part.base.z + dz)
+        const hand = moved.get(key)
+        if (hand) part.node.position.add(hand)
       }
     },
   }
@@ -250,7 +260,7 @@ const easeOut = (t: number) => 1 - (1 - t) ** 3
 interface Hud {
   hover: { key: string; title: string; detail: string; x: number; y: number } | null
   selected: { key: string; title: string; detail: string } | null
-  active: { isolate: boolean; slice: boolean; explode: boolean; measure: boolean }
+  active: { isolate: boolean; slice: boolean; explode: boolean; measure: boolean; grab: boolean }
   slice: number
   /** The two ends and the distance between them, once both are placed. */
   measure: { from: string | null; to: string | null; distance: string | null }
@@ -260,7 +270,7 @@ interface Hud {
 
 const NO_MEASURE: Hud['measure'] = { from: null, to: null, distance: null }
 const EMPTY_HUD: Hud = {
-  hover: null, selected: null, active: { isolate: false, slice: false, explode: false, measure: false }, slice: 0.5,
+  hover: null, selected: null, active: { isolate: false, slice: false, explode: false, measure: false, grab: false }, slice: 0.5,
   measure: NO_MEASURE, cast: null, notice: null,
 }
 
@@ -339,6 +349,10 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
     let explodeTarget = 0
     let explodeNow = 0
     let measureOn = false
+    let grabOn = false
+    /** Parts the hand has dragged away from where the file puts them, by key. */
+    const moved = new Map<string, THREE.Vector3>()
+    let drag: { key: string; plane: THREE.Plane; from: THREE.Vector3; start: THREE.Vector3 } | null = null
     let marks: Mark[] = []
     let dirty = true
     let pointerDirty = false
@@ -353,7 +367,7 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
       setHud((h) => ({
         ...h,
         selected: selected && { key: selected.key, title: selected.title, detail: selected.detail },
-        active: { isolate, slice: sliceOn, explode: explodeTarget > 0, measure: measureOn },
+        active: { isolate, slice: sliceOn, explode: explodeTarget > 0, measure: measureOn, grab: grabOn },
         slice: sliceT,
         measure: measureNow(),
         ...patch,
@@ -378,7 +392,7 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
     }
 
     const applyLayout = () => {
-      built?.layout({ hidden: hiddenRef.current, isolate: isolate && selected ? selected.key : null, explode: explodeNow })
+      built?.layout({ hidden: hiddenRef.current, isolate: isolate && selected ? selected.key : null, explode: explodeNow, moved })
       if (selected) selected.centre = built?.centreOf(selected.key) ?? selected.centre
       dirty = true
     }
@@ -402,12 +416,12 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
       tween = { from: [camera.position.clone(), controls.target.clone()], to: [target.clone().addScaledVector(direction, distance), target.clone()], start: performance.now(), ms: reduceMotion ? 1 : ms }
     }
 
-    const select = (pick: Pick | null) => {
+    const select = (pick: Pick | null, fly = true) => {
       selected = pick
       if (!pick && isolate) { isolate = false; applyLayout() }
       built?.highlight(hover?.key ?? null, selected?.key ?? null)
       ring.visible = !!pick
-      if (pick) flyTo(pick.centre, Math.max(pick.radius * 1.5 / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)), controls.minDistance * 1.2))
+      if (pick && fly) flyTo(pick.centre, Math.max(pick.radius * 1.5 / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)), controls.minDistance * 1.2))
       if (sliceOn) applySlice()
       dirty = true
       sync()
@@ -427,8 +441,18 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
         explodeTarget = explodeTarget > 0 ? 0 : 1
         // A pulled-apart specimen has moved parts, so a distance read from it would be false.
         if (explodeTarget > 0 && measureOn) { measureOn = false; marks = []; dirty = true }
+      } else if (id === 'grab') {
+        grabOn = !grabOn
+        if (grabOn) {
+          measureOn = false
+          marks = []
+          notice('Drag a part to move it; R puts everything back')
+        }
+        dirty = true
       } else if (id === 'measure') {
         if (!built.unit) { notice('This file does not state its unit, so it is not measured'); return }
+        // A part moved by hand is no longer where the file puts it, so a distance to it would be false.
+        if (!measureOn && moved.size) { notice('Parts have been moved — press R to put them back, then measure'); return }
         measureOn = !measureOn
         marks = []
         if (measureOn) {
@@ -439,6 +463,9 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
       } else {
         measureOn = false
         marks = []
+        grabOn = false
+        moved.clear()
+        applyLayout()
         isolate = false
         sliceOn = false
         explodeTarget = 0
@@ -541,18 +568,42 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
       pointerClient = { x: event.clientX - rect.left, y: event.clientY - rect.top }
     }
     let down: { x: number; y: number; t: number } | null = null
+    // Grab: a press on a part takes it instead of the view. This listener runs in the capture phase, before the orbit
+    // controls see the press, so switching them off here stops the view from turning under the drag.
+    const onGrabDown = (event: PointerEvent) => {
+      if (!grabOn || !built) return
+      setPointer(event)
+      const pick = pickAtPointer()
+      if (!pick) return
+      controls.enabled = false
+      if (pick.key !== selected?.key) select(pick, false)
+      const normal = camera.getWorldDirection(new THREE.Vector3())
+      const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, pick.centre)
+      raycaster.setFromCamera(pointer, camera)
+      const start = raycaster.ray.intersectPlane(plane, new THREE.Vector3()) ?? pick.centre.clone()
+      drag = { key: pick.key, plane, from: (moved.get(pick.key) ?? new THREE.Vector3()).clone(), start }
+      renderer.domElement.setPointerCapture(event.pointerId)
+      renderer.domElement.style.cursor = 'grabbing'
+    }
     const onMove = (event: PointerEvent) => {
       setPointer(event)
+      if (drag) {
+        raycaster.setFromCamera(pointer, camera)
+        const at = raycaster.ray.intersectPlane(drag.plane, new THREE.Vector3())
+        if (at) { moved.set(drag.key, drag.from.clone().add(at.sub(drag.start))); applyLayout() }
+        return
+      }
       if (event.pointerType === 'mouse' && !down) { pointerIn = true; pointerDirty = true }
     }
     const onDown = (event: PointerEvent) => { down = { x: event.clientX, y: event.clientY, t: performance.now() }; renderer.domElement.style.cursor = 'grabbing' }
     const onUp = (event: PointerEvent) => {
       renderer.domElement.style.cursor = hover ? 'pointer' : 'grab'
+      if (drag) { drag = null; down = null; controls.enabled = true; return }
       if (!down) return
-      const moved = Math.hypot(event.clientX - down.x, event.clientY - down.y)
+      const travel = Math.hypot(event.clientX - down.x, event.clientY - down.y)
       const quick = performance.now() - down.t < 450
       down = null
-      if (moved > 6 || !quick) return
+      if (travel > 6 || !quick) return
       setPointer(event)
       if (measureOn) { placeMark(); return }
       const pick = pickAtPointer()
@@ -562,6 +613,7 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
     }
     const onLeave = () => { pointerIn = false; pointerDirty = true }
     renderer.domElement.addEventListener('pointermove', onMove)
+    renderer.domElement.addEventListener('pointerdown', onGrabDown, { capture: true })
     renderer.domElement.addEventListener('pointerdown', onDown)
     renderer.domElement.addEventListener('pointerup', onUp)
     renderer.domElement.addEventListener('pointerleave', onLeave)
@@ -764,7 +816,7 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
   )
 }
 
-const GLYPH: Record<AbilityId, string> = { isolate: '◎', slice: '⟋', explode: '✥', reset: '↺', measure: '⟷' }
+const GLYPH: Record<AbilityId, string> = { isolate: '◎', slice: '⟋', explode: '✥', reset: '↺', measure: '⟷', grab: '✋\uFE0E' }
 
 const HUD_CSS = `
 .sv-tip{position:absolute;pointer-events:none;max-width:260px;padding:8px 10px;border-radius:10px;font-size:12px;
