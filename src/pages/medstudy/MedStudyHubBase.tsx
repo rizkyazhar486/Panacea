@@ -65,22 +65,14 @@ export function MedStudyHub() {
 
   return (
     <main className="panacea-app-surface mx-auto max-w-5xl space-y-4 px-3 pb-24 pt-2 sm:px-5">
-      <section className="rounded-[30px] border border-neutral-200 bg-neutral-950 p-5 text-white shadow-[0_24px_70px_rgba(20,25,30,.18)] dark:border-white/10 sm:p-7">
-        <div className="max-w-3xl">
-          <div className="text-[9px] font-black uppercase tracking-[.18em] text-amber-300">PanaceaMed learning system</div>
-          <h1 className="mt-3 text-3xl font-black tracking-[-.045em] text-white sm:text-5xl">Medical study should search, test, explain and verify.</h1>
-          <BatasKlaimKesehatan permukaan="clinical.med-study" />
-          <p className="mt-3 max-w-2xl text-[12px] leading-relaxed text-white/60">The local disease, treatment, OSCE and question libraries remain. A live evidence layer now sits beside them so the page is not only a collection of static cards.</p>
-          {motivation && <div className="mt-5 inline-flex max-w-xl rounded-2xl border border-white/10 bg-white/[.05] px-4 py-3 text-[11px] leading-relaxed text-white/65">“{motivation.quote}”</div>}
-        </div>
-      </section>
-
-      <StudyStartPanel onSelect={(next: StudyStartSection) => setSection(next)} current={section} />
+      <header className="flex flex-wrap items-center gap-2">
+        <h1 className="text-xl font-black sm:text-2xl">Medical Study</h1>
+        <BatasKlaimKesehatan permukaan="clinical.med-study" />
+      </header>
 
       <section className="liquid-panel p-3 sm:p-4">
-        <div className="mb-3 flex items-center justify-between gap-3"><div className="panacea-kicker !text-neutral-500 dark:!text-white/50">Medical workspace</div><div className="text-[10px] text-neutral-400">Live sources + local structured learning</div></div>
         <div className="flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {SECTIONS.map((item) => <button key={item.id} onClick={() => setSection(item.id)} className={`shrink-0 rounded-full border px-3 py-2 text-[11px] font-black transition ${section === item.id ? 'border-neutral-950 bg-neutral-950 text-white dark:border-white dark:bg-white dark:text-neutral-950' : 'border-black/[.05] bg-white/55 text-neutral-500 dark:border-white/10 dark:bg-white/[.035] dark:text-white/50'}`}>{item.emoji} {item.label}</button>)}
+          {SECTIONS.map((item) => <button key={item.id} onClick={() => setSection(item.id)} aria-pressed={section === item.id} className={`min-h-11 shrink-0 rounded-full border px-3 text-[11px] font-black transition ${section === item.id ? 'border-neutral-950 bg-neutral-950 text-white dark:border-white dark:bg-white dark:text-neutral-950' : 'border-black/[.05] bg-white/55 text-neutral-500 dark:border-white/10 dark:bg-white/[.035] dark:text-white/50'}`}>{item.emoji} {item.label}</button>)}
         </div>
       </section>
 
@@ -110,6 +102,12 @@ export function MedStudyHub() {
         {section === 'mnemonik' && <MnemonikSection />}
         {section === 'usmle' && <UsmleSection cariAwal={params.get('cari') ?? ''} />}
       </Suspense>
+
+      <details className="liquid-panel px-3">
+        <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold">Study guide</summary>
+        <StudyStartPanel onSelect={(next: StudyStartSection) => setSection(next)} current={section} />
+        {motivation && <blockquote className="py-3 text-sm">“{motivation.quote}”</blockquote>}
+      </details>
     </main>
   )
 }

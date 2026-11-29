@@ -25,4 +25,11 @@ const panel = workspace.indexOf('<section role="tabpanel"')
 assert.ok(rail >= 0 && panel >= 0 && rail < panel,
   'Body workspace navigation must remain before the active Body Exposure panel')
 
+assert.match(workspace, /const showAtlas = activeKey === 'body'/,
+  'the whole-body stage is only mounted in the Body overview')
+assert.ok(workspace.indexOf('data-body-stage="v1"') > panel,
+  'the tab navigation must appear before the whole-body stage')
+assert.ok(workspace.indexOf('data-body-workspace-personal') > panel,
+  'the personal avatar belongs inside its active tab')
+
 console.log('body-exposure-first-viewport-contract: parent header deduplicated; navigation/help preserved; BodyExposureOS owns visible identity.')

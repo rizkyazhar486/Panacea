@@ -37,8 +37,7 @@ const LifeOrganization3DStage = lazy(() => import('./bodyhub/LifeOrganization3DS
 type BodyView = 'body' | 'life-continuum' | 'body-exposure' | 'reality-view' | 'twin-studio' | 'body-tools' | 'character' | 'training' | 'ranked' | 'workout' | 'recovery' | 'numbers' | 'nutrition' | 'health-data' | 'labs' | 'longevity' | 'vitapulse'
 type View = { key: BodyView; label: string; short: string; component: ComponentType; childTab?: string; description: string }
 
-// The living whole-body stage. One copy per page, kept mounted across the daily lenses below it so switching
-// Training ↔ Nutrition ↔ Recovery keeps the same body (one render loop, one camera) instead of a new page.
+// Each lens owns its main content. The Body overview owns the whole-body atlas.
 const BodyAtlasStage = lazy(() => import('../app/BodyExposureAtlasRoute').then((m) => ({ default: m.BodyAtlasStage })))
 
 const VIEWS: View[] = [
@@ -110,6 +109,7 @@ export function UnifiedBodyWorkspace() {
   const Active = active.component
   const isExposure = activeKey === 'body-exposure'
   const isCharacter = activeKey === 'character'
+  const showAtlas = activeKey === 'body'
   const primaryViews = VIEWS.filter((view) => PRIMARY_VIEW_KEYS.has(view.key))
   const secondaryViews = VIEWS.filter((view) => !PRIMARY_VIEW_KEYS.has(view.key))
   const secondaryValue = secondaryViews.some((view) => view.key === activeKey) ? activeKey : ''
@@ -151,19 +151,11 @@ export function UnifiedBodyWorkspace() {
     <div className="mx-auto w-full max-w-[1580px] space-y-4 pb-10">
       <PanaceaZoneNav />
 
-      {/* BODY opens on the body itself: the source-backed whole-body stage renders immediately, no "open atlas"
-          click. Deep anatomy tools carry their own viewer, so the stage steps aside there (one viewer per page). */}
-      {!isExposure && (
-        <section aria-label="Your body" data-body-stage="v1" className="dark overflow-hidden rounded-[24px] border border-white/[.075] bg-[#020306]">
-          <Suspense fallback={<Loader exposure />}><BodyAtlasStage /></Suspense>
-        </section>
-      )}
-
       {/* `dark` menandai bahwa permukaan ini memang gelap apa pun tema
           aplikasinya. Seluruh gaya `dark:` dan lapisan pemetaan `.dark`
           bergantung pada kelas itu; tanpa penandanya komponen di dalam sini
           merender versi terangnya di atas latar hitam. */}
-      <section className={`dark relative overflow-hidden grid gap-4 rounded-[24px] border border-white/[.075] bg-[#020306] p-3.5 shadow-[0_18px_60px_rgba(0,0,0,.24)] sm:p-4 ${isCharacter ? 'lg:grid-cols-[minmax(0,1fr)_340px]' : 'lg:grid-cols-1'}`}>
+      <section className="dark relative rounded-[24px] border border-white/[.075] bg-[#020306] p-3.5 sm:p-4">
         <div className="relative min-w-0">
           {/* Keep one semantic page title without duplicating the visible
               Body Exposure identity owned by BodyExposureOS. */}
@@ -229,9 +221,9 @@ export function UnifiedBodyWorkspace() {
             <p className="mt-2 leading-relaxed">{active.description}</p>
             <ol className="mt-2 grid gap-1 leading-relaxed">
               {[
-                'Your body is always on top; tap any structure.',
+                'Open Body to explore anatomy.',
                 'Use the six primary destinations for daily work.',
-                'Everything else stays preserved under More features.',
+                'Open More features for specialist tools.',
               ].map((langkah, i) => (
                 <li key={langkah} className="flex gap-2"><span className="font-black text-[#a5f3fc]">{i + 1}</span>{langkah}</li>
               ))}
@@ -246,23 +238,25 @@ export function UnifiedBodyWorkspace() {
           </details>
           <BatasKlaimKesehatan permukaan="body.workspace" className="mt-2" />
         </div>
-
-        {/* The personal avatar (proportions, share, camera capture) lives in the 3D Character lens; elsewhere the
-            stage above is the body, so a second 3D surface would compete with it. */}
-        {isCharacter && (
-          <div className="relative lg:sticky lg:top-24 lg:self-start">
-            <PersonalBodyUnifiedSurface compact defaultFocus="identity" shareable cameraCapture />
-          </div>
-        )}
       </section>
 
       <section role="tabpanel" aria-label={active.label} className="min-w-0 space-y-3">
-        {isExposure ? (
-          <Suspense fallback={<Loader exposure />}><Active /></Suspense>
+        {showAtlas && (
+          <section aria-label="Body atlas" data-body-stage="v1" className="dark rounded-[24px] border border-white/[.075] bg-[#020306]">
+            <Suspense fallback={<Loader exposure />}><BodyAtlasStage /></Suspense>
+          </section>
+        )}
+        {isCharacter ? (
+          <>
+            <div className="mx-auto w-full max-w-[720px]" data-body-workspace-personal>
+              <PersonalBodyUnifiedSurface compact defaultFocus="identity" shareable cameraCapture />
+            </div>
+            <PersonalBodySurfaceShown>
+              <Suspense fallback={<Loader />}><Active /></Suspense>
+            </PersonalBodySurfaceShown>
+          </>
         ) : (
-          <PersonalBodySurfaceShown>
-            <Suspense fallback={<Loader />}><Active /></Suspense>
-          </PersonalBodySurfaceShown>
+          <Suspense fallback={<Loader exposure={isExposure} />}><Active /></Suspense>
         )}
         {activeKey === 'body' && (
           <Suspense fallback={<div className="p-4 text-xs text-white/50">Loading cockpit…</div>}>

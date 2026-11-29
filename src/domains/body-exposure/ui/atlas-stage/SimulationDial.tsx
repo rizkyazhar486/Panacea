@@ -43,7 +43,7 @@ export function SimulationDial({
   liveInput, liveOutput, isCustomModified = false, onChangeInput, onResetInput, environment, onChangeEnvironment,
 }: SimulationDialProps) {
   // Hiding folds the card to one chip; the simulation keeps running so the lit body on the stage does not change.
-  // On a phone the card would cover the body, so it starts folded.
+  // On phones, start with a compact summary chip.
   const [hidden, setHidden] = useState(compact)
   const [editOpen, setEditOpen] = useState(false)
   if (hidden) {
@@ -87,7 +87,7 @@ export function SimulationDial({
             <span style={{ fontSize: compact ? 11 : 13, fontWeight: 700, color: TONE.dim }}> L/min</span>
           </span>
           <span style={{ fontSize: 11, color: TONE.dim }}>Cardiac output</span>
-          <details open={!compact} key={compact ? 'compact' : 'wide'}>
+          <details data-sim-outputs>
             <summary style={{ minHeight: TOUCH, alignContent: 'center', cursor: 'pointer', fontSize: 12, color: TONE.dim }}>System outputs</summary>
             {resting.ok && <small style={{ color: TONE.dim }}>Top · scenario　 Bottom · rest</small>}
             <dl style={{ display: 'grid', gridTemplateColumns: 'auto auto', gap: '4px 10px', margin: 0, fontSize: 12, fontVariantNumeric: 'tabular-nums' }}>

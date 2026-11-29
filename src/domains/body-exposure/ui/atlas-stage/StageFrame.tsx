@@ -115,7 +115,6 @@ export function WideStage({ plate, depth, viewer, search, rail, regionChips, ref
             <div style={{ position: 'absolute', left: 14, top: 72, bottom: WIDE_STRIP + 8, display: 'flex', alignItems: 'center', pointerEvents: 'none' }}>
               <div style={{ pointerEvents: 'auto' }}>{rail}</div>
             </div>
-            {!panelOpen && simulation && <div style={{ position: 'absolute', right: 14, top: 72, pointerEvents: 'auto', width: 232, maxWidth: 'calc(100% - 220px)' }}>{simulation}</div>}
             <div style={{ position: 'absolute', left: 14, right: 14, bottom: 14, display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, pointerEvents: 'none' }}>
               <div style={{ ...glass, borderRadius: 12, padding: '6px 10px', pointerEvents: 'auto' }}>{referenceChip}</div>
               <div style={{ pointerEvents: 'auto', minWidth: 0 }}>{regionChips}</div>
@@ -125,12 +124,16 @@ export function WideStage({ plate, depth, viewer, search, rail, regionChips, ref
           {panelOpen && (
             <aside aria-label="Atlas inspector" data-testid="atlas-side-panel" className="as-panel-scroll" style={{ minHeight: 0, overflowY: 'auto', padding: 18, borderLeft: `1px solid ${TONE.line}`, background: TONE.panelSolid, display: 'flex', flexDirection: 'column', gap: 16 }}>
               <div style={{ paddingBottom: 14, borderBottom: `1px solid ${TONE.line}` }}>{inspectorHeader}</div>
-              {simulation && <div data-docked-simulation-deck="true">{simulation}</div>}
               {inspectorBody}
             </aside>
           )}
         </div>
       </div>
+      {simulation && (
+        <div className={STAGE_ROOT_CLASS} data-docked-simulation-deck="true" style={{ marginTop: 8 }}>
+          {simulation}
+        </div>
+      )}
     </section>
   )
 }
@@ -207,7 +210,6 @@ export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, re
               <div style={{ pointerEvents: 'auto' }}>{rail}</div>
             </div>
             <div style={{ position: 'absolute', right: 10, top: 64, pointerEvents: 'none' }}>{depthBadge}</div>
-            {simulation && <div style={{ position: 'absolute', left: 72, right: 10, bottom: 62, display: 'flex', justifyContent: 'flex-end', pointerEvents: 'none' }}><div style={{ pointerEvents: 'auto', maxWidth: '100%' }}>{simulation}</div></div>}
             <div style={{ position: 'absolute', left: 10, right: 10, bottom: 8, pointerEvents: 'auto' }}>{regionChips}</div>
             </>
           )}
@@ -259,6 +261,11 @@ export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, re
           )}
         </div>
       </div>
+      {simulation && (
+        <div className={STAGE_ROOT_CLASS} data-docked-simulation-deck="true" style={{ marginTop: 8 }}>
+          {simulation}
+        </div>
+      )}
     </section>
   )
 }

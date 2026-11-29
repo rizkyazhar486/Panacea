@@ -6,6 +6,7 @@ import { Fold } from '../../shared/ui/Fold'
 
 export function MedStudyHub() {
   const [params, setParams] = useSearchParams()
+  const hasTopic = params.has('bagian')
 
   function runEvidenceQuery(query: string) {
     const next = new URLSearchParams(params)
@@ -14,18 +15,24 @@ export function MedStudyHub() {
     setParams(next, { replace: true })
   }
 
-  return (
-    <div className="space-y-5 pb-8">
-      <MedicalLibraryWorkbench onRun={runEvidenceQuery} />
-      {/* Hasil pencarian bukti tampil di bagian ini; ia terbuka sendiri bila ada `bagian`. */}
-      <Fold label="Topics" defaultOpen={params.has('bagian')}>
-        <MedStudyHubBase key={params.toString()} />
-      </Fold>
+  const topics = <MedStudyHubBase key={params.toString()} />
 
+  return (
+    <div className="space-y-4 pb-8">
+      {hasTopic ? (
+        <>
+          {topics}
+          <Fold label="Medical Library">
+            <MedicalLibraryWorkbench onRun={runEvidenceQuery} />
+          </Fold>
+        </>
+      ) : (
+        <>
+          <MedicalLibraryWorkbench onRun={runEvidenceQuery} />
+          <Fold label="Topics">{topics}</Fold>
+        </>
+      )}
       <Fold label="Planner">
-        <p className="mb-3 text-[13px] leading-relaxed text-neutral-500 dark:text-neutral-400">
-          Focus timer, goals and spaced review. Separate from the Medical Library; open it only to plan or review learning.
-        </p>
         <StudyCommandCenter />
       </Fold>
     </div>

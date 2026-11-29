@@ -41,6 +41,10 @@ gagal('kendali-menampilkan-angka-simulator', () => {
   for (const s of SKENARIO) assert.ok(html.includes(`>${s.label}</option>`), `skenario "${s.label}" hilang dari pilihan`)
   assert.equal((html.match(/<option /g) ?? []).length, SKENARIO.length, 'tidak ada skenario karangan di luar simulator')
 })
+gagal('kendali-simulasi-dirender-sekali-di-bawah-panggung', () => {
+  assert.equal((html.match(/data-sim-dial=/g) ?? []).length, 1)
+  assert.match(html, /<div[^>]*data-docked-simulation-deck="true" style="margin-top:8px"><div[^>]*data-sim-dial="normal"/)
+})
 gagal('penampil-menerima-penerima-jeda-otomatis', () => {
   assert.equal(typeof diterima[0]?.onMotionStall, 'function', 'panggung harus bisa diberi tahu bila perangkat tak sanggup')
   assert.doesNotMatch(html, /data-sim-stalled/, 'awal: belum ada jeda otomatis')
@@ -78,13 +82,14 @@ gagal('organ-tampak-tanpa-tombol-lihat-ke-dalam', () => {
   assert.doesNotMatch(dial({ insideHidden: false }), /data-sim-see-inside/)
   assert.match(dial({ insideHidden: true }), /data-sim-see-inside/)
 })
-gagal('hasil-sistem-terlipat-di-ponsel-terbuka-di-desktop', () => {
+gagal('hasil-sistem-terlipat-pada-kedua-tata-letak', () => {
   const compact = dial({ compact: true })
   const wide = dial({ compact: false })
   // Di ponsel kartu mulai terlipat menjadi satu cip agar tubuh tidak tertutup; angka utamanya tetap terbaca.
   assert.match(compact, /data-sim-dial-collapsed/); assert.doesNotMatch(compact, /<details/)
   assert.match(compact, /L\/min/)
-  assert.match(wide, /<details open=""/)
+  assert.match(wide, /<details[^>]*data-sim-outputs/)
+  assert.doesNotMatch(wide, /<details[^>]*\sopen=/)
   const motion = planScenarioMotion('normal')
   assert.ok(motion.ok)
   for (const markup of [wide]) {
