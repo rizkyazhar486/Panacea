@@ -5,12 +5,12 @@
 // The moves change only the view — isolating, slicing or pulling parts apart never changes the data — and the one
 // move that reads a number (measure) works only on the unmoved specimen, so the number is the file's own.
 
-export type AbilityId = 'isolate' | 'slice' | 'explode' | 'reset' | 'measure'
+export type AbilityId = 'isolate' | 'slice' | 'explode' | 'reset' | 'measure' | 'grab'
 
 export interface Ability {
   id: AbilityId
   /** Keyboard key, shown on the button the way a game shows its hotkeys. */
-  key: 'Q' | 'W' | 'E' | 'R' | 'D'
+  key: 'Q' | 'W' | 'E' | 'R' | 'D' | 'F'
   label: string
   hint: string
 }
@@ -21,6 +21,7 @@ export const ABILITIES: readonly Ability[] = [
   { id: 'explode', key: 'E', label: 'Pull apart', hint: 'Move parts away from the centre so the inside shows' },
   { id: 'reset', key: 'R', label: 'Reset', hint: 'Put everything back and frame the whole specimen' },
   { id: 'measure', key: 'D', label: 'Measure', hint: 'Tap two points to read the straight-line distance between them' },
+  { id: 'grab', key: 'F', label: 'Grab', hint: 'Drag a part by hand to see what lies behind it; R puts it back' },
 ]
 
 export function abilityForKey(key: string): Ability | undefined {

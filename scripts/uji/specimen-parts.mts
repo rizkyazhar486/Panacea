@@ -10,9 +10,10 @@ import {
 
 const gagal = (nama: string, f: () => void) => { try { f() } catch (e) { throw new Error(`[${nama}] ${(e as Error).message}`) } }
 
-gagal('lima-gerakan-dengan-tombol-unik', () => {
-  assert.deepEqual(ABILITIES.map((a) => a.key), ['Q', 'W', 'E', 'R', 'D'])
-  assert.equal(new Set(ABILITIES.map((a) => a.id)).size, 5)
+gagal('enam-gerakan-dengan-tombol-unik', () => {
+  assert.deepEqual(ABILITIES.map((a) => a.key), ['Q', 'W', 'E', 'R', 'D', 'F'])
+  assert.equal(new Set(ABILITIES.map((a) => a.id)).size, 6)
+  assert.equal(abilityForKey('f')?.id, 'grab')
   assert.equal(abilityForKey('d')?.id, 'measure')
   assert.equal(abilityForKey('e')?.id, 'explode')
   assert.equal(abilityForKey('x'), undefined)
