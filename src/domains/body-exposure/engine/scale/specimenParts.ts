@@ -7,6 +7,13 @@
 
 export type AbilityId = 'isolate' | 'slice' | 'explode' | 'reset' | 'measure' | 'grab'
 
+export type SpecimenPointerTool = Extract<AbilityId, 'measure' | 'grab'>
+
+/** Grab and Measure use the same primary pointer gesture, so selecting one replaces the other. */
+export function toggleSpecimenPointerTool(current: SpecimenPointerTool | null, next: SpecimenPointerTool): SpecimenPointerTool | null {
+  return current === next ? null : next
+}
+
 export interface Ability {
   id: AbilityId
   /** Keyboard key, shown on the button the way a game shows its hotkeys. */

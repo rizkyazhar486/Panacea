@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
-  ABILITIES, abilityForKey, declaredUnit, describeAtom, explodeOffset, formatDistance, formatSize, groupResidues, partName, residueKey, residueName, segmentId,
+  ABILITIES, abilityForKey, declaredUnit, describeAtom, explodeOffset, formatDistance, formatSize, groupResidues, partName, residueKey, residueName, segmentId, toggleSpecimenPointerTool,
   type AtomRecord,
 } from '../../src/domains/body-exposure/engine/scale/specimenParts.ts'
 
@@ -17,6 +17,16 @@ gagal('enam-gerakan-dengan-tombol-unik', () => {
   assert.equal(abilityForKey('d')?.id, 'measure')
   assert.equal(abilityForKey('e')?.id, 'explode')
   assert.equal(abilityForKey('x'), undefined)
+})
+
+gagal('grab-dan-measure-bergantian-menggunakan-pointer', () => {
+  const grab = toggleSpecimenPointerTool(null, 'grab')
+  assert.equal(grab, 'grab')
+  const measure = toggleSpecimenPointerTool(grab, 'measure')
+  assert.equal(measure, 'measure')
+  assert.equal(toggleSpecimenPointerTool(measure, 'grab'), 'grab')
+  assert.equal(toggleSpecimenPointerTool(measure, 'measure'), null)
+  assert.equal(toggleSpecimenPointerTool(grab, 'grab'), null)
 })
 
 gagal('residu-hemoglobin-dari-berkas-nyata', () => {

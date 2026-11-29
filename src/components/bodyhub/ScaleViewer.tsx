@@ -15,7 +15,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { ORGANELLE_STYLE } from '../../domains/body-exposure/engine/scale/scaleLadder.ts'
 import {
   ABILITIES, abilityForKey, declaredUnit, describeAtom, explodeOffset, formatDistance, formatSize, groupResidues, partName,
-  residueKey, type AbilityId, type AtomRecord, type LengthUnit,
+  residueKey, toggleSpecimenPointerTool, type AbilityId, type AtomRecord, type LengthUnit, type SpecimenPointerTool,
 } from '../../domains/body-exposure/engine/scale/specimenParts.ts'
 import type { ScaleViewerProps } from '../../domains/body-exposure/engine/scale/scaleViewerContract.ts'
 
@@ -348,11 +348,26 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
     let sliceT = 0.5
     let explodeTarget = 0
     let explodeNow = 0
-    let measureOn = false
-    let grabOn = false
+    let pointerTool: SpecimenPointerTool | null = null
     /** Parts the hand has dragged away from where the file puts them, by key. */
     const moved = new Map<string, THREE.Vector3>()
-    let drag: { key: string; plane: THREE.Plane; from: THREE.Vector3; start: THREE.Vector3 } | null = null
+    let drag: { pointerId: number; key: string; plane: THREE.Plane; from: THREE.Vector3; start: THREE.Vector3 } | null = null
+    let down: { pointerId: number; x: number; y: number; t: number } | null = null
+    const canvas = renderer.domElement
+    const finishDrag = (pointerId: number) => {
+      if (drag?.pointerId !== pointerId) return false
+      drag = null
+      down = null
+      controls.enabled = true
+      canvas.style.cursor = hover ? 'pointer' : 'grab'
+      return true
+    }
+    const stopDrag = () => {
+      if (!drag) return
+      const { pointerId } = drag
+      finishDrag(pointerId)
+      if (canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId)
+    }
     let marks: Mark[] = []
     let dirty = true
     let pointerDirty = false
@@ -367,7 +382,7 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
       setHud((h) => ({
         ...h,
         selected: selected && { key: selected.key, title: selected.title, detail: selected.detail },
-        active: { isolate, slice: sliceOn, explode: explodeTarget > 0, measure: measureOn, grab: grabOn },
+        active: { isolate, slice: sliceOn, explode: explodeTarget > 0, measure: pointerTool === 'measure', grab: pointerTool === 'grab' },
         slice: sliceT,
         measure: measureNow(),
         ...patch,
@@ -385,7 +400,7 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
     }
 
     const measureNow = (): Hud['measure'] => {
-      if (!measureOn) return NO_MEASURE
+      if (pointerTool !== 'measure') return NO_MEASURE
       const [a, b] = marks
       const unit = built?.unit
       return { from: a?.label ?? null, to: b?.label ?? null, distance: a && b && unit ? formatDistance(a.point.distanceTo(b.point), unit) : null }
@@ -440,30 +455,26 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
       } else if (id === 'explode') {
         explodeTarget = explodeTarget > 0 ? 0 : 1
         // A pulled-apart specimen has moved parts, so a distance read from it would be false.
-        if (explodeTarget > 0 && measureOn) { measureOn = false; marks = []; dirty = true }
-      } else if (id === 'grab') {
-        grabOn = !grabOn
-        if (grabOn) {
-          measureOn = false
-          marks = []
+        if (explodeTarget > 0 && pointerTool === 'measure') { pointerTool = null; marks = []; dirty = true }
+      } else if (id === 'grab' || id === 'measure') {
+        const next = toggleSpecimenPointerTool(pointerTool, id)
+        if (next === 'measure') {
+          if (!built.unit) { notice('This file does not state its unit, so it is not measured'); return }
+          // A part moved by hand is no longer where the file puts it, so a distance to it would be false.
+          if (moved.size) { notice('Parts have been moved — press R to put them back, then measure'); return }
+          explodeTarget = 0
+          notice('Tap two points to measure between them')
+        } else if (next === 'grab') {
           notice('Drag a part to move it; R puts everything back')
         }
-        dirty = true
-      } else if (id === 'measure') {
-        if (!built.unit) { notice('This file does not state its unit, so it is not measured'); return }
-        // A part moved by hand is no longer where the file puts it, so a distance to it would be false.
-        if (!measureOn && moved.size) { notice('Parts have been moved — press R to put them back, then measure'); return }
-        measureOn = !measureOn
+        stopDrag()
+        pointerTool = next
         marks = []
-        if (measureOn) {
-          if (explodeTarget > 0) explodeTarget = 0
-          notice('Tap two points to measure between them')
-        }
         dirty = true
       } else {
-        measureOn = false
+        stopDrag()
+        pointerTool = null
         marks = []
-        grabOn = false
         moved.clear()
         applyLayout()
         isolate = false
@@ -528,7 +539,7 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
       return built.pickAt(raycaster, keep)
     }
     const placeMark = () => {
-      if (!built || explodeNow !== 0) return
+      if (!built || explodeNow !== 0 || moved.size > 0) return
       raycaster.setFromCamera(pointer, camera)
       const mark = built.pointAt(raycaster, keep)
       if (!mark) return
@@ -547,7 +558,7 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
     const drawRuler = () => {
       const svg = rulerRef.current
       if (!svg) return
-      const ends = measureOn ? marks.map((m) => toScreen(m.point)) : []
+      const ends = pointerTool === 'measure' ? marks.map((m) => toScreen(m.point)) : []
       svg.style.display = ends.length ? 'block' : 'none'
       ends.forEach((e, i) => {
         const dot = svg.children[1 + i] as SVGCircleElement
@@ -567,11 +578,10 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
       pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1)
       pointerClient = { x: event.clientX - rect.left, y: event.clientY - rect.top }
     }
-    let down: { x: number; y: number; t: number } | null = null
     // Grab: a press on a part takes it instead of the view. This listener runs in the capture phase, before the orbit
     // controls see the press, so switching them off here stops the view from turning under the drag.
     const onGrabDown = (event: PointerEvent) => {
-      if (!grabOn || !built) return
+      if (pointerTool !== 'grab' || !built || drag || !event.isPrimary || event.button !== 0) return
       setPointer(event)
       const pick = pickAtPointer()
       if (!pick) return
@@ -581,13 +591,14 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
       const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, pick.centre)
       raycaster.setFromCamera(pointer, camera)
       const start = raycaster.ray.intersectPlane(plane, new THREE.Vector3()) ?? pick.centre.clone()
-      drag = { key: pick.key, plane, from: (moved.get(pick.key) ?? new THREE.Vector3()).clone(), start }
-      renderer.domElement.setPointerCapture(event.pointerId)
-      renderer.domElement.style.cursor = 'grabbing'
+      drag = { pointerId: event.pointerId, key: pick.key, plane, from: (moved.get(pick.key) ?? new THREE.Vector3()).clone(), start }
+      canvas.setPointerCapture(event.pointerId)
+      canvas.style.cursor = 'grabbing'
     }
     const onMove = (event: PointerEvent) => {
       setPointer(event)
       if (drag) {
+        if (event.pointerId !== drag.pointerId) return
         raycaster.setFromCamera(pointer, camera)
         const at = raycaster.ray.intersectPlane(drag.plane, new THREE.Vector3())
         if (at) { moved.set(drag.key, drag.from.clone().add(at.sub(drag.start))); applyLayout() }
@@ -595,28 +606,38 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
       }
       if (event.pointerType === 'mouse' && !down) { pointerIn = true; pointerDirty = true }
     }
-    const onDown = (event: PointerEvent) => { down = { x: event.clientX, y: event.clientY, t: performance.now() }; renderer.domElement.style.cursor = 'grabbing' }
+    const onDown = (event: PointerEvent) => {
+      if (!event.isPrimary || event.button !== 0) return
+      down = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, t: performance.now() }
+      canvas.style.cursor = 'grabbing'
+    }
     const onUp = (event: PointerEvent) => {
-      renderer.domElement.style.cursor = hover ? 'pointer' : 'grab'
-      if (drag) { drag = null; down = null; controls.enabled = true; return }
-      if (!down) return
+      if (finishDrag(event.pointerId) || down?.pointerId !== event.pointerId) return
+      canvas.style.cursor = hover ? 'pointer' : 'grab'
       const travel = Math.hypot(event.clientX - down.x, event.clientY - down.y)
       const quick = performance.now() - down.t < 450
       down = null
       if (travel > 6 || !quick) return
       setPointer(event)
-      if (measureOn) { placeMark(); return }
+      if (pointerTool === 'measure') { placeMark(); return }
       const pick = pickAtPointer()
       // Tapping empty space clears the selection; tapping the selected part again keeps it.
       if (!pick) { if (selected) select(null); return }
       if (pick.key !== selected?.key) select(pick)
     }
     const onLeave = () => { pointerIn = false; pointerDirty = true }
-    renderer.domElement.addEventListener('pointermove', onMove)
-    renderer.domElement.addEventListener('pointerdown', onGrabDown, { capture: true })
-    renderer.domElement.addEventListener('pointerdown', onDown)
-    renderer.domElement.addEventListener('pointerup', onUp)
-    renderer.domElement.addEventListener('pointerleave', onLeave)
+    const onCancel = (event: PointerEvent) => {
+      if (finishDrag(event.pointerId) || down?.pointerId !== event.pointerId) return
+      down = null
+      canvas.style.cursor = hover ? 'pointer' : 'grab'
+    }
+    canvas.addEventListener('pointermove', onMove)
+    canvas.addEventListener('pointerdown', onGrabDown, { capture: true })
+    canvas.addEventListener('pointerdown', onDown)
+    canvas.addEventListener('pointerup', onUp)
+    canvas.addEventListener('pointercancel', onCancel)
+    canvas.addEventListener('lostpointercapture', onCancel)
+    canvas.addEventListener('pointerleave', onLeave)
 
     const onKey = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return

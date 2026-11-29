@@ -49,6 +49,11 @@ assert.match(wb, /lazy\(\(\) => import\('\.\/Temporal4DAndInverseDynamicsPanel'\
 const bm = readFileSync('src/pages/bodyhub/BiomechanicsMotionLab.tsx', 'utf8')
 assert.match(bm, /lazy\(\(\) => import\('\.\/Temporal4DAndInverseDynamicsPanel'\)\)/)
 const sf = readFileSync('src/domains/body-exposure/ui/atlas-stage/StageFrame.tsx', 'utf8')
-assert.match(sf, /width:\s*232/)
+const stages = sf.split('<section className={STAGE_ROOT_CLASS} data-atlas-stage=').slice(1)
+assert.equal(stages.length, 2)
+for (const stage of stages) {
+  assert.match(stage, /<\/div>\s*\{simulation && \(\s*<div data-docked-simulation-deck="true"[\s\S]+?<\/div>\s*\)\}\s*<\/section>/,
+    'both layouts keep the controls below the canvas frame')
+}
 
 console.log('temporal-4d-inverse-dynamics: PASS (24h circadian, 0-100y lifespan, Newtonian L4-L5/elbow/knee, unobstructed desktop 3D stage)')

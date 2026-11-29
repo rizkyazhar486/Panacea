@@ -76,7 +76,11 @@ for (const w of ['Calculators', 'Research', 'Patient', 'Depth', 'Guide', 'Capabi
 assert.doesNotMatch(clinical, /<Fold label="[A-Za-z]+">\s*<PersonalBodyUnifiedSurface/, 'the body projection is the main surface and is never folded')
 // Learn: hasil pencarian bukti tidak boleh tersembunyi di lipatan tertutup.
 const learn = readFileSync('src/pages/medstudy/MedStudyHub.tsx', 'utf8')
-assert.match(learn, /<Fold label="Topics" defaultOpen=\{params\.has\('bagian'\)\}>/, 'Learn opens Topics itself when an evidence query sets `bagian`')
+assert.match(learn, /const hasTopic = params.has\('bagian'\)/)
+assert.match(learn, /\{hasTopic \? \(\s*<>\s*\{topics\}\s*<Fold label="Medical Library">/,
+  'deep links and submitted evidence searches show the selected topic before the optional library')
+assert.match(learn, /<Fold label="Topics">\{topics\}<\/Fold>/,
+  'the landing view keeps optional topics under the library')
 assert.match(learn, /<Fold label="Planner">/, 'Learn folds the study planner')
 assert.match(learn, /<MedicalLibraryWorkbench onRun=\{runEvidenceQuery\} \/>/, 'the library search stays the visible main surface')
 const bench = readFileSync('src/components/medstudy/MedicalLibraryWorkbench.tsx', 'utf8')
