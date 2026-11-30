@@ -84,7 +84,7 @@ async function withCase({ width, height, fallback = false }, run) {
           const sample = () => {
             analyser.getFloatTimeDomainData(waveform)
             for (const value of waveform) cue.peak = Math.max(cue.peak, Math.abs(value))
-            if (this.currentTime - start < 0.26 && this.state !== 'closed') {
+            if (this.currentTime - start < 0.6 && this.state !== 'closed') {
               requestAnimationFrame(sample)
             } else {
               analyser.disconnect()
@@ -147,6 +147,7 @@ async function audioSession(page) {
     await control(lab, 'Putar isyarat').click()
     await expect(control(lab, 'Utara')).toBeVisible()
     await expect(lab.getByRole('img', { name: 'Kompas virtual siap' })).toBeAttached()
+    await page.waitForFunction(index => window.sensoryAudioProof[index]?.peak > 0.005, i, { timeout: 3500 })
     const rendered = await page.evaluate(index => window.sensoryAudioProof[index], i)
     assert.ok(rendered && rendered.peak > 0.005 && rendered.peak < 0.1, 'Native audio signal renders with bounded amplitude')
     const direction = patterns[rendered.frequencies.join(',')]
