@@ -259,9 +259,14 @@ function DirectionSessionPanel({ owner }: { owner: string | null }) {
       </details>}
       <details className="text-sm text-white/75">
         <summary className="flex min-h-11 cursor-pointer items-center">ⓘ Cara ukur</summary>
-        <p>Akurasi = jawaban tepat dibagi jumlah percobaan. Waktu adalah median jawaban tepat, dihitung dari saat aplikasi menampilkan pilihan. Delay suara, layar, dan perangkat input belum dikalibrasi. Bandingkan sesi dengan jenis isyarat dan perangkat yang sama.</p>
-        <p className="mt-2">Pola nada Utara rendah–tinggi, Timur tinggi–tinggi, Selatan tinggi–rendah, Barat rendah–rendah.</p>
-        <p className="mt-2">Latihan stasioner. Berhenti jika pusing atau tidak nyaman. Riwayat opsional tersimpan di browser akun ini. Kamera dan mikrofon tidak digunakan.</p>
+        <dl className="grid gap-2">
+          <div><dt className="font-semibold">Akurasi</dt><dd>Jawaban tepat ÷ percobaan.</dd></div>
+          <div><dt className="font-semibold">Waktu respons</dt><dd>Median jawaban tepat sejak pilihan tampil. Latensi perangkat belum dikalibrasi.</dd></div>
+          <div><dt className="font-semibold">Perbandingan</dt><dd>Gunakan jenis isyarat dan perangkat yang sama.</dd></div>
+          <div><dt className="font-semibold">Pola nada</dt><dd>Utara rendah–tinggi, Timur tinggi–tinggi, Selatan tinggi–rendah, Barat rendah–rendah.</dd></div>
+          <div><dt className="font-semibold">Privasi</dt><dd>Simpan opsional di browser akun ini. Tanpa kamera atau mikrofon.</dd></div>
+        </dl>
+        <p className="mt-2">Berhenti jika pusing atau tidak nyaman.</p>
         <a className="mt-2 inline-block text-cyan-200 underline" href="https://doi.org/10.1038/221963a0" target="_blank" rel="noreferrer">Riset dasar substitusi sensorik</a>
       </details>
     </div>
