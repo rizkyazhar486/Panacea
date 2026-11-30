@@ -58,6 +58,7 @@ async function withCase({ width, height, fallback = false }, run) {
       createOscillator() {
         const oscillator = super.createOscillator()
         const cue = { frequencies: [], peak: 0 }
+        oscillator.addEventListener('ended', () => cue.sample?.(), { once: true })
         this.currentCue = cue
         window.sensoryAudioProof.push(cue)
         const schedule = oscillator.frequency.setValueAtTime.bind(oscillator.frequency)
@@ -76,21 +77,17 @@ async function withCase({ width, height, fallback = false }, run) {
           if (!cue || destination !== this.destination) return connect(destination, ...args)
 
           const analyser = this.createAnalyser()
-          analyser.fftSize = 1024
+          // Retain both notes so a busy software-rendered frame cannot skip a cue.
+          analyser.fftSize = 32768
           connect(analyser, ...args)
           analyser.connect(destination)
-          const waveform = new Float32Array(analyser.fftSize)
-          const start = this.currentTime
-          const sample = () => {
+          cue.sample = () => {
+            const waveform = new Float32Array(analyser.fftSize)
             analyser.getFloatTimeDomainData(waveform)
             for (const value of waveform) cue.peak = Math.max(cue.peak, Math.abs(value))
-            if (this.currentTime - start < 0.6 && this.state !== 'closed') {
-              requestAnimationFrame(sample)
-            } else {
-              analyser.disconnect()
-            }
+            analyser.disconnect()
+            delete cue.sample
           }
-          requestAnimationFrame(sample)
           return destination
         }
         return gain
@@ -144,11 +141,14 @@ async function audioSession(page) {
 
   for (let i = 0; i < 8; i++) {
     await expect(lab.locator('[data-sensory-progress]')).toHaveText(`Percobaan ${i + 1}/8`)
+    const offset = await page.evaluate(() => window.sensoryAudioProof.length)
     await control(lab, 'Putar isyarat').click()
     await expect(control(lab, 'Utara')).toBeVisible()
     await expect(lab.getByRole('img', { name: 'Kompas virtual siap' })).toBeAttached()
-    await page.waitForFunction(index => window.sensoryAudioProof[index]?.peak > 0.005, i, { timeout: 3500 })
-    const rendered = await page.evaluate(index => window.sensoryAudioProof[index], i)
+    const proof = await page.waitForFunction(offset => window.sensoryAudioProof.slice(offset)
+      .find(cue => cue.frequencies.length === 2 && cue.peak > 0.005), offset, { timeout: 5000 })
+    const rendered = await proof.jsonValue()
+    await proof.dispose()
     assert.ok(rendered && rendered.peak > 0.005 && rendered.peak < 0.1, 'Native audio signal renders with bounded amplitude')
     const direction = patterns[rendered.frequencies.join(',')]
     assert.ok(direction, 'The cue uses one of the four published tone patterns')
