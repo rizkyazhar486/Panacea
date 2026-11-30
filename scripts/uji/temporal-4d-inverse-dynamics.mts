@@ -49,10 +49,10 @@ assert.match(wb, /lazy\(\(\) => import\('\.\/Temporal4DAndInverseDynamicsPanel'\
 const bm = readFileSync('src/pages/bodyhub/BiomechanicsMotionLab.tsx', 'utf8')
 assert.match(bm, /lazy\(\(\) => import\('\.\/Temporal4DAndInverseDynamicsPanel'\)\)/)
 const sf = readFileSync('src/domains/body-exposure/ui/atlas-stage/StageFrame.tsx', 'utf8')
-const stages = sf.split('<section className={STAGE_ROOT_CLASS} data-atlas-stage=').slice(1)
+const stages = sf.split('<section data-atlas-stage=').slice(1)
 assert.equal(stages.length, 2)
 for (const stage of stages) {
-  assert.match(stage, /<\/div>\s*\{simulation && \(\s*<div data-docked-simulation-deck="true"[\s\S]+?<\/div>\s*\)\}\s*<\/section>/,
+  assert.match(stage, /<\/div>\s*\{simulation && \(\s*<div data-docked-simulation-deck="true"[\s\S]+?<\/div>\s*\)\}\s*<\/div>\s*<\/section>/,
     'both layouts keep the controls below the canvas frame')
 }
 

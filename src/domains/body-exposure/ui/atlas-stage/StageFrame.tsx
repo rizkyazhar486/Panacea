@@ -43,97 +43,99 @@ export interface WideStageProps extends StageSlots {
 
 export function WideStage({ plate, depth, viewer, search, rail, regionChips, referenceChip, tabs, inspectorHeader, inspectorBody, simulation, scaleControl, title, caption, cameraButtons, panelOpen, onTogglePanel }: WideStageProps) {
   return (
-    <section className={STAGE_ROOT_CLASS} data-atlas-stage="v2" data-atlas-projection="wide" data-atlas-plate={plate} data-atlas-depth={depth} data-pmd-body-exposure="true" data-pmd-unclamped="true" data-pmd-liquid="off" aria-label="Body Exposure 3D atlas" style={{ color: TONE.text }}>
+    <section data-atlas-stage="v2" data-atlas-projection="wide" data-atlas-plate={plate} data-atlas-depth={depth} data-pmd-body-exposure="true" data-pmd-unclamped="true" data-pmd-liquid="off" aria-label="Body Exposure 3D atlas" style={{ color: TONE.text }}>
       <style>{STAGE_CSS}</style>
-      <div style={{ ...rootFrame, minHeight: 620, maxHeight: 940, display: 'grid', gridTemplateRows: 'auto minmax(0, 1fr)' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '10px 16px', borderBottom: `1px solid ${TONE.line}`, background: TONE.panelSolid }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-              <span style={{ ...eyebrow, fontSize: 12, color: TONE.liveText }}>{title}</span>
-              <span style={{ fontSize: 12, color: TONE.faint }}>{caption}</span>
+      <div className={STAGE_ROOT_CLASS}>
+        <div style={{ ...rootFrame, minHeight: 620, maxHeight: 940, display: 'grid', gridTemplateRows: 'auto minmax(0, 1fr)' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '10px 16px', borderBottom: `1px solid ${TONE.line}`, background: TONE.panelSolid }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+                <span style={{ ...eyebrow, fontSize: 12, color: TONE.liveText }}>{title}</span>
+                <span style={{ fontSize: 12, color: TONE.faint }}>{caption}</span>
+              </div>
+              <nav aria-label="Atlas modules" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11 }}>
+                <a href="#/body-exposure/canonical" style={{ color: TONE.dim, textDecoration: 'none', padding: '2px 8px', borderRadius: 6, border: `1px solid ${TONE.line}`, background: 'rgba(255,255,255,0.02)' }}>
+                  3D
+                </a>
+                <a href="#/body-exposure/fetal-dataset" style={{ color: TONE.dim, textDecoration: 'none', padding: '2px 8px', borderRadius: 6, border: `1px solid ${TONE.line}`, background: 'rgba(255,255,255,0.02)' }}>
+                  Fetal
+                </a>
+                <a href="#/radiology" style={{ color: TONE.dim, textDecoration: 'none', padding: '2px 8px', borderRadius: 6, border: `1px solid ${TONE.line}`, background: 'rgba(255,255,255,0.02)' }}>
+                  MPR
+                </a>
+                <a href="#/fitness-hub?view=life-continuum" style={{ color: TONE.liveText, textDecoration: 'none', padding: '2px 8px', borderRadius: 6, border: `1px solid ${TONE.live}`, background: 'rgba(0, 191, 99, 0.08)', fontWeight: 700 }}>
+                  Life3D
+                </a>
+                <a href="#/fitness-hub?view=twin-studio" style={{ color: TONE.dim, textDecoration: 'none', padding: '2px 8px', borderRadius: 6, border: `1px solid ${TONE.line}`, background: 'rgba(255,255,255,0.02)' }}>
+                  Twin
+                </a>
+                <a href="#/clinical-hub" style={{ color: TONE.dim, textDecoration: 'none', padding: '2px 8px', borderRadius: 6, border: `1px solid ${TONE.line}`, background: 'rgba(255,255,255,0.02)' }}>
+                  Clinical
+                </a>
+                <a href="#/emr" style={{ color: TONE.ref, textDecoration: 'none', padding: '2px 8px', borderRadius: 6, border: `1px solid ${TONE.ref}`, background: 'rgba(56, 189, 248, 0.08)', fontWeight: 700 }}>
+                  EMR
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    // On the Body Analyzer page the hub sits in a closed fold; opening it mounts the hub.
+                    const fold = document.getElementById('body-exposure-local-hub-fold')
+                    if (fold instanceof HTMLDetailsElement) fold.open = true
+                    ;(fold ?? document.getElementById('body-exposure-local-hub'))?.scrollIntoView({ behavior: 'smooth' })
+                  }}
+                  style={{ color: TONE.liveText, padding: '2px 8px', borderRadius: 6, border: `1px solid ${TONE.live}`, background: 'rgba(0, 191, 99, 0.12)', fontWeight: 700, cursor: 'pointer' }}
+                >
+                  Hub
+                </button>
+              </nav>
             </div>
-            <nav aria-label="Atlas modules" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11 }}>
-              <a href="#/body-exposure/canonical" style={{ color: TONE.dim, textDecoration: 'none', padding: '2px 8px', borderRadius: 6, border: `1px solid ${TONE.line}`, background: 'rgba(255,255,255,0.02)' }}>
-                3D
-              </a>
-              <a href="#/body-exposure/fetal-dataset" style={{ color: TONE.dim, textDecoration: 'none', padding: '2px 8px', borderRadius: 6, border: `1px solid ${TONE.line}`, background: 'rgba(255,255,255,0.02)' }}>
-                Fetal
-              </a>
-              <a href="#/radiology" style={{ color: TONE.dim, textDecoration: 'none', padding: '2px 8px', borderRadius: 6, border: `1px solid ${TONE.line}`, background: 'rgba(255,255,255,0.02)' }}>
-                MPR
-              </a>
-              <a href="#/fitness-hub?view=life-continuum" style={{ color: TONE.liveText, textDecoration: 'none', padding: '2px 8px', borderRadius: 6, border: `1px solid ${TONE.live}`, background: 'rgba(0, 191, 99, 0.08)', fontWeight: 700 }}>
-                Life3D
-              </a>
-              <a href="#/fitness-hub?view=twin-studio" style={{ color: TONE.dim, textDecoration: 'none', padding: '2px 8px', borderRadius: 6, border: `1px solid ${TONE.line}`, background: 'rgba(255,255,255,0.02)' }}>
-                Twin
-              </a>
-              <a href="#/clinical-hub" style={{ color: TONE.dim, textDecoration: 'none', padding: '2px 8px', borderRadius: 6, border: `1px solid ${TONE.line}`, background: 'rgba(255,255,255,0.02)' }}>
-                Clinical
-              </a>
-              <a href="#/emr" style={{ color: TONE.ref, textDecoration: 'none', padding: '2px 8px', borderRadius: 6, border: `1px solid ${TONE.ref}`, background: 'rgba(56, 189, 248, 0.08)', fontWeight: 700 }}>
-                EMR
-              </a>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              {tabs}
               <button
                 type="button"
-                onClick={() => {
-                  // On the Body Analyzer page the hub sits in a closed fold; opening it mounts the hub.
-                  const fold = document.getElementById('body-exposure-local-hub-fold')
-                  if (fold instanceof HTMLDetailsElement) fold.open = true
-                  ;(fold ?? document.getElementById('body-exposure-local-hub'))?.scrollIntoView({ behavior: 'smooth' })
-                }}
-                style={{ color: TONE.liveText, padding: '2px 8px', borderRadius: 6, border: `1px solid ${TONE.live}`, background: 'rgba(0, 191, 99, 0.12)', fontWeight: 700, cursor: 'pointer' }}
+                onClick={onTogglePanel}
+                aria-expanded={panelOpen}
+                aria-label={panelOpen ? 'Collapse side panel' : 'Open side panel'}
+                className="as-focus as-hover as-fade"
+                style={{ ...subtleButton, minHeight: 36, color: panelOpen ? TONE.ref : TONE.dim }}
               >
-                Hub
+                {panelOpen ? 'Deck ⇥' : 'Deck ⇤'}
               </button>
-            </nav>
-          </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            {tabs}
-            <button
-              type="button"
-              onClick={onTogglePanel}
-              aria-expanded={panelOpen}
-              aria-label={panelOpen ? 'Collapse side panel' : 'Open side panel'}
-              className="as-focus as-hover as-fade"
-              style={{ ...subtleButton, minHeight: 36, color: panelOpen ? TONE.ref : TONE.dim }}
-            >
-              {panelOpen ? 'Deck ⇥' : 'Deck ⇤'}
-            </button>
-          </div>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: panelOpen ? 'minmax(0, 1fr) clamp(360px, 30vw, 460px)' : 'minmax(0, 1fr)', minHeight: 0 }}>
-          <div style={{ position: 'relative', minWidth: 0, minHeight: 0, background: TONE.bg }}>
-            {/* The canvas ends above the bottom strip, so the feet are never underneath a control. */}
-            <div style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: WIDE_STRIP }}>{viewer}</div>
-            <div aria-hidden style={stageGlow} />
-            <div style={{ position: 'absolute', top: 14, left: 14, right: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, pointerEvents: 'none' }}>
-              <div style={{ pointerEvents: 'auto', maxWidth: '60%' }}>{search}</div>
-              <div style={{ pointerEvents: 'auto', display: 'flex', gap: 6 }}>{scaleControl}{cameraButtons}</div>
-            </div>
-            <div style={{ position: 'absolute', left: 14, top: 72, bottom: WIDE_STRIP + 8, display: 'flex', alignItems: 'center', pointerEvents: 'none' }}>
-              <div style={{ pointerEvents: 'auto' }}>{rail}</div>
-            </div>
-            <div style={{ position: 'absolute', left: 14, right: 14, bottom: 14, display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, pointerEvents: 'none' }}>
-              <div style={{ ...glass, borderRadius: 12, padding: '6px 10px', pointerEvents: 'auto' }}>{referenceChip}</div>
-              <div style={{ pointerEvents: 'auto', minWidth: 0 }}>{regionChips}</div>
             </div>
           </div>
 
-          {panelOpen && (
-            <aside aria-label="Atlas inspector" data-testid="atlas-side-panel" className="as-panel-scroll" style={{ minHeight: 0, overflowY: 'auto', padding: 18, borderLeft: `1px solid ${TONE.line}`, background: TONE.panelSolid, display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <div style={{ paddingBottom: 14, borderBottom: `1px solid ${TONE.line}` }}>{inspectorHeader}</div>
-              {inspectorBody}
-            </aside>
-          )}
+          <div style={{ display: 'grid', gridTemplateColumns: panelOpen ? 'minmax(0, 1fr) clamp(360px, 30vw, 460px)' : 'minmax(0, 1fr)', minHeight: 0 }}>
+            <div style={{ position: 'relative', minWidth: 0, minHeight: 0, background: TONE.bg }}>
+              {/* The canvas ends above the bottom strip, so the feet are never underneath a control. */}
+              <div style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: WIDE_STRIP }}>{viewer}</div>
+              <div aria-hidden style={stageGlow} />
+              <div style={{ position: 'absolute', top: 14, left: 14, right: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, pointerEvents: 'none' }}>
+                <div style={{ pointerEvents: 'auto', maxWidth: '60%' }}>{search}</div>
+                <div style={{ pointerEvents: 'auto', display: 'flex', gap: 6 }}>{scaleControl}{cameraButtons}</div>
+              </div>
+              <div style={{ position: 'absolute', left: 14, top: 72, bottom: WIDE_STRIP + 8, display: 'flex', alignItems: 'center', pointerEvents: 'none' }}>
+                <div style={{ pointerEvents: 'auto' }}>{rail}</div>
+              </div>
+              <div style={{ position: 'absolute', left: 14, right: 14, bottom: 14, display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, pointerEvents: 'none' }}>
+                <div style={{ ...glass, borderRadius: 12, padding: '6px 10px', pointerEvents: 'auto' }}>{referenceChip}</div>
+                <div style={{ pointerEvents: 'auto', minWidth: 0 }}>{regionChips}</div>
+              </div>
+            </div>
+
+            {panelOpen && (
+              <aside aria-label="Atlas inspector" data-testid="atlas-side-panel" className="as-panel-scroll" style={{ minHeight: 0, overflowY: 'auto', padding: 18, borderLeft: `1px solid ${TONE.line}`, background: TONE.panelSolid, display: 'flex', flexDirection: 'column', gap: 16 }}>
+                <div style={{ paddingBottom: 14, borderBottom: `1px solid ${TONE.line}` }}>{inspectorHeader}</div>
+                {inspectorBody}
+              </aside>
+            )}
+          </div>
         </div>
+        {simulation && (
+          <div data-docked-simulation-deck="true" style={{ marginTop: 8 }}>
+            {simulation}
+          </div>
+        )}
       </div>
-      {simulation && (
-        <div data-docked-simulation-deck="true" style={{ marginTop: 8 }}>
-          {simulation}
-        </div>
-      )}
     </section>
   )
 }
@@ -194,78 +196,80 @@ export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, re
   const canvasInset = sheet === 'peek' ? SHEET_PEEK : sheetHeight('half', stageHeight, SHEET_PEEK) ?? SHEET_PEEK
 
   return (
-    <section className={STAGE_ROOT_CLASS} data-atlas-stage="v2" data-atlas-projection="phone" data-atlas-plate={plate} data-atlas-depth={depth} data-pmd-body-exposure="true" data-pmd-unclamped="true" data-pmd-liquid="off" aria-label="Body Exposure 3D atlas" style={{ color: TONE.text }}>
+    <section data-atlas-stage="v2" data-atlas-projection="phone" data-atlas-plate={plate} data-atlas-depth={depth} data-pmd-body-exposure="true" data-pmd-unclamped="true" data-pmd-liquid="off" aria-label="Body Exposure 3D atlas" style={{ color: TONE.text }}>
       <style>{STAGE_CSS}</style>
-      <div ref={stageRef} style={{ ...rootFrame, minHeight: 560, position: 'relative', background: TONE.bg }}>
-        <div style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: canvasInset }}>{viewer}</div>
-        {/* The HUD layer lies over the canvas; only its controls take pointer events, so taps and drags reach the body. */}
-        <div style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: SHEET_PEEK, pointerEvents: 'none' }}>
-          <div aria-hidden style={stageGlow} />
-          {more && (
-            <>
-            <div style={{ position: 'absolute', top: 10, left: 10, right: 150, display: 'flex', alignItems: 'flex-start', gap: 8, pointerEvents: 'none' }}>
-              <div style={{ pointerEvents: 'auto', flex: 1, minWidth: 0, display: 'flex' }}>{search}</div>
-            </div>
-            <div style={{ position: 'absolute', left: 10, top: 64, bottom: 62, display: 'flex', alignItems: 'center', pointerEvents: 'none' }}>
-              <div style={{ pointerEvents: 'auto' }}>{rail}</div>
-            </div>
-            <div style={{ position: 'absolute', right: 10, top: 64, pointerEvents: 'none' }}>{depthBadge}</div>
-            <div style={{ position: 'absolute', left: 10, right: 10, bottom: 8, pointerEvents: 'auto' }}>{regionChips}</div>
-            </>
-          )}
-          <div style={{ position: 'absolute', top: 10, right: 10, display: 'flex', gap: 8, pointerEvents: 'auto' }}>
-            {scaleControl}
-            {moreButton}
-            {resetButton}
-          </div>
-        </div>
-
-        <div
-          role="region"
-          aria-label="Atlas inspector"
-          data-testid="atlas-side-panel"
-          data-atlas-sheet={sheet}
-          className="as-move"
-          style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height, display: 'flex', flexDirection: 'column', background: TONE.panelSolid, borderTop: `1px solid ${TONE.lineStrong}`, borderRadius: '20px 20px 0 0', boxShadow: '0 -18px 40px rgba(0, 0, 0, 0.5)' }}
-        >
-          <button
-            type="button"
-            aria-label={sheet === 'peek' ? 'Open the inspector' : sheet === 'half' ? 'Expand the inspector' : 'Collapse the inspector'}
-            aria-expanded={sheet !== 'peek'}
-            onPointerDown={onHandleDown}
-            onPointerMove={onHandleMove}
-            onPointerUp={onHandleUp}
-            onPointerCancel={() => { drag.current = null }}
-            onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onSheet(nextSnap(sheet)) } }}
-            className="as-focus"
-            style={{ flex: 'none', height: 28, width: '100%', display: 'grid', placeItems: 'center', background: 'transparent', border: 'none', cursor: 'grab', touchAction: 'none' }}
-          >
-            <span aria-hidden style={{ width: 44, height: 5, borderRadius: 3, background: TONE.lineStrong }} />
-          </button>
-          <div style={{ flex: 'none', padding: '0 14px 10px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 40 }}>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 16, fontWeight: 800, color: TONE.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{peekTitle}</div>
-                <div style={{ marginTop: 2 }}>{referenceChip}</div>
+      <div className={STAGE_ROOT_CLASS}>
+        <div ref={stageRef} style={{ ...rootFrame, minHeight: 560, position: 'relative', background: TONE.bg }}>
+          <div style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: canvasInset }}>{viewer}</div>
+          {/* The HUD layer lies over the canvas; only its controls take pointer events, so taps and drags reach the body. */}
+          <div style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: SHEET_PEEK, pointerEvents: 'none' }}>
+            <div aria-hidden style={stageGlow} />
+            {more && (
+              <>
+              <div style={{ position: 'absolute', top: 10, left: 10, right: 150, display: 'flex', alignItems: 'flex-start', gap: 8, pointerEvents: 'none' }}>
+                <div style={{ pointerEvents: 'auto', flex: 1, minWidth: 0, display: 'flex' }}>{search}</div>
               </div>
-              {peekAction}
+              <div style={{ position: 'absolute', left: 10, top: 64, bottom: 62, display: 'flex', alignItems: 'center', pointerEvents: 'none' }}>
+                <div style={{ pointerEvents: 'auto' }}>{rail}</div>
+              </div>
+              <div style={{ position: 'absolute', right: 10, top: 64, pointerEvents: 'none' }}>{depthBadge}</div>
+              <div style={{ position: 'absolute', left: 10, right: 10, bottom: 8, pointerEvents: 'auto' }}>{regionChips}</div>
+              </>
+            )}
+            <div style={{ position: 'absolute', top: 10, right: 10, display: 'flex', gap: 8, pointerEvents: 'auto' }}>
+              {scaleControl}
+              {moreButton}
+              {resetButton}
             </div>
-            <div style={{ marginTop: 8 }}>{more ? tabs : depthWords}</div>
           </div>
-          {/* A peeking sheet is only its header; its content is not rendered, so nothing invisible is focusable. */}
-          {sheet !== 'peek' && (
-            <div className="as-panel-scroll" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '4px 14px 20px', display: 'flex', flexDirection: 'column', gap: 14, borderTop: `1px solid ${TONE.line}` }}>
-              <div style={{ paddingTop: 12 }}>{inspectorHeader}</div>
-              {inspectorBody}
+
+          <div
+            role="region"
+            aria-label="Atlas inspector"
+            data-testid="atlas-side-panel"
+            data-atlas-sheet={sheet}
+            className="as-move"
+            style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height, display: 'flex', flexDirection: 'column', background: TONE.panelSolid, borderTop: `1px solid ${TONE.lineStrong}`, borderRadius: '20px 20px 0 0', boxShadow: '0 -18px 40px rgba(0, 0, 0, 0.5)' }}
+          >
+            <button
+              type="button"
+              aria-label={sheet === 'peek' ? 'Open the inspector' : sheet === 'half' ? 'Expand the inspector' : 'Collapse the inspector'}
+              aria-expanded={sheet !== 'peek'}
+              onPointerDown={onHandleDown}
+              onPointerMove={onHandleMove}
+              onPointerUp={onHandleUp}
+              onPointerCancel={() => { drag.current = null }}
+              onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onSheet(nextSnap(sheet)) } }}
+              className="as-focus"
+              style={{ flex: 'none', height: 28, width: '100%', display: 'grid', placeItems: 'center', background: 'transparent', border: 'none', cursor: 'grab', touchAction: 'none' }}
+            >
+              <span aria-hidden style={{ width: 44, height: 5, borderRadius: 3, background: TONE.lineStrong }} />
+            </button>
+            <div style={{ flex: 'none', padding: '0 14px 10px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 40 }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: 16, fontWeight: 800, color: TONE.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{peekTitle}</div>
+                  <div style={{ marginTop: 2 }}>{referenceChip}</div>
+                </div>
+                {peekAction}
+              </div>
+              <div style={{ marginTop: 8 }}>{more ? tabs : depthWords}</div>
             </div>
-          )}
+            {/* A peeking sheet is only its header; its content is not rendered, so nothing invisible is focusable. */}
+            {sheet !== 'peek' && (
+              <div className="as-panel-scroll" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '4px 14px 20px', display: 'flex', flexDirection: 'column', gap: 14, borderTop: `1px solid ${TONE.line}` }}>
+                <div style={{ paddingTop: 12 }}>{inspectorHeader}</div>
+                {inspectorBody}
+              </div>
+            )}
+          </div>
         </div>
+        {simulation && (
+          <div data-docked-simulation-deck="true" style={{ marginTop: 8 }}>
+            {simulation}
+          </div>
+        )}
       </div>
-      {simulation && (
-        <div data-docked-simulation-deck="true" style={{ marginTop: 8 }}>
-          {simulation}
-        </div>
-      )}
     </section>
   )
 }
