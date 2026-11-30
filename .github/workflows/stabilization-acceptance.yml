@@ -148,6 +148,9 @@ jobs:
           PANACEA_OS_QA_METRICS: artifacts/panacea-os-mobile-metrics.json
         run: node scripts/qa/panacea-os-mobile-smoke.mjs
 
+      - name: For You sensory direction native audio and accessible fallback
+        run: node scripts/qa/sensory-direction-browser.mjs
+
       - name: Poli patient identity and temporal mobile smoke
         run: node scripts/qa/poli-patient-temporal-smoke.mjs
 

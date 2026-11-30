@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
+const SensoryDirectionLab = lazy(() => import('../../components/foryou/SensoryDirectionLab'))
 const ForYouLifestyleDeck = lazy(() => import('../../components/foryou/ForYouLifestyleDeck'))
 import { Link } from 'react-router-dom'
 import { SuperPageCapabilityRail } from '../../components/SuperPageCapabilityRail'
@@ -87,6 +88,7 @@ export function ForYouHub() {
   const [motivation, setMotivation] = useState(0)
   const [prompt, setPrompt] = useState('')
   const [saved, setSaved] = useState(false)
+  const [sensoryOpen, setSensoryOpen] = useState(false)
 
   const triage = useMemo(() => {
     const pos = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null)
@@ -182,6 +184,16 @@ export function ForYouHub() {
         <Link to="/notifikasi" className="grid min-h-[52px] place-items-center border-r border-white/10 text-[11px] font-black text-white/64 hover:text-white">Alerts</Link>
         <Link to="/settings" className="flex min-h-[52px] items-center justify-center gap-1.5 text-[11px] font-black text-white/64 hover:text-white"><IconSettings size={14} />Settings</Link>
       </nav>
+
+      <section className="rounded-2xl border border-white/10 bg-[#0b1720] px-4" lang="id" aria-label="Latihan sensorik">
+        <button type="button" className="flex min-h-11 w-full items-center justify-between gap-2 text-left text-sm font-semibold"
+          aria-expanded={sensoryOpen} aria-controls="for-you-sensory-direction" onClick={() => setSensoryOpen(value => !value)}>
+          Latihan arah sensorik <span aria-hidden>{sensoryOpen ? '−' : '+'}</span>
+        </button>
+        <div id="for-you-sensory-direction" hidden={!sensoryOpen}>
+          {sensoryOpen && <Suspense fallback={<p role="status">Memuat latihan…</p>}><SensoryDirectionLab /></Suspense>}
+        </div>
+      </section>
 
       <section aria-label="Ask Panacea" className="border-b border-white/10 pb-8">
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_96px]">
