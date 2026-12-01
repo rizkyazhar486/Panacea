@@ -79,12 +79,7 @@ export function SuperPageLauncher() {
       data-pmd-liquid="off"
     >
       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-          <span className="pmd-type-eyebrow">Spaces</span>
-          <strong className="pmd-type-title text-sm font-semibold sm:text-[15px]">
-            One human state, seven connected lenses
-          </strong>
-        </div>
+        <h2 className="pmd-type-title text-sm font-semibold sm:text-[15px]">Spaces</h2>
 
         <div
           className="inline-flex items-center gap-1 rounded-full p-1"

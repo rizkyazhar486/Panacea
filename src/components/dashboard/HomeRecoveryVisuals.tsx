@@ -3,14 +3,14 @@ import '../../styles/home-recovery-visuals.css'
 
 type Mode = 'spa' | 'sauna' | 'steam' | 'jacuzzi' | 'hot' | 'cold' | 'onsen'
 
-const MODES: readonly { id: Mode; label: string; cue: string }[] = [
-  { id: 'spa', label: 'Spa', cue: 'restore' },
-  { id: 'sauna', label: 'Sauna', cue: 'heat' },
-  { id: 'steam', label: 'Steam', cue: 'humid' },
-  { id: 'jacuzzi', label: 'Jacuzzi', cue: 'water' },
-  { id: 'hot', label: 'Hot', cue: 'warm' },
-  { id: 'cold', label: 'Cold', cue: 'cool' },
-  { id: 'onsen', label: 'Onsen', cue: 'soak' },
+const MODES: readonly { id: Mode; label: string }[] = [
+  { id: 'spa', label: 'Spa' },
+  { id: 'sauna', label: 'Sauna' },
+  { id: 'steam', label: 'Steam' },
+  { id: 'jacuzzi', label: 'Jacuzzi' },
+  { id: 'hot', label: 'Hot' },
+  { id: 'cold', label: 'Cold' },
+  { id: 'onsen', label: 'Onsen' },
 ] as const
 
 function RecoveryGlyph({ mode }: { mode: Mode }) {
@@ -66,7 +66,6 @@ export function HomeRecoveryVisuals() {
           >
             <span className="pmd-recovery-glyph"><RecoveryGlyph mode={mode.id} /></span>
             <span className="pmd-recovery-label">{mode.label}</span>
-            <span className="pmd-recovery-cue">{mode.cue}</span>
           </Link>
         ))}
       </div>
