@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { KESENANGAN, WARNA, tawaranHariIni, hariIniSelesai, tandai } from '../../lib/semangat'
 import { Cincin } from '../Rupa'
+import { IconCheck, IconSparkle } from '../ui/icons'
 import '../../styles/home-dark-comfort-v34.css'
 
 // Optional daily prompts at the start of Home. The art stays expressive, but
@@ -23,53 +24,62 @@ export function UbinSemangat() {
   const jumlah = tawaran.filter((t) => selesai.includes(t.id)).length
 
   return (
-    <section>
-      <div className="mb-2 flex items-baseline justify-between gap-2">
-        <h2 className="t-kecil font-black uppercase tracking-wide text-neutral-500 dark:text-neutral-300">{sapaan(jam)}</h2>
-        <Link to="/all-features" className="t-kecil flex min-h-[40px] items-center font-bold text-brand">More →</Link>
+    <section data-pmd-unclamped="true" data-pmd-liquid="off">
+      <div className="mb-2 flex min-h-[36px] items-center justify-between gap-2">
+        <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{sapaan(jam)}</h2>
+        <Link to="/all-features" className="inline-flex min-h-[36px] items-center text-xs font-semibold text-[#00a857] hover:underline">More →</Link>
       </div>
 
-      <div className="rounded-3xl border border-black/5 bg-slate-50/60 p-4 dark:border-white/10 dark:bg-white/[0.02]">
+      <div className="pmd-surface-card p-4" style={{ borderRadius: '20px' }}>
         <div className="flex items-center gap-3">
-          <Cincin isi={jumlah / Math.max(1, tawaran.length)} ukuran={44} tebal={5}
-            anak={<span aria-hidden className="text-[15px]">{jumlah === tawaran.length ? '✓' : '✨'}</span>} />
+          <Cincin isi={jumlah / Math.max(1, tawaran.length)} ukuran={42} tebal={4}
+            anak={jumlah === tawaran.length ? <IconCheck size={15} className="text-emerald-600" /> : <IconSparkle size={15} className="text-emerald-600" />} />
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold text-slate-800 dark:text-white">{jumlah} of {tawaran.length} optional prompts logged</p>
+            <p className="text-sm font-semibold text-slate-900 dark:text-white">{jumlah} of {tawaran.length} optional prompts logged</p>
             <p className="text-xs text-slate-500 dark:text-slate-400">Completion is not a health score. Use only what is useful today.</p>
           </div>
         </div>
 
-        <div className="mt-3.5 space-y-2">
+        <div className="mt-3 space-y-2">
           {tawaran.map((k) => {
             const w = WARNA[k.warna]
+            void w
             const sudah = selesai.includes(k.id)
             const terbuka = buka === k.id
             return (
               <div
                 key={k.id}
-                className="rounded-2xl border border-black/5 bg-white p-3 shadow-2xs transition-all hover:border-black/10 dark:border-white/10 dark:bg-neutral-900/60 dark:hover:border-white/15"
+                className="rounded-xl border border-black/8 bg-slate-50/70 p-2.5 transition-colors hover:border-black/15 dark:border-white/10 dark:bg-white/[0.03] dark:hover:border-white/15"
               >
-                <div className="flex items-start gap-3">
+                <div className="flex items-center gap-3">
                   <button
                     type="button"
+                    data-pmd-native="true"
+                    data-touch-compact="true"
                     onClick={() => setSelesai(tandai(k.id))}
                     aria-pressed={sudah}
                     aria-label={sudah ? `Undo ${k.judul}` : `Mark ${k.judul} done`}
-                    className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl text-[17px] transition-all ${
+                    className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border transition-all ${
                       sudah
-                        ? 'bg-emerald-500 text-white shadow-xs'
-                        : 'border border-black/5 bg-slate-50 hover:bg-slate-100 dark:border-white/10 dark:bg-white/10'
+                        ? 'border-emerald-600 bg-emerald-600 text-white'
+                        : 'border-black/15 bg-white text-transparent hover:border-emerald-500 dark:border-white/20 dark:bg-white/5'
                     }`}
                   >
-                    {sudah ? '✓' : k.emoji}
+                    <IconCheck size={14} />
                   </button>
 
-                  <button type="button" onClick={() => setBuka(terbuka ? null : k.id)} aria-expanded={terbuka} className="min-w-0 flex-1 text-left">
+                  <button
+                    type="button"
+                    data-pmd-native="true"
+                    onClick={() => setBuka(terbuka ? null : k.id)}
+                    aria-expanded={terbuka}
+                    className="min-w-0 flex-1 text-left"
+                  >
                     <div className="flex items-center justify-between gap-2">
-                      <span className={`block text-xs font-bold ${sudah ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-800 dark:text-slate-100'}`}>
+                      <span className={`block text-[13px] font-semibold ${sudah ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-900 dark:text-slate-100'}`}>
                         {k.judul}
                       </span>
-                      <span className="shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-white/10 dark:text-slate-300">
+                      <span className="shrink-0 rounded-full border border-black/8 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:border-white/10 dark:bg-white/10 dark:text-slate-300">
                         ~{k.menit} min
                       </span>
                     </div>
@@ -78,9 +88,9 @@ export function UbinSemangat() {
                 </div>
 
                 {terbuka && (
-                  <div className="mt-2.5 rounded-xl border border-black/5 bg-slate-50 p-2.5 dark:border-white/5 dark:bg-white/5">
+                  <div className="mt-2 rounded-lg border border-black/6 bg-white p-2.5 dark:border-white/5 dark:bg-white/5">
                     <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">{k.kenapa}</p>
-                    {k.ke && <Link to={k.ke} className="mt-2 inline-flex items-center text-xs font-bold text-emerald-600 hover:underline dark:text-emerald-400">Open related tool →</Link>}
+                    {k.ke && <Link to={k.ke} className="mt-1.5 inline-flex items-center text-xs font-semibold text-[#00a857] hover:underline dark:text-emerald-400">Open related tool →</Link>}
                   </div>
                 )}
               </div>
@@ -88,7 +98,7 @@ export function UbinSemangat() {
           })}
         </div>
 
-        <p className="mt-3 text-[11px] leading-snug text-slate-400 dark:text-slate-500">
+        <p className="mt-2.5 text-[11px] leading-snug text-slate-400 dark:text-slate-500">
           {KESENANGAN.length} prompts rotate by date. They are suggestions only and do not replace medical advice, treatment, or your own priorities.
         </p>
       </div>

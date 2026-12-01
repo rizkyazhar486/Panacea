@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
+import { AdaptiveDialog } from '../../shared/adaptive/AdaptiveDialog'
+import { IconActivity, IconHeart, IconHome, IconSearch, IconSparkle, IconStethoscope } from '../ui/icons'
 
 const KEY = 'panacea_onboarded_v1'
 
-// First-run tutorial — icon-first so it's understandable even with limited
-// reading ability. Shown once per device; dismissible.
+// First-run tutorial — monochrome Apple-clean icon list inside AdaptiveDialog
+// (centered modal on Mac, swipe-to-dismiss bottom sheet on iPhone). Shown once per device.
 export function OnboardingTour() {
   const [show, setShow] = useState(() => {
     try { return localStorage.getItem(KEY) !== '1' } catch { return false }
@@ -18,38 +20,58 @@ export function OnboardingTour() {
   }
 
   const steps = [
-    { icon: '🏠', title: 'Home', desc: 'View & share posts, photos, videos.' },
-    { icon: '🫂', title: 'Community', desc: 'Support each other with challenges & health buddies.' },
-    { icon: '➕', title: 'Add Button', desc: 'Create a new post or story.' },
-    { icon: '💓', title: 'VitaPulse', desc: 'Check your health: blood pressure, calories, sleep, and more.' },
-    { icon: '🩺', title: 'Consultation', desc: 'Chat & video calls with a doctor.' },
-    { icon: '🧪', title: 'Performance Lab & Initial Assessment', desc: 'Strength, endurance, speed & injury-risk screening — in the Fitness menu.' },
+    { icon: IconHome, title: 'Home & Today Brief', desc: '3D anatomical stage alongside daily Steps, Sleep, Rest HR, and VO₂ max.' },
+    { icon: IconSparkle, title: 'Ask Panacea', desc: 'AI anamnesis, health Q&A, and daily check-in in one tap.' },
+    { icon: IconActivity, title: 'Body Explorer & Scan', desc: 'Interactive 3D organs, Device Sync, and biological twin view.' },
+    { icon: IconStethoscope, title: 'Clinical Tools', desc: 'Drug dose lookup, calculators, lab workflows, and records.' },
+    { icon: IconHeart, title: 'Spaces & Recovery', desc: 'Switch between Human, Health, Clinical, Simulate, Records, and thermal recovery.' },
+    { icon: IconSearch, title: 'Quick Search', desc: 'Find any of 195+ features, conditions, drugs, or scores instantly.' },
   ]
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/60 p-0 sm:items-center sm:p-4" role="dialog" aria-label="New user guide">
-      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-3xl bg-white p-6 shadow-2xl sm:rounded-3xl">
-        <div className="mb-1 text-center text-2xl font-black text-ink">Welcome 👋</div>
-        <p className="mb-5 text-center text-sm text-neutral-500">Here are the main buttons you'll use most — tap through them anytime:</p>
-
-        <div className="space-y-3">
-          {steps.map((s) => (
-            <div key={s.title} className="flex items-center gap-3 rounded-2xl bg-neutral-50 p-3">
-              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white text-2xl shadow-sm">{s.icon}</span>
-              <div>
-                <div className="text-sm font-bold text-ink">{s.title}</div>
-                <div className="text-xs text-neutral-500">{s.desc}</div>
+    <AdaptiveDialog
+      isOpen={show}
+      onClose={close}
+      title="Welcome to Panaceamed"
+      subtitle="Here is how your workspace is organized"
+      maxWidth="md"
+      footer={(
+        <button
+          type="button"
+          data-pmd-native="true"
+          onClick={close}
+          className="pmd-btn-primary w-full rounded-xl px-5 py-2.5 text-sm font-semibold"
+        >
+          Get Started
+        </button>
+      )}
+    >
+      <div className="divide-y" style={{ borderColor: 'var(--separator)' }}>
+        {steps.map(({ icon: Icon, title, desc }) => (
+          <div key={title} className="flex items-start gap-3 py-3 first:pt-1 last:pb-1">
+            <span
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-xl"
+              style={{
+                backgroundColor: 'var(--surface-secondary)',
+                color: 'var(--accent-brand)',
+                border: '1px solid var(--separator)',
+              }}
+              aria-hidden
+            >
+              <Icon size={17} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="text-[13.5px] font-semibold leading-snug" style={{ color: 'var(--text-primary)' }}>
+                {title}
+              </div>
+              <div className="mt-0.5 text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                {desc}
               </div>
             </div>
-          ))}
-        </div>
-
-        <button onClick={close} className="mt-6 w-full rounded-2xl py-3.5 text-base font-bold text-white transition active:scale-95"
-          style={{ background: 'linear-gradient(135deg, #00BF63, #00A857)' }}>
-          Get Started ✓
-        </button>
+          </div>
+        ))}
       </div>
-    </div>
+    </AdaptiveDialog>
   )
 }
 
@@ -84,31 +106,47 @@ export function AssessmentPrompt() {
       aria-label="Initial assessment prompt"
     >
       <div className="flex items-start gap-3">
-        <div className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-emerald-50 text-xl dark:bg-emerald-950/60">🧪</div>
+        <div
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl"
+          style={{
+            backgroundColor: 'var(--surface-secondary)',
+            color: 'var(--accent-brand)',
+            border: '1px solid var(--separator)',
+          }}
+          aria-hidden
+        >
+          <IconActivity size={18} />
+        </div>
         <div className="min-w-0 flex-1">
-          <div className="text-sm font-bold text-ink">Before you start training…</div>
-          <p className="mt-1 text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">
-            Selesaikan <b>Initial Assessment</b> (2-3 menit) untuk personalisasi program latihan Anda.
+          <div className="text-sm font-bold" style={{ color: 'var(--text-primary)' }}>Before you start training…</div>
+          <p className="mt-1 text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+            Selesaikan <b>Initial Assessment</b> (2–3 menit) untuk personalisasi program latihan Anda.
           </p>
           <div className="mt-3 flex items-center gap-2">
             <a
               href="#/assessment"
               onClick={dismiss}
-              className="rounded-xl bg-brand px-3 py-1.5 text-xs font-bold text-white transition hover:brightness-105"
+              className="pmd-btn-primary inline-flex items-center rounded-xl px-3 py-1.5 text-xs font-semibold"
             >
               Mulai Sekarang →
             </a>
             <button
+              type="button"
+              data-pmd-native="true"
+              data-touch-compact="true"
               onClick={dismiss}
-              className="rounded-xl px-2.5 py-1.5 text-xs font-semibold text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200"
+              className="rounded-xl px-2.5 py-1.5 text-xs font-semibold text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-200"
             >
               Nanti saja
             </button>
           </div>
         </div>
         <button
+          type="button"
+          data-pmd-native="true"
+          data-touch-compact="true"
           onClick={dismiss}
-          className="shrink-0 text-neutral-400 hover:text-neutral-600 dark:hover:text-neutral-200"
+          className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-neutral-400 hover:bg-black/5 hover:text-neutral-700 dark:hover:bg-white/10 dark:hover:text-neutral-200"
           aria-label="Tutup prompt asesmen"
         >
           ✕
