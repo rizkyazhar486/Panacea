@@ -522,7 +522,7 @@ export function Login({ onBack }: { onBack?: () => void }) {
                         {clinical ? 'Kredensial STR Diperlukan' : 'Otorisasi Faskes / Admin'}
                       </span>
                     </div>
-                    <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                    <div className="grid grid-cols-2 gap-2">
                       {ROLES.filter(r => r.id !== 'pasien' && r.id !== 'owner').map(r => {
                         const isSelected = role === r.id
                         return (
@@ -608,6 +608,7 @@ export function Login({ onBack }: { onBack?: () => void }) {
                 </button>
               ) : null}
 
+              {authMode === 'masuk' && (
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
@@ -640,6 +641,7 @@ export function Login({ onBack }: { onBack?: () => void }) {
                   <span>QR &amp; Barcode</span>
                 </button>
               </div>
+              )}
             </div>
 
             <div className="flex items-center gap-3 text-[11px] font-medium" style={{ color: 'var(--text-tertiary)' }}>
@@ -676,7 +678,13 @@ export function Login({ onBack }: { onBack?: () => void }) {
                       if (error) setError('')
                     }}
                     onBlur={() => setTouched(t => ({ ...t, name: true }))}
-                    placeholder={role === 'pasien' ? 'Nama lengkap Anda' : 'dr. Nama Lengkap, Sp.X'}
+                    placeholder={
+                      role === 'pasien'
+                        ? 'Nama lengkap Anda'
+                        : role === 'admin'
+                        ? 'Nama Penanggung Jawab / Nama Faskes'
+                        : 'dr. Nama Lengkap, Sp.X'
+                    }
                     autoComplete="name"
                     aria-invalid={Boolean(nameInlineError)}
                   />

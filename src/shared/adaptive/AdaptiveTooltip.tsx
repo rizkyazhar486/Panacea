@@ -1,6 +1,5 @@
 import { useState, useRef, useEffect, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { useAdaptive } from './useAdaptive'
 
 export interface AdaptiveTooltipProps {
@@ -20,7 +19,6 @@ export function AdaptiveTooltip({
   const [buka, setBuka] = useState(false)
   const triggerRef = useRef<HTMLSpanElement>(null)
   const [coords, setCoords] = useState({ top: 0, left: 0 })
-  const reduceMotion = useReducedMotion()
 
   const updatePos = () => {
     if (!triggerRef.current) return
@@ -50,27 +48,19 @@ export function AdaptiveTooltip({
         onMouseLeave={() => setBuka(false)}
         onFocus={() => { updatePos(); setBuka(true) }}
         onBlur={() => setBuka(false)}
-        className={`relative inline-flex cursor-help items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50 rounded ${className}`}
+        className={`relative inline-flex cursor-help items-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50 ${className}`}
       >
         {children}
-        {typeof document !== 'undefined' &&
+        {buka && typeof document !== 'undefined' &&
           createPortal(
-            <AnimatePresence>
-              {buka && (
-                <motion.span
-                  role="tooltip"
-                  initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -4, scale: 0.97 }}
-                  animate={reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.14 }}
-                  style={{ top: `${coords.top}px`, left: `${coords.left}px` }}
-                  className="dark pointer-events-none fixed z-[130] max-w-xs rounded-xl border border-white/12 bg-neutral-900/95 px-3 py-2 text-[11px] font-medium leading-relaxed text-white shadow-xl backdrop-blur-md"
-                >
-                  {title && <strong className="mb-0.5 block font-semibold text-emerald-300">{title}</strong>}
-                  {content}
-                </motion.span>
-              )}
-            </AnimatePresence>,
+            <span
+              role="tooltip"
+              style={{ top: `${coords.top}px`, left: `${coords.left}px` }}
+              className="dark menu-turun pointer-events-none fixed z-[130] max-w-xs rounded-xl border border-white/12 bg-neutral-900/95 px-3 py-2 text-[11px] font-medium leading-relaxed text-white shadow-xl backdrop-blur-md"
+            >
+              {title && <strong className="mb-0.5 block font-semibold text-emerald-300">{title}</strong>}
+              {content}
+            </span>,
             document.body
           )}
       </span>
@@ -101,60 +91,51 @@ export function AdaptiveTooltip({
         {children}
       </span>
 
-      {typeof document !== 'undefined' &&
+      {buka && typeof document !== 'undefined' &&
         createPortal(
-          <AnimatePresence>
-            {buka && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            data-pmd-unclamped="true"
+            data-pmd-liquid="off"
+            className="fixed inset-0 z-[130] flex items-end justify-center p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]"
+          >
+            <div
+              onClick={() => setBuka(false)}
+              className="fixed inset-0 bg-black/40 backdrop-blur-[4px]"
+              aria-hidden="true"
+            />
+            <div
+              className="pmd-surface-card relative z-10 w-full max-w-sm p-5"
+              style={{
+                borderRadius: '24px',
+                boxShadow: 'var(--shadow-sheet)',
+                animation: 'geser-ke-atas 0.22s var(--ease-apple)',
+              }}
+            >
               <div
-                role="dialog"
-                aria-modal="true"
-                data-pmd-unclamped="true"
-                data-pmd-liquid="off"
-                className="fixed inset-0 z-[130] flex items-end justify-center p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]"
+                className="flex items-center justify-between gap-3 pb-3"
+                style={{ borderBottom: '1px solid var(--separator)' }}
               >
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
+                <span className="pmd-type-title text-sm font-semibold">
+                  {title || 'Penjelasan Informasi Medis'}
+                </span>
+                <button
+                  type="button"
+                  data-pmd-native="true"
                   onClick={() => setBuka(false)}
-                  className="fixed inset-0 bg-black/40 backdrop-blur-[4px]"
-                  aria-hidden="true"
-                />
-                <motion.div
-                  initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 24 }}
-                  animate={reduceMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
-                  exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 16 }}
-                  transition={
-                    reduceMotion ? { duration: 0.14 } : { type: 'spring', bounce: 0, duration: 0.3 }
-                  }
-                  className="pmd-surface-card relative z-10 w-full max-w-sm p-5"
-                  style={{ borderRadius: '24px', boxShadow: 'var(--shadow-sheet)' }}
+                  className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full"
+                  style={{ backgroundColor: 'var(--surface-secondary)', color: 'var(--text-secondary)' }}
+                  aria-label="Tutup info"
                 >
-                  <div
-                    className="flex items-center justify-between gap-3 pb-3"
-                    style={{ borderBottom: '1px solid var(--separator)' }}
-                  >
-                    <span className="pmd-type-title text-sm font-semibold">
-                      {title || 'Penjelasan Informasi Medis'}
-                    </span>
-                    <button
-                      type="button"
-                      data-pmd-native="true"
-                      onClick={() => setBuka(false)}
-                      className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full"
-                      style={{ backgroundColor: 'var(--surface-secondary)', color: 'var(--text-secondary)' }}
-                      aria-label="Tutup info"
-                    >
-                      <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-                        <path d="M3.5 3.5l7 7m0-7l-7 7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-                      </svg>
-                    </button>
-                  </div>
-                  <div className="pmd-type-body mt-3 text-xs leading-relaxed">{content}</div>
-                </motion.div>
+                  <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                    <path d="M3.5 3.5l7 7m0-7l-7 7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                  </svg>
+                </button>
               </div>
-            )}
-          </AnimatePresence>,
+              <div className="pmd-type-body mt-3 text-xs leading-relaxed">{content}</div>
+            </div>
+          </div>,
           document.body
         )}
     </>

@@ -1,5 +1,4 @@
-import { useId, useRef, type ReactNode } from 'react'
-import { motion, useReducedMotion } from 'framer-motion'
+import { useRef, type ReactNode } from 'react'
 import { useAdaptive } from './useAdaptive'
 
 export interface TabItem<T extends string = string> {
@@ -27,10 +26,8 @@ export function AdaptiveTabs<T extends string = string>({
 }: AdaptiveTabsProps<T>) {
   const { isDesktop } = useAdaptive()
   const scrollRef = useRef<HTMLDivElement>(null)
-  const layoutGroupId = useId()
-  const reduceMotion = useReducedMotion()
 
-  // ── DESKTOP: Clean macOS Segmented Bar with spring active indicator ──
+  // ── DESKTOP: Clean macOS Segmented Bar (zero-dep Apple CSS easing) ──
   if (isDesktop) {
     return (
       <nav
@@ -55,44 +52,37 @@ export function AdaptiveTabs<T extends string = string>({
               aria-selected={isActive}
               disabled={tab.disabled}
               onClick={() => onChange(tab.id)}
-              className={`relative flex min-h-[36px] cursor-pointer items-center gap-2 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50 ${
+              className={`relative flex min-h-[36px] cursor-pointer items-center gap-2 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50 ${
                 tab.disabled ? 'cursor-not-allowed opacity-40' : ''
               }`}
-              style={{
-                color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
-              }}
+              style={
+                isActive
+                  ? {
+                      backgroundColor: 'var(--surface-primary)',
+                      color: 'var(--text-primary)',
+                      boxShadow: '0 1px 3px rgba(0, 0, 0, 0.08)',
+                      border: '1px solid var(--separator)',
+                    }
+                  : {
+                      backgroundColor: 'transparent',
+                      color: 'var(--text-secondary)',
+                      border: '1px solid transparent',
+                    }
+              }
             >
-              {isActive && (
-                <motion.span
-                  layoutId={`adaptive-tab-pill-${layoutGroupId}`}
-                  transition={
-                    reduceMotion
-                      ? { duration: 0.08 }
-                      : { type: 'spring', bounce: 0, duration: 0.3 }
-                  }
-                  className="absolute inset-0 rounded-xl"
+              {tab.icon && <span className="shrink-0">{tab.icon}</span>}
+              <span>{tab.label}</span>
+              {tab.badge !== undefined && (
+                <span
+                  className="pmd-num rounded-full px-1.5 py-0.5 text-[10px] font-semibold"
                   style={{
-                    backgroundColor: 'var(--surface-primary)',
-                    boxShadow: '0 1px 3px rgba(0, 0, 0, 0.08)',
-                    border: '1px solid var(--separator)',
+                    backgroundColor: isActive ? 'var(--accent-brand-soft)' : 'var(--surface-tertiary)',
+                    color: isActive ? 'var(--accent-brand)' : 'var(--text-tertiary)',
                   }}
-                />
+                >
+                  {tab.badge}
+                </span>
               )}
-              <span className="relative z-10 flex items-center gap-2">
-                {tab.icon && <span className="shrink-0">{tab.icon}</span>}
-                <span>{tab.label}</span>
-                {tab.badge !== undefined && (
-                  <span
-                    className="pmd-num rounded-full px-1.5 py-0.5 text-[10px] font-semibold"
-                    style={{
-                      backgroundColor: isActive ? 'var(--accent-brand-soft)' : 'var(--surface-tertiary)',
-                      color: isActive ? 'var(--accent-brand)' : 'var(--text-tertiary)',
-                    }}
-                  >
-                    {tab.badge}
-                  </span>
-                )}
-              </span>
             </button>
           )
         })}
