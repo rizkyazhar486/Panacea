@@ -6,6 +6,10 @@ The following contracts govern the existing implementation boundaries. They desc
 
 **Preserve patient identity.** The responsible boundary is [server/src/domains/identity](server/src/domains/identity). Input contract — Authenticated subject and encounter identifier. Output and failure contract — Resolve one patient in every opened surface. Reject ambiguous linkage before displaying protected content. [Requirement](REQUIREMENTS.md#req-core-001)
 
+## DES-CORE-002
+
+**Review longitudinal health and function.** Use the [personal-health boundary](src/domains/personal-health) and canonical account and subject scope. Normalize observation code, value, units, observation time, source, quality, consent purpose and freshness before projection. Keep the original measurement or self-report attributable. Restrict clinical projections to authorized context, and invalidate the view on a subject switch or withdrawn permission. Verify reload, out-of-order delivery, missing data and wrong-subject rejection. [Requirement](REQUIREMENTS.md#req-core-002)
+
 ## DES-EMR-001
 
 **Sign encounter documentation.** The responsible boundary is [server/src/domains/clinical-records](server/src/domains/clinical-records). Input contract — Patient, encounter, author, source and version of history, examination, vitals, laboratory and imaging findings. Output and failure contract — Persist SOAP, differential, plan and attestation against the selected encounter. Reject stale or unauthorized signatures and retain the prior version. [Requirement](REQUIREMENTS.md#req-emr-001)

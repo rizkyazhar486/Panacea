@@ -8,6 +8,12 @@ MUST and MUST NOT are mandatory. SHOULD requires a documented reason for deviati
 
 Given authenticated subject and encounter identifier, the CORE capability MUST meet this acceptance criterion. Resolve one patient in every opened surface. Reject ambiguous linkage before displaying protected content. [Design and verification](REQUIREMENTS_AND_DESIGN.md#req-core-001)
 
+## REQ-CORE-002
+
+**Review longitudinal health and function** · P2 · Person and authorized care team. Fragmented history obscures trends and makes estimates look measured.
+
+Given a dated observation, source, consent purpose, units and certainty, the CORE capability MUST preserve the canonical subject's timeline across physical activity, sleep and recovery, cardiovascular and metabolic monitoring, nutrition, cognition, mental health, functional status, rehabilitation, preventive care and chronic disease follow-up. A user can distinguish an imported observation from a self-report or an estimate and recover the same sequence after a reload. Missing or revoked observations do not produce a current result. Evidence and authorization for each health claim follow the applicable scope. [Design and verification](REQUIREMENTS_AND_DESIGN.md#req-core-002)
+
 ## REQ-EMR-001
 
 **Sign encounter documentation** · P0 · Clinician. A draft can enter the signed chart without review.
