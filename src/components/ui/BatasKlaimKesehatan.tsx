@@ -35,7 +35,7 @@ export function BatasKlaimKesehatan({
       <summary
         aria-label={`${label} — clinical evidence notice`}
         title={`${label}: ${disclosure}`}
-        className="inline-flex min-h-[44px] min-w-[44px] lg:min-h-[30px] lg:min-w-[30px] cursor-pointer list-none items-center justify-center rounded-full border border-neutral-300 bg-neutral-100 p-1.5 text-neutral-800 transition hover:text-ink dark:border-white/15 dark:bg-white/[0.08] dark:text-slate-100 dark:hover:text-white"
+        className="inline-flex min-h-[44px] min-w-[44px] lg:min-h-[30px] lg:min-w-[30px] cursor-pointer list-none items-center justify-center rounded-full border border-neutral-300 bg-neutral-100 p-1.5 text-neutral-800 transition hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 dark:border-white/15 dark:bg-white/[0.08] dark:text-slate-100 dark:hover:text-white"
       >
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M12 3 19 6v5.4c0 4.5-3 8.2-7 9.6-4-1.4-7-5.1-7-9.6V6l7-3Z" />
@@ -45,7 +45,7 @@ export function BatasKlaimKesehatan({
       </summary>
       <p
         role="note"
-        className="mt-1.5 max-w-md rounded-xl border border-neutral-200 bg-white/95 px-3 py-2 text-[11px] leading-snug text-neutral-800 shadow-lg dark:border-white/15 dark:bg-[#090d14]/95 dark:text-slate-100"
+        className="absolute left-0 top-full z-40 mt-1.5 w-[min(21rem,calc(100vw-2rem))] rounded-xl border border-neutral-200 bg-white/95 px-3 py-2 text-left text-[11px] font-medium leading-relaxed text-neutral-800 shadow-lg backdrop-blur-md dark:border-white/15 dark:bg-[#090d14]/95 dark:text-slate-100"
       >
         {label}. {disclosure}
       </p>
