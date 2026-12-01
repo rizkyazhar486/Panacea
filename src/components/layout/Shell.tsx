@@ -1,13 +1,10 @@
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { MenuPeran } from '../MenuPeran'
-import { PencarianGlobal } from '../PencarianGlobal'
 import { useGestur } from '../../lib/useGestur'
 import { pasangKilau } from '../../lib/kilau'
 import { buatAlurKembali } from '../../lib/alurHalaman'
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, lazy, Suspense, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { LogoMark } from '../Logo'
-import { FabNavigasi } from '../FabNavigasi'
 import { kirimRingkasan } from '../../lib/ringkasan'
 import {
   IconDashboard,
@@ -49,12 +46,16 @@ import { ageFromDob } from '../../lib/anthro'
 import { Badge } from '../ui'
 const Landing = lazy(() => import('../../pages/Landing').then((m) => ({ default: m.Landing })))
 const Login = lazy(() => import('../../pages/Login').then((m) => ({ default: m.Login })))
-import { ContactService } from '../ContactService'
-import { NotificationBell } from '../NotificationBell'
-import { InstallBanner } from '../InstallApp'
-import { PeringatanPenyimpanan } from '../PeringatanPenyimpanan'
-import { DailyQuoteBanner } from '../DailyQuoteBanner'
-import { OnboardingTour, AssessmentPrompt } from '../OnboardingTour'
+const MenuPeran = lazy(() => import('../MenuPeran').then((m) => ({ default: m.MenuPeran })))
+const PencarianGlobal = lazy(() => import('../PencarianGlobal').then((m) => ({ default: m.PencarianGlobal })))
+const FabNavigasi = lazy(() => import('../FabNavigasi').then((m) => ({ default: m.FabNavigasi })))
+const ContactService = lazy(() => import('../ContactService').then((m) => ({ default: m.ContactService })))
+const NotificationBell = lazy(() => import('../NotificationBell').then((m) => ({ default: m.NotificationBell })))
+const InstallBanner = lazy(() => import('../InstallApp').then((m) => ({ default: m.InstallBanner })))
+const PeringatanPenyimpanan = lazy(() => import('../PeringatanPenyimpanan').then((m) => ({ default: m.PeringatanPenyimpanan })))
+const DailyQuoteBanner = lazy(() => import('../DailyQuoteBanner').then((m) => ({ default: m.DailyQuoteBanner })))
+const OnboardingTour = lazy(() => import('../OnboardingTour').then((m) => ({ default: m.OnboardingTour })))
+const AssessmentPrompt = lazy(() => import('../OnboardingTour').then((m) => ({ default: m.AssessmentPrompt })))
 import { api, backendEnabled } from '../../lib/api'
 import { trackVisit, rankByUsage } from '../../lib/usage'
 import { promptInstall } from '../../lib/pwa'
@@ -739,7 +740,9 @@ export function Shell({ children }: { children: ReactNode }) {
             {/* Pesan, dukungan, dan tema pindah ke laci menu -- lihat catatan
                 di atas soal delapan sasaran ketuk dalam satu bilah. Yang
                 tersisa di sini hanya yang benar-benar dipakai setiap hari. */}
-            <NotificationBell />
+            <Suspense fallback={null}>
+              <NotificationBell />
+            </Suspense>
             <button
               type="button"
               onClick={() => setQrModalOpen('qr')}
@@ -769,7 +772,9 @@ export function Shell({ children }: { children: ReactNode }) {
                 terpotong menjadi "Ber…" — lihat catatan di MenuPeran.tsx dan
                 UbinDompet.tsx. */}
             {account.isOwner && (
-              <MenuPeran peran={account.role} daftar={ALL} label={roleLabel} ganti={setMode} />
+              <Suspense fallback={null}>
+                <MenuPeran peran={account.role} daftar={ALL} label={roleLabel} ganti={setMode} />
+              </Suspense>
             )}
             {showPatient && (
               <div
@@ -994,7 +999,11 @@ export function Shell({ children }: { children: ReactNode }) {
             </div>
           </div>
         </header>
-        <PencarianGlobal buka={cariBuka} tutup={() => setCariBuka(false)} />
+        {cariBuka && (
+          <Suspense fallback={null}>
+            <PencarianGlobal buka={cariBuka} tutup={() => setCariBuka(false)} />
+          </Suspense>
+        )}
 
         {/* Umpan balik tarikan: tanpa ini gestur terasa seperti tidak terjadi
             apa-apa sampai tiba-tiba halaman berkedip. */}
@@ -1022,7 +1031,11 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
         )}
 
-        {onHome && <DailyQuoteBanner />}
+        {onHome && (
+          <Suspense fallback={null}>
+            <DailyQuoteBanner />
+          </Suspense>
+        )}
 
         {/* Isi halaman mengikuti jari saat digeser, lalu memantul pulih. Kelas
             transisi hanya dipasang SETELAH jari diangkat — bila dipasang selagi
@@ -1045,8 +1058,18 @@ export function Shell({ children }: { children: ReactNode }) {
             menggeser ? 'geser-ikut' : 'geser-pulih'}`}
           style={geser ? { transform: `translate3d(${geser}px,0,0)` } : undefined}
         >
-          {onHome && account.role === 'owner' && <PeringatanPenyimpanan />}
-          {onHome && <div className="lg:hidden"><InstallBanner /></div>}
+          {onHome && account.role === 'owner' && (
+            <Suspense fallback={null}>
+              <PeringatanPenyimpanan />
+            </Suspense>
+          )}
+          {onHome && (
+            <div className="lg:hidden">
+              <Suspense fallback={null}>
+                <InstallBanner />
+              </Suspense>
+            </div>
+          )}
 
           <div key={`${loc.pathname}:${nonceSegar}`} className="page-enter w-full">
             {children}
@@ -1068,30 +1091,41 @@ export function Shell({ children }: { children: ReactNode }) {
           Di desktop (>= 1024px), navigasi menggunakan Header dan sidebar sesuai standar Dual-Projection. */}
       {['pasien', 'dokter', 'owner'].includes(account.role) && (
         <div className="lg:hidden">
-          <FabNavigasi
-            tersembunyi={keadaanBilah === 'hidden'}
-            onKembali={kembali}
-            tujuan={[
-              { to: '/', label: 'Home', ikon: <IconHome size={19} />, end: true },
-              { to: '/community', label: 'Community', ikon: <IconUsers size={19} /> },
-              { to: '/vitapulse', label: 'VitaPulse', ikon: <IconActivity size={19} /> },
-              { to: '/health-data', label: 'Device', ikon: <IconHeart size={19} /> },
-              { to: '/latihan', label: 'Training', ikon: <IconRun size={19} /> },
-              { to: '/sports-scores', label: 'Skor Langsung', ikon: <IconFlame size={19} /> },
-              { to: '/profile', label: 'Profile', ikon: <IconUser size={19} /> },
-            ]}
-            onCari={() => setCariBuka(true)}
-            onTambah={() => {
-              navigate('/feed')
-              setTimeout(() => window.dispatchEvent(new Event('panacea:compose')), 60)
-            }}
-          />
+          <Suspense fallback={null}>
+            <FabNavigasi
+              tersembunyi={keadaanBilah === 'hidden'}
+              onKembali={kembali}
+              tujuan={[
+                { to: '/', label: 'Home', ikon: <IconHome size={19} />, end: true },
+                { to: '/community', label: 'Community', ikon: <IconUsers size={19} /> },
+                { to: '/vitapulse', label: 'VitaPulse', ikon: <IconActivity size={19} /> },
+                { to: '/health-data', label: 'Device', ikon: <IconHeart size={19} /> },
+                { to: '/latihan', label: 'Training', ikon: <IconRun size={19} /> },
+                { to: '/sports-scores', label: 'Skor Langsung', ikon: <IconFlame size={19} /> },
+                { to: '/profile', label: 'Profile', ikon: <IconUser size={19} /> },
+              ]}
+              onCari={() => setCariBuka(true)}
+              onTambah={() => {
+                navigate('/feed')
+                setTimeout(() => window.dispatchEvent(new Event('panacea:compose')), 60)
+              }}
+            />
+          </Suspense>
         </div>
       )}
 
-      {onHome && ['pasien', 'dokter', 'owner'].includes(account.role) && <><OnboardingTour /><AssessmentPrompt /></>}
+      {onHome && ['pasien', 'dokter', 'owner'].includes(account.role) && (
+        <Suspense fallback={null}>
+          <OnboardingTour />
+          <AssessmentPrompt />
+        </Suspense>
+      )}
 
-      <ContactService buka={bantuanBuka} onTutup={() => setBantuanBuka(false)} />
+      {bantuanBuka && (
+        <Suspense fallback={null}>
+          <ContactService buka={bantuanBuka} onTutup={() => setBantuanBuka(false)} />
+        </Suspense>
+      )}
       {qrModalOpen && (
         <Suspense fallback={null}>
           <QrHealthPassModal open initialTab={qrModalOpen} onClose={() => setQrModalOpen(null)} />

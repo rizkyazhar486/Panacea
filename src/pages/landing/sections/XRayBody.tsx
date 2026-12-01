@@ -30,7 +30,7 @@ export function XRayBody() {
           alt="Rangka tubuh manusia dari model anatomi 3D"
           width={640}
           height={1251}
-          fetchPriority="high"
+          {...({ fetchpriority: 'high' } as Record<string, string>)}
           decoding="async"
           className="absolute inset-0 h-full w-full object-contain"
         />

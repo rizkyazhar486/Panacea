@@ -344,30 +344,38 @@ export function Tumpukan({ judul, anak, aksi }: { judul?: string; anak: WidgetIt
       style={cssVars}
       aria-label={judul || 'Widgets'}
     >
-      <div className="widget-instrument-head-v5">
-        <div className="widget-instrument-id-v5">
-          <span className="widget-instrument-icon-v5" aria-hidden>{meta.icon}</span>
-          <div className="widget-instrument-copy-v5">
-            <div className="widget-instrument-kicker-v5">{meta.kicker}</div>
-            <div className="widget-instrument-title-row-v5">
-              <h2 className="widget-instrument-title-v5">{meta.name}</h2>
-              <span className="widget-instrument-state-v5">{judul || 'Summary'}</span>
+      {tampil.length > 0 && (
+        <div className="widget-instrument-head-v5">
+          <div className="widget-instrument-id-v5">
+            <span className="widget-instrument-icon-v5" aria-hidden>{meta.icon}</span>
+            <div className="widget-instrument-copy-v5">
+              <div className="widget-instrument-kicker-v5">{meta.kicker}</div>
+              <div className="widget-instrument-title-row-v5">
+                <h2 className="widget-instrument-title-v5">{meta.name}</h2>
+                <span className="widget-instrument-state-v5">{judul || 'Summary'}</span>
+              </div>
             </div>
           </div>
+          <div className="widget-instrument-tools-v5">
+            <span className="widget-instrument-count-v5" aria-label={`Widget ${aktif + 1} of ${Math.max(1, tampil.length)}`}>
+              {Math.min(aktif + 1, Math.max(1, tampil.length))}/{Math.max(1, tampil.length)}
+            </span>
+            {aksi && <div className="widget-instrument-edit-v5">{aksi}</div>}
+          </div>
         </div>
-        <div className="widget-instrument-tools-v5">
-          <span className="widget-instrument-count-v5" aria-label={`Widget ${aktif + 1} of ${Math.max(1, tampil.length)}`}>
-            {Math.min(aktif + 1, Math.max(1, tampil.length))}/{Math.max(1, tampil.length)}
-          </span>
-          {aksi && <div className="widget-instrument-edit-v5"><span aria-hidden>⚙</span><span>{aksi}</span></div>}
-        </div>
-      </div>
+      )}
 
-      <div className="widget-instrument-shell-v5">
+      {tampil.length === 0 && aksi && (
+        <div className="flex justify-end px-0.5">
+          <div className="widget-instrument-edit-v5">{aksi}</div>
+        </div>
+      )}
+
+      <div className={tampil.length > 0 ? 'widget-instrument-shell-v5' : 'hidden'}>
         <div
           ref={wadah}
           className="widget-instrument-scroll-v5"
-          style={{ height: tinggi, minHeight: TINGGI_MIN }}
+          style={tampil.length > 0 ? { height: tinggi, minHeight: TINGGI_MIN } : { height: 0, minHeight: 0 }}
         >
           {anak.map((a, i) => (
             <div
