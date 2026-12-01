@@ -28,52 +28,94 @@ export function AdaptiveSplitView<T>({
 }: AdaptiveSplitViewProps<T>) {
   const { isDesktop } = useAdaptive()
 
-  // ── DESKTOP: Dual-Pane Split View (Berdampingan) ───────────────────
+  // ── DESKTOP: macOS Dual-Pane Split View ────────────────────────────
   if (isDesktop) {
     return (
-      <div className={`flex h-[calc(100vh-140px)] min-h-[500px] overflow-hidden rounded-3xl border border-black/10 bg-white shadow-xs dark:border-white/10 dark:bg-neutral-900 ${className}`}>
-        {/* Panel Kiri: Master List */}
-        <div className={`flex ${masterWidth} shrink-0 flex-col border-r border-black/5 bg-neutral-50/50 dark:border-white/10 dark:bg-neutral-900/50`}>
+      <div
+        data-pmd-unclamped="true"
+        data-pmd-liquid="off"
+        className={`pmd-surface-card flex h-[calc(100vh-148px)] min-h-[520px] overflow-hidden ${className}`}
+      >
+        {/* Left Sidebar: Master List */}
+        <div
+          className={`flex ${masterWidth} shrink-0 flex-col`}
+          style={{
+            borderRight: '1px solid var(--separator)',
+            backgroundColor: 'var(--surface-secondary)',
+          }}
+        >
           {masterTitle && (
-            <div className="border-b border-black/5 px-4 py-3 dark:border-white/10">
-              <h4 className="text-xs font-black uppercase tracking-wider text-neutral-500">
-                {masterTitle} ({items.length})
+            <div
+              className="flex items-center justify-between px-4 py-3"
+              style={{ borderBottom: '1px solid var(--separator)' }}
+            >
+              <h4
+                className="text-[11px] font-semibold uppercase tracking-[0.1em]"
+                style={{ color: 'var(--text-tertiary)' }}
+              >
+                {masterTitle}
               </h4>
+              <span
+                className="pmd-num rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                style={{ backgroundColor: 'var(--surface-tertiary)', color: 'var(--text-secondary)' }}
+              >
+                {items.length}
+              </span>
             </div>
           )}
-          <div className="flex-1 overflow-y-auto divide-y divide-black/5 p-2 dark:divide-white/5">
+          <div className="flex-1 space-y-1 overflow-y-auto p-2">
             {items.map((item) => {
               const isSelected = selectedItem ? keyExtractor(selectedItem) === keyExtractor(item) : false
               return (
-                <div
+                <button
                   key={keyExtractor(item)}
+                  type="button"
+                  data-pmd-native="true"
                   onClick={() => onSelectItem(item)}
-                  className={`cursor-pointer rounded-2xl transition-all ${
+                  aria-current={isSelected ? 'true' : undefined}
+                  className="block w-full cursor-pointer rounded-xl text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50"
+                  style={
                     isSelected
-                      ? 'bg-brand/10 ring-1 ring-brand/40 dark:bg-brand/15'
-                      : 'hover:bg-neutral-100 dark:hover:bg-neutral-800'
-                  }`}
+                      ? {
+                          backgroundColor: 'var(--surface-primary)',
+                          boxShadow: '0 1px 3px rgba(0, 0, 0, 0.08)',
+                          border: '1px solid var(--separator-strong)',
+                        }
+                      : {
+                          backgroundColor: 'transparent',
+                          border: '1px solid transparent',
+                        }
+                  }
                 >
                   {renderMasterItem(item, isSelected)}
-                </div>
+                </button>
               )
             })}
           </div>
         </div>
 
-        {/* Panel Kanan: Detail View */}
+        {/* Right Detail Canvas */}
         <div className="flex-1 overflow-y-auto p-6">
           {selectedItem ? (
             renderDetail(selectedItem)
           ) : renderEmptyDetail ? (
             renderEmptyDetail()
           ) : (
-            <div className="flex h-full flex-col items-center justify-center text-center text-neutral-400">
-              <span className="text-3xl mb-2">👈</span>
-              <p className="text-xs font-bold text-neutral-600 dark:text-neutral-300">
+            <div className="flex h-full flex-col items-center justify-center text-center">
+              <div
+                className="mb-3 grid h-11 w-11 place-items-center rounded-2xl"
+                style={{ backgroundColor: 'var(--surface-secondary)', color: 'var(--text-tertiary)' }}
+                aria-hidden="true"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="3" y="4" width="18" height="16" rx="3" />
+                  <path d="M9 4v16" />
+                </svg>
+              </div>
+              <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
                 Pilih salah satu item di panel kiri
               </p>
-              <p className="text-[11px] text-neutral-400 mt-0.5">
+              <p className="mt-1 text-xs" style={{ color: 'var(--text-tertiary)' }}>
                 Rincian klinis dan riwayat medis akan ditampilkan di sini.
               </p>
             </div>
@@ -83,35 +125,50 @@ export function AdaptiveSplitView<T>({
     )
   }
 
-  // ── MOBILE: Drill-down Navigation (Tumpukan Halaman) ───────────────
+  // ── MOBILE: iOS Drill-down Navigation ──────────────────────────────
   if (selectedItem) {
-    // Mode Detail: Ada tombol ‹ Kembali ke daftar
     return (
-      <div className={`flex flex-col gap-3 ${className}`}>
+      <div
+        data-pmd-unclamped="true"
+        data-pmd-liquid="off"
+        className={`flex flex-col gap-3 ${className}`}
+      >
         <button
           type="button"
+          data-pmd-native="true"
           onClick={() => onSelectItem(null)}
-          className="flex min-h-[40px] items-center gap-1.5 self-start rounded-full border border-black/10 bg-white px-3.5 py-1.5 text-xs font-bold text-neutral-700 shadow-xs dark:border-white/10 dark:bg-neutral-900 dark:text-neutral-200"
+          className="pmd-btn-secondary inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 self-start rounded-full px-4 text-xs font-semibold"
         >
-          <span>‹</span>
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+            <path d="M8.75 3.25 5 7l3.75 3.75" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
           <span>Kembali ke {masterTitle}</span>
         </button>
 
-        <div className="rounded-3xl border border-black/10 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-neutral-900">
-          {renderDetail(selectedItem)}
-        </div>
+        <div className="pmd-surface-card p-4 sm:p-5">{renderDetail(selectedItem)}</div>
       </div>
     )
   }
 
-  // Mode Master: Daftar penuh
   return (
-    <div className={`flex flex-col gap-2.5 ${className}`}>
+    <div
+      data-pmd-unclamped="true"
+      data-pmd-liquid="off"
+      className={`flex flex-col gap-2.5 ${className}`}
+    >
       {items.map((item) => (
         <div
           key={keyExtractor(item)}
+          role="button"
+          tabIndex={0}
           onClick={() => onSelectItem(item)}
-          className="cursor-pointer transition active:scale-98"
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault()
+              onSelectItem(item)
+            }
+          }}
+          className="cursor-pointer transition-transform active:scale-[0.99]"
         >
           {renderMasterItem(item, false)}
         </div>

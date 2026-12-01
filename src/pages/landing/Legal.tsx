@@ -1,63 +1,309 @@
+import { useState, type ReactNode } from 'react'
 import { PRIVACY_DISCLOSURE } from '../../domains/privacy'
-import { Card, SectionTitle } from '../../components/ui'
 import { IconShield, IconLock, IconCheck } from '../../components/icons'
 
 // Describe implemented controls without asserting unverified deployment or legal approval.
-export function Legal() {
+// Styled in Apple Legal editorial hierarchy: clean solid surfaces, hairline dividers,
+// sticky desktop TOC / mobile jump pills (HashRouter-safe scrollIntoView), zero rainbow borders.
+
+type SectionId = 'legal-privacy' | 'legal-security' | 'legal-terms' | 'legal-consent'
+
+const SECTIONS: { id: SectionId; shortLabel: string; label: string }[] = [
+  { id: 'legal-privacy', shortLabel: 'Privacy', label: 'Privacy & Data Protection' },
+  { id: 'legal-security', shortLabel: 'Security', label: 'Deployment Security' },
+  { id: 'legal-terms', shortLabel: 'Terms', label: 'Terms & Conditions' },
+  { id: 'legal-consent', shortLabel: 'Consent', label: 'Informed Consent' },
+]
+
+function LegalSectionCard({
+  id,
+  icon,
+  title,
+  subtitle,
+  children,
+}: {
+  id: SectionId
+  icon: ReactNode
+  title: string
+  subtitle?: string
+  children: ReactNode
+}) {
   return (
-    <div data-pmd-unclamped="true" className="mx-auto max-w-3xl space-y-6">
-      <Card>
-        <SectionTitle icon={<IconShield size={20} />} title="Privacy & Data Protection Policy" subtitle="Current data controls and their scope" />
-        <div className="space-y-3 text-sm leading-relaxed text-neutral-600">
-          <p>This page describes data handling controls and their current limits. Health information requires careful access and sharing decisions.</p>
-          <ul className="ml-4 list-disc space-y-1.5">
-            <li><b>Data collected:</b> identity, demographic data, health history, vital signs, diagnostic results, and usage activity.</li>
-            <li><b>Purpose:</b> AI-assisted documentation, education and health monitoring. {PRIVACY_DISCLOSURE.draftReview}</li>
-            <li><b>Data requests:</b> {PRIVACY_DISCLOSURE.requests} {PRIVACY_DISCLOSURE.localReset}</li>
-            <li><b>Sharing controls:</b> {PRIVACY_DISCLOSURE.sharing}</li>
-            <li><b>Retention:</b> {PRIVACY_DISCLOSURE.retention}</li>
-          </ul>
+    <section
+      id={id}
+      className="pmd-surface-card scroll-mt-24 p-6 sm:p-8"
+    >
+      <div className="flex items-start gap-3.5">
+        <div
+          aria-hidden="true"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl"
+          style={{
+            backgroundColor: 'var(--surface-secondary)',
+            color: 'var(--text-primary)',
+            border: '1px solid var(--separator)',
+          }}
+        >
+          {icon}
         </div>
-      </Card>
-
-      <Card>
-        <SectionTitle icon={<IconLock size={20} />} title="Deployment Security" subtitle="Hosting and encryption require deployment evidence" />
-        <div className="space-y-3 text-sm leading-relaxed text-neutral-600">
-          <div className="flex items-start gap-2 rounded-xl bg-brand-50 p-3 text-brand-dark">
-            <IconLock size={16} className="mt-0.5 shrink-0" />
-            <span><b>Deployment settings.</b> {PRIVACY_DISCLOSURE.deployment}</span>
-          </div>
-          <p>{PRIVACY_DISCLOSURE.integration}</p>
+        <div className="min-w-0 flex-1">
+          <h2 className="pmd-type-title text-lg font-semibold sm:text-xl">{title}</h2>
+          {subtitle && (
+            <p className="mt-1 text-xs sm:text-[13px]" style={{ color: 'var(--text-tertiary)' }}>
+              {subtitle}
+            </p>
+          )}
         </div>
-      </Card>
+      </div>
 
-      <Card>
-        <SectionTitle icon={<IconCheck size={20} />} title="Terms & Conditions of Service" />
-        <ol className="ml-4 list-decimal space-y-1.5 text-sm leading-relaxed text-neutral-600">
-          <li>Panaceamed.id is a clinical support tool. <b>AI assists, but does not replace, licensed clinicians.</b> Final medical decisions rest with the physician.</li>
-          <li>{PRIVACY_DISCLOSURE.clinicalAuthority}</li>
-          <li>Medication information does not authorize prescribing or dispensing. Treatment decisions remain with authorized healthcare professionals.</li>
-          <li>Users are responsible for the accuracy of the data they enter.</li>
-          <li>Misuse, including giving medical advice without authority, is prohibited.</li>
-        </ol>
-      </Card>
+      <hr className="my-5 border-0" style={{ height: '1px', backgroundColor: 'var(--separator)' }} />
 
-      <Card>
-        <SectionTitle icon={<IconShield size={20} />} title="Informed Consent" />
-        <div className="space-y-2 text-sm leading-relaxed text-neutral-600">
-          <p>By using Panaceamed.id, you understand and agree that:</p>
-          <ul className="ml-4 list-disc space-y-1.5">
-            <li>Interactions with the AI are <b>educational &amp; supportive</b> in nature; not a final diagnosis.</li>
-            <li>Diagnosis &amp; treatment still require re-examination by a doctor.</li>
-            <li>Your health data is processed for service purposes as described in the Privacy Policy.</li>
-            <li>In an emergency, immediately contact the nearest healthcare facility (Emergency SOS feature).</li>
-          </ul>
+      <div className="space-y-4 text-sm leading-[1.7] sm:text-[15px]" style={{ color: 'var(--text-secondary)' }}>
+        {children}
+      </div>
+    </section>
+  )
+}
+
+function BulletRow({ label, children }: { label?: string; children: ReactNode }) {
+  return (
+    <li className="list-none">
+      {/* Inner flex div keeps bullet and text aligned even under legacy v43 li rules */}
+      <div className="flex items-start gap-3">
+        <span
+          aria-hidden="true"
+          className="mt-[10px] h-1.5 w-1.5 shrink-0 rounded-full"
+          style={{ backgroundColor: 'var(--accent-brand)' }}
+        />
+        <div className="min-w-0 flex-1">
+          {label && (
+            <strong className="font-semibold" style={{ color: 'var(--text-primary)' }}>
+              {label}{' '}
+            </strong>
+          )}
+          <span>{children}</span>
         </div>
-      </Card>
+      </div>
+    </li>
+  )
+}
 
-      <p className="px-1 text-center text-xs text-neutral-500">
-        These control descriptions are informational, not a certification of legal compliance. Deployment and retention details require operator confirmation. Last updated: {PRIVACY_DISCLOSURE.reviewedAt}.
-      </p>
+export function Legal() {
+  const [activeId, setActiveId] = useState<SectionId>('legal-privacy')
+
+  const scrollToSection = (id: SectionId) => {
+    setActiveId(id)
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
+  return (
+    <div
+      data-pmd-unclamped="true"
+      data-pmd-liquid="off"
+      className="mx-auto w-full max-w-5xl space-y-8 py-2"
+    >
+      {/* Editorial Document Header */}
+      <header className="pb-6" style={{ borderBottom: '1px solid var(--separator)' }}>
+        <p className="pmd-type-eyebrow">Legal &amp; Trust</p>
+        <h1 className="pmd-type-display mt-2.5 text-3xl font-bold sm:text-5xl">
+          Privacy, Security &amp; Terms
+        </h1>
+        <p className="pmd-num mt-3 text-xs font-medium sm:text-sm" style={{ color: 'var(--text-tertiary)' }}>
+          Informational control disclosures · Last updated {PRIVACY_DISCLOSURE.reviewedAt}
+        </p>
+
+        {/* Mobile jump pills (< 1024px) */}
+        <nav
+          aria-label="Legal sections"
+          className="no-scrollbar mt-5 flex items-center gap-2 overflow-x-auto pb-1 lg:hidden"
+        >
+          {SECTIONS.map((s) => {
+            const isActive = activeId === s.id
+            return (
+              <button
+                key={s.id}
+                type="button"
+                data-pmd-native="true"
+                onClick={() => scrollToSection(s.id)}
+                className={`min-h-[44px] shrink-0 cursor-pointer rounded-full px-4 text-xs font-semibold ${
+                  isActive ? 'pmd-btn-primary' : 'pmd-btn-secondary'
+                }`}
+              >
+                {s.shortLabel}
+              </button>
+            )
+          })}
+        </nav>
+      </header>
+
+      {/* Dual-Projection Editorial Body: Sticky TOC on Desktop + Optimal Reading Column */}
+      <div className="lg:grid lg:grid-cols-[220px_minmax(0,1fr)] lg:items-start lg:gap-10">
+        {/* Desktop Sticky Table of Contents */}
+        <aside className="hidden lg:sticky lg:top-8 lg:block">
+          <p
+            className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-[0.12em]"
+            style={{ color: 'var(--text-tertiary)' }}
+          >
+            On this page
+          </p>
+          <nav aria-label="On this page" className="space-y-1">
+            {SECTIONS.map((s) => {
+              const isActive = activeId === s.id
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  data-pmd-native="true"
+                  onClick={() => scrollToSection(s.id)}
+                  aria-current={isActive ? 'location' : undefined}
+                  className="flex min-h-[38px] w-full cursor-pointer items-center rounded-xl px-3 py-2 text-left text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50"
+                  style={
+                    isActive
+                      ? {
+                          backgroundColor: 'var(--surface-primary)',
+                          color: 'var(--text-primary)',
+                          border: '1px solid var(--separator)',
+                          boxShadow: '0 1px 2px rgba(0, 0, 0, 0.04)',
+                        }
+                      : {
+                          backgroundColor: 'transparent',
+                          color: 'var(--text-tertiary)',
+                          border: '1px solid transparent',
+                        }
+                  }
+                >
+                  {s.label}
+                </button>
+              )
+            })}
+          </nav>
+        </aside>
+
+        {/* Main Reading Column */}
+        <div className="max-w-2xl space-y-6">
+          <LegalSectionCard
+            id="legal-privacy"
+            icon={<IconShield size={18} />}
+            title="Privacy & Data Protection Policy"
+            subtitle="Current data controls and their scope"
+          >
+            <p>
+              This page describes data handling controls and their current limits. Health information requires careful access and sharing decisions.
+            </p>
+            <ul className="m-0 space-y-3 p-0">
+              <BulletRow label="Data collected:">
+                identity, demographic data, health history, vital signs, diagnostic results, and usage activity.
+              </BulletRow>
+              <BulletRow label="Purpose:">
+                AI-assisted documentation, education and health monitoring. {PRIVACY_DISCLOSURE.draftReview}
+              </BulletRow>
+              <BulletRow label="Data requests:">
+                {PRIVACY_DISCLOSURE.requests} {PRIVACY_DISCLOSURE.localReset}
+              </BulletRow>
+              <BulletRow label="Sharing controls:">
+                {PRIVACY_DISCLOSURE.sharing}
+              </BulletRow>
+              <BulletRow label="Retention:">
+                {PRIVACY_DISCLOSURE.retention}
+              </BulletRow>
+            </ul>
+          </LegalSectionCard>
+
+          <LegalSectionCard
+            id="legal-security"
+            icon={<IconLock size={18} />}
+            title="Deployment Security"
+            subtitle="Hosting and encryption require deployment evidence"
+          >
+            <div
+              className="flex items-start gap-3 rounded-2xl p-4 text-xs leading-relaxed sm:text-sm"
+              style={{
+                backgroundColor: 'var(--accent-brand-soft)',
+                border: '1px solid var(--separator)',
+                color: 'var(--text-primary)',
+              }}
+            >
+              <span className="mt-0.5 shrink-0" style={{ color: 'var(--accent-brand)' }}>
+                <IconLock size={16} />
+              </span>
+              <div>
+                <strong className="font-semibold">Deployment settings.</strong>{' '}
+                <span style={{ color: 'var(--text-secondary)' }}>{PRIVACY_DISCLOSURE.deployment}</span>
+              </div>
+            </div>
+            <p>{PRIVACY_DISCLOSURE.integration}</p>
+          </LegalSectionCard>
+
+          <LegalSectionCard
+            id="legal-terms"
+            icon={<IconCheck size={18} />}
+            title="Terms & Conditions of Service"
+            subtitle="Scope of clinical support and user responsibilities"
+          >
+            <ol className="m-0 space-y-3.5 p-0">
+              {[
+                <>
+                  Panaceamed.id is a clinical support tool.{' '}
+                  <strong className="font-semibold" style={{ color: 'var(--text-primary)' }}>
+                    AI assists, but does not replace, licensed clinicians.
+                  </strong>{' '}
+                  Final medical decisions rest with the physician.
+                </>,
+                <>{PRIVACY_DISCLOSURE.clinicalAuthority}</>,
+                <>
+                  Medication information does not authorize prescribing or dispensing. Treatment decisions remain with authorized healthcare professionals.
+                </>,
+                <>Users are responsible for the accuracy of the data they enter.</>,
+                <>Misuse, including giving medical advice without authority, is prohibited.</>,
+              ].map((item, idx) => (
+                <li key={idx} className="list-none">
+                  <div className="flex items-start gap-3.5">
+                    <span
+                      className="pmd-num mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px] font-semibold"
+                      style={{
+                        backgroundColor: 'var(--surface-secondary)',
+                        color: 'var(--text-primary)',
+                        border: '1px solid var(--separator)',
+                      }}
+                    >
+                      {idx + 1}
+                    </span>
+                    <div className="min-w-0 flex-1">{item}</div>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </LegalSectionCard>
+
+          <LegalSectionCard
+            id="legal-consent"
+            icon={<IconShield size={18} />}
+            title="Informed Consent"
+            subtitle="Key clinical and safety acknowledgments"
+          >
+            <p>By using Panaceamed.id, you understand and agree that:</p>
+            <ul className="m-0 space-y-3 p-0">
+              <BulletRow>
+                Interactions with the AI are{' '}
+                <strong className="font-semibold" style={{ color: 'var(--text-primary)' }}>
+                  educational &amp; supportive
+                </strong>{' '}
+                in nature; not a final diagnosis.
+              </BulletRow>
+              <BulletRow>Diagnosis &amp; treatment still require re-examination by a doctor.</BulletRow>
+              <BulletRow>Your health data is processed for service purposes as described in the Privacy Policy.</BulletRow>
+              <BulletRow>In an emergency, immediately contact the nearest healthcare facility (Emergency SOS feature).</BulletRow>
+            </ul>
+          </LegalSectionCard>
+
+          {/* Calm Informational Disclosure Footer */}
+          <footer className="pmd-surface-grouped p-5 text-center text-xs leading-relaxed" style={{ color: 'var(--text-tertiary)' }}>
+            These control descriptions are informational, not a certification of legal compliance. Deployment and retention details require operator confirmation. Last updated:{' '}
+            <span className="pmd-num font-medium" style={{ color: 'var(--text-secondary)' }}>
+              {PRIVACY_DISCLOSURE.reviewedAt}
+            </span>.
+          </footer>
+        </div>
+      </div>
     </div>
   )
 }

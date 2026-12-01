@@ -31,6 +31,14 @@ import {
 } from '../domains/devices/index.ts'
 import { OWNER_EMAIL, useOptionalStore } from '../lib/store'
 import type { Role } from '../lib/types'
+import {
+  getEmailError,
+  isValidEmail,
+  isValidOtpCode,
+  isValidQrPayload,
+  sanitizeEmail,
+  sanitizeOtpCode,
+} from '../shared/validation/formValidation'
 
 export type QrModalInitialTab = 'qr' | 'authenticator' | 'recovery'
 
@@ -96,6 +104,7 @@ export function QrHealthPassModal({
   // Authenticator & Passkey states
   const [totpCode, setTotpCode] = useState('')
   const [authEmail, setAuthEmail] = useState('')
+  const [authEmailTouched, setAuthEmailTouched] = useState(false)
   const [draftSecret, setDraftSecret] = useState<string | null>(null)
   const [draftVerifyCode, setDraftVerifyCode] = useState('')
 
@@ -115,7 +124,17 @@ export function QrHealthPassModal({
     if (!open) return
     setTab(initialTab)
     setStatus('')
+    setAuthEmailTouched(false)
   }, [open, initialTab])
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open, onClose])
 
   useEffect(() => {
     if (!open || !account) return
@@ -406,83 +425,94 @@ export function QrHealthPassModal({
       ? emv.payloads.universal
       : ''
 
+  const canVerifyTotp = !busy && isValidEmail(authEmail) && isValidOtpCode(totpCode)
+  const canPairQr = !busy && isValidQrPayload(scanInput)
+  const authEmailError = authEmailTouched ? getEmailError(authEmail) : null
+
   return (
     <Portal>
       <div
         role="dialog"
         aria-modal="true"
         aria-label="PanaceaMed Passkey, Authenticator and QR Health Pass"
-        style={{
-          position: 'fixed',
-          inset: 0,
-          zIndex: 120,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          background: 'rgba(2, 6, 12, 0.72)',
-          padding: 16,
-        }}
+        data-pmd-unclamped="true"
+        data-pmd-liquid="off"
+        className="fixed inset-0 z-[120] flex items-end justify-center bg-black/50 p-0 backdrop-blur-[6px] sm:items-center sm:p-4"
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose()
         }}
       >
         <div
-          className="w-full max-w-md rounded-3xl border border-black/10 bg-white p-5 shadow-2xl dark:border-white/15 dark:bg-neutral-900"
-          style={{ maxHeight: '90vh', overflowY: 'auto' }}
+          className="pmd-surface-card w-full max-w-md max-h-[90vh] overflow-y-auto rounded-t-[28px] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))] sm:rounded-3xl sm:p-6"
+          style={{ boxShadow: 'var(--shadow-sheet)' }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+          <div className="flex items-start justify-between gap-3">
             <div>
-              <div style={{ fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#00BF63' }}>
-                {account ? 'Next-Gen Identity & EMV Pass' : 'Passwordless Instant Access'}
+              <div className="pmd-type-eyebrow">
+                {account ? 'Identitas & EMV Pass' : 'Akses Instan Tanpa Kata Sandi'}
               </div>
-              <h3 style={{ margin: '2px 0 0', fontSize: 17, fontWeight: 800 }}>
+              <h3 className="pmd-type-title mt-1 text-lg font-semibold">
                 {account ? 'QR Pass, Passkey & Data Vault' : 'Authenticator, Passkey & QR'}
               </h3>
             </div>
             <button
               type="button"
+              data-pmd-native="true"
               onClick={onClose}
-              aria-label="Close modal"
-              className="rounded-xl border border-black/10 px-3 py-1.5 text-xs font-bold dark:border-white/15"
-              style={{ minHeight: 38 }}
+              aria-label="Tutup modal"
+              className="pmd-btn-secondary grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full"
             >
-              ✕
+              <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+                <path d="M3.5 3.5l7 7m0-7l-7 7" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+              </svg>
             </button>
           </div>
 
-          <div style={{ display: 'flex', gap: 6, marginTop: 14 }} role="tablist">
+          <div
+            className="mt-4 flex gap-1 rounded-2xl p-1"
+            style={{ backgroundColor: 'var(--surface-secondary)', border: '1px solid var(--separator)' }}
+            role="tablist"
+          >
             {(account
               ? [
-                  { id: 'qr', label: '📱 QR & Barcode' },
-                  { id: 'authenticator', label: '🔐 Passkey & 2FA' },
-                  { id: 'recovery', label: '♻️ Recover Data' },
+                  { id: 'qr', label: 'QR & Barcode' },
+                  { id: 'authenticator', label: 'Passkey & 2FA' },
+                  { id: 'recovery', label: 'Pulihkan Data' },
                 ]
               : [
-                  { id: 'authenticator', label: '🔐 Passkey & 6-Digit' },
-                  { id: 'qr', label: '📱 Scan QR / Barcode' },
+                  { id: 'authenticator', label: 'Passkey & 6-Digit' },
+                  { id: 'qr', label: 'Pindai QR / Barcode' },
                 ]
-            ).map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={tab === item.id}
-                onClick={() => setTab(item.id as QrModalInitialTab)}
-                style={{
-                  flex: 1,
-                  minHeight: 40,
-                  borderRadius: 12,
-                  fontSize: 11,
-                  fontWeight: 800,
-                  border: tab === item.id ? '1px solid #00BF63' : '1px solid rgba(148,163,184,0.28)',
-                  background: tab === item.id ? 'rgba(0, 191, 99, 0.14)' : 'transparent',
-                  color: tab === item.id ? '#00BF63' : 'inherit',
-                  cursor: 'pointer',
-                }}
-              >
-                {item.label}
-              </button>
-            ))}
+            ).map((item) => {
+              const isSelected = tab === item.id
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  data-pmd-native="true"
+                  aria-selected={isSelected}
+                  onClick={() => setTab(item.id as QrModalInitialTab)}
+                  className="min-h-[38px] flex-1 cursor-pointer rounded-xl px-3 text-xs font-semibold transition-colors"
+                  style={
+                    isSelected
+                      ? {
+                          backgroundColor: 'var(--surface-primary)',
+                          color: 'var(--text-primary)',
+                          border: '1px solid var(--separator)',
+                          boxShadow: '0 1px 3px rgba(0, 0, 0, 0.08)',
+                        }
+                      : {
+                          backgroundColor: 'transparent',
+                          color: 'var(--text-tertiary)',
+                          border: '1px solid transparent',
+                        }
+                  }
+                >
+                  {item.label}
+                </button>
+              )
+            })}
           </div>
 
           {/* ── AUTHENTICATED MODES ── */}
@@ -637,18 +667,21 @@ export function QrHealthPassModal({
                     <div style={{ fontSize: 11, fontFamily: 'monospace', wordBreak: 'break-all', opacity: 0.85 }}>Secret: {draftSecret}</div>
                     <input
                       value={draftVerifyCode}
-                      onChange={(e) => setDraftVerifyCode(e.target.value)}
+                      onChange={(e) => setDraftVerifyCode(sanitizeOtpCode(e.target.value))}
                       inputMode="numeric"
-                      placeholder="Enter 6-digit code from Authenticator"
-                      className="w-full rounded-xl border border-black/15 px-3 py-2 text-xs dark:border-white/20 dark:bg-neutral-800"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      placeholder="Masukkan 6 digit angka Authenticator"
+                      className="pmd-surface-grouped pmd-num w-full px-3 py-2.5 text-xs tracking-[0.2em] focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
                     />
                     <button
                       type="button"
-                      disabled={busy}
+                      data-pmd-native="true"
+                      disabled={busy || !isValidOtpCode(draftVerifyCode)}
                       onClick={() => void handleConfirmTotp()}
-                      style={{ width: '100%', minHeight: 40, borderRadius: 12, border: 'none', background: '#00BF63', color: '#04130b', fontSize: 12, fontWeight: 800, cursor: 'pointer' }}
+                      className="pmd-btn-primary min-h-[42px] w-full cursor-pointer rounded-full px-4 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45"
                     >
-                      Verify &amp; Activate Authenticator
+                      Verifikasi &amp; Aktifkan Authenticator
                     </button>
                   </div>
                 ) : (
@@ -730,97 +763,142 @@ export function QrHealthPassModal({
 
           {/* ── UNAUTHENTICATED LOGIN MODES ── */}
           {!account && tab === 'authenticator' && (
-            <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div className="rounded-2xl border border-black/10 p-3 dark:border-white/15">
-                <div style={{ fontSize: 12, fontWeight: 800 }}>1-Tap Passkey (TouchID / FaceID)</div>
-                <p style={{ margin: '4px 0 8px', fontSize: 11, opacity: 0.75 }}>
+            <div className="mt-4 flex flex-col gap-3">
+              <div className="pmd-surface-grouped space-y-2.5 p-4">
+                <div className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
+                  Passkey 1-Ketuk (Touch ID / Face ID)
+                </div>
+                <p className="text-xs leading-relaxed" style={{ color: 'var(--text-tertiary)' }}>
                   {boundPasskeys.length > 0
-                    ? `${boundPasskeys.length} Passkey credential(s) found on this device.`
-                    : 'No local Passkey registered yet. Sign in with email/Google first to bind TouchID.'}
+                    ? `${boundPasskeys.length} kredensial Passkey ditemukan di perangkat ini.`
+                    : 'Belum ada Passkey terdaftar di perangkat ini. Masuk dengan email atau Google terlebih dahulu untuk menautkan Touch ID / Face ID.'}
                 </p>
                 <button
                   type="button"
+                  data-pmd-native="true"
                   disabled={busy || !isWebAuthnAvailable() || boundPasskeys.length === 0}
                   onClick={() => void handlePasskeySignIn()}
-                  style={{
-                    width: '100%',
-                    minHeight: 44,
-                    borderRadius: 12,
-                    border: 'none',
-                    background: boundPasskeys.length > 0 ? '#00BF63' : 'rgba(148,163,184,0.25)',
-                    color: boundPasskeys.length > 0 ? '#04130b' : 'inherit',
-                    fontSize: 12,
-                    fontWeight: 800,
-                    cursor: boundPasskeys.length > 0 ? 'pointer' : 'not-allowed',
-                  }}
+                  className="pmd-btn-primary flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-full px-4 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45"
                 >
-                  {busy ? 'Verifying Biometrics…' : '🔐 Unlock with TouchID / FaceID Passkey'}
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="3" y="11" width="18" height="11" rx="2" />
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                  </svg>
+                  <span>{busy ? 'Memverifikasi biometrik…' : 'Buka dengan Touch ID / Face ID'}</span>
                 </button>
               </div>
 
-              <div className="rounded-2xl border border-black/10 p-3 dark:border-white/15" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <div style={{ fontSize: 12, fontWeight: 800 }}>6-Digit Authenticator Code (TOTP)</div>
-                <input
-                  value={authEmail}
-                  onChange={(e) => setAuthEmail(e.target.value)}
-                  type="email"
-                  placeholder="Account email"
-                  className="w-full rounded-xl border border-black/15 px-3 py-2 text-xs dark:border-white/20 dark:bg-neutral-800"
-                />
+              <div className="pmd-surface-grouped space-y-2.5 p-4">
+                <div className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
+                  Kode Authenticator 6 Digit (TOTP)
+                </div>
+                <div>
+                  <input
+                    value={authEmail}
+                    onChange={(e) => setAuthEmail(sanitizeEmail(e.target.value))}
+                    onBlur={() => setAuthEmailTouched(true)}
+                    type="email"
+                    autoComplete="email"
+                    placeholder="Alamat email akun"
+                    aria-label="Alamat email akun"
+                    aria-invalid={Boolean(authEmailError)}
+                    className={`min-h-[42px] w-full rounded-xl px-3 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/40 ${
+                      authEmailError ? 'border border-rose-500' : ''
+                    }`}
+                    style={{
+                      backgroundColor: 'var(--surface-primary)',
+                      border: authEmailError ? undefined : '1px solid var(--separator-strong)',
+                      color: 'var(--text-primary)',
+                    }}
+                  />
+                  {authEmailError && (
+                    <p role="alert" className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                      {authEmailError}
+                    </p>
+                  )}
+                </div>
                 <input
                   value={totpCode}
-                  onChange={(e) => setTotpCode(e.target.value)}
+                  onChange={(e) => setTotpCode(sanitizeOtpCode(e.target.value))}
                   inputMode="numeric"
-                  placeholder="6-digit Authenticator code"
-                  className="w-full rounded-xl border border-black/15 px-3 py-2 text-xs dark:border-white/20 dark:bg-neutral-800"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  placeholder="6 digit angka Authenticator"
+                  aria-label="Kode Authenticator 6 digit"
+                  className="pmd-num min-h-[42px] w-full rounded-xl px-3 text-xs tracking-[0.2em] focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
+                  style={{
+                    backgroundColor: 'var(--surface-primary)',
+                    border: '1px solid var(--separator-strong)',
+                    color: 'var(--text-primary)',
+                  }}
                 />
                 <button
                   type="button"
-                  disabled={busy}
+                  data-pmd-native="true"
+                  disabled={!canVerifyTotp}
                   onClick={() => void handleTotpSignIn()}
-                  style={{ width: '100%', minHeight: 42, borderRadius: 12, border: 'none', background: '#00BF63', color: '#04130b', fontSize: 12, fontWeight: 800, cursor: 'pointer' }}
+                  className="pmd-btn-primary flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-full px-4 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45"
                 >
-                  Verify 6-Digit Code &amp; Sign In
+                  {busy
+                    ? 'Memverifikasi…'
+                    : !isValidEmail(authEmail)
+                    ? 'Masukkan Email Akun yang Valid'
+                    : !isValidOtpCode(totpCode)
+                    ? 'Masukkan 6 Digit Angka Kode'
+                    : 'Verifikasi 6 Digit & Masuk'}
                 </button>
               </div>
             </div>
           )}
 
           {!account && tab === 'qr' && (
-            <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button
-                  type="button"
-                  onClick={() => (camActive ? stopCamera() : void startScanner())}
-                  style={{ flex: 1, minHeight: 42, borderRadius: 12, border: 'none', background: '#00BF63', color: '#04130b', fontSize: 12, fontWeight: 800, cursor: 'pointer' }}
-                >
-                  {camActive ? '⏹ Stop Camera' : '📷 Open QR / Barcode Camera'}
-                </button>
-              </div>
+            <div className="mt-4 flex flex-col gap-3">
+              <button
+                type="button"
+                data-pmd-native="true"
+                onClick={() => (camActive ? stopCamera() : void startScanner())}
+                className="pmd-btn-primary flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-full px-4 text-xs font-semibold"
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" />
+                  <circle cx="12" cy="13" r="3" />
+                </svg>
+                <span>{camActive ? 'Hentikan Kamera' : 'Buka Kamera Pindai QR / Barcode'}</span>
+              </button>
 
               {camActive && (
-                <video ref={videoRef} playsInline muted style={{ width: '100%', borderRadius: 12, background: '#000', maxHeight: 200, objectFit: 'cover' }} />
+                <video ref={videoRef} playsInline muted className="max-h-[200px] w-full rounded-2xl bg-black object-cover" />
               )}
 
               <textarea
                 rows={3}
                 value={scanInput}
                 onChange={(e) => setScanInput(e.target.value)}
-                placeholder="Paste Panacea Pairing QR (PANACEA:PAIR:v1:...) or Health Pass Barcode (PM-...)"
-                className="w-full rounded-xl border border-black/15 p-2.5 text-xs dark:border-white/20 dark:bg-neutral-800"
+                placeholder="Tempel kode Pairing QR Panacea (PANACEA:PAIR:v1:...) atau Barcode Health Pass (PM-...)"
+                aria-label="Kode Pairing QR atau Barcode"
+                className="pmd-surface-grouped w-full p-3 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
               />
               <button
                 type="button"
+                data-pmd-native="true"
+                disabled={!canPairQr}
                 onClick={() => handleQrLogin()}
-                className="w-full rounded-xl border border-black/15 py-2.5 text-xs font-bold dark:border-white/20"
+                className="pmd-btn-secondary flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-full px-4 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45"
               >
-                Pair &amp; Sign In with QR / Barcode →
+                {canPairQr ? 'Hubungkan & Masuk dengan QR / Barcode →' : 'Tempel Kode QR / Barcode untuk Lanjut'}
               </button>
             </div>
           )}
 
           {status && (
-            <div style={{ marginTop: 12, fontSize: 11, fontWeight: 700, color: status.includes('Invalid') || status.includes('incorrect') || status.includes('Unrecognized') || status.includes('No ') ? '#e11d48' : '#00BF63' }}>
+            <div
+              role="status"
+              className={`mt-3 text-xs font-medium ${
+                status.includes('Invalid') || status.includes('incorrect') || status.includes('Unrecognized') || status.includes('No ')
+                  ? 'text-rose-600 dark:text-rose-400'
+                  : 'text-emerald-700 dark:text-emerald-400'
+              }`}
+            >
               {status}
             </div>
           )}

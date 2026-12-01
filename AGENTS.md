@@ -45,9 +45,10 @@ Every agent must also read [`governance/doctrine/PANACEA_CURRENT_WEDGE.md`](gove
 
 ## Adaptive Responsive (Dual-Projection) & Frontend Authority — Vika
 
-Every current and future agent building or modifying frontend UI must read and apply [`docs/product/ADAPTIVE_RESPONSIVE_DESIGN_SYSTEM.md`](docs/product/ADAPTIVE_RESPONSIVE_DESIGN_SYSTEM.md), [`docs/product/FRONTEND_UI_CSS_STANDARDS.md`](docs/product/FRONTEND_UI_CSS_STANDARDS.md), and the official team Job Descriptions:
+Every current and future agent building or modifying frontend UI must read and apply [`DOCS/product/design-system/APPLE_ECOSYSTEM_UI_UX_STANDARD.md`](DOCS/product/design-system/APPLE_ECOSYSTEM_UI_UX_STANDARD.md), [`docs/product/ADAPTIVE_RESPONSIVE_DESIGN_SYSTEM.md`](docs/product/ADAPTIVE_RESPONSIVE_DESIGN_SYSTEM.md), [`docs/product/FRONTEND_UI_CSS_STANDARDS.md`](docs/product/FRONTEND_UI_CSS_STANDARDS.md), and the official team Job Descriptions:
 
 - **Otoritas Akhir (*Final Say*) Vika**: Information architecture, screen design, design system & tokens, and frontend implementation (React, TypeScript, Vite) across functions X1–X7, G12–G14, G17.
+- **Apple Ecosystem & Restrained Liquid Glass Standard**: All new and revamped UI must follow [`DOCS/product/design-system/APPLE_ECOSYSTEM_UI_UX_STANDARD.md`](DOCS/product/design-system/APPLE_ECOSYSTEM_UI_UX_STANDARD.md) — semantic `.pmd-surface-*` / `.pmd-type-*` tokens in `src/index.css` (zero new `!important`), restrained frosted glass (`.pmd-surface-glass`) only on floating layers with solid high-contrast surfaces for dense clinical data/forms, strict input sanitization & disabled CTAs until all required fields are valid, and opt-out boundaries (`data-pmd-unclamped="true"`, `data-pmd-liquid="off"`, `data-pmd-native="true"`).
 - **Dual-Projection Law**: Do not stretch mobile cards into awkward full-width desktop blocks, and do not cram dense desktop tables into unreadable mobile screens.
 - **Mobile (< 1024px)**: Stacked cards with badges, infinite scroll / progressive load-more, bottom sheet drawers, touch target ≥ 44px (min 24px), touch FAB (`FabNavigasi`). No horizontal overflow at 390×844.
 - **Desktop (≥ 1024px)**: Tabular data tables with sticky headers, explicit numbered pagination with items-per-page selectors, centered modal dialogs, left sidebar navigation. Hide mobile-only floating buttons on `lg:`.

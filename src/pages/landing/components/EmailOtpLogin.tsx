@@ -4,34 +4,69 @@ import { inputClass } from '../../../components/ui'
 import { api } from '../../../lib/api'
 import type { Account, Role } from '../../../lib/types'
 import { STR_ROLES } from '../loginData'
+import {
+  isValidEmail,
+  isValidOtpCode,
+  sanitizeEmail,
+  sanitizeOtpCode,
+} from '../../../shared/validation/formValidation'
 
-export function EmailOtpLogin({ role, name, str, email, setEmail, consentOk, onLogin }: {
-  role: Role; name: string; str: string; email: string;
-  setEmail: (v: string) => void; consentOk: () => boolean; onLogin: (a: Account) => void
+export function EmailOtpLogin({
+  role,
+  name,
+  str,
+  email,
+  setEmail,
+  consent = true,
+  hideEmailInput = false,
+  consentOk,
+  onLogin,
+}: {
+  role: Role
+  name: string
+  str: string
+  email: string
+  setEmail: (v: string) => void
+  consent?: boolean
+  hideEmailInput?: boolean
+  consentOk: () => boolean
+  onLogin: (a: Account) => void
 }) {
   const [code, setCode] = useState('')
   const [sent, setSent] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [msg, setMsg] = useState('')
+  const [msg, setMsg] = useState<{ kind: 'info' | 'error'; text: string } | null>(null)
+
+  const emailReady = isValidEmail(email)
+  const canSend = !busy && emailReady && consent
+  const canVerify = !busy && isValidOtpCode(code)
 
   async function start() {
     if (!consentOk()) return
-    if (!email.trim()) { setMsg('Harap masukkan alamat email Anda.'); return }
-    setBusy(true); setMsg('')
+    if (!emailReady) {
+      setMsg({ kind: 'error', text: 'Masukkan alamat email yang valid terlebih dahulu.' })
+      return
+    }
+    setBusy(true)
+    setMsg(null)
     try {
       await api.emailOtpStart(email.trim())
       setSent(true)
-      setMsg('Kode verifikasi telah dikirim ke email Anda.')
+      setMsg({ kind: 'info', text: 'Kode 6 digit telah dikirim ke email Anda.' })
     } catch {
-      setMsg('Gagal mengirim kode verifikasi.')
+      setMsg({ kind: 'error', text: 'Gagal mengirim kode verifikasi. Periksa koneksi lalu coba lagi.' })
     } finally {
       setBusy(false)
     }
   }
 
   async function verify() {
-    if (!code.trim()) { setMsg('Harap masukkan kode dari email Anda.'); return }
-    setBusy(true); setMsg('')
+    if (!isValidOtpCode(code)) {
+      setMsg({ kind: 'error', text: 'Masukkan 6 digit angka kode verifikasi dari email Anda.' })
+      return
+    }
+    setBusy(true)
+    setMsg(null)
     try {
       const cleanEmail = email.trim().toLowerCase()
       const a = await api.emailOtpVerify(cleanEmail, code.trim(), name.trim() || cleanEmail.split('@')[0], role)
@@ -45,65 +80,124 @@ export function EmailOtpLogin({ role, name, str, email, setEmail, consentOk, onL
         consentAt: new Date().toISOString(),
       })
     } catch {
-      setMsg('Kode verifikasi salah atau sudah kedaluwarsa.')
+      setMsg({ kind: 'error', text: 'Kode verifikasi salah atau sudah kedaluwarsa.' })
     } finally {
       setBusy(false)
     }
   }
 
   return (
-    <div className="rounded-2xl border border-brand/20 bg-brand-50/50 p-3 dark:border-brand/30 dark:bg-brand/10">
-      <div className="mb-2 text-xs font-bold uppercase tracking-wide text-brand-dark dark:text-brand">
-        ✉️ Masuk Cepat via Kode Email (OTP Gratis)
-      </div>
-      <div className="flex gap-2">
-        <input
-          className={inputClass}
-          value={email}
-          onChange={e => setEmail(e.target.value)}
-          type="email"
-          placeholder="nama@email.com"
-          disabled={sent}
-        />
-        {!sent ? (
+    <div
+      className="pmd-surface-grouped space-y-2.5 p-3.5"
+      data-pmd-unclamped="true"
+      data-pmd-liquid="off"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ color: 'var(--accent-brand)' }}>
+            <rect x="2" y="4" width="20" height="16" rx="3" />
+            <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+          </svg>
+          <span>Masuk Cepat via Kode OTP Email</span>
+        </div>
+        {sent && (
           <button
-            onClick={start}
-            disabled={busy}
             type="button"
-            className="shrink-0 min-h-[40px] px-4 rounded-xl bg-brand text-white font-bold text-xs disabled:opacity-50"
+            data-pmd-native="true"
+            onClick={() => { setSent(false); setCode(''); setMsg(null) }}
+            className="cursor-pointer text-[11px] font-semibold underline underline-offset-2"
+            style={{ color: 'var(--text-tertiary)' }}
           >
-            {busy ? '…' : 'Kirim Kode'}
-          </button>
-        ) : (
-          <button
-            onClick={() => { setSent(false); setCode(''); setMsg('') }}
-            type="button"
-            className="shrink-0 px-2 text-xs font-semibold text-neutral-500 hover:text-neutral-700 min-h-[40px]"
-          >
-            Ganti
+            Kirim ulang
           </button>
         )}
       </div>
-      {sent && (
-        <div className="mt-2 flex gap-2">
+
+      {!hideEmailInput && (
+        <div className="flex gap-2">
           <input
             className={inputClass}
+            value={email}
+            onChange={(e) => {
+              setEmail(sanitizeEmail(e.target.value))
+              if (msg) setMsg(null)
+            }}
+            type="email"
+            placeholder="nama@email.com"
+            autoComplete="email"
+            disabled={sent}
+          />
+          {!sent && (
+            <button
+              onClick={() => void start()}
+              disabled={!canSend}
+              type="button"
+              data-pmd-native="true"
+              className="pmd-btn-primary min-h-[42px] shrink-0 cursor-pointer rounded-xl px-4 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              {busy ? 'Mengirim…' : 'Kirim Kode'}
+            </button>
+          )}
+        </div>
+      )}
+
+      {hideEmailInput && !sent && (
+        <button
+          onClick={() => void start()}
+          disabled={!canSend}
+          type="button"
+          data-pmd-native="true"
+          className="pmd-btn-secondary flex min-h-[42px] w-full cursor-pointer items-center justify-center rounded-xl px-4 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45"
+        >
+          {busy
+            ? 'Mengirim kode…'
+            : !emailReady
+            ? 'Isi Alamat Email Valid untuk Kirim OTP'
+            : !consent
+            ? 'Centang Persetujuan untuk Kirim OTP'
+            : 'Kirim Kode OTP ke Email'}
+        </button>
+      )}
+
+      {sent && (
+        <div className="flex gap-2">
+          <input
+            className={`${inputClass} pmd-num tracking-[0.2em]`}
             value={code}
-            onChange={e => setCode(e.target.value)}
+            onChange={(e) => {
+              setCode(sanitizeOtpCode(e.target.value))
+              if (msg) setMsg(null)
+            }}
             inputMode="numeric"
-            placeholder="6 digit kode"
+            autoComplete="one-time-code"
+            maxLength={6}
+            placeholder="6 digit angka"
+            aria-label="Kode OTP 6 digit"
           />
           <button
-            onClick={verify}
-            disabled={busy}
+            onClick={() => void verify()}
+            disabled={!canVerify}
             type="button"
-            className="shrink-0 min-h-[40px] px-4 rounded-xl bg-brand text-white font-bold text-xs disabled:opacity-50"
+            data-pmd-native="true"
+            className="pmd-btn-primary min-h-[42px] shrink-0 cursor-pointer rounded-xl px-4 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45"
           >
-            {busy ? '…' : 'Verifikasi'}
+            {busy ? 'Memverifikasi…' : 'Verifikasi'}
           </button>
         </div>
       )}
-      {msg && <p className="mt-1.5 text-[11px] font-semibold text-brand-dark dark:text-brand">{msg}</p>}
+
+      {msg && (
+        <p
+          role={msg.kind === 'error' ? 'alert' : 'status'}
+          className={`text-[11px] font-medium ${
+            msg.kind === 'error'
+              ? 'text-rose-600 dark:text-rose-400'
+              : 'text-emerald-700 dark:text-emerald-400'
+          }`}
+        >
+          {msg.text}
+        </p>
+      )}
     </div>
   )
 }

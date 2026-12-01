@@ -22,7 +22,7 @@ export function Landing({ onMasuk }: { onMasuk: () => void }) {
   return (
     <div className="min-h-screen bg-white text-neutral-950 dark:bg-[#05070b] dark:text-neutral-100">
       <LandingHeader theme={theme} onToggleTheme={() => setTheme(toggleTheme())} onMasuk={onMasuk} />
-      <main>
+      <main data-pmd-unclamped="true" data-pmd-liquid="off">
         <HeroSection onMasuk={onMasuk} />
         <FourDoorsSection />
         {/* Below the first two screens: rendered as it nears the viewport (measured heights at 390 / 1440 px). */}

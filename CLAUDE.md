@@ -316,7 +316,7 @@ Dokumen lain **tidak** dimuat otomatis — baca sendiri sesuai tugas:
 | Body Exposure / 3D / atlas | `DOCS/body-exposure/BODY-3D-ASSET-PIPELINE.md`, bagian "Body Exposure" di `governance/doctrine/PANACEA_OWNER_DIRECTIVES.md` |
 | Visit OS / realtime / WebRTC | bagian "Visit OS" di `governance/doctrine/PANACEA_OWNER_DIRECTIVES.md`, `server/src/visitRealtimePolicy.ts` |
 | Sport / rescue / environment | `DOCS/sport/UNIVERSAL-SPORT-OS.md`, `DOCS/sport/SPORT-ADVENTURE-RESCUE-OS.md`, `DOCS/environment/ENVIRONMENT-SOURCE-ADAPTER.md` |
-| UI/UX & navigasi | `DOCS/product/RUTHLESS-SIMPLICITY.md`, `DOCS/product/SUPERPAGE-SEMANTIC-DEPTH.md` |
+| UI/UX & navigasi | `DOCS/product/design-system/APPLE_ECOSYSTEM_UI_UX_STANDARD.md`, `docs/product/ADAPTIVE_RESPONSIVE_DESIGN_SYSTEM.md`, `docs/product/FRONTEND_UI_CSS_STANDARDS.md`, `DOCS/product/RUTHLESS-SIMPLICITY.md`, `DOCS/product/SUPERPAGE-SEMANTIC-DEPTH.md` |
 | Keputusan arsitektur | `DOCS/adr/` (mulai `0001-domain-first-clean-architecture.md`) |
 | Nambah file ke `src/pages`/`components`/`lib`/domain folder, **atau nambah dokumen `.md` baru ke `docs/`/`DOCS/`** | `DOCS/FOLDER-STRUCTURE-STANDARD.md` (batas 15 file per folder flat, peta domain `docs/`, kapan & cara pecah ke subfolder) |
 

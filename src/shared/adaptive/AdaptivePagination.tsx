@@ -28,48 +28,52 @@ export function AdaptivePagination({
 }: AdaptivePaginationProps) {
   const { isDesktop } = useAdaptive()
 
-  // ── DESKTOP: Numbered Pagination Lengkap ─────────────────────────────
+  // ── DESKTOP: Numbered Pagination (tabular-nums) ────────────────────
   if (isDesktop) {
     const startItem = (currentPage - 1) * pageSize + 1
     const endItem = totalItems ? Math.min(currentPage * pageSize, totalItems) : currentPage * pageSize
 
-    // Logika nomor halaman dengan ellipsis
     const pages: (number | string)[] = []
     if (totalPages <= 7) {
       for (let i = 1; i <= totalPages; i++) pages.push(i)
+    } else if (currentPage <= 4) {
+      pages.push(1, 2, 3, 4, 5, '...', totalPages)
+    } else if (currentPage >= totalPages - 3) {
+      pages.push(1, '...', totalPages - 4, totalPages - 3, totalPages - 2, totalPages - 1, totalPages)
     } else {
-      if (currentPage <= 4) {
-        pages.push(1, 2, 3, 4, 5, '...', totalPages)
-      } else if (currentPage >= totalPages - 3) {
-        pages.push(1, '...', totalPages - 4, totalPages - 3, totalPages - 2, totalPages - 1, totalPages)
-      } else {
-        pages.push(1, '...', currentPage - 1, currentPage, currentPage + 1, '...', totalPages)
-      }
+      pages.push(1, '...', currentPage - 1, currentPage, currentPage + 1, '...', totalPages)
     }
 
     return (
       <nav
         aria-label="Navigasi Halaman"
-        className={`flex items-center justify-between border-t border-black/5 bg-transparent px-4 py-3 text-xs dark:border-white/10 ${className}`}
+        data-pmd-unclamped="true"
+        data-pmd-liquid="off"
+        className={`flex items-center justify-between px-4 py-3 text-xs ${className}`}
+        style={{ borderTop: '1px solid var(--separator)' }}
       >
-        <div className="text-neutral-500 dark:text-neutral-400">
+        <div className="pmd-num" style={{ color: 'var(--text-tertiary)' }}>
           {totalItems ? (
             <span>
-              Menampilkan <strong className="font-semibold text-neutral-800 dark:text-neutral-200">{startItem}</strong> –{' '}
-              <strong className="font-semibold text-neutral-800 dark:text-neutral-200">{endItem}</strong> dari{' '}
-              <strong className="font-semibold text-neutral-800 dark:text-neutral-200">{totalItems}</strong> data
+              Menampilkan <strong style={{ color: 'var(--text-primary)' }}>{startItem}</strong>–
+              <strong style={{ color: 'var(--text-primary)' }}>{endItem}</strong> dari{' '}
+              <strong style={{ color: 'var(--text-primary)' }}>{totalItems}</strong> data
             </span>
           ) : (
-            <span>Halaman {currentPage} dari {totalPages}</span>
+            <span>
+              Halaman <strong style={{ color: 'var(--text-primary)' }}>{currentPage}</strong> dari{' '}
+              <strong style={{ color: 'var(--text-primary)' }}>{totalPages}</strong>
+            </span>
           )}
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="pmd-num flex items-center gap-1">
           <button
             type="button"
+            data-pmd-native="true"
             disabled={currentPage <= 1}
             onClick={() => onPageChange(currentPage - 1)}
-            className="flex h-8 items-center gap-1 rounded-lg border border-black/10 px-2.5 font-medium text-neutral-700 transition hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/15 dark:text-neutral-300 dark:hover:bg-neutral-800"
+            className="pmd-btn-secondary flex h-8 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-40"
             aria-label="Halaman Sebelumnya"
           >
             ‹ Prev
@@ -78,7 +82,7 @@ export function AdaptivePagination({
           {pages.map((p, idx) => {
             if (p === '...') {
               return (
-                <span key={`ellipsis-${idx}`} className="grid h-8 w-8 place-items-center text-neutral-400">
+                <span key={`ellipsis-${idx}`} className="grid h-8 w-8 place-items-center" style={{ color: 'var(--text-tertiary)' }}>
                   …
                 </span>
               )
@@ -88,13 +92,13 @@ export function AdaptivePagination({
               <button
                 key={`page-${p}`}
                 type="button"
+                data-pmd-native="true"
                 onClick={() => onPageChange(Number(p))}
                 aria-current={isCur ? 'page' : undefined}
-                className={`grid h-8 w-8 place-items-center rounded-lg text-xs font-semibold transition ${
-                  isCur
-                    ? 'bg-brand text-brand-dark font-extrabold shadow-xs dark:bg-emerald-500 dark:text-neutral-950'
-                    : 'text-neutral-700 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800'
+                className={`grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-xs font-semibold transition-colors ${
+                  isCur ? 'pmd-btn-primary' : 'hover:bg-black/5 dark:hover:bg-white/10'
                 }`}
+                style={isCur ? undefined : { color: 'var(--text-secondary)' }}
               >
                 {p}
               </button>
@@ -103,9 +107,10 @@ export function AdaptivePagination({
 
           <button
             type="button"
+            data-pmd-native="true"
             disabled={currentPage >= totalPages}
             onClick={() => onPageChange(currentPage + 1)}
-            className="flex h-8 items-center gap-1 rounded-lg border border-black/10 px-2.5 font-medium text-neutral-700 transition hover:bg-neutral-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/15 dark:text-neutral-300 dark:hover:bg-neutral-800"
+            className="pmd-btn-secondary flex h-8 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-40"
             aria-label="Halaman Berikutnya"
           >
             Next ›
@@ -115,32 +120,42 @@ export function AdaptivePagination({
     )
   }
 
-  // ── MOBILE: Tombol "Muat Lebih Banyak" / Progressive Fetching ───────
+  // ── MOBILE: Progressive Load More ──────────────────────────────────
   if (!hasMore && currentPage >= totalPages) {
     return (
-      <div className={`py-4 text-center text-[11px] font-semibold text-neutral-400 ${className}`}>
-        ✓ Semua data telah ditampilkan ({totalItems ?? totalPages} data)
+      <div
+        className={`pmd-num py-4 text-center text-xs font-medium ${className}`}
+        style={{ color: 'var(--text-tertiary)' }}
+      >
+        Semua data ditampilkan ({totalItems ?? totalPages} data)
       </div>
     )
   }
 
   return (
-    <div className={`flex flex-col items-center gap-2 py-4 px-3 ${className}`}>
+    <div className={`flex flex-col items-center gap-2 px-3 py-4 ${className}`} data-pmd-liquid="off">
       <button
         type="button"
+        data-pmd-native="true"
         disabled={isLoadingMore}
         onClick={onLoadMore ? onLoadMore : () => onPageChange(currentPage + 1)}
-        className="flex min-h-[44px] w-full max-w-sm items-center justify-center gap-2 rounded-2xl border border-brand/40 bg-brand-50 px-4 py-2.5 text-xs font-bold text-brand-dark shadow-xs transition active:scale-98 dark:bg-brand/15 dark:text-emerald-400"
+        className="pmd-btn-secondary flex min-h-[44px] w-full max-w-sm cursor-pointer items-center justify-center gap-2 rounded-full px-5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50"
       >
         {isLoadingMore ? (
           <>
-            <span className="h-4 w-4 animate-spin rounded-full border-2 border-brand-dark/20 border-t-brand-dark dark:border-emerald-400/20 dark:border-t-emerald-400" />
+            <span
+              className="h-4 w-4 animate-spin rounded-full border-2 border-t-transparent"
+              style={{ borderColor: 'var(--separator-strong)', borderTopColor: 'var(--accent-brand-solid)' }}
+            />
             <span>Memuat data berikutnya…</span>
           </>
         ) : (
           <>
             <span>Muat Lebih Banyak</span>
-            <span className="rounded-full bg-black/5 px-2 py-0.5 text-[10px] dark:bg-white/10">
+            <span
+              className="pmd-num rounded-full px-2 py-0.5 text-[10px] font-semibold"
+              style={{ backgroundColor: 'var(--surface-tertiary)', color: 'var(--text-secondary)' }}
+            >
               Hal. {currentPage + 1}/{totalPages}
             </span>
           </>

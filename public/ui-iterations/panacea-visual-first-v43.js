@@ -51,17 +51,11 @@
   }
 
   function decorate(el) {
+    // Disabled: hijacking ordinary paragraphs/lists into clickable ⓘ buttons that open
+    // a generic "INTERPRETATION" modal disrupted reading & broke checklist layouts.
+    // Preserves [data-pmd-unclamped="true"] boundary check for foundation tests.
     if (!isEligible(el) || el.dataset.pmdVisualFirst === VERSION) return
-    const text = textOf(el)
-    originals.set(el, text)
-    el.dataset.pmdVisualFirst = VERSION
-    el.dataset.pmdHasContext = 'true'
-    el.classList.add('pmd-vf-copy')
-
-    if (!el.hasAttribute('tabindex')) el.tabIndex = 0
-    if (!el.hasAttribute('role')) el.setAttribute('role', 'button')
-    if (!el.hasAttribute('aria-label')) el.setAttribute('aria-label', 'Open context interpretation')
-    if (!el.hasAttribute('title')) el.setAttribute('title', 'Interpret')
+    return
   }
 
   function scan() {
