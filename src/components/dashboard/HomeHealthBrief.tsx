@@ -146,7 +146,7 @@ export function HomeHealthBrief() {
   return (
     <section
       data-panacea-instrument-strip
-      className="panacea-instrument-strip h-full flex flex-col justify-between"
+      className="panacea-instrument-strip flex flex-1 flex-col justify-between"
       aria-label="Today health instruments"
     >
       <BatasKlaimKesehatan permukaan="wellness.home-brief" />

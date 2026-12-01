@@ -1,9 +1,9 @@
 .pmd-recovery-strip {
   min-width: 0;
   overflow: hidden;
-  padding: clamp(10px, 1.8vw, 14px);
+  padding: clamp(8px, 1.2vw, 11px) clamp(10px, 1.4vw, 14px);
   border: 1px solid rgba(0, 0, 0, 0.06);
-  border-radius: clamp(22px, 3vw, 28px);
+  border-radius: 18px;
   background: #f8fafc;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
 }
@@ -22,7 +22,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-bottom: 9px;
+  margin-bottom: 6px;
 }
 
 .pmd-recovery-head > strong {
@@ -85,24 +85,27 @@
 
 .pmd-recovery-grid {
   display: grid;
-  grid-template-columns: repeat(7, minmax(86px, 1fr));
-  gap: 7px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
   min-width: 0;
 }
 
 .pmd-recovery-tile {
   position: relative;
   min-width: 0;
-  min-height: 78px;
+  min-height: 46px;
   overflow: hidden;
   display: grid;
-  grid-template-rows: auto auto auto;
-  align-items: end;
-  padding: 9px;
+  grid-template-columns: 28px minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  row-gap: 1px;
+  align-items: center;
+  padding: 6px 9px;
   border: 1px solid rgba(0, 0, 0, 0.06);
-  border-radius: 17px;
+  border-radius: 13px;
   background:
-    radial-gradient(circle at 50% 8%, color-mix(in srgb, var(--mode-color) 14%, transparent), transparent 52%),
+    radial-gradient(circle at 18% 50%, color-mix(in srgb, var(--mode-color) 14%, transparent), transparent 60%),
     #ffffff;
   color: #0f172a;
   text-decoration: none;
@@ -113,7 +116,7 @@
 .dark .pmd-recovery-tile {
   border: 1px solid rgba(255,255,255,.07);
   background:
-    radial-gradient(circle at 50% 8%, color-mix(in srgb, var(--mode-color) 18%, transparent), transparent 52%),
+    radial-gradient(circle at 18% 50%, color-mix(in srgb, var(--mode-color) 18%, transparent), transparent 60%),
     rgba(255,255,255,.015);
   color: white;
   --mode-color: #64e6a6;
@@ -138,17 +141,18 @@
 }
 
 .pmd-recovery-glyph {
-  width: 31px;
-  height: 31px;
+  grid-row: 1 / span 2;
+  width: 28px;
+  height: 28px;
   display: grid;
   place-items: center;
-  border-radius: 11px;
+  border-radius: 9px;
   background: color-mix(in srgb, var(--mode-color) 14%, transparent);
   color: var(--mode-color);
 }
 .pmd-recovery-glyph svg {
-  width: 23px;
-  height: 23px;
+  width: 18px;
+  height: 18px;
   fill: none;
   stroke: currentColor;
   stroke-width: 2.3;
@@ -157,12 +161,13 @@
 }
 
 .pmd-recovery-label {
-  margin-top: 6px;
+  margin-top: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   color: #0f172a;
-  font-size: 10px;
-  font-weight: 900;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.15;
   white-space: nowrap;
 }
 
@@ -194,8 +199,9 @@
   }
   .pmd-recovery-grid::-webkit-scrollbar { display: none; }
   .pmd-recovery-tile {
-    flex: 0 0 96px;
-    min-height: 76px;
+    flex: 0 0 auto;
+    min-width: 112px;
+    min-height: 46px;
     scroll-snap-align: start;
   }
 }

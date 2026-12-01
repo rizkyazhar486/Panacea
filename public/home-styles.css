@@ -378,71 +378,74 @@
 }
 
 .panacea-command-surface {
-  border-top: 1px solid rgba(255,255,255,.10);
-  padding-top: 22px;
+  border-top: 0;
+  padding-top: 4px;
 }
 
 .panacea-command-topline {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 4px;
+  gap: 12px 16px;
+  margin-bottom: 10px;
 }
 
 .panacea-command-title {
   margin: 0;
-  font-size: clamp(22px, 3vw, 34px);
-  font-weight: 850;
-  letter-spacing: -.045em;
+  font-size: clamp(18px, 2.2vw, 24px);
+  font-weight: 800;
+  letter-spacing: -.03em;
 }
 
 .panacea-command-search-wrap {
   position: relative;
-  flex: 1 1 360px;
-  max-width: 520px;
+  flex: 1 1 280px;
+  max-width: 480px;
 }
 
 .panacea-command-search {
   width: 100%;
-  min-height: 48px;
-  border: 0;
-  border-bottom: 1px solid rgba(255,255,255,.16);
-  border-radius: 0;
-  background: transparent;
+  min-height: 44px;
+  border: 1px solid rgba(255,255,255,.14);
+  border-radius: 999px;
+  background: rgba(255,255,255,.06);
   color: rgba(255,255,255,.96);
-  padding: 0;
+  padding: 0 16px 0 38px;
   outline: none;
-  font-size: 15px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 600;
+  transition: border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
 }
 
 .panacea-command-search::placeholder {
-  color: rgba(255,255,255,.34);
+  color: rgba(255,255,255,.42);
 }
 
 .panacea-command-search:focus {
-  border-bottom-color: rgba(255,255,255,.72);
+  border-color: rgba(0, 191, 99, 0.7);
+  box-shadow: 0 0 0 3px rgba(0, 191, 99, 0.16);
 }
-
-
-
 
 .panacea-command-index-toggle {
   min-height: 44px;
-  margin-top: 4px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: rgba(255,255,255,.50);
-  font-size: 11px;
-  font-weight: 800;
+  padding: 0 14px;
+  border: 1px solid rgba(255,255,255,.14);
+  border-radius: 999px;
+  background: rgba(255,255,255,.05);
+  color: rgba(255,255,255,.84);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
+  transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease;
 }
 
 .panacea-command-index-toggle:hover,
 .panacea-command-index-toggle:focus-visible {
-  color: rgba(255,255,255,.96);
+  color: rgba(255,255,255,.98);
+  border-color: rgba(255,255,255,.28);
+  background: rgba(255,255,255,.10);
 }
 
 .panacea-command-results {
@@ -738,23 +741,30 @@ html:not(.dark) .panacea-command-surface {
 
 html:not(.dark) .panacea-command-search {
   color: #0f172a;
-  border-bottom-color: rgba(0, 0, 0, 0.15);
+  background: #f1f5f9;
+  border-color: rgba(15, 23, 42, 0.12);
 }
 
 html:not(.dark) .panacea-command-search::placeholder {
-  color: #94a3b8;
+  color: #64748b;
 }
 
 html:not(.dark) .panacea-command-search:focus {
-  border-bottom-color: #00BF63;
+  background: #ffffff;
+  border-color: #00a857;
+  box-shadow: 0 0 0 3px rgba(0, 168, 87, 0.14);
 }
 
 html:not(.dark) .panacea-command-index-toggle {
-  color: #64748b;
+  color: #0f172a;
+  background: #f8fafc;
+  border-color: rgba(15, 23, 42, 0.12);
 }
 
 html:not(.dark) .panacea-command-index-toggle:hover {
   color: #0f172a;
+  background: #f1f5f9;
+  border-color: rgba(15, 23, 42, 0.22);
 }
 
 html:not(.dark) .panacea-command-results {
@@ -949,6 +959,24 @@ html .panacea-liquid-home .panacea-intent-action--primary .panacea-intent-action
   transform: scale(.97);
 }
 
+html:not(.dark) .panacea-command-recents {
+  border-bottom-color: rgba(15, 23, 42, 0.08);
+  gap: 8px;
+}
+
+html:not(.dark) .panacea-command-recent {
+  color: #0f172a;
+  background: #f8fafc;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+html:not(.dark) .panacea-command-recent:hover,
+html:not(.dark) .panacea-command-recent:focus-visible {
+  color: #0f172a;
+  background: #f1f5f9;
+  border-color: rgba(0, 168, 87, 0.32);
+}
+
 /* Home owns one primary navigation surface. The global draggable navigation
    remains available everywhere else, but showing both here would force the
    user to choose between two systems for the same job. */
@@ -1026,7 +1054,7 @@ main.pmd-page-stage,
 }
 
 .panacea-human-home {
-  gap: clamp(22px, 3.8vw, 42px) !important;
+  gap: clamp(10px, 1.4vw, 16px) !important;
 }
 
 /* ── Daily health instrument: one focal ring + compact secondary grid ─── */
@@ -1034,8 +1062,8 @@ main.pmd-page-stage,
 .panacea-instrument-strip {
   overflow: hidden;
   border: 1px solid rgba(255,255,255,.10);
-  border-radius: clamp(24px, 4vw, 32px);
-  padding: clamp(12px, 2.4vw, 18px);
+  border-radius: clamp(20px, 2.6vw, 24px);
+  padding: clamp(10px, 1.4vw, 14px);
   background:
     linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,.012)),
     rgba(8, 12, 10, .58);
@@ -1047,7 +1075,7 @@ main.pmd-page-stage,
 }
 
 .panacea-instrument-head {
-  margin-bottom: 12px !important;
+  margin-bottom: 8px !important;
   padding-inline: 1px !important;
 }
 
@@ -1082,15 +1110,15 @@ main.pmd-page-stage,
 
 .panacea-instrument-rail {
   display: grid !important;
-  grid-template-columns: minmax(156px, .72fr) minmax(0, 1.6fr) !important;
+  grid-template-columns: minmax(124px, .64fr) minmax(0, 1.55fr) !important;
   align-items: stretch;
-  gap: clamp(10px, 1.8vw, 16px);
+  gap: clamp(8px, 1.2vw, 12px);
   overflow: visible !important;
 }
 
 .panacea-signal-ring {
   position: relative;
-  min-height: clamp(152px, 18vw, 188px);
+  min-height: clamp(124px, 13vw, 152px);
   display: grid;
   place-items: center;
   overflow: hidden;

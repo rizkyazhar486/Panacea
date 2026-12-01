@@ -147,9 +147,30 @@ button.login-submit-btn:not(:disabled):active {
 /* Disabled state — clear, WCAG-compliant contrast, unmistakable non-interactive cue */
 button.login-submit-btn:disabled {
   background-color: var(--surface-secondary);
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
   border: 1px solid var(--separator-strong);
   box-shadow: none;
   cursor: not-allowed;
-  opacity: 0.85;
+  opacity: 0.78;
+}
+
+/* Inline legal text link inside consent row — never styled as a pill button */
+button.login-inline-link {
+  display: inline;
+  padding: 0;
+  margin: 0;
+  min-height: 0;
+  min-width: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--accent-brand);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+button.login-inline-link:hover {
+  opacity: 0.82;
 }

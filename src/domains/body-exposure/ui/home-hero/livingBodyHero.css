@@ -18,9 +18,9 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  margin: 2px 0 16px;
+  margin: 0;
   padding: 14px;
-  border-radius: 30px;
+  border-radius: 26px;
   color: var(--lbh-ink);
   color-scheme: dark;
   background: radial-gradient(90% 60% at 50% 40%, #0b1430 0%, var(--lbh-base) 70%);
@@ -159,14 +159,24 @@
 .lbh-credit { display: block; margin-top: 8px; font-size: 10px; color: var(--lbh-dim); text-align: right; }
 
 @media (min-width: 1024px) {
-  .lbh { padding: 20px 22px 16px; margin-bottom: 24px; }
+  .lbh { padding: 14px 16px 12px; margin: 0; height: 100%; display: flex; flex-direction: column; justify-content: space-between; }
+  .lbh-head { margin-bottom: 6px; }
   .lbh-lenses { display: inline-flex; margin-left: auto; }
-  .lbh-layout { grid-template-columns: 64px minmax(0, 1fr) 300px; align-items: stretch; }
-  .lbh-dock { order: 0; flex-direction: column; align-self: center; border-radius: 34px; overflow: visible; padding: 8px 6px; }
-  .lbh-stage { order: 0; height: clamp(480px, 64vh, 600px); }
-  .lbh-side { order: 0; }
-  .lbh-orbs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-  .lbh-orb-core b { font-size: 20px; }
+  .lbh-lenses a { height: 32px; padding: 0 11px; font-size: 11.5px; }
+  .lbh-cta { height: 38px; padding: 0 14px 0 6px; font-size: 12px; }
+  .lbh-cta-orb { width: 24px; height: 24px; }
+  .lbh-layout { flex: 1; grid-template-columns: 52px minmax(0, 1fr) 232px; gap: 10px; align-items: stretch; }
+  .lbh-dock { order: 0; flex-direction: column; align-self: center; border-radius: 30px; overflow: visible; padding: 6px 4px; gap: 2px; }
+  .lbh-dock-btn { width: 38px; height: 38px; }
+  .lbh-stage { order: 0; height: clamp(320px, 42vh, 400px); }
+  .lbh-side { order: 0; align-self: center; gap: 8px; }
+  .lbh-detail { padding: 10px 12px; gap: 6px; border-radius: 18px; }
+  .lbh-detail-head { font-size: 14px; gap: 8px; }
+  .lbh-detail-open { height: 36px; padding: 0 14px; font-size: 12px; }
+  .lbh-trace svg { height: 36px; }
+  .lbh-orbs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 10px 2px 2px; }
+  .lbh-orb-core b { font-size: 15px; }
+  .lbh-credit { margin-top: 4px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
