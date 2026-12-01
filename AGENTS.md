@@ -1,5 +1,16 @@
 # Panacea Multi-Agent Operating Policy
 
+## Universal engineering entry point
+
+Start with the governance v2 process and existing constitutional laws below. Read [current evidence](STATE.md), [product architecture](HIGH_LEVEL.md), then the affected [requirements](REQUIREMENTS.md), [design](DESIGN.md) and [trace entries](REQUIREMENTS_AND_DESIGN.md). Select the matching [engineering procedure](SKILL.md). Apply [safety](SAFETY.md) and [acceptance](ACCEPTANCE.md) before changing status. Use the [roadmap](ROADMAP.md) to resolve competing priorities.
+
+Preserve uncommitted work, branch ancestry and prior decisions. Reproduce failures on a bounded fixture, make the smallest reversible correction, rerun the failing case and adjacent workflows, and record the exact evidence. Unknown required gates block the affected release. Record reference assets, simulations, patient observations and authorization separately. Model-specific instructions supplement this entry point within its authority order.
+
+
+From the repository root run `npm ci`, `npm run build` and `npm run uji` for frontend changes. In `server/` run `npm ci`, `npm run typecheck`, `npm run build` and `npm run uji` for server changes. Run `node scripts/qa/constitution-trace.mjs` for this instruction set. Check the applicable workflow and live release marker separately.
+
+
+
 > **Governance v2 (read first):** work selection, acceptance, verification, stabilization and roles are defined in
 > [`docs/governance/README.md`](docs/governance/README.md) and machine-checked by `node scripts/qa/acceptance-v2.mjs`.
 > Where process text below conflicts with it, `docs/governance/` wins. Product doctrine and safety rules below are unchanged.
@@ -13,7 +24,7 @@ Every current and future agent must read and apply [`PANACEA_FRONTIER_BIOMEDICAL
 
 ## Genesis universal device intelligence — mandatory owner directive (2026-10-13)
 
-All agents building current or future Panacea devices, clinical-data exchange, Body Exposure, longitudinal physiology, research or cognitive explanations must read and apply [`PANACEA_GENESIS_DIRECTIVE.md`](PANACEA_GENESIS_DIRECTIVE.md) and [`DOCS/UNIVERSAL_DEVICE_TRANSLATION_OS.md`](DOCS/UNIVERSAL_DEVICE_TRANSLATION_OS.md). The scope includes **past (analog/digitized and legacy digital), current, and future** medical devices. Reuse the existing [Medical Device Fabric](DOCS/MEDICAL-DEVICE-FABRIC.md), catalog, Visit OS, non-scalar envelope, FHIR, DICOM, canonical longitudinal state and Cognitive Translation Kernel. Every device requires a lawful source, verified identity/consent and testable conformance; a historical artifact remains a provenance-linked reference rather than invented live telemetry. Exploratory AI may generate explanations and research hypotheses, **never missing measurement values, autonomous diagnoses, signed clinical evidence or device actuation**. Clinical safety, present shipping wedge, exact-head CI, and qualified human review remain binding.
+All agents building current or future Panacea devices, clinical-data exchange, Body Exposure, longitudinal physiology, research or cognitive explanations must read and apply [`PANACEA_GENESIS_DIRECTIVE.md`](PANACEA_GENESIS_DIRECTIVE.md) and [`DOCS/UNIVERSAL_DEVICE_TRANSLATION_OS.md`](DOCS/UNIVERSAL_DEVICE_TRANSLATION_OS.md). The scope includes **past (analog/digitized and legacy digital), current, and future** medical devices. Reuse the existing [Medical Device Fabric](DOCS/clinical-research/MEDICAL-DEVICE-FABRIC.md), catalog, Visit OS, non-scalar envelope, FHIR, DICOM, canonical longitudinal state and Cognitive Translation Kernel. Every device requires a lawful source, verified identity/consent and testable conformance; a historical artifact remains a provenance-linked reference rather than invented live telemetry. Exploratory AI may generate explanations and research hypotheses, **never missing measurement values, autonomous diagnoses, signed clinical evidence or device actuation**. Clinical safety, present shipping wedge, exact-head CI, and qualified human review remain binding.
 
 ## Owner-directed Alpha clinical-review phase boundary (2026-10-17)
 
@@ -45,7 +56,7 @@ Every agent must also read [`governance/doctrine/PANACEA_CURRENT_WEDGE.md`](gove
 
 ## Adaptive Responsive (Dual-Projection) & Frontend Authority — Vika
 
-Every current and future agent building or modifying frontend UI must read and apply [`DOCS/product/design-system/APPLE_ECOSYSTEM_UI_UX_STANDARD.md`](DOCS/product/design-system/APPLE_ECOSYSTEM_UI_UX_STANDARD.md), [`docs/product/ADAPTIVE_RESPONSIVE_DESIGN_SYSTEM.md`](docs/product/ADAPTIVE_RESPONSIVE_DESIGN_SYSTEM.md), [`docs/product/FRONTEND_UI_CSS_STANDARDS.md`](docs/product/FRONTEND_UI_CSS_STANDARDS.md), and the official team Job Descriptions:
+Every current and future agent building or modifying frontend UI must read and apply [`DOCS/product/design-system/APPLE_ECOSYSTEM_UI_UX_STANDARD.md`](DOCS/product/design-system/APPLE_ECOSYSTEM_UI_UX_STANDARD.md), [`DOCS/product/ADAPTIVE_RESPONSIVE_DESIGN_SYSTEM.md`](DOCS/product/ADAPTIVE_RESPONSIVE_DESIGN_SYSTEM.md), [`docs/product/FRONTEND_UI_CSS_STANDARDS.md`](docs/product/FRONTEND_UI_CSS_STANDARDS.md), and the official team Job Descriptions:
 
 - **Otoritas Akhir (*Final Say*) Vika**: Information architecture, screen design, design system & tokens, and frontend implementation (React, TypeScript, Vite) across functions X1–X7, G12–G14, G17.
 - **Apple Ecosystem & Restrained Liquid Glass Standard**: All new and revamped UI must follow [`DOCS/product/design-system/APPLE_ECOSYSTEM_UI_UX_STANDARD.md`](DOCS/product/design-system/APPLE_ECOSYSTEM_UI_UX_STANDARD.md) — semantic `.pmd-surface-*` / `.pmd-type-*` tokens in `src/index.css` (zero new `!important`), restrained frosted glass (`.pmd-surface-glass`) only on floating layers with solid high-contrast surfaces for dense clinical data/forms, strict input sanitization & disabled CTAs until all required fields are valid, and opt-out boundaries (`data-pmd-unclamped="true"`, `data-pmd-liquid="off"`, `data-pmd-native="true"`).
@@ -62,7 +73,7 @@ Every current and future agent building or modifying frontend UI must read and a
   4. No double-submit on any action button (disable while submitting).
   5. Empty is not zero: missing data is displayed as missing, never guessed.
 - **Stop-Revamp Protocol (Audit UI Compliance)**:
-  - Every agent MUST check [`docs/product/AUDIT_STATUS_REVAMP_UI.md`](docs/product/AUDIT_STATUS_REVAMP_UI.md) before accepting or proposing UI revamp / new screen work.
+  - Every agent MUST check [`DOCS/product/AUDIT_STATUS_REVAMP_UI.md`](DOCS/product/AUDIT_STATUS_REVAMP_UI.md) before accepting or proposing UI revamp / new screen work.
   - **100% Verified (Green Light)**: Safe for full revamp using adaptive components (Pillar 2: Lab & Referral Closure B1–B9).
   - **Partial (Yellow Light)**: Only verified elements may be touched. Do not alter clinical cutoffs or invent anatomy layers without Prof. Mega.
   - **Incomplete / Not Checked (Red Light - HALT & REFUSE)**: Any prompt asking to build or revamp unverified flows—specifically Encounter digital signing, AI notes directly prescribing, follow-up consultation generation (A4–A8), or multi-tenant RBAC (E2–E4)—**MUST BE REJECTED**.
@@ -125,7 +136,7 @@ The depth heuristic is architectural, not clinical:
 
 The existing Canonical Patient State remains authoritative for measured/recorded patient truth. Simulated, inferred and model-derived physiological states remain separate truth classes and must not silently overwrite the clinical record. The Universal Human Gold Standard remains whole-body and uniform.
 
-For product prioritization, every agent must also follow [`docs/longevity/LONGEVITY_FIRST_MASTER_DIRECTIVE.md`](docs/longevity/LONGEVITY_FIRST_MASTER_DIRECTIVE.md). Panaceamed's primary product center is personalized longitudinal longevity, wellness and healthy aging: one canonical health state combining blood/laboratory trends, personal baselines, biological-age trajectory, validated personalized medicine/genomics, mental wellness, sleep/recovery, fitness/body composition, environment and real-world wellness exposures such as sauna/bath-house check-ins. Stabilization, security, privacy and clinical-safety blockers still outrank feature expansion.
+For product prioritization, every agent must also follow [`DOCS/longevity/LONGEVITY_FIRST_MASTER_DIRECTIVE.md`](DOCS/longevity/LONGEVITY_FIRST_MASTER_DIRECTIVE.md). Panaceamed's primary product center is personalized longitudinal longevity, wellness and healthy aging: one canonical health state combining blood/laboratory trends, personal baselines, biological-age trajectory, validated personalized medicine/genomics, mental wellness, sleep/recovery, fitness/body composition, environment and real-world wellness exposures such as sauna/bath-house check-ins. Stabilization, security, privacy and clinical-safety blockers still outrank feature expansion.
 
 Do not grant a model authority because of branding, generation number or AGI claims. Route work by validated capability and re-benchmark when stronger technology appears. Reaching 100% of a version's defined acceptance criteria transitions the project into Continuous Evolution Mode; it does not terminate R&D.
 
@@ -243,7 +254,7 @@ Reuse existing engines as plugins in the shared projector and progressively coup
 
 ## Validation
 
-Build and test expectations remain meaningful even though PR gating is retired.
+Run the required build, tests and review against the PR candidate SHA before merging.
 
 - Preserve deterministic frontend tests and validators.
 - Preserve Body/WebGL and mobile smoke coverage.

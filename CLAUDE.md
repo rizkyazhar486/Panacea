@@ -1,5 +1,9 @@
 # Panaceamed.id — Standar Proyek untuk AI Agent (v2)
 
+Read the [canonical engineering instructions](AGENTS.md) and their task-specific requirements before making a change. Preserve the repository governance order for conflicts.
+
+
+
 > **Governance v2 (read first):** work selection, acceptance, verification, stabilization and roles are defined in
 > [`docs/governance/README.md`](docs/governance/README.md) and machine-checked by `node scripts/qa/acceptance-v2.mjs`.
 > Where process text below conflicts with it, `docs/governance/` wins. Product doctrine and safety rules below are unchanged.
@@ -18,7 +22,7 @@ Dokumen ini adalah **kontrak kerja singkat** untuk setiap model/agent AI yang me
 
 1. Instruksi eksplisit terbaru dari pemilik repo.
 2. Batas keselamatan/keamanan/privasi/provenance di §8 (tidak boleh dilemahkan).
-3. Dokumen ini → `AGENTS.md` → dokumen doktrin di §10.
+3. Tata kelola v2 dan doktrin sesuai urutan di `AGENTS.md`. Gunakan dokumen ini sebagai petunjuk kerja Claude.
 4. Rencana/rekomendasi agent lama.
 
 > Catatan migrasi: CLAUDE.md versi lama (1000+ baris, ledger arahan pemilik) dipindahkan utuh ke [`governance/doctrine/PANACEA_OWNER_DIRECTIVES.md`](governance/doctrine/PANACEA_OWNER_DIRECTIVES.md). Isinya tetap berlaku sebagai arahan produk/domain, **kecuali** aturan shipping "direct-to-main" yang kini digantikan oleh §5–§6 di bawah.
@@ -30,7 +34,7 @@ Semua agent wajib mengikuti [`PANACEA_FRONTIER_BIOMEDICAL_DISCOVERY_DIRECTIVE.md
 
 ## Genesis device OS — past, present, future
 
-Directive pemilik wajib: [`PANACEA_GENESIS_DIRECTIVE.md`](PANACEA_GENESIS_DIRECTIVE.md) dan [`DOCS/UNIVERSAL_DEVICE_TRANSLATION_OS.md`](DOCS/UNIVERSAL_DEVICE_TRANSLATION_OS.md). Bangun kemampuan translasi **perangkat medis lampau (arsip analog/digital), masa kini dan masa depan** memakai satu identity/state longitudinal, metadata perangkat, time precision, provenance, consent, unit/signal QC, dan clinical review. Jangan samakan dokumen historis dengan sinyal device live, atau catalog-only dengan konektivitas vendor. Semua interpretasi AI adalah projection/draft bukan pengukuran baru; tidak ada device actuation otomatis. Implementasi bertahap di `DOCS/MEDICAL-DEVICE-FABRIC.md`; current clinical wedge, keamanan dan exact-head CI tetap prioritas.
+Directive pemilik wajib: [`PANACEA_GENESIS_DIRECTIVE.md`](PANACEA_GENESIS_DIRECTIVE.md) dan [`DOCS/UNIVERSAL_DEVICE_TRANSLATION_OS.md`](DOCS/UNIVERSAL_DEVICE_TRANSLATION_OS.md). Bangun kemampuan translasi **perangkat medis lampau (arsip analog/digital), masa kini dan masa depan** memakai satu identity/state longitudinal, metadata perangkat, time precision, provenance, consent, unit/signal QC, dan clinical review. Jangan samakan dokumen historis dengan sinyal device live, atau catalog-only dengan konektivitas vendor. Semua interpretasi AI adalah projection/draft bukan pengukuran baru; tidak ada device actuation otomatis. Implementasi bertahap di `DOCS/clinical-research/MEDICAL-DEVICE-FABRIC.md`; current clinical wedge, keamanan dan exact-head CI tetap prioritas.
 
 ---
 
@@ -316,7 +320,7 @@ Dokumen lain **tidak** dimuat otomatis — baca sendiri sesuai tugas:
 | Body Exposure / 3D / atlas | `DOCS/body-exposure/BODY-3D-ASSET-PIPELINE.md`, bagian "Body Exposure" di `governance/doctrine/PANACEA_OWNER_DIRECTIVES.md` |
 | Visit OS / realtime / WebRTC | bagian "Visit OS" di `governance/doctrine/PANACEA_OWNER_DIRECTIVES.md`, `server/src/visitRealtimePolicy.ts` |
 | Sport / rescue / environment | `DOCS/sport/UNIVERSAL-SPORT-OS.md`, `DOCS/sport/SPORT-ADVENTURE-RESCUE-OS.md`, `DOCS/environment/ENVIRONMENT-SOURCE-ADAPTER.md` |
-| UI/UX & navigasi | `DOCS/product/design-system/APPLE_ECOSYSTEM_UI_UX_STANDARD.md`, `docs/product/ADAPTIVE_RESPONSIVE_DESIGN_SYSTEM.md`, `docs/product/FRONTEND_UI_CSS_STANDARDS.md`, `DOCS/product/RUTHLESS-SIMPLICITY.md`, `DOCS/product/SUPERPAGE-SEMANTIC-DEPTH.md` |
+| UI/UX & navigasi | `DOCS/product/design-system/APPLE_ECOSYSTEM_UI_UX_STANDARD.md`, `DOCS/product/ADAPTIVE_RESPONSIVE_DESIGN_SYSTEM.md`, `docs/product/FRONTEND_UI_CSS_STANDARDS.md`, `DOCS/product/RUTHLESS-SIMPLICITY.md`, `DOCS/product/SUPERPAGE-SEMANTIC-DEPTH.md` |
 | Keputusan arsitektur | `DOCS/adr/` (mulai `0001-domain-first-clean-architecture.md`) |
 | Nambah file ke `src/pages`/`components`/`lib`/domain folder, **atau nambah dokumen `.md` baru ke `docs/`/`DOCS/`** | `DOCS/FOLDER-STRUCTURE-STANDARD.md` (batas 15 file per folder flat, peta domain `docs/`, kapan & cara pecah ke subfolder) |
 
