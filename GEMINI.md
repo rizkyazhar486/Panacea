@@ -11,7 +11,7 @@
 
 > **Standar proyek terbaru (arsitektur, git flow branch+PR, unit test ketat):** ikuti [`CLAUDE.md`](CLAUDE.md). Jika bertentangan dengan dokumen ini, `CLAUDE.md` menang.
 
-Gemini-class agents must follow the model-agnostic repository authorities in `AGENTS.md`, `PANACEA_CONSTITUTION.md`, `PANACEA_ONE_OS_LONGITUDINAL_CARE_DOCTRINE.md`, `PANACEA_HUMANITY_10_CHARTER.md`, `PANACEA_PRODUCT_MATURITY_OS.md`, and `PANACEA_COMPUTATIONAL_HUMAN_PLATFORM.md`.
+Gemini-class agents must follow the model-agnostic repository authorities in `AGENTS.md`, `PANACEA_CONSTITUTION.md`, `PANACEA_ONE_OS_LONGITUDINAL_CARE_DOCTRINE.md`, `PANACEA_HUMANITY_10_CHARTER.md`, `PANACEA_PRODUCT_MATURITY_OS.md`, and `PANACEA_COMPUTATIONAL_HUMAN_PLATFORM.md`. For all frontend UI/UX, styling, responsive layout, and form validation work, Gemini must also follow [`DOCS/product/design-system/APPLE_ECOSYSTEM_UI_UX_STANDARD.md`](DOCS/product/design-system/APPLE_ECOSYSTEM_UI_UX_STANDARD.md), [`docs/product/ADAPTIVE_RESPONSIVE_DESIGN_SYSTEM.md`](docs/product/ADAPTIVE_RESPONSIVE_DESIGN_SYSTEM.md), and [`docs/product/FRONTEND_UI_CSS_STANDARDS.md`](docs/product/FRONTEND_UI_CSS_STANDARDS.md).
 
 All research, discovery, mechanistic modeling and long-range architecture must also follow [`PANACEA_FRONTIER_BIOMEDICAL_DISCOVERY_DIRECTIVE.md`](PANACEA_FRONTIER_BIOMEDICAL_DISCOVERY_DIRECTIVE.md): verified clinical workflows fund a separate, permissioned, reproducible, externally validated frontier biomedical research lane. Never imply preclinical/clinical efficacy, regulatory authorization or partner access without evidence.
 

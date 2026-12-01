@@ -558,11 +558,18 @@ export function Shell({ children }: { children: ReactNode }) {
 
   // A person must be able to read privacy/control details before sign-in or consent.
   if (!account && loc.pathname === '/legal') return (
-    <div className={`min-h-screen ${theme === 'dark' ? 'dark bg-[#070b10] text-white' : 'bg-neutral-50 text-neutral-900'}`}>
-      <header className="mx-auto max-w-3xl px-4 py-3">
-        <Link to="/" className="inline-flex min-h-11 items-center font-bold underline">Back to Panaceamed</Link>
+    <div className={`pmd-surface-canvas min-h-screen ${theme === 'dark' ? 'dark' : ''}`} data-pmd-unclamped="true" data-pmd-liquid="off">
+      <header className="mx-auto flex max-w-5xl items-center justify-between px-4 py-5 sm:px-6">
+        <Link
+          to="/"
+          data-pmd-native="true"
+          className="pmd-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 text-xs font-semibold"
+        >
+          <span aria-hidden="true">‹</span>
+          <span>Back to Panaceamed</span>
+        </Link>
       </header>
-      <main className="mx-auto max-w-3xl px-4 pb-8">{children}</main>
+      <main className="mx-auto max-w-5xl px-4 pb-16 sm:px-6">{children}</main>
     </div>
   )
 

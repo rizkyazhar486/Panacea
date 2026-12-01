@@ -27,6 +27,8 @@ export function BatasKlaimKesehatan({
   return (
     <details
       className={`relative inline-block ${className}`}
+      data-pmd-unclamped="true"
+      data-pmd-liquid="off"
       data-clinical-claim-surface={permukaan}
       data-clinical-claim-maturity={maturity}
     >

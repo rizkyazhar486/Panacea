@@ -14,8 +14,20 @@ import { DEVICE_GUEST_STORAGE_KEY, deviceGuestProfile } from '../../domains/iden
 import { getGoogleClientIdStorage, readCachedGoogleClientId, rememberGoogleClientId, resolveGoogleClientId } from '../../domains/identity/googleClientId'
 import { STR_ROLES, ROLES, LOGIN_PILLS } from './loginData'
 import './login.css'
-import { Prosa } from '../../components/Prosa'
 import { EmailOtpLogin } from './components/EmailOtpLogin'
+import {
+  getEmailError,
+  getFullNameError,
+  getStrError,
+  isValidEmail,
+  isValidFullName,
+  isValidGraduationYear,
+  isValidStrNumber,
+  sanitizeDigits,
+  sanitizeEmail,
+  sanitizeFullName,
+  sanitizeStrNumber,
+} from '../../shared/validation/formValidation'
 
 // Modal legal & QR/Passkey dimuat saat dibuka agar tidak membebani bundel awal.
 const LegalModal = lazy(() => import('./components/LegalModal').then((m) => ({ default: m.LegalModal })))
@@ -23,30 +35,75 @@ const QrHealthPassModal = lazy(() => import('../../components/QrHealthPassModal'
 
 /* ── Form Field Helper ────────────────────────────────────────── */
 
-function Field({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
+function Field({
+  label,
+  required,
+  error,
+  children,
+}: {
+  label: string
+  required?: boolean
+  error?: string | null
+  children: React.ReactNode
+}) {
   return (
     <div className="w-full">
-      <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-neutral-600 dark:text-neutral-300">
-        {label} {required && <span className="text-emerald-600 dark:text-emerald-400 font-black">*</span>}
+      <label
+        className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.08em]"
+        style={{ color: 'var(--text-secondary)' }}
+      >
+        {label}{' '}
+        {required && (
+          <span aria-hidden="true" style={{ color: 'var(--accent-brand)' }}>
+            *
+          </span>
+        )}
       </label>
       {children}
+      {error && (
+        <p role="alert" className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+          {error}
+        </p>
+      )}
     </div>
   )
 }
 
-function Mini({ label, value, onChange, placeholder, numeric }: {
-  label: string; value: string; onChange: (v: string) => void; placeholder?: string; numeric?: boolean
+function Mini({
+  label,
+  value,
+  onChange,
+  placeholder,
+  numeric,
+  maxLength,
+  error,
+}: {
+  label: string
+  value: string
+  onChange: (v: string) => void
+  placeholder?: string
+  numeric?: boolean
+  maxLength?: number
+  error?: string | null
 }) {
   return (
     <div className="w-full">
-      <label className="mb-1 block text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">{label}</label>
+      <label className="mb-1 block text-[11px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
+        {label}
+      </label>
       <input
-        className={inputClass}
+        className={`${inputClass} ${numeric ? 'pmd-num' : ''}`}
         value={value}
-        onChange={e => onChange(e.target.value)}
+        onChange={(e) => onChange(numeric ? sanitizeDigits(e.target.value, maxLength) : e.target.value)}
         placeholder={placeholder}
         inputMode={numeric ? 'numeric' : undefined}
+        maxLength={maxLength}
       />
+      {error && (
+        <p role="alert" className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+          {error}
+        </p>
+      )}
     </div>
   )
 }
@@ -64,6 +121,7 @@ export function Login({ onBack }: { onBack?: () => void }) {
     str: '', gelar: '', keahlian: '', universitas: '',
     tahunLulus: '', spesialis: '', subspesialis: '', pdfName: '',
   })
+  const [touched, setTouched] = useState<{ email?: boolean; name?: boolean; str?: boolean; tahunLulus?: boolean }>({})
   const [error, setError] = useState('')
   const [consent, setConsent] = useState(false)
   const [showLegal, setShowLegal] = useState(false)
@@ -140,13 +198,22 @@ export function Login({ onBack }: { onBack?: () => void }) {
   const cur = ROLES.find(r => r.id === role)!
   const hasOptionalFields = authMode === 'daftar' && !simple && (clinical || role === 'pasien')
 
-  // Form validation
-  const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())
-  const isNameValid = f.name.trim().length >= 2
-  const isStrValid = !clinical || f.str.trim().length >= 4
+  // Strict form validation
+  const isEmailValid = isValidEmail(f.email)
+  const isNameValid = isValidFullName(f.name)
+  const isStrValid = !clinical || isValidStrNumber(f.str)
+  const isYearValid = isValidGraduationYear(f.tahunLulus)
   const isFormValid = authMode === 'masuk'
     ? isEmailValid && consent
-    : isEmailValid && isNameValid && isStrValid && consent
+    : isEmailValid && isNameValid && isStrValid && isYearValid && consent
+
+  const emailInlineError = touched.email ? getEmailError(f.email) : null
+  const nameInlineError = touched.name && authMode === 'daftar' ? getFullNameError(f.name) : null
+  const strInlineError = touched.str && authMode === 'daftar' && clinical ? getStrError(f.str) : null
+  const yearInlineError =
+    touched.tahunLulus && f.tahunLulus && !isYearValid
+      ? `Masukkan tahun kelulusan 4 digit yang valid (1950–${new Date().getFullYear() + 1}).`
+      : null
 
   useEffect(() => { roleRef.current = role }, [role])
   useEffect(() => { consentRef.current = consent }, [consent])
@@ -212,8 +279,9 @@ export function Login({ onBack }: { onBack?: () => void }) {
       setError('Harap setujui Syarat Layanan & Kebijakan Privasi.')
       return false
     }
-    if (clinical && !f.str.trim()) {
-      setError('Nomor STR wajib diisi untuk peran tenaga medis ini.')
+    if (authMode === 'daftar' && clinical && !isValidStrNumber(f.str)) {
+      setTouched((t) => ({ ...t, str: true }))
+      setError('Nomor STR yang valid wajib diisi untuk peran tenaga medis ini.')
       return false
     }
     setError('')
@@ -246,14 +314,19 @@ export function Login({ onBack }: { onBack?: () => void }) {
   }
 
   function doLogin() {
+    setTouched({ email: true, name: true, str: true, tahunLulus: true })
     if (!consentOk()) return
     const email = f.email.trim().toLowerCase()
-    if (!email || !email.includes('@') || !email.includes('.')) {
-      setError('Masukkan alamat email aktif Anda untuk masuk atau membuat akun permanen.')
+    if (!isValidEmail(email)) {
+      setError('Masukkan alamat email aktif dengan format yang benar (contoh: nama@domain.com).')
       return
     }
-    if (authMode === 'daftar' && !f.name.trim()) {
-      setError('Nama lengkap wajib diisi saat mendaftar akun baru.')
+    if (authMode === 'daftar' && !isValidFullName(f.name)) {
+      setError('Nama lengkap minimal 2 huruf dan tidak boleh berupa angka.')
+      return
+    }
+    if (authMode === 'daftar' && !isValidGraduationYear(f.tahunLulus)) {
+      setError('Periksa kembali tahun kelulusan (4 digit angka).')
       return
     }
     const isOwner = email === OWNER_EMAIL.toLowerCase()
@@ -291,338 +364,373 @@ export function Login({ onBack }: { onBack?: () => void }) {
   }
 
   return (
-    <div className="login-page-root grid h-screen lg:grid-cols-2 overflow-hidden">
-      {/* ── Brand panel (desktop) ─────────────────────────────────── */}
-      <div className="relative hidden flex-col justify-between h-full overflow-hidden bg-gradient-to-br from-[#00BF63] to-[#0b7a4b] dark:from-[#041c11] dark:via-[#02130b] dark:to-[#010a06] dark:border-r dark:border-white/10 p-10 lg:p-12 text-white lg:flex">
-        <div className="pointer-events-none absolute inset-0 overflow-hidden">
-          <div className="orb absolute -left-16 top-10 h-72 w-72 rounded-full bg-white/15 dark:bg-emerald-500/10 blur-3xl" />
-          <div
-            className="orb absolute bottom-0 right-0 h-80 w-80 rounded-full bg-emerald-900/30 dark:bg-emerald-950/40 blur-3xl"
-            style={{ animationDelay: '-8s' }}
-          />
-          <div className="absolute inset-0 [background-image:linear-gradient(rgba(255,255,255,0.06)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.06)_1px,transparent_1px)] dark:[background-image:linear-gradient(rgba(255,255,255,0.03)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.03)_1px,transparent_1px)] [background-size:40px_40px]" />
-        </div>
-        <div className="relative"><Wordmark size={40} onDark /></div>
+    <div
+      data-pmd-unclamped="true"
+      data-pmd-liquid="off"
+      className="login-page-root grid h-screen overflow-hidden lg:grid-cols-2"
+    >
+      {/* ── Brand panel (calm Apple-inspired deep emerald forest, zero graph-paper grid, no Prosa i-button) ── */}
+      <div className="dark relative hidden h-full flex-col justify-between overflow-hidden border-r border-white/10 bg-gradient-to-br from-[#063623] via-[#042317] to-[#02120b] p-10 text-white lg:flex lg:p-12">
         <div className="relative">
-          <h1 className="text-4xl font-extrabold leading-tight">
+          <Wordmark size={38} onDark />
+        </div>
+        <div className="relative max-w-lg">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-emerald-300/90">
+            Panacea Longitudinal Health OS
+          </p>
+          <h1 className="mt-3 text-4xl font-bold leading-[1.1] tracking-[-0.03em] text-white">
             AI-EMR &amp; Longevity Medis{' '}
-            <span className="animate-gradient-text bg-gradient-to-r from-white via-emerald-100 to-white dark:from-white dark:via-emerald-300 dark:to-white bg-clip-text text-transparent">
-              Ditinjau oleh Klinisi
-            </span>
+            <span className="text-emerald-300">Ditinjau oleh Klinisi</span>
           </h1>
-          <BatasKlaimKesehatan
-            permukaan="care.login"
-            className="mt-3 max-w-md text-[12px] leading-snug text-white/70 dark:text-emerald-200/70"
-          />
-          <Prosa kelas="mt-3 max-w-md text-white/85 dark:text-neutral-300 text-sm leading-relaxed" baris={4}>
-            AI mendukung anamnesis &amp; edukasi kesehatan dengan peninjauan klinisi berizin. Rekam medis terstruktur,
-            pemantauan vitalitas berkelanjutan untuk ketahanan hidup sehat.
-          </Prosa>
+          <p className="mt-4 text-sm leading-relaxed text-white/80">
+            AI mendukung anamnesis dan edukasi kesehatan dengan peninjauan klinisi berizin. Rekam medis terstruktur serta pemantauan vitalitas berkelanjutan dalam satu identitas kesehatan.
+          </p>
+          <div className="mt-4">
+            <BatasKlaimKesehatan
+              permukaan="care.login"
+              className="mt-0 inline-block text-left text-[12px] leading-snug text-emerald-200/80"
+            />
+          </div>
           <div className="mt-6 flex flex-wrap gap-2">
-            {LOGIN_PILLS.map(t => (
+            {LOGIN_PILLS.map((t) => (
               <span
                 key={t}
-                className="rounded-full border border-white/20 bg-white/10 dark:border-emerald-500/25 dark:bg-emerald-500/10 dark:text-emerald-300 px-3 py-1 text-xs font-semibold backdrop-blur-md"
+                className="rounded-full border border-white/15 bg-white/[0.06] px-3 py-1 text-xs font-medium text-emerald-100"
               >
                 {t}
               </span>
             ))}
           </div>
         </div>
-        <p className="relative text-xs text-white/70 dark:text-neutral-400">
-          ⚕️ AI mendukung analisis data medis dan tidak menggantikan keputusan klinisi berizin.
+        <p className="relative text-xs leading-relaxed text-white/65">
+          AI mendukung analisis data medis dan tidak menggantikan keputusan klinisi berizin.
         </p>
       </div>
 
-      {/* ── Form panel (Clean, never clipped at top) ──── */}
-      <div className="login-form-panel relative flex flex-col items-center h-full overflow-y-auto px-6 sm:px-10">
-        <div className="w-full max-w-[440px] my-auto py-8">
+      {/* ── Form panel (Clean, calm, vertically centered without top clipping) ──── */}
+      <div className="login-form-panel relative flex h-full flex-col items-center overflow-y-auto px-6 sm:px-10">
+        <div className="my-auto w-full max-w-[440px] py-8">
           {/* Top bar controls */}
-          <div className="flex items-center justify-between mb-4">
+          <div className="mb-5 flex items-center justify-between">
             {onBack ? (
               <button
+                type="button"
+                data-pmd-native="true"
                 onClick={onBack}
-                className="inline-flex min-h-[36px] items-center text-xs font-bold text-neutral-500 hover:text-brand-dark transition-colors dark:text-neutral-400 dark:hover:text-emerald-400"
+                className="pmd-btn-secondary inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold"
               >
-                ← Kembali ke Beranda
+                <span aria-hidden="true">‹</span>
+                <span>Kembali ke Beranda</span>
               </button>
-            ) : <div />}
+            ) : (
+              <div />
+            )}
 
             <button
+              type="button"
+              data-pmd-native="true"
               onClick={() => setTheme(toggleTheme())}
-              className="grid h-9 w-9 place-items-center rounded-full border border-black/10 bg-white text-neutral-600 shadow-sm transition hover:text-brand-dark dark:border-white/15 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:text-emerald-400"
+              className="pmd-btn-secondary grid h-9 w-9 cursor-pointer place-items-center rounded-full"
               aria-label="Toggle theme"
-              title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+              title={theme === 'dark' ? 'Mode terang' : 'Mode gelap'}
             >
               {theme === 'dark' ? <IconSun size={16} /> : <IconMoon size={16} />}
             </button>
           </div>
 
           <div className="space-y-4">
-            <div className="lg:hidden"><Wordmark size={32} /></div>
-
-          {/* ── Mode Auth: Masuk vs Daftar Baru ─────────────────── */}
-          <div className="flex rounded-full border border-neutral-200/80 bg-neutral-100/80 p-1 dark:border-white/10 dark:bg-white/[0.04]">
-            <button
-              type="button"
-              onClick={() => { setAuthMode('masuk'); setError('') }}
-              className={`flex-1 rounded-full py-2 text-xs font-bold transition duration-150 ${
-                authMode === 'masuk'
-                  ? 'bg-white text-neutral-900 shadow-xs dark:bg-neutral-800 dark:text-white'
-                  : 'text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white'
-              }`}
-            >
-              Masuk ke Akun
-            </button>
-            <button
-              type="button"
-              onClick={() => { setAuthMode('daftar'); setError('') }}
-              className={`flex-1 rounded-full py-2 text-xs font-bold transition duration-150 ${
-                authMode === 'daftar'
-                  ? 'bg-white text-neutral-900 shadow-xs dark:bg-neutral-800 dark:text-white'
-                  : 'text-neutral-500 hover:text-neutral-900 dark:text-neutral-400 dark:hover:text-white'
-              }`}
-            >
-              Daftar Baru
-            </button>
-          </div>
-
-          <div>
-            <h2 className="text-2xl font-black tracking-tight text-ink dark:text-white">
-              {authMode === 'masuk' ? 'Masuk ke Akun Anda' : 'Buat Akun Panaceamed'}
-            </h2>
-            <p className="mt-1 text-xs text-neutral-500 dark:text-neutral-400">
-              {authMode === 'masuk'
-                ? 'Pintu gerbang rekam medis & kesehatan longevity presisi.'
-                : 'Pilih peran dan daftarkan diri untuk akses rekam medis digital.'}
-            </p>
-          </div>
-
-          {/* ── Peran: Segmented switch (Hanya di mode Daftar Baru) ── */}
-          {authMode === 'daftar' && (
-            <div className="space-y-2.5">
-              <div className="login-role-switch" role="tablist">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={role === 'pasien' && !pilihPeran}
-                  data-active={role === 'pasien' && !pilihPeran ? 'true' : 'false'}
-                  onClick={() => { setRole('pasien'); setPilihPeran(false) }}
-                  className="login-role-tab"
-                >
-                  <span>👤</span>
-                  <span>Pasien &amp; Publik</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={pilihPeran || role !== 'pasien'}
-                  data-active={pilihPeran || role !== 'pasien' ? 'true' : 'false'}
-                  onClick={() => {
-                    if (role === 'pasien') setRole('dokter')
-                    setPilihPeran(true)
-                  }}
-                  className="login-role-tab"
-                >
-                  <span>🩺</span>
-                  <span>Klinisi (STR) &amp; Faskes</span>
-                </button>
-              </div>
-
-              {/* Sub-role pills: Distinct selected state with solid emerald & checkmark */}
-              {(pilihPeran || role !== 'pasien') && (
-                <div className="space-y-2 rounded-2xl border border-neutral-200/80 bg-neutral-50/70 p-3 dark:border-white/10 dark:bg-white/[0.03]">
-                  <div className="flex items-center justify-between text-[11px]">
-                    <span className="font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
-                      Peran Terpilih:
-                    </span>
-                    <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                      {clinical ? 'Kredensial STR Diperlukan' : 'Otorisasi Faskes / Admin'}
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-                    {ROLES.filter(r => r.id !== 'pasien' && r.id !== 'owner').map(r => {
-                      const isSelected = role === r.id
-                      return (
-                        <button
-                          key={r.id}
-                          type="button"
-                          onClick={() => setRole(r.id)}
-                          data-selected={isSelected ? 'true' : 'false'}
-                          className="login-subrole-btn"
-                        >
-                          {isSelected && <span className="text-[12px] font-black">✓</span>}
-                          <span>{r.title}</span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                  <p className="text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">
-                    {cur.desc}
-                  </p>
-                </div>
-              )}
+            <div className="lg:hidden">
+              <Wordmark size={32} />
             </div>
-          )}
 
-          {/* ── 1-Click Google Sign-In, Authenticator & QR Access ────────────────────────────── */}
-          <div ref={verificationOptions} className="space-y-2.5">
-            {rememberedAccounts.length > 0 && (
-              <div className="space-y-1.5">
-                {rememberedAccounts.slice(0, 2).map((acc) => (
+            {/* ── Mode Auth: Apple Segmented Switch (distinct active vs inactive, immune to v46) ── */}
+            <div className="login-auth-switch" role="tablist" aria-label="Mode autentikasi">
+              <button
+                type="button"
+                role="tab"
+                data-pmd-native="true"
+                aria-selected={authMode === 'masuk'}
+                data-active={authMode === 'masuk' ? 'true' : 'false'}
+                onClick={() => { setAuthMode('masuk'); setError('') }}
+                className="login-auth-tab"
+              >
+                Masuk ke Akun
+              </button>
+              <button
+                type="button"
+                role="tab"
+                data-pmd-native="true"
+                aria-selected={authMode === 'daftar'}
+                data-active={authMode === 'daftar' ? 'true' : 'false'}
+                onClick={() => { setAuthMode('daftar'); setError('') }}
+                className="login-auth-tab"
+              >
+                Daftar Baru
+              </button>
+            </div>
+
+            <div>
+              <h2 className="pmd-type-title text-2xl font-bold">
+                {authMode === 'masuk' ? 'Masuk ke Akun Anda' : 'Buat Akun Panaceamed'}
+              </h2>
+              <p className="mt-1 text-xs" style={{ color: 'var(--text-tertiary)' }}>
+                {authMode === 'masuk'
+                  ? 'Pintu gerbang rekam medis & kesehatan longevity presisi.'
+                  : 'Pilih peran dan daftarkan diri untuk akses rekam medis digital.'}
+              </p>
+            </div>
+
+            {/* ── Peran: Segmented switch (Hanya di mode Daftar Baru) ── */}
+            {authMode === 'daftar' && (
+              <div className="space-y-2.5">
+                <div className="login-role-switch" role="tablist">
                   <button
-                    key={acc.email}
                     type="button"
-                    onClick={() => {
-                      if (!backendEnabled) return completeQuickSignIn(acc)
-                      if (acc.email !== f.email || (acc.role ?? role) !== role) setEmailVerificationVersion(version => version + 1)
-                      setF(prev => ({ ...prev, email: acc.email, name: acc.name ?? '' }))
-                      setRole(acc.role ?? role)
-                      showVerification()
-                    }}
-                    data-testid="remembered-account-btn"
-                    className="login-submit-btn flex w-full items-center justify-between rounded-2xl px-4 py-2.5 text-xs"
+                    role="tab"
+                    data-pmd-native="true"
+                    aria-selected={role === 'pasien' && !pilihPeran}
+                    data-active={role === 'pasien' && !pilihPeran ? 'true' : 'false'}
+                    onClick={() => { setRole('pasien'); setPilihPeran(false) }}
+                    className="login-role-tab"
                   >
-                    <span className="truncate font-bold">Lanjutkan sebagai {acc.name}</span>
-                    <span className="shrink-0 opacity-85">{backendEnabled ? 'Verifikasi →' : '1-Tap →'}</span>
+                    <span>Pasien &amp; Publik</span>
                   </button>
-                ))}
-              </div>
-            )}
+                  <button
+                    type="button"
+                    role="tab"
+                    data-pmd-native="true"
+                    aria-selected={pilihPeran || role !== 'pasien'}
+                    data-active={pilihPeran || role !== 'pasien' ? 'true' : 'false'}
+                    onClick={() => {
+                      if (role === 'pasien') setRole('dokter')
+                      setPilihPeran(true)
+                    }}
+                    className="login-role-tab"
+                  >
+                    <span>Klinisi (STR) &amp; Faskes</span>
+                  </button>
+                </div>
 
-            {googleClientId ? (
-              <div className="space-y-1.5" data-testid="google-signin-slot">
-                <div ref={gbtn} className="flex min-h-[44px] w-full justify-center" />
-                {!consent && (
-                  <p className="text-center text-[11px] font-medium text-neutral-600 dark:text-neutral-300">
-                    Centang persetujuan privasi di bawah sebelum masuk dengan Google.
-                  </p>
+                {/* Sub-role pills */}
+                {(pilihPeran || role !== 'pasien') && (
+                  <div className="pmd-surface-grouped space-y-2 p-3">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-semibold uppercase tracking-wider" style={{ color: 'var(--text-tertiary)' }}>
+                        Peran Terpilih
+                      </span>
+                      <span className="font-semibold" style={{ color: 'var(--accent-brand)' }}>
+                        {clinical ? 'Kredensial STR Diperlukan' : 'Otorisasi Faskes / Admin'}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                      {ROLES.filter(r => r.id !== 'pasien' && r.id !== 'owner').map(r => {
+                        const isSelected = role === r.id
+                        return (
+                          <button
+                            key={r.id}
+                            type="button"
+                            data-pmd-native="true"
+                            onClick={() => setRole(r.id)}
+                            data-selected={isSelected ? 'true' : 'false'}
+                            className="login-subrole-btn"
+                          >
+                            {isSelected && <span className="text-[11px] font-bold">✓</span>}
+                            <span>{r.title}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                    <p className="text-[11px] leading-snug" style={{ color: 'var(--text-tertiary)' }}>
+                      {cur.desc}
+                    </p>
+                  </div>
                 )}
               </div>
-            ) : backendEnabled && googleStatus === 'connecting' ? (
-              <div
-                data-testid="google-signin-connecting"
-                className="flex min-h-[44px] items-center justify-center rounded-xl border border-neutral-200/80 bg-neutral-50/70 px-3 text-xs font-semibold text-neutral-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-neutral-300"
-                role="status"
-                aria-live="polite"
-              >
-                Menghubungkan Google Sign-In…
+            )}
+
+            {/* ── 1-Click Google Sign-In, Authenticator & QR Access ── */}
+            <div ref={verificationOptions} className="space-y-2.5">
+              {rememberedAccounts.length > 0 && (
+                <div className="space-y-1.5">
+                  {rememberedAccounts.slice(0, 2).map((acc) => (
+                    <button
+                      key={acc.email}
+                      type="button"
+                      data-pmd-native="true"
+                      onClick={() => {
+                        if (!backendEnabled) return completeQuickSignIn(acc)
+                        if (acc.email !== f.email || (acc.role ?? role) !== role) setEmailVerificationVersion(version => version + 1)
+                        setF(prev => ({ ...prev, email: acc.email, name: acc.name ?? '' }))
+                        setRole(acc.role ?? role)
+                        showVerification()
+                      }}
+                      data-testid="remembered-account-btn"
+                      className="login-submit-btn flex w-full items-center justify-between rounded-full px-4 py-2.5 text-xs"
+                    >
+                      <span className="truncate font-semibold">Lanjutkan sebagai {acc.name}</span>
+                      <span className="shrink-0 opacity-85">{backendEnabled ? 'Verifikasi →' : '1-Tap →'}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {googleClientId ? (
+                <div className="space-y-1.5" data-testid="google-signin-slot">
+                  {/* Clipped rounded wrapper prevents white GSI iframe corner artifacts in dark mode */}
+                  <div className="mx-auto flex min-h-[44px] w-full max-w-[320px] items-center justify-center overflow-hidden rounded-xl">
+                    <div ref={gbtn} className="flex min-h-[44px] w-full justify-center overflow-hidden rounded-lg" />
+                  </div>
+                  {!consent && (
+                    <p className="text-center text-[11px]" style={{ color: 'var(--text-tertiary)' }}>
+                      Centang persetujuan privasi di bawah sebelum masuk dengan Google.
+                    </p>
+                  )}
+                </div>
+              ) : backendEnabled && googleStatus === 'connecting' ? (
+                <div
+                  data-testid="google-signin-connecting"
+                  className="pmd-surface-grouped flex min-h-[44px] items-center justify-center px-3 text-xs font-medium"
+                  style={{ color: 'var(--text-secondary)' }}
+                  role="status"
+                  aria-live="polite"
+                >
+                  Menghubungkan Google Sign-In…
+                </div>
+              ) : backendEnabled && googleStatus === 'unavailable' ? (
+                <button
+                  type="button"
+                  data-pmd-native="true"
+                  data-testid="google-signin-retry"
+                  onClick={() => setHealthRetrySeed((n) => n + 1)}
+                  className="pmd-btn-secondary flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-xl px-3 text-xs font-semibold"
+                >
+                  Muat ulang Google Sign-In
+                </button>
+              ) : null}
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  data-pmd-native="true"
+                  onClick={() => setAccessModal('authenticator')}
+                  data-testid="open-passkey-modal-btn"
+                  className="pmd-btn-secondary flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl px-3 text-xs font-semibold"
+                  title="Authenticator / Passkey (TouchID / FaceID / Kode 6 Digit)"
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="3" y="11" width="18" height="11" rx="2" />
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                  </svg>
+                  <span>Passkey / 6-Digit</span>
+                </button>
+                <button
+                  type="button"
+                  data-pmd-native="true"
+                  onClick={() => setAccessModal('qr')}
+                  data-testid="open-qr-modal-btn"
+                  className="pmd-btn-secondary flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl px-3 text-xs font-semibold"
+                  title="Pindai QR / Barcode Health Pass"
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <rect x="3" y="3" width="7" height="7" rx="1" />
+                    <rect x="14" y="3" width="7" height="7" rx="1" />
+                    <rect x="3" y="14" width="7" height="7" rx="1" />
+                    <path d="M14 14h3v3h-3zM20 14v7h-6" />
+                  </svg>
+                  <span>QR &amp; Barcode</span>
+                </button>
               </div>
-            ) : backendEnabled && googleStatus === 'unavailable' ? (
-              <button
-                type="button"
-                data-testid="google-signin-retry"
-                onClick={() => setHealthRetrySeed((n) => n + 1)}
-                className="flex min-h-[44px] w-full items-center justify-center rounded-xl border border-neutral-300 bg-white px-3 text-xs font-bold text-neutral-800 hover:bg-neutral-50 dark:border-white/15 dark:bg-neutral-900 dark:text-neutral-100 dark:hover:bg-neutral-800"
-              >
-                Muat ulang Google Sign-In
-              </button>
-            ) : null}
-
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setAccessModal('authenticator')}
-                data-testid="open-passkey-modal-btn"
-                className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs font-bold text-neutral-700 dark:border-white/10 dark:bg-neutral-900 dark:text-neutral-200"
-                title="Authenticator / Passkey (TouchID / FaceID / 6-Digit)"
-              >
-                <span>🔐</span>
-                <span>Authenticator / Passkey</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setAccessModal('qr')}
-                data-testid="open-qr-modal-btn"
-                className="flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs font-bold text-neutral-700 dark:border-white/10 dark:bg-neutral-900 dark:text-neutral-200"
-                title="Scan EMV QR / Code-128 Barcode Health Pass"
-              >
-                <span>📱</span>
-                <span>QR &amp; Barcode</span>
-              </button>
             </div>
-          </div>
 
-          {health?.features.otpEmail && (
-            <EmailOtpLogin
-              key={emailVerificationVersion}
-              role={role}
-              consentOk={consentOk}
-              name={f.name}
-              str={f.str}
-              email={f.email}
-              setEmail={v => setF(p => ({ ...p, email: v }))}
-              onLogin={finish}
-            />
-          )}
+            <div className="flex items-center gap-3 text-[11px] font-medium" style={{ color: 'var(--text-tertiary)' }}>
+              <span className="h-px flex-1" style={{ backgroundColor: 'var(--separator)' }} />
+              <span>atau {authMode === 'masuk' ? 'masuk dengan email' : 'daftar dengan email'}</span>
+              <span className="h-px flex-1" style={{ backgroundColor: 'var(--separator)' }} />
+            </div>
 
-          <div className="flex items-center gap-3 text-[11px] font-semibold text-neutral-400 dark:text-neutral-500">
-            <span className="h-px flex-1 bg-neutral-200 dark:bg-neutral-800" />
-            <span>atau {authMode === 'masuk' ? 'masuk dengan email' : 'daftar dengan email'}</span>
-            <span className="h-px flex-1 bg-neutral-200 dark:bg-neutral-800" />
-          </div>
+            {/* ── Single Unified Core Inputs with Real-Time Inline Validation ── */}
+            <div className="space-y-3">
+              <Field label="Alamat Email" required error={emailInlineError}>
+                <input
+                  className={`${inputClass} ${emailInlineError ? 'border-rose-500 focus:border-rose-500' : ''}`}
+                  value={f.email}
+                  onChange={(e) => {
+                    setF(p => ({ ...p, email: sanitizeEmail(e.target.value) }))
+                    if (error) setError('')
+                  }}
+                  onBlur={() => setTouched(t => ({ ...t, email: true }))}
+                  type="email"
+                  placeholder="nama@email.com"
+                  autoComplete="email"
+                  aria-invalid={Boolean(emailInlineError)}
+                />
+              </Field>
 
-          {/* ── Core Essential Inputs Only ────────────────────────── */}
-          <div className="space-y-3">
-            <Field label="Alamat Email" required>
-              <input
-                className={inputClass}
-                value={f.email}
-                onChange={e => {
-                  setF(p => ({ ...p, email: e.target.value }))
-                  if (error) setError('')
-                }}
-                type="email"
-                placeholder="nama@email.com"
-                autoComplete="email"
+              {authMode === 'daftar' && (
+                <Field label="Nama Lengkap" required error={nameInlineError}>
+                  <input
+                    className={`${inputClass} ${nameInlineError ? 'border-rose-500 focus:border-rose-500' : ''}`}
+                    value={f.name}
+                    onChange={(e) => {
+                      setF(p => ({ ...p, name: sanitizeFullName(e.target.value) }))
+                      if (error) setError('')
+                    }}
+                    onBlur={() => setTouched(t => ({ ...t, name: true }))}
+                    placeholder={role === 'pasien' ? 'Nama lengkap Anda' : 'dr. Nama Lengkap, Sp.X'}
+                    autoComplete="name"
+                    aria-invalid={Boolean(nameInlineError)}
+                  />
+                </Field>
+              )}
+
+              {/* STR — Only shown in register mode for clinical roles */}
+              {authMode === 'daftar' && clinical && (
+                <Field label="Nomor STR / Kredensial Medis" required error={strInlineError}>
+                  <input
+                    className={`${inputClass} pmd-num ${strInlineError ? 'border-rose-500 focus:border-rose-500' : ''}`}
+                    value={f.str}
+                    onChange={(e) => {
+                      setF(p => ({ ...p, str: sanitizeStrNumber(e.target.value) }))
+                      if (error) setError('')
+                    }}
+                    onBlur={() => setTouched(t => ({ ...t, str: true }))}
+                    placeholder="Contoh: 31.1.1.100.1.23.123456"
+                    aria-invalid={Boolean(strInlineError)}
+                  />
+                </Field>
+              )}
+            </div>
+
+            {/* ── Optional OTP Login sharing the SAME single email field (zero duplicate input) ── */}
+            {health?.features.otpEmail && (
+              <EmailOtpLogin
+                key={emailVerificationVersion}
+                role={role}
+                consent={consent}
+                hideEmailInput
+                consentOk={consentOk}
+                name={f.name}
+                str={f.str}
+                email={f.email}
+                setEmail={v => setF(p => ({ ...p, email: v }))}
+                onLogin={finish}
               />
-            </Field>
-
-            {authMode === 'daftar' && (
-              <Field label="Nama Lengkap" required>
-                <input
-                  className={inputClass}
-                  value={f.name}
-                  onChange={e => {
-                    setF(p => ({ ...p, name: e.target.value }))
-                    if (error) setError('')
-                  }}
-                  placeholder={role === 'pasien' ? 'Nama lengkap Anda' : 'dr. Nama Lengkap, Sp.X'}
-                  autoComplete="name"
-                />
-              </Field>
             )}
 
-            {/* STR — Only shown in register mode for clinical roles */}
-            {authMode === 'daftar' && clinical && (
-              <Field label="Nomor STR / Kredensial Medis" required>
-                <input
-                  className={inputClass}
-                  value={f.str}
-                  onChange={e => {
-                    setF(p => ({ ...p, str: e.target.value }))
-                    if (error) setError('')
-                  }}
-                  placeholder="Contoh: 31.1.1.100.1.23.123456"
-                />
-              </Field>
-            )}
-          </div>
-
-          {/* ── Progressive Disclosure: Optional Extra Details (Sebelum Submit) ─ */}
-          {hasOptionalFields && (
-            <details className="group rounded-2xl border border-neutral-200/70 bg-neutral-50/40 dark:border-white/10 dark:bg-white/[0.02] p-3 text-xs">
-              <summary className="cursor-pointer font-bold text-neutral-600 dark:text-neutral-400 list-none flex items-center justify-between select-none hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors">
-                <span>▸ Optional Profile</span>
-                <span className="text-[10px] text-neutral-400 transition-transform group-open:rotate-180">▼</span>
-              </summary>
-              <div className="mt-3 space-y-3 pt-3 border-t border-neutral-200/60 dark:border-white/10">
-                {/* Optional biological parameters */}
-                {!simple && (
-                  <div>
-                    <div className="mt-1 grid grid-cols-2 gap-2.5">
+            {/* ── Progressive Disclosure: Optional Extra Details ── */}
+            {hasOptionalFields && (
+              <details className="pmd-surface-grouped group p-3 text-xs">
+                <summary className="flex cursor-pointer select-none list-none items-center justify-between font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                  <span>Profil Opsional</span>
+                  <span className="text-[10px] transition-transform group-open:rotate-180" style={{ color: 'var(--text-tertiary)' }}>▼</span>
+                </summary>
+                <div className="mt-3 space-y-3 pt-3" style={{ borderTop: '1px solid var(--separator)' }}>
+                  {!simple && (
+                    <div className="grid grid-cols-2 gap-2.5">
                       <div>
-                        <label className="mb-1 block text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">Jenis Kelamin</label>
+                        <label className="mb-1 block text-[11px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                          Jenis Kelamin
+                        </label>
                         <select
                           className={inputClass}
                           value={f.sex}
@@ -633,129 +741,158 @@ export function Login({ onBack }: { onBack?: () => void }) {
                         </select>
                       </div>
                       <div>
-                        <label className="mb-1 block text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">Tanggal Lahir</label>
+                        <label className="mb-1 block text-[11px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                          Tanggal Lahir
+                        </label>
                         <input
-                          className={inputClass}
+                          className={`${inputClass} pmd-num`}
                           value={f.dob}
                           onChange={e => setF(p => ({ ...p, dob: e.target.value }))}
                           type="date"
                           max={hariIni()}
                         />
-                        {f.dob && <p className="mt-0.5 text-[10px] text-emerald-600 dark:text-emerald-400">Usia: {ageFromDob(f.dob)} tahun</p>}
+                        {f.dob && (
+                          <p className="pmd-num mt-0.5 text-[10px]" style={{ color: 'var(--accent-brand)' }}>
+                            Usia: {ageFromDob(f.dob)} tahun
+                          </p>
+                        )}
                       </div>
                     </div>
-                  </div>
-                )}
+                  )}
 
-                {/* Optional clinical education details */}
-                {clinical && (
-                  <div className="space-y-2.5 border-t border-neutral-200/60 dark:border-white/10 pt-2.5">
-                    <p className="text-[11px] font-semibold text-neutral-600 dark:text-neutral-300">Riwayat Akademik &amp; Kredensial Medis:</p>
-                    {role === 'kontributor' && (
+                  {clinical && (
+                    <div className="space-y-2.5 pt-2.5" style={{ borderTop: '1px solid var(--separator)' }}>
+                      <p className="text-[11px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                        Riwayat Akademik &amp; Kredensial Medis
+                      </p>
+                      {role === 'kontributor' && (
+                        <div className="grid grid-cols-2 gap-2">
+                          <Mini label="Gelar Akademik" value={f.gelar} onChange={v => setF(p => ({ ...p, gelar: v }))} placeholder="dr., Sp.PD" />
+                          <Mini label="Spesialisasi" value={f.spesialis} onChange={v => setF(p => ({ ...p, spesialis: v }))} placeholder="Penyakit Dalam" />
+                        </div>
+                      )}
+                      {role === 'verifikator' && (
+                        <Mini label="Subspesialisasi" value={f.subspesialis} onChange={v => setF(p => ({ ...p, subspesialis: v }))} placeholder="Gastroenterohepatologi" />
+                      )}
+                      <Mini label="Bidang Keahlian" value={f.keahlian} onChange={v => setF(p => ({ ...p, keahlian: v }))} placeholder="Kardiologi, longevity" />
                       <div className="grid grid-cols-2 gap-2">
-                        <Mini label="Gelar Akademik" value={f.gelar} onChange={v => setF(p => ({ ...p, gelar: v }))} placeholder="dr., Sp.PD" />
-                        <Mini label="Spesialisasi" value={f.spesialis} onChange={v => setF(p => ({ ...p, spesialis: v }))} placeholder="Penyakit Dalam" />
+                        <Mini label="Universitas / Almamater" value={f.universitas} onChange={v => setF(p => ({ ...p, universitas: v }))} placeholder="Universitas Indonesia" />
+                        <Mini
+                          label="Tahun Kelulusan"
+                          value={f.tahunLulus}
+                          onChange={(v) => {
+                            setF(p => ({ ...p, tahunLulus: v }))
+                            setTouched(t => ({ ...t, tahunLulus: true }))
+                          }}
+                          placeholder="2018"
+                          numeric
+                          maxLength={4}
+                          error={yearInlineError}
+                        />
                       </div>
-                    )}
-                    {role === 'verifikator' && (
-                      <Mini label="Subspesialisasi" value={f.subspesialis} onChange={v => setF(p => ({ ...p, subspesialis: v }))} placeholder="Gastroenterohepatologi" />
-                    )}
-                    <Mini label="Bidang Keahlian" value={f.keahlian} onChange={v => setF(p => ({ ...p, keahlian: v }))} placeholder="Kardiologi, longevity" />
-                    <div className="grid grid-cols-2 gap-2">
-                      <Mini label="Universitas / Almamater" value={f.universitas} onChange={v => setF(p => ({ ...p, universitas: v }))} placeholder="Universitas Indonesia" />
-                      <Mini label="Tahun Kelulusan" value={f.tahunLulus} onChange={v => setF(p => ({ ...p, tahunLulus: v.replace(/\D/g, '').slice(0, 4) }))} placeholder="2018" numeric />
+                      <div>
+                        <label className="mb-1 block text-[11px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                          Unggah Berkas Kredensial (PDF)
+                        </label>
+                        <input
+                          type="file"
+                          accept="application/pdf"
+                          onChange={e => setF(p => ({ ...p, pdfName: e.target.files?.[0]?.name ?? '' }))}
+                          className="block w-full text-xs text-neutral-500 file:mr-3 file:rounded-full file:border-0 file:bg-brand file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
+                        />
+                        {f.pdfName && (
+                          <p className="mt-1 text-[11px]" style={{ color: 'var(--accent-brand)' }}>
+                            ✓ {f.pdfName}
+                          </p>
+                        )}
+                      </div>
                     </div>
-                    <div>
-                      <label className="mb-1 block text-[11px] font-semibold text-neutral-500 dark:text-neutral-400">Unggah Berkas Kredensial (PDF)</label>
-                      <input
-                        type="file"
-                        accept="application/pdf"
-                        onChange={e => setF(p => ({ ...p, pdfName: e.target.files?.[0]?.name ?? '' }))}
-                        className="block w-full text-xs text-neutral-500 file:mr-3 file:rounded-full file:border-0 file:bg-brand file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-white"
-                      />
-                      {f.pdfName && <p className="mt-1 text-[11px] text-emerald-600 dark:text-emerald-400">✓ {f.pdfName}</p>}
+                  )}
+
+                  {role === 'pasien' && (
+                    <div className="space-y-2 pt-2.5" style={{ borderTop: '1px solid var(--separator)' }}>
+                      <Mini label="Profesi / Pekerjaan" value={f.occupation} onChange={v => setF(p => ({ ...p, occupation: v }))} placeholder="Karyawan, Wiraswasta, dll." />
+                      <Mini label="Riwayat Kesehatan Singkat" value={f.background} onChange={v => setF(p => ({ ...p, background: v }))} placeholder="Riwayat alergi, hipertensi keluarga, dll." />
                     </div>
-                  </div>
-                )}
-
-                {/* Optional patient details */}
-                {role === 'pasien' && (
-                  <div className="space-y-2 border-t border-neutral-200/60 dark:border-white/10 pt-2.5">
-                    <Mini label="Profesi / Pekerjaan" value={f.occupation} onChange={v => setF(p => ({ ...p, occupation: v }))} placeholder="Karyawan, Wiraswasta, dll." />
-                    <Mini label="Riwayat Kesehatan Singkat" value={f.background} onChange={v => setF(p => ({ ...p, background: v }))} placeholder="Riwayat alergi, hipertensi keluarga, dll." />
-                  </div>
-                )}
-              </div>
-            </details>
-          )}
-
-          {/* ── Checkbox Persetujuan ──────────────────────────────── */}
-          <div className="space-y-1.5">
-            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-neutral-200/80 bg-neutral-50/70 p-3 text-[12px] leading-snug text-neutral-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-neutral-300">
-              <input
-                type="checkbox"
-                checked={consent}
-                onChange={e => {
-                  setConsent(e.target.checked)
-                  if (e.target.checked && error.includes('setujui')) setError('')
-                }}
-                className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[#00BF63]"
-              />
-              <span>
-                Saya menyetujui{' '}
-                <button
-                  type="button"
-                  onClick={() => setShowLegal(true)}
-                  className="font-bold text-emerald-700 underline dark:text-emerald-400 hover:opacity-85"
-                >
-                  Syarat Layanan &amp; Kebijakan Privasi
-                </button>
-                . AI adalah asisten analitis suportif, bukan pengganti konsultasi langsung dengan dokter.
-              </span>
-            </label>
-
-            {/* Inline subtle error when consent or form issue occurs */}
-            {error && (
-              <div className="flex items-center gap-1.5 px-1 text-xs font-semibold text-rose-600 dark:text-rose-400">
-                <span>⚠️</span>
-                <span>{error}</span>
-              </div>
+                  )}
+                </div>
+              </details>
             )}
-          </div>
 
-          {/* ── Primary Submit Button ─────────────────────────────── */}
-          <button
-            type="button"
-            onClick={doLogin}
-            disabled={!isFormValid}
-            className="login-submit-btn flex w-full items-center justify-center gap-2 rounded-full py-3"
-          >
-            {!consent
-              ? 'Centang Persetujuan untuk Lanjut'
-              : !isEmailValid
-              ? 'Lengkapi Alamat Email yang Benar'
-              : authMode === 'daftar' && !isNameValid
-              ? 'Lengkapi Nama Lengkap Anda'
-              : authMode === 'daftar' && clinical && !isStrValid
-              ? 'Masukkan Nomor STR Medis'
-              : authMode === 'masuk'
-              ? 'Masuk ke Akun Sekarang →'
-              : `Daftar sebagai ${cur.title} →`}
-          </button>
+            {/* ── Checkbox Persetujuan ── */}
+            <div className="space-y-1.5">
+              <label className="pmd-surface-grouped flex cursor-pointer items-start gap-2.5 p-3 text-xs leading-snug" style={{ color: 'var(--text-secondary)' }}>
+                <input
+                  type="checkbox"
+                  checked={consent}
+                  onChange={e => {
+                    setConsent(e.target.checked)
+                    if (e.target.checked && error.includes('setujui')) setError('')
+                  }}
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[#00BF63]"
+                />
+                <span>
+                  Saya menyetujui{' '}
+                  <button
+                    type="button"
+                    data-pmd-native="true"
+                    onClick={() => setShowLegal(true)}
+                    className="cursor-pointer font-semibold underline underline-offset-2"
+                    style={{ color: 'var(--accent-brand)' }}
+                  >
+                    Syarat Layanan &amp; Kebijakan Privasi
+                  </button>
+                  . AI adalah asisten analitis suportif, bukan pengganti konsultasi langsung dengan dokter.
+                </span>
+              </label>
 
-          {/* Opsi sekunder disembunyikan: sesi tamu tetap tersedia bila Google/server tidak aktif. */}
-          <details className="pt-1 text-center">
-            <summary className="cursor-pointer text-[11px] text-neutral-500 dark:text-neutral-400">Opsi lain</summary>
+              {error && (
+                <div role="alert" className="px-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+                  {error}
+                </div>
+              )}
+            </div>
+
+            {/* ── Primary Submit Button (strictly disabled until all required fields & consent are valid) ── */}
             <button
               type="button"
-              onClick={continueOnThisDevice}
-              data-testid="device-session-btn"
-              className="astro-chip mt-2 flex min-h-[44px] w-full items-center justify-center rounded-full px-4 py-2.5 text-xs font-bold"
+              data-pmd-native="true"
+              onClick={doLogin}
+              disabled={!isFormValid}
+              className="login-submit-btn flex w-full items-center justify-center gap-2 rounded-full py-3"
             >
-              Lanjut sebagai tamu
+              {!isEmailValid
+                ? 'Lengkapi Alamat Email yang Valid'
+                : authMode === 'daftar' && !isNameValid
+                ? 'Lengkapi Nama Lengkap Anda'
+                : authMode === 'daftar' && clinical && !isStrValid
+                ? 'Masukkan Nomor STR yang Valid'
+                : authMode === 'daftar' && !isYearValid
+                ? 'Perbaiki Tahun Kelulusan'
+                : !consent
+                ? 'Centang Persetujuan untuk Lanjut'
+                : authMode === 'masuk'
+                ? 'Masuk ke Akun Sekarang →'
+                : `Daftar sebagai ${cur.title} →`}
             </button>
-          </details>
-        </div>
+
+            {/* Opsi sekunder disembunyikan: sesi tamu tetap tersedia bila Google/server tidak aktif. */}
+            <details className="pt-1 text-center">
+              <summary className="cursor-pointer text-[11px]" style={{ color: 'var(--text-tertiary)' }}>
+                Opsi lain
+              </summary>
+              <button
+                type="button"
+                data-pmd-native="true"
+                onClick={continueOnThisDevice}
+                disabled={!consent}
+                data-testid="device-session-btn"
+                className="pmd-btn-secondary mt-2 flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-full px-4 py-2.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45"
+              >
+                {consent ? 'Lanjut sebagai tamu' : 'Centang persetujuan untuk lanjut sebagai tamu'}
+              </button>
+            </details>
+          </div>
         </div>
 
         {showLegal && <Suspense fallback={null}><LegalModal onClose={() => setShowLegal(false)} /></Suspense>}
@@ -773,4 +910,3 @@ export function Login({ onBack }: { onBack?: () => void }) {
     </div>
   )
 }
-

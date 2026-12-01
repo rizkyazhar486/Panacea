@@ -1,6 +1,7 @@
 # Panaceamed — Standar UI, CSS, & Desain Antarmuka Frontend (v1)
 
 > **Otoritas Dokumen:** Dokumen ini merupakan panduan dan standar resmi pengembangan antarmuka (UI), penataan gaya (CSS), dan interaksi frontend di repositori Panaceamed.id. Disusun berdasarkan hasil audit, evaluasi nyata, dan restrukturisasi pada halaman Landing dan Login.
+> **Standar Visual & Lintas-Platform Kanonis:** Baca bersama [`APPLE_ECOSYSTEM_UI_UX_STANDARD.md`](design-system/APPLE_ECOSYSTEM_UI_UX_STANDARD.md) dan [`ADAPTIVE_RESPONSIVE_DESIGN_SYSTEM.md`](ADAPTIVE_RESPONSIVE_DESIGN_SYSTEM.md).
 >
 > Setiap kontributor frontend (termasuk agen AI) wajib mematuhi aturan ini sebelum membuat atau mengubah komponen UI.
 
