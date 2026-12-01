@@ -22,5 +22,10 @@ chk('Assistive Touch has single/double/long interactions', assistive.includes('p
 chk('Assistive Touch preferences remain bounded', model.includes('size: clamp') && model.includes('0.42, 1') && model.includes('.slice(0, 12)'))
 chk('Assistive command selection cannot fall below four actions', picker.includes('prefs.menuActionIds.length <= 4'))
 chk('primary picker controls meet 44px touch floor', picker.includes('min-h-[44px]') || picker.includes('h-11'))
-chk('Assistive command targets use at least 58px cells', assistive.includes('h-[58px] w-[58px]'))
+const commandButtons = [...assistive.matchAll(/<button\b(?:(?!<button)[\s\S])*?data-panacea-assistive-action=\{action\.id\}(?:(?!<\/button>)[\s\S])*?className=\{`([^`]+)/g)]
+chk('Assistive command targets use at least 58px cells', commandButtons.length > 0 && commandButtons.every(([, classes]) => {
+  const height = Number(classes.match(/(?:^|\s)h-\[(\d+)px\](?:\s|$)/)?.[1])
+  const width = Number(classes.match(/(?:^|\s)w-\[(\d+)px\](?:\s|$)/)?.[1])
+  return height >= 58 && width >= 58
+}))
 chk('normal navigation fallback is preserved by component scope', !assistive.includes('querySelector') && !assistive.includes('document.documentElement.classList'))
