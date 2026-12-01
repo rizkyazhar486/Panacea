@@ -59,35 +59,36 @@ export function HomeSocialWorkspace() {
   const LegacyActive = legacy?.component
 
   return (
-    <div className="panacea-liquid-home mx-auto w-full max-w-7xl pb-32">
+    <div className="panacea-liquid-home mx-auto w-full max-w-7xl pb-10">
+      {/* Mobile iPhone-style top segmented zone nav (< 1024px) */}
       <div className="lg:hidden">
         <PanaceaZoneNav />
       </div>
+
       {activeKey === 'home' ? (
         <div className="panacea-human-home">
-          <LivingBodyHero />
-          <SimpleModeInvite />
-          {/* Balanced 2-Column Bento Grid on Desktop */}
-          <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
-            {/* Left Column (7 cols): Telemetry Brief */}
-            <div className="flex flex-col lg:col-span-7 h-full">
-              <HomeHealthBrief />
+          {/* Desktop 1-Screen Mac Split Bento (Left 7 cols: 3D Body, Right 5 cols: Today Brief + Ask Panacea + 3 Essential Tools) */}
+          <div className="grid grid-cols-1 items-stretch gap-3.5 lg:grid-cols-12">
+            <div className="min-w-0 lg:col-span-7">
+              <LivingBodyHero />
             </div>
 
-            {/* Right Column (5 cols): AI Copilot, Essential Tools & Recovery */}
-            <div className="flex flex-col gap-4 lg:col-span-5">
+            <div className="flex min-w-0 flex-col justify-between gap-3 lg:col-span-5">
+              <HomeHealthBrief />
               <HomeVisualLanding />
               <HomeEssentialTools />
-              <HomeRecoveryVisuals />
             </div>
           </div>
 
-          {/* 7 Connected Categories */}
+          {/* 7 Connected Spaces (1 crisp row on Desktop, 2-col on Mobile; Orbit Map 1 click away) */}
           <SuperPageLauncher />
 
-          {/* Secondary Ecosystem Modules: 1-Column Full-Width Stacked Folds (Zero-Void, Exclusive Accordion) */}
+          {/* Slim horizontal Recovery strip (placed below primary tools to keep first viewport uncluttered) */}
+          <HomeRecoveryVisuals />
+
+          {/* Secondary Ecosystem Modules: 1-row 4-col bar when closed, full-width expand when opened (zero empty white boxes!) */}
           <FoldGroup name="home-secondary">
-            <div className="mt-6 flex flex-col gap-3.5 w-full">
+            <div className="pmd-fold-dock">
               <Fold label="Widgets" subtitle="Tools">
                 <RelWidgetRumah />
               </Fold>
@@ -105,6 +106,9 @@ export function HomeSocialWorkspace() {
               </Fold>
             </div>
           </FoldGroup>
+
+          {/* Calm Apple-style Simple Mode utility switch */}
+          <SimpleModeInvite />
         </div>
       ) : activeKey === 'for-you' ? (
         <Suspense fallback={<Loader />}><ForYouHub /></Suspense>
@@ -113,7 +117,6 @@ export function HomeSocialWorkspace() {
           <Suspense fallback={<Loader />}><LegacyActive /></Suspense>
         </section>
       ) : null}
-
     </div>
   )
 }

@@ -105,23 +105,55 @@ export function HomeCommandDeck() {
   const showIndex = expanded || searching
 
   return (
-    <section data-panacea-command-surface className="panacea-command-surface" aria-label="Panacea capabilities">
+    <section
+      data-panacea-command-surface
+      data-pmd-unclamped="true"
+      data-pmd-liquid="off"
+      className="panacea-command-surface"
+      aria-label="Panacea capabilities"
+    >
       <div className="panacea-command-topline">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <h2 className="panacea-command-title">Explore</h2>
           <BatasKlaimKesehatan permukaan="wellness.home-command" className="inline-block" />
         </div>
+
         <label className="panacea-command-search-wrap">
           <span className="sr-only">Search Panacea capabilities</span>
+          <svg
+            width="15"
+            height="15"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.1"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 opacity-50"
+          >
+            <circle cx="11" cy="11" r="7.5" />
+            <path d="m20 20-3.8-3.8" />
+          </svg>
           <input
             className="panacea-command-search"
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search Panacea"
+            placeholder="Search Panacea…"
             autoComplete="off"
           />
         </label>
+
+        <button
+          type="button"
+          data-pmd-native="true"
+          className="panacea-command-index-toggle"
+          aria-expanded={showIndex}
+          onClick={() => setExpanded((value) => !value)}
+        >
+          {showIndex ? 'Hide capabilities' : `All ${uniqueFeatures.length} capabilities`}
+        </button>
       </div>
 
       {!showIndex && pintasan.length > 0 ? (
@@ -143,15 +175,6 @@ export function HomeCommandDeck() {
           })}
         </nav>
       ) : null}
-
-      <button
-        type="button"
-        className="panacea-command-index-toggle"
-        aria-expanded={showIndex}
-        onClick={() => setExpanded((value) => !value)}
-      >
-        {showIndex ? 'Hide capabilities' : `All ${uniqueFeatures.length} capabilities`}
-      </button>
 
       {showIndex ? (
         <div className="panacea-bento" aria-label="Capability index" aria-live={searching ? 'polite' : 'off'}>

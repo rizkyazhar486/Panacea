@@ -31,7 +31,7 @@ main.pmd-page-stage,
 }
 
 .panacea-human-home {
-  gap: clamp(22px, 3.8vw, 42px) !important;
+  gap: clamp(10px, 1.4vw, 16px) !important;
 }
 
 /* ── Daily health instrument: one focal ring + compact secondary grid ─── */
@@ -39,8 +39,8 @@ main.pmd-page-stage,
 .panacea-instrument-strip {
   overflow: hidden;
   border: 1px solid rgba(255,255,255,.10);
-  border-radius: clamp(24px, 4vw, 32px);
-  padding: clamp(12px, 2.4vw, 18px);
+  border-radius: clamp(20px, 2.6vw, 24px);
+  padding: clamp(10px, 1.4vw, 14px);
   background:
     linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,.012)),
     rgba(8, 12, 10, .58);
@@ -52,7 +52,7 @@ main.pmd-page-stage,
 }
 
 .panacea-instrument-head {
-  margin-bottom: 12px !important;
+  margin-bottom: 8px !important;
   padding-inline: 1px !important;
 }
 
@@ -87,15 +87,15 @@ main.pmd-page-stage,
 
 .panacea-instrument-rail {
   display: grid !important;
-  grid-template-columns: minmax(156px, .72fr) minmax(0, 1.6fr) !important;
+  grid-template-columns: minmax(124px, .64fr) minmax(0, 1.55fr) !important;
   align-items: stretch;
-  gap: clamp(10px, 1.8vw, 16px);
+  gap: clamp(8px, 1.2vw, 12px);
   overflow: visible !important;
 }
 
 .panacea-signal-ring {
   position: relative;
-  min-height: clamp(152px, 18vw, 188px);
+  min-height: clamp(124px, 13vw, 152px);
   display: grid;
   place-items: center;
   overflow: hidden;

@@ -522,7 +522,7 @@ export function Login({ onBack }: { onBack?: () => void }) {
                         {clinical ? 'Kredensial STR Diperlukan' : 'Otorisasi Faskes / Admin'}
                       </span>
                     </div>
-                    <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                    <div className="grid grid-cols-2 gap-2">
                       {ROLES.filter(r => r.id !== 'pasien' && r.id !== 'owner').map(r => {
                         const isSelected = role === r.id
                         return (
@@ -608,6 +608,7 @@ export function Login({ onBack }: { onBack?: () => void }) {
                 </button>
               ) : null}
 
+              {authMode === 'masuk' && (
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
@@ -640,6 +641,7 @@ export function Login({ onBack }: { onBack?: () => void }) {
                   <span>QR &amp; Barcode</span>
                 </button>
               </div>
+              )}
             </div>
 
             <div className="flex items-center gap-3 text-[11px] font-medium" style={{ color: 'var(--text-tertiary)' }}>
@@ -676,7 +678,13 @@ export function Login({ onBack }: { onBack?: () => void }) {
                       if (error) setError('')
                     }}
                     onBlur={() => setTouched(t => ({ ...t, name: true }))}
-                    placeholder={role === 'pasien' ? 'Nama lengkap Anda' : 'dr. Nama Lengkap, Sp.X'}
+                    placeholder={
+                      role === 'pasien'
+                        ? 'Nama lengkap Anda'
+                        : role === 'admin'
+                        ? 'Nama Penanggung Jawab / Nama Faskes'
+                        : 'dr. Nama Lengkap, Sp.X'
+                    }
                     autoComplete="name"
                     aria-invalid={Boolean(nameInlineError)}
                   />
@@ -732,7 +740,7 @@ export function Login({ onBack }: { onBack?: () => void }) {
                           Jenis Kelamin
                         </label>
                         <select
-                          className={inputClass}
+                          className={`${inputClass} h-[42px]`}
                           value={f.sex}
                           onChange={e => setF(p => ({ ...p, sex: e.target.value as 'L' | 'P' }))}
                         >
@@ -745,7 +753,7 @@ export function Login({ onBack }: { onBack?: () => void }) {
                           Tanggal Lahir
                         </label>
                         <input
-                          className={`${inputClass} pmd-num`}
+                          className={`${inputClass} pmd-num h-[42px]`}
                           value={f.dob}
                           onChange={e => setF(p => ({ ...p, dob: e.target.value }))}
                           type="date"
@@ -791,20 +799,27 @@ export function Login({ onBack }: { onBack?: () => void }) {
                         />
                       </div>
                       <div>
-                        <label className="mb-1 block text-[11px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                        <span className="mb-1.5 block text-[11px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
                           Unggah Berkas Kredensial (PDF)
-                        </label>
-                        <input
-                          type="file"
-                          accept="application/pdf"
-                          onChange={e => setF(p => ({ ...p, pdfName: e.target.files?.[0]?.name ?? '' }))}
-                          className="block w-full text-xs text-neutral-500 file:mr-3 file:rounded-full file:border-0 file:bg-brand file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white"
-                        />
-                        {f.pdfName && (
-                          <p className="mt-1 text-[11px]" style={{ color: 'var(--accent-brand)' }}>
-                            ✓ {f.pdfName}
-                          </p>
-                        )}
+                        </span>
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <input
+                            id="login-str-pdf"
+                            type="file"
+                            accept="application/pdf"
+                            onChange={e => setF(p => ({ ...p, pdfName: e.target.files?.[0]?.name ?? '' }))}
+                            className="sr-only"
+                          />
+                          <label
+                            htmlFor="login-str-pdf"
+                            className="pmd-btn-secondary inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold"
+                          >
+                            Pilih Berkas PDF
+                          </label>
+                          <span className="min-w-0 flex-1 truncate text-[11px]" style={{ color: f.pdfName ? 'var(--accent-brand)' : 'var(--text-tertiary)' }}>
+                            {f.pdfName ? `✓ ${f.pdfName}` : 'Belum ada berkas dipilih'}
+                          </span>
+                        </div>
                       </div>
                     </div>
                   )}
@@ -821,30 +836,38 @@ export function Login({ onBack }: { onBack?: () => void }) {
 
             {/* ── Checkbox Persetujuan ── */}
             <div className="space-y-1.5">
-              <label className="pmd-surface-grouped flex cursor-pointer items-start gap-2.5 p-3 text-xs leading-snug" style={{ color: 'var(--text-secondary)' }}>
+              <div
+                className="pmd-surface-grouped flex items-start gap-3 p-3.5 text-xs leading-relaxed"
+                style={{ color: 'var(--text-secondary)' }}
+              >
                 <input
+                  id="login-consent-checkbox"
                   type="checkbox"
                   checked={consent}
                   onChange={e => {
                     setConsent(e.target.checked)
                     if (e.target.checked && error.includes('setujui')) setError('')
                   }}
-                  className="mt-0.5 h-4 w-4 shrink-0 rounded accent-[#00BF63]"
+                  className="mt-[2px] h-4 w-4 shrink-0 cursor-pointer rounded accent-[#00a857]"
                 />
-                <span>
-                  Saya menyetujui{' '}
+                <div className="min-w-0 flex-1">
+                  <label htmlFor="login-consent-checkbox" className="cursor-pointer select-none">
+                    Saya menyetujui{' '}
+                  </label>
                   <button
                     type="button"
                     data-pmd-native="true"
+                    data-touch-compact="true"
                     onClick={() => setShowLegal(true)}
-                    className="cursor-pointer font-semibold underline underline-offset-2"
-                    style={{ color: 'var(--accent-brand)' }}
+                    className="login-inline-link"
                   >
                     Syarat Layanan &amp; Kebijakan Privasi
                   </button>
-                  . AI adalah asisten analitis suportif, bukan pengganti konsultasi langsung dengan dokter.
-                </span>
-              </label>
+                  <label htmlFor="login-consent-checkbox" className="cursor-pointer select-none">
+                    . AI adalah asisten analitis suportif, bukan pengganti konsultasi langsung dengan dokter.
+                  </label>
+                </div>
+              </div>
 
               {error && (
                 <div role="alert" className="px-1 text-xs font-medium text-rose-600 dark:text-rose-400">

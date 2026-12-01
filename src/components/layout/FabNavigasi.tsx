@@ -37,6 +37,58 @@ type PointerState = {
   dragging: boolean
 }
 
+function AssistiveActionGlyph({ id, fallback }: { id: string; fallback: string }) {
+  const props = {
+    width: 17,
+    height: 17,
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 1.9,
+    strokeLinecap: 'round' as const,
+    strokeLinejoin: 'round' as const,
+    'aria-hidden': true,
+  }
+  switch (id) {
+    case 'beranda':
+      return <svg {...props}><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5" /></svg>
+    case 'tanya':
+      return <svg {...props}><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z" /></svg>
+    case 'rencana':
+      return <svg {...props}><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M9 4v16" /></svg>
+    case 'catat':
+      return <svg {...props}><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
+    case 'tubuh':
+    case 'atlas':
+      return <svg {...props}><circle cx="12" cy="5" r="2.5" /><path d="M7 10h10M12 10v11M9 21l3-6 3 6" /></svg>
+    case 'cari':
+      return <svg {...props}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+    case 'kalkulator':
+      return <svg {...props}><rect x="4" y="3" width="16" height="18" rx="2.5" /><path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2" /></svg>
+    case 'kembali':
+      return <svg {...props}><path d="m15 18-6-6 6-6" /></svg>
+    case 'semuaFitur':
+      return <svg {...props}><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></svg>
+    case 'customize':
+    case 'pengaturan':
+      return <svg {...props}><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z" /></svg>
+    case 'sos':
+      return <svg {...props}><path d="M12 5v14M5 12h14" /></svg>
+    default:
+      return <span aria-hidden className="text-[15px] leading-none">{fallback}</span>
+  }
+}
+
+const COMPACT_ACTION_LABELS: Record<string, string> = {
+  tanya: 'Ask AI',
+  catat: 'Log',
+  kalkulator: 'Calc',
+  semuaFitur: 'All',
+  pengaturan: 'Settings',
+  rekam: 'Records',
+  beban: 'Weights',
+}
+
 const TATA = [
   'col-start-2 row-start-1',
   'col-start-1 row-start-2',
@@ -373,28 +425,41 @@ export function FabNavigasi({ onCari, onKembali, tersembunyi = false }: {
             role="menu"
             aria-label="Panacea Assistive Touch commands"
             data-panacea-assistive-orbit="true"
-            className="absolute rounded-[28px] border border-white/10 bg-neutral-950/78 p-2 shadow-xl backdrop-blur-2xl backdrop-saturate-150"
-            style={{ width: mapMode ? 'min(360px, calc(100vw - 24px))' : 224, [keAtas ? 'bottom' : 'top']: prefs.size + 8, [keKiri ? 'right' : 'left']: 0 } as React.CSSProperties}
+            data-pmd-unclamped="true"
+            data-pmd-liquid="off"
+            className="dark absolute rounded-[28px] border border-white/12 bg-neutral-950/88 p-2.5 shadow-2xl backdrop-blur-2xl backdrop-saturate-150"
+            style={{ width: mapMode ? 'min(360px, calc(100vw - 24px))' : 244, [keAtas ? 'bottom' : 'top']: prefs.size + 8, [keKiri ? 'right' : 'left']: 0 } as React.CSSProperties}
           >
-            <div className="mb-1 flex items-center justify-between gap-1.5 px-2 py-1">
-              <span className="truncate text-[9px] font-black uppercase tracking-[.14em] text-neutral-400">{mapMode ? 'Assisted Map' : 'Actions'}</span>
-              <div className="flex items-center gap-1">
+            <div className="mb-1.5 flex items-center justify-between gap-1.5 px-2 py-0.5">
+              <span className="truncate text-[10px] font-semibold uppercase tracking-[.12em] text-neutral-400">{mapMode ? 'Assisted Map' : 'Actions'}</span>
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
+                  data-pmd-native="true"
+                  data-touch-compact="true"
                   onClick={() => setMapMode((v) => !v)}
                   aria-pressed={mapMode}
                   data-panacea-assisted-map-toggle="true"
-                  className="min-h-[36px] rounded-full border border-cyan-400/35 bg-cyan-500/15 px-2.5 text-[10px] font-black text-cyan-200"
+                  className="min-h-[30px] cursor-pointer rounded-full border border-white/15 bg-white/10 px-2.5 text-[10px] font-semibold text-white transition hover:bg-white/15"
                 >
-                  {mapMode ? 'Orb' : 'Map 360°'}
+                  {mapMode ? 'Controls' : 'Map 360°'}
                 </button>
-                <button type="button" onClick={() => { setBuka(false); setAturBuka(true) }} className="grid h-9 w-9 place-items-center rounded-full text-[14px] text-neutral-500 hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 dark:hover:bg-white/10" aria-label="Customize Assistive Touch">Edit</button>
+                <button
+                  type="button"
+                  data-pmd-native="true"
+                  data-touch-compact="true"
+                  onClick={() => { setBuka(false); setAturBuka(true) }}
+                  className="min-h-[30px] cursor-pointer rounded-full px-2.5 text-[11px] font-semibold text-neutral-300 transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50"
+                  aria-label="Customize Assistive Touch"
+                >
+                  Edit
+                </button>
               </div>
             </div>
 
             {mapMode ? (
               <div className="max-h-[70vh] overflow-y-auto">
-                <Suspense fallback={<div className="p-4 text-center text-[11px] font-bold text-cyan-200">Loading 360° Assisted Map…</div>}>
+                <Suspense fallback={<div className="p-4 text-center text-[11px] font-semibold text-emerald-300">Loading 360° Assisted Map…</div>}>
                   <AssistedMapDrawer />
                 </Suspense>
               </div>
@@ -405,22 +470,29 @@ export function FabNavigasi({ onCari, onKembali, tersembunyi = false }: {
               ariaLabel="Assistive Touch command pages"
               mandatorySnap
               className="w-full"
-              itemClassName="w-[208px]"
+              itemClassName="w-[224px]"
               onActiveIndexChange={setHalaman}
             >
               {pages.map((page, pageIndex) => (
-                <div key={pageIndex} className="grid h-[192px] w-[208px] grid-cols-3 grid-rows-3 place-items-center">
+                <div key={pageIndex} className="grid h-[204px] w-[224px] grid-cols-3 grid-rows-3 place-items-center gap-1.5">
                   {page.map((action, index) => (
                     <button
                       key={`${pageIndex}-${action.id}`}
                       type="button"
                       role="menuitem"
+                      data-pmd-native="true"
                       data-panacea-assistive-action={action.id}
                       onClick={() => action.id === 'customize' ? (setBuka(false), setAturBuka(true)) : jalankan(action.id)}
-                      className={`flex h-[58px] w-[58px] flex-col items-center justify-center gap-1 rounded-2xl px-1 transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 ${TATA[index]} ${action.primary ? 'bg-brand text-white' : 'text-ink hover:bg-black/5 dark:text-white dark:hover:bg-white/10'}`}
+                      className={`dark flex h-[62px] w-[66px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl px-1 transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 ${TATA[index]} ${
+                        action.primary
+                          ? 'bg-[#00a857] text-white shadow-sm'
+                          : 'border border-white/8 bg-white/[0.07] text-white/90 hover:bg-white/[0.13]'
+                      }`}
                     >
-                      <span aria-hidden className="text-[16px] leading-none">{action.icon}</span>
-                      <span className="w-full truncate text-center text-[9.5px] font-bold leading-none">{action.label}</span>
+                      <AssistiveActionGlyph id={action.id} fallback={action.icon} />
+                      <span className="w-full truncate text-center text-[10px] font-semibold leading-none">
+                        {COMPACT_ACTION_LABELS[action.id] ?? action.label}
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -428,15 +500,19 @@ export function FabNavigasi({ onCari, onKembali, tersembunyi = false }: {
             </SlidableRail>
 
             {pages.length > 1 && (
-              <div className="mt-1 flex items-center justify-center gap-1.5">
+              <div className="mt-2 flex items-center justify-center gap-1.5 pb-0.5">
                 {pages.map((_, index) => (
                   <button
                     key={index}
                     type="button"
+                    data-pmd-native="true"
+                    data-touch-compact="true"
                     aria-label={`Command page ${index + 1} of ${pages.length}`}
                     aria-current={index === halaman ? 'page' : undefined}
                     onClick={() => railRef.current?.scrollToIndex(index)}
-                    className={`h-1.5 rounded-full transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 ${index === halaman ? 'w-4 bg-brand' : 'w-1.5 bg-neutral-400/60'}`}
+                    className={`h-1.5 cursor-pointer rounded-full border-0 p-0 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 ${
+                      index === halaman ? 'w-4 bg-emerald-400' : 'w-1.5 bg-white/30 hover:bg-white/50'
+                    }`}
                   />
                 ))}
               </div>

@@ -61,4 +61,35 @@
 .dark .fold[open] > .fold__summary { border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
 .fold__body { padding: 18px 22px 26px; }
 
+/* Zero-gap macOS Fold dock: 4 equal pills in 1 row when closed;
+   when any fold opens, closed siblings stay evenly balanced at 100% width on top
+   and the opened fold expands full-width cleanly below (zero empty holes). */
+.pmd-fold-dock {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  gap: 10px;
+}
+
+.pmd-fold-dock > .fold {
+  margin-top: 0;
+  min-width: 0;
+}
+
+@media (min-width: 768px) {
+  .pmd-fold-dock {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .pmd-fold-dock > .fold {
+    flex: 1 1 180px;
+    order: 1;
+  }
+  .pmd-fold-dock > .fold[open] {
+    flex: 1 0 100%;
+    order: 2;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) { .fold__chevron { transition: none; } }

@@ -46,59 +46,55 @@ export function DailyQuoteBanner() {
 
   return (
     // Remain in Home's content flow so the quote cannot cover the heading or
-    // primary actions on either viewport. Dismissal and the reading timer keep
-    // their existing once-per-day behavior.
+    // primary actions on either viewport. Quiet Apple hairline pill (zero rainbow border).
     <div
       data-daily-reminder="v1"
-      className="relative mt-4 flex w-full justify-center px-3 sm:px-6"
+      data-pmd-unclamped="true"
+      data-pmd-liquid="off"
+      className="relative mt-3 flex w-full justify-center px-3 sm:px-6"
     >
       <div
-        className="fly-in-drop motion-reduce:animate-none! pointer-events-auto relative has-[details[open]]:min-h-[100px] w-full max-w-sm overflow-hidden rounded-2xl shadow-2xl"
+        className="fly-in-drop motion-reduce:animate-none! pmd-surface-card pointer-events-auto relative w-full max-w-md overflow-hidden has-[details[open]]:min-h-[100px]"
         style={{
-          animation: 'fly-in-drop 0.7s cubic-bezier(0.2, 0.9, 0.25, 1.1) both',
-          background:
-            'radial-gradient(120% 100% at 6% -10%, rgba(255,102,0,0.55) 0%, transparent 46%),' +
-            'radial-gradient(90% 90% at 105% 115%, rgba(0,210,255,0.4) 0%, transparent 50%),' +
-            'radial-gradient(70% 70% at 100% -10%, rgba(157,0,255,0.3) 0%, transparent 55%),' +
-            'linear-gradient(165deg, #0a0a12 0%, #07070c 55%, #050507 100%)',
-          border: '1px solid rgba(255,255,255,0.1)',
+          animation: 'fly-in-drop 0.55s var(--ease-apple) both',
+          borderRadius: '18px',
         }}
       >
-        {/* Cincin tepi tipis yang berkilau perlahan — aksen, bukan isi. */}
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-0 rounded-2xl motion-reduce:animate-none!"
-          style={{
-            padding: 1,
-            background: 'linear-gradient(120deg, #FF6600, #FFD700, #00D2FF, #9D00FF, #FF6600)',
-            backgroundSize: '300% 100%',
-            WebkitMask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
-            WebkitMaskComposite: 'xor',
-            maskComposite: 'exclude',
-            opacity: 0.5,
-            animation: 'kaca-edge-aurora 9s linear infinite',
-          }}
-        />
-
         <button
+          type="button"
+          data-pmd-native="true"
           onClick={dismiss}
           aria-label="Dismiss"
-          className="absolute right-2 top-2 z-10 grid h-11 w-11 place-items-center rounded-full border border-white/15 bg-black/60 text-white/90 backdrop-blur-sm transition hover:bg-black/80 hover:text-white"
+          className="absolute right-2 top-1.5 z-10 grid h-11 w-11 cursor-pointer place-items-center rounded-full transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+          style={{ color: 'var(--text-tertiary)' }}
         >
           <IconX size={13} />
         </button>
 
-        <details onToggle={(event) => setExpanded(event.currentTarget.open)} className="relative px-3 pr-16">
-          <summary className="flex min-h-14 cursor-pointer items-center gap-2 text-sm font-semibold text-white">
-            <IconFlame size={16} className="text-amber-400" aria-hidden="true" />
-            Daily quote
+        <details onToggle={(event) => setExpanded(event.currentTarget.open)} className="relative px-4 pr-14">
+          <summary
+            className="flex min-h-14 cursor-pointer list-none items-center gap-2 text-xs font-semibold sm:text-sm"
+            style={{ color: 'var(--text-primary)' }}
+          >
+            <IconFlame size={15} className="shrink-0 text-amber-500" aria-hidden="true" />
+            <span>Daily quote</span>
           </summary>
-          <div className="pb-3">
-            <p className="text-sm leading-snug text-white"
-              style={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+          <div className="pb-3.5">
+            <p
+              className="text-xs leading-relaxed sm:text-sm"
+              style={{
+                color: 'var(--text-primary)',
+                display: '-webkit-box',
+                WebkitLineClamp: 3,
+                WebkitBoxOrient: 'vertical',
+                overflow: 'hidden',
+              }}
+            >
               “{quote.quote}”
             </p>
-            <p className="mt-1 text-sm text-white/70">— {quote.source}</p>
+            <p className="mt-1.5 text-xs" style={{ color: 'var(--text-tertiary)' }}>
+              — {quote.source}
+            </p>
           </div>
         </details>
       </div>

@@ -68,7 +68,12 @@ export function RelWidgetRumah() {
   )
 
   return (
-    <section aria-label="Your widgets" className="rel-widget-rumah mx-auto w-full max-w-4xl mt-2">
+    <section
+      aria-label="Your widgets"
+      data-pmd-liquid="off"
+      data-pmd-unclamped="true"
+      className="rel-widget-rumah w-full"
+    >
       <Suspense fallback={<RangkaMuat />}>
         <LazyPapanWidget pratinjau={pratinjau} tanggalCatatan={tanggalCatatan} />
       </Suspense>

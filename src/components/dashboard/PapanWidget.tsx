@@ -551,47 +551,46 @@ export function PapanWidget({ pratinjau, tanggalCatatan }: { pratinjau: Pratinja
     ambilRiwayat().length > 0
 
   return (
-    <>
-    {/* YANG PERTAMA TERLIHAT DI BERANDA, dan ia berdiri SENDIRI — tidak masuk
-        ke dalam tumpukan yang harus digeser.
-        Sebelumnya yang pertama terlihat adalah grafik denyut dan tekanan
-        darah. Keduanya berguna dan tetap ada, hanya tidak lagi menyapa lebih
-        dahulu: aplikasi yang membuka harinya dengan angka penyakit membuat
-        pemakainya merasa seperti pasien, dan orang yang merasa seperti pasien
-        menutup aplikasinya. Alasan lengkapnya di kepala lib/semangat.ts. */}
-    {pilihan.includes('semangat') && <div className="mb-5"><UbinSemangat /></div>}
-
-    {/* QUICK TOOLS: tiga mini-app yang memang punya state dan aksi langsung.
-        Sebelumnya Timer, Focus, dan Breathing terkubur di dalam Summary carousel
-        bersama puluhan widget lain. Mereka tetap memakai komponen kanonik yang
-        sama — tidak ada versi palsu atau duplikat logika — tetapi sekarang
-        punya jalur horizontal sendiri yang dapat ditemukan dan dipakai segera. */}
-    <section className="home-fun-mini" aria-label="Quick live tools">
-      <div className="home-fun-mini__head">
-        <div className="min-w-0">
-          <h2>Quick tools</h2>
-          <span>Timer · focus · breathing</span>
+    <div className="space-y-4">
+    {/* Desktop 2-column top row (Good Morning left + Quick Tools right) cuts scroll nearly in half */}
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
+      {pilihan.includes('semangat') && (
+        <div className="min-w-0 lg:col-span-5">
+          <UbinSemangat />
         </div>
-        <button type="button" onClick={() => setAturBuka(true)}>Manage</button>
-      </div>
-      <div className="home-fun-mini__rail">
-        {pilihan.includes('pewaktu') && (
-          <article className="home-fun-mini__card" data-tool="timer"><UbinPewaktu /></article>
-        )}
-        {pilihan.includes('fokus') && (
-          <article className="home-fun-mini__card" data-tool="focus"><UbinFokus /></article>
-        )}
-        {pilihan.includes('napas') && (
-          <article className="home-fun-mini__card" data-tool="breathing"><UbinNapas /></article>
-        )}
-        {!pilihan.some((id) => id === 'pewaktu' || id === 'fokus' || id === 'napas') && (
-          <button type="button" className="home-fun-mini__add" onClick={() => setAturBuka(true)}>
-            <strong>Add quick tools</strong>
-            <span>Choose Timer, Focus, or Breathing →</span>
-          </button>
-        )}
-      </div>
-    </section>
+      )}
+
+      {/* QUICK TOOLS: tiga mini-app yang memang punya state dan aksi langsung. */}
+      <section
+        className={`home-fun-mini ${pilihan.includes('semangat') ? 'lg:col-span-7' : 'lg:col-span-12'}`}
+        aria-label="Quick live tools"
+      >
+        <div className="home-fun-mini__head">
+          <div className="min-w-0">
+            <h2>Quick tools</h2>
+            <span>Timer · focus · breathing</span>
+          </div>
+          <button type="button" onClick={() => setAturBuka(true)}>Manage</button>
+        </div>
+        <div className="home-fun-mini__rail">
+          {pilihan.includes('pewaktu') && (
+            <article className="home-fun-mini__card" data-tool="timer"><UbinPewaktu /></article>
+          )}
+          {pilihan.includes('fokus') && (
+            <article className="home-fun-mini__card" data-tool="focus"><UbinFokus /></article>
+          )}
+          {pilihan.includes('napas') && (
+            <article className="home-fun-mini__card" data-tool="breathing"><UbinNapas /></article>
+          )}
+          {!pilihan.some((id) => id === 'pewaktu' || id === 'fokus' || id === 'napas') && (
+            <button type="button" className="home-fun-mini__add" onClick={() => setAturBuka(true)}>
+              <strong>Add quick tools</strong>
+              <span>Choose Timer, Focus, or Breathing →</span>
+            </button>
+          )}
+        </div>
+      </section>
+    </div>
 
     {/* TUMPUKAN: widget lebar berbagi satu petak dan digeser mendatar.
         Empat widget lebar berdiri sendiri-sendiri memakai empat kali tinggi
@@ -727,7 +726,7 @@ export function PapanWidget({ pratinjau, tanggalCatatan }: { pratinjau: Pratinja
 
 
     {aturBuka && <PemilihWidget tutup={() => setAturBuka(false)} />}
-    </>
+    </div>
   )
 }
 

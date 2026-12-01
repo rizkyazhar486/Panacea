@@ -2,6 +2,26 @@
   padding-block: 0;
 }
 
+/* Calm Apple hairline surfaces inside Widgets: remove legacy rainbow .kaca gradient borders */
+.rel-widget-rumah .kaca {
+  background-image: none;
+  background-color: var(--surface-primary, #ffffff);
+  border: 1px solid var(--separator, rgba(15, 23, 42, 0.08));
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.dark .rel-widget-rumah .kaca {
+  background-image: none;
+  background-color: var(--surface-secondary, rgba(255, 255, 255, 0.03));
+  border-color: var(--separator, rgba(255, 255, 255, 0.09));
+  box-shadow: none;
+}
+
+.rel-widget-rumah .kaca::before,
+.rel-widget-rumah .kaca::after {
+  display: none;
+}
+
 .rel-widget-rumah .widget-instrument-head-v5 {
   border-radius: 0;
   padding: 0 2px;
@@ -34,7 +54,7 @@
    utuh tanpa membuat Home padat secara visual. */
 .home-fun-mini {
   min-width: 0;
-  margin-block: 0 1.25rem;
+  margin-block: 0;
 }
 
 .home-fun-mini__head {
