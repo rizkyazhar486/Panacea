@@ -46,7 +46,7 @@ export function WideStage({ plate, depth, viewer, search, rail, regionChips, ref
     <section data-atlas-stage="v2" data-atlas-projection="wide" data-atlas-plate={plate} data-atlas-depth={depth} data-pmd-body-exposure="true" data-pmd-unclamped="true" data-pmd-liquid="off" aria-label="Body Exposure 3D atlas" style={{ color: TONE.text }}>
       <style>{STAGE_CSS}</style>
       <div className={STAGE_ROOT_CLASS}>
-        <div style={{ ...rootFrame, minHeight: 620, maxHeight: 940, display: 'grid', gridTemplateRows: 'auto minmax(0, 1fr)' }}>
+        <div style={{ ...rootFrame, height: 'clamp(560px, calc(100dvh - 210px), 760px)', minHeight: 560, display: 'grid', gridTemplateRows: 'auto minmax(0, 1fr)' }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '10px 16px', borderBottom: `1px solid ${TONE.line}`, background: TONE.panelSolid }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flexWrap: 'wrap' }}>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
@@ -199,7 +199,7 @@ export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, re
     <section data-atlas-stage="v2" data-atlas-projection="phone" data-atlas-plate={plate} data-atlas-depth={depth} data-pmd-body-exposure="true" data-pmd-unclamped="true" data-pmd-liquid="off" aria-label="Body Exposure 3D atlas" style={{ color: TONE.text }}>
       <style>{STAGE_CSS}</style>
       <div className={STAGE_ROOT_CLASS}>
-        <div ref={stageRef} style={{ ...rootFrame, minHeight: 560, position: 'relative', background: TONE.bg }}>
+        <div ref={stageRef} style={{ ...rootFrame, height: 'clamp(540px, calc(100dvh - 160px), 720px)', minHeight: 540, position: 'relative', background: TONE.bg }}>
           <div style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: canvasInset }}>{viewer}</div>
           {/* The HUD layer lies over the canvas; only its controls take pointer events, so taps and drags reach the body. */}
           <div style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: SHEET_PEEK, pointerEvents: 'none' }}>

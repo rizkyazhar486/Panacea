@@ -168,8 +168,8 @@ export function PencarianGlobal({ buka, tutup }: { buka: boolean; tutup: () => v
     if ('logout'.includes(t) || 'keluar'.includes(t) || 'sign out'.includes(t)) {
       list.push({
         id: 'aksi-logout',
-        label: 'Keluar dari Akun',
-        desc: 'Akhiri sesi aktif Anda di perangkat ini',
+        label: 'Sign Out',
+        desc: 'End your active session on this device',
         Icon: IconLogout,
         eksekusi: () => {
           tutup()
@@ -180,8 +180,8 @@ export function PencarianGlobal({ buka, tutup }: { buka: boolean; tutup: () => v
     if ('settings'.includes(t) || 'pengaturan'.includes(t) || 'profil'.includes(t) || 'akun'.includes(t)) {
       list.push({
         id: 'aksi-settings',
-        label: 'Pengaturan Akun & Profil',
-        desc: 'Kelola preferensi akun, sandi, dan data klinis',
+        label: 'Account & Profile Settings',
+        desc: 'Manage account preferences, password, and clinical data',
         Icon: IconSettings,
         eksekusi: () => {
           tutup()
@@ -226,47 +226,69 @@ export function PencarianGlobal({ buka, tutup }: { buka: boolean; tutup: () => v
         <div
           data-pmd-unclamped="true"
           data-pmd-liquid="off"
-          className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-black/10 bg-white/95 shadow-2xl backdrop-blur-xl dark:border-white/15 dark:bg-[#0c1017]/95"
+          className="flex max-h-[85vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-black/10 bg-white/95 shadow-2xl backdrop-blur-2xl dark:border-white/15 dark:bg-[#0c1017]/95"
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex items-center gap-3 border-b border-black/5 px-4 py-3.5 dark:border-white/10">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#00A857" strokeWidth="2.3" strokeLinecap="round" className="shrink-0">
+          <div className="flex items-center gap-3 border-b border-black/[0.07] px-4 py-3 dark:border-white/10">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00A857" strokeWidth="2.2" strokeLinecap="round" className="shrink-0">
               <circle cx="11" cy="11" r="7" />
               <line x1="16.5" y1="16.5" x2="21" y2="21" />
             </svg>
             <input
               ref={kotak}
-              className="min-w-0 flex-1 border-0 bg-transparent text-[15px] font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-0 focus:shadow-none focus-visible:outline-none dark:text-white dark:placeholder:text-slate-500"
-              placeholder="Cari fitur, penyakit, obat, skor klinis, atau #tagar…"
+              data-pmd-native="true"
+              className="min-w-0 flex-1 border-0 bg-transparent p-0 text-[15px] font-normal text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-0 focus-visible:outline-none dark:text-white dark:placeholder:text-slate-500"
+              style={{
+                border: 0,
+                boxShadow: 'none',
+                backgroundColor: 'transparent',
+                outline: 'none',
+              }}
+              placeholder="Search Panacea — features, conditions, drugs, or #tags…"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               onKeyDown={padaTombol}
-              aria-label="Search features, diseases, drugs, people, or hashtags"
+              aria-label="Search Panacea features, conditions, drugs, people, or tags"
             />
+            {q && (
+              <button
+                type="button"
+                data-pmd-native="true"
+                data-touch-compact="true"
+                onClick={() => {
+                  setQ('')
+                  kotak.current?.focus()
+                }}
+                aria-label="Clear search query"
+                className="grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded-full bg-slate-200/80 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-300/80 hover:text-slate-900 dark:bg-white/10 dark:text-slate-300 dark:hover:bg-white/20 dark:hover:text-white"
+              >
+                ✕
+              </button>
+            )}
             <button
               type="button"
               data-pmd-native="true"
               data-touch-compact="true"
               onClick={tutup}
               aria-label="Close search"
-              className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-black/8 bg-slate-100/80 text-xs font-semibold text-slate-500 transition hover:bg-slate-200 hover:text-slate-800 dark:border-white/10 dark:bg-white/10 dark:text-slate-300 dark:hover:bg-white/15 dark:hover:text-white"
+              className="shrink-0 cursor-pointer rounded-md border border-black/10 bg-slate-100/90 px-2 py-1 text-[11px] font-semibold text-slate-500 transition hover:bg-slate-200 hover:text-slate-800 dark:border-white/10 dark:bg-white/10 dark:text-slate-300 dark:hover:bg-white/15 dark:hover:text-white"
             >
-              ✕
+              Esc
             </button>
           </div>
 
           <div className="max-h-[55vh] flex-1 overflow-y-auto p-3">
             {!q.trim() && (
-              <div className="py-1.5">
-                <div className="mb-2 px-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                  Kategori Populer
+              <div className="py-1">
+                <div className="mb-2 px-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                  Popular
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-1.5 px-0.5">
                   {[
-                    { label: 'Klinis & Diagnosis', Icon: IconStethoscope, q: 'diagnosis' },
-                    { label: 'Katalog Obat', Icon: IconPill, q: 'obat' },
-                    { label: 'Anatomi 3D', Icon: IconActivity, q: 'anatomi' },
-                    { label: 'Kalkulator Medis', Icon: IconGauge, q: 'kalkulator' },
+                    { label: 'Clinical & Diagnosis', Icon: IconStethoscope, q: 'diagnosis' },
+                    { label: 'Drug Catalog', Icon: IconPill, q: 'drug' },
+                    { label: '3D Anatomy', Icon: IconActivity, q: 'anatomy' },
+                    { label: 'Medical Calculators', Icon: IconGauge, q: 'calculator' },
                   ].map(({ label, Icon, q: term }) => (
                     <button
                       key={term}
@@ -274,61 +296,57 @@ export function PencarianGlobal({ buka, tutup }: { buka: boolean; tutup: () => v
                       data-pmd-native="true"
                       data-touch-compact="true"
                       onClick={() => setQ(term)}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-black/8 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-emerald-500/40 hover:bg-emerald-50/60 hover:text-emerald-800 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10 dark:hover:text-white"
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-black/[0.08] bg-slate-50/90 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-emerald-500/35 hover:bg-emerald-50/70 hover:text-emerald-800 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10 dark:hover:text-white"
                     >
-                      <Icon size={14} className="text-emerald-600 dark:text-emerald-400" />
+                      <Icon size={13} className="text-emerald-600 dark:text-emerald-400" />
                       <span>{label}</span>
                     </button>
                   ))}
                 </div>
 
-                <div className="mt-4 border-t border-black/5 pt-3 dark:border-white/10">
-                  <div className="mb-2 px-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                    Akses Cepat
+                <div className="mt-4 border-t border-black/[0.06] pt-3 dark:border-white/10">
+                  <div className="mb-1.5 px-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                    Quick Access
                   </div>
-                  <div className="flex flex-col gap-1">
+                  <div className="flex flex-col gap-0.5">
                     {[
-                      { to: '/chatbot', label: 'Ask Panacea (AI Co-Physician)', desc: 'Anamnesis AI, ringkasan keluhan & konsultasi', Icon: IconChat },
-                      { to: '/tubuh', label: 'Body Explorer 3D', desc: 'Penjelajah anatomi 3D & fisiologi organ', Icon: IconActivity },
-                      { to: '/kalkulator', label: 'Kalkulator Klinis & NEWS2', desc: 'Skor triase, dosis, & stratifikasi risiko', Icon: IconGauge },
+                      { to: '/chatbot', label: 'Ask Panacea (AI Co-Physician)', desc: 'AI clinical intake, symptom summary & consultation', Icon: IconChat },
+                      { to: '/tubuh', label: 'Body Explorer 3D', desc: 'Interactive 3D anatomy & organ physiology explorer', Icon: IconActivity },
+                      { to: '/kalkulator', label: 'Clinical Calculators & NEWS2', desc: 'Triage scoring, dosing & risk stratification', Icon: IconGauge },
                     ].map(({ to, label, desc, Icon }) => (
                       <button
                         key={to}
                         type="button"
                         data-pmd-native="true"
                         onClick={() => pergi(to)}
-                        className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition hover:bg-slate-100/80 dark:hover:bg-white/5"
+                        className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-2.5 py-2 text-left transition hover:bg-slate-100/80 dark:hover:bg-white/5"
                       >
                         <div className="flex min-w-0 items-center gap-3">
-                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-black/5 bg-slate-50 text-emerald-600 dark:border-white/10 dark:bg-white/5 dark:text-emerald-400">
-                            <Icon size={16} />
+                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-black/[0.06] bg-slate-50/90 text-emerald-600 transition group-hover:border-emerald-500/25 group-hover:bg-emerald-50/80 dark:border-white/10 dark:bg-white/5 dark:text-emerald-400">
+                            <Icon size={15} />
                           </span>
                           <div className="min-w-0">
                             <div className="truncate text-[13px] font-semibold text-slate-900 dark:text-white">{label}</div>
                             <div className="truncate text-[11px] text-slate-500 dark:text-slate-400">{desc}</div>
                           </div>
                         </div>
-                        <span className="shrink-0 text-xs font-medium text-slate-400 dark:text-slate-500">Buka →</span>
+                        <span className="shrink-0 text-xs font-medium text-slate-400 transition group-hover:text-emerald-600 dark:text-slate-500 dark:group-hover:text-emerald-400">Open →</span>
                       </button>
                     ))}
                   </div>
                 </div>
-
-                <p className="mt-4 text-center text-[11px] leading-relaxed text-slate-400 dark:text-slate-500">
-                  Ketik nama fitur, penyakit, obat, stasiun OSCE, profil orang, atau #tagar.
-                </p>
               </div>
             )}
 
             {q.trim() && semua.length === 0 && (
               <p className="px-3 py-8 text-center text-[13px] text-slate-500 dark:text-slate-400">
-                Tidak ada hasil yang cocok dengan "{q}".
+                No matching results for &ldquo;{q}&rdquo;.
               </p>
             )}
 
             {aksi.length > 0 && (
               <div className="mb-2">
-                <div className="px-3 py-1 text-[10px] font-black uppercase tracking-wide text-rose-500 dark:text-rose-400">Tindakan Perintah</div>
+                <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-rose-500 dark:text-rose-400">Commands</div>
                 {aksi.map(({ id, label, desc, Icon, eksekusi }) => (
                   <button
                     key={id}
@@ -358,18 +376,20 @@ export function PencarianGlobal({ buka, tutup }: { buka: boolean; tutup: () => v
 
             {fitur.length > 0 && (
               <div className="mb-2">
-                <div className="px-3 py-1 text-[10px] font-black uppercase tracking-wide text-slate-400 dark:text-slate-500">Fitur & Alat</div>
+                <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">Features &amp; Tools</div>
                 {fitur.map((f) => (
                   <button
                     key={f.to}
+                    type="button"
+                    data-pmd-native="true"
                     onClick={() => pergi(f.to)}
-                    className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition ${
+                    className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition ${
                       semua[sorot]?.kunci === f.to
                         ? 'bg-emerald-50 ring-1 ring-emerald-500/30 text-emerald-950 dark:bg-emerald-950/40 dark:text-emerald-200 dark:ring-emerald-500/40'
                         : 'hover:bg-slate-100/70 dark:hover:bg-white/5'
                     }`}
                   >
-                    <span className="min-w-0 flex-1 truncate text-[13px] font-bold text-slate-900 dark:text-white">{f.label}</span>
+                    <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-slate-900 dark:text-white">{f.label}</span>
                     <span className="shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-white/5 dark:text-slate-400">{f.grup}</span>
                   </button>
                 ))}
@@ -378,7 +398,7 @@ export function PencarianGlobal({ buka, tutup }: { buka: boolean; tutup: () => v
 
             {orang.length > 0 && (
               <div className="mb-2">
-                <div className="px-3 py-1 text-[10px] font-black uppercase tracking-wide text-slate-400 dark:text-slate-500">Orang</div>
+                <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">People</div>
                 {orang.map((o) => (
                   <button
                     key={o.id}
@@ -456,13 +476,13 @@ export function PencarianGlobal({ buka, tutup }: { buka: boolean; tutup: () => v
           </div>
 
           {/* Footer Bar: Keyboard shortcuts & index count */}
-          <div className="hidden sm:flex items-center justify-between border-t border-black/5 bg-slate-50/80 px-4 py-2.5 text-[11px] font-semibold text-slate-400 dark:border-white/5 dark:bg-white/[0.02] dark:text-slate-500">
+          <div className="hidden sm:flex items-center justify-between border-t border-black/[0.06] bg-slate-50/80 px-4 py-2 text-[11px] font-medium text-slate-400 dark:border-white/5 dark:bg-white/[0.02] dark:text-slate-500">
             <div className="flex items-center gap-3">
-              <span><kbd className="rounded border border-black/10 bg-white px-1.5 py-0.5 text-[9px] shadow-2xs dark:border-white/10 dark:bg-white/10">↑</kbd> <kbd className="rounded border border-black/10 bg-white px-1.5 py-0.5 text-[9px] shadow-2xs dark:border-white/10 dark:bg-white/10">↓</kbd> Navigasi</span>
-              <span><kbd className="rounded border border-black/10 bg-white px-1.5 py-0.5 text-[9px] shadow-2xs dark:border-white/10 dark:bg-white/10">↵</kbd> Buka</span>
-              <span><kbd className="rounded border border-black/10 bg-white px-1.5 py-0.5 text-[9px] shadow-2xs dark:border-white/10 dark:bg-white/10">Esc</kbd> Tutup</span>
+              <span><kbd className="rounded border border-black/10 bg-white px-1.5 py-0.5 text-[9px] shadow-2xs dark:border-white/10 dark:bg-white/10">↑</kbd> <kbd className="rounded border border-black/10 bg-white px-1.5 py-0.5 text-[9px] shadow-2xs dark:border-white/10 dark:bg-white/10">↓</kbd> Navigate</span>
+              <span><kbd className="rounded border border-black/10 bg-white px-1.5 py-0.5 text-[9px] shadow-2xs dark:border-white/10 dark:bg-white/10">↵</kbd> Open</span>
+              <span><kbd className="rounded border border-black/10 bg-white px-1.5 py-0.5 text-[9px] shadow-2xs dark:border-white/10 dark:bg-white/10">Esc</kbd> Close</span>
             </div>
-            {jumlahIndeks > 0 && <span>{jumlahIndeks.toLocaleString('id-ID')} data</span>}
+            {jumlahIndeks > 0 && <span>{jumlahIndeks.toLocaleString('en-US')} entries</span>}
           </div>
         </div>
       </div>

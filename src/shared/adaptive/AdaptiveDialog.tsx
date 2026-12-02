@@ -9,7 +9,7 @@ export interface AdaptiveDialogProps {
   subtitle?: ReactNode
   children: ReactNode
   footer?: ReactNode
-  maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl'
+  maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '4xl'
   className?: string
   ariaLabel?: string
 }
@@ -20,6 +20,7 @@ const MAX_WIDTH_MAP = {
   lg: 'sm:max-w-lg',
   xl: 'sm:max-w-xl',
   '2xl': 'sm:max-w-2xl',
+  '4xl': 'sm:max-w-4xl',
 }
 
 export function AdaptiveDialog({

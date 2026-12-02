@@ -180,6 +180,14 @@ body:has(.panacea-liquid-home) [role="menu"][aria-label="Tindakan cepat"] {
   display: none !important;
 }
 
+@media (max-width: 1023px) {
+  body:has(.panacea-liquid-home) [data-pmd-assistive="true"],
+  body:has(.panacea-liquid-home) [data-panacea-assistive-orbit="true"],
+  body:has(.panacea-liquid-home) div:has(> [data-pmd-assistive="true"]) {
+    display: none;
+  }
+}
+
 @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
   .panacea-liquid-home .panacea-liquid-dock,
   .panacea-liquid-home .panacea-intent-action {

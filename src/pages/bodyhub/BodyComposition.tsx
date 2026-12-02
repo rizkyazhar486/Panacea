@@ -310,95 +310,126 @@ export function BodyComposition() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5 pb-24">
-      {/* Score + bento header */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {/* Nothing to score yet: one compact card across the row, so the form that fills it stays on the first screen. */}
-        <Card className={`!p-4 liquid-glass ${kurangSkor.length > 0 ? 'sm:col-span-2' : ''}`}>
-          <div className="flex items-center justify-between gap-2">
-            <div className="text-[10px] font-bold uppercase tracking-wide text-neutral-500">Composition Score</div>
-            {kurangSkor.length === 0 && (
-              <button type="button" onClick={() => setQuickOpen((x) => !x)}
-                style={{ minHeight: 32, padding: '0 10px', borderRadius: 999, border: '1px solid rgba(0,191,99,0.35)', fontSize: 10, fontWeight: 700, color: '#00bf63', background: 'transparent', cursor: 'pointer' }}>
-                {quickOpen ? 'Done' : 'Quick edit'}
-              </button>
-            )}
-          </div>
-          {kurangSkor.length === 0 ? (
-            <>
-              <div className="text-4xl font-extrabold text-brand-dark">{d.score}<span className="text-sm font-medium text-neutral-500"> /100</span></div>
-              <Badge tone={d.score >= 80 ? 'brand' : d.score >= 65 ? 'low' : 'critical'}>{d.score >= 80 ? 'Athletic' : d.score >= 65 ? 'Average' : 'Needs improvement'}</Badge>
-              <div className="mt-2 grid grid-cols-3 gap-2 text-[11px]">
-                <div><span className="text-neutral-500">BMI </span><b className="text-ink">{d.bmi.toFixed(1)}</b></div>
-                <div><span className="text-neutral-500">BMR </span><b className="text-ink">{d.basal} kcal</b></div>
-                <div><span className="text-neutral-500">Visceral </span><b className="text-ink">Lv {d.visceral}</b></div>
-              </div>
-            </>
-          ) : (
-            <div className="mt-2 flex items-center gap-3">
-              <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-dashed border-white/25 text-xl font-extrabold text-neutral-400" aria-label="No score yet">—</div>
-              <p className="text-[12px] leading-snug text-neutral-500" role="status">Enter your {kurangSkor.join(', ')} to see your score.</p>
-            </div>
-          )}
-          <BatasKlaimKesehatan permukaan="longevity.body-composition" />
-        </Card>
-        {/* The body type needs the same inputs as the score; until then it has nothing to say, so it takes no space. */}
-        {kurangSkor.length === 0
-          ? <Card className="!p-4 liquid-glass"><BodyTypeGrid bmi={d.bmi} pbf={d.pbf} g={b.g} /></Card>
-          : null}
-      </div>
-
-      {/* Quick Baseline 1-Klik Pill right in hero (zero route switch required) */}
-      {(kurangSkor.length > 0 || quickOpen) && (
-        <Card className="!p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <div className="text-xs font-bold text-ink">Quick Baseline Setup (1-Click)</div>
-              <div className="text-[11px] text-neutral-500">Fill what you know; results update live.</div>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => syncNow(false)} className="min-h-[44px] rounded-full bg-brand px-3.5 py-2 text-xs font-bold text-ink active:scale-95">
-                ⌚ Sync Wearable
-              </button>
-              <button type="button" onClick={() => setUseInBodyBfm((v) => !v)}
-                style={{ minHeight: 44, padding: '0 12px', borderRadius: 999, border: '1px solid rgba(148,163,184,0.35)', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>
-                {useInBodyBfm ? 'Use tape cm' : 'Have InBody Fat?'}
-              </button>
-            </div>
-          </div>
-          {syncNote && <p className="mt-2 rounded-xl bg-brand-50 px-3 py-2 text-[11px] font-semibold text-brand-dark">{syncNote}</p>}
-          <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Quick sex selection">
-            <span className="text-[11px] font-bold uppercase text-neutral-500">Sex:</span>
-            {(['M', 'F'] as const).map((sexVal) => {
-              const active = diisi.has('g') && b.g === sexVal
-              return (
-                <button key={sexVal} type="button" aria-pressed={active} onClick={() => u({ g: sexVal })}
-                  className={`min-h-[44px] rounded-full px-4 py-2 text-xs font-bold ${active ? 'bg-brand text-ink' : 'border border-black/10 text-neutral-600 dark:border-white/15 dark:text-neutral-300'}`}>
-                  {sexVal === 'M' ? 'Male' : 'Female'}
+    <div className="w-full space-y-4 pb-8" data-pmd-unclamped="true" data-pmd-liquid="off">
+      {/* Full-width 5+7 Apple Bento: Left 5 cols (Composition Score) | Right 7 cols (Quick Baseline Setup) */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
+        <div className="min-w-0 space-y-4 lg:col-span-5">
+          {/* Nothing to score yet: crisp Apple hairline surface card */}
+          <Card className="pmd-surface-card rounded-[20px] !p-5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Composition Score</div>
+              {kurangSkor.length === 0 && (
+                <button
+                  type="button"
+                  data-pmd-native="true"
+                  onClick={() => setQuickOpen((x) => !x)}
+                  className="min-h-[34px] cursor-pointer rounded-full border border-emerald-500/35 px-3 text-[11px] font-semibold text-[#00a857] hover:bg-emerald-500/10"
+                >
+                  {quickOpen ? 'Done' : 'Quick edit'}
                 </button>
-              )
-            })}
-          </div>
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {num('Weight (kg)', 'w', 0.1)}
-            {num('Height (cm)', 'h')}
-            {num('Age', 'age')}
-            {useInBodyBfm ? (
+              )}
+            </div>
+            {kurangSkor.length === 0 ? (
               <>
-                {num('Fat Mass InBody (kg)', 'bfm', 0.1)}
-                {num('SMM InBody (kg, opt.)', 'smm', 0.1)}
+                <div className="mt-1 text-4xl font-extrabold text-brand-dark">{d.score}<span className="text-sm font-medium text-neutral-500"> /100</span></div>
+                <Badge tone={d.score >= 80 ? 'brand' : d.score >= 65 ? 'low' : 'critical'}>{d.score >= 80 ? 'Athletic' : d.score >= 65 ? 'Average' : 'Needs improvement'}</Badge>
+                <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
+                  <div><span className="text-slate-500">BMI </span><b className="text-ink">{d.bmi.toFixed(1)}</b></div>
+                  <div><span className="text-slate-500">BMR </span><b className="text-ink">{d.basal} kcal</b></div>
+                  <div><span className="text-slate-500">Visceral </span><b className="text-ink">Lv {d.visceral}</b></div>
+                </div>
               </>
             ) : (
-              <>
-                {num('Waist (cm)', 'waist')}
-                {num('Neck (cm)', 'neck')}
-                {(!diisi.has('g') || b.g === 'F') && num('Hip (cm)', 'hip')}
-              </>
+              <div className="mt-3 flex items-center gap-3">
+                <div className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-dashed border-slate-300 text-lg font-extrabold text-slate-400 dark:border-white/25" aria-label="No score yet">—</div>
+                <p className="text-xs leading-snug text-slate-500 dark:text-slate-400" role="status">Enter your {kurangSkor.join(', ')} to see your score.</p>
+              </div>
             )}
-          </div>
-        </Card>
-      )}
+            <div className="mt-3">
+              <BatasKlaimKesehatan permukaan="longevity.body-composition" />
+            </div>
+          </Card>
+          {kurangSkor.length === 0 ? (
+            <Card className="pmd-surface-card rounded-[20px] !p-5">
+              <BodyTypeGrid bmi={d.bmi} pbf={d.pbf} g={b.g} />
+            </Card>
+          ) : null}
+        </div>
 
+        {/* Quick Baseline 1-Click Setup right beside Score in 7 cols */}
+        {(kurangSkor.length > 0 || quickOpen) && (
+          <div className="min-w-0 lg:col-span-7">
+            <Card className="pmd-surface-card rounded-[20px] !p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-sm font-bold text-slate-900 dark:text-white">Quick Baseline Setup</div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">Fill what you know; results update live.</div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    data-pmd-native="true"
+                    onClick={() => syncNow(false)}
+                    className="min-h-[40px] cursor-pointer rounded-full bg-[#00a857] px-4 py-1.5 text-xs font-semibold text-white transition hover:brightness-95 active:scale-95"
+                  >
+                    Sync Wearable
+                  </button>
+                  <button
+                    type="button"
+                    data-pmd-native="true"
+                    onClick={() => setUseInBodyBfm((v) => !v)}
+                    className="min-h-[40px] cursor-pointer rounded-full border border-black/10 px-3.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-white/15 dark:text-slate-200"
+                  >
+                    {useInBodyBfm ? 'Use tape cm' : 'Have InBody Fat?'}
+                  </button>
+                </div>
+              </div>
+              {syncNote && <p className="mt-2.5 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">{syncNote}</p>}
+              <div className="mt-3.5 flex flex-wrap items-center gap-2" role="group" aria-label="Quick sex selection">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Sex:</span>
+                {(['M', 'F'] as const).map((sexVal) => {
+                  const active = diisi.has('g') && b.g === sexVal
+                  return (
+                    <button
+                      key={sexVal}
+                      type="button"
+                      data-pmd-native="true"
+                      aria-pressed={active}
+                      onClick={() => u({ g: sexVal })}
+                      className={`min-h-[38px] cursor-pointer rounded-full px-4 text-xs font-semibold transition ${
+                        active
+                          ? 'bg-[#00a857] text-white'
+                          : 'border border-black/10 text-slate-600 hover:bg-slate-50 dark:border-white/15 dark:text-slate-300'
+                      }`}
+                    >
+                      {sexVal === 'M' ? 'Male' : 'Female'}
+                    </button>
+                  )
+                })}
+              </div>
+              <div className="mt-3.5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {num('Weight (kg)', 'w', 0.1)}
+                {num('Height (cm)', 'h')}
+                {num('Age', 'age')}
+                {useInBodyBfm ? (
+                  <>
+                    {num('Fat Mass InBody (kg)', 'bfm', 0.1)}
+                    {num('SMM InBody (kg, opt.)', 'smm', 0.1)}
+                  </>
+                ) : (
+                  <>
+                    {num('Waist (cm)', 'waist')}
+                    {num('Neck (cm)', 'neck')}
+                    {(!diisi.has('g') || b.g === 'F') && num('Hip (cm)', 'hip')}
+                  </>
+                )}
+              </div>
+            </Card>
+          </div>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:items-start">
       <Fold label="Measurements">
       {/* Inputs */}
       <Card className="!p-5">
@@ -406,7 +437,7 @@ export function BodyComposition() {
           icon={<IconActivity size={20} />}
           title="Body Composition & Longevity"
           subtitle="Filled in automatically from your Health Profile (Apple Health / WHOOP / etc.) — you can override any value by hand from a smart scale or an InBody printout"
-          right={<Button variant="outline" onClick={() => syncNow(false)}>🔄 Sync from Health Profile</Button>}
+          right={<Button variant="outline" onClick={() => syncNow(false)}>Sync from Health Profile</Button>}
         />
         {syncNote && <p className="mt-2 rounded-xl bg-brand-50 px-3 py-2 text-[11px] font-semibold text-brand-dark">{syncNote}</p>}
         <div className="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-4">
@@ -567,8 +598,9 @@ export function BodyComposition() {
         )}
       </Card>
       </Fold>
+      </div>
 
-      <div className="rounded-2xl border border-neutral-100 bg-white p-3 text-center text-[10px] text-neutral-500">
+      <div className="pmd-surface-card rounded-2xl p-3 text-center text-[11px] text-slate-500 dark:text-slate-400">
         <IconMoon size={12} className="mr-1 inline" /> Estimates based on validated formulas (US Navy, Mifflin-St Jeor, Cooper) —
         not a substitute for clinical measurement. Data is stored on your device (offline-ready).
       </div>

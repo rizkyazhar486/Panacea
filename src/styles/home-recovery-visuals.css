@@ -102,22 +102,18 @@
   row-gap: 1px;
   align-items: center;
   padding: 6px 9px;
-  border: 1px solid rgba(0, 0, 0, 0.06);
+  border: 1px solid var(--separator, rgba(15, 23, 42, 0.08));
   border-radius: 13px;
-  background:
-    radial-gradient(circle at 18% 50%, color-mix(in srgb, var(--mode-color) 14%, transparent), transparent 60%),
-    #ffffff;
+  background: var(--surface-primary, #ffffff);
   color: #0f172a;
   text-decoration: none;
   transition: transform 160ms ease, border-color 160ms ease, background-color 160ms ease;
-  --mode-color: #00bf63;
+  --mode-color: #00a857;
 }
 
 .dark .pmd-recovery-tile {
-  border: 1px solid rgba(255,255,255,.07);
-  background:
-    radial-gradient(circle at 18% 50%, color-mix(in srgb, var(--mode-color) 18%, transparent), transparent 60%),
-    rgba(255,255,255,.015);
+  border: 1px solid rgba(255,255,255,.08);
+  background: rgba(255,255,255,.025);
   color: white;
   --mode-color: #64e6a6;
 }

@@ -2,26 +2,56 @@ import { useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { LANGS, setLang, tr } from '../../../lib/i18n'
 import { useBahasa } from '../../../lib/useBahasa'
+import { IconAlertTriangle, IconChat, IconHeart, IconPill, IconSearch } from '../../../components/ui/icons'
 import { SleepCheckin } from '../../recovery-checkin/index'
 import { readSimpleStart, writeSimpleStart } from '../adapters/simpleModeStorage'
-import { SEE_EVERYTHING_ROUTE, SIMPLE_ACTIONS } from '../model/simpleActions'
+import { SEE_EVERYTHING_ROUTE, SIMPLE_ACTIONS, type SimpleAction } from '../model/simpleActions'
 
-// Gaya inline yang sengaja dibatasi pada halaman ini: anggaran CSS pemblokir sudah
-// habis (cssBlokirGzip ≤ 115200), dan halaman ini dimuat malas.
-const sentuh = 72 // px, jauh di atas 44 px yang diwajibkan standar adaptif
+const SENTUH = 72 // px, lantai sentuh aksesibilitas
+
+const ACTION_ICONS: Record<SimpleAction['id'], typeof IconAlertTriangle> = {
+  help: IconAlertTriangle,
+  medicine: IconPill,
+  ask: IconChat,
+  body: IconHeart,
+}
+
 const tombolBesar: CSSProperties = {
-  display: 'flex', alignItems: 'center', gap: 16, minHeight: 96, padding: '16px 20px', borderRadius: 20,
-  color: '#fff', textDecoration: 'none', width: '100%', boxSizing: 'border-box',
-  // CSS global menetapkan nowrap pada tautan/tombol; teks panjang HARUS membungkus, bukan terpotong.
-  whiteSpace: 'normal', overflowWrap: 'anywhere',
+  display: 'flex',
+  alignItems: 'center',
+  gap: 14,
+  minHeight: 112,
+  padding: '18px 20px',
+  borderRadius: 20,
+  color: '#fff',
+  textDecoration: 'none',
+  width: '100%',
+  boxSizing: 'border-box',
+  whiteSpace: 'normal',
+  overflowWrap: 'anywhere',
 }
-const ikon: CSSProperties = { fontSize: 44, lineHeight: 1, flex: '0 0 auto' }
-const tombolSekunder: CSSProperties = {
-  display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: sentuh, padding: '12px 16px', borderRadius: 16,
-  border: '3px solid currentColor', background: 'transparent', color: 'inherit', fontSize: 22, fontWeight: 700,
-  textDecoration: 'none', width: '100%', boxSizing: 'border-box', cursor: 'pointer',
-  whiteSpace: 'normal', overflowWrap: 'anywhere', textAlign: 'center',
-}
+
+const tombolHairline = (aktif: boolean): CSSProperties => ({
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  minHeight: SENTUH,
+  padding: '10px 14px',
+  borderRadius: 14,
+  border: aktif ? '1.5px solid #00a857' : '1px solid var(--separator)',
+  backgroundColor: aktif ? 'rgba(0, 168, 87, 0.12)' : 'var(--surface-secondary)',
+  color: aktif ? '#007a3d' : 'var(--text-primary)',
+  fontSize: 13.5,
+  fontWeight: 600,
+  textDecoration: 'none',
+  width: '100%',
+  boxSizing: 'border-box',
+  cursor: 'pointer',
+  whiteSpace: 'normal',
+  overflowWrap: 'anywhere',
+  textAlign: 'center',
+  transition: 'border-color 140ms ease, background-color 140ms ease',
+})
 
 export function SimpleHome() {
   const lang = useBahasa()
@@ -36,41 +66,128 @@ export function SimpleHome() {
   }
 
   return (
-    <main aria-labelledby="simple-title" style={{ maxWidth: 560, margin: '0 auto', padding: '16px 16px 48px', display: 'grid', gap: 16 }}>
-      <h2 id="simple-title" style={{ fontSize: 32, lineHeight: 1.2, margin: '8px 0 0', fontWeight: 800 }}>{tr('What do you need?')}</h2>
-
-      {SIMPLE_ACTIONS.map((a) => (
-        <Link key={a.id} to={a.to} data-testid={`simple-${a.id}`} style={{ ...tombolBesar, background: a.background }}>
-          <span aria-hidden="true" style={ikon}>{a.icon}</span>
-          <span style={{ display: 'grid', gap: 4, minWidth: 0, flex: '1 1 0', whiteSpace: 'normal', textAlign: 'start' }}>
-            <span style={{ fontSize: 28, fontWeight: 800, lineHeight: 1.15 }}>{tr(a.label)}</span>
-            <span style={{ fontSize: 19, lineHeight: 1.3 }}>{tr(a.hint)}</span>
-          </span>
-        </Link>
-      ))}
-
-      <SleepCheckin />
-
-      <Link to={SEE_EVERYTHING_ROUTE} data-testid="simple-everything" style={tombolSekunder}>{tr('See everything')}</Link>
-
-      <section aria-label={tr('Language')} style={{ display: 'grid', gap: 10 }}>
-        <h3 style={{ fontSize: 22, margin: '8px 0 0' }}>{tr('Language')}</h3>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 10 }}>
-          {LANGS.map((l) => (
-            <button key={l.id} type="button" onClick={() => setLang(l.id)} aria-pressed={l.id === lang} lang={l.id}
-              style={{ ...tombolSekunder, flexDirection: 'column', gap: 4, fontSize: 20, overflowWrap: 'normal', borderWidth: l.id === lang ? 5 : 2 }}>
-              <span aria-hidden="true" style={{ fontSize: 28, lineHeight: 1 }}>{l.flag}</span>{l.native}
-            </button>
-          ))}
+    <main
+      aria-labelledby="simple-title"
+      className="mx-auto w-full max-w-5xl px-4 py-5 pb-16 sm:px-6 lg:py-8"
+      data-pmd-unclamped="true"
+      data-pmd-liquid="off"
+    >
+      <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <h2 id="simple-title" className="m-0 text-2xl font-bold tracking-tight sm:text-[26px]" style={{ color: 'var(--text-primary)' }}>
+            {tr('What do you need?')}
+          </h2>
+          <p className="mt-1 text-sm" style={{ color: 'var(--text-tertiary)' }}>
+            Essential care actions, daily sleep check-in, and readable view settings.
+          </p>
         </div>
-      </section>
+      </div>
 
-      <button type="button" onClick={ganti} aria-pressed={mulaiDi} data-testid="simple-start-toggle" style={tombolSekunder}>
-        {mulaiDi ? tr('✓ This screen opens first. Tap to turn off.') : tr('Make this my first screen')}
-      </button>
-      {/* data-pmd-unclamped: penjelasan efek tombol ini harus terbaca penuh, bukan teks redup yang bisa diketuk (skrip visual-first). */}
-      <div data-pmd-unclamped="true"><p style={{ margin: 0, fontSize: 19, lineHeight: 1.4, fontWeight: 600 }}>{tr('Also makes text and buttons bigger on every page.')}</p></div>
-      {gagalSimpan && <p role="alert" style={{ fontSize: 20, margin: 0 }}>{tr('This device could not save your choice.')}</p>}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
+        {/* Left 7 cols: 2x2 Apple high-contrast shortcut tiles */}
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:col-span-7">
+          {SIMPLE_ACTIONS.map((a) => {
+            const Icon = ACTION_ICONS[a.id]
+            return (
+              <Link
+                key={a.id}
+                to={a.to}
+                data-testid={`simple-${a.id}`}
+                className="group shadow-sm transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.99]"
+                style={{ ...tombolBesar, background: a.background }}
+              >
+                <span
+                  aria-hidden="true"
+                  className="grid h-11 w-11 shrink-0 place-items-center rounded-xl"
+                  style={{ backgroundColor: 'rgba(255, 255, 255, 0.2)', color: '#ffffff' }}
+                >
+                  <Icon size={22} />
+                </span>
+                <span className="grid min-w-0 flex-1 gap-1 text-start" style={{ whiteSpace: 'normal' }}>
+                  <span className="text-[18px] font-bold leading-snug tracking-tight">{tr(a.label)}</span>
+                  <span className="text-[13px] font-medium leading-snug text-white/85">{tr(a.hint)}</span>
+                </span>
+                <span aria-hidden="true" className="shrink-0 text-sm text-white/75 transition-transform duration-150 group-hover:translate-x-0.5">
+                  →
+                </span>
+              </Link>
+            )
+          })}
+        </div>
+
+        {/* Right 5 cols: Sleep Check-in + Language & Display Preferences */}
+        <div className="space-y-4 lg:col-span-5">
+          <SleepCheckin />
+
+          <section
+            aria-label={tr('Language')}
+            className="pmd-surface-card space-y-4 p-4 sm:p-5"
+            style={{ borderRadius: '20px' }}
+          >
+            <h3 className="m-0 text-[15px] font-bold tracking-tight" style={{ color: 'var(--text-primary)' }}>
+              {tr('Language')}
+            </h3>
+
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {LANGS.map((l, idx) => {
+                const active = l.id === lang
+                const spanLast = idx === LANGS.length - 1 ? 'col-span-2 sm:col-span-2' : ''
+                return (
+                  <button
+                    key={l.id}
+                    type="button"
+                    data-pmd-native="true"
+                    onClick={() => setLang(l.id)}
+                    aria-pressed={active}
+                    lang={l.id}
+                    className={`flex h-full flex-col items-center justify-center gap-1 transition hover:border-emerald-500/40 ${spanLast}`}
+                    style={{ ...tombolHairline(active), minHeight: SENTUH, overflowWrap: 'normal' }}
+                  >
+                    <span aria-hidden="true" className="text-lg leading-none">{l.flag}</span>
+                    <span className="text-[12px] font-semibold leading-tight">{l.native}</span>
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5 pt-1 sm:grid-cols-2">
+              <Link
+                to={SEE_EVERYTHING_ROUTE}
+                data-testid="simple-everything"
+                className="flex items-center justify-center gap-2 transition hover:border-emerald-500/40"
+                style={tombolHairline(false)}
+              >
+                <IconSearch size={15} className="shrink-0 opacity-75" />
+                <span>{tr('See everything')}</span>
+              </Link>
+
+              <button
+                type="button"
+                data-pmd-native="true"
+                onClick={ganti}
+                aria-pressed={mulaiDi}
+                data-testid="simple-start-toggle"
+                className="transition hover:border-emerald-500/40"
+                style={tombolHairline(mulaiDi)}
+              >
+                {mulaiDi ? tr('✓ This screen opens first. Tap to turn off.') : tr('Make this my first screen')}
+              </button>
+            </div>
+
+            <div data-pmd-unclamped="true">
+              <p className="m-0 text-xs leading-relaxed" style={{ color: 'var(--text-tertiary)' }}>
+                {tr('Also makes text and buttons bigger on every page.')}
+              </p>
+            </div>
+
+            {gagalSimpan && (
+              <p role="alert" className="m-0 text-xs font-semibold text-rose-600">
+                {tr('This device could not save your choice.')}
+              </p>
+            )}
+          </section>
+        </div>
+      </div>
     </main>
   )
 }

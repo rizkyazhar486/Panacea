@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FITUR_DARI_HUB } from '../../lib/katalogFitur'
-import { bentoSpan } from '../../lib/interaction/bento'
 import { gabungKatalog, saringPeran, rutaKanonik as canonical, type EntriKatalog } from '../../lib/katalogLengkap'
 import { NAV_UNTUK_PENGATURAN } from '../../data/navPengaturan'
 import { FEATURE_GLYPH_SVG_PATHS, inferFeatureVisual, type FeatureChartKind, type FeatureGlyphId } from '../../lib/navigation/featureMap'
@@ -57,7 +56,7 @@ export function HomeCommandDeck() {
   const { account } = useStore()
   const peran = account?.role ?? 'pasien'
   const [query, setQuery] = useState('')
-  const [expanded, setExpanded] = useState(false)
+  const [expanded, setExpanded] = useState(true)
   const [openGroup, setOpenGroup] = useState<string | null>(null)
 
   const uniqueFeatures = useMemo(() => {
@@ -103,6 +102,16 @@ export function HomeCommandDeck() {
   }, [filtered, pintasan, searching])
 
   const showIndex = expanded || searching
+  const selectedGroup = useMemo(() => {
+    if (groups.length === 0) return null
+    return (
+      groups.find((g) => g.name === openGroup) ??
+      groups.find((g) => g.name === 'Longevity') ??
+      groups.find((g) => g.name !== 'Most used') ??
+      groups[0]
+    )
+  }, [groups, openGroup])
+  const visibleGroups = searching ? groups : selectedGroup ? [selectedGroup] : []
 
   return (
     <section
@@ -177,33 +186,50 @@ export function HomeCommandDeck() {
       ) : null}
 
       {showIndex ? (
-        <div className="panacea-bento" aria-label="Capability index" aria-live={searching ? 'polite' : 'off'}>
-          {groups.map((group) => {
-            const open = openGroup === group.name || searching
-            const span = bentoSpan(group.items.length, filtered.length)
-            const groupVis = inferFeatureVisual(group.items[0]?.to ?? '/', group.name)
-            return (
-              <section
-                key={group.name}
-                className="panacea-bento-tile"
-                data-span={span}
-                data-open={open}
-                aria-label={`${group.name}, ${group.items.length} capabilities`}
-              >
-                <button
-                  type="button"
-                  className="panacea-bento-head"
-                  aria-expanded={open}
-                  onClick={() => setOpenGroup((value) => (value === group.name ? null : group.name))}
-                >
-                  <span className="flex items-center gap-2">
-                    <DeckGlyph glyph={groupVis.glyph} />
-                    <span className="panacea-bento-name">{group.name}</span>
-                  </span>
-                  <span className="panacea-bento-count" aria-hidden>{group.items.length}</span>
-                </button>
+        <div className="panacea-bento" data-searching={searching} aria-label="Capability index" aria-live={searching ? 'polite' : 'off'}>
+          {!searching && groups.length > 0 ? (
+            <aside className="panacea-bento-sidebar" aria-label="Capability categories">
+              {groups.map((group) => {
+                const active = selectedGroup?.name === group.name
+                const groupVis = inferFeatureVisual(group.items[0]?.to ?? '/', group.name)
+                return (
+                  <button
+                    key={group.name}
+                    type="button"
+                    data-pmd-native="true"
+                    className="panacea-bento-head"
+                    data-active={active}
+                    aria-pressed={active}
+                    onClick={() => setOpenGroup(group.name)}
+                  >
+                    <span className="flex min-w-0 items-center gap-2.5">
+                      <DeckGlyph glyph={groupVis.glyph} />
+                      <span className="panacea-bento-name">{group.name}</span>
+                    </span>
+                    <span className="panacea-bento-count" aria-hidden>{group.items.length}</span>
+                  </button>
+                )
+              })}
+            </aside>
+          ) : null}
 
-                {open ? (
+          <div className="panacea-bento-detail">
+            {visibleGroups.map((group) => {
+              const groupVis = inferFeatureVisual(group.items[0]?.to ?? '/', group.name)
+              return (
+                <section
+                  key={group.name}
+                  className="panacea-bento-panel"
+                  aria-label={`${group.name}, ${group.items.length} capabilities`}
+                >
+                  <header className="panacea-bento-panel-head">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <DeckGlyph glyph={groupVis.glyph} />
+                      <h3 className="panacea-bento-panel-title">{group.name}</h3>
+                    </span>
+                    <span className="panacea-bento-count">{group.items.length}</span>
+                  </header>
+
                   <ul className="panacea-bento-items" role="list">
                     {group.items.map((feature) => {
                       const vis = inferFeatureVisual(feature.to, feature.label, feature.kw)
@@ -214,7 +240,7 @@ export function HomeCommandDeck() {
                             className="panacea-command-result"
                             title={feature.apa || feature.label}
                           >
-                            <span className="panacea-command-result-main flex items-center gap-2">
+                            <span className="panacea-command-result-main flex items-center gap-2.5">
                               <DeckGlyph glyph={vis.glyph} />
                               <span className="panacea-command-result-title">{feature.label}</span>
                               <span className="sr-only panacea-command-result-meta">{domainOf(feature)}</span>
@@ -225,13 +251,13 @@ export function HomeCommandDeck() {
                       )
                     })}
                   </ul>
-                ) : null}
-              </section>
-            )
-          })}
-          {groups.length === 0 ? (
-            <div className="py-5 text-sm font-bold text-white/40">No match</div>
-          ) : null}
+                </section>
+              )
+            })}
+            {groups.length === 0 ? (
+              <div className="px-4 py-8 text-center text-sm font-semibold text-slate-500 dark:text-white/50">No matching capabilities</div>
+            ) : null}
+          </div>
         </div>
       ) : null}
     </section>
