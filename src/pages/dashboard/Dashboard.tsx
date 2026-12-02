@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { StatusSinkronKlinis } from '../../components/StatusSinkronKlinis'
 import { Link } from 'react-router-dom'
 import { useStore, uid } from '../../lib/store'
-import { Card, SectionTitle, Badge, Button, Field, inputClass } from '../../components/ui'
+import { Card, SectionTitle, Badge, Button, Field, inputClass, SearchableSelect } from '../../components/ui'
 import { IconHeart, IconShield, IconPlus, IconSparkle } from '../../components/icons'
 import { computeBmi, ageFromDob } from '../../lib/anthro'
 import { GrowthChart } from '../../components/GrowthChart'
@@ -341,9 +341,9 @@ function AddPatientForm({ onAdd }: { onAdd: (p: Patient) => void }) {
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <Field label="Name"><input className={inputClass} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Patient name" autoFocus /></Field>
       <Field label="Sex">
-        <select className={inputClass} value={f.sex} onChange={(e) => setF({ ...f, sex: e.target.value })}>
+        <SearchableSelect className={inputClass} value={f.sex} onChange={(e) => setF({ ...f, sex: e.target.value })}>
           <option value="L">Male</option><option value="P">Female</option>
-        </select>
+        </SearchableSelect>
       </Field>
       <Field label="Age"><input className={inputClass} type="number" value={f.age} onChange={(e) => setF({ ...f, age: e.target.value })} /></Field>
       <Field label="Blood Type"><input className={inputClass} value={f.bloodType} onChange={(e) => setF({ ...f, bloodType: e.target.value })} placeholder="O+" /></Field>

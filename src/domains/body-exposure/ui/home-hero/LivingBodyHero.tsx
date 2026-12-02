@@ -207,6 +207,8 @@ export function LivingBodyHero() {
         <button
           key={s.id}
           type="button"
+          data-pmd-native="true"
+          data-touch-compact="true"
           className="lbh-dock-btn"
           data-chip={s.id}
           aria-pressed={s.id === selected}
@@ -312,7 +314,7 @@ export function LivingBodyHero() {
               <i aria-hidden />{system.label}
             </div>
           </div>
-          <button type="button" className="lbh-spin" onClick={turn.spin} aria-label="Turn the body around once" title="Turn 360°">
+          <button type="button" data-pmd-native="true" className="lbh-spin" onClick={turn.spin} aria-label="Turn the body around once" title="Turn 360°">
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
               <path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
               <path d="M18 3v4h-4M6 21v-4h4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />

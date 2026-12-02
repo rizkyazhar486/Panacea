@@ -1,5 +1,4 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react'
-import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
 import { HomeCommandDeck } from '../components/HomeCommandDeck'
 import { HomeHealthBrief } from '../components/HomeHealthBrief'
@@ -12,11 +11,10 @@ import { SuperPageLauncher } from '../components/SuperPageLauncher'
 import { PanaceaImageSlider } from '../components/PanaceaImageSlider'
 import { ThinkingOrb } from '../components/ThinkingOrb'
 import { SimpleModeInvite } from '../domains/simple-mode'
-import { PanaceaZoneNav } from '../components/PanaceaZoneNav'
 import { Fold, FoldGroup } from '../shared/ui/Fold'
 import { WhenOpened } from '../shared/ui/WhenOpened'
 import { LivingBodyHero } from '../domains/body-exposure/ui/home-hero/LivingBodyHero'
-import { IconGauge, IconHome, IconSearch, IconSparkle } from '../components/ui/icons'
+import { IconSparkle } from '../components/ui/icons'
 
 const QuickToolsDialog = lazy(() =>
   import('../components/dashboard/QuickToolsDialog').then((m) => ({ default: m.QuickToolsDialog })),
@@ -37,10 +35,10 @@ type HomeView = 'home' | 'for-you' | LegacyViewKey
 type View = { key: LegacyViewKey; label: string; component: ComponentType }
 type HomeTab = 'overview' | 'tools' | 'explore'
 
-const HOME_TABS: ReadonlyArray<{ id: HomeTab; label: string; Icon: typeof IconHome }> = [
-  { id: 'overview', label: 'Overview', Icon: IconHome },
-  { id: 'tools', label: 'Tools', Icon: IconGauge },
-  { id: 'explore', label: 'Explore', Icon: IconSearch },
+const HOME_TABS: ReadonlyArray<{ id: HomeTab; label: string }> = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'tools', label: 'Tools' },
+  { id: 'explore', label: 'Explore' },
 ]
 
 const LEGACY_VIEWS: View[] = [
@@ -77,6 +75,7 @@ export function HomeSocialWorkspace() {
 
   const rawTab = params.get('tab')
   const activeTab: HomeTab = isHomeTab(rawTab) ? rawTab : 'overview'
+  const [mobileOverviewMode, setMobileOverviewMode] = useState<'summary' | 'body3d'>('summary')
   const [quickToolsOpen, setQuickToolsOpen] = useState(false)
   const secondaryHostRef = useRef<HTMLDivElement>(null)
 
@@ -108,35 +107,22 @@ export function HomeSocialWorkspace() {
   }, [activeTab])
 
   return (
-    <div className="panacea-liquid-home mx-auto w-full max-w-7xl pb-24 lg:pb-2">
-      {/* Mobile & tablet top segmented zone nav (< 1024px) paired cleanly with Simple view */}
-      <div className="mb-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between lg:hidden">
-        <PanaceaZoneNav />
-        {activeKey === 'home' && (
-          <div className="flex items-center justify-between gap-2 px-0.5 sm:justify-end">
-            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 sm:hidden">
-              {HOME_TABS.find((t) => t.id === activeTab)?.label ?? 'Overview'}
-            </span>
-            <SimpleModeInvite />
-          </div>
-        )}
-      </div>
-
+    <div className="panacea-liquid-home mx-auto w-full max-w-7xl pb-24 md:pb-6 lg:pb-2">
       {activeKey === 'home' ? (
         <div className="panacea-human-home">
-          {/* Desktop Apple Segmented Switcher (non-sticky on 1-screen Overview so pills never overlap LIVE or Connect; sticky frosted bar on Tools/Explore) */}
+          {/* Unified Segmented Switcher (Desktop & Mobile): Overview · Tools · Explore */}
           <div
-            className={`hidden flex-wrap items-center justify-between gap-2.5 lg:flex ${
+            className={`flex flex-wrap items-center justify-between gap-2 ${
               activeTab === 'overview'
                 ? ''
-                : 'lg:sticky lg:top-0 lg:z-20 lg:border-b lg:border-black/5 lg:bg-[#f4faf6]/90 lg:py-2 lg:backdrop-blur-md dark:lg:border-white/10 dark:lg:bg-[#05080c]/90'
+                : 'sticky top-0 z-20 border-b border-black/5 bg-[#f4faf6]/90 py-2 backdrop-blur-md dark:border-white/10 dark:bg-[#05080c]/90'
             }`}
             data-pmd-unclamped="true"
             data-pmd-liquid="off"
           >
             <nav
               aria-label="Home sections"
-              className="pmd-surface-glass hidden items-center gap-1 rounded-full p-1 shadow-xs lg:inline-flex"
+              className="pmd-surface-glass inline-flex items-center gap-1 rounded-full p-1 shadow-xs"
               style={{
                 border: '1px solid var(--separator)',
               }}
@@ -150,7 +136,7 @@ export function HomeSocialWorkspace() {
                     data-pmd-native="true"
                     aria-current={active ? 'page' : undefined}
                     onClick={() => selectTab(id)}
-                    className="min-h-[36px] cursor-pointer rounded-full px-4 text-xs font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40"
+                    className="min-h-[34px] cursor-pointer rounded-full px-3.5 text-xs font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 sm:min-h-[36px] sm:px-4"
                     style={
                       active
                         ? {
@@ -172,13 +158,13 @@ export function HomeSocialWorkspace() {
               })}
             </nav>
 
-            <div className="ml-auto flex flex-wrap items-center gap-2">
+            <div className="ml-auto flex flex-wrap items-center gap-1.5 sm:gap-2">
               {activeTab !== 'tools' && (
                 <button
                   type="button"
                   data-pmd-native="true"
                   onClick={() => setQuickToolsOpen(true)}
-                  className="hidden min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition hover:brightness-95 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 lg:inline-flex"
+                  className="inline-flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition hover:brightness-95 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 sm:min-h-[38px] sm:px-3.5"
                   style={{
                     backgroundColor: 'var(--surface-primary)',
                     color: 'var(--text-primary)',
@@ -187,21 +173,89 @@ export function HomeSocialWorkspace() {
                   }}
                 >
                   <IconSparkle size={14} className="text-[#00a857]" />
-                  <span>Quick Tools</span>
+                  <span className="hidden sm:inline">Quick Tools</span>
+                  <span className="sm:hidden">Quick</span>
                 </button>
               )}
               <SimpleModeInvite />
             </div>
           </div>
 
-          {/* TAB 1: Overview — 1-Screen Zero-Scroll Apple Cockpit (Full-Height 3D Body Left | Vitals + Actions + Compact Spaces Right) */}
+          {activeTab === 'overview' && (
+            <div className="flex items-center justify-between gap-2 lg:hidden">
+              <div className="pmd-surface-grouped inline-flex items-center gap-1 rounded-full p-1" role="group" aria-label="Mobile overview mode">
+                <button
+                  type="button"
+                  data-pmd-native="true"
+                  aria-pressed={mobileOverviewMode === 'summary'}
+                  onClick={() => setMobileOverviewMode('summary')}
+                  className={`min-h-[32px] rounded-full px-3 text-xs font-bold transition ${
+                    mobileOverviewMode === 'summary'
+                      ? 'bg-white text-slate-900 shadow-xs dark:bg-neutral-800 dark:text-white'
+                      : 'bg-transparent text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  Summary
+                </button>
+                <button
+                  type="button"
+                  data-pmd-native="true"
+                  aria-pressed={mobileOverviewMode === 'body3d'}
+                  onClick={() => setMobileOverviewMode('body3d')}
+                  className={`min-h-[32px] rounded-full px-3 text-xs font-bold transition ${
+                    mobileOverviewMode === 'body3d'
+                      ? 'bg-white text-slate-900 shadow-xs dark:bg-neutral-800 dark:text-white'
+                      : 'bg-transparent text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  Body 3D
+                </button>
+              </div>
+              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                {mobileOverviewMode === 'summary' ? 'Today & Spaces' : 'Interactive Atlas'}
+              </span>
+            </div>
+          )}
+
+          {/* TAB 1: Overview — 1-Screen Zero-Scroll Apple Cockpit (Full-Height 3D Body Left | Vitals + Actions + Compact Spaces Right; 2 focused modes on Mobile) */}
           <div className={activeTab === 'overview' ? 'block' : 'hidden'}>
             <div className="grid grid-cols-1 items-stretch gap-3 lg:min-h-[calc(100dvh-142px)] lg:grid-cols-12">
-              <div className="min-w-0 lg:col-span-6">
+              <div className={`min-w-0 lg:col-span-6 ${mobileOverviewMode === 'body3d' ? 'block' : 'hidden lg:block'}`}>
+                <div className="mb-2 flex items-center justify-between gap-2 lg:hidden">
+                  <button
+                    type="button"
+                    data-pmd-native="true"
+                    onClick={() => setMobileOverviewMode('summary')}
+                    className="pmd-btn-secondary inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3.5 text-xs font-bold"
+                  >
+                    ← Back to Summary
+                  </button>
+                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Interactive 3D Body</span>
+                </div>
                 <LivingBodyHero />
               </div>
 
-              <div className="flex min-w-0 flex-col justify-between gap-2.5 lg:col-span-6">
+              <div className={`min-w-0 flex-col justify-between gap-2.5 lg:col-span-6 ${mobileOverviewMode === 'summary' ? 'flex' : 'hidden lg:flex'}`}>
+                <button
+                  type="button"
+                  data-pmd-native="true"
+                  onClick={() => setMobileOverviewMode('body3d')}
+                  className="dark flex w-full items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#050a18] px-3.5 py-2.5 text-left text-white shadow-sm transition hover:brightness-110 lg:hidden"
+                >
+                  <span className="min-w-0">
+                    <span className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-widest text-rose-400">
+                      <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
+                      LIVE · Heart 70 bpm
+                    </span>
+                    <span className="mt-0.5 block truncate text-xs font-bold text-white">Your Interactive 3D Body</span>
+                  </span>
+                  <span
+                    style={{ backgroundColor: '#00a857', color: '#ffffff' }}
+                    className="shrink-0 rounded-full px-3 py-1.5 text-[11px] font-black"
+                  >
+                    Open 3D →
+                  </span>
+                </button>
                 <HomeHealthBrief />
                 <div className="space-y-1.5">
                   <HomeVisualLanding />
@@ -245,62 +299,6 @@ export function HomeSocialWorkspace() {
               </div>
             </FoldGroup>
           </div>
-
-          {/* Mobile iPhone Bottom Tab Pill (< 1024px) — portaled to document.body so container-type on .pmd-page-stage cannot trap fixed positioning */}
-          {typeof document !== 'undefined' &&
-            createPortal(
-              <nav
-                aria-label="iPhone home navigation"
-                data-pmd-unclamped="true"
-                className="pmd-surface-glass fixed inset-x-3 bottom-[max(10px,env(safe-area-inset-bottom))] z-40 grid grid-cols-4 items-center gap-1 rounded-[24px] p-1.5 lg:hidden"
-                style={{
-                  border: '1px solid var(--separator)',
-                  boxShadow: '0 10px 28px rgba(15, 23, 42, 0.14)',
-                }}
-              >
-                {HOME_TABS.map(({ id, label, Icon }) => {
-                  const active = activeTab === id
-                  return (
-                    <button
-                      key={`mobile-tab-${id}`}
-                      type="button"
-                      data-pmd-native="true"
-                      aria-current={active ? 'page' : undefined}
-                      onClick={() => selectTab(id)}
-                      className="flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[18px] px-1 py-1 text-[10px] font-semibold transition-colors focus:outline-none"
-                      style={
-                        active
-                          ? {
-                              backgroundColor: 'var(--surface-primary)',
-                              color: 'var(--accent-brand)',
-                              border: '1px solid var(--separator)',
-                              boxShadow: '0 1px 3px rgba(0, 0, 0, 0.08)',
-                            }
-                          : {
-                              backgroundColor: 'transparent',
-                              color: 'var(--text-secondary)',
-                              border: '1px solid transparent',
-                            }
-                      }
-                    >
-                      <Icon size={17} />
-                      <span className="truncate">{id === 'overview' ? 'Home' : label}</span>
-                    </button>
-                  )
-                })}
-                <button
-                  type="button"
-                  data-pmd-native="true"
-                  onClick={() => setQuickToolsOpen(true)}
-                  className="flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-[18px] border border-transparent bg-transparent px-1 py-1 text-[10px] font-semibold transition-colors focus:outline-none"
-                  style={{ color: quickToolsOpen ? 'var(--accent-brand)' : 'var(--text-secondary)' }}
-                >
-                  <IconSparkle size={17} />
-                  <span className="truncate">Quick</span>
-                </button>
-              </nav>,
-              document.body,
-            )}
 
           {/* Apple Control Center / Sheet Popup for Quick Tools */}
           {quickToolsOpen && (

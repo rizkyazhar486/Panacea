@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Prosa } from '../../components/Prosa'
-import { Card, SectionTitle, Field, inputClass } from '../../components/ui'
+import { Card, SectionTitle, Field, inputClass, SearchableSelect } from '../../components/ui'
 import { IconStethoscope } from '../../components/icons'
 import { CopyNote } from '../../components/CopyNote'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
@@ -101,9 +101,9 @@ export function VisitPrepChecklist() {
         <BatasKlaimKesehatan permukaan="care.visit-prep" />
         <Prosa kelas="mt-2 text-[13px] leading-relaxed text-neutral-500">A consultation goes better when you show up prepared — this page turns your reason for the visit into a real checklist along with questions worth asking, so they don't only come to mind in the car on the way home.</Prosa>
         <Field label="What is this visit about?">
-          <select className={`${inputClass} mt-1`} value={type} onChange={(e) => setType(e.target.value as VisitType)}>
+          <SearchableSelect className={`${inputClass} mt-1`} value={type} onChange={(e) => setType(e.target.value as VisitType)}>
             {VISIT_TYPES.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
-          </select>
+          </SearchableSelect>
         </Field>
         <Field label="Keep it short, in your own words (optional)">
           <input className={`${inputClass} mt-1`} placeholder="e.g. Lower back pain for 2 weeks" value={reason} onChange={(e) => setReason(e.target.value)} />

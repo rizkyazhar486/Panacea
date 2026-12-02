@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { KolomAngka } from '../../components/KolomAngka'
-import { Card, SectionTitle, Field, inputClass, Badge } from '../../components/ui'
+import { Card, SectionTitle, Field, inputClass, Badge, SearchableSelect } from '../../components/ui'
 import { IconHeart, IconActivity, IconChartUp } from '../../components/icons'
 import { getHealthCache, getDemoTersimpan, pushBiometrics } from '../../lib/profile'
 import { getVitals } from '../../lib/healthVitals'
@@ -246,9 +246,9 @@ export function BiologicalAge() {
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
           {field('Age', 'age')}
           <Field label="Sex">
-            <select className={inputClass} value={d.sex} onChange={(e) => u({ sex: e.target.value as 'M' | 'F' })}>
+            <SearchableSelect className={inputClass} value={d.sex} onChange={(e) => u({ sex: e.target.value as 'M' | 'F' })}>
               <option value="M">Male</option><option value="F">Female</option>
-            </select>
+            </SearchableSelect>
           </Field>
           {field('Weight (kg)', 'weightKg', 0.1)}
           {field('Height (cm)', 'heightCm')}
@@ -261,9 +261,9 @@ export function BiologicalAge() {
           {field('Systolic BP', 'sbp')}
           {field('HbA1c (%)', 'hba1c', 0.1)}
           <Field label="Smoking">
-            <select className={inputClass} value={d.smoker} onChange={(e) => u({ smoker: e.target.value as BioData['smoker'] })}>
+            <SearchableSelect className={inputClass} value={d.smoker} onChange={(e) => u({ smoker: e.target.value as BioData['smoker'] })}>
               <option value="never">Never</option><option value="former">Former</option><option value="current">Current</option>
-            </select>
+            </SearchableSelect>
           </Field>
         </div>
       </Card>

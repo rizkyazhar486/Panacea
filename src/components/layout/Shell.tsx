@@ -41,11 +41,12 @@ import {
   IconSearch,
   IconBell,
   IconPhone,
+  IconCheck,
 } from '../icons'
 import { useStore } from '../../lib/store'
 import { getTheme, toggleTheme, type Theme } from '../../lib/theme'
 import { ageFromDob } from '../../lib/anthro'
-import { Badge } from '../ui'
+import { Badge, SearchableSelect } from '../ui'
 const Landing = lazy(() => import('../../pages/Landing').then((m) => ({ default: m.Landing })))
 const Login = lazy(() => import('../../pages/Login').then((m) => ({ default: m.Login })))
 const MenuPeran = lazy(() => import('../MenuPeran').then((m) => ({ default: m.MenuPeran })))
@@ -324,6 +325,13 @@ const riskLabel: Record<string, string> = {
   elderly: 'Elderly',
   immunocompromised: 'Immunocompromised',
 }
+
+const PRIMARY_DESTINATIONS = [
+  { to: '/', label: 'Home', end: true, Icon: IconHome },
+  { to: '/scan', label: 'Scan', end: false, Icon: IconActivity },
+  { to: '/sync', label: 'Sync', end: false, Icon: IconChartUp },
+  { to: '/profile', label: 'Profile', end: false, Icon: IconUser },
+] as const
 
 export function Shell({ children }: { children: ReactNode }) {
   useBahasa() // menggambar ulang saat bahasanya berganti
@@ -630,14 +638,16 @@ export function Shell({ children }: { children: ReactNode }) {
   const judulBilah = loc.pathname === '/'
     ? judul
     : navigationHierarchyForRoute(loc.pathname, ruteAktif?.group ?? '', judul).join(' › ')
-  const judulBilahPonsel = loc.pathname === '/'
-    ? judul
+  const hierarkiPonsel = loc.pathname === '/'
+    ? [judul]
     : navigationHierarchyForRoute(
         loc.pathname,
         ruteAktif?.group ?? '',
         judul,
         { compactSuperPage: true },
-      ).join(' › ')
+      )
+  const konteksPonsel = hierarkiPonsel.length > 1 ? hierarkiPonsel.slice(0, -1).join(' › ') : ''
+  const judulUtamaPonsel = hierarkiPonsel[hierarkiPonsel.length - 1] ?? judul
   // Only doctors switch between patients; patients see their own data only.
   const showPatient = PATIENT_PAGES.includes(loc.pathname) && account.role === 'dokter'
   // Beranda ringkas — the user's most-used services (ranked by visit history),
@@ -669,9 +679,9 @@ export function Shell({ children }: { children: ReactNode }) {
         <header
           ref={pasangBilah}
           data-panacea-command-bar={keadaanBilah}
-          className="kaca panacea-command-bar sticky top-0 z-10 flex items-center justify-between gap-2 rounded-none border-x-0 border-t-0 px-4 py-3 sm:px-5"
+          className="kaca panacea-command-bar sticky top-0 z-10 flex items-center justify-between gap-1.5 rounded-none border-x-0 border-t-0 px-3 py-3 sm:gap-2 sm:px-5"
         >
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => setSpacesOpen((value) => !value)}
@@ -701,21 +711,23 @@ export function Shell({ children }: { children: ReactNode }) {
               title={judulBilah}
               data-navigation-hierarchy="v1"
             >
-              <span className="sm:hidden">{judulBilahPonsel}</span>
+              <span className="flex min-w-0 flex-col leading-tight sm:hidden">
+                {konteksPonsel && (
+                  <span className="truncate text-[10px] font-medium text-neutral-500 dark:text-neutral-400">
+                    {konteksPonsel}
+                  </span>
+                )}
+                <span className="truncate text-[13px] font-bold text-ink dark:text-white">
+                  {judulUtamaPonsel}
+                </span>
+              </span>
               <span className="hidden sm:inline">{judulBilah}</span>
             </h1>
           </div>
 
           {/* 4 Clean Primary Speed Destinations: Home | Scan | Sync | Profile */}
           <nav aria-label="Primary destinations" className="hidden items-center gap-1 md:flex">
-            {(
-              [
-                { to: '/', label: 'Home', end: true },
-                { to: '/scan', label: 'Scan', end: false },
-                { to: '/sync', label: 'Sync', end: false },
-                { to: '/profile', label: 'Profile', end: false },
-              ] as const
-            ).map((dest) => (
+            {PRIMARY_DESTINATIONS.map((dest) => (
               <NavLink
                 key={dest.to}
                 to={dest.to}
@@ -783,17 +795,15 @@ export function Shell({ children }: { children: ReactNode }) {
             </svg>
           </button>
 
-          <div className="no-scrollbar flex min-w-0 shrink items-center gap-2 overflow-x-auto sm:overflow-visible sm:gap-3">
-            {/* Pesan, dukungan, dan tema pindah ke laci menu -- lihat catatan
-                di atas soal delapan sasaran ketuk dalam satu bilah. Yang
-                tersisa di sini hanya yang benar-benar dipakai setiap hari. */}
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+            {/* Pesan, dukungan, tema, dan QR pass di ponsel sudah tersedia lewat menu akun agar bilah 390px muat tanpa terpotong. */}
             <Suspense fallback={null}>
               <NotificationBell />
             </Suspense>
             <button
               type="button"
               onClick={() => setQrModalOpen('qr')}
-              className="grid h-9 w-9 place-items-center rounded-full border border-black/10 bg-white text-neutral-600 transition-colors hover:text-brand-dark dark:border-white/15 dark:bg-neutral-900 dark:text-neutral-200"
+              className="hidden h-9 w-9 place-items-center rounded-full border border-black/10 bg-white text-neutral-600 transition-colors hover:text-brand-dark dark:border-white/15 dark:bg-neutral-900 dark:text-neutral-200 sm:grid"
               title="QR Health Pass, Code-128 Barcode, Passkey & Data Vault"
               aria-label="Open QR Health Pass and Authenticator"
               data-testid="header-qr-pass-btn"
@@ -834,7 +844,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 >
                   {activePatient.name.replace(/^[^ ]+ /, '').slice(0, 2).toUpperCase()}
                 </span>
-                <select
+                <SearchableSelect
                   value={state.activePatientId}
                   onChange={(e) => setActivePatient(e.target.value)}
                   className="max-w-[160px] cursor-pointer bg-transparent text-sm font-semibold outline-none"
@@ -844,7 +854,7 @@ export function Shell({ children }: { children: ReactNode }) {
                       {p.name} · {ageFromDob(p.dob)}y
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
             )}
             {showPatient && (
@@ -874,7 +884,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 <div className="relative">
                   <span
                     className="grid h-7 w-7 place-items-center rounded-full text-[11px] font-black shadow-inner transition-transform group-hover:scale-105"
-                    style={{ backgroundColor: '#00BF63', color: '#0c1410' }}
+                    style={{ backgroundColor: '#00a857', color: '#ffffff' }}
                   >
                     {account.name.slice(0, 2).toUpperCase()}
                   </span>
@@ -920,7 +930,7 @@ export function Shell({ children }: { children: ReactNode }) {
                     <div className="relative">
                       <span
                         className="grid h-10 w-10 place-items-center rounded-2xl text-xs font-black shadow-inner"
-                        style={{ backgroundColor: '#00BF63', color: '#0c1410' }}
+                        style={{ backgroundColor: '#00a857', color: '#ffffff' }}
                       >
                         {account.name.slice(0, 2).toUpperCase()}
                       </span>
@@ -956,14 +966,15 @@ export function Shell({ children }: { children: ReactNode }) {
                     </NavLink>
                     <button
                       type="button"
+                      data-pmd-native="true"
                       onClick={() => {
                         setUserMenuBuka(false)
                         setQrModalOpen('qr')
                       }}
-                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-neutral-700 transition hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                      className="flex w-full items-center gap-2.5 rounded-xl bg-transparent px-3 py-2 text-left text-xs font-semibold text-neutral-700 transition hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800"
                     >
-                      <span className="text-sm">📱</span>
-                      <span>QR Pass, Passkey &amp; Recovery</span>
+                      <IconShield size={16} className="text-emerald-600 dark:text-emerald-400" />
+                      <span>{tr('QR Pass, Passkey & Recovery')}</span>
                     </button>
                   </div>
 
@@ -975,29 +986,30 @@ export function Shell({ children }: { children: ReactNode }) {
                     </div>
                     <div className="grid grid-cols-2 gap-1">
                       {([
-                        { r: 'pasien', label: tr('Patient'), icon: '🩺' },
-                        { r: 'dokter', label: tr('Doctor'), icon: '👨‍⚕️' },
-                        { r: 'admin', label: tr('Facility / clinic'), icon: '🏥' },
-                        { r: 'verifikator', label: tr('Verifier'), icon: '🔍' },
-                        { r: 'kontributor', label: tr('Contributor'), icon: '✍️' },
-                      ] as const).map(({ r, label, icon }) => {
+                        { r: 'pasien', label: tr('Patient'), Icon: IconUser },
+                        { r: 'dokter', label: tr('Doctor'), Icon: IconStethoscope },
+                        { r: 'admin', label: tr('Facility / clinic'), Icon: IconHospital },
+                        { r: 'verifikator', label: tr('Verifier'), Icon: IconSearch },
+                        { r: 'kontributor', label: tr('Contributor'), Icon: IconBook },
+                      ] as const).map(({ r, label, Icon }) => {
                         const isCur = account.role === r
                         return (
                           <button
                             key={r}
                             type="button"
+                            data-pmd-native="true"
                             onClick={() => {
                               setMode(r as Role)
                             }}
-                            className={`flex items-center gap-1.5 rounded-xl px-2 py-1.5 text-[11px] font-semibold transition ${
+                            className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition ${
                               isCur
-                                ? 'bg-emerald-50 text-emerald-800 font-bold dark:bg-emerald-950/70 dark:text-emerald-300 ring-1 ring-emerald-500/40'
-                                : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800'
+                                ? 'bg-emerald-50 font-bold text-emerald-800 ring-1 ring-emerald-500/35 dark:bg-emerald-950/70 dark:text-emerald-300'
+                                : 'bg-transparent text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800'
                             }`}
                           >
-                            <span>{icon}</span>
-                            <span>{label}</span>
-                            {isCur && <span className="ml-auto text-[10px] text-emerald-600 dark:text-emerald-400">✓</span>}
+                            <Icon size={14} className={isCur ? 'text-emerald-600 dark:text-emerald-400' : 'text-neutral-500 dark:text-neutral-400'} />
+                            <span className="truncate">{label}</span>
+                            {isCur && <IconCheck size={12} className="ml-auto shrink-0 text-emerald-600 dark:text-emerald-400" />}
                           </button>
                         )
                       })}
@@ -1008,17 +1020,18 @@ export function Shell({ children }: { children: ReactNode }) {
                   <div className="border-t border-black/5 p-1.5 dark:border-white/10">
                     <button
                       type="button"
+                      data-pmd-native="true"
                       onClick={() => {
                         setUserMenuBuka(false)
                         promptInstall()
                       }}
-                      className="flex w-full items-center justify-between rounded-2xl border border-black/5 bg-neutral-50/80 px-3 py-2 text-xs font-bold text-neutral-700 transition hover:bg-neutral-100 hover:border-black/10 dark:border-white/10 dark:bg-neutral-800/60 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                      className="flex w-full items-center justify-between rounded-2xl bg-neutral-100/80 px-3 py-2 text-xs font-semibold text-neutral-700 transition hover:bg-neutral-200/70 dark:bg-neutral-800/60 dark:text-neutral-200 dark:hover:bg-neutral-800"
                     >
                       <div className="flex items-center gap-2">
-                        <span className="text-sm">📲</span>
-                        <span>Pasang Aplikasi (Install App)</span>
+                        <IconPhone size={16} className="text-emerald-600 dark:text-emerald-400" />
+                        <span>{tr('Install App')}</span>
                       </div>
-                      <span className="text-[10px] font-semibold text-neutral-400">PWA</span>
+                      <span className="rounded bg-black/5 px-1.5 py-0.5 text-[10px] font-semibold text-neutral-500 dark:bg-white/10 dark:text-neutral-300">PWA</span>
                     </button>
                   </div>
 
@@ -1026,18 +1039,16 @@ export function Shell({ children }: { children: ReactNode }) {
                   <div className="border-t border-black/5 p-1.5 dark:border-white/10">
                     <button
                       type="button"
+                      data-pmd-native="true"
                       onClick={() => {
                         setUserMenuBuka(false)
                         doLogout()
                       }}
-                      className="flex w-full items-center justify-between rounded-2xl border border-rose-200/70 bg-rose-50/80 px-3 py-2.5 text-xs font-bold text-rose-700 transition hover:bg-rose-100 hover:border-rose-300 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300 dark:hover:bg-rose-950/60"
-                      aria-label="Log out"
+                      className="flex w-full items-center gap-2 rounded-2xl bg-rose-50/90 px-3 py-2.5 text-xs font-bold text-rose-700 transition hover:bg-rose-100 dark:bg-rose-950/35 dark:text-rose-300 dark:hover:bg-rose-950/60"
+                      aria-label={tr('Log out')}
                     >
-                      <div className="flex items-center gap-2">
-                        <IconLogout size={16} className="text-rose-600 dark:text-rose-400" />
-                        <span>{tr('Log out')}</span>
-                      </div>
-                      <span className="text-[10px] font-semibold text-rose-500/80">{tr('Log out')} ↵</span>
+                      <IconLogout size={16} className="text-rose-600 dark:text-rose-400" />
+                      <span>{tr('Log out')}</span>
                     </button>
                   </div>
                 </div>,
@@ -1101,7 +1112,7 @@ export function Shell({ children }: { children: ReactNode }) {
              sudut kanan bawah, dan di sana ia menempati 12-68 px dari dasar
              layar. Dengan 64 px, empat piksel terakhir isi halaman berada
              tepat di bawahnya. */
-          className={`pmd-page-stage pmd-scroll-orchestrator w-full max-w-none flex-1 px-3 py-3.5 pb-20 sm:px-6 lg:px-8 lg:pt-2.5 lg:pb-3 xl:px-10 ${
+          className={`pmd-page-stage pmd-scroll-orchestrator w-full max-w-none flex-1 px-3 py-3.5 pb-24 sm:px-6 md:pb-6 lg:px-8 lg:pt-2.5 lg:pb-3 xl:px-10 ${
             menggeser ? 'geser-ikut' : 'geser-pulih'}`}
           style={geser ? { transform: `translate3d(${geser}px,0,0)` } : undefined}
         >
@@ -1178,6 +1189,49 @@ export function Shell({ children }: { children: ReactNode }) {
           <QrHealthPassModal open initialTab={qrModalOpen} onClose={() => setQrModalOpen(null)} />
         </Suspense>
       )}
+
+      {/* Global Mobile Bottom Navbar (< 768px): cermin langsung dari 4 tujuan utama Desktop (Home · Scan · Sync · Profile) */}
+      {typeof document !== 'undefined' &&
+        !spatialSurface &&
+        createPortal(
+          <nav
+            aria-label="Mobile bottom navigation"
+            data-pmd-unclamped="true"
+            className="pmd-surface-glass fixed inset-x-3 bottom-[max(10px,env(safe-area-inset-bottom))] z-40 grid grid-cols-4 items-center gap-1 rounded-[24px] p-1.5 md:hidden"
+            style={{
+              border: '1px solid var(--separator)',
+              boxShadow: '0 10px 28px rgba(15, 23, 42, 0.14)',
+            }}
+          >
+            {PRIMARY_DESTINATIONS.map(({ to, label, end, Icon }) => (
+              <NavLink
+                key={`mobile-nav-${to}`}
+                to={to}
+                end={end}
+                data-pmd-native="true"
+                className="flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-[18px] px-1 py-1 text-[10px] font-semibold transition-colors focus:outline-none"
+                style={({ isActive }) =>
+                  isActive
+                    ? {
+                        backgroundColor: 'var(--surface-primary)',
+                        color: 'var(--accent-brand)',
+                        border: '1px solid var(--separator)',
+                        boxShadow: '0 1px 3px rgba(0, 0, 0, 0.08)',
+                      }
+                    : {
+                        backgroundColor: 'transparent',
+                        color: 'var(--text-secondary)',
+                        border: '1px solid transparent',
+                      }
+                }
+              >
+                <Icon size={17} />
+                <span className="truncate">{label}</span>
+              </NavLink>
+            ))}
+          </nav>,
+          document.body,
+        )}
     </div>
   )
 }

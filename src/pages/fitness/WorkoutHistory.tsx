@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Prosa } from '../../components/Prosa'
 import { Link } from 'react-router-dom'
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceArea } from 'recharts'
-import { Card, SectionTitle } from '../../components/ui'
+import { Card, SectionTitle, SearchableSelect } from '../../components/ui'
 import { ShareCardButton } from '../../components/ShareCardButton'
 import { IconRun, IconHeart, IconActivity, IconTimer } from '../../components/icons'
 import { getWorkouts, getHrNotifications, clearWorkouts, mergeWorkouts, mergeHrNotifications } from '../../lib/workoutStore'
@@ -242,18 +242,18 @@ export function WorkoutHistory() {
       <Card>
         <SectionTitle icon={<IconTimer />} title="Target" subtitle="For planning the next block" />
         <div className="mt-3 flex flex-wrap gap-2">
-          <select value={target.jenis} onChange={(e) => setTarget({ ...target, jenis: e.target.value as JenisTarget })}
+          <SearchableSelect value={target.jenis} onChange={(e) => setTarget({ ...target, jenis: e.target.value as JenisTarget })}
             className="rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-sm text-white">
             <option value="jarak" className="bg-slate-900">Distance</option>
             <option value="waktu" className="bg-slate-900">Time</option>
             <option value="sesi" className="bg-slate-900">Session count</option>
-          </select>
-          <select value={target.periode} onChange={(e) => setTarget({ ...target, periode: e.target.value as PeriodeTarget })}
+          </SearchableSelect>
+          <SearchableSelect value={target.periode} onChange={(e) => setTarget({ ...target, periode: e.target.value as PeriodeTarget })}
             className="rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-sm text-white">
             <option value="pekan" className="bg-slate-900">Per week</option>
             <option value="bulan" className="bg-slate-900">Per month</option>
             <option value="tahun" className="bg-slate-900">Per year</option>
-          </select>
+          </SearchableSelect>
           <input type="number" min={1} value={nilaiTeks} aria-label="Target value"
             onChange={(e) => {
               setNilaiTeks(e.target.value)

@@ -13,6 +13,7 @@ import {
   simulateSkdiDisease,
 } from '../../domains/body-exposure/engine/skdiUniversalDiseaseSimulator'
 import { SKDI_DISEASE_LIST, type SkdiDiseaseEntry, type SkdiDiseaseSystem } from '../../lib/skdiDiseaseList'
+import { SearchableSelect } from '../../components/ui/SearchableSelect'
 
 export function UniversalDiseaseTwinBridgePanel() {
   const navigate = useNavigate()
@@ -150,7 +151,7 @@ export function UniversalDiseaseTwinBridgePanel() {
           onChange={(e) => setQuery(e.target.value)}
           className="min-h-11 rounded-xl border border-white/15 bg-slate-900 px-3 text-xs text-white placeholder:text-slate-200 sm:col-span-7"
         />
-        <select
+        <SearchableSelect
           aria-label="Filter by organ system"
           value={systemFilter}
           onChange={(e) => setSystemFilter(e.target.value as SkdiDiseaseSystem | 'ALL')}
@@ -160,7 +161,7 @@ export function UniversalDiseaseTwinBridgePanel() {
           {SKDI_ALL_SYSTEMS.map((sys) => (
             <option key={sys} value={sys}>{sys}</option>
           ))}
-        </select>
+        </SearchableSelect>
       </div>
 
       {/* Matching Disease Picker */}

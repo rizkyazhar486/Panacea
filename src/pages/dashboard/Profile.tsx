@@ -15,6 +15,7 @@ import { WhenOpened } from '../../shared/ui/WhenOpened'
 import { buildNeonOutboxEvent } from '../../domains/character/index.ts'
 import { tr } from '../../lib/i18n'
 import { useBahasa } from '../../lib/useBahasa'
+import { SearchableSelect } from '../../components/ui/SearchableSelect'
 
 const GtaCharacterPersonaCard = lazy(() =>
   import('../../components/GtaCharacterPersonaCard').then((m) => ({ default: m.GtaCharacterPersonaCard })),
@@ -57,6 +58,7 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
     logout()
   }
   const [tab, setTab] = useState<Tab>('posts')
+  const [profileTab, setProfileTab] = useState<'overview' | 'body-clinical'>('overview')
   const [editing, setEditing] = useState(false)
   const [qrOpen, setQrOpen] = useState(false)
   const [shareNote, setShareNote] = useState('')
@@ -176,9 +178,51 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
   const list = collections[tab]
 
   return (
-    <div className="mx-auto w-full max-w-[1580px] space-y-5 pb-10">
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
-        <div className="min-w-0 space-y-4 lg:col-span-5">
+    <div className="mx-auto w-full max-w-[1580px] space-y-4 pb-10">
+      {/* Split Menu: Profile (2 kolom seimbang; mobile My Body di atas Collections & Log out) | Body & Clinical (penuh 12 kolom) */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div
+          role="tablist"
+          aria-label="Profile views"
+          className="inline-flex rounded-full bg-slate-900/[0.055] p-1 dark:bg-white/[0.08]"
+        >
+          {(
+            [
+              { id: 'overview', label: 'Profile' },
+              { id: 'body-clinical', label: 'Body & Clinical' },
+            ] as const
+          ).map((item) => {
+            const active = profileTab === item.id
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                data-pmd-native="true"
+                data-touch-compact="true"
+                onClick={() => setProfileTab(item.id)}
+                style={{ minHeight: 34, height: 34 }}
+                className={`cursor-pointer whitespace-nowrap rounded-full px-4 text-[13px] font-semibold transition ${
+                  active
+                    ? 'bg-white text-slate-900 shadow-xs dark:bg-neutral-800 dark:text-white'
+                    : 'bg-transparent text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white'
+                }`}
+              >
+                {item.label}
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      {profileTab === 'body-clinical' ? (
+        <div className="w-full space-y-4">
+          <PersonalBodyUnifiedSurface defaultFocus="clinical" shareable cameraCapture />
+        </div>
+      ) : (
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-5">
+        <div className="min-w-0 space-y-4 lg:col-span-5 lg:col-start-1 lg:row-start-1">
           {/* Adaptive Profile Identity Card */}
           <section aria-label="Profile identity" className="pmd-surface-card p-5 text-slate-900 dark:text-white sm:p-6">
             <div className="flex items-start gap-4 sm:gap-5">
@@ -374,10 +418,10 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
                   className="min-h-[44px] rounded-xl border border-black/10 bg-slate-50 px-3 text-xs text-slate-900 outline-none dark:border-white/15 dark:bg-white/[.04] dark:text-white"
                 />
                 <div className="flex gap-2">
-                  <select value={famSex} onChange={(e) => setFamSex(e.target.value as 'L' | 'P')} aria-label="Jenis kelamin anggota keluarga" className="min-h-[44px] rounded-xl border border-black/10 bg-slate-50 px-2 text-xs text-slate-900 dark:border-white/15 dark:bg-neutral-900 dark:text-white">
+                  <SearchableSelect value={famSex} onChange={(e) => setFamSex(e.target.value as 'L' | 'P')} aria-label="Jenis kelamin anggota keluarga" className="min-h-[44px] rounded-xl border border-black/10 bg-slate-50 px-2 text-xs text-slate-900 dark:border-white/15 dark:bg-neutral-900 dark:text-white">
                     <option value="L">{tr('Male')}</option>
                     <option value="P">{tr('Female')}</option>
-                  </select>
+                  </SearchableSelect>
                   <input value={famDob} onChange={(e) => setFamDob(e.target.value)} type="date" aria-label="Tanggal lahir" className="min-h-[44px] flex-1 rounded-xl border border-black/10 bg-slate-50 px-2 text-xs text-slate-900 dark:border-white/15 dark:bg-white/[.04] dark:text-white" />
                 </div>
                 <input
@@ -411,26 +455,23 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
               </div>
             </WhenOpened>
           </details>
-
-          {/* Tombol Keluar dari Akun */}
-          <div className="pt-1">
-            <button
-              type="button"
-              data-pmd-native="true"
-              onClick={doLogout}
-              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl border border-rose-500/25 bg-rose-50 py-3 text-sm font-bold text-rose-700 transition hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20"
-            >
-              <IconLogout size={16} />
-              <span>{tr('Log out')}</span>
-            </button>
-          </div>
         </div>
 
-        <div className="min-w-0 space-y-4 lg:col-span-7">
-          <PersonalBodyUnifiedSurface compact defaultFocus="identity" shareable cameraCapture />
+        {/* Mobile: tampil di atas Collections & Log out. Desktop: menepati kolom kanan 7-col berdampingan */}
+        <div className="min-w-0 space-y-4 lg:col-span-7 lg:col-start-6 lg:row-start-1 lg:row-span-2">
+          <PersonalBodyUnifiedSurface
+            compact
+            mode="overview"
+            defaultFocus="identity"
+            onOpenFullBody={() => setProfileTab('body-clinical')}
+            shareable
+            cameraCapture
+          />
+        </div>
 
-          {/* Collections */}
-          <section className="pmd-surface-card p-5">
+        {/* Collections + Log out: Mobile di bagian paling bawah; Desktop rapat di kolom kiri bawah */}
+        <div className="min-w-0 space-y-4 lg:col-span-5 lg:col-start-1 lg:row-start-2">
+          <section aria-label="Profile collections" className="pmd-surface-card p-5">
             <div className="pmd-surface-grouped flex gap-1 overflow-x-auto p-1 no-scrollbar">
               {TABS.map((t) => {
                 const active = tab === t.id
@@ -441,7 +482,7 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
                     data-pmd-native="true"
                     onClick={() => setTab(t.id)}
                     aria-label={t.label}
-                    className={`flex min-h-[42px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-xs font-bold transition sm:flex-1 ${
+                    className={`flex min-h-[42px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-xs font-bold transition sm:flex-1 ${
                       active
                         ? 'bg-white text-slate-900 shadow-xs dark:bg-neutral-800 dark:text-white'
                         : 'bg-transparent text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white'
@@ -456,7 +497,7 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
 
             <div className="mt-4 space-y-4">
               {list.length === 0 ? (
-                <div className="pmd-surface-grouped p-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                <div className="pmd-surface-grouped p-6 text-center text-xs text-slate-500 dark:text-slate-400">
                   {tab === 'posts' && 'No posts yet. Create one using the ＋ button.'}
                   {tab === 'locked' && 'No locked posts yet. Locked posts are only visible to you.'}
                   {tab === 'reposts' && 'No reposts yet.'}
@@ -469,8 +510,11 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
               )}
             </div>
           </section>
+
+          <ProfileLogoutButton onClick={doLogout} />
         </div>
       </div>
+      )}
 
       {/* Edit modal — portaled to <body> so it can't get trapped behind the
           mobile bottom nav's stacking context (see components/Portal.tsx) */}
@@ -550,5 +594,19 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
         </Suspense>
       )}
     </div>
+  )
+}
+
+function ProfileLogoutButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      data-pmd-native="true"
+      onClick={onClick}
+      className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-rose-500/25 bg-rose-50 py-3 text-sm font-bold text-rose-700 transition hover:bg-rose-100 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20"
+    >
+      <IconLogout size={16} />
+      <span>{tr('Log out')}</span>
+    </button>
   )
 }

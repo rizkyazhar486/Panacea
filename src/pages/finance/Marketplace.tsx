@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useStore, uid } from '../../lib/store'
-import { Card, SectionTitle, Badge, Button, Field, inputClass } from '../../components/ui'
+import { Card, SectionTitle, Badge, Button, Field, inputClass, SearchableSelect } from '../../components/ui'
 import { IconStore, IconUpload, IconToken, IconBook, IconShield, IconCheck } from '../../components/icons'
 import { verifyMaterial } from '../../lib/ai'
 import { ButtonGroup } from '../../components/Carousel'
@@ -273,18 +273,18 @@ function UploadPanel({
           </Field>
         </div>
         <Field label="Category">
-          <select className={inputClass} value={f.category} onChange={(e) => setF({ ...f, category: e.target.value as MaterialCategory })}>
+          <SearchableSelect className={inputClass} value={f.category} onChange={(e) => setF({ ...f, category: e.target.value as MaterialCategory })}>
             {(['Catatan', 'Materi', 'Jurnal', 'Artikel'] as MaterialCategory[]).map((c) => (
               <option key={c} value={c}>{CAT_LABELS[c]}</option>
             ))}
-          </select>
+          </SearchableSelect>
         </Field>
         <Field label="Exam Track">
-          <select className={inputClass} value={f.exam} onChange={(e) => setF({ ...f, exam: e.target.value as ExamTrack })}>
+          <SearchableSelect className={inputClass} value={f.exam} onChange={(e) => setF({ ...f, exam: e.target.value as ExamTrack })}>
             {(['USMLE', 'UKMPPD', 'Umum'] as ExamTrack[]).map((c) => (
               <option key={c} value={c}>{EXAM_LABELS[c]}</option>
             ))}
-          </select>
+          </SearchableSelect>
         </Field>
         <Field label="Unit purchase price (PNC)">
           <input className={inputClass} type="number" min={0} value={Number.isNaN(f.price) ? '' : f.price} onChange={(e) => setF({ ...f, price: e.target.value === '' ? NaN : Number(e.target.value) })} />

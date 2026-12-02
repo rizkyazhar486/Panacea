@@ -100,14 +100,16 @@ const TATA = [
   'col-start-3 row-start-1',
 ]
 
-function viewport(pathname = '') {
-  const isMobile = typeof window !== 'undefined' && window.innerWidth < 1024
-  const mobileHome = isMobile && pathname === '/'
+function viewport(_pathname = '') {
+  const width = typeof window !== 'undefined' ? window.innerWidth : 390
+  const height = typeof window !== 'undefined' ? window.innerHeight : 844
+  const isMobile = width < 1024
+  const hasMobileBottomBar = width < 768
   return {
-    width: window.innerWidth,
-    height: window.innerHeight,
-    topInset: mobileHome ? 190 : isMobile ? 96 : 84,
-    bottomInset: mobileHome ? 92 : isMobile ? 84 : 20,
+    width,
+    height,
+    topInset: isMobile ? 84 : 76,
+    bottomInset: hasMobileBottomBar ? 78 : isMobile ? 20 : 20,
   }
 }
 
@@ -156,9 +158,12 @@ export function FabNavigasi({ onCari, onKembali, tersembunyi = false }: {
     const vp = viewport(lokasi.pathname)
     const isMobile = typeof window !== 'undefined' && window.innerWidth < 1024
     const defaultPos = { x: vp.width - initialPrefs.size - 12, y: vp.height - initialPrefs.size - 12 - (vp.bottomInset ?? 20) }
-    const unsafeTop = Boolean(saved && isMobile && saved.y < (vp.topInset ?? 96) + 8)
-    const next = clampAssistivePosition(unsafeTop || !saved ? defaultPos : saved, vp, initialPrefs.size)
-    if (unsafeTop) saveAssistivePosition(next)
+    const unsafeTop = Boolean(saved && isMobile && saved.y < (vp.topInset ?? 84) + 8)
+    const raw = unsafeTop || !saved ? defaultPos : saved
+    const next = initialPrefs.snap
+      ? snapAssistivePosition(raw, vp, initialPrefs.size)
+      : clampAssistivePosition(raw, vp, initialPrefs.size)
+    if (unsafeTop || !saved || next.x !== saved.x || next.y !== saved.y) saveAssistivePosition(next)
     return next
   })
   const [buka, setBuka] = useState(false)
@@ -238,14 +243,19 @@ export function FabNavigasi({ onCari, onKembali, tersembunyi = false }: {
     setPos((current) => {
       const vp = viewport(lokasi.pathname)
       const isMobile = typeof window !== 'undefined' && window.innerWidth < 1024
-      if (isMobile && current.y < (vp.topInset ?? 96) + 8) {
-        const parked = clampAssistivePosition({ x: vp.width - prefs.size - 12, y: vp.height - prefs.size - 12 - (vp.bottomInset ?? 20) }, vp, prefs.size)
+      if (isMobile && current.y < (vp.topInset ?? 84) + 8) {
+        const defaultPos = { x: vp.width - prefs.size - 12, y: vp.height - prefs.size - 12 - (vp.bottomInset ?? 20) }
+        const parked = prefs.snap
+          ? snapAssistivePosition(defaultPos, vp, prefs.size)
+          : clampAssistivePosition(defaultPos, vp, prefs.size)
         saveAssistivePosition(parked)
         return parked
       }
-      return clampAssistivePosition(current, vp, prefs.size)
+      return prefs.snap
+        ? snapAssistivePosition(current, vp, prefs.size)
+        : clampAssistivePosition(current, vp, prefs.size)
     })
-  }, [lokasi.pathname, prefs.size])
+  }, [lokasi.pathname, prefs.size, prefs.snap])
 
   useEffect(() => {
     setBuka(false)
@@ -261,14 +271,19 @@ export function FabNavigasi({ onCari, onKembali, tersembunyi = false }: {
   }, [buka, bangunkan])
 
   useEffect(() => {
-    const resize = () => setPos((current) => clampAssistivePosition(current, viewport(lokasi.pathname), prefs.size))
+    const resize = () => setPos((current) => {
+      const vp = viewport(lokasi.pathname)
+      return prefs.snap
+        ? snapAssistivePosition(current, vp, prefs.size)
+        : clampAssistivePosition(current, vp, prefs.size)
+    })
     window.addEventListener('resize', resize)
     window.addEventListener('orientationchange', resize)
     return () => {
       window.removeEventListener('resize', resize)
       window.removeEventListener('orientationchange', resize)
     }
-  }, [lokasi.pathname, prefs.size])
+  }, [lokasi.pathname, prefs.size, prefs.snap])
 
   useEffect(() => {
     if (!buka) return
@@ -309,6 +324,7 @@ export function FabNavigasi({ onCari, onKembali, tersembunyi = false }: {
   }, [actions])
 
   const onPointerDown = useCallback((event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return
     event.preventDefault()
     bangunkan()
     longFired.current = false
@@ -333,18 +349,17 @@ export function FabNavigasi({ onCari, onKembali, tersembunyi = false }: {
 
   const onPointerMove = useCallback((event: ReactPointerEvent<HTMLButtonElement>) => {
     const current = pointer.current
-    if (!current || current.id !== event.pointerId) return
+    if (!current || current.id !== event.pointerId || longFired.current) return
     const dx = event.clientX - current.startX
     const dy = event.clientY - current.startY
     const distance = Math.hypot(dx, dy)
-    const elapsed = performance.now() - current.started
     if (distance > DEFAULT_GESTURE_THRESHOLDS.tapTolerancePx && longTimer.current) {
       window.clearTimeout(longTimer.current)
       longTimer.current = null
     }
-    // Swipe cepat tetap menjadi aksi. Drag baru diambil setelah gerakan cukup
-    // lama sehingga pengguna jelas sedang memindahkan orb, bukan menyapunya.
-    if (!current.dragging && elapsed > 220 && distance > DEFAULT_GESTURE_THRESHOLDS.tapTolerancePx) {
+    // Begitu pointer melewati toleransi ketuk (10 px), langsung aktifkan drag 1:1
+    // agar tombol melayang selalu mudah digeser dengan cepat maupun pelan.
+    if (!current.dragging && distance > DEFAULT_GESTURE_THRESHOLDS.tapTolerancePx) {
       current.dragging = true
       setMenggeser(true)
       setBuka(false)
@@ -437,7 +452,20 @@ export function FabNavigasi({ onCari, onKembali, tersembunyi = false }: {
 
       {buka && <div className="fixed inset-0 z-40 bg-black/20 backdrop-blur-[1px]" onPointerDown={() => setBuka(false)} aria-hidden="true" />}
 
-      <div className="fixed z-50" data-pmd-unclamped="true" style={{ left: pos.x, top: pos.y }}>
+      <div
+        className="fixed z-50"
+        data-pmd-unclamped="true"
+        style={{
+          left: pos.x,
+          top: pos.y,
+          touchAction: 'none',
+          userSelect: 'none',
+          WebkitUserSelect: 'none',
+          transition: menggeser || reducedMotion()
+            ? 'none'
+            : 'left 0.24s cubic-bezier(0.32,0.72,0,1), top 0.24s cubic-bezier(0.32,0.72,0,1)',
+        }}
+      >
         {buka && (
           <div
             role="menu"
@@ -577,22 +605,26 @@ export function FabNavigasi({ onCari, onKembali, tersembunyi = false }: {
         <button
           ref={orbRef}
           type="button"
+          draggable={false}
           data-pmd-native="true"
           data-pmd-assistive="true"
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerCancel}
+          onDragStart={(event) => event.preventDefault()}
           onContextMenu={(event) => event.preventDefault()}
           onFocus={bangunkan}
           aria-label="Panacea Assistive Touch"
           aria-haspopup="menu"
           aria-expanded={buka}
-          className="grid place-items-center rounded-full border border-black/15 bg-white/90 p-1 backdrop-blur-xl transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50 focus-visible:ring-offset-2 dark:border-white/20 dark:bg-neutral-900/90"
+          className="grid select-none place-items-center rounded-full border border-black/15 bg-white/90 p-1 backdrop-blur-xl transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50 focus-visible:ring-offset-2 dark:border-white/20 dark:bg-neutral-900/90"
           style={{
             width: prefs.size,
             height: prefs.size,
             touchAction: 'none',
+            userSelect: 'none',
+            WebkitUserSelect: 'none',
             cursor: menggeser ? 'grabbing' : 'grab',
             transition: menggeser || reducedMotion() ? 'none' : 'transform 0.2s cubic-bezier(0.32,0.72,0,1), opacity 0.35s ease',
             // Menyingkir hanya saat memang sedang tidak dipakai: menu yang
@@ -605,7 +637,7 @@ export function FabNavigasi({ onCari, onKembali, tersembunyi = false }: {
         >
           <span
             aria-hidden="true"
-            className="grid h-full w-full place-items-center rounded-full border border-emerald-500/25 bg-slate-50/90 shadow-[0_4px_14px_rgba(15,23,42,0.14)] dark:border-emerald-400/25 dark:bg-neutral-800/95"
+            className="pointer-events-none grid h-full w-full select-none place-items-center rounded-full border border-emerald-500/25 bg-slate-50/90 shadow-[0_4px_14px_rgba(15,23,42,0.14)] dark:border-emerald-400/25 dark:bg-neutral-800/95"
           >
             <LogoMark size={Math.max(28, Math.round(prefs.size * 0.54))} />
           </span>

@@ -12,7 +12,7 @@ import { simpanTeks } from '../../lib/unduh'
 import { bacaTeksBia, PERINTAH_BACA } from '../../lib/biaGambar'
 import { hariIni } from '../../lib/tanggal'
 import { Link } from 'react-router-dom'
-import { Card, SectionTitle, Field, inputClass, Button, Badge } from '../../components/ui'
+import { Card, SectionTitle, Field, inputClass, Button, Badge, SearchableSelect } from '../../components/ui'
 
 const HealthTrendRechart = lazy(() =>
   import('./HealthTrendRechart').then((m) => ({ default: m.HealthTrendRechart })),
@@ -578,9 +578,9 @@ export function HealthProfile() {
         <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {num('Age', 'age', 1, 'e.g. 26')}
           <Field label="Sex">
-            <select className={inputClass} value={p.sex} onChange={(e) => u({ sex: e.target.value as 'M' | 'F' })}>
+            <SearchableSelect className={inputClass} value={p.sex} onChange={(e) => u({ sex: e.target.value as 'M' | 'F' })}>
               <option value="M">Male</option><option value="F">Female</option>
-            </select>
+            </SearchableSelect>
           </Field>
           {num('Height (cm)', 'heightCm', 1, 'e.g. 170')}
           {num('Weight (kg)', 'weightKg', 0.1, 'e.g. 68')}

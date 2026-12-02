@@ -5,7 +5,7 @@ import { NAV_UNTUK_PENGATURAN } from '../../data/navPengaturan'
 import { ambilTersembunyi } from '../../lib/fiturTersembunyi'
 import { api, backendEnabled } from '../../lib/api'
 import type { Role } from '../../lib/types'
-import { siapkanIndeks, cari as cariIsi, NAMA_JENIS, type Hasil } from '../../lib/mesinCari'
+import { siapkanIndeks, cari as cariIsi, NAMA_JENIS, type Hasil, type JenisHasil } from '../../lib/mesinCari'
 import {
   IconActivity,
   IconChat,
@@ -38,9 +38,28 @@ import {
 //      mudah untuk membocorkannya kembali.
 // ─────────────────────────────────────────────────────────────────────────────
 
-interface HasilFeatures { to: string; label: string; grup: string; kw?: string }
+interface HasilFeatures { to: string; label: string; grup: string; kw?: string; desc?: string }
 
 interface HasilOrang { id: string; name: string; role: Role; picture?: string }
+
+type FilterKategori = 'all' | JenisHasil
+
+const FILTER_CHIPS: readonly { id: FilterKategori; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'fitur', label: 'Features' },
+  { id: 'obat', label: 'Drugs' },
+  { id: 'penyakit', label: 'Diseases' },
+  { id: 'kalkulator', label: 'Calculators' },
+  { id: 'stasiun', label: 'OSCE' },
+]
+
+const KIND_PILL_LABEL: Record<JenisHasil, string> = {
+  fitur: 'Feature',
+  obat: 'Drug',
+  penyakit: 'Disease',
+  kalkulator: 'Calculator',
+  stasiun: 'OSCE',
+}
 
 /** Skor kecocokan: awalan kata lebih tinggi daripada sekadar mengandung. */
 function skor(teks: string, q: string): number {
@@ -59,6 +78,7 @@ export function PencarianGlobal({ buka, tutup }: { buka: boolean; tutup: () => v
   const [orang, setOrang] = useState<HasilOrang[]>([])
   const [tagar, setHashtags] = useState<{ tag: string; jumlah: number }[]>([])
   const [sorot, setSorot] = useState(0)
+  const [filterKategori, setFilterKategori] = useState<FilterKategori>('all')
   /* Hasil dari indeks ISI aplikasi: penyakit, obat, kalkulator, stasiun OSCE.
      Sebelum ini isi itu hanya dapat dicari dengan BERPINDAH ke halaman
      pencarian tersendiri — dan berpindah halaman untuk mencari berarti
@@ -80,7 +100,7 @@ export function PencarianGlobal({ buka, tutup }: { buka: boolean; tutup: () => v
   useEffect(() => {
     const t = q.trim()
     if (!buka || t.length < 2) { setIsi([]); return }
-    setIsi(cariIsi(t, 12))
+    setIsi(cariIsi(t, 40))
   }, [q, buka, jumlahIndeks])
 
   // Katalog dimuat sekali, saat pertama dibuka.
@@ -115,7 +135,7 @@ export function PencarianGlobal({ buka, tutup }: { buka: boolean; tutup: () => v
   }, [buka, katalog])
 
   useEffect(() => { if (buka) setTimeout(() => kotak.current?.focus(), 50) }, [buka])
-  useEffect(() => { setSorot(0) }, [q])
+  useEffect(() => { setSorot(0); setFilterKategori('all') }, [q, buka])
 
   // People: dari server, ditunda agar tiap ketukan tidak jadi satu permintaan.
   useEffect(() => {
@@ -192,13 +212,82 @@ export function PencarianGlobal({ buka, tutup }: { buka: boolean; tutup: () => v
     return list
   }, [q, tutup, nav])
 
+  // Gabung hasil indeks bertipe 'fitur' ke daftar Features & Tools sambil deduplikasi rute tujuan
+  const { fiturTerpadu, isiNonFitur, hitunganKategori } = useMemo(() => {
+    const fiturIndexByRoute = new Map<string, number>()
+    const dilihat = new Set<string>()
+    const mergedFitur: HasilFeatures[] = []
+    for (const f of fitur) {
+      if (dilihat.has(f.to)) continue
+      dilihat.add(f.to)
+      fiturIndexByRoute.set(f.to, mergedFitur.length)
+      mergedFitur.push({ ...f })
+    }
+    const nonFitur: Hasil[] = []
+    const counts: Record<FilterKategori, number> = {
+      all: 0,
+      fitur: 0,
+      obat: 0,
+      penyakit: 0,
+      kalkulator: 0,
+      stasiun: 0,
+    }
+
+    for (const h of isi) {
+      const existingIdx = fiturIndexByRoute.get(h.ke)
+      if (existingIdx !== undefined) {
+        if (!mergedFitur[existingIdx].desc && h.ringkas) {
+          mergedFitur[existingIdx].desc = h.ringkas
+        }
+        continue
+      }
+      if (dilihat.has(h.ke)) continue
+      dilihat.add(h.ke)
+      if (h.jenis === 'fitur') {
+        fiturIndexByRoute.set(h.ke, mergedFitur.length)
+        mergedFitur.push({ to: h.ke, label: h.judul, grup: 'Features & Tools', desc: h.ringkas })
+      } else {
+        nonFitur.push(h)
+        counts[h.jenis] += 1
+      }
+    }
+
+    counts.fitur = mergedFitur.length
+    counts.all = aksi.length + mergedFitur.length + orang.length + tagar.length + nonFitur.length
+    return { fiturTerpadu: mergedFitur, isiNonFitur: nonFitur, hitunganKategori: counts }
+  }, [fitur, isi, aksi.length, orang.length, tagar.length])
+
+  const aksiTampil = filterKategori === 'all' ? aksi : []
+  const fiturTampil = filterKategori === 'all'
+    ? fiturTerpadu.slice(0, 8)
+    : filterKategori === 'fitur'
+      ? fiturTerpadu
+      : []
+  const orangTampil = filterKategori === 'all' ? orang : []
+  const tagarTampil = filterKategori === 'all' ? tagar : []
+  const isiTampil = useMemo(() => {
+    const sumber =
+      filterKategori === 'fitur'
+        ? []
+        : filterKategori === 'all'
+          ? isiNonFitur.slice(0, 14)
+          : isiNonFitur.filter((h) => h.jenis === filterKategori)
+    const perJenis = new Map<JenisHasil, Hasil[]>()
+    for (const h of sumber) {
+      const a = perJenis.get(h.jenis)
+      if (a) a.push(h)
+      else perJenis.set(h.jenis, [h])
+    }
+    return { datar: [...perJenis.values()].flat(), perJenis }
+  }, [filterKategori, isiNonFitur])
+
   const semua = useMemo(() => [
-    ...aksi.map((a) => ({ jenis: 'aksi' as const, kunci: a.id, ke: '', a })),
-    ...fitur.map((f) => ({ jenis: 'fitur' as const, kunci: f.to, ke: f.to, f, a: undefined })),
-    ...orang.map((o) => ({ jenis: 'orang' as const, kunci: 'u' + o.id, ke: `/jelajah?orang=${encodeURIComponent(o.name)}`, o, a: undefined })),
-    ...tagar.map((h) => ({ jenis: 'tagar' as const, kunci: 't' + h.tag, ke: `/jelajah?tag=${h.tag}`, h, a: undefined })),
-    ...isi.map((x, i) => ({ jenis: 'isi' as const, kunci: `i${i}-${x.ke}`, ke: x.ke, x, a: undefined })),
-  ], [aksi, fitur, orang, tagar, isi])
+    ...aksiTampil.map((a) => ({ jenis: 'aksi' as const, kunci: a.id, ke: '', a })),
+    ...fiturTampil.map((f) => ({ jenis: 'fitur' as const, kunci: f.to, ke: f.to, f, a: undefined })),
+    ...orangTampil.map((o) => ({ jenis: 'orang' as const, kunci: 'u' + o.id, ke: `/jelajah?orang=${encodeURIComponent(o.name)}`, o, a: undefined })),
+    ...tagarTampil.map((h) => ({ jenis: 'tagar' as const, kunci: 't' + h.tag, ke: `/jelajah?tag=${h.tag}`, h, a: undefined })),
+    ...isiTampil.datar.map((x, i) => ({ jenis: 'isi' as const, kunci: `i${i}-${x.ke}`, ke: x.ke, x, a: undefined })),
+  ], [aksiTampil, fiturTampil, orangTampil, tagarTampil, isiTampil.datar])
 
   const pergi = useCallback((ke: string) => { tutup(); setQ(''); nav(ke) }, [nav, tutup])
 
@@ -226,7 +315,7 @@ export function PencarianGlobal({ buka, tutup }: { buka: boolean; tutup: () => v
         <div
           data-pmd-unclamped="true"
           data-pmd-liquid="off"
-          className="flex max-h-[85vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-black/10 bg-white/95 shadow-2xl backdrop-blur-2xl dark:border-white/15 dark:bg-[#0c1017]/95"
+          className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-black/10 bg-white/95 shadow-2xl backdrop-blur-2xl dark:border-white/15 dark:bg-[#0c1017]/95"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex items-center gap-3 border-b border-black/[0.07] px-4 py-3 dark:border-white/10">
@@ -276,6 +365,45 @@ export function PencarianGlobal({ buka, tutup }: { buka: boolean; tutup: () => v
               Esc
             </button>
           </div>
+
+          {q.trim() && hitunganKategori.all > 0 && (
+            <div
+              role="tablist"
+              aria-label="Filter search categories"
+              className="no-scrollbar flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-black/[0.06] bg-slate-50/70 px-4 py-2 dark:border-white/10 dark:bg-white/[0.02]"
+            >
+              {FILTER_CHIPS.map(({ id, label }) => {
+                const count = hitunganKategori[id]
+                if (id !== 'all' && count === 0) return null
+                const active = filterKategori === id
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    data-pmd-native="true"
+                    data-touch-compact="true"
+                    onClick={() => {
+                      setFilterKategori(id)
+                      setSorot(0)
+                    }}
+                    style={{ height: 28, minHeight: 28 }}
+                    className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[11px] font-semibold transition ${
+                      active
+                        ? 'bg-[#00a857] text-white shadow-xs'
+                        : 'border border-black/[0.08] bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-300 dark:hover:bg-white/12 dark:hover:text-white'
+                    }`}
+                  >
+                    <span>{label}</span>
+                    <span className={`text-[10px] tabular-nums ${active ? 'text-white/85' : 'text-slate-400 dark:text-slate-400'}`}>
+                      {count}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
 
           <div className="max-h-[55vh] flex-1 overflow-y-auto p-3">
             {!q.trim() && (
@@ -344,16 +472,16 @@ export function PencarianGlobal({ buka, tutup }: { buka: boolean; tutup: () => v
               </p>
             )}
 
-            {aksi.length > 0 && (
+            {aksiTampil.length > 0 && (
               <div className="mb-2">
                 <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-rose-500 dark:text-rose-400">Commands</div>
-                {aksi.map(({ id, label, desc, Icon, eksekusi }) => (
+                {aksiTampil.map(({ id, label, desc, Icon, eksekusi }) => (
                   <button
                     key={id}
                     type="button"
                     data-pmd-native="true"
                     onClick={eksekusi}
-                    className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition ${
+                    className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition ${
                       semua[sorot]?.kunci === id
                         ? 'bg-rose-50 ring-1 ring-rose-500/40 dark:bg-rose-500/25 dark:ring-rose-500/50'
                         : 'hover:bg-slate-100/70 dark:hover:bg-white/5'
@@ -374,10 +502,10 @@ export function PencarianGlobal({ buka, tutup }: { buka: boolean; tutup: () => v
               </div>
             )}
 
-            {fitur.length > 0 && (
+            {fiturTampil.length > 0 && (
               <div className="mb-2">
-                <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">Features &amp; Tools</div>
-                {fitur.map((f) => (
+                <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Features &amp; Tools</div>
+                {fiturTampil.map((f) => (
                   <button
                     key={f.to}
                     type="button"
@@ -389,21 +517,28 @@ export function PencarianGlobal({ buka, tutup }: { buka: boolean; tutup: () => v
                         : 'hover:bg-slate-100/70 dark:hover:bg-white/5'
                     }`}
                   >
-                    <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-slate-900 dark:text-white">{f.label}</span>
-                    <span className="shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-white/5 dark:text-slate-400">{f.grup}</span>
+                    <div className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] font-semibold text-slate-900 dark:text-white">{f.label}</span>
+                      {f.desc && (
+                        <span className="mt-0.5 block truncate text-[11px] text-slate-500 dark:text-slate-400">{f.desc}</span>
+                      )}
+                    </div>
+                    <span className="shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-white/10 dark:text-slate-300">{f.grup}</span>
                   </button>
                 ))}
               </div>
             )}
 
-            {orang.length > 0 && (
+            {orangTampil.length > 0 && (
               <div className="mb-2">
-                <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">People</div>
-                {orang.map((o) => (
+                <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">People</div>
+                {orangTampil.map((o) => (
                   <button
                     key={o.id}
+                    type="button"
+                    data-pmd-native="true"
                     onClick={() => pergi(`/jelajah?orang=${encodeURIComponent(o.name)}`)}
-                    className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left transition ${
+                    className={`flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left transition ${
                       semua[sorot]?.kunci === 'u' + o.id
                         ? 'bg-emerald-50 ring-1 ring-emerald-500/30 dark:bg-emerald-950/40 dark:ring-emerald-500/40'
                         : 'hover:bg-slate-100/70 dark:hover:bg-white/5'
@@ -415,72 +550,73 @@ export function PencarianGlobal({ buka, tutup }: { buka: boolean; tutup: () => v
                           {o.name.slice(0, 1).toUpperCase()}
                         </span>}
                     <span className="min-w-0 flex-1 truncate text-[13px] font-bold text-slate-900 dark:text-white">{o.name}</span>
-                    <span className="shrink-0 text-[10px] text-slate-400 dark:text-slate-500">{o.role}</span>
+                    <span className="shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-white/10 dark:text-slate-300">{o.role}</span>
                   </button>
                 ))}
               </div>
             )}
 
-            {tagar.length > 0 && (
+            {tagarTampil.length > 0 && (
               <div className="mb-2">
-                <div className="px-3 py-1 text-[10px] font-black uppercase tracking-wide text-slate-400 dark:text-slate-500">Hashtags</div>
-                {tagar.map((h) => (
+                <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Hashtags</div>
+                {tagarTampil.map((h) => (
                   <button
                     key={h.tag}
+                    type="button"
+                    data-pmd-native="true"
                     onClick={() => pergi(`/jelajah?tag=${h.tag}`)}
-                    className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition ${
+                    className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition ${
                       semua[sorot]?.kunci === 't' + h.tag
                         ? 'bg-emerald-50 ring-1 ring-emerald-500/30 dark:bg-emerald-950/40 dark:ring-emerald-500/40'
                         : 'hover:bg-slate-100/70 dark:hover:bg-white/5'
                     }`}
                   >
                     <span className="min-w-0 flex-1 truncate text-[13px] font-bold text-emerald-700 dark:text-emerald-400">#{h.tag}</span>
-                    <span className="shrink-0 text-[10px] text-slate-400 dark:text-slate-500">{h.jumlah} posts</span>
+                    <span className="shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-white/10 dark:text-slate-300">{h.jumlah} posts</span>
                   </button>
                 ))}
               </div>
             )}
 
-            {isi.length > 0 && (() => {
-              const perJenis = new Map<string, Hasil[]>()
-              for (const h of isi) {
-                const a = perJenis.get(h.jenis)
-                if (a) a.push(h)
-                else perJenis.set(h.jenis, [h])
-              }
-              return [...perJenis.entries()].map(([jenis, daftar]) => (
-                <div key={jenis} className="mb-2">
-                  <div className="px-3 py-1 text-[10px] font-black uppercase tracking-wide text-slate-400 dark:text-slate-500">
-                    {NAMA_JENIS[jenis as keyof typeof NAMA_JENIS]}
-                  </div>
-                  {daftar.map((h) => {
-                    const kunci = `i${isi.indexOf(h)}-${h.ke}`
-                    return (
-                      <button
-                        key={kunci}
-                        onClick={() => pergi(h.ke)}
-                        className={`flex w-full flex-col items-start gap-0.5 rounded-xl px-3 py-2 text-left transition ${
-                          semua[sorot]?.kunci === kunci
-                            ? 'bg-emerald-50 ring-1 ring-emerald-500/30 dark:bg-emerald-950/40 dark:ring-emerald-500/40'
-                            : 'hover:bg-slate-100/70 dark:hover:bg-white/5'
-                        }`}
-                      >
-                        <span className="w-full truncate text-[13px] font-bold text-slate-900 dark:text-white">{h.judul}</span>
-                        <span className="w-full truncate text-[11px] text-slate-500 dark:text-slate-400">{h.ringkas}</span>
-                      </button>
-                    )
-                  })}
+            {isiTampil.datar.length > 0 && [...isiTampil.perJenis.entries()].map(([jenis, daftar]) => (
+              <div key={jenis} className="mb-2">
+                <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                  {NAMA_JENIS[jenis]}
                 </div>
-              ))
-            })()}
+                {daftar.map((h) => {
+                  const kunci = `i${isiTampil.datar.indexOf(h)}-${h.ke}`
+                  return (
+                    <button
+                      key={kunci}
+                      type="button"
+                      data-pmd-native="true"
+                      onClick={() => pergi(h.ke)}
+                      className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition ${
+                        semua[sorot]?.kunci === kunci
+                          ? 'bg-emerald-50 ring-1 ring-emerald-500/30 dark:bg-emerald-950/40 dark:ring-emerald-500/40'
+                          : 'hover:bg-slate-100/70 dark:hover:bg-white/5'
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <span className="block truncate text-[13px] font-semibold text-slate-900 dark:text-white">{h.judul}</span>
+                        <span className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-slate-500 dark:text-slate-400">{h.ringkas}</span>
+                      </div>
+                      <span className="shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-white/10 dark:text-slate-300">
+                        {KIND_PILL_LABEL[h.jenis]}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            ))}
           </div>
 
           {/* Footer Bar: Keyboard shortcuts & index count */}
-          <div className="hidden sm:flex items-center justify-between border-t border-black/[0.06] bg-slate-50/80 px-4 py-2 text-[11px] font-medium text-slate-400 dark:border-white/5 dark:bg-white/[0.02] dark:text-slate-500">
+          <div className="hidden items-center justify-between border-t border-black/[0.06] bg-slate-50/80 px-4 py-2 text-[11px] font-medium text-slate-500 dark:border-white/5 dark:bg-white/[0.02] dark:text-slate-400 sm:flex">
             <div className="flex items-center gap-3">
-              <span><kbd className="rounded border border-black/10 bg-white px-1.5 py-0.5 text-[9px] shadow-2xs dark:border-white/10 dark:bg-white/10">↑</kbd> <kbd className="rounded border border-black/10 bg-white px-1.5 py-0.5 text-[9px] shadow-2xs dark:border-white/10 dark:bg-white/10">↓</kbd> Navigate</span>
-              <span><kbd className="rounded border border-black/10 bg-white px-1.5 py-0.5 text-[9px] shadow-2xs dark:border-white/10 dark:bg-white/10">↵</kbd> Open</span>
-              <span><kbd className="rounded border border-black/10 bg-white px-1.5 py-0.5 text-[9px] shadow-2xs dark:border-white/10 dark:bg-white/10">Esc</kbd> Close</span>
+              <span><kbd className="rounded border border-black/15 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 shadow-2xs dark:border-white/20 dark:bg-white/10 dark:text-slate-300">↑</kbd> <kbd className="rounded border border-black/15 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 shadow-2xs dark:border-white/20 dark:bg-white/10 dark:text-slate-300">↓</kbd> Navigate</span>
+              <span><kbd className="rounded border border-black/15 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 shadow-2xs dark:border-white/20 dark:bg-white/10 dark:text-slate-300">↵</kbd> Open</span>
+              <span><kbd className="rounded border border-black/15 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 shadow-2xs dark:border-white/20 dark:bg-white/10 dark:text-slate-300">Esc</kbd> Close</span>
             </div>
             {jumlahIndeks > 0 && <span>{jumlahIndeks.toLocaleString('en-US')} entries</span>}
           </div>

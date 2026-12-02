@@ -5,7 +5,7 @@
   opacity: 0; will-change: transform, width, height;
   transform-origin: center;
 }
-.pmd-one-shape--light { background: #fff; box-shadow: 0 6px 20px rgba(0,0,0,.28); }
+.pmd-one-shape--light { background: #fff; box-shadow: 0 1px 3px rgba(15, 23, 42, .08), 0 1px 2px rgba(15, 23, 42, .05); }
 .pmd-one-shape--green { background: #00BF63; box-shadow: 0 6px 20px rgba(0,191,99,.28); }
 [data-one-shape] > :not(.pmd-one-shape) { position: relative; z-index: 1; }
 /* Anak aktif menyerahkan latarnya pada bentuk bersama. Spesifisitasnya sengaja

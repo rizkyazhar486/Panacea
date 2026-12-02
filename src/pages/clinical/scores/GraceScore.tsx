@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Prosa } from '../../../components/Prosa'
-import { Card, SectionTitle, Field, inputClass, Badge } from '../../../components/ui'
+import { Card, SectionTitle, Field, inputClass, Badge, SearchableSelect } from '../../../components/ui'
 import { IconHeart } from '../../../components/icons'
 import { getDemoTersimpan } from '../../../lib/profile'
 import { CopyNote } from '../../../components/CopyNote'
@@ -66,12 +66,12 @@ export function GraceScore() {
             <input className={inputClass} type="number" step="0.1" min={0} value={creat} onChange={(e) => setCreat(e.target.value)} />
           </Field>
           <Field label="Killip class">
-            <select className={inputClass} value={killip} onChange={(e) => setKillip(Number(e.target.value))}>
+            <SearchableSelect className={inputClass} value={killip} onChange={(e) => setKillip(Number(e.target.value))}>
               <option value={0}>I — no heart failure (0 pt)</option>
               <option value={1}>II — rales / elevated JVP (20 pt)</option>
               <option value={2}>III — pulmonary edema (39 pt)</option>
               <option value={3}>IV — cardiogenic shock (59 pt)</option>
-            </select>
+            </SearchableSelect>
           </Field>
         </div>
         <div className="mt-3 space-y-2">

@@ -1,5 +1,9 @@
 import { StrictMode, Suspense, lazy } from 'react'
+import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
+import { registerClientPortal } from './components/ui/clientPortal'
+
+registerClientPortal(createPortal)
 import { captureFoldsPreference } from './shared/ui/foldsPreference'
 import { buatPrefetcher, hematDataAktif, pasangPrefetchTautan, prefetchSaatSenggang } from './lib/prefetchRute'
 import { getUsageCounts } from './lib/usage'

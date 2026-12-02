@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useStore, uid } from '../../lib/store'
-import { Card, SectionTitle, Button, Field, inputClass, Badge } from '../../components/ui'
+import { Card, SectionTitle, Button, Field, inputClass, Badge, SearchableSelect } from '../../components/ui'
 import { IconBook, IconUpload, IconScissors, IconCheck, IconSparkle } from '../../components/icons'
 import { verifyMaterial } from '../../lib/ai'
 import { validateMaterialPrice } from '../../domains/marketplace'
@@ -79,14 +79,14 @@ export function Editor() {
           <Field label="Title"><input className={inputClass} value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
           <Field label="Specialty / Topic"><input className={inputClass} value={specialty} onChange={(e) => setSpecialty(e.target.value)} /></Field>
           <Field label="Category">
-            <select className={inputClass} value={category} onChange={(e) => setCategory(e.target.value as MaterialCategory)}>
+            <SearchableSelect className={inputClass} value={category} onChange={(e) => setCategory(e.target.value as MaterialCategory)}>
               {(['Catatan', 'Materi', 'Jurnal', 'Artikel'] as MaterialCategory[]).map((c) => <option key={c} value={c}>{CAT_LABELS[c]}</option>)}
-            </select>
+            </SearchableSelect>
           </Field>
           <Field label="Exam Track">
-            <select className={inputClass} value={exam} onChange={(e) => setExam(e.target.value as ExamTrack)}>
+            <SearchableSelect className={inputClass} value={exam} onChange={(e) => setExam(e.target.value as ExamTrack)}>
               {(['USMLE', 'UKMPPD', 'Umum'] as ExamTrack[]).map((c) => <option key={c} value={c}>{EXAM_LABELS[c]}</option>)}
-            </select>
+            </SearchableSelect>
           </Field>
         </div>
       </Card>

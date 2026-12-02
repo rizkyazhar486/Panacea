@@ -9,6 +9,7 @@ import {
   REGENERATION_HYPOTHESES,
   hypothesisFitScore,
 } from '../../lib/regenerationResearch'
+import { SearchableSelect } from '../ui/SearchableSelect'
 
 function pct(x: number) {
   return `${Math.round(x * 100)}%`
@@ -269,13 +270,13 @@ export function RegenerationResearchSandbox() {
         <aside className="space-y-4 2xl:sticky 2xl:top-4 2xl:self-start">
           <section className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.035]">
             <h2 className="text-sm font-black text-ink dark:text-white">Research intervention hypothesis</h2>
-            <select
+            <SearchableSelect
               className="mt-3 w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm text-ink dark:border-white/10 dark:bg-[#0b141d] dark:text-white"
               value={hypothesis.id}
               onChange={(e) => setHypothesisId(e.target.value)}
             >
               {compatibleHypotheses.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
-            </select>
+            </SearchableSelect>
             <div className="mt-3 flex items-center justify-between gap-2">
               <EvidenceBadge value={hypothesis.evidence} />
               <span className="text-xl font-black text-brand">{hypothesisFitScore(hypothesis, organ.id, hallmark.id)}/100</span>

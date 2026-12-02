@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { assessMeasurement, parseFetalTables, type FetalTables, type MeasureId, type ReferenceId } from '../engine/fetalBiometry'
+import { SearchableSelect } from '../../../components/ui/SearchableSelect'
 
 // Biometri janin terhadap acuan WHO 2017 / INTERGROWTH-21st. Dimuat malas saat dibuka; keluaran hanya posisi terhadap acuan terbit beserta sumbernya.
 const MEASURES: { id: MeasureId; label: string; hint: string }[] = [
@@ -51,9 +52,9 @@ export function FetalGrowthPanel({ baseUrl }: { baseUrl: string }) {
           </div>
           <div className="grid grid-cols-2 gap-2">
             <label className="col-span-2 text-[13px] font-bold">Measurement
-              <select value={measure} onChange={(e) => setMeasure(e.target.value as MeasureId)} className="mt-1 min-h-[44px] w-full rounded-xl border border-neutral-300 bg-white px-2 dark:border-white/15 dark:bg-white/5">
+              <SearchableSelect value={measure} onChange={(e) => setMeasure(e.target.value as MeasureId)} className="mt-1 min-h-[44px] w-full rounded-xl border border-neutral-300 bg-white px-2 dark:border-white/15 dark:bg-white/5">
                 {MEASURES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-              </select>
+              </SearchableSelect>
             </label>
             <label className="text-[13px] font-bold">Weeks
               <input inputMode="numeric" value={weeks} onChange={(e) => setWeeks(e.target.value)} aria-label="Gestational weeks" className="mt-1 min-h-[44px] w-full rounded-xl border border-neutral-300 bg-white px-3 dark:border-white/15 dark:bg-white/5" />

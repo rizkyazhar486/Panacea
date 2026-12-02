@@ -56,14 +56,14 @@ export function PanaceaZoneNav() {
 
   return (
     <nav
-      className="relative mx-auto flex min-h-[52px] w-full items-center justify-center rounded-[20px] border border-black/5 bg-white/85 p-1.5 shadow-sm backdrop-blur-xl dark:border-white/[.08] dark:bg-[#01040a]/90 dark:shadow-[0_12px_36px_rgba(0,0,0,.22)] sm:mx-0 sm:min-h-[56px] sm:w-auto sm:max-w-fit"
+      className="relative mx-auto flex min-h-[52px] w-full items-center justify-center rounded-[20px] border border-black/[.06] bg-slate-900/[.055] p-1.5 backdrop-blur-xl dark:border-white/[.08] dark:bg-[#01040a]/90 dark:shadow-[0_12px_36px_rgba(0,0,0,.22)] sm:mx-0 sm:min-h-[56px] sm:w-auto sm:max-w-fit"
       aria-label="Panacea super pages"
     >
       <div
         ref={railRef}
         data-one-shape="explicit"
         data-panacea-zone-rail="v1"
-        className="no-scrollbar grid w-full min-w-0 grid-cols-4 items-center gap-1 overflow-x-auto sm:flex sm:w-auto sm:justify-center sm:gap-1.5"
+        className="grid w-full min-w-0 grid-cols-4 items-center gap-1 overflow-visible sm:flex sm:w-auto sm:justify-center sm:gap-1.5"
       >
         <OneShape />
         {ZONES.map((zone) => (

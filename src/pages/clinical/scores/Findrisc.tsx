@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Prosa } from '../../../components/Prosa'
-import { Card, SectionTitle, Field, inputClass, Badge } from '../../../components/ui'
+import { Card, SectionTitle, Field, inputClass, Badge, SearchableSelect } from '../../../components/ui'
 import { IconActivity } from '../../../components/icons'
 import { getDemoTersimpan } from '../../../lib/profile'
 import { CopyNote } from '../../../components/CopyNote'
@@ -63,10 +63,10 @@ export function Findrisc() {
             <input className={inputClass} type="number" value={ageText} onChange={(e) => setAge(e.target.value)} />
           </Field>
           <Field label="Sex">
-            <select className={inputClass} value={sex} onChange={(e) => setSex(e.target.value as 'M' | 'F')}>
+            <SearchableSelect className={inputClass} value={sex} onChange={(e) => setSex(e.target.value as 'M' | 'F')}>
               <option value="M">Male</option>
               <option value="F">Female</option>
-            </select>
+            </SearchableSelect>
           </Field>
           <Field label="BMI (kg/m²)">
             <input className={inputClass} type="number" step="0.1" value={bmiText} onChange={(e) => setBmi(e.target.value)} />
@@ -89,11 +89,11 @@ export function Findrisc() {
             <input type="checkbox" className="h-4 w-4 rounded" checked={highGlucose} onChange={(e) => setHighGlucose(e.target.checked)} /> I've had high blood glucose before (e.g. in pregnancy or a check-up)
           </label>
           <Field label="Family history of diabetes">
-            <select className={inputClass} value={family} onChange={(e) => setFamily(Number(e.target.value) as 0 | 3 | 5)}>
+            <SearchableSelect className={inputClass} value={family} onChange={(e) => setFamily(Number(e.target.value) as 0 | 3 | 5)}>
               <option value={0}>None</option>
               <option value={3}>Grandparent, aunt/uncle, or cousin</option>
               <option value={5}>Parent, sibling, or own child</option>
-            </select>
+            </SearchableSelect>
           </Field>
         </div>
         {hasil.invalid.length > 0 && (

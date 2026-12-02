@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Card, SectionTitle, Field, inputClass, Badge } from '../../../components/ui'
+import { Card, SectionTitle, Field, inputClass, Badge, SearchableSelect } from '../../../components/ui'
 import { IconHeart, IconActivity, IconShield } from '../../../components/icons'
 import { getDemoTersimpan } from '../../../lib/profile'
 import { cvdRisk, fib4 as hitungFib4, ostIndex as hitungOst, parseNumberField } from '../../../domains/clinical-calculators'
@@ -64,9 +64,9 @@ export function RiskCalculators() {
         <div className="mt-3 grid grid-cols-3 gap-3">
           {numField('Age', ageText, setAge)}
           <Field label="Sex">
-            <select className={inputClass} value={sex} onChange={(e) => setSex(e.target.value as 'M' | 'F')}>
+            <SearchableSelect className={inputClass} value={sex} onChange={(e) => setSex(e.target.value as 'M' | 'F')}>
               <option value="M">Male</option><option value="F">Female</option>
-            </select>
+            </SearchableSelect>
           </Field>
           {numField('Weight (kg)', weightText, setWeight, 0.1)}
         </div>
