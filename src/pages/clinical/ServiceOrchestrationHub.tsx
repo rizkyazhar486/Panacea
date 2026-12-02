@@ -288,7 +288,7 @@ export function ServiceOrchestrationHub() {
   const [msTitle, setMsTitle] = useState('')
   const [msLicense, setMsLicense] = useState<ManuscriptRecord['licenseType']>('CC-BY-4.0')
   const [msRightsAuthorized, setMsRightsAuthorized] = useState(true)
-  const [msPriceIdr, setMsPriceIdr] = useState(0)
+  const [msPriceText, setMsPriceText] = useState('0')
   const [reviewNotes, setReviewNotes] = useState('')
 
   // My Services state
@@ -646,6 +646,12 @@ export function ServiceOrchestrationHub() {
       setPubNotice('Enter a manuscript title before submitting.')
       return
     }
+    const rawPrice = msPriceText.trim()
+    const parsedPrice = rawPrice === '' ? null : Number(rawPrice)
+    if (parsedPrice === null || !Number.isFinite(parsedPrice) || parsedPrice < 0) {
+      setPubNotice('Enter an explicit non-negative price in IDR (0 for open access).')
+      return
+    }
     setPubNotice(null)
     try {
       const res = await orchestrationFetch<{ manuscript: ManuscriptRecord }>('/api/orchestration/manuscripts', {
@@ -654,7 +660,7 @@ export function ServiceOrchestrationHub() {
           title: msTitle.trim(),
           licenseType: msLicense,
           distributionRightsAuthorized: msRightsAuthorized,
-          priceIdr: msPriceIdr,
+          priceIdr: parsedPrice,
         }),
       })
       setPubNotice(`Manuscript ${res.manuscript.manuscriptId} submitted (${res.manuscript.state}). Independent human verification required before publication.`)
@@ -1543,7 +1549,7 @@ export function ServiceOrchestrationHub() {
             </label>
             <label className="block text-xs font-bold">
               Authorized Access Price (IDR)
-              <input type="number" min={0} value={msPriceIdr} onChange={(e) => setMsPriceIdr(Math.max(0, Number(e.target.value) || 0))} className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal dark:border-white/15 dark:bg-slate-950" />
+              <input type="text" inputMode="numeric" value={msPriceText} onChange={(e) => setMsPriceText(e.target.value)} className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal dark:border-white/15 dark:bg-slate-950" />
             </label>
             <label className="flex min-h-[44px] items-center gap-2 self-end text-xs font-bold sm:col-span-2">
               <input type="checkbox" checked={msRightsAuthorized} onChange={(e) => setMsRightsAuthorized(e.target.checked)} />
