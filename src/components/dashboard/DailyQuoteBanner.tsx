@@ -51,10 +51,10 @@ export function DailyQuoteBanner() {
       data-daily-reminder="v1"
       data-pmd-unclamped="true"
       data-pmd-liquid="off"
-      className="relative mt-2 flex w-full justify-center px-3 sm:px-6"
+      className="relative mt-2 flex w-full justify-center px-3 sm:px-6 lg:px-8 xl:px-10"
     >
       <div
-        className="fly-in-drop motion-reduce:animate-none! pmd-surface-card pointer-events-auto relative w-full max-w-md overflow-hidden has-[details[open]]:min-h-[100px]"
+        className="fly-in-drop motion-reduce:animate-none! pmd-surface-card pointer-events-auto relative mx-auto w-full max-w-7xl overflow-hidden has-[details[open]]:min-h-[100px]"
         style={{
           animation: 'fly-in-drop 0.55s var(--ease-apple) both',
           borderRadius: '16px',
@@ -78,6 +78,7 @@ export function DailyQuoteBanner() {
           >
             <IconFlame size={15} className="shrink-0 text-amber-500" aria-hidden="true" />
             <span>Daily quote</span>
+            <span className="hidden text-xs font-normal text-slate-400 dark:text-slate-500 sm:inline">· Tap to read today&rsquo;s reflection</span>
           </summary>
           <div className="pb-3.5">
             <p

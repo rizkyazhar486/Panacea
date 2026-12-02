@@ -208,12 +208,12 @@ export function ConsultChat({
 
   if (compact) {
     return (
-      <div className="overflow-hidden rounded-[22px] border border-white/10 bg-black/35 text-white">
+      <div className="pmd-surface-grouped overflow-hidden rounded-[22px] text-slate-900 dark:text-white">
       <BatasKlaimKesehatan permukaan="care.consult-chat" />
-        <div className="flex min-h-11 items-center gap-2 border-b border-white/10 px-3">
-          <IconStethoscope size={16} className="text-emerald-300" />
-          <span className="min-w-0 flex-1 truncate text-[10px] font-black uppercase tracking-[.12em] text-white/65">{title ?? 'Visit camera'}</span>
-          <span className="shrink-0 text-[9px] font-bold text-white/35">{connected ? count + ' online' : 'connecting…'}</span>
+        <div className="flex min-h-11 items-center gap-2 border-b border-black/10 px-3 dark:border-white/10">
+          <IconStethoscope size={16} className="text-emerald-600 dark:text-emerald-400" />
+          <span className="min-w-0 flex-1 truncate text-[10px] font-extrabold uppercase tracking-[.12em] text-slate-700 dark:text-slate-200">{title ?? 'Visit camera'}</span>
+          <span className="shrink-0 text-[10px] font-bold text-slate-500 dark:text-slate-400">{connected ? count + ' online' : 'connecting…'}</span>
         </div>
 
         {inCall ? (
@@ -227,19 +227,21 @@ export function ConsultChat({
             </div>
           </div>
         ) : (
-          <div className="grid h-[220px] place-items-center bg-[#05070a] p-5 sm:h-[250px]">
+          <div className="grid h-[210px] place-items-center bg-slate-100/90 p-5 dark:bg-slate-950/90 sm:h-[230px]">
             <button
               type="button"
               onClick={() => void startCall()}
               disabled={!connected}
-              className="min-h-11 rounded-full bg-white px-5 text-xs font-black text-black transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-35"
+              data-pmd-native="true"
+              style={connected ? { backgroundColor: '#00a857', color: '#ffffff' } : undefined}
+              className="min-h-11 rounded-full border border-black/15 bg-white px-5 text-xs font-bold text-slate-800 shadow-xs transition active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-60 dark:border-white/15 dark:bg-white/10 dark:text-white"
             >
               {connected ? 'Start camera visit' : 'Connecting…'}
             </button>
           </div>
         )}
 
-        {callError ? <div className="border-t border-red-300/10 bg-red-500/[.08] px-3 py-2 text-[10px] font-semibold text-red-100/75">{callError}</div> : null}
+        {callError ? <div className="border-t border-rose-500/20 bg-rose-50 px-3 py-2 text-[11px] font-semibold text-rose-700 dark:border-rose-400/20 dark:bg-rose-500/10 dark:text-rose-200">{callError}</div> : null}
       </div>
     )
   }

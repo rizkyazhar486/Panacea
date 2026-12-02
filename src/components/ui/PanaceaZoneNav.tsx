@@ -56,14 +56,14 @@ export function PanaceaZoneNav() {
 
   return (
     <nav
-      className="relative mx-auto flex min-h-[52px] max-w-fit items-center justify-center rounded-[20px] border border-black/5 bg-white/80 p-1.5 shadow-sm backdrop-blur-xl dark:border-white/[.08] dark:bg-[#01040a]/90 dark:shadow-[0_12px_36px_rgba(0,0,0,.22)] sm:min-h-[56px]"
+      className="relative mx-auto flex min-h-[52px] w-full items-center justify-center rounded-[20px] border border-black/5 bg-white/85 p-1.5 shadow-sm backdrop-blur-xl dark:border-white/[.08] dark:bg-[#01040a]/90 dark:shadow-[0_12px_36px_rgba(0,0,0,.22)] sm:mx-0 sm:min-h-[56px] sm:w-auto sm:max-w-fit"
       aria-label="Panacea super pages"
     >
       <div
         ref={railRef}
         data-one-shape="explicit"
         data-panacea-zone-rail="v1"
-        className="no-scrollbar flex min-w-0 items-center gap-1 overflow-x-auto sm:justify-center sm:gap-1.5"
+        className="no-scrollbar grid w-full min-w-0 grid-cols-4 items-center gap-1 overflow-x-auto sm:flex sm:w-auto sm:justify-center sm:gap-1.5"
       >
         <OneShape />
         {ZONES.map((zone) => (
@@ -73,9 +73,10 @@ export function PanaceaZoneNav() {
             end={zone.to === '/'}
             data-one-shape-active={String(isZoneActive(zone.to, location.pathname === zone.to))}
             data-panacea-zone-active={String(isZoneActive(zone.to, location.pathname === zone.to))}
+            style={{ border: '1px solid transparent' }}
             className={({ isActive }) => {
               const selected = isZoneActive(zone.to, isActive)
-              return `grid h-11 min-w-[74px] shrink-0 place-items-center rounded-[14px] border px-3 text-[11px] font-bold transition duration-200 active:scale-[.98] sm:min-w-[92px] sm:px-3.5 sm:text-[12px] ${selected ? activeClass : idleClass}`
+              return `grid h-11 min-w-[74px] shrink-0 place-items-center rounded-[14px] px-2 text-[11px] font-bold transition duration-200 active:scale-[.98] sm:min-w-[92px] sm:px-3.5 sm:text-[12px] ${selected ? activeClass : idleClass}`
             }}
           >
             {zone.label}

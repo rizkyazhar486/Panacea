@@ -20,9 +20,9 @@
   display: flex;
   min-width: 0;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 6px;
+  justify-content: flex-start;
+  gap: 8px;
+  margin-bottom: 8px;
 }
 
 .pmd-recovery-head > strong {
@@ -62,7 +62,7 @@
 .pmd-recovery-head details p {
   position: absolute;
   z-index: 30;
-  right: 0;
+  left: 0;
   top: 34px;
   width: min(290px, 78vw);
   margin: 0;
@@ -102,12 +102,13 @@
   row-gap: 1px;
   align-items: center;
   padding: 6px 9px;
-  border: 1px solid var(--separator, rgba(15, 23, 42, 0.08));
+  border: 1px solid var(--separator, rgba(15, 23, 42, 0.1));
   border-radius: 13px;
   background: var(--surface-primary, #ffffff);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   color: #0f172a;
   text-decoration: none;
-  transition: transform 160ms ease, border-color 160ms ease, background-color 160ms ease;
+  transition: transform 160ms ease, border-color 160ms ease, background-color 160ms ease, box-shadow 160ms ease;
   --mode-color: #00a857;
 }
 

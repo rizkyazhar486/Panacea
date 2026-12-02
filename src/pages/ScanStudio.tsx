@@ -3,11 +3,8 @@ import { BatasKlaimKesehatan } from '../components/BatasKlaimKesehatan'
 
 export function ScanStudio() {
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-3 pb-10">
-      <DigitalTwinScanFlow />
-      <div className="flex justify-end px-1">
-        <BatasKlaimKesehatan permukaan="body.workspace" />
-      </div>
+    <div className="mx-auto w-full max-w-7xl space-y-4 pb-10">
+      <DigitalTwinScanFlow headerBadge={<BatasKlaimKesehatan permukaan="body.workspace" className="inline-block" />} />
     </div>
   )
 }

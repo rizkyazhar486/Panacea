@@ -283,7 +283,7 @@ export function PencarianGlobal({ buka, tutup }: { buka: boolean; tutup: () => v
                 <div className="mb-2 px-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
                   Popular
                 </div>
-                <div className="flex flex-wrap gap-1.5 px-0.5">
+                <div className="grid grid-cols-2 gap-1.5 px-0.5">
                   {[
                     { label: 'Clinical & Diagnosis', Icon: IconStethoscope, q: 'diagnosis' },
                     { label: 'Drug Catalog', Icon: IconPill, q: 'drug' },
@@ -296,10 +296,10 @@ export function PencarianGlobal({ buka, tutup }: { buka: boolean; tutup: () => v
                       data-pmd-native="true"
                       data-touch-compact="true"
                       onClick={() => setQ(term)}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-black/[0.08] bg-slate-50/90 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-emerald-500/35 hover:bg-emerald-50/70 hover:text-emerald-800 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10 dark:hover:text-white"
+                      className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-black/[0.08] bg-slate-50/90 px-3 py-2 text-xs font-medium text-slate-700 transition hover:border-emerald-500/35 hover:bg-emerald-50/70 hover:text-emerald-800 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10 dark:hover:text-white"
                     >
-                      <Icon size={13} className="text-emerald-600 dark:text-emerald-400" />
-                      <span>{label}</span>
+                      <Icon size={14} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+                      <span className="truncate">{label}</span>
                     </button>
                   ))}
                 </div>

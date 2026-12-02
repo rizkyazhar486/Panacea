@@ -3261,3 +3261,7 @@ html:not(.dark) body button[data-cta="primary"] {
     transform: none;
   }
 }
+
+html:not(.dark) [data-for-you-root] details.border-white\/10 {
+  border-color: var(--separator);
+}

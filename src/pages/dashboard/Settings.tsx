@@ -129,7 +129,9 @@ export function Settings() {
     setThemePrefState(p)
   }
   function chooseLang(l: Lang) {
-    setLang(l)
+    // setLang menolak bahasa yang kamusnya belum ada; jangan pindahkan state
+    // lokal kalau penolakan itu terjadi, supaya centangnya tidak berbohong.
+    if (!setLang(l)) return
     setLangState(l)
   }
 
@@ -264,19 +266,29 @@ export function Settings() {
           {LANGS.map((l) => (
             <button
               key={l.id}
+              type="button"
               onClick={() => chooseLang(l.id)}
+              disabled={!l.siap}
+              aria-disabled={!l.siap}
+              title={l.siap ? undefined : 'Translation coming soon'}
               className={`flex items-center gap-2.5 border text-left ${
                 S ? 'rounded-2xl p-4' : 'rounded-xl p-3'
               } ${
-                lang === l.id ? 'border-brand bg-brand-50' : 'border-neutral-200 hover:bg-neutral-50'
+                !l.siap
+                  ? 'cursor-not-allowed border-neutral-200 opacity-55'
+                  : lang === l.id
+                    ? 'border-brand bg-brand-50'
+                    : 'border-neutral-200 hover:bg-neutral-50'
               }`}
             >
               <span className={S ? 'text-2xl' : 'text-xl'}>{l.flag}</span>
               <span className="min-w-0 flex-1">
                 <span className={`block truncate font-bold ${S ? 'text-base' : 'text-sm'}`}>{l.native}</span>
-                <span className={`block text-neutral-500 ${S ? 'text-xs' : 'text-[11px]'}`}>{l.en}</span>
+                <span className={`block text-neutral-500 ${S ? 'text-xs' : 'text-[11px]'}`}>
+                  {l.siap ? l.en : 'Coming soon'}
+                </span>
               </span>
-              {lang === l.id && <IconCheck size={S ? 20 : 16} className="text-brand" />}
+              {l.siap && lang === l.id && <IconCheck size={S ? 20 : 16} className="text-brand" />}
             </button>
           ))}
         </div>

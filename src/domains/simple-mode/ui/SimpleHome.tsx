@@ -2,7 +2,7 @@ import { useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { LANGS, setLang, tr } from '../../../lib/i18n'
 import { useBahasa } from '../../../lib/useBahasa'
-import { IconAlertTriangle, IconChat, IconHeart, IconPill, IconSearch } from '../../../components/ui/icons'
+import { IconAlertTriangle, IconChat, IconCheck, IconHeart, IconPill, IconSearch } from '../../../components/ui/icons'
 import { SleepCheckin } from '../../recovery-checkin/index'
 import { readSimpleStart, writeSimpleStart } from '../adapters/simpleModeStorage'
 import { SEE_EVERYTHING_ROUTE, SIMPLE_ACTIONS, type SimpleAction } from '../model/simpleActions'
@@ -39,7 +39,7 @@ const tombolHairline = (aktif: boolean): CSSProperties => ({
   padding: '10px 14px',
   borderRadius: 14,
   border: aktif ? '1.5px solid #00a857' : '1px solid var(--separator)',
-  backgroundColor: aktif ? 'rgba(0, 168, 87, 0.12)' : 'var(--surface-secondary)',
+  backgroundColor: aktif ? 'rgba(0, 168, 87, 0.12)' : 'var(--surface-primary)',
   color: aktif ? '#007a3d' : 'var(--text-primary)',
   fontSize: 13.5,
   fontWeight: 600,
@@ -68,7 +68,7 @@ export function SimpleHome() {
   return (
     <main
       aria-labelledby="simple-title"
-      className="mx-auto w-full max-w-5xl px-4 py-5 pb-16 sm:px-6 lg:py-8"
+      className="mx-auto w-full max-w-6xl px-4 py-5 pb-16 sm:px-6 lg:flex lg:min-h-[calc(100dvh-140px)] lg:flex-col lg:justify-center lg:py-8"
       data-pmd-unclamped="true"
       data-pmd-liquid="off"
     >
@@ -83,9 +83,9 @@ export function SimpleHome() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
-        {/* Left 7 cols: 2x2 Apple high-contrast shortcut tiles */}
-        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:col-span-7">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-stretch">
+        {/* Left 7 cols: full-height 2x2 Apple high-contrast shortcut tiles matching right column */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-7 lg:auto-rows-fr">
           {SIMPLE_ACTIONS.map((a) => {
             const Icon = ACTION_ICONS[a.id]
             return (
@@ -93,21 +93,21 @@ export function SimpleHome() {
                 key={a.id}
                 to={a.to}
                 data-testid={`simple-${a.id}`}
-                className="group shadow-sm transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.99]"
+                className="group h-full shadow-sm transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.99]"
                 style={{ ...tombolBesar, background: a.background }}
               >
                 <span
                   aria-hidden="true"
-                  className="grid h-11 w-11 shrink-0 place-items-center rounded-xl"
+                  className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl"
                   style={{ backgroundColor: 'rgba(255, 255, 255, 0.2)', color: '#ffffff' }}
                 >
-                  <Icon size={22} />
+                  <Icon size={24} />
                 </span>
-                <span className="grid min-w-0 flex-1 gap-1 text-start" style={{ whiteSpace: 'normal' }}>
-                  <span className="text-[18px] font-bold leading-snug tracking-tight">{tr(a.label)}</span>
-                  <span className="text-[13px] font-medium leading-snug text-white/85">{tr(a.hint)}</span>
+                <span className="grid min-w-0 flex-1 gap-1.5 text-start" style={{ whiteSpace: 'normal' }}>
+                  <span className="text-[19px] font-bold leading-snug tracking-tight">{tr(a.label)}</span>
+                  <span className="text-[13.5px] font-medium leading-snug text-white/88">{tr(a.hint)}</span>
                 </span>
-                <span aria-hidden="true" className="shrink-0 text-sm text-white/75 transition-transform duration-150 group-hover:translate-x-0.5">
+                <span aria-hidden="true" className="shrink-0 text-sm text-white/80 transition-transform duration-150 group-hover:translate-x-0.5">
                   →
                 </span>
               </Link>
@@ -116,7 +116,7 @@ export function SimpleHome() {
         </div>
 
         {/* Right 5 cols: Sleep Check-in + Language & Display Preferences */}
-        <div className="space-y-4 lg:col-span-5">
+        <div className="flex flex-col justify-between gap-4 lg:col-span-5">
           <SleepCheckin />
 
           <section
@@ -138,13 +138,31 @@ export function SimpleHome() {
                     type="button"
                     data-pmd-native="true"
                     onClick={() => setLang(l.id)}
+                    disabled={!l.siap}
+                    aria-disabled={!l.siap}
                     aria-pressed={active}
                     lang={l.id}
-                    className={`flex h-full flex-col items-center justify-center gap-1 transition hover:border-emerald-500/40 ${spanLast}`}
-                    style={{ ...tombolHairline(active), minHeight: SENTUH, overflowWrap: 'normal' }}
+                    title={l.siap ? undefined : tr('Translation coming soon')}
+                    className={`relative flex h-full flex-col items-center justify-center gap-1 transition ${spanLast} ${
+                      l.siap ? 'hover:border-emerald-500/40' : 'cursor-not-allowed opacity-55'
+                    }`}
+                    style={{ ...tombolHairline(active && l.siap), minHeight: SENTUH, overflowWrap: 'normal' }}
                   >
+                    {active && l.siap && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute right-1.5 top-1.5 grid h-4 w-4 place-items-center rounded-full bg-[#00a857] text-white"
+                      >
+                        <IconCheck size={10} />
+                      </span>
+                    )}
                     <span aria-hidden="true" className="text-lg leading-none">{l.flag}</span>
                     <span className="text-[12px] font-semibold leading-tight">{l.native}</span>
+                    {!l.siap && (
+                      <span className="text-[10px] font-semibold leading-tight opacity-70">
+                        {tr('Coming soon')}
+                      </span>
+                    )}
                   </button>
                 )
               })}
@@ -154,10 +172,10 @@ export function SimpleHome() {
               <Link
                 to={SEE_EVERYTHING_ROUTE}
                 data-testid="simple-everything"
-                className="flex items-center justify-center gap-2 transition hover:border-emerald-500/40"
+                className="flex items-center justify-center gap-2 shadow-2xs transition hover:border-emerald-500/40"
                 style={tombolHairline(false)}
               >
-                <IconSearch size={15} className="shrink-0 opacity-75" />
+                <IconSearch size={16} className="shrink-0 text-slate-700 opacity-100 dark:text-slate-200" />
                 <span>{tr('See everything')}</span>
               </Link>
 
@@ -167,7 +185,7 @@ export function SimpleHome() {
                 onClick={ganti}
                 aria-pressed={mulaiDi}
                 data-testid="simple-start-toggle"
-                className="transition hover:border-emerald-500/40"
+                className="shadow-2xs transition hover:border-emerald-500/40"
                 style={tombolHairline(mulaiDi)}
               >
                 {mulaiDi ? tr('✓ This screen opens first. Tap to turn off.') : tr('Make this my first screen')}

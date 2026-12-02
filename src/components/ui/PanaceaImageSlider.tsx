@@ -55,6 +55,7 @@ export function PanaceaImageSlider() {
             <button
               key={slide.id}
               type="button"
+              data-touch-compact="true"
               aria-label={'Show ' + slide.label}
               aria-current={active === index ? 'true' : undefined}
               onClick={() => rail.current?.scrollToIndex(index)}

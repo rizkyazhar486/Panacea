@@ -92,8 +92,8 @@ function UbinMotivasiInner() {
         </Link>
       </div>
 
-      <div className="kaca rounded-3xl p-3">
-        <div className="flex items-center gap-3">
+      <div className="kaca grid grid-cols-1 gap-3 rounded-3xl p-3.5 lg:grid-cols-12 lg:items-center lg:gap-5">
+        <div className="flex min-w-0 items-center gap-3 lg:col-span-7">
           <span className="relative grid h-14 w-14 shrink-0 place-items-center">
             <svg width="56" height="56" viewBox="0 0 56 56" aria-hidden>
               <circle cx="28" cy="28" r={r} fill="none" strokeWidth="5" stroke="currentColor" className="text-neutral-200 dark:text-white/10" />
@@ -136,12 +136,17 @@ function UbinMotivasiInner() {
                 </span>
               </>
             ) : (
-              <span className="t-kecil text-neutral-500">Nothing logged this week yet.</span>
+              <span className="t-kecil block font-medium text-neutral-500" style={{ overflowWrap: 'normal', wordBreak: 'normal' }}>
+                Nothing logged this week yet.
+              </span>
             )}
           </div>
         </div>
 
-        <p className="t-mikro mt-2.5 border-t border-neutral-100 pt-2 leading-snug text-neutral-500 dark:border-white/10 dark:text-neutral-400">
+        <p
+          className="t-mikro border-t border-neutral-100 pt-2.5 leading-snug text-neutral-500 dark:border-white/10 dark:text-neutral-400 lg:col-span-5 lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0"
+          style={{ overflowWrap: 'normal' }}
+        >
           {kutipan.teks} <span className="text-neutral-400">— {kutipan.sumber}</span>
         </p>
       </div>

@@ -193,7 +193,14 @@
 .pmd-superpage-arrow { font-size: 14px; opacity: .38; transition: transform 220ms ease, opacity 220ms ease; }
 .pmd-superpage-tile:hover .pmd-superpage-arrow { transform: translate(2px,-2px); opacity: .88; }
 
-.pmd-image-slider { margin-top: 12px; }
+.pmd-image-slider { margin-top: 10px; }
+.pmd-image-slider .pmd-slidable-rail {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.pmd-image-slider .pmd-slidable-rail::-webkit-scrollbar {
+  display: none;
+}
 .pmd-image-slide {
   position: relative;
   display: block;
@@ -222,7 +229,7 @@
 }
 .pmd-image-slide-label strong { font-size: 15px; font-weight: 900; }
 .pmd-slider-footer {
-  margin-top: 9px;
+  margin-top: 6px;
   display: flex;
   align-items: center;
   justify-content: space-between;
