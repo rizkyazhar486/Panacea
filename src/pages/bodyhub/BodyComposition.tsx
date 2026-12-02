@@ -91,14 +91,17 @@ function BodyTypeGrid({ bmi, pbf, g }: { bmi: number; pbf: number; g: 'M' | 'F' 
     <div>
       <div className="text-xs font-bold text-neutral-500">Body Type</div>
       <div className="text-2xl font-extrabold text-ink">{label}</div>
-      <div className="mt-2 grid grid-cols-3 gap-1">
-        {CELLS.flatMap((r, ri) => r.map((c, ci) => (
-          <div key={`${ri}${ci}`}
-            className={'relative rounded-lg p-2 text-[10px] font-bold leading-tight ' + (ri === row && ci === col ? 'bg-amber-100 text-amber-700 ring-2 ring-amber-400' : 'bg-neutral-50 text-neutral-500')}>
-            {c}
-            {ri === row && ci === col && <span className="absolute bottom-1 right-1 h-2.5 w-2.5 rounded-full bg-amber-500" />}
-          </div>
-        )))}
+      <div className="mt-2 grid grid-cols-3 gap-1.5">
+        {CELLS.flatMap((r, ri) => r.map((c, ci) => {
+          const active = ri === row && ci === col
+          return (
+            <div key={`${ri}${ci}`}
+              className={'flex min-h-[40px] items-center justify-between gap-1 rounded-lg px-2 py-1.5 text-[10px] font-bold leading-tight ' + (active ? 'bg-amber-100 text-amber-800 ring-2 ring-amber-400' : 'bg-neutral-50 text-neutral-500')}>
+              <span className="min-w-0 break-words">{c}</span>
+              {active && <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-amber-500" />}
+            </div>
+          )
+        }))}
       </div>
       <div className="mt-1 flex justify-between text-[10px] text-neutral-500"><span>Low PBF</span><span>Normal</span><span>High</span></div>
     </div>
