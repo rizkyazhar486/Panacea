@@ -167,6 +167,7 @@ interface DB {
   facilityPrices?: FacilityPriceSubmission[] // crowd-sourced provider price board — real submissions, no fabricated numbers
   visitMemberships?: Record<string, VisitMembership> // canonical Visit OS patient/clinician authorization registry
   facilityLayouts?: Record<string, import('./domains/facility-architect/facilityStore.js').ServerFacilityLayoutRecord>
+  orchestration?: Record<string, unknown> // persistent transactional orchestration runtime state
 }
 
 // A real patient/doctor-submitted price for a facility, optionally scoped to
@@ -2001,4 +2002,13 @@ export function appendHrNotifications(email: string, notifs: Record<string, any>
 
 export function getHrNotifications(email: string): Record<string, any>[] {
   return db.hrNotifications?.[email] ?? []
+}
+
+export function getOrchestrationSnapshot(): Record<string, unknown> | undefined {
+  return db.orchestration
+}
+
+export function saveOrchestrationSnapshot(snapshot: Record<string, unknown>): void {
+  db.orchestration = snapshot
+  save()
 }

@@ -68,11 +68,61 @@ const HANDOVER_NEXT: Record<HandoverState, readonly HandoverState[]> = {
   ACTIONED: [],
 }
 
+export interface InterdepartmentalWorkflowSnapshot {
+  readonly tasks: InterdepartmentalTask[]
+  readonly handovers: DepartmentHandover[]
+  readonly seq: number
+}
+
 export class InterdepartmentalWorkflowManager {
   private readonly tasks = new Map<string, InterdepartmentalTask>()
   private readonly idemIndex = new Map<string, string>()
   private readonly handovers = new Map<string, DepartmentHandover>()
   private seq = 0
+
+  exportSnapshot(): InterdepartmentalWorkflowSnapshot {
+    return {
+      tasks: [...this.tasks.values()],
+      handovers: [...this.handovers.values()],
+      seq: this.seq,
+    }
+  }
+
+  hydrateSnapshot(snap: Partial<InterdepartmentalWorkflowSnapshot> | undefined): void {
+    if (!snap) return
+    this.tasks.clear()
+    this.idemIndex.clear()
+    this.handovers.clear()
+    let maxSeq = typeof snap.seq === 'number' && Number.isFinite(snap.seq) ? snap.seq : 0
+    for (const t of snap.tasks ?? []) {
+      this.tasks.set(t.taskId, t)
+      this.idemIndex.set(`${t.organizationId}::${t.idempotencyKey}`, t.taskId)
+      const n = Number(t.taskId.replace(/^task_/, ''))
+      if (Number.isFinite(n) && n > maxSeq) maxSeq = n
+    }
+    for (const h of snap.handovers ?? []) {
+      this.handovers.set(h.handoverId, h)
+      const n = Number(h.handoverId.replace(/^ho_/, ''))
+      if (Number.isFinite(n) && n > maxSeq) maxSeq = n
+    }
+    this.seq = maxSeq
+  }
+
+  getTask(taskId: string): InterdepartmentalTask | undefined {
+    return this.tasks.get(taskId)
+  }
+
+  getHandover(handoverId: string): DepartmentHandover | undefined {
+    return this.handovers.get(handoverId)
+  }
+
+  listHandovers(opts?: { organizationId?: string; patientUserId?: string }): DepartmentHandover[] {
+    return [...this.handovers.values()].filter((h) => {
+      if (opts?.organizationId && h.organizationId !== opts.organizationId) return false
+      if (opts?.patientUserId && h.patientUserId !== opts.patientUserId) return false
+      return true
+    })
+  }
 
   /**
    * Authorizes a clinical order and dispatches it to the destination department worklist.
@@ -268,10 +318,54 @@ function overlaps(aStart: number, aEnd: number, bStart: number, bEnd: number): b
   return aStart < bEnd && bStart < aEnd
 }
 
+export interface SurgerySchedulerSnapshot {
+  readonly cases: SurgicalCase[]
+  readonly proposals: EmergencyDisplacementProposal[]
+  readonly seq: number
+}
+
 export class SurgerySchedulerManager {
   private readonly cases = new Map<string, SurgicalCase>()
   private readonly proposals = new Map<string, EmergencyDisplacementProposal>()
   private seq = 0
+
+  exportSnapshot(): SurgerySchedulerSnapshot {
+    return {
+      cases: [...this.cases.values()],
+      proposals: [...this.proposals.values()],
+      seq: this.seq,
+    }
+  }
+
+  hydrateSnapshot(snap: Partial<SurgerySchedulerSnapshot> | undefined): void {
+    if (!snap) return
+    this.cases.clear()
+    this.proposals.clear()
+    let maxSeq = typeof snap.seq === 'number' && Number.isFinite(snap.seq) ? snap.seq : 0
+    for (const c of snap.cases ?? []) {
+      this.cases.set(c.caseId, c)
+      const n = Number(c.caseId.replace(/^surg_/, ''))
+      if (Number.isFinite(n) && n > maxSeq) maxSeq = n
+    }
+    for (const p of snap.proposals ?? []) {
+      this.proposals.set(p.proposalId, p)
+      const n = Number(p.proposalId.replace(/^eprop_/, ''))
+      if (Number.isFinite(n) && n > maxSeq) maxSeq = n
+    }
+    this.seq = maxSeq
+  }
+
+  listCases(opts?: { organizationId?: string; patientUserId?: string }): SurgicalCase[] {
+    return [...this.cases.values()].filter((c) => {
+      if (opts?.organizationId && c.organizationId !== opts.organizationId) return false
+      if (opts?.patientUserId && c.patientUserId !== opts.patientUserId) return false
+      return true
+    })
+  }
+
+  listProposals(organizationId?: string): EmergencyDisplacementProposal[] {
+    return [...this.proposals.values()].filter((p) => !organizationId || p.emergencyCaseInput.organizationId === organizationId)
+  }
 
   scheduleCase(input: {
     readonly organizationId: string
@@ -475,10 +569,52 @@ export interface PurchaseEntitlement {
   readonly grantedAtMs: number
 }
 
+export interface PublishingVerifierSnapshot {
+  readonly manuscripts: ManuscriptRecord[]
+  readonly entitlements: PurchaseEntitlement[]
+  readonly seq: number
+}
+
 export class PublishingVerifierManager {
   private readonly manuscripts = new Map<string, ManuscriptRecord>()
   private readonly entitlements = new Map<string, PurchaseEntitlement>()
   private seq = 0
+
+  exportSnapshot(): PublishingVerifierSnapshot {
+    return {
+      manuscripts: [...this.manuscripts.values()],
+      entitlements: [...this.entitlements.values()],
+      seq: this.seq,
+    }
+  }
+
+  hydrateSnapshot(snap: Partial<PublishingVerifierSnapshot> | undefined): void {
+    if (!snap) return
+    this.manuscripts.clear()
+    this.entitlements.clear()
+    let maxSeq = typeof snap.seq === 'number' && Number.isFinite(snap.seq) ? snap.seq : 0
+    for (const m of snap.manuscripts ?? []) {
+      this.manuscripts.set(m.manuscriptId, m)
+      const n = Number(m.manuscriptId.replace(/^ms_/, ''))
+      if (Number.isFinite(n) && n > maxSeq) maxSeq = n
+    }
+    for (const e of snap.entitlements ?? []) {
+      this.entitlements.set(`${e.userId}::${e.manuscriptId}`, e)
+      const n = Number(e.entitlementId.replace(/^ent_/, ''))
+      if (Number.isFinite(n) && n > maxSeq) maxSeq = n
+    }
+    this.seq = maxSeq
+  }
+
+  getManuscript(manuscriptId: string): ManuscriptRecord | undefined {
+    return this.manuscripts.get(manuscriptId)
+  }
+
+  listManuscripts(viewerUserId?: string): ManuscriptRecord[] {
+    return [...this.manuscripts.values()].filter(
+      (m) => m.state === 'PUBLISHED' || (Boolean(viewerUserId) && m.authorUserId === viewerUserId),
+    )
+  }
 
   submitManuscript(input: {
     readonly authorUserId: string
