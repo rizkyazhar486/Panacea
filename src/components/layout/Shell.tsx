@@ -660,7 +660,10 @@ export function Shell({ children }: { children: ReactNode }) {
   const spatialSurface = loc.pathname.startsWith('/body-explorer') || bodyExposureView
 
   return (
-    <div className="pmd-spectral-shell relative flex min-h-screen w-full">
+    <div
+      style={spacesOpen ? { zIndex: 50 } : undefined}
+      className={`pmd-spectral-shell relative flex min-h-screen w-full${spacesOpen ? ' z-50' : ''}`}
+    >
       {/* Kop surat untuk cetak/PDF — tampil hanya saat mencetak, di tiap halaman */}
       <div className="print-letterhead">
         <LogoMark size={28} />
@@ -669,7 +672,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <div className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">Longevity Medical-AI · Official Document</div>
         </div>
       </div>
-      <div className="relative z-10 flex min-w-0 flex-1 flex-col w-full">
+      <div className={`relative ${spacesOpen ? 'z-50' : 'z-10'} flex min-w-0 flex-1 flex-col w-full`}>
         {/* Pita tangkap: selalu ada di tepi atas, tidak pernah ikut menyingkir.
             Inilah yang memanggil bilah kembali — mengandalkan hover pada
             bilahnya sendiri mustahil, karena bilah yang tersembunyi sudah tidak
@@ -679,7 +682,8 @@ export function Shell({ children }: { children: ReactNode }) {
         <header
           ref={pasangBilah}
           data-panacea-command-bar={keadaanBilah}
-          className="kaca panacea-command-bar sticky top-0 z-10 flex items-center justify-between gap-1.5 rounded-none border-x-0 border-t-0 px-3 py-3 sm:gap-2 sm:px-5"
+          style={spacesOpen ? { zIndex: 50 } : undefined}
+          className={`kaca panacea-command-bar sticky top-0 ${spacesOpen ? 'z-50' : 'z-10'} flex items-center justify-between gap-1.5 rounded-none border-x-0 border-t-0 px-3 py-3 sm:gap-2 sm:px-5`}
         >
           <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
             <button
@@ -714,7 +718,7 @@ export function Shell({ children }: { children: ReactNode }) {
               <span className="flex min-w-0 flex-col leading-tight sm:hidden">
                 {konteksPonsel && (
                   <span className="truncate text-[10px] font-medium text-neutral-500 dark:text-neutral-400">
-                    {konteksPonsel}
+                    {konteksPonsel} ›
                   </span>
                 )}
                 <span className="truncate text-[13px] font-bold text-ink dark:text-white">
@@ -876,7 +880,7 @@ export function Shell({ children }: { children: ReactNode }) {
                     ? 'border-brand ring-2 ring-brand/30 dark:border-brand/70'
                     : 'border-black/10 hover:border-black/20 dark:border-white/15 dark:hover:border-white/30'
                 }`}
-                aria-label={tr('Account menu and sign out')}
+                aria-label="Menu akun dan keluar"
                 title={tr('Account & settings')}
                 aria-expanded={userMenuBuka}
               >
@@ -884,7 +888,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 <div className="relative">
                   <span
                     className="grid h-7 w-7 place-items-center rounded-full text-[11px] font-black shadow-inner transition-transform group-hover:scale-105"
-                    style={{ backgroundColor: '#00a857', color: '#ffffff' }}
+                    style={{ backgroundColor: '#047857', color: '#ffffff' }}
                   >
                     {account.name.slice(0, 2).toUpperCase()}
                   </span>
@@ -930,7 +934,7 @@ export function Shell({ children }: { children: ReactNode }) {
                     <div className="relative">
                       <span
                         className="grid h-10 w-10 place-items-center rounded-2xl text-xs font-black shadow-inner"
-                        style={{ backgroundColor: '#00a857', color: '#ffffff' }}
+                        style={{ backgroundColor: '#047857', color: '#ffffff' }}
                       >
                         {account.name.slice(0, 2).toUpperCase()}
                       </span>
@@ -1193,6 +1197,7 @@ export function Shell({ children }: { children: ReactNode }) {
       {/* Global Mobile Bottom Navbar (< 768px): cermin langsung dari 4 tujuan utama Desktop (Home · Scan · Sync · Profile) */}
       {typeof document !== 'undefined' &&
         !spatialSurface &&
+        !spacesOpen &&
         createPortal(
           <nav
             aria-label="Mobile bottom navigation"

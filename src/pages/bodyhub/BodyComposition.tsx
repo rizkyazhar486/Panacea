@@ -323,7 +323,7 @@ export function BodyComposition() {
                   type="button"
                   data-pmd-native="true"
                   onClick={() => setQuickOpen((x) => !x)}
-                  className="min-h-[34px] cursor-pointer rounded-full border border-emerald-500/35 px-3 text-[11px] font-semibold text-[#00a857] hover:bg-emerald-500/10"
+                  className="min-h-[34px] cursor-pointer rounded-full border border-emerald-500/35 px-3 text-[11px] font-semibold text-[#065f46] dark:text-emerald-400 hover:bg-emerald-500/10"
                 >
                   {quickOpen ? 'Done' : 'Quick edit'}
                 </button>
@@ -331,7 +331,7 @@ export function BodyComposition() {
             </div>
             {kurangSkor.length === 0 ? (
               <>
-                <div className="mt-1 text-4xl font-extrabold text-brand-dark">{d.score}<span className="text-sm font-medium text-neutral-500"> /100</span></div>
+                <div className="text-4xl font-extrabold text-brand-dark">{d.score}<span className="text-sm font-medium text-neutral-500"> /100</span></div>
                 <Badge tone={d.score >= 80 ? 'brand' : d.score >= 65 ? 'low' : 'critical'}>{d.score >= 80 ? 'Athletic' : d.score >= 65 ? 'Average' : 'Needs improvement'}</Badge>
                 <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
                   <div><span className="text-slate-500">BMI </span><b className="text-ink">{d.bmi.toFixed(1)}</b></div>
@@ -349,11 +349,7 @@ export function BodyComposition() {
               <BatasKlaimKesehatan permukaan="longevity.body-composition" />
             </div>
           </Card>
-          {kurangSkor.length === 0 ? (
-            <Card className="pmd-surface-card rounded-[20px] !p-5">
-              <BodyTypeGrid bmi={d.bmi} pbf={d.pbf} g={b.g} />
-            </Card>
-          ) : null}
+          {kurangSkor.length === 0 ? <Card className="pmd-surface-card rounded-[20px] !p-5"><BodyTypeGrid bmi={d.bmi} pbf={d.pbf} g={b.g} /></Card> : null}
         </div>
 
         {/* Quick Baseline 1-Click Setup right beside Score in 7 cols */}
@@ -370,7 +366,7 @@ export function BodyComposition() {
                     type="button"
                     data-pmd-native="true"
                     onClick={() => syncNow(false)}
-                    className="min-h-[40px] cursor-pointer rounded-full bg-[#00a857] px-4 py-1.5 text-xs font-semibold text-white transition hover:brightness-95 active:scale-95"
+                    className="min-h-[40px] cursor-pointer rounded-full bg-emerald-700 px-4 py-1.5 text-xs font-semibold text-white transition hover:brightness-95 active:scale-95"
                   >
                     Sync Wearable
                   </button>
@@ -398,7 +394,7 @@ export function BodyComposition() {
                       onClick={() => u({ g: sexVal })}
                       className={`min-h-[38px] cursor-pointer rounded-full px-4 text-xs font-semibold transition ${
                         active
-                          ? 'bg-[#00a857] text-white'
+                          ? 'bg-emerald-700 text-white'
                           : 'border border-black/10 text-slate-600 hover:bg-slate-50 dark:border-white/15 dark:text-slate-300'
                       }`}
                     >

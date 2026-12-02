@@ -11,6 +11,7 @@ import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 // rujukan dan aturan pemesanan yang tidak diperlukan sebelum rekamnya dibuka.
 const AutonomousFlow = lazy(() => import('../emr/AutonomousFlow'))
 const CodeMaxDoctorSdkConsole = lazy(() => import('../../components/clinical/CodeMaxDoctorSdkConsole'))
+const LongitudinalCareBriefPanel = lazy(() => import('../emr/LongitudinalCareBriefPanel'))
 import { IconEMR, IconCheck, IconSparkle, IconShield, IconBook } from '../../components/icons'
 import { BodyDiagram, type SystemFinding } from '../../components/BodyDiagram'
 import { ClinicalBodyTwin } from '../../components/ClinicalBodyTwin'
@@ -415,7 +416,12 @@ export function EMR() {
           <Suspense fallback={<Card><p className="text-sm text-neutral-500">Loading Longitudinal Care Brief…</p></Card>}>
             <LongitudinalCareBriefPanel
               record={draft}
-              vitals={state.vitals[activePatient.id] ?? []}
+              vitals={(state.vitals[activePatient.id] ?? []).flatMap((v) => [
+                { label: 'BP', value: `${v.systolic}/${v.diastolic}`, unit: 'mmHg', at: v.takenAt },
+                { label: 'HR', value: v.heartRate, unit: 'bpm', at: v.takenAt },
+                { label: 'SpO2', value: v.spo2, unit: '%', at: v.takenAt },
+                { label: 'Temp', value: v.tempC, unit: '°C', at: v.takenAt },
+              ])}
               patientName={activePatient.name}
               clinicianName={acc?.name || state.settings.doctorName || 'Dokter'}
             />

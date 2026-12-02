@@ -200,10 +200,8 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
                 role="tab"
                 aria-selected={active}
                 data-pmd-native="true"
-                data-touch-compact="true"
-                onClick={() => setProfileTab(item.id)}
-                style={{ minHeight: 34, height: 34 }}
-                className={`cursor-pointer whitespace-nowrap rounded-full px-4 text-[13px] font-semibold transition ${
+                        onClick={() => setProfileTab(item.id)}
+                className={`min-h-[44px] lg:min-h-[34px] cursor-pointer whitespace-nowrap rounded-full px-4 text-[13px] font-semibold transition ${
                   active
                     ? 'bg-white text-slate-900 shadow-xs dark:bg-neutral-800 dark:text-white'
                     : 'bg-transparent text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white'
@@ -315,7 +313,7 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
                 type="button"
                 data-pmd-native="true"
                 onClick={openEdit}
-                className="pmd-btn-secondary flex min-h-[42px] items-center justify-center rounded-xl px-3 text-xs font-bold"
+                className="pmd-btn-secondary flex min-h-[44px] items-center justify-center rounded-xl px-3 text-xs font-bold"
               >
                 Edit profile
               </button>
@@ -323,7 +321,7 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
                 type="button"
                 data-pmd-native="true"
                 onClick={() => void shareProfile()}
-                className="pmd-btn-secondary flex min-h-[42px] items-center justify-center rounded-xl px-3 text-xs font-bold"
+                className="pmd-btn-secondary flex min-h-[44px] items-center justify-center rounded-xl px-3 text-xs font-bold"
               >
                 Share profile
               </button>
@@ -331,8 +329,8 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
                 type="button"
                 data-pmd-native="true"
                 onClick={() => setQrOpen(true)}
-                style={{ backgroundColor: '#00a857', color: '#ffffff' }}
-                className="col-span-2 flex min-h-[42px] items-center justify-center rounded-xl px-3 text-xs font-bold transition hover:opacity-95 sm:col-span-1"
+                style={{ backgroundColor: '#047857', color: '#ffffff' }}
+                className="col-span-2 flex min-h-[44px] items-center justify-center rounded-xl px-3 text-xs font-bold transition hover:opacity-95 sm:col-span-1"
               >
                 One-Scan QR Pass
               </button>
@@ -353,7 +351,7 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
                 type="button"
                 data-pmd-native="true"
                 onClick={() => setFamilyOpen((v) => !v)}
-                style={{ backgroundColor: '#00a857', color: '#ffffff' }}
+                style={{ backgroundColor: '#047857', color: '#ffffff' }}
                 className="min-h-[40px] rounded-full px-4 py-2 text-xs font-bold transition hover:opacity-95 active:scale-95"
               >
                 {familyOpen ? 'Close' : '+ Add Profile'}
@@ -433,7 +431,7 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
                 <button
                   type="submit"
                   data-pmd-native="true"
-                  style={{ backgroundColor: '#00a857', color: '#ffffff' }}
+                  style={{ backgroundColor: '#047857', color: '#ffffff' }}
                   className="min-h-[44px] rounded-xl px-4 text-xs font-bold sm:col-span-2"
                 >
                   {tr('Save profile')}
@@ -482,7 +480,7 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
                     data-pmd-native="true"
                     onClick={() => setTab(t.id)}
                     aria-label={t.label}
-                    className={`flex min-h-[42px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-xs font-bold transition sm:flex-1 ${
+                    className={`flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-xs font-bold transition sm:flex-1 ${
                       active
                         ? 'bg-white text-slate-900 shadow-xs dark:bg-neutral-800 dark:text-white'
                         : 'bg-transparent text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white'
@@ -532,7 +530,7 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
               <button type="button" data-pmd-native="true" onClick={() => fileRef.current?.click()} disabled={busy} className="relative h-24 w-24 rounded-full bg-transparent p-0" aria-label="Upload photo">
                 {draft.avatar
                   ? <img src={draft.avatar} alt="" className="h-24 w-24 rounded-full object-cover" />
-                  : <span className="grid h-24 w-24 place-items-center rounded-full text-2xl font-black" style={{ backgroundColor: '#00a857', color: '#ffffff' }}>{account.name.slice(0, 2).toUpperCase()}</span>}
+                  : <span className="grid h-24 w-24 place-items-center rounded-full text-2xl font-black" style={{ backgroundColor: '#047857', color: '#ffffff' }}>{account.name.slice(0, 2).toUpperCase()}</span>}
                 <span className="absolute bottom-0 right-0 grid h-7 w-7 place-items-center rounded-full border-2 border-white bg-white text-xs text-slate-800 shadow-xs dark:border-neutral-900 dark:bg-neutral-800 dark:text-white">📷</span>
               </button>
               <span className="text-[11px] text-slate-500 dark:text-slate-400">{busy ? 'Uploading…' : 'Tap to change photo'}</span>
@@ -559,7 +557,7 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
                 <div className="mt-1 flex gap-2">
                   {(['L', 'P', '-'] as const).map((s) => (
                     <button key={s} type="button" data-pmd-native="true" onClick={() => setDraft((d) => ({ ...d, sex: s }))}
-                      style={draft.sex === s ? { backgroundColor: '#00a857', color: '#ffffff' } : undefined}
+                      style={draft.sex === s ? { backgroundColor: '#047857', color: '#ffffff' } : undefined}
                       className={`flex-1 rounded-xl py-2 text-xs font-bold ${draft.sex === s ? '' : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300'}`}>{SEX_LABEL[s]}</button>
                   ))}
                 </div>
@@ -582,7 +580,7 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
               </label>
             </div>
 
-            <button type="button" data-pmd-native="true" onClick={saveProfile} style={{ backgroundColor: '#00a857', color: '#ffffff' }} className="mt-5 w-full rounded-2xl py-3 text-base font-bold">Save Profile</button>
+            <button type="button" data-pmd-native="true" onClick={saveProfile} style={{ backgroundColor: '#047857', color: '#ffffff' }} className="mt-5 w-full rounded-2xl py-3 text-base font-bold">Save Profile</button>
           </div>
         </div>
         </Portal>

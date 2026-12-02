@@ -163,7 +163,7 @@ export const PersonalBodyGlassTelemetry: React.FC<PersonalBodyGlassTelemetryProp
     {
       id: 'NEURO' as const,
       label: 'Autonomic',
-      jewel: '#AF52DE',
+      jewel: '#C084FC',
       score: derivedSleepScore != null ? `${derivedSleepScore}%` : '—',
       metric: `HRV ${rmssd != null ? `${Math.round(rmssd)} ms` : '—'} · Sleep ${sleepH != null ? `${sleepH.toFixed(1)} h` : '—'}`,
       desc:
@@ -209,7 +209,7 @@ export const PersonalBodyGlassTelemetry: React.FC<PersonalBodyGlassTelemetryProp
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/10 pb-3.5 dark:border-white/10">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-[#00a857]" />
+            <span className="h-2 w-2 rounded-full bg-[#047857]" />
             <span className="font-astro-mono text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Longitudinal Telemetry · Recorded Signals Only
             </span>
@@ -250,7 +250,7 @@ export const PersonalBodyGlassTelemetry: React.FC<PersonalBodyGlassTelemetryProp
           <div className="relative flex h-[64px] w-[64px] shrink-0 items-center justify-center">
             <svg className="h-[64px] w-[64px] -rotate-90" viewBox="0 0 88 88">
               <circle cx="44" cy="44" r="36" stroke="currentColor" className="text-slate-200 dark:text-white/10" strokeWidth="7" fill="none" />
-              <circle cx="44" cy="44" r="36" stroke="#00a857" strokeWidth="7" strokeDasharray={C} strokeDashoffset={recoveryOffset} strokeLinecap="round" fill="none" />
+              <circle cx="44" cy="44" r="36" stroke="#047857" strokeWidth="7" strokeDasharray={C} strokeDashoffset={recoveryOffset} strokeLinecap="round" fill="none" />
             </svg>
             <span className="absolute text-[13px] font-bold text-emerald-700 dark:text-emerald-400">
               {derivedRecovery != null ? `${derivedRecovery}%` : '—'}

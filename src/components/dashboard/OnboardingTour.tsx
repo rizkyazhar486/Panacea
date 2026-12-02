@@ -35,6 +35,7 @@ export function OnboardingTour() {
       isOpen={show}
       onClose={close}
       title="Welcome to Panaceamed"
+      ariaLabel="New user guide"
       subtitle="Here is how your workspace is organized"
       maxWidth="md"
       footer={(

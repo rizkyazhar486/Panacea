@@ -32,15 +32,13 @@ export function InfoDisclosure({
         ref={triggerRef}
         type="button"
         data-pmd-native="true"
-        data-touch-compact="true"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-label={label}
         title={title}
-        style={{ width: 28, height: 28, minWidth: 28, minHeight: 28 }}
-        className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-neutral-400 bg-neutral-100 font-mono text-xs font-bold text-neutral-800 transition hover:border-cyan-600 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40 dark:border-white/20 dark:bg-white/[0.08] dark:text-slate-100 dark:hover:border-cyan-400/60 dark:hover:text-white"
+        className="inline-flex min-h-[44px] min-w-[44px] lg:min-h-[32px] lg:min-w-[32px] cursor-pointer items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40"
       >
-        <span aria-hidden="true">i</span>
+        <span aria-hidden="true" className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-neutral-400 bg-neutral-100 font-mono text-xs font-bold text-neutral-800 transition hover:border-cyan-600 hover:text-ink dark:border-white/20 dark:bg-white/[0.08] dark:text-slate-100 dark:hover:border-cyan-400/60 dark:hover:text-white">i</span>
       </button>
       <FloatingIconPopover
         open={open}

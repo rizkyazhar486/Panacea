@@ -5,7 +5,7 @@ import { registerClientPortal } from './components/ui/clientPortal'
 
 registerClientPortal(createPortal)
 import { captureFoldsPreference } from './shared/ui/foldsPreference'
-import { buatPrefetcher, hematDataAktif, pasangPrefetchTautan, prefetchSaatSenggang } from './lib/prefetchRute'
+import { buatPrefetcher, hematDataAktif, pasangPrefetchTautan, prefetchSaatSenggang } from './app/prefetchRute'
 import { getUsageCounts } from './lib/usage'
 import { pasangPelaporGalat } from './lib/laporGalatKlien'
 import { API_BASE } from './lib/api'

@@ -13,8 +13,8 @@ import {
   hematDataAktif,
   pasangPrefetchTautan,
   prefetchSaatSenggang,
-} from '../../src/lib/prefetchRute.ts'
-import { PETA_PREFETCH_RUTE } from '../../src/lib/petaPrefetchRute.gen.ts'
+} from '../../src/app/prefetchRute.ts'
+import { PETA_PREFETCH_RUTE } from '../../src/app/petaPrefetchRute.gen.ts'
 import { ekstrakPeta, render } from '../bangun/gen-peta-prefetch.mjs'
 
 const AKAR = resolve(process.cwd())
@@ -226,7 +226,7 @@ assert.equal(hematDataAktif(undefined), false)
   const sumber = readFileSync(join(AKAR, 'src', 'main.tsx'), 'utf8')
   const { peta } = ekstrakPeta(sumber)
   const diharapkan = render(peta)
-  const sekarang = readFileSync(join(AKAR, 'src', 'lib', 'petaPrefetchRute.gen.ts'), 'utf8')
+  const sekarang = readFileSync(join(AKAR, 'src', 'app', 'petaPrefetchRute.gen.ts'), 'utf8')
   assert.equal(
     sekarang,
     diharapkan,
@@ -242,12 +242,12 @@ assert.equal(hematDataAktif(undefined), false)
   for (const k of kunci) assert.ok(k.startsWith('/'), `kunci bukan path rute: ${k}`)
   assert.equal(new Set(kunci).size, kunci.length, 'tidak boleh ada kunci ganda')
 
-  const isi = readFileSync(join(AKAR, 'src', 'lib', 'petaPrefetchRute.gen.ts'), 'utf8')
+  const isi = readFileSync(join(AKAR, 'src', 'app', 'petaPrefetchRute.gen.ts'), 'utf8')
   const ext = ['.ts', '.tsx', '/index.ts', '/index.tsx']
   let diperiksa = 0
   for (const m of isi.matchAll(/import\("([^"]+)"\)/g)) {
     const spesifier = m[1]
-    const dasar = resolve(join(AKAR, 'src', 'lib'), spesifier)
+    const dasar = resolve(join(AKAR, 'src', 'app'), spesifier)
     assert.ok(
       ext.some((e) => existsSync(dasar + e)) || existsSync(dasar),
       `modul yang dirujuk peta prefetch tidak ada: ${spesifier}`,

@@ -270,7 +270,7 @@ export function UnifiedBodyWorkspace() {
                 'Open More features for specialist tools.',
               ].map((langkah, i) => (
                 <li key={langkah} className="flex gap-2">
-                  <span className="font-bold text-[#00a857]">{i + 1}</span>
+                  <span className="font-bold text-[#047857] dark:text-emerald-400 dark:text-emerald-400">{i + 1}</span>
                   {langkah}
                 </li>
               ))}
@@ -358,13 +358,13 @@ function YourBodyDailyStrip({ activeKey }: { readonly activeKey: BodyView }) {
       data-pmd-liquid="off"
     >
       <div className="min-w-0">
-        <div className="text-[11px] font-bold uppercase tracking-wider text-[#00a857]">{copy.title}</div>
+        <div className="text-[11px] font-bold uppercase tracking-wider text-[#047857] dark:text-emerald-400 dark:text-emerald-400">{copy.title}</div>
         <div className="mt-0.5 text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>{copy.detail}</div>
       </div>
       <Link
         to={copy.to}
         data-pmd-native="true"
-        className="inline-flex min-h-[44px] items-center rounded-full border px-4 text-xs font-semibold text-[#00a857] transition hover:border-emerald-500/40"
+        className="inline-flex min-h-[44px] items-center rounded-full border px-4 text-xs font-semibold text-[#047857] dark:text-emerald-400 transition hover:border-emerald-500/40"
         style={{
           backgroundColor: 'var(--surface-secondary)',
           borderColor: 'var(--separator)',

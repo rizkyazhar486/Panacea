@@ -263,12 +263,10 @@ export function Settings() {
               key={item.id}
               type="button"
               data-pmd-native="true"
-              data-touch-compact="true"
-              onClick={() => jumpTo(item.id)}
-              style={{ height: 34, minHeight: 34 }}
-              className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[12px] font-semibold transition ${
+                    onClick={() => jumpTo(item.id)}
+              className={`inline-flex min-h-[44px] lg:min-h-[44px] lg:min-h-[34px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[12px] font-semibold transition ${
                 active
-                  ? 'bg-[#00a857] text-white shadow-2xs'
+                  ? 'bg-emerald-700 text-white shadow-2xs'
                   : 'border border-black/[0.08] bg-white text-slate-600 dark:border-white/10 dark:bg-[#15171b] dark:text-slate-300'
               }`}
             >
@@ -299,16 +297,16 @@ export function Settings() {
                     type="button"
                     data-pmd-native="true"
                     onClick={() => jumpTo(item.id)}
-                    className={`flex min-h-[40px] w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13px] font-medium transition ${
+                    className={`flex min-h-[44px] lg:min-h-[40px] w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-[13px] font-medium transition ${
                       active
-                        ? 'bg-[#00a857]/12 font-semibold text-[#008f49] dark:bg-[#00a857]/20 dark:text-emerald-300'
+                        ? 'bg-emerald-700/12 font-semibold text-[#065f46] dark:bg-emerald-700/20 dark:text-emerald-300'
                         : 'text-slate-700 hover:bg-slate-100/80 dark:text-slate-300 dark:hover:bg-white/[0.06]'
                     }`}
                   >
                     <span
                       className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg ${
                         active
-                          ? 'bg-[#00a857] text-white'
+                          ? 'bg-emerald-700 text-white'
                           : 'bg-slate-100 text-slate-600 dark:bg-white/[0.08] dark:text-slate-300'
                       }`}
                     >
@@ -425,7 +423,7 @@ export function Settings() {
                     aria-disabled={!l.siap}
                     className={`flex min-h-[54px] cursor-pointer items-center gap-3 rounded-2xl border px-3.5 py-2.5 text-left transition ${
                       active
-                        ? 'border-[#00a857] bg-[#00a857]/[0.08] dark:border-emerald-400/70 dark:bg-emerald-500/15'
+                        ? 'border-[#047857] bg-emerald-700/[0.08] dark:border-emerald-400/70 dark:bg-emerald-500/15'
                         : 'border-black/[0.08] bg-slate-50/70 hover:bg-slate-100/80 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.08]'
                     }`}
                   >
@@ -433,7 +431,7 @@ export function Settings() {
                       aria-hidden="true"
                       className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[11px] font-bold ${
                         active
-                          ? 'bg-[#00a857] text-white'
+                          ? 'bg-emerald-700 text-white'
                           : 'bg-slate-200/80 text-slate-700 dark:bg-white/10 dark:text-slate-200'
                       }`}
                     >
@@ -445,7 +443,7 @@ export function Settings() {
                       </span>
                       <span className="block text-[12px] text-slate-500 dark:text-slate-400">{l.en}</span>
                     </span>
-                    {active && <IconCheck size={17} className="shrink-0 text-[#00a857] dark:text-emerald-400" />}
+                    {active && <IconCheck size={17} className="shrink-0 text-[#047857] dark:text-emerald-400" />}
                   </button>
                 )
               })}
@@ -460,13 +458,11 @@ export function Settings() {
                     key={l.id}
                     type="button"
                     data-pmd-native="true"
-                    data-touch-compact="true"
-                    onClick={() => chooseLang(l.id)}
+                                onClick={() => chooseLang(l.id)}
                     disabled={!l.siap}
                     aria-disabled={!l.siap}
                     title="Translation coming soon"
-                    style={{ height: 26, minHeight: 26 }}
-                    className="inline-flex cursor-not-allowed items-center rounded-full border border-black/[0.06] bg-white px-2.5 text-[11px] font-medium text-slate-500 opacity-65 dark:border-white/10 dark:bg-white/[0.05] dark:text-slate-400"
+                    className="inline-flex min-h-[44px] min-w-[44px] lg:min-h-[26px] cursor-not-allowed items-center rounded-full border border-black/[0.06] bg-white px-2.5 text-[11px] font-medium text-slate-500 opacity-65 dark:border-white/10 dark:bg-white/[0.05] dark:text-slate-400"
                   >
                     {l.native}
                   </button>
@@ -506,7 +502,7 @@ export function Settings() {
               icon={<IconShield size={18} />}
               title={t('security', lang)}
               subtitle={t('securitySub', lang)}
-              iconBg="bg-emerald-500/12 text-[#00a857] dark:bg-emerald-400/15 dark:text-emerald-300"
+              iconBg="bg-emerald-500/12 text-[#047857] dark:bg-emerald-400/15 dark:text-emerald-300"
             />
             <div className="divide-y divide-black/[0.06] overflow-hidden rounded-2xl border border-black/[0.06] bg-slate-50/60 dark:divide-white/[0.08] dark:border-white/10 dark:bg-white/[0.03]">
               <LinkRow icon={<IconUser size={16} />} title={t('editProfile', lang)} sub={t('editProfileSub', lang)} onClick={() => nav('/profile')} simple={S} />
@@ -517,7 +513,7 @@ export function Settings() {
                   onClick={() => setShowPwd((v) => !v)}
                   className="flex min-h-[54px] w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition hover:bg-black/[0.025] dark:hover:bg-white/[0.04]"
                 >
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-500/12 text-[#00a857] dark:bg-emerald-500/18 dark:text-emerald-300">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-500/12 text-[#047857] dark:bg-emerald-500/18 dark:text-emerald-300">
                     <IconKey size={16} />
                   </span>
                   <span className="min-w-0 flex-1">
@@ -569,14 +565,12 @@ export function Settings() {
                           role="radio"
                           aria-checked={active}
                           data-pmd-native="true"
-                          data-touch-compact="true"
-                          onClick={() => changeAutoExportMode(opt.id)}
+                                            onClick={() => changeAutoExportMode(opt.id)}
                           style={{
-                            minHeight: 32,
-                            backgroundColor: active ? '#00a857' : 'transparent',
+                                                        backgroundColor: active ? '#047857' : 'transparent',
                             color: active ? '#ffffff' : undefined,
                           }}
-                          className={`cursor-pointer whitespace-nowrap rounded-lg px-2.5 py-1 text-[12px] font-semibold transition ${
+                          className={`min-h-[44px] lg:min-h-[44px] lg:min-h-[34px] cursor-pointer whitespace-nowrap rounded-lg px-2.5 py-1 text-[12px] font-semibold transition ${
                             active
                               ? 'shadow-2xs'
                               : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
@@ -602,14 +596,14 @@ export function Settings() {
                       type="button"
                       data-pmd-native="true"
                       onClick={() => exportData(fmt.id)}
-                      className="min-h-[40px] cursor-pointer rounded-xl border border-black/[0.08] bg-white px-3 text-[13px] font-semibold text-slate-800 transition hover:border-emerald-500/40 hover:bg-emerald-50/50 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-100 dark:hover:border-emerald-400/40 dark:hover:bg-white/10"
+                      className="min-h-[44px] lg:min-h-[40px] cursor-pointer rounded-xl border border-black/[0.08] bg-white px-3 text-[13px] font-semibold text-slate-800 transition hover:border-emerald-500/40 hover:bg-emerald-50/50 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-100 dark:hover:border-emerald-400/40 dark:hover:bg-white/10"
                     >
                       {fmt.label}
                     </button>
                   ))}
                 </div>
                 {exportNote && (
-                  <p role="status" className="mt-2.5 font-mono text-[12px] text-[#008f49] dark:text-emerald-300">
+                  <p role="status" className="mt-2.5 font-mono text-[12px] text-[#065f46] dark:text-emerald-300">
                     {exportNote}
                   </p>
                 )}
@@ -628,7 +622,7 @@ export function Settings() {
                   type="button"
                   data-pmd-native="true"
                   onClick={resetDemo}
-                  className="min-h-[38px] shrink-0 cursor-pointer rounded-xl border border-black/[0.08] bg-white px-3.5 text-[13px] font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-white/12 dark:bg-white/[0.07] dark:text-slate-200 dark:hover:bg-white/12"
+                  className="min-h-[44px] lg:min-h-[44px] lg:min-h-[34px] shrink-0 cursor-pointer rounded-xl border border-black/[0.08] bg-white px-3.5 text-[13px] font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-white/12 dark:bg-white/[0.07] dark:text-slate-200 dark:hover:bg-white/12"
                 >
                   Reset
                 </button>
@@ -717,15 +711,13 @@ function FeedbackCard({ simple: S }: { simple: boolean }) {
               key={k}
               type="button"
               data-pmd-native="true"
-              data-touch-compact="true"
-              onClick={() => setKind(k)}
+                    onClick={() => setKind(k)}
               style={{
                 height: 32,
-                minHeight: 32,
-                backgroundColor: active ? '#00a857' : undefined,
+                                backgroundColor: active ? '#047857' : undefined,
                 color: active ? '#ffffff' : undefined,
               }}
-              className={`cursor-pointer rounded-full px-3 text-[12px] font-semibold transition ${
+              className={`min-h-[44px] lg:min-h-[44px] lg:min-h-[34px] cursor-pointer rounded-full px-3 text-[12px] font-semibold transition ${
                 active
                   ? 'shadow-2xs'
                   : 'border border-black/[0.06] bg-slate-100/80 text-slate-600 hover:bg-slate-200/70 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-300'
@@ -737,7 +729,7 @@ function FeedbackCard({ simple: S }: { simple: boolean }) {
         })}
       </div>
       <textarea
-        className={`mt-3 w-full rounded-2xl border border-black/[0.08] bg-slate-50/70 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 outline-none focus:border-[#00a857] focus:bg-white focus:ring-2 focus:ring-emerald-500/15 dark:border-white/12 dark:bg-white/[0.04] dark:text-white dark:placeholder:text-slate-500 dark:focus:bg-white/[0.07] ${S ? 'text-base' : 'text-[14px]'}`}
+        className={`mt-3 w-full rounded-2xl border border-black/[0.08] bg-slate-50/70 px-3.5 py-2.5 text-slate-900 placeholder:text-slate-400 outline-none focus:border-[#047857] focus:bg-white focus:ring-2 focus:ring-emerald-500/15 dark:border-white/12 dark:bg-white/[0.04] dark:text-white dark:placeholder:text-slate-500 dark:focus:bg-white/[0.07] ${S ? 'text-base' : 'text-[14px]'}`}
         rows={3}
         placeholder="Write your message, suggestion, or problem…"
         value={text}
@@ -749,7 +741,7 @@ function FeedbackCard({ simple: S }: { simple: boolean }) {
           data-pmd-native="true"
           onClick={sendToApp}
           disabled={!canSend || busy}
-          style={canSend && !busy ? { backgroundColor: '#00a857', color: '#ffffff' } : undefined}
+          style={canSend && !busy ? { backgroundColor: '#047857', color: '#ffffff' } : undefined}
           className={`mt-2.5 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl py-2.5 text-[14px] font-semibold transition ${
             canSend && !busy
               ? 'cursor-pointer shadow-2xs hover:brightness-95'
@@ -779,7 +771,7 @@ function FeedbackCard({ simple: S }: { simple: boolean }) {
           onClick={(e) => { if (!canSend) { e.preventDefault(); return } record() }}
           className={`flex min-h-[44px] items-center justify-center rounded-xl border px-4 py-2.5 text-[13px] font-semibold no-underline transition ${
             canSend
-              ? 'border-[#00a857]/40 bg-emerald-50/70 text-[#008f49] hover:bg-emerald-100/70 dark:border-emerald-400/35 dark:bg-emerald-500/15 dark:text-emerald-300'
+              ? 'border-[#047857]/40 bg-emerald-50/70 text-[#065f46] hover:bg-emerald-100/70 dark:border-emerald-400/35 dark:bg-emerald-500/15 dark:text-emerald-300'
               : 'cursor-not-allowed border-black/[0.06] bg-slate-50 text-slate-400 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-500'
           }`}
         >
@@ -795,7 +787,7 @@ function FeedbackCard({ simple: S }: { simple: boolean }) {
           <div className="mt-2 space-y-1.5">
             {sent.map((f, i) => (
               <div key={i} className="rounded-xl border border-black/[0.05] bg-slate-50 px-3 py-2 dark:border-white/[0.08] dark:bg-white/[0.04]">
-                <div className="text-[11px] font-semibold text-[#008f49] dark:text-emerald-300">
+                <div className="text-[11px] font-semibold text-[#065f46] dark:text-emerald-300">
                   {f.kind} · {new Date(f.at).toLocaleDateString('en-US', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
                 </div>
                 <div className="text-[12px] text-slate-600 dark:text-slate-300">{f.text}</div>
@@ -830,7 +822,7 @@ function ThemeCard({
       onClick={onClick}
       className={`flex cursor-pointer flex-col gap-2 rounded-2xl border p-2.5 transition sm:p-3 ${
         active
-          ? 'border-[#00a857] bg-[#00a857]/[0.08] ring-1 ring-[#00a857]/30 dark:border-emerald-400/70 dark:bg-emerald-500/15'
+          ? 'border-[#047857] bg-emerald-700/[0.08] ring-1 ring-[#047857]/30 dark:border-emerald-400/70 dark:bg-emerald-500/15'
           : 'border-black/[0.08] bg-slate-50/70 hover:bg-slate-100/70 dark:border-white/10 dark:bg-white/[0.04] dark:hover:bg-white/[0.07]'
       }`}
     >
@@ -842,14 +834,14 @@ function ThemeCard({
           </>
         ) : (
           <span className={`flex-1 ${preview === 'light' ? 'bg-white' : 'bg-[#0c0f14]'}`}>
-            <span className="m-1.5 block h-1.5 w-3/4 rounded-full bg-[#00a857]/70" />
-            <span className="mx-1.5 block h-4 w-1/2 rounded-md bg-[#00a857]/25" />
+            <span className="m-1.5 block h-1.5 w-3/4 rounded-full bg-emerald-700/70" />
+            <span className="mx-1.5 block h-4 w-1/2 rounded-md bg-emerald-700/25" />
           </span>
         )}
       </span>
       <span
         className={`flex items-center justify-center gap-1.5 text-[13px] font-semibold ${
-          active ? 'text-[#008f49] dark:text-emerald-300' : 'text-slate-600 dark:text-slate-300'
+          active ? 'text-[#065f46] dark:text-emerald-300' : 'text-slate-600 dark:text-slate-300'
         }`}
       >
         {icon}
@@ -914,13 +906,13 @@ function PushControl({ simple: S }: { simple: boolean }) {
 
   return (
     <div className="flex items-start gap-3 rounded-2xl border border-emerald-500/20 bg-emerald-50/70 p-3.5 dark:border-emerald-500/25 dark:bg-emerald-950/25">
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white text-[#00a857] shadow-2xs dark:bg-white/10 dark:text-emerald-400">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white text-[#047857] shadow-2xs dark:bg-white/10 dark:text-emerald-400">
         <IconBell size={17} />
       </span>
       <div className="min-w-0 flex-1">
         <div className={`font-semibold text-slate-900 dark:text-white ${S ? 'text-base' : 'text-[14px]'}`}>{label[status]}</div>
         <div className="mt-0.5 text-[12px] leading-snug text-slate-600 dark:text-slate-300">{note[status]}</div>
-        {msg && <div className="mt-1 text-[12px] font-medium text-[#008f49] dark:text-emerald-300">{msg}</div>}
+        {msg && <div className="mt-1 text-[12px] font-medium text-[#065f46] dark:text-emerald-300">{msg}</div>}
       </div>
       {actionable && (
         <div className="flex shrink-0 flex-col items-end gap-1.5">
@@ -929,8 +921,8 @@ function PushControl({ simple: S }: { simple: boolean }) {
             data-pmd-native="true"
             onClick={toggle}
             disabled={busy}
-            style={status !== 'enabled' ? { backgroundColor: '#00a857', color: '#ffffff' } : undefined}
-            className={`min-h-[36px] cursor-pointer rounded-xl px-3.5 text-[12px] font-semibold transition ${
+            style={status !== 'enabled' ? { backgroundColor: '#047857', color: '#ffffff' } : undefined}
+            className={`min-h-[44px] lg:min-h-[44px] lg:min-h-[34px] cursor-pointer rounded-xl px-3.5 text-[12px] font-semibold transition ${
               status === 'enabled'
                 ? 'border border-black/10 bg-white text-slate-700 hover:bg-slate-100 dark:border-white/15 dark:bg-white/10 dark:text-slate-100'
                 : 'shadow-2xs hover:brightness-95'
@@ -942,9 +934,8 @@ function PushControl({ simple: S }: { simple: boolean }) {
             <button
               type="button"
               data-pmd-native="true"
-              data-touch-compact="true"
-              onClick={test}
-              className="cursor-pointer text-[12px] font-semibold text-[#008f49] hover:underline dark:text-emerald-400"
+                    onClick={test}
+              className="cursor-pointer text-[12px] font-semibold text-[#065f46] hover:underline dark:text-emerald-400"
             >
               Send test
             </button>
@@ -961,7 +952,7 @@ function SegBtn({ active, onClick, children, simple: S }: { active: boolean; onC
       type="button"
       data-pmd-native="true"
       onClick={onClick}
-      className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg font-semibold transition ${S ? 'min-h-[42px] py-2 text-[14px]' : 'min-h-[36px] py-1.5 text-[13px]'} ${
+      className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-lg font-semibold transition ${S ? 'min-h-[44px] lg:min-h-[42px] py-2 text-[14px]' : 'min-h-[44px] lg:min-h-[44px] lg:min-h-[34px] min-h-[44px] lg:min-h-[34px] py-1.5 text-[13px]'} ${
         active
           ? 'bg-white text-slate-900 shadow-2xs dark:bg-white/15 dark:text-white'
           : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
@@ -988,7 +979,7 @@ function ToggleRow({ title, sub, on, onToggle, simple: S }: { title: string; sub
       </span>
       <span
         aria-hidden="true"
-        style={{ backgroundColor: on ? '#00a857' : undefined }}
+        style={{ backgroundColor: on ? '#047857' : undefined }}
         className={`relative shrink-0 rounded-full transition-colors ${S ? 'h-8 w-14' : 'h-7 w-12'} ${on ? '' : 'bg-slate-300 dark:bg-white/20'}`}
       >
         <span
@@ -1009,7 +1000,7 @@ function LinkRow({ icon, title, sub, onClick, simple: S }: { icon: ReactNode; ti
       onClick={onClick}
       className={`flex w-full cursor-pointer items-center gap-3 px-4 text-left transition hover:bg-black/[0.025] dark:hover:bg-white/[0.04] ${S ? 'min-h-[60px] py-3.5' : 'min-h-[54px] py-3'}`}
     >
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-500/12 text-[#00a857] dark:bg-emerald-500/18 dark:text-emerald-300">
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-500/12 text-[#047857] dark:bg-emerald-500/18 dark:text-emerald-300">
         {icon}
       </span>
       <span className="min-w-0 flex-1">
@@ -1040,8 +1031,8 @@ function PasswordForm({ lang, onDone, simple: S }: { lang: Lang; onDone: () => v
         type="button"
         data-pmd-native="true"
         onClick={submit}
-        style={{ backgroundColor: '#00a857', color: '#ffffff' }}
-        className="min-h-[42px] w-full cursor-pointer rounded-xl px-4 py-2 text-[14px] font-semibold transition hover:brightness-95"
+        style={{ backgroundColor: '#047857', color: '#ffffff' }}
+        className="min-h-[44px] lg:min-h-[42px] w-full cursor-pointer rounded-xl px-4 py-2 text-[14px] font-semibold transition hover:brightness-95"
       >
         {t('save', lang)}
       </button>

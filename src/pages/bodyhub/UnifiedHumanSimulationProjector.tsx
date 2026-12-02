@@ -408,7 +408,7 @@ export default function UnifiedHumanSimulationProjector({
               type="button"
               data-pmd-native="true"
               onClick={() => navigate('/sync')}
-              style={{ backgroundColor: '#00a857', color: '#ffffff' }}
+              style={{ backgroundColor: '#047857', color: '#ffffff' }}
               className="min-h-10 rounded-full px-4 text-xs font-black transition hover:brightness-95"
             >
               Sync Wearable →

@@ -77,6 +77,6 @@ assert.ok(!uiSrc.includes('biologicalAgeDeltaYears: -1.4'), 'must never pass fab
 assert.ok(uiSrc.includes('Start Skin Camera') && uiSrc.includes('capture="environment"'), 'Skin tab provides live camera and mobile photo capture')
 assert.ok(uiSrc.includes('No skin image captured yet'), 'Skin tab fails closed until user captures a real photo or frame')
 assert.ok(uiSrc.includes('evaluateRealWorldPhysiologyCae'), 'CAD/CAE tab drives live real-world physiological stressor engine')
-assert.ok(!/bg-[#00a857]/.test(uiSrc), 'no low-contrast bg-[#00a857] dark-surface violations')
+assert.ok(!/bg-\[#00a857\]/.test(uiSrc), 'no low-contrast bg-[#00a857] dark-surface violations')
 
 console.log('p1-digital-twin-cae-skin-provenance: OK')

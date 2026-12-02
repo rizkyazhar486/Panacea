@@ -534,7 +534,7 @@ export function FabNavigasi({ onCari, onKembali, tersembunyi = false }: {
                       onClick={() => action.id === 'customize' ? (setBuka(false), setAturBuka(true)) : jalankan(action.id)}
                       className={`flex h-[58px] w-[58px] cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl px-1 transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 ${TATA[index]} ${
                         action.primary
-                          ? 'bg-[#00a857] text-white shadow-sm'
+                          ? 'bg-emerald-700 text-white shadow-sm'
                           : 'border border-black/[0.06] bg-slate-100/80 text-slate-700 hover:border-emerald-500/30 hover:bg-emerald-50/70 hover:text-emerald-800 dark:border-white/8 dark:bg-white/[0.07] dark:text-white/90 dark:hover:bg-white/[0.13]'
                       }`}
                     >
@@ -590,7 +590,7 @@ export function FabNavigasi({ onCari, onKembali, tersembunyi = false }: {
                     <span
                       aria-hidden="true"
                       className={`block h-1.5 rounded-full transition-all ${
-                        index === halaman ? 'w-4 bg-[#00a857]' : 'w-1.5 bg-slate-300 dark:bg-white/30'
+                        index === halaman ? 'w-4 bg-emerald-700' : 'w-1.5 bg-slate-300 dark:bg-white/30'
                       }`}
                     />
                   </button>
