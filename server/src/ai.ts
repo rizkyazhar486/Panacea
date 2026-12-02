@@ -3,6 +3,7 @@ import type { User } from './store.js'
 import { balance, credit, getStats, listManualTopups, listDoctors, getAudit } from './store.js'
 import { config } from './config.js'
 import { MAX_AI_SYSTEM_CHARS, toPublicAiFailure, validateAiProxyRequest } from './aiRequestPolicy.js'
+import { inspectExternalAiEgress } from './domains/security/clinicalAiEgressGuard.js'
 import { buildSyntheticClinicalContext } from './domains/clinical/syntheticClinicalRag.js'
 
 // Server-side Claude proxy — keeps the Anthropic key on the server so AI works
@@ -105,6 +106,10 @@ async function callOpenRouter(model: string, system: string, messages: Msg[], ma
 // Shared AI call. Routes to OpenRouter when configured (heavier "opus" requests
 // → AI-EMR model/GLM, others → fast chat model/Gemini), else to Anthropic.
 async function callAnthropic(model: string, system: string, messages: Msg[], maxTokens: number, json = false): Promise<string> {
+  const egress = inspectExternalAiEgress(system, messages)
+  if (!egress.ok) {
+    throw new Error(`${egress.error}:${egress.reason}`)
+  }
   if (OPENROUTER_KEY) {
     /*
      * Model routing used to be a substring test on the requested model name
