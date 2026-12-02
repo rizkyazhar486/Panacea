@@ -104,8 +104,8 @@ function viewport() {
   return {
     width: window.innerWidth,
     height: window.innerHeight,
-    topInset: 56,
-    bottomInset: 8,
+    topInset: 76,
+    bottomInset: 16,
   }
 }
 

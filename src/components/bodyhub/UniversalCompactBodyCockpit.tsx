@@ -55,20 +55,24 @@ function readWeeklyWorkoutMinutes(nowMs: number): number | undefined {
 
 function Tile({ label, reading, unit, digits = 0, hint }: { label: string; reading: Reading | null; unit?: string; digits?: number; hint: string }) {
   return (
-    <div className="rounded-2xl border border-white/[.08] bg-white/[.03] p-3.5" data-tile={label} data-state={reading ? reading.basis : 'missing'}>
-      <span className="text-[10px] font-black uppercase tracking-wider text-white/45">{label}</span>
+    <div
+      className="rounded-2xl border border-black/8 bg-slate-50/80 p-3.5 dark:border-white/[.08] dark:bg-white/[.03]"
+      data-tile={label}
+      data-state={reading ? reading.basis : 'missing'}
+    >
+      <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-white/45">{label}</span>
       {reading ? (
         <>
           <div className="mt-1 flex items-baseline gap-1.5">
-            <span className="text-2xl font-black text-white tabular-nums">{reading.value.toFixed(digits)}</span>
-            {unit && <span className="text-xs font-bold text-white/50">{unit}</span>}
+            <span className="text-2xl font-black text-slate-900 tabular-nums dark:text-white">{reading.value.toFixed(digits)}</span>
+            {unit && <span className="text-xs font-bold text-slate-500 dark:text-white/50">{unit}</span>}
           </div>
-          <span className="mt-1 block text-[11px] text-white/55">{reading.basis === 'derived' ? `Calculated: ${reading.source}` : 'Recorded'}</span>
+          <span className="mt-1 block text-[11px] text-slate-500 dark:text-white/55">{reading.basis === 'derived' ? `Calculated: ${reading.source}` : 'Recorded'}</span>
         </>
       ) : (
         <>
-          <div className="mt-1 text-2xl font-black text-white/30"><span aria-hidden="true">—</span><span className="sr-only">not recorded</span></div>
-          <span className="mt-1 block text-[11px] text-white/55">{hint}</span>
+          <div className="mt-1 text-2xl font-black text-slate-300 dark:text-white/30"><span aria-hidden="true">—</span><span className="sr-only">not recorded</span></div>
+          <span className="mt-1 block text-[11px] text-slate-500 dark:text-white/55">{hint}</span>
         </>
       )}
     </div>
@@ -106,16 +110,22 @@ export function UniversalCompactBodyCockpit() {
 
   const r = readout
   return (
-    <details aria-label="Body numbers summary" data-body-cockpit className="astro-surface dark relative z-[2] mt-3 overflow-hidden rounded-[24px] p-4 text-white sm:p-6">
+    <details
+      aria-label="Body numbers summary"
+      data-body-cockpit
+      data-pmd-unclamped="true"
+      data-pmd-liquid="off"
+      className="pmd-surface-card relative z-[2] mt-3 overflow-hidden rounded-[20px] p-4 sm:p-5"
+    >
       {/* Closed by default: twelve tiles with hints are too much text for the first screen (UI legibility ratchet);
           the summary line still shows the headline numbers the person recorded. */}
       <summary className="flex min-h-[44px] cursor-pointer list-none flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <span className="font-astro text-[14px] font-black tracking-tight text-white">Your body numbers</span>
-        <span className="font-astro-mono text-[14px] font-semibold tabular-nums text-cyan-200/85" data-cockpit-headline>
-          {[r.weight && `${r.weight.value.toFixed(1)} kg`, r.bmi && `BMI ${r.bmi.value.toFixed(1)}`].filter(Boolean).join(' · ')}
+        <span className="text-sm font-bold tracking-tight" style={{ color: 'var(--text-primary)' }}>Your body numbers</span>
+        <span className="text-xs font-semibold tabular-nums text-[#00a857]" data-cockpit-headline>
+          {[r.weight && `${r.weight.value.toFixed(1)} kg`, r.bmi && `BMI ${r.bmi.value.toFixed(1)}`].filter(Boolean).join(' · ') || 'Tap to view 12 body signals'}
         </span>
       </summary>
-      <p className="mt-2 text-[11px] text-white/60">Only what you recorded, or calculated from it</p>
+      <p className="mt-2 text-xs text-slate-500 dark:text-white/60">Only what you recorded, or calculated from it</p>
 
       <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         <Tile label="Weight" reading={r.weight} unit="kg" digits={1} hint="Add weight" />
@@ -142,59 +152,59 @@ export function UniversalCompactBodyCockpit() {
         </p>
       )}
 
-      <details className="mt-3 rounded-xl border border-cyan-400/20 bg-white/[0.02] px-3 py-2">
-        <summary className="font-astro min-h-[44px] cursor-pointer text-[12px] font-bold text-cyan-200">
+      <details className="mt-3 rounded-xl border border-black/8 bg-slate-50/70 px-3 py-2 dark:border-cyan-400/20 dark:bg-white/[0.02]">
+        <summary className="min-h-[44px] cursor-pointer text-xs font-bold text-[#00a857] dark:text-cyan-200">
           Multi-compartment BIA · Network Physiology · 3D/4D &amp; Recovery
         </summary>
         <div className="mt-2 grid gap-2 sm:grid-cols-3">
-          <div className="rounded-xl border border-white/10 bg-black/30 p-3 text-[11px]">
-            <div className="font-astro text-[10px] font-bold uppercase tracking-wider text-cyan-300">Compartments (BIA)</div>
-            <div className="mt-1.5 space-y-1 text-white/80">
-              <div>Lean / Fat: <b className="font-astro-mono">{r.compartments.leanMassKg ? `${r.compartments.leanMassKg.value} kg` : '—'} / {r.compartments.fatMassKg ? `${r.compartments.fatMassKg.value} kg` : '—'}</b></div>
-              <div>Skeletal Muscle: <b className="font-astro-mono">{r.compartments.skeletalMuscleMassKg ? `${r.compartments.skeletalMuscleMassKg.value} kg` : 'not recorded'}</b></div>
-              <div>TBW (ICW/ECW): <b className="font-astro-mono">{r.compartments.totalBodyWaterL ? `${r.compartments.totalBodyWaterL.value} L (${r.compartments.icwL?.value}/${r.compartments.ecwL?.value})` : 'not recorded'}</b></div>
+          <div className="rounded-xl border border-black/8 bg-white p-3 text-[11px] dark:border-white/10 dark:bg-black/30">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-[#00a857] dark:text-cyan-300">Compartments (BIA)</div>
+            <div className="mt-1.5 space-y-1 text-slate-700 dark:text-white/80">
+              <div>Lean / Fat: <b className="font-mono">{r.compartments.leanMassKg ? `${r.compartments.leanMassKg.value} kg` : '—'} / {r.compartments.fatMassKg ? `${r.compartments.fatMassKg.value} kg` : '—'}</b></div>
+              <div>Skeletal Muscle: <b className="font-mono">{r.compartments.skeletalMuscleMassKg ? `${r.compartments.skeletalMuscleMassKg.value} kg` : 'not recorded'}</b></div>
+              <div>TBW (ICW/ECW): <b className="font-mono">{r.compartments.totalBodyWaterL ? `${r.compartments.totalBodyWaterL.value} L (${r.compartments.icwL?.value}/${r.compartments.ecwL?.value})` : 'not recorded'}</b></div>
             </div>
           </div>
 
-          <div className="rounded-xl border border-white/10 bg-black/30 p-3 text-[11px]">
-            <div className="font-astro text-[10px] font-bold uppercase tracking-wider text-cyan-300">4-Bus &amp; Circadian SCN</div>
-            <div className="mt-1.5 space-y-1 text-white/80">
-              <div>Vagal / Hemo: <b className="font-astro-mono">{r.networkBuses.autonomicVagal ? r.networkBuses.autonomicVagal.value : '—'} / {r.networkBuses.hemodynamicOxygen ? r.networkBuses.hemodynamicOxygen.value : '—'}</b></div>
-              <div>Metab / Sleep: <b className="font-astro-mono">{r.networkBuses.metabolicAtp ? r.networkBuses.metabolicAtp.value : '—'} / {r.networkBuses.circadianRepair ? r.networkBuses.circadianRepair.value : '—'}</b></div>
-              <div>Clock: <span className="text-emerald-300">{r.circadianBorbely ? `${r.circadianBorbely.phaseWindow} (~${r.circadianBorbely.estimatedCoreTempC}°C)` : 'needs sleep input'}</span></div>
+          <div className="rounded-xl border border-black/8 bg-white p-3 text-[11px] dark:border-white/10 dark:bg-black/30">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-[#00a857] dark:text-cyan-300">4-Bus &amp; Circadian SCN</div>
+            <div className="mt-1.5 space-y-1 text-slate-700 dark:text-white/80">
+              <div>Vagal / Hemo: <b className="font-mono">{r.networkBuses.autonomicVagal ? r.networkBuses.autonomicVagal.value : '—'} / {r.networkBuses.hemodynamicOxygen ? r.networkBuses.hemodynamicOxygen.value : '—'}</b></div>
+              <div>Metab / Sleep: <b className="font-mono">{r.networkBuses.metabolicAtp ? r.networkBuses.metabolicAtp.value : '—'} / {r.networkBuses.circadianRepair ? r.networkBuses.circadianRepair.value : '—'}</b></div>
+              <div>Clock: <span className="font-medium text-emerald-700 dark:text-emerald-300">{r.circadianBorbely ? `${r.circadianBorbely.phaseWindow} (~${r.circadianBorbely.estimatedCoreTempC}°C)` : 'needs sleep input'}</span></div>
             </div>
           </div>
 
-          <div className="rounded-xl border border-white/10 bg-black/30 p-3 text-[11px]">
-            <div className="font-astro text-[10px] font-bold uppercase tracking-wider text-cyan-300">Allostatic PID (Draft)</div>
+          <div className="rounded-xl border border-black/8 bg-white p-3 text-[11px] dark:border-white/10 dark:bg-black/30">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-[#00a857] dark:text-cyan-300">Allostatic PID (Draft)</div>
             {r.allostaticPid ? (
-              <div className="mt-1.5 space-y-1 text-white/80">
-                <div>Load Index: <b className="font-astro-mono text-emerald-300">{r.allostaticPid.loadIndex0to100}/100</b></div>
-                <p className="leading-snug text-white/70">{r.allostaticPid.directive}</p>
+              <div className="mt-1.5 space-y-1 text-slate-700 dark:text-white/80">
+                <div>Load Index: <b className="font-mono text-emerald-700 dark:text-emerald-300">{r.allostaticPid.loadIndex0to100}/100</b></div>
+                <p className="leading-snug text-slate-600 dark:text-white/70">{r.allostaticPid.directive}</p>
               </div>
             ) : (
-              <p className="mt-1.5 text-white/65">Needs at least two recorded telemetry channels.</p>
+              <p className="mt-1.5 text-slate-500 dark:text-white/65">Needs at least two recorded telemetry channels.</p>
             )}
           </div>
         </div>
         <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1">
-          <a href="/medscihub-4d-anatomy-emr.html" className="inline-flex min-h-[44px] items-center text-xs font-bold text-cyan-300 hover:text-white">4D Anatomy &amp; EMR ↗</a>
-          <a href="/deep-human-lab/medscihub-3d-multiscale-simulation.html" className="inline-flex min-h-[44px] items-center text-xs font-bold text-emerald-300 hover:text-white">3D Multiscale Lab ↗</a>
-          <a href="/cellular-spacetime-debugger-os.html" className="inline-flex min-h-[44px] items-center text-xs font-bold text-cyan-200 hover:text-white">Bio-GDB Cellular ↗</a>
-          <Link to="/tubuh?tab=pulih" className="inline-flex min-h-[44px] items-center text-xs font-bold text-amber-300 hover:text-white">5-Modality Recovery →</Link>
+          <a href="/medscihub-4d-anatomy-emr.html" className="inline-flex min-h-[44px] items-center text-xs font-semibold text-[#00a857] hover:underline dark:text-cyan-300">4D Anatomy &amp; EMR ↗</a>
+          <a href="/deep-human-lab/medscihub-3d-multiscale-simulation.html" className="inline-flex min-h-[44px] items-center text-xs font-semibold text-[#00a857] hover:underline dark:text-emerald-300">3D Multiscale Lab ↗</a>
+          <a href="/cellular-spacetime-debugger-os.html" className="inline-flex min-h-[44px] items-center text-xs font-semibold text-[#00a857] hover:underline dark:text-cyan-200">Bio-GDB Cellular ↗</a>
+          <Link to="/tubuh?tab=pulih" className="inline-flex min-h-[44px] items-center text-xs font-semibold text-amber-700 hover:underline dark:text-amber-300">5-Modality Recovery →</Link>
         </div>
       </details>
 
-      <details className="mt-3 rounded-xl border border-white/10 px-3 py-2">
-        <summary className="min-h-[44px] cursor-pointer text-[12px] font-bold text-white/75">Hand off to care (draft, not reviewed by a clinician)</summary>
+      <details className="mt-3 rounded-xl border border-black/8 px-3 py-2 dark:border-white/10">
+        <summary className="min-h-[44px] cursor-pointer text-xs font-semibold text-slate-700 dark:text-white/75">Hand off to care (draft, not reviewed by a clinician)</summary>
         <div className="mt-2 flex flex-wrap gap-x-5">
-          <Link to="/clinical-hub" className="inline-flex min-h-[44px] items-center text-xs font-bold text-emerald-300 hover:text-white">Clinical Hub →</Link>
-          <Link to="/visit-os" className="inline-flex min-h-[44px] items-center text-xs font-bold text-cyan-300 hover:text-white">Visit OS →</Link>
-          <Link to="/health-data" className="inline-flex min-h-[44px] items-center text-xs font-bold text-amber-300 hover:text-white">Health data &amp; sync →</Link>
+          <Link to="/clinical-hub" className="inline-flex min-h-[44px] items-center text-xs font-semibold text-[#00a857] hover:underline dark:text-emerald-300">Clinical Hub →</Link>
+          <Link to="/visit-os" className="inline-flex min-h-[44px] items-center text-xs font-semibold text-[#00a857] hover:underline dark:text-cyan-300">Visit OS →</Link>
+          <Link to="/health-data" className="inline-flex min-h-[44px] items-center text-xs font-semibold text-amber-700 hover:underline dark:text-amber-300">Health data &amp; sync →</Link>
         </div>
       </details>
 
-      <div className="mt-3 border-t border-white/10 pt-3 text-[11px] text-white/45">
+      <div className="mt-3 border-t border-black/8 pt-3 text-[11px] text-slate-500 dark:border-white/10 dark:text-white/45">
         <BatasKlaimKesehatan permukaan="longevity.body-composition" />
       </div>
     </details>

@@ -4,11 +4,23 @@ import { tr } from '../../../lib/i18n'
 import { readTodaySleepQuality, saveTodaySleepQuality } from '../adapters/readinessStorage'
 import { SLEEP_FACES, type SleepQuality } from '../model/types'
 
-// Gaya inline: anggaran CSS pemblokir sudah habis; halaman ini dimuat malas (lihat SimpleHome).
+// Gaya inline untuk lantai sentuh 88px & bungkus teks (menjaga anggaran CSS & gerbang aksesibilitas).
 const wajah = (aktif: boolean): CSSProperties => ({
-  display: 'grid', gap: 4, placeItems: 'center', minHeight: 88, padding: '8px 4px', borderRadius: 16, cursor: 'pointer',
-  border: aktif ? '5px solid currentColor' : '3px solid currentColor', background: 'transparent', color: 'inherit',
-  boxSizing: 'border-box', whiteSpace: 'normal', overflowWrap: 'normal', textAlign: 'center',
+  display: 'grid',
+  gap: 4,
+  placeItems: 'center',
+  minHeight: 88,
+  padding: '8px 4px',
+  borderRadius: 14,
+  cursor: 'pointer',
+  border: aktif ? '1.5px solid #00a857' : '1px solid var(--separator)',
+  backgroundColor: aktif ? 'rgba(0, 168, 87, 0.12)' : 'var(--surface-secondary)',
+  color: aktif ? '#007a3d' : 'var(--text-primary)',
+  boxSizing: 'border-box',
+  whiteSpace: 'normal',
+  overflowWrap: 'normal',
+  textAlign: 'center',
+  transition: 'border-color 140ms ease, background-color 140ms ease',
 })
 
 export function SleepCheckin() {
@@ -22,20 +34,50 @@ export function SleepCheckin() {
   }
 
   return (
-    <section aria-labelledby="sleep-checkin-title" data-testid="sleep-checkin" style={{ display: 'grid', gap: 10 }}>
-      <h3 id="sleep-checkin-title" style={{ fontSize: 24, margin: '8px 0 0' }}>{tr('How did you sleep?')}</h3>
-      <div role="group" aria-labelledby="sleep-checkin-title" style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 8 }}>
+    <section
+      aria-labelledby="sleep-checkin-title"
+      data-testid="sleep-checkin"
+      data-pmd-unclamped="true"
+      data-pmd-liquid="off"
+      className="pmd-surface-card space-y-3 p-4 sm:p-5"
+      style={{ borderRadius: '20px' }}
+    >
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 id="sleep-checkin-title" className="m-0 text-[15px] font-bold tracking-tight" style={{ color: 'var(--text-primary)' }}>
+          {tr('How did you sleep?')}
+        </h3>
+      </div>
+
+      <div role="group" aria-labelledby="sleep-checkin-title" className="grid grid-cols-5 gap-2">
         {SLEEP_FACES.map((f) => (
-          <button key={f.value} type="button" onClick={() => pilih(f.value)} aria-pressed={nilai === f.value} data-testid={`sleep-${f.value}`} style={wajah(nilai === f.value)}>
-            <span aria-hidden="true" style={{ fontSize: 34, lineHeight: 1 }}>{f.face}</span>
-            <span style={{ fontSize: 14, fontWeight: 700, lineHeight: 1.1 }}>{tr(f.label)}</span>
+          <button
+            key={f.value}
+            type="button"
+            data-pmd-native="true"
+            onClick={() => pilih(f.value)}
+            aria-pressed={nilai === f.value}
+            data-testid={`sleep-${f.value}`}
+            style={wajah(nilai === f.value)}
+          >
+            <span aria-hidden="true" className="text-[24px] leading-none">{f.face}</span>
+            <span className="text-[11px] font-semibold leading-tight">{tr(f.label)}</span>
           </button>
         ))}
       </div>
-      {nilai === null
-        ? <p style={{ margin: 0, fontSize: 19 }}>{tr('Tap one. Your own rating, saved on this device.')}</p>
-        : <p style={{ margin: 0, fontSize: 19, fontWeight: 600 }}>{tr('Saved for today.')} <Link to="/readiness" style={{ color: 'inherit' }}>{tr('See more')}</Link></p>}
-      {gagal && <p role="alert" style={{ fontSize: 20, margin: 0 }}>{tr('This device could not save your choice.')}</p>}
+
+      {nilai === null ? (
+        <p className="m-0 text-xs leading-relaxed" style={{ color: 'var(--text-tertiary)' }}>
+          {tr('Tap one. Your own rating, saved on this device.')}
+        </p>
+      ) : (
+        <p className="m-0 text-xs font-semibold" style={{ color: '#00a857' }}>
+          {tr('Saved for today.')}{' '}
+          <Link to="/readiness" className="underline hover:opacity-80" style={{ color: 'inherit' }}>
+            {tr('See more')}
+          </Link>
+        </p>
+      )}
+      {gagal && <p role="alert" className="m-0 text-xs font-semibold text-rose-600">{tr('This device could not save your choice.')}</p>}
     </section>
   )
 }

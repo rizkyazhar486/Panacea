@@ -149,9 +149,11 @@ export function HomeHealthBrief() {
       className="panacea-instrument-strip flex flex-1 flex-col justify-between"
       aria-label="Today health instruments"
     >
-      <BatasKlaimKesehatan permukaan="wellness.home-brief" />
       <div className="panacea-instrument-head">
-        <span className="panacea-instrument-date">{date}</span>
+        <div className="flex items-center gap-2">
+          <span className="panacea-instrument-date">{date}</span>
+          <BatasKlaimKesehatan permukaan="wellness.home-brief" className="inline-block" />
+        </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <button
             type="button"

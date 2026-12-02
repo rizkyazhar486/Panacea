@@ -788,3 +788,34 @@ html.dark .panacea-live-signal-card:hover,
   background: #111814 !important;
 }
 
+/* Desktop 1-screen Overview Cockpit compaction: fits 3D Body + Vitals + Actions + 7 Spaces cleanly within 900px viewport without vertical scroll. */
+@media (min-width: 1024px) {
+  .panacea-liquid-home .panacea-instrument-strip {
+    padding: 12px 16px;
+  }
+
+  .panacea-liquid-home .panacea-instrument-head {
+    margin-bottom: 6px;
+  }
+
+  .panacea-liquid-home .panacea-signal-ring {
+    min-height: 110px;
+  }
+
+  .panacea-liquid-home .panacea-intent-hero {
+    padding: 14px 18px;
+    gap: 10px;
+    border-radius: 20px;
+  }
+
+  .panacea-liquid-home .panacea-essential-tools {
+    margin-top: 6px;
+  }
+
+  .panacea-liquid-home .panacea-essential-tools .panacea-intent-action {
+    min-height: 44px;
+    flex-direction: row;
+    gap: 8px;
+  }
+}
+

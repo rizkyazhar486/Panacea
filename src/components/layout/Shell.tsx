@@ -814,7 +814,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 ref={userBtnRef}
                 type="button"
                 onClick={() => setUserMenuBuka((prev) => !prev)}
-                className={`group flex items-center gap-2 rounded-full border bg-white py-1 pl-1.5 pr-3 text-xs font-bold shadow-xs transition-all duration-200 hover:border-brand/60 hover:shadow-md hover:ring-2 hover:ring-brand/20 dark:bg-neutral-900 ${
+                className={`group flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 rounded-full border bg-white px-1.5 py-1 text-xs font-bold shadow-xs transition-all duration-200 hover:border-brand/60 hover:shadow-md hover:ring-2 hover:ring-brand/20 dark:bg-neutral-900 sm:gap-2 sm:pl-1.5 sm:pr-3 ${
                   userMenuBuka
                     ? 'border-brand ring-2 ring-brand/30 dark:border-brand/70'
                     : 'border-black/10 hover:border-black/20 dark:border-white/15 dark:hover:border-white/30'
@@ -834,11 +834,11 @@ export function Shell({ children }: { children: ReactNode }) {
                   <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-neutral-900" />
                 </div>
 
-                <div className="flex flex-col items-start text-left leading-none">
+                <div className="hidden flex-col items-start text-left leading-none sm:flex">
                   <span className="max-w-[84px] truncate font-bold text-neutral-800 dark:text-neutral-100 sm:max-w-[110px]">
                     {account.name.split(' ')[0]}
                   </span>
-                  <span className="hidden text-[9px] font-semibold capitalize text-neutral-400 dark:text-neutral-500 sm:inline">
+                  <span className="text-[9px] font-semibold capitalize text-neutral-400 dark:text-neutral-500">
                     {roleLabel[account.role] ? roleLabel[account.role].split(' ')[0] : account.role}
                   </span>
                 </div>

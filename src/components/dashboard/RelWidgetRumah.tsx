@@ -32,6 +32,15 @@ function RangkaMuat() {
 export function RelWidgetRumah() {
   const { account, state } = useStore()
   const [segar, setSegar] = useState(0)
+  const [quickPopupOpen, setQuickPopupOpen] = useState(false)
+
+  useEffect(() => {
+    const onPopup = (event: Event) => {
+      setQuickPopupOpen(Boolean((event as CustomEvent<boolean>).detail))
+    }
+    window.addEventListener('panacea:quick-tools-modal', onPopup)
+    return () => window.removeEventListener('panacea:quick-tools-modal', onPopup)
+  }, [])
 
   // Widget membaca catatan harian; kalau ada tab lain yang menulis, papan ini
   // ikut menyegarkan diri. Tanpa ini, angkanya benar pada saat dimuat saja.
@@ -75,7 +84,7 @@ export function RelWidgetRumah() {
       className="rel-widget-rumah w-full"
     >
       <Suspense fallback={<RangkaMuat />}>
-        <LazyPapanWidget pratinjau={pratinjau} tanggalCatatan={tanggalCatatan} />
+        <LazyPapanWidget pratinjau={pratinjau} tanggalCatatan={tanggalCatatan} hideQuickTools={quickPopupOpen} />
       </Suspense>
     </section>
   )

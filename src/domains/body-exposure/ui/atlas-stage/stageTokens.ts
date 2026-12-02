@@ -116,7 +116,7 @@ export const subtleButton: CSSProperties = {
  * Static text, scoped to the stage root; no user data is ever interpolated into it.
  */
 export const STAGE_CSS = `
-[data-atlas-stage] .as-root { height: calc(100vh - 104px); height: calc(100dvh - 104px); }
+[data-atlas-stage] .as-root { min-height: 0; height: auto; }
 [data-atlas-stage] button, [data-atlas-stage] input { font: inherit; }
 [data-atlas-stage] .as-focus:focus-visible { outline: 2px solid ${TONE.ref}; outline-offset: 2px; }
 [data-atlas-stage] .as-root input.as-search-input { background-color: transparent !important; border-color: transparent !important; }

@@ -165,10 +165,10 @@
   .lbh-lenses a { height: 32px; padding: 0 11px; font-size: 11.5px; }
   .lbh-cta { height: 38px; padding: 0 14px 0 6px; font-size: 12px; }
   .lbh-cta-orb { width: 24px; height: 24px; }
-  .lbh-layout { flex: 1; grid-template-columns: 52px minmax(0, 1fr) 232px; gap: 10px; align-items: stretch; }
+  .lbh-layout { flex: 1; grid-template-columns: 48px minmax(0, 1fr) 216px; gap: 8px; align-items: stretch; }
   .lbh-dock { order: 0; flex-direction: column; align-self: center; border-radius: 30px; overflow: visible; padding: 6px 4px; gap: 2px; }
   .lbh-dock-btn { width: 38px; height: 38px; }
-  .lbh-stage { order: 0; height: clamp(320px, 42vh, 400px); }
+  .lbh-stage { order: 0; height: 100%; min-height: clamp(390px, 50vh, 520px); }
   .lbh-side { order: 0; align-self: center; gap: 8px; }
   .lbh-detail { padding: 10px 12px; gap: 6px; border-radius: 18px; }
   .lbh-detail-head { font-size: 14px; gap: 8px; }
