@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useOptionalStore } from '../../lib/store'
 import { readUnifiedLocalVitals } from '../../domains/identity/localRecovery'
@@ -24,6 +24,8 @@ import { computeOneWayAnova, computeRepeatedMeasuresAnova } from '../../domains/
 import { InfoDisclosure } from '../ui/InfoDisclosure'
 import { triggerSafeBrowserDownload } from '../sync/autoExportBrowserAdapter'
 import { sanitizeExportFilename, sha256Hex } from '../../lib/export/autoExportEngine'
+
+const ComputationalSolversLabPanel = lazy(() => import('./ComputationalSolversLabPanel'))
 
 type ScanTab = 'builder' | 'cad' | 'skin' | 'neuro' | 'anova'
 type ScanStep = 0 | 1 | 2 | 3
@@ -689,6 +691,16 @@ export function DigitalTwinScanFlow({
               </div>
             </div>
           </div>
+          <details className="pmd-surface-grouped p-3 lg:col-span-12">
+            <summary className="min-h-[44px] cursor-pointer text-xs font-extrabold text-emerald-800 dark:text-emerald-300">
+              Open Verified Numerical Solvers Lab (FEA K u = f · 1D Vessel CFD · Neural HH RK4 · Robotics SIL)
+            </summary>
+            <div className="mt-3">
+              <Suspense fallback={<p className="text-xs text-slate-500">Loading numerical solvers…</p>}>
+                <ComputationalSolversLabPanel />
+              </Suspense>
+            </div>
+          </details>
         </div>
       )}
 
