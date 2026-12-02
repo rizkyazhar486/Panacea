@@ -385,3 +385,298 @@ export function evaluateArchetypeComparison(
       'Gamified 6-attribute physiological archetype comparison (OVR/VO2/REC/STR/COG/BIO). Educational goal planning only; not clinically validated.',
   }
 }
+
+export interface AttributeProvenanceMeta {
+  readonly code: keyof FifaSixAttributes
+  readonly title: string
+  readonly meaning: string
+  readonly requiredSource: string
+}
+
+export const ATTRIBUTE_PROVENANCE_META: readonly AttributeProvenanceMeta[] = Object.freeze([
+  {
+    code: 'ovr',
+    title: 'Overall Readiness',
+    meaning: 'Weighted composite of connected cardio, recovery, body composition, cognitive, and biological-age signals.',
+    requiredSource: 'Requires >= 3 synced Apple Health / wearable or profile metrics',
+  },
+  {
+    code: 'vo2',
+    title: 'Aerobic Capacity (VO2max)',
+    meaning: 'Cardiorespiratory oxygen uptake reserve.',
+    requiredSource: 'Apple Health / Apple Watch / Garmin / WHOOP VO2max (mL/kg/min)',
+  },
+  {
+    code: 'rec',
+    title: 'Autonomic Recovery',
+    meaning: 'Parasympathetic recovery balance from HRV, sleep duration, and resting heart rate.',
+    requiredSource: 'Wearable HRV (ms), Sleep (h), and Resting HR (bpm)',
+  },
+  {
+    code: 'str',
+    title: 'Body Comp & Strength',
+    meaning: 'Lean skeletal-muscle and body-fat balance.',
+    requiredSource: 'Body Fat % / InBody / Body Composition log',
+  },
+  {
+    code: 'cog',
+    title: 'Cognitive & Focus',
+    meaning: 'Attention and neural fatigue readiness.',
+    requiredSource: 'Connected EEG (Muse/Emotiv/Dreem) or cognitive check-in',
+  },
+  {
+    code: 'bio',
+    title: 'Biological Age Delta',
+    meaning: 'Estimated physiological pace vs chronological age.',
+    requiredSource: 'Synced blood biomarkers + longitudinal wearable baseline',
+  },
+])
+
+export type RealWorldCaeScenarioId =
+  | 'baseline_rest'
+  | 'tempo_run'
+  | 'acute_fever'
+  | 'heatwave_dehydration'
+  | 'sympathetic_stress'
+
+export interface RealWorldCaeCondition {
+  readonly activityMet: number
+  readonly gaitSpeedMps: number
+  readonly coreTempC: number
+  readonly ambientTempC: number
+  readonly fluidDeficitPct: number
+  readonly stressIndex0100: number
+  readonly postureAlignment01: number
+}
+
+export interface RealWorldCaeScenarioPreset {
+  readonly id: RealWorldCaeScenarioId
+  readonly label: string
+  readonly shortLabel: string
+  readonly summary: string
+  readonly condition: RealWorldCaeCondition
+}
+
+export const REAL_WORLD_CAE_SCENARIOS: readonly RealWorldCaeScenarioPreset[] = Object.freeze([
+  {
+    id: 'baseline_rest',
+    label: 'Rest & Euhydrated Baseline',
+    shortLabel: 'Rest Baseline',
+    summary: 'Quiet standing/walking, normothermia (36.8°C), cool room (22°C), balanced fluid.',
+    condition: {
+      activityMet: 1.4,
+      gaitSpeedMps: 1.2,
+      coreTempC: 36.8,
+      ambientTempC: 22,
+      fluidDeficitPct: 0,
+      stressIndex0100: 20,
+      postureAlignment01: 0.84,
+    },
+  },
+  {
+    id: 'tempo_run',
+    label: '10K Tempo Run (Physical Activity)',
+    shortLabel: '10K Tempo Run',
+    summary: 'High mechanical ground-reaction load (3.6 m/s, 9.5 MET) with elevated cardiac output and sweat loss.',
+    condition: {
+      activityMet: 9.5,
+      gaitSpeedMps: 3.6,
+      coreTempC: 38.1,
+      ambientTempC: 27,
+      fluidDeficitPct: 1.5,
+      stressIndex0100: 35,
+      postureAlignment01: 0.78,
+    },
+  },
+  {
+    id: 'acute_fever',
+    label: '39.2°C Fever & Illness State',
+    shortLabel: 'Fever / Illness',
+    summary: 'Liebermeister tachycardia (+10 bpm/°C), +28% Q10 metabolic demand, and febrile fluid loss.',
+    condition: {
+      activityMet: 1.6,
+      gaitSpeedMps: 0.7,
+      coreTempC: 39.2,
+      ambientTempC: 24,
+      fluidDeficitPct: 2.0,
+      stressIndex0100: 65,
+      postureAlignment01: 0.64,
+    },
+  },
+  {
+    id: 'heatwave_dehydration',
+    label: '38°C Heatwave + 3.5% Fluid Deficit',
+    shortLabel: 'Heat + Fluid Loss',
+    summary: 'Compounded thermoregulatory drift, plasma volume contraction, and elevated blood viscosity wall shear.',
+    condition: {
+      activityMet: 5.2,
+      gaitSpeedMps: 2.1,
+      coreTempC: 38.6,
+      ambientTempC: 38,
+      fluidDeficitPct: 3.5,
+      stressIndex0100: 55,
+      postureAlignment01: 0.72,
+    },
+  },
+  {
+    id: 'sympathetic_stress',
+    label: 'Acute Sympathetic & Postural Stress',
+    shortLabel: 'Acute Stress',
+    summary: 'High autonomic sympathetic arousal (88/100), elevated systolic pressure, and cervical-lumbar myofascial load.',
+    condition: {
+      activityMet: 1.8,
+      gaitSpeedMps: 1.1,
+      coreTempC: 37.1,
+      ambientTempC: 24,
+      fluidDeficitPct: 1.0,
+      stressIndex0100: 88,
+      postureAlignment01: 0.56,
+    },
+  },
+])
+
+export interface RealWorldPhysiologyCaeInput {
+  readonly cad: ParametricCadGeometry
+  readonly restingHrBpm?: number | null
+  readonly restingSystolicMmHg?: number | null
+  readonly condition: RealWorldCaeCondition
+}
+
+export interface RealWorldPhysiologyCaeResult {
+  readonly ok: true
+  readonly truthClass: 'simulated'
+  readonly clinicallyReviewed: false
+  readonly biomechanics: BiomechanicalCaeResult
+  readonly predictedHrBpm: number
+  readonly predictedSbpMmHg: number
+  readonly cardiacOutputLMin: number
+  readonly metabolicDemandW: number
+  readonly sweatLossLPerHr: number
+  readonly plasmaVolumeChangePct: number
+  readonly cardiacStrainPct: number
+  readonly thermalStrainPct: number
+  readonly hydrationReservePct: number
+  readonly musculoskeletalStrainPct: number
+  readonly limitingSystem: 'cardiovascular' | 'thermoregulatory' | 'fluid_balance' | 'musculoskeletal' | 'autonomic'
+  readonly safetyStatus: 'nominal' | 'elevated_load' | 'high_simulated_strain'
+  readonly equationsUsed: readonly string[]
+  readonly epistemicNotice: string
+}
+
+export function evaluateRealWorldPhysiologyCae(
+  input: RealWorldPhysiologyCaeInput,
+): RealWorldPhysiologyCaeResult {
+  const { cad, condition } = input
+  const baseHr = isFiniteIn(input.restingHrBpm, 38, 130) ? input.restingHrBpm : 64
+  const baseSbp = isFiniteIn(input.restingSystolicMmHg, 80, 200) ? input.restingSystolicMmHg : 118
+
+  const met = clamp(Number.isFinite(condition.activityMet) ? condition.activityMet : 1.4, 1.0, 14.0)
+  const gaitMps = clamp(Number.isFinite(condition.gaitSpeedMps) ? condition.gaitSpeedMps : 1.2, 0.3, 7.0)
+  const coreTempC = clamp(Number.isFinite(condition.coreTempC) ? condition.coreTempC : 36.8, 35.5, 41.0)
+  const ambientTempC = clamp(Number.isFinite(condition.ambientTempC) ? condition.ambientTempC : 22, 10, 48)
+  const fluidDeficitPct = clamp(Number.isFinite(condition.fluidDeficitPct) ? condition.fluidDeficitPct : 0, 0, 7.0)
+  const stress0100 = clamp(Number.isFinite(condition.stressIndex0100) ? condition.stressIndex0100 : 20, 0, 100)
+  const posture = clamp(Number.isFinite(condition.postureAlignment01) ? condition.postureAlignment01 : 0.78, 0.25, 1.0)
+
+  // Liebermeister rule (+10 bpm per +1°C above 37.0°C) + activity MET drive + hypovolemic tachycardia (+4.2 bpm/% fluid loss) + sympathetic tone
+  const feverDeltaC = Math.max(0, coreTempC - 37.0)
+  const heatLoadC = Math.max(0, ambientTempC - 24)
+  const hrExerciseDelta = (met - 1.0) * 10.5
+  const hrFeverDelta = feverDeltaC * 10.0
+  const hrFluidDelta = fluidDeficitPct * 4.2
+  const hrStressDelta = (stress0100 / 100) * 16.0
+  const hrHeatDelta = heatLoadC * 0.45
+  const predictedHrBpm = Math.round(clamp(baseHr + hrExerciseDelta + hrFeverDelta + hrFluidDelta + hrStressDelta + hrHeatDelta, 42, 202))
+
+  // Systolic pressure rises with exercise + sympathetic stress, moderated slightly by febrile vasodilation & hypovolemia
+  const predictedSbpMmHg = Math.round(
+    clamp(
+      baseSbp + (met - 1.0) * 4.8 + (stress0100 / 100) * 18.0 - feverDeltaC * 3.5 - fluidDeficitPct * 2.2,
+      85,
+      225,
+    ),
+  )
+
+  // Plasma volume contracts ~2.4% per 1% body-mass fluid deficit; hematocrit viscosity raises arterial shear
+  const plasmaVolumeChangePct = round(-fluidDeficitPct * 2.4, 1)
+  const viscosityFactor = 1 + fluidDeficitPct * 0.055
+
+  const rawBiomech = evaluateBiomechanicalCae({
+    cad,
+    gaitSpeedMps: gaitMps,
+    restingSystolicMmHg: predictedSbpMmHg,
+    restingHrBpm: predictedHrBpm,
+    postureAlignment01: clamp(posture - (stress0100 / 100) * 0.12, 0.25, 1.0),
+  })
+  const biomechanics: BiomechanicalCaeResult = {
+    ...rawBiomech,
+    vascularWallShearPa: round(clamp(rawBiomech.vascularWallShearPa * viscosityFactor, 0.65, 4.4), 2),
+  }
+
+  // Resting SV ~75 mL scaled by body mass, exercise Frank-Starling reserve, and hypovolemic preload contraction
+  const massRatio = clamp(cad.anthropometry.weightKg / 70, 0.65, 1.55)
+  const strokeVolumeMl = clamp(
+    74 * massRatio * (1 + Math.min(0.45, (met - 1.0) * 0.075)) * (1 - fluidDeficitPct * 0.032),
+    42,
+    155,
+  )
+  const cardiacOutputLMin = round(clamp((predictedHrBpm * strokeVolumeMl) / 1000, 3.2, 26.0), 1)
+
+  // Q10 febrile metabolic multiplier (~+13% per +1°C above 37.0°C) + MET thermal power (1 MET ≈ 1.16 W/kg)
+  const q10Multiplier = 1 + feverDeltaC * 0.13
+  const metabolicDemandW = Math.round(cad.anthropometry.weightKg * 1.163 * met * q10Multiplier)
+
+  // Evaporative sweat rate driven by metabolic heat + ambient heat + fever
+  const sweatLossLPerHr = round(
+    clamp(0.08 + (met - 1.0) * 0.14 + heatLoadC * 0.032 + feverDeltaC * 0.16, 0.05, 2.6),
+    2,
+  )
+
+  const cardiacStrainPct = Math.round(clamp(((predictedHrBpm - 50) / 145) * 100, 5, 100))
+  const thermalStrainPct = Math.round(clamp(feverDeltaC * 32 + heatLoadC * 2.1 + (met - 1.0) * 2.5, 4, 100))
+  const hydrationReservePct = Math.round(clamp(100 - fluidDeficitPct * 16 - sweatLossLPerHr * 6, 5, 100))
+  const musculoskeletalStrainPct = Math.round(
+    clamp(((biomechanics.jointCompressiveLoad.kneeCompressionBw - 1.5) / 5.5) * 70 + biomechanics.jointCompressiveLoad.lumbarShearRatio * 22, 8, 100),
+  )
+  const fluidStrainPct = 100 - hydrationReservePct
+
+  const scores: readonly [RealWorldPhysiologyCaeResult['limitingSystem'], number][] = [
+    ['cardiovascular', cardiacStrainPct],
+    ['thermoregulatory', thermalStrainPct],
+    ['fluid_balance', fluidStrainPct],
+    ['musculoskeletal', musculoskeletalStrainPct],
+    ['autonomic', Math.round(stress0100 * 0.85)],
+  ]
+  const limitingSystem = scores.reduce((best, cur) => (cur[1] > best[1] ? cur : best), scores[0])[0]
+  const maxStrain = Math.max(cardiacStrainPct, thermalStrainPct, fluidStrainPct, musculoskeletalStrainPct)
+  const safetyStatus: RealWorldPhysiologyCaeResult['safetyStatus'] =
+    maxStrain >= 74 ? 'high_simulated_strain' : maxStrain >= 48 ? 'elevated_load' : 'nominal'
+
+  return {
+    ok: true,
+    truthClass: 'simulated',
+    clinicallyReviewed: false,
+    biomechanics,
+    predictedHrBpm,
+    predictedSbpMmHg,
+    cardiacOutputLMin,
+    metabolicDemandW,
+    sweatLossLPerHr,
+    plasmaVolumeChangePct,
+    cardiacStrainPct,
+    thermalStrainPct,
+    hydrationReservePct,
+    musculoskeletalStrainPct,
+    limitingSystem,
+    safetyStatus,
+    equationsUsed: Object.freeze([
+      'Liebermeister febrile chronotropy (+10 bpm / +1°C > 37.0°C)',
+      'Van t Hoff Q10 metabolic elevation (+13% / +1°C)',
+      'Frank-Starling & hypovolemic preload scaling (CO = HR × SV)',
+      'Hypohydration plasma volume contraction (~-2.4% PV / 1% body mass loss) & Poiseuille viscosity shear',
+      'Normalized joint compression (BW) & plantar tripod load distribution',
+    ]),
+    epistemicNotice:
+      'Simulated real-world physiological CAE stress validation (truthClass=simulated). Demonstrates deterministic multi-system response to activity, fever, heat, fluid loss, and stress; not clinical diagnosis or medical clearance.',
+  }
+}
