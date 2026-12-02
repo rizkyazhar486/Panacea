@@ -830,7 +830,7 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
             }}>
             <span className="sv-map-label">MAP</span>
           </div>
-          {hud.notice && <div role="status" className="sv-notice">{hud.notice}</div>}
+          {hud.notice && <div role="status" className="sv-notice" style={hud.selected ? { top: 'auto', bottom: hud.active.slice ? 74 : 18 } : undefined}>{hud.notice}</div>}
         </>
       )}
     </div>
@@ -866,8 +866,8 @@ const HUD_CSS = `
 .sv-portrait{flex:none;width:12px;height:12px;margin-top:4px;border-radius:50%;background:${LIVE};box-shadow:0 0 10px ${LIVE}}
 .sv-close{flex:none;width:44px;height:44px;margin-top:-6px;border:none;background:transparent;color:#9fb3c8;font-size:22px;cursor:pointer;border-radius:10px}
 .sv-close:focus-visible{outline:2px solid ${LIVE}}
-.sv-notice{position:absolute;left:50%;top:64px;transform:translateX(-50%);padding:8px 14px;border-radius:9999px;font-size:12px;font-weight:700;
-  color:#eef6ff;background:rgba(8,14,22,.92);border:1px solid rgba(255,255,255,.2);z-index:3;white-space:nowrap}
+.sv-notice{position:absolute;left:50%;top:64px;transform:translateX(-50%);max-width:calc(100% - 24px);padding:8px 14px;border-radius:16px;font-size:12px;font-weight:700;text-align:center;
+  color:#eef6ff;background:rgba(8,14,22,.92);border:1px solid rgba(255,255,255,.2);z-index:3;white-space:normal}
 .sv-ruler{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;overflow:visible}
 .sv-ruler-line{stroke:#ffd34d;stroke-width:2.5;stroke-dasharray:7 5;filter:drop-shadow(0 0 3px rgba(0,0,0,.8))}
 .sv-ruler-end{fill:#ffd34d;stroke:#081018;stroke-width:2}
