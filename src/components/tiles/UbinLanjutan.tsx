@@ -340,7 +340,16 @@ export function UbinNapas() {
       <Kepala
         judul="2-minute breathing"
         kanan={jalan ? (
-          <button onClick={() => setJalan(false)} className="t-kecil flex min-h-[40px] items-center font-bold text-neutral-500">Stop</button>
+          <button
+            type="button"
+            data-pmd-native="true"
+            data-touch-compact="true"
+            onClick={() => setJalan(false)}
+            className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-rose-500/20 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-600 transition hover:bg-rose-100 active:scale-95 dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-500/25"
+          >
+            <span className="h-1.5 w-1.5 rounded-xs bg-current" aria-hidden="true" />
+            <span>Stop</span>
+          </button>
         ) : undefined}
       />
       <div className="kaca rounded-3xl p-3">
@@ -350,8 +359,11 @@ export function UbinNapas() {
               Inhale — a second short inhale — then a long exhale. Repeated for two minutes.
             </p>
             <button
+              type="button"
+              data-pmd-native="true"
               onClick={() => { setMulai(Date.now()); getarTerakhir.current = -1; setJalan(true) }}
-              className="t-kecil mt-2 min-h-[44px] w-full rounded-2xl bg-brand font-bold text-white transition active:scale-[0.98]"
+              className="mt-2.5 min-h-[42px] w-full cursor-pointer rounded-2xl text-xs font-semibold text-white shadow-xs transition hover:brightness-95 active:scale-[0.98]"
+              style={{ backgroundColor: '#00a857' }}
             >
               Start
             </button>

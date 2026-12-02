@@ -138,11 +138,18 @@ export function UbinPewaktu() {
 
   return (
     <section>
-      <div className="mb-2 flex items-baseline justify-between gap-2">
+      <div className="mb-2 flex min-h-[28px] items-center justify-between gap-2">
         <h2 className="t-kecil font-black uppercase tracking-wide text-neutral-500">Timer</h2>
         {keadaan && (
-          <button onClick={berhenti} className="t-kecil flex min-h-[40px] items-center font-bold text-neutral-500">
-            Stop
+          <button
+            type="button"
+            data-pmd-native="true"
+            data-touch-compact="true"
+            onClick={berhenti}
+            className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-rose-500/20 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-600 transition hover:bg-rose-100 active:scale-95 dark:bg-rose-500/15 dark:text-rose-300 dark:hover:bg-rose-500/25"
+          >
+            <span className="h-1.5 w-1.5 rounded-xs bg-current" aria-hidden="true" />
+            <span>Stop</span>
           </button>
         )}
       </div>
@@ -150,13 +157,19 @@ export function UbinPewaktu() {
       <div className="kaca rounded-3xl p-3">
         {!keadaan ? (
           <>
-            <div className="flex gap-1.5">
+            <div className="inline-flex rounded-xl border border-black/[0.06] bg-slate-200/60 p-0.5 dark:border-white/10 dark:bg-white/[0.06]">
               {(['nap', 'amrap'] as Mode[]).map((m) => (
                 <button
                   key={m}
+                  type="button"
+                  data-pmd-native="true"
+                  data-touch-compact="true"
+                  aria-pressed={m === mode}
                   onClick={() => setMode(m)}
-                  className={`t-mikro rounded-full px-3 py-1.5 font-black transition ${
-                    m === mode ? 'bg-brand text-white' : 'bg-neutral-100 text-neutral-500 dark:bg-white/8 dark:text-neutral-300'
+                  className={`cursor-pointer rounded-[10px] px-3 py-1 text-[11px] font-semibold transition focus:outline-none ${
+                    m === mode
+                      ? 'bg-white text-slate-900 shadow-xs dark:bg-white/15 dark:text-white'
+                      : 'bg-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white'
                   }`}
                 >
                   {m === 'nap' ? 'Power nap' : 'AMRAP'}
@@ -164,15 +177,17 @@ export function UbinPewaktu() {
               ))}
             </div>
 
-            <div className="mt-2 grid grid-cols-3 gap-1.5">
+            <div className="mt-2.5 grid grid-cols-3 gap-2">
               {pilihan.map((menit) => (
                 <button
                   key={menit}
+                  type="button"
+                  data-pmd-native="true"
                   onClick={() => mulai(menit, mode)}
-                  className="flex min-h-[54px] flex-col items-center justify-center rounded-2xl border border-neutral-200 transition active:scale-95 dark:border-white/12"
+                  className="flex min-h-[56px] cursor-pointer flex-col items-center justify-center rounded-2xl border border-black/10 bg-white shadow-2xs transition hover:border-emerald-500/45 hover:bg-emerald-50/40 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 dark:border-white/12 dark:bg-white/[0.04] dark:hover:bg-white/10"
                 >
                   <span className="text-[19px] font-black leading-none tabular-nums text-ink dark:text-white">{menit}</span>
-                  <span className="t-mikro text-neutral-400">minutes</span>
+                  <span className="mt-0.5 text-[10px] font-medium text-slate-500 dark:text-slate-400">minutes</span>
                 </button>
               ))}
             </div>
@@ -211,8 +226,11 @@ export function UbinPewaktu() {
               </span>
               {selesai && (
                 <button
+                  type="button"
+                  data-pmd-native="true"
                   onClick={berhenti}
-                  className="t-kecil mt-2 min-h-[40px] rounded-xl bg-brand px-3 font-bold text-white"
+                  className="mt-2 min-h-[38px] cursor-pointer rounded-xl px-3.5 text-xs font-semibold text-white transition hover:brightness-95 active:scale-95"
+                  style={{ backgroundColor: '#00a857' }}
                 >
                   Done
                 </button>

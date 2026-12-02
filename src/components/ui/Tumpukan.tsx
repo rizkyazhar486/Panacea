@@ -188,7 +188,7 @@ export function Tumpukan({ judul, anak, aksi }: { judul?: string; anak: WidgetIt
 
   const tampil = anak.map((a, i) => ({ ...a, i })).filter((a) => !kosong[a.i])
   tampilRef.current = tampil.map((t) => ({ kunci: t.kunci, i: t.i }))
-  const TINGGI_MIN = 184
+  const TINGGI_MIN = 132
   const TINGGI_MAKS = hemat ? 390 : 440
   const aktifItem = tampil[Math.min(aktif, Math.max(0, tampil.length - 1))]
 
@@ -221,7 +221,7 @@ export function Tumpukan({ judul, anak, aksi }: { judul?: string; anak: WidgetIt
       frame = requestAnimationFrame(() => {
         const first = el.firstElementChild as HTMLElement | null
         const alami = first ? Math.max(first.scrollHeight, first.getBoundingClientRect().height) : el.scrollHeight
-        if (alami > 0) setTinggi(Math.min(TINGGI_MAKS, Math.max(TINGGI_MIN, alami + 32)))
+        if (alami > 0) setTinggi(Math.min(TINGGI_MAKS, Math.max(TINGGI_MIN, alami + 18)))
         frame = 0
       })
     }

@@ -34,6 +34,10 @@ const id: Record<string, string> = {
   'Notifications not arriving? Check here': 'Notifikasi tidak berbunyi? Periksa di sini',
   'Send a test notification': 'Kirim notifikasi percobaan',
 
+  // Pemilih bahasa
+  'Coming soon': 'Segera hadir',
+  'Translation coming soon': 'Terjemahannya segera hadir',
+
   // Beranda
   'All': 'Semua',
   'Manage widgets': 'Atur widget',

@@ -814,7 +814,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 ref={userBtnRef}
                 type="button"
                 onClick={() => setUserMenuBuka((prev) => !prev)}
-                className={`group flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 rounded-full border bg-white px-1.5 py-1 text-xs font-bold shadow-xs transition-all duration-200 hover:border-brand/60 hover:shadow-md hover:ring-2 hover:ring-brand/20 dark:bg-neutral-900 sm:gap-2 sm:pl-1.5 sm:pr-3 ${
+                className={`group flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 rounded-full border bg-white px-1.5 py-1 text-xs font-bold shadow-xs transition-all duration-200 hover:border-brand/60 hover:shadow-md hover:ring-2 hover:ring-brand/20 dark:bg-neutral-900 md:gap-2 md:pl-1.5 md:pr-3 ${
                   userMenuBuka
                     ? 'border-brand ring-2 ring-brand/30 dark:border-brand/70'
                     : 'border-black/10 hover:border-black/20 dark:border-white/15 dark:hover:border-white/30'
@@ -834,8 +834,8 @@ export function Shell({ children }: { children: ReactNode }) {
                   <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-neutral-900" />
                 </div>
 
-                <div className="hidden flex-col items-start text-left leading-none sm:flex">
-                  <span className="max-w-[84px] truncate font-bold text-neutral-800 dark:text-neutral-100 sm:max-w-[110px]">
+                <div className="hidden flex-col items-start text-left leading-none md:flex">
+                  <span className="max-w-[84px] truncate font-bold text-neutral-800 dark:text-neutral-100 md:max-w-[110px]">
                     {account.name.split(' ')[0]}
                   </span>
                   <span className="text-[9px] font-semibold capitalize text-neutral-400 dark:text-neutral-500">
@@ -1054,7 +1054,7 @@ export function Shell({ children }: { children: ReactNode }) {
              sudut kanan bawah, dan di sana ia menempati 12-68 px dari dasar
              layar. Dengan 64 px, empat piksel terakhir isi halaman berada
              tepat di bawahnya. */
-          className={`pmd-page-stage pmd-scroll-orchestrator w-full max-w-none flex-1 px-3 py-6 pb-20 sm:px-6 lg:px-8 xl:px-10 lg:pb-6 ${
+          className={`pmd-page-stage pmd-scroll-orchestrator w-full max-w-none flex-1 px-3 py-3.5 pb-20 sm:px-6 lg:px-8 lg:pt-2.5 lg:pb-3 xl:px-10 ${
             menggeser ? 'geser-ikut' : 'geser-pulih'}`}
           style={geser ? { transform: `translate3d(${geser}px,0,0)` } : undefined}
         >

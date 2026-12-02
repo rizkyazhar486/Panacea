@@ -108,25 +108,36 @@ export function HomeSocialWorkspace() {
   }, [activeTab])
 
   return (
-    <div className="panacea-liquid-home mx-auto w-full max-w-7xl pb-24 lg:pb-8">
-      {/* Mobile iPhone-style top segmented zone nav (< 1024px) */}
-      <div className="lg:hidden">
+    <div className="panacea-liquid-home mx-auto w-full max-w-7xl pb-24 lg:pb-2">
+      {/* Mobile & tablet top segmented zone nav (< 1024px) paired cleanly with Simple view */}
+      <div className="mb-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between lg:hidden">
         <PanaceaZoneNav />
+        {activeKey === 'home' && (
+          <div className="flex items-center justify-between gap-2 px-0.5 sm:justify-end">
+            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 sm:hidden">
+              {HOME_TABS.find((t) => t.id === activeTab)?.label ?? 'Overview'}
+            </span>
+            <SimpleModeInvite />
+          </div>
+        )}
       </div>
 
       {activeKey === 'home' ? (
         <div className="panacea-human-home">
-          {/* Apple Mac Segmented Switcher + Quick Tools Popup Trigger + Simple Mode Switch */}
+          {/* Desktop Apple Segmented Switcher (non-sticky on 1-screen Overview so pills never overlap LIVE or Connect; sticky frosted bar on Tools/Explore) */}
           <div
-            className="flex flex-wrap items-center justify-between gap-2.5"
+            className={`hidden flex-wrap items-center justify-between gap-2.5 lg:flex ${
+              activeTab === 'overview'
+                ? ''
+                : 'lg:sticky lg:top-0 lg:z-20 lg:border-b lg:border-black/5 lg:bg-[#f4faf6]/90 lg:py-2 lg:backdrop-blur-md dark:lg:border-white/10 dark:lg:bg-[#05080c]/90'
+            }`}
             data-pmd-unclamped="true"
             data-pmd-liquid="off"
           >
             <nav
               aria-label="Home sections"
-              className="hidden items-center gap-1 rounded-full p-1 lg:inline-flex"
+              className="pmd-surface-glass hidden items-center gap-1 rounded-full p-1 shadow-xs lg:inline-flex"
               style={{
-                backgroundColor: 'var(--surface-secondary)',
                 border: '1px solid var(--separator)',
               }}
             >
@@ -162,28 +173,30 @@ export function HomeSocialWorkspace() {
             </nav>
 
             <div className="ml-auto flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                data-pmd-native="true"
-                onClick={() => setQuickToolsOpen(true)}
-                className="hidden min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition hover:brightness-95 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 lg:inline-flex"
-                style={{
-                  backgroundColor: 'var(--surface-primary)',
-                  color: 'var(--text-primary)',
-                  border: '1px solid var(--separator)',
-                  boxShadow: '0 1px 2px rgba(0, 0, 0, 0.04)',
-                }}
-              >
-                <IconSparkle size={14} className="text-[#00a857]" />
-                <span>Quick Tools</span>
-              </button>
+              {activeTab !== 'tools' && (
+                <button
+                  type="button"
+                  data-pmd-native="true"
+                  onClick={() => setQuickToolsOpen(true)}
+                  className="hidden min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold transition hover:brightness-95 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 lg:inline-flex"
+                  style={{
+                    backgroundColor: 'var(--surface-primary)',
+                    color: 'var(--text-primary)',
+                    border: '1px solid var(--separator)',
+                    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.04)',
+                  }}
+                >
+                  <IconSparkle size={14} className="text-[#00a857]" />
+                  <span>Quick Tools</span>
+                </button>
+              )}
               <SimpleModeInvite />
             </div>
           </div>
 
           {/* TAB 1: Overview — 1-Screen Zero-Scroll Apple Cockpit (Full-Height 3D Body Left | Vitals + Actions + Compact Spaces Right) */}
           <div className={activeTab === 'overview' ? 'block' : 'hidden'}>
-            <div className="grid grid-cols-1 items-stretch gap-3 lg:grid-cols-12">
+            <div className="grid grid-cols-1 items-stretch gap-3 lg:min-h-[calc(100dvh-142px)] lg:grid-cols-12">
               <div className="min-w-0 lg:col-span-6">
                 <LivingBodyHero />
               </div>

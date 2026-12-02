@@ -149,7 +149,9 @@ export function UnifiedBodyWorkspace() {
 
   return (
     <div className="mx-auto w-full max-w-[1580px] space-y-4 pb-10">
-      <PanaceaZoneNav />
+      <div className="lg:hidden">
+        <PanaceaZoneNav />
+      </div>
 
       {/* Apple Light/Theme-aware navigation header — keeps 3D Atlas as the single focused dark stage */}
       <section

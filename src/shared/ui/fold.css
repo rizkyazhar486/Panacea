@@ -84,11 +84,11 @@
   }
   .pmd-fold-dock .fold {
     flex: 1 1 180px;
-    order: 1;
+    order: 2;
   }
   .pmd-fold-dock .fold[open] {
     flex: 1 0 100%;
-    order: 2;
+    order: 1;
   }
 }
 
