@@ -56,7 +56,10 @@ for (const surface of surfaces) {
   if (response && !response.ok()) throw new Error(`${surface.id}: HTTP ${response.status()}`)
 
   await page.waitForSelector('header[data-panacea-command-bar]', { state: 'visible' })
-  await page.waitForSelector('nav[aria-label="Panacea super pages"], nav[aria-label="Mobile bottom navigation"], nav[aria-label="Primary destinations"]', { state: 'visible' })
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('nav[aria-label="Panacea super pages"], nav[aria-label="Mobile bottom navigation"], nav[aria-label="Primary destinations"]')]
+      .some((n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 }),
+  )
   await page.waitForSelector(surface.marker, { state: 'visible', timeout: 45_000 })
 
   if (surface.id === 'home') {
