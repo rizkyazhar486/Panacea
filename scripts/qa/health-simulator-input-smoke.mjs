@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
+import { selectOptionCompat } from './support/selectOptionCompat.mjs'
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || '@playwright/test')
 const origin = process.env.HEALTH_SIMULATOR_QA_ORIGIN || 'http://127.0.0.1:4173'
@@ -48,7 +49,7 @@ try {
   await noEstimate.waitFor()
   await page.getByRole('alert').filter({ hasText: 'age must be 30–74 years' }).waitFor()
   await fields.age.fill('50')
-  await page.getByLabel(/^Sex/).selectOption('F')
+  await selectOptionCompat(page, page.getByLabel(/^Sex/), 'F')
   await riskCard.getByText('5.0%', { exact: true }).first().waitFor()
   assert.equal(await riskCard.getByText('5.0%', { exact: true }).count(), 2, 'unchanged female baseline and no-intervention estimate')
   assert.deepEqual(errors, [], 'no browser runtime errors')

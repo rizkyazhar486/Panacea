@@ -43,9 +43,9 @@ const pageErrors = []
 page.on('pageerror', (error) => pageErrors.push(error.message))
 
 const surfaces = [
-  { id: 'home', hash: '#/', marker: '.panacea-liquid-home' },
-  { id: 'clinical', hash: '#/clinical-hub', marker: 'main[aria-label="Clinical command surface"]' },
-  { id: 'body-exposure', hash: '#/fitness-hub?view=body-exposure', marker: '[data-pmd-body-exposure="true"]' },
+  { id: 'home', hash: '#/', marker: '.panacea-liquid-home', navSelector: 'nav[aria-label="Home sections"]' },
+  { id: 'clinical', hash: '#/clinical-hub', marker: 'main[aria-label="Clinical command surface"]', navSelector: 'nav[aria-label="Panacea super pages"]' },
+  { id: 'body-exposure', hash: '#/fitness-hub?view=body-exposure', marker: '[data-pmd-body-exposure="true"]', navSelector: 'nav[aria-label="Panacea super pages"]' },
 ]
 
 const report = []
@@ -56,7 +56,7 @@ for (const surface of surfaces) {
   if (response && !response.ok()) throw new Error(`${surface.id}: HTTP ${response.status()}`)
 
   await page.waitForSelector('header[data-panacea-command-bar]', { state: 'visible' })
-  await page.waitForSelector('nav[aria-label="Panacea super pages"]', { state: 'visible' })
+  await page.waitForSelector(surface.navSelector, { state: 'visible' })
   await page.waitForSelector(surface.marker, { state: 'visible', timeout: 45_000 })
 
   if (surface.id === 'home') {
@@ -89,12 +89,12 @@ for (const surface of surfaces) {
     }
   }
 
-  const metrics = await page.evaluate(({ id, marker }) => {
+  const metrics = await page.evaluate(({ id, marker, navSelector }) => {
     const viewportWidth = window.innerWidth
     const viewportHeight = window.innerHeight
     const root = document.documentElement
     const header = document.querySelector('header[data-panacea-command-bar]')
-    const zoneNav = document.querySelector('nav[aria-label="Panacea super pages"]')
+    const zoneNav = document.querySelector(navSelector)
     const surfaceRoot = document.querySelector(marker)
 
     const box = (node) => {
@@ -103,7 +103,7 @@ for (const surface of surfaces) {
     }
 
     const actionable = [...document.querySelectorAll(
-      'header[data-panacea-command-bar] button, nav[aria-label="Panacea super pages"] a, nav[aria-label="Panacea super pages"] button'
+      `header[data-panacea-command-bar] button, ${navSelector} a, ${navSelector} button`
     )].filter((node) => {
       const r = node.getBoundingClientRect()
       return r.width > 0 && r.height > 0

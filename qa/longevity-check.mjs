@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { mkdir, mkdtemp } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
+import { selectOptionCompat, readSelectValueCompat } from '../scripts/qa/support/selectOptionCompat.mjs'
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const BASE = process.env.QA_URL || 'http://localhost:5199/'
 const ARTIFACTS = process.env.QA_ARTIFACT_DIR || await mkdtemp(join(tmpdir(), 'panacea-longevity-'))
@@ -46,7 +47,7 @@ try {
     assert.match(fresh, /vs chronological age —/, 'the default age 30 is not printed as the user\'s age')
     assert.match(fresh, /Fill in at least 4 pillars below and enter your age and sex/)
     assert.equal(await field(page, 'Age').inputValue(), '', 'age starts blank')
-    assert.equal(await page.getByRole('combobox').first().inputValue(), '', 'sex starts unselected')
+    assert.equal(await readSelectValueCompat(page.getByRole('combobox').first()), '', 'sex starts unselected')
     const shared = JSON.parse((await store(page, 'pmd_health_profile')) || '{}')
     assert.equal(shared.sleepH, undefined, 'the default 7 h sleep is not shared with the Health Profile')
     await noOverflow(page, 'new user at 390')
@@ -60,7 +61,7 @@ try {
 
     // 3. Age, sex and two more real pillars activate it; the age shown is the typed one.
     await field(page, 'Age').fill('41')
-    await page.getByRole('combobox').first().selectOption('F')
+    await selectOptionCompat(page, page.getByRole('combobox').first(), 'F')
     assert.equal(await bioAge(page), '—', 'age and sex alone, with two pillars, still give nothing')
     await field(page, 'Best grip (kg)').fill('28'); await field(page, 'Chair-stand 30 sec (x)').fill('18')
     await page.waitForFunction(() => /BIOLOGICAL AGE \(EST\.\)\s*\n?\s*\d/.test(document.body.innerText))
@@ -82,10 +83,10 @@ try {
   {
     const { ctx, page } = await open(1440)
     await fold(page, 'Pillars')
-    await field(page, 'Age').fill('50'); await page.getByRole('combobox').first().selectOption('M')
+    await field(page, 'Age').fill('50'); await selectOptionCompat(page, page.getByRole('combobox').first(), 'M')
     await field(page, 'Resting HR (bpm)').fill('60'); await field(page, 'One-leg balance (sec)').fill('25'); await field(page, 'Average sleep (hrs)').fill('7.5')
     assert.equal(await bioAge(page), '—', 'three real pillars: not enough')
-    await page.getByLabel('Smoking').selectOption('never'); await page.getByLabel('Alcohol').selectOption('0')
+    await selectOptionCompat(page, page.getByLabel('Smoking'), 'never'); await selectOptionCompat(page, page.getByLabel('Alcohol'), '0')
     await page.waitForFunction(() => /BIOLOGICAL AGE \(EST\.\)\s*\n?\s*\d/.test(document.body.innerText))
     await field(page, 'Average sleep (hrs)').fill('0')
     await field(page, 'Resting HR (bpm)').focus()
