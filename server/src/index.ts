@@ -208,6 +208,7 @@ import { attachRealtime } from './modules/visits/realtime.js'
 import { mountHttpMcp } from './mcp/mount.js'
 import { cronAuthorized } from './shared/secretCompare.js'
 import { mountVisitRoutes } from './modules/visits/visits.js'
+import { mountOrchestrationRoutes } from './modules/orchestration/httpRoutes.js'
 import { validasiPengingatBaru, validasiTambalPengingat } from './domains/medication-reminders/pengingatObat.js'
 import { postUntukPemirsa } from './domains/social-feed/postPrivacy.js'
 import { validasiLanggananPush, type LanggananPush } from './domains/push/pushSubscription.js'
@@ -291,6 +292,7 @@ app.use('/api', globalLimiter)
 mountHttpMcp(app)
 app.use(express.json({ limit: '12mb' })) // allow base64 images for AI vision
 mountVisitRoutes(app)
+mountOrchestrationRoutes(app)
 app.use(['/api/auth', '/api/login', '/api/dev-login'], authLimiter)
 
 // --- health / capability discovery ---

@@ -1,0 +1,617 @@
+/**
+ * PanaceaMed OS — Interdepartmental Clinical Workflow, Constraint-Based Surgery Scheduler,
+ * and Scientific Publishing / Independent Verifier / Rights-Gated Journal Marketplace Engine.
+ *
+ * Enforces mandatory safety, anti-duplication, clinical authorization, and scientific integrity invariants.
+ */
+
+import type { OrchestrationResult } from './bookingQueueEngine.js'
+
+export type ClinicalDepartment =
+  | 'outpatient'
+  | 'igd'
+  | 'laboratory'
+  | 'radiology'
+  | 'pharmacy'
+  | 'ward'
+  | 'icu'
+  | 'operating_room'
+  | 'billing'
+
+export type OrderType = 'lab' | 'radiology' | 'prescription' | 'admission' | 'surgery_request' | 'icu_transfer' | 'discharge'
+export type TaskState = 'PENDING' | 'IN_PROGRESS' | 'RESULT_VERIFIED' | 'PHYSICIAN_ACKNOWLEDGED' | 'DISPENSED' | 'COMPLETED' | 'CANCELLED'
+export type HandoverState = 'SENT' | 'RECEIVED' | 'ACKNOWLEDGED' | 'ACCEPTED' | 'ACTIONED'
+
+export interface InterdepartmentalTask {
+  readonly taskId: string
+  readonly idempotencyKey: string
+  readonly organizationId: string
+  readonly episodeId: string
+  readonly encounterId: string
+  readonly patientUserId: string
+  readonly orderType: OrderType
+  readonly sourceDepartment: ClinicalDepartment
+  readonly destinationDepartment: ClinicalDepartment
+  readonly description: string
+  readonly medicationGeneric?: string
+  readonly authorizedByClinicianId: string
+  readonly proposedByAi: boolean
+  readonly priority: 'routine' | 'urgent' | 'critical'
+  readonly state: TaskState
+  readonly createdAtMs: number
+  readonly updatedAtMs: number
+  readonly resultSummary?: string
+  readonly criticalValue?: boolean
+  readonly acknowledgedByClinicianId?: string
+  readonly billedChargeId?: string
+}
+
+export interface DepartmentHandover {
+  readonly handoverId: string
+  readonly organizationId: string
+  readonly episodeId: string
+  readonly encounterId: string
+  readonly patientUserId: string
+  readonly fromDepartment: ClinicalDepartment
+  readonly toDepartment: ClinicalDepartment
+  readonly sbarSummary: string
+  readonly sentByUserId: string
+  readonly state: HandoverState
+  readonly updatedAtMs: number
+}
+
+const HANDOVER_NEXT: Record<HandoverState, readonly HandoverState[]> = {
+  SENT: ['RECEIVED'],
+  RECEIVED: ['ACKNOWLEDGED'],
+  ACKNOWLEDGED: ['ACCEPTED'],
+  ACCEPTED: ['ACTIONED'],
+  ACTIONED: [],
+}
+
+export class InterdepartmentalWorkflowManager {
+  private readonly tasks = new Map<string, InterdepartmentalTask>()
+  private readonly idemIndex = new Map<string, string>()
+  private readonly handovers = new Map<string, DepartmentHandover>()
+  private seq = 0
+
+  /**
+   * Authorizes a clinical order and dispatches it to the destination department worklist.
+   * - Rejects unreviewed AI suggestions (proposedByAi && !clinicianAuthorized).
+   * - Enforces idempotency so duplicate lab orders, prescriptions, or charges cannot be created.
+   * - Performs allergy & active-therapy duplication safety checks on prescriptions.
+   */
+  authorizeOrder(input: {
+    readonly idempotencyKey: string
+    readonly organizationId: string
+    readonly episodeId: string
+    readonly encounterId: string
+    readonly patientUserId: string
+    readonly orderType: OrderType
+    readonly sourceDepartment: ClinicalDepartment
+    readonly destinationDepartment: ClinicalDepartment
+    readonly description: string
+    readonly medicationGeneric?: string
+    readonly patientAllergies?: readonly string[]
+    readonly proposedByAi?: boolean
+    readonly clinicianAuthorized: boolean
+    readonly clinicianUserId: string
+    readonly priority?: 'routine' | 'urgent' | 'critical'
+    readonly nowMs: number
+  }): OrchestrationResult<InterdepartmentalTask> {
+    if (!input.clinicianAuthorized || !input.clinicianUserId.trim()) {
+      return { ok: false, status: 403, error: 'clinician_authorization_required' }
+    }
+    const key = input.idempotencyKey.trim()
+    if (!key) return { ok: false, status: 400, error: 'idempotency_key_required' }
+
+    const existingId = this.idemIndex.get(`${input.organizationId}::${key}`)
+    if (existingId) {
+      const existing = this.tasks.get(existingId)
+      if (existing) return { ok: true, data: existing, idempotentReplay: true }
+    }
+
+    if (input.orderType === 'prescription' && input.medicationGeneric) {
+      const med = input.medicationGeneric.trim().toLowerCase()
+      const allergies = (input.patientAllergies ?? []).map((a) => a.trim().toLowerCase())
+      if (allergies.includes(med)) {
+        return { ok: false, status: 409, error: 'medication_allergy_contraindication' }
+      }
+      const activeDup = [...this.tasks.values()].some(
+        (t) =>
+          t.encounterId === input.encounterId &&
+          t.orderType === 'prescription' &&
+          t.state !== 'CANCELLED' &&
+          t.medicationGeneric?.toLowerCase() === med,
+      )
+      if (activeDup) {
+        return { ok: false, status: 409, error: 'therapeutic_duplication_blocked' }
+      }
+    }
+
+    const taskId = `task_${++this.seq}`
+    const task: InterdepartmentalTask = {
+      taskId,
+      idempotencyKey: key,
+      organizationId: input.organizationId,
+      episodeId: input.episodeId,
+      encounterId: input.encounterId,
+      patientUserId: input.patientUserId,
+      orderType: input.orderType,
+      sourceDepartment: input.sourceDepartment,
+      destinationDepartment: input.destinationDepartment,
+      description: input.description,
+      medicationGeneric: input.medicationGeneric,
+      authorizedByClinicianId: input.clinicianUserId,
+      proposedByAi: Boolean(input.proposedByAi),
+      priority: input.priority ?? 'routine',
+      state: 'PENDING',
+      createdAtMs: input.nowMs,
+      updatedAtMs: input.nowMs,
+    }
+    this.tasks.set(taskId, task)
+    this.idemIndex.set(`${input.organizationId}::${key}`, taskId)
+    return { ok: true, data: task }
+  }
+
+  completeLabOrPharmacyTask(input: {
+    readonly taskId: string
+    readonly actorUserId: string
+    readonly nextState: 'RESULT_VERIFIED' | 'PHYSICIAN_ACKNOWLEDGED' | 'DISPENSED' | 'COMPLETED'
+    readonly resultSummary?: string
+    readonly criticalValue?: boolean
+    readonly nowMs: number
+  }): OrchestrationResult<InterdepartmentalTask> {
+    const cur = this.tasks.get(input.taskId)
+    if (!cur) return { ok: false, status: 404, error: 'task_not_found' }
+    if (input.nextState === 'DISPENSED' && cur.state === 'DISPENSED') {
+      return { ok: true, data: cur, idempotentReplay: true }
+    }
+    const updated: InterdepartmentalTask = {
+      ...cur,
+      state: input.nextState,
+      resultSummary: input.resultSummary ?? cur.resultSummary,
+      criticalValue: input.criticalValue ?? cur.criticalValue,
+      acknowledgedByClinicianId: input.nextState === 'PHYSICIAN_ACKNOWLEDGED' ? input.actorUserId : cur.acknowledgedByClinicianId,
+      billedChargeId: input.nextState === 'DISPENSED' ? (cur.billedChargeId ?? `chg_${cur.taskId}`) : cur.billedChargeId,
+      updatedAtMs: input.nowMs,
+    }
+    this.tasks.set(cur.taskId, updated)
+    return { ok: true, data: updated }
+  }
+
+  listDepartmentWorklist(organizationId: string, department: ClinicalDepartment): InterdepartmentalTask[] {
+    return [...this.tasks.values()].filter(
+      (t) => t.organizationId === organizationId && t.destinationDepartment === department,
+    )
+  }
+
+  listPatientTasks(patientUserId: string): InterdepartmentalTask[] {
+    return [...this.tasks.values()].filter((t) => t.patientUserId === patientUserId)
+  }
+
+  createHandover(input: {
+    readonly organizationId: string
+    readonly episodeId: string
+    readonly encounterId: string
+    readonly patientUserId: string
+    readonly fromDepartment: ClinicalDepartment
+    readonly toDepartment: ClinicalDepartment
+    readonly sbarSummary: string
+    readonly sentByUserId: string
+    readonly nowMs: number
+  }): DepartmentHandover {
+    const handoverId = `ho_${++this.seq}`
+    const h: DepartmentHandover = {
+      handoverId,
+      organizationId: input.organizationId,
+      episodeId: input.episodeId,
+      encounterId: input.encounterId,
+      patientUserId: input.patientUserId,
+      fromDepartment: input.fromDepartment,
+      toDepartment: input.toDepartment,
+      sbarSummary: input.sbarSummary,
+      sentByUserId: input.sentByUserId,
+      state: 'SENT',
+      updatedAtMs: input.nowMs,
+    }
+    this.handovers.set(handoverId, h)
+    return h
+  }
+
+  transitionHandover(handoverId: string, nextState: HandoverState, nowMs: number): OrchestrationResult<DepartmentHandover> {
+    const cur = this.handovers.get(handoverId)
+    if (!cur) return { ok: false, status: 404, error: 'handover_not_found' }
+    if (!HANDOVER_NEXT[cur.state].includes(nextState)) {
+      return { ok: false, status: 409, error: `invalid_handover_transition_${cur.state}_to_${nextState}` }
+    }
+    const updated: DepartmentHandover = { ...cur, state: nextState, updatedAtMs: nowMs }
+    this.handovers.set(handoverId, updated)
+    return { ok: true, data: updated }
+  }
+}
+
+// ── Constraint-Based Surgery & Operating Theatre Scheduler ────────────────────
+
+export interface SurgicalReadinessChecklist {
+  readonly preopWorkupComplete: boolean
+  readonly anesthesiaCleared: boolean
+  readonly informedConsentSigned: boolean
+  readonly whoSignInComplete: boolean
+}
+
+export interface SurgicalCase {
+  readonly caseId: string
+  readonly organizationId: string
+  readonly patientUserId: string
+  readonly procedureName: string
+  readonly operatingRoomId: string
+  readonly surgeonUserId: string
+  readonly anesthesiologistUserId: string
+  readonly nurseUserIds: readonly string[]
+  readonly startMs: number
+  readonly endMs: number
+  readonly priority: 'elective' | 'urgent' | 'emergency'
+  readonly status: 'provisional_scheduled' | 'ready_to_proceed' | 'displaced_pending_reschedule' | 'completed' | 'cancelled'
+  readonly readiness: SurgicalReadinessChecklist
+  readonly confirmedByCoordinatorId: string
+}
+
+export interface EmergencyDisplacementProposal {
+  readonly proposalId: string
+  readonly emergencyCaseInput: Omit<SurgicalCase, 'caseId' | 'status' | 'readiness' | 'confirmedByCoordinatorId'>
+  readonly affectedConfirmedCaseIds: readonly string[]
+  readonly requiresCoordinatorConfirmation: true
+  readonly confirmed: boolean
+}
+
+function overlaps(aStart: number, aEnd: number, bStart: number, bEnd: number): boolean {
+  return aStart < bEnd && bStart < aEnd
+}
+
+export class SurgerySchedulerManager {
+  private readonly cases = new Map<string, SurgicalCase>()
+  private readonly proposals = new Map<string, EmergencyDisplacementProposal>()
+  private seq = 0
+
+  scheduleCase(input: {
+    readonly organizationId: string
+    readonly patientUserId: string
+    readonly procedureName: string
+    readonly operatingRoomId: string
+    readonly surgeonUserId: string
+    readonly anesthesiologistUserId: string
+    readonly nurseUserIds: readonly string[]
+    readonly startMs: number
+    readonly endMs: number
+    readonly priority: 'elective' | 'urgent' | 'emergency'
+    readonly surgeonPrivileged: boolean
+    readonly anesthesiologistPrivileged: boolean
+    readonly equipmentAvailable: boolean
+    readonly sterileInstrumentsReady: boolean
+    readonly postOpBedAvailable: boolean
+    readonly proposedByAiOnly?: boolean
+    readonly confirmedByCoordinatorId: string
+  }): OrchestrationResult<SurgicalCase> {
+    if (input.proposedByAiOnly || !input.confirmedByCoordinatorId.trim()) {
+      return { ok: false, status: 403, error: 'coordinator_confirmation_required' }
+    }
+    if (input.endMs <= input.startMs) return { ok: false, status: 400, error: 'invalid_time_window' }
+    if (!input.surgeonPrivileged || !input.anesthesiologistPrivileged) {
+      return { ok: false, status: 403, error: 'required_clinical_privileges_missing' }
+    }
+    if (!input.equipmentAvailable || !input.sterileInstrumentsReady || !input.postOpBedAvailable) {
+      return { ok: false, status: 409, error: 'mandatory_surgical_resources_unavailable' }
+    }
+
+    const activeCases = [...this.cases.values()].filter(
+      (c) => c.organizationId === input.organizationId && (c.status === 'provisional_scheduled' || c.status === 'ready_to_proceed'),
+    )
+    for (const existing of activeCases) {
+      if (!overlaps(input.startMs, input.endMs, existing.startMs, existing.endMs)) continue
+      if (existing.operatingRoomId === input.operatingRoomId) {
+        return { ok: false, status: 409, error: 'operating_room_conflict' }
+      }
+      const existingStaff = new Set([existing.surgeonUserId, existing.anesthesiologistUserId, ...existing.nurseUserIds])
+      const requestedStaff = [input.surgeonUserId, input.anesthesiologistUserId, ...input.nurseUserIds]
+      if (requestedStaff.some((s) => existingStaff.has(s))) {
+        return { ok: false, status: 409, error: 'surgical_personnel_conflict' }
+      }
+    }
+
+    const caseId = `surg_${++this.seq}`
+    const created: SurgicalCase = {
+      caseId,
+      organizationId: input.organizationId,
+      patientUserId: input.patientUserId,
+      procedureName: input.procedureName,
+      operatingRoomId: input.operatingRoomId,
+      surgeonUserId: input.surgeonUserId,
+      anesthesiologistUserId: input.anesthesiologistUserId,
+      nurseUserIds: input.nurseUserIds,
+      startMs: input.startMs,
+      endMs: input.endMs,
+      priority: input.priority,
+      status: 'provisional_scheduled',
+      readiness: {
+        preopWorkupComplete: false,
+        anesthesiaCleared: false,
+        informedConsentSigned: false,
+        whoSignInComplete: false,
+      },
+      confirmedByCoordinatorId: input.confirmedByCoordinatorId,
+    }
+    this.cases.set(caseId, created)
+    return { ok: true, data: created }
+  }
+
+  /**
+   * Emergency insertion never silently overwrites confirmed cases:
+   * creates an explicit displacement proposal requiring authorized coordinator confirmation.
+   */
+  proposeEmergencyInsertion(input: {
+    readonly organizationId: string
+    readonly patientUserId: string
+    readonly procedureName: string
+    readonly operatingRoomId: string
+    readonly surgeonUserId: string
+    readonly anesthesiologistUserId: string
+    readonly nurseUserIds: readonly string[]
+    readonly startMs: number
+    readonly endMs: number
+  }): EmergencyDisplacementProposal {
+    const affected = [...this.cases.values()]
+      .filter(
+        (c) =>
+          c.organizationId === input.organizationId &&
+          c.operatingRoomId === input.operatingRoomId &&
+          (c.status === 'provisional_scheduled' || c.status === 'ready_to_proceed') &&
+          overlaps(input.startMs, input.endMs, c.startMs, c.endMs),
+      )
+      .map((c) => c.caseId)
+    const proposalId = `eprop_${++this.seq}`
+    const proposal: EmergencyDisplacementProposal = {
+      proposalId,
+      emergencyCaseInput: { ...input, priority: 'emergency' },
+      affectedConfirmedCaseIds: affected,
+      requiresCoordinatorConfirmation: true,
+      confirmed: false,
+    }
+    this.proposals.set(proposalId, proposal)
+    return proposal
+  }
+
+  confirmEmergencyProposal(proposalId: string, coordinatorUserId: string): OrchestrationResult<SurgicalCase> {
+    const prop = this.proposals.get(proposalId)
+    if (!prop) return { ok: false, status: 404, error: 'proposal_not_found' }
+    if (!coordinatorUserId.trim()) return { ok: false, status: 403, error: 'coordinator_confirmation_required' }
+    for (const id of prop.affectedConfirmedCaseIds) {
+      const c = this.cases.get(id)
+      if (c) this.cases.set(id, { ...c, status: 'displaced_pending_reschedule' })
+    }
+    const caseId = `surg_${++this.seq}`
+    const inserted: SurgicalCase = {
+      ...prop.emergencyCaseInput,
+      caseId,
+      status: 'provisional_scheduled',
+      readiness: {
+        preopWorkupComplete: true,
+        anesthesiaCleared: false,
+        informedConsentSigned: false,
+        whoSignInComplete: false,
+      },
+      confirmedByCoordinatorId: coordinatorUserId,
+    }
+    this.cases.set(caseId, inserted)
+    this.proposals.set(proposalId, { ...prop, confirmed: true })
+    return { ok: true, data: inserted }
+  }
+
+  markReadiness(caseId: string, readiness: SurgicalReadinessChecklist): OrchestrationResult<SurgicalCase> {
+    const cur = this.cases.get(caseId)
+    if (!cur) return { ok: false, status: 404, error: 'surgical_case_not_found' }
+    const allSafe =
+      readiness.preopWorkupComplete &&
+      readiness.anesthesiaCleared &&
+      readiness.informedConsentSigned &&
+      readiness.whoSignInComplete
+    if (!allSafe) {
+      return { ok: false, status: 409, error: 'mandatory_preop_safety_checks_incomplete' }
+    }
+    const updated: SurgicalCase = { ...cur, readiness, status: 'ready_to_proceed' }
+    this.cases.set(caseId, updated)
+    return { ok: true, data: updated }
+  }
+
+  getCase(caseId: string): SurgicalCase | undefined {
+    return this.cases.get(caseId)
+  }
+}
+
+// ── Scientific Publishing, Verifier Center & Rights-Gated Journal Marketplace ─
+
+export type ManuscriptState =
+  | 'DRAFT'
+  | 'SUBMITTED'
+  | 'EDITORIAL_SCREENING'
+  | 'REVIEWER_ASSIGNMENT'
+  | 'PEER_REVIEW'
+  | 'REVISION'
+  | 'EDITORIAL_DECISION'
+  | 'PUBLISHED'
+  | 'REJECTED'
+  | 'WITHDRAWN'
+  | 'RETRACTED'
+
+export interface ScientificReviewRecord {
+  readonly reviewId: string
+  readonly reviewerUserId: string
+  readonly reviewerRole: 'medical_verifier' | 'methodological_reviewer'
+  readonly strSipVerified: boolean
+  readonly coiDeclared: boolean
+  readonly authoredBy: 'human_reviewer' | 'ai_assistant'
+  readonly recommendation: 'accept' | 'minor_revision' | 'major_revision' | 'reject'
+  readonly notes: string
+  readonly signedAtMs: number
+}
+
+export interface ManuscriptRecord {
+  readonly manuscriptId: string
+  readonly authorUserId: string
+  readonly title: string
+  readonly licenseType: 'CC-BY-4.0' | 'CC0-1.0' | 'ALL_RIGHTS_RESERVED_LICENSED' | 'UNLICENSED_THIRD_PARTY'
+  readonly distributionRightsAuthorized: boolean
+  readonly priceIdr: number
+  readonly state: ManuscriptState
+  readonly reviews: readonly ScientificReviewRecord[]
+  readonly editorDecisionByUserId?: string
+  readonly createdAtMs: number
+}
+
+export interface PurchaseEntitlement {
+  readonly entitlementId: string
+  readonly userId: string
+  readonly manuscriptId: string
+  readonly serverVerifiedPaymentId: string
+  readonly grantedAtMs: number
+}
+
+export class PublishingVerifierManager {
+  private readonly manuscripts = new Map<string, ManuscriptRecord>()
+  private readonly entitlements = new Map<string, PurchaseEntitlement>()
+  private seq = 0
+
+  submitManuscript(input: {
+    readonly authorUserId: string
+    readonly title: string
+    readonly licenseType: ManuscriptRecord['licenseType']
+    readonly distributionRightsAuthorized: boolean
+    readonly priceIdr: number
+    readonly nowMs: number
+  }): OrchestrationResult<ManuscriptRecord> {
+    if ((input.licenseType === 'CC-BY-4.0' || input.licenseType === 'CC0-1.0') && input.priceIdr > 0) {
+      return { ok: false, status: 400, error: 'open_access_cannot_be_paywalled' }
+    }
+    if (input.priceIdr > 0 && !input.distributionRightsAuthorized) {
+      return { ok: false, status: 403, error: 'distribution_rights_missing' }
+    }
+    const manuscriptId = `ms_${++this.seq}`
+    const rec: ManuscriptRecord = {
+      manuscriptId,
+      authorUserId: input.authorUserId,
+      title: input.title,
+      licenseType: input.licenseType,
+      distributionRightsAuthorized: input.distributionRightsAuthorized,
+      priceIdr: input.priceIdr,
+      state: 'SUBMITTED',
+      reviews: [],
+      createdAtMs: input.nowMs,
+    }
+    this.manuscripts.set(manuscriptId, rec)
+    return { ok: true, data: rec }
+  }
+
+  recordIndependentReview(input: {
+    readonly manuscriptId: string
+    readonly reviewerUserId: string
+    readonly reviewerRole: 'medical_verifier' | 'methodological_reviewer'
+    readonly strSipVerified: boolean
+    readonly coiDeclared: boolean
+    readonly authoredBy: 'human_reviewer' | 'ai_assistant'
+    readonly recommendation: ScientificReviewRecord['recommendation']
+    readonly notes: string
+    readonly nowMs: number
+  }): OrchestrationResult<ManuscriptRecord> {
+    const ms = this.manuscripts.get(input.manuscriptId)
+    if (!ms) return { ok: false, status: 404, error: 'manuscript_not_found' }
+    if (ms.authorUserId === input.reviewerUserId) {
+      return { ok: false, status: 403, error: 'self_verification_forbidden' }
+    }
+    if (input.authoredBy !== 'human_reviewer') {
+      return { ok: false, status: 403, error: 'ai_cannot_impersonate_human_verifier' }
+    }
+    if (!input.coiDeclared) {
+      return { ok: false, status: 400, error: 'conflict_of_interest_declaration_required' }
+    }
+    if (input.reviewerRole === 'medical_verifier' && !input.strSipVerified) {
+      return { ok: false, status: 403, error: 'medical_verifier_str_sip_required' }
+    }
+    const review: ScientificReviewRecord = {
+      reviewId: `rev_${++this.seq}`,
+      reviewerUserId: input.reviewerUserId,
+      reviewerRole: input.reviewerRole,
+      strSipVerified: input.strSipVerified,
+      coiDeclared: input.coiDeclared,
+      authoredBy: 'human_reviewer',
+      recommendation: input.recommendation,
+      notes: input.notes,
+      signedAtMs: input.nowMs,
+    }
+    const updated: ManuscriptRecord = { ...ms, state: 'PEER_REVIEW', reviews: [...ms.reviews, review] }
+    this.manuscripts.set(ms.manuscriptId, updated)
+    return { ok: true, data: updated }
+  }
+
+  recordEditorialDecision(input: {
+    readonly manuscriptId: string
+    readonly editorUserId: string
+    readonly decision: 'PUBLISHED' | 'REVISION' | 'REJECTED'
+  }): OrchestrationResult<ManuscriptRecord> {
+    const ms = this.manuscripts.get(input.manuscriptId)
+    if (!ms) return { ok: false, status: 404, error: 'manuscript_not_found' }
+    if (ms.authorUserId === input.editorUserId) {
+      return { ok: false, status: 403, error: 'self_editorial_decision_forbidden' }
+    }
+    if (input.decision === 'PUBLISHED') {
+      const hasIndependentHumanReview = ms.reviews.some((r) => r.authoredBy === 'human_reviewer' && r.reviewerUserId !== ms.authorUserId)
+      if (!hasIndependentHumanReview) {
+        return { ok: false, status: 409, error: 'independent_human_review_required_before_publish' }
+      }
+    }
+    const updated: ManuscriptRecord = { ...ms, state: input.decision, editorDecisionByUserId: input.editorUserId }
+    this.manuscripts.set(ms.manuscriptId, updated)
+    return { ok: true, data: updated }
+  }
+
+  grantPurchaseEntitlement(input: {
+    readonly userId: string
+    readonly manuscriptId: string
+    readonly serverVerifiedPaymentId: string
+    readonly paymentConfirmedByServer: boolean
+    readonly nowMs: number
+  }): OrchestrationResult<PurchaseEntitlement> {
+    const ms = this.manuscripts.get(input.manuscriptId)
+    if (!ms || ms.state !== 'PUBLISHED') return { ok: false, status: 404, error: 'published_article_not_found' }
+    if (!ms.distributionRightsAuthorized) return { ok: false, status: 403, error: 'distribution_rights_missing' }
+    if (!input.paymentConfirmedByServer || !input.serverVerifiedPaymentId.trim()) {
+      return { ok: false, status: 403, error: 'server_payment_verification_required' }
+    }
+    const key = `${input.userId}::${input.manuscriptId}`
+    const existing = this.entitlements.get(key)
+    if (existing) return { ok: true, data: existing, idempotentReplay: true }
+    const ent: PurchaseEntitlement = {
+      entitlementId: `ent_${++this.seq}`,
+      userId: input.userId,
+      manuscriptId: input.manuscriptId,
+      serverVerifiedPaymentId: input.serverVerifiedPaymentId,
+      grantedAtMs: input.nowMs,
+    }
+    this.entitlements.set(key, ent)
+    return { ok: true, data: ent }
+  }
+
+  canReadArticle(userId: string, manuscriptId: string): { readonly allowed: boolean; readonly reason: string } {
+    const ms = this.manuscripts.get(manuscriptId)
+    if (!ms) return { allowed: false, reason: 'not_found' }
+    if (ms.state !== 'PUBLISHED') {
+      if (ms.authorUserId === userId) return { allowed: true, reason: 'author_draft_access' }
+      return { allowed: false, reason: 'confidential_unpublished_manuscript' }
+    }
+    if (ms.priceIdr === 0 || ms.licenseType === 'CC-BY-4.0' || ms.licenseType === 'CC0-1.0') {
+      return { allowed: true, reason: 'open_access' }
+    }
+    if (this.entitlements.has(`${userId}::${manuscriptId}`)) {
+      return { allowed: true, reason: 'verified_purchase_entitlement' }
+    }
+    return { allowed: false, reason: 'entitlement_required' }
+  }
+}
