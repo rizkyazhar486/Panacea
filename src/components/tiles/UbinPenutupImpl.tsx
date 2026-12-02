@@ -5,7 +5,6 @@ import { matchesPersonalHealthAccount, type PersonalHealthStorageScope } from '.
 import { useStore } from '../../lib/store'
 import { ambilRiwayat } from '../../lib/riwayatVitals'
 import { hariIni as tanggalHariIni } from '../../lib/ukurBerkala'
-import { SearchableSelect } from '../ui/SearchableSelect'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Enam widget penutup: pemeriksaan penglihatan, waktu layar, peregangan,
@@ -403,7 +402,7 @@ function JetLagCard({ scope }: { scope: JetLagScope }) {
       <div className="kaca rounded-3xl p-3">
         {problem && <p role="alert">{problem}</p>}
         <div className="flex gap-1.5">
-          <SearchableSelect
+          <select
             value={selisih}
             onChange={(e) => simpan(e.target.value, tanggal)}
             aria-label="Destination hour difference"
@@ -413,7 +412,7 @@ function JetLagCard({ scope }: { scope: JetLagScope }) {
             {Array.from({ length: 25 }, (_, i) => i - 12).map((n) => (
               <option key={n} value={String(n)}>{n === 0 ? 'Same' : n > 0 ? `+${n} h (east)` : `${n} h (west)`}</option>
             ))}
-          </SearchableSelect>
+          </select>
           <input
             type="date"
             value={tanggal}
