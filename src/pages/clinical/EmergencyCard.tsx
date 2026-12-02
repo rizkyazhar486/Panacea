@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Field, inputClass } from '../../components/ui/ui'
+import { Field, inputClass, SearchableSelect } from '../../components/ui/ui'
 import { IconHeart, IconPhone, IconShield } from '../../components/icons'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 import { tr } from '../../lib/i18n'
@@ -129,9 +129,9 @@ export function EmergencyCard() {
               <Field label="Full name"><input className={inputClass} value={d.name} onChange={(e) => u({ name: e.target.value })} /></Field>
               <Field label="Date of birth"><input className={inputClass} type="date" value={d.dob} onChange={(e) => u({ dob: e.target.value })} /></Field>
               <Field label="Blood type">
-                <select className={inputClass} value={d.bloodType} onChange={(e) => u({ bloodType: e.target.value })}>
+                <SearchableSelect className={inputClass} value={d.bloodType} onChange={(e) => u({ bloodType: e.target.value })}>
                   {BLOOD.map((b) => <option key={b} value={b}>{b || '—'}</option>)}
-                </select>
+                </SearchableSelect>
               </Field>
               <Field label="Local emergency number"><input className={inputClass} value={d.localEmergencyNumber} onChange={(e) => u({ localEmergencyNumber: e.target.value })} placeholder="112 / 118 / 911" inputMode="tel" /></Field>
             </div>

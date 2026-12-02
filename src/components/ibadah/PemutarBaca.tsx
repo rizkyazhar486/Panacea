@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { didukung, langganan, mulai, hentikan, jeda, lanjut, ambilLaju, aturLaju, sedangJalan, pecah } from '../../lib/bacaSuara'
+import { SearchableSelect } from '../ui/SearchableSelect'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Tombol "Dengarkan" — satu bentuk, dipakai di mana pun ada teks panjang.
@@ -71,14 +72,14 @@ export function PemutarBaca({ teks, label = 'Listen', kecil = false }: { teks: s
         </>
       )}
 
-      <select
+      <SearchableSelect
         value={String(laju)}
         onChange={(e) => { const v = Number(e.target.value); setLaju(v); aturLaju(v) }}
         aria-label="Reading speed"
         className="t-mikro min-h-[40px] rounded-lg border border-neutral-200 bg-transparent px-1 tabular-nums text-neutral-500 dark:border-white/12 dark:text-neutral-300"
       >
         {[0.8, 1, 1.25, 1.5, 1.75].map((v) => <option key={v} value={v}>{v}×</option>)}
-      </select>
+      </SearchableSelect>
     </span>
   )
 }

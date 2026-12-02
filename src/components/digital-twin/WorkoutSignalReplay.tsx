@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getWorkouts } from '../../lib/workoutStore'
 import { buildWorkout4DReplay, formatWorkoutClock, frameAt, type Workout4DProvenance } from '../../lib/workout4d'
+import { SearchableSelect } from '../ui/SearchableSelect'
 
 const PROVENANCE_STYLE: Record<Workout4DProvenance, string> = {
   measured: 'bg-emerald-50 text-emerald-800 dark:bg-emerald-300/10 dark:text-emerald-200',
@@ -75,9 +76,9 @@ export function WorkoutSignalReplay() {
             <p className="mt-1 max-w-3xl text-[10px] leading-relaxed text-neutral-500 dark:text-neutral-400">This timeline changes data cards, not anatomy. The HRA GLB shown above stays fixed. Recorded signals are marked measured; model-derived and teaching signals stay separate.</p>
           </div>
           {workouts.length > 1 && (
-            <select value={selectedId} onChange={(event) => setSelectedId(event.target.value)} className="h-10 rounded-2xl border border-neutral-200 bg-neutral-50 px-3 text-[10px] font-bold text-neutral-800 dark:border-white/10 dark:bg-white/[.04] dark:text-white">
+            <SearchableSelect value={selectedId} onChange={(event) => setSelectedId(event.target.value)} className="h-10 rounded-2xl border border-neutral-200 bg-neutral-50 px-3 text-[10px] font-bold text-neutral-800 dark:border-white/10 dark:bg-white/[.04] dark:text-white">
               {workouts.slice(0, 30).map((item) => <option key={item.id} value={item.id}>{item.nama} · {activityDate(item.mulai)}</option>)}
-            </select>
+            </SearchableSelect>
           )}
         </div>
       </header>

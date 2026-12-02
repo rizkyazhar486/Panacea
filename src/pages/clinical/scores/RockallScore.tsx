@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Prosa } from '../../../components/Prosa'
-import { Card, SectionTitle, Field, inputClass, Badge } from '../../../components/ui'
+import { Card, SectionTitle, Field, inputClass, Badge, SearchableSelect } from '../../../components/ui'
 import { IconActivity } from '../../../components/icons'
 import { CopyNote } from '../../../components/CopyNote'
 import { BatasKlaimSkorTerbit } from '../../../components/BatasKlaimSkorTerbit'
@@ -50,11 +50,11 @@ function riskBand(score: number): { label: string; tone: 'brand' | 'low' | 'crit
 function Picker({ label, options, value, onChange }: { label: string; options: { label: string; pts: Pts }[]; value: Pts; onChange: (v: Pts) => void }) {
   return (
     <Field label={label}>
-      <select className={inputClass} value={value} onChange={(e) => onChange(Number(e.target.value) as Pts)}>
+      <SearchableSelect className={inputClass} value={value} onChange={(e) => onChange(Number(e.target.value) as Pts)}>
         {options.map((o) => (
           <option key={o.label} value={o.pts}>{o.label} ({o.pts} pt)</option>
         ))}
-      </select>
+      </SearchableSelect>
     </Field>
   )
 }

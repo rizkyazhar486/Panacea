@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useStore, PLATFORM_FEE } from '../../lib/store'
-import { Card, SectionTitle, Badge, Button } from '../../components/ui'
+import { Card, SectionTitle, Badge, Button, SearchableSelect } from '../../components/ui'
 import { IconBook, IconToken, IconUpload, IconShield, IconSparkle } from '../../components/icons'
 import type { Material, MaterialStatus } from '../../lib/types'
 
@@ -37,7 +37,7 @@ export function MyMaterials() {
           right={
             <label className="flex items-center gap-2 text-sm">
               <span className="text-neutral-500">Account:</span>
-              <select
+              <SearchableSelect
                 value={currentUser.id}
                 onChange={(e) => setCurrentUser(e.target.value)}
                 className="rounded-lg border border-neutral-200 px-2 py-1 text-sm font-semibold"
@@ -47,7 +47,7 @@ export function MyMaterials() {
                     {c.name}
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
             </label>
           }
         />

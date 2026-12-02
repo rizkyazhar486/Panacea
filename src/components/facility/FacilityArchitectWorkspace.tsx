@@ -32,6 +32,7 @@ import {
   type TriageZone,
   type VisualizationMode,
 } from '../../domains/facility-architect'
+import { SearchableSelect } from '../ui/SearchableSelect'
 
 const BED_STATUSES: readonly BedStatus[] = [
   'Available',
@@ -201,22 +202,22 @@ export default function FacilityArchitectWorkspace() {
 
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-slate-900 p-3 text-xs">
-        <select
+        <SearchableSelect
           aria-label="Pilih Tipe Fasilitas"
           value={activeState.facilityType}
           onChange={(e) => applyLayoutUpdate((s) => ({ ...s, facilityType: e.target.value as FacilityType }))}
           className="min-h-11 rounded-xl border border-white/15 bg-slate-950 px-2.5 text-xs text-white"
         >
           {FACILITY_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-        </select>
-        <select
+        </SearchableSelect>
+        <SearchableSelect
           aria-label="Pilih Lantai"
           value={activeState.activeFloorId}
           onChange={(e) => applyLayoutUpdate((s) => ({ ...s, activeFloorId: e.target.value }))}
           className="min-h-11 rounded-xl border border-white/15 bg-slate-950 px-2.5 text-xs text-white"
         >
           {activeState.floors.map((f) => <option key={f.floorId} value={f.floorId}>{f.floorName}</option>)}
-        </select>
+        </SearchableSelect>
         {mode === 'design' && (
           <>
             <button type="button" onClick={() => applyLayoutUpdate((s) => addFacilityElement(s, { kind: 'bed', label: `Bed Baru ${activeFloor.elements.length + 1}`, zone: 'kuning', x: 560, y: 290, w: 100, h: 60, rotationDeg: 0, locked: false, bedStatus: 'Available' }, new Date().toISOString()))} className="min-h-11 rounded-xl bg-emerald-600 px-3 font-bold text-white">+ Bed</button>
@@ -299,9 +300,9 @@ export default function FacilityArchitectWorkspace() {
               <button type="button" onClick={() => applyLayoutUpdate((s) => assignPjNurse(s, selectedEl.id, pjInput, new Date().toISOString()))} className="min-h-11 rounded-xl bg-emerald-600 px-3 font-bold text-white">Set PJ Perawat</button>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <select aria-label="Status Bed" value={selectedEl.bedStatus ?? 'Available'} onChange={(e) => applyLayoutUpdate((s) => setBedStatus(s, selectedEl.id, e.target.value as BedStatus, new Date().toISOString()))} className="min-h-11 rounded-xl border border-white/15 bg-slate-950 px-3 text-xs text-white">
+              <SearchableSelect aria-label="Status Bed" value={selectedEl.bedStatus ?? 'Available'} onChange={(e) => applyLayoutUpdate((s) => setBedStatus(s, selectedEl.id, e.target.value as BedStatus, new Date().toISOString()))} className="min-h-11 rounded-xl border border-white/15 bg-slate-950 px-3 text-xs text-white">
                 {BED_STATUSES.map((st) => <option key={st} value={st}>{st}</option>)}
-              </select>
+              </SearchableSelect>
               <button
                 type="button"
                 onClick={() => {
@@ -321,9 +322,9 @@ export default function FacilityArchitectWorkspace() {
               </button>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <select aria-label="Bed Tujuan Swap" value={swapTargetId} onChange={(e) => setSwapTargetId(e.target.value)} className="min-h-11 rounded-xl border border-white/15 bg-slate-950 px-3 text-xs text-white">
+              <SearchableSelect aria-label="Bed Tujuan Swap" value={swapTargetId} onChange={(e) => setSwapTargetId(e.target.value)} className="min-h-11 rounded-xl border border-white/15 bg-slate-950 px-3 text-xs text-white">
                 {allBeds.filter((b) => b.id !== selectedEl.id).map((b) => <option key={b.id} value={b.id}>{b.label} ({b.bedStatus})</option>)}
-              </select>
+              </SearchableSelect>
               <button
                 type="button"
                 onClick={() => {

@@ -389,5 +389,7 @@ const id: Record<string, string> = {
   'Delete': 'Hapus',
   'From all-out 400 m and 200 m time trials': 'Dari tes 400 m dan 200 m sekuat tenaga',
   'Enter both times as minutes:seconds. The 400 m time must be slower than the 200 m time.': 'Masukkan kedua waktu dalam format menit:detik. Waktu 400 m harus lebih lama daripada 200 m.',
+  'QR Pass, Passkey & Recovery': 'QR Pass, Passkey & Pemulihan',
+  'Install App': 'Pasang Aplikasi',
 }
 export default id

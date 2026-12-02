@@ -7,6 +7,7 @@ import { pasangSinkronLab, dengarSinkronLab, statusSinkronLab, type StatusSinkro
 import { analisisTrenLab, type StatusTren } from '../../lib/labTrend'
 import { hitungHasilTerukur } from '../../lib/hasilTerukurLab'
 import { BatasKlaimKesehatan } from '../BatasKlaimKesehatan'
+import { SearchableSelect } from '../ui/SearchableSelect'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Widget hasil laboratorium — dimasukkan sendiri, digambar perjalanannya.
@@ -166,7 +167,7 @@ export function UbinLab() {
       <div className="kaca rounded-3xl p-3">
         {buka && (
           <div className="mb-3 border-b border-neutral-100 pb-3 dark:border-white/10">
-            <select
+            <SearchableSelect
               value={jenisId}
               onChange={(e) => { setJenisId(e.target.value); setGalat(null); setKonfirmasi(null) }}
               aria-label="Test type"
@@ -175,7 +176,7 @@ export function UbinLab() {
               {JENIS_LAB.map((j) => (
                 <option key={j.id} value={j.id}>{j.nama} ({j.satuan})</option>
               ))}
-            </select>
+            </SearchableSelect>
             <div className="mt-1.5 flex gap-1.5">
               <input
                 inputMode="decimal"

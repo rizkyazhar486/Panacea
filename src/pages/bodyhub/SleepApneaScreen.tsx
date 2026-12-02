@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Prosa } from '../../components/Prosa'
-import { Card, SectionTitle, Badge, Field, inputClass } from '../../components/ui'
+import { Card, SectionTitle, Badge, Field, inputClass, SearchableSelect } from '../../components/ui'
 import { IconMoon } from '../../components/icons'
 import { getDemoTersimpan } from '../../lib/profile'
 import { BatasKlaimSkorTerbit } from '../../components/BatasKlaimSkorTerbit'
@@ -81,11 +81,11 @@ export function SleepApneaScreen() {
             <input className={inputClass} type="number" value={neckText} onChange={(e) => setNeckText(e.target.value)} placeholder="measure around the neck" />
           </Field>
           <Field label="G — Gender">
-            <select className={inputClass} value={sex} onChange={(e) => setSex(e.target.value as 'M' | 'F' | '')}>
+            <SearchableSelect className={inputClass} value={sex} onChange={(e) => setSex(e.target.value as 'M' | 'F' | '')}>
               <option value="">Not answered</option>
               <option value="M">Male</option>
               <option value="F">Female</option>
-            </select>
+            </SearchableSelect>
           </Field>
         </div>
       </Card>

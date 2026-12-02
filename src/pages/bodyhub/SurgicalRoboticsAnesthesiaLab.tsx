@@ -6,6 +6,7 @@ import {
   simulateTelesurgeryLink,
   type AnesthesiaModality,
 } from '../../domains/body-exposure/engine/roboticsAnesthesiaEngine'
+import { SearchableSelect } from '../../components/ui/SearchableSelect'
 
 const SurgicalRobotics3DViewport = lazy(() => import('./SurgicalRobotics3DViewport'))
 const AnesthesiaMonitorCanvas = lazy(() => import('./AnesthesiaMonitorCanvas'))
@@ -265,7 +266,7 @@ export default function SurgicalRoboticsAnesthesiaLab() {
               Local / Regional / Neuraxial
             </button>
             {modality === 'local_regional' && (
-              <select
+              <SearchableSelect
                 value={regionalLevel}
                 onChange={(e) => setRegionalLevel(e.target.value as 'brachial_plexus' | 'neuraxial_T10' | 'neuraxial_T4')}
                 aria-label="Regional block level"
@@ -274,7 +275,7 @@ export default function SurgicalRoboticsAnesthesiaLab() {
                 <option value="brachial_plexus">Brachial Plexus (Peripheral)</option>
                 <option value="neuraxial_T10">Neuraxial T10 (Lower Abdomen)</option>
                 <option value="neuraxial_T4">Neuraxial T4 (High Thoracic)</option>
-              </select>
+              </SearchableSelect>
             )}
           </div>
 

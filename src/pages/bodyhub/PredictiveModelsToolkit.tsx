@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Prosa } from '../../components/Prosa'
-import { Card, SectionTitle, Field, inputClass, Badge } from '../../components/ui'
+import { Card, SectionTitle, Field, inputClass, Badge, SearchableSelect } from '../../components/ui'
 import { IconGauge } from '../../components/icons'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 import { SumberKalkulator } from '../../components/ui/SumberKalkulator'
@@ -177,9 +177,9 @@ function GlycemicOptimizer() {
     <Card className="!p-5">
       <div className="grid grid-cols-2 gap-3">
         <Field label="Food">
-          <select className={inputClass} value={foodIdx} onChange={(e) => setFoodIdx(Number(e.target.value))}>
+          <SearchableSelect className={inputClass} value={foodIdx} onChange={(e) => setFoodIdx(Number(e.target.value))}>
             {GI_FOODS.map((f, i) => <option key={f.name} value={i}>{f.name}</option>)}
-          </select>
+          </SearchableSelect>
         </Field>
         <Field label="Amount (g)">{numInput(gramsField)}</Field>
       </div>

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Fold } from '../../shared/ui/Fold'
 import { Prosa } from '../../components/Prosa'
 import { KolomAngka } from '../../components/KolomAngka'
-import { Card, SectionTitle, Field, inputClass, Badge, Button } from '../../components/ui'
+import { Card, SectionTitle, Field, inputClass, Badge, Button, SearchableSelect } from '../../components/ui'
 import { useVitals } from '../../lib/useVitals'
 import { useOptionalStore } from '../../lib/store'
 import { deretMetrik } from '../../lib/riwayatVitals'
@@ -445,10 +445,10 @@ export function BodyComposition() {
           {num('Height (cm)', 'h')}
           {num('Age', 'age')}
           <Field label="Sex">
-            <select className={inputClass} value={diisi.has('g') ? b.g : ''} onChange={(e) => u({ g: e.target.value })}>
+            <SearchableSelect className={inputClass} value={diisi.has('g') ? b.g : ''} onChange={(e) => u({ g: e.target.value })}>
               <option value="" disabled>Select</option>
               <option value="M">Male</option><option value="F">Female</option>
-            </select>
+            </SearchableSelect>
           </Field>
           {num('Waist (cm)', 'waist')}
           {num('Hip (cm)', 'hip')}

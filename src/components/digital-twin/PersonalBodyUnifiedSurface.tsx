@@ -17,6 +17,8 @@ interface PersonalBodyUnifiedSurfaceProps {
   shareable?: boolean
   cameraCapture?: boolean
   title?: string
+  mode?: 'full' | 'overview'
+  onOpenFullBody?: () => void
 }
 
 // Satu halaman, satu tubuh. Your Body merender permukaan ini di kepalanya DAN
@@ -135,15 +137,23 @@ function PermukaanTubuh({
   shareable = true,
   cameraCapture = true,
   title = 'My Body',
+  mode = 'full',
+  onOpenFullBody,
   onClose,
 }: PersonalBodyUnifiedSurfaceProps & { onClose?: () => void }) {
   const avatarRef = useRef<HTMLDivElement>(null)
-  const [focus, setFocus] = useState<PersonalBodyFocus>(defaultFocus)
+  const [focus, setFocus] = useState<PersonalBodyFocus>(mode === 'overview' ? 'identity' : defaultFocus)
   const [systemId, setSystemId] = useState<BodySystemId>('cardiovascular')
   const [shareState, setShareState] = useState<'idle' | 'busy' | 'done' | 'error'>('idle')
   const [scanOpen, setScanOpen] = useState(false)
 
-  const domain = focus === 'clinical' ? 'pathophysiology' : 'anatomy'
+  const domain = mode === 'overview'
+    ? 'personal-avatar'
+    : focus === 'clinical'
+      ? 'pathophysiology'
+      : focus === 'anatomy'
+        ? 'anatomy'
+        : 'personal-avatar'
 
   async function share() {
     const root = avatarRef.current
@@ -162,13 +172,25 @@ function PermukaanTubuh({
   return (
     <section
       data-personal-body-unified-surface="v1"
-      className="@container pmd-surface-card overflow-hidden text-slate-900 dark:text-white"
+      className="@container pmd-surface-card overflow-x-clip rounded-[22px] text-slate-900 dark:text-white"
       aria-label="Unified personal body and anatomy surface"
     >
       <header className="grid gap-3 border-b border-black/10 px-4 py-3.5 dark:border-white/10 sm:px-5">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <h2 className="min-w-0 flex-1 text-base font-extrabold tracking-tight text-slate-900 dark:text-white">{title}</h2>
           <BatasKlaimKesehatan permukaan="body.personal-surface" className="inline-block" />
+
+          {mode === 'overview' && onOpenFullBody ? (
+            <button
+              type="button"
+              data-pmd-native="true"
+              onClick={onOpenFullBody}
+              style={{ backgroundColor: '#00a857', color: '#ffffff' }}
+              className="min-h-[36px] shrink-0 cursor-pointer rounded-full px-3.5 text-xs font-bold shadow-2xs transition hover:brightness-95"
+            >
+              Open Body &amp; Clinical →
+            </button>
+          ) : null}
 
           {cameraCapture ? (
             <button
@@ -206,34 +228,43 @@ function PermukaanTubuh({
           ) : null}
         </div>
 
-        <div className="pmd-surface-grouped grid grid-cols-3 gap-1 p-1" role="tablist" aria-label="Personal body view">
-          {FOCUS.map((item) => {
-            const active = focus === item.id
-            return (
-              <button
-                key={item.id}
-                type="button"
-                data-pmd-native="true"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setFocus(item.id)}
-                className={`min-h-[38px] rounded-xl px-3 text-xs font-bold transition ${
-                  active
-                    ? 'bg-white text-slate-900 shadow-xs dark:bg-neutral-800 dark:text-white'
-                    : 'bg-transparent text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white'
-                }`}
-              >
-                {item.label}
-              </button>
-            )
-          })}
-        </div>
+        {mode !== 'overview' && (
+          <div className="pmd-surface-grouped grid grid-cols-3 gap-1 p-1" role="tablist" aria-label="Personal body view">
+            {FOCUS.map((item) => {
+              const active = focus === item.id
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  data-pmd-native="true"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setFocus(item.id)}
+                  className={`min-h-[38px] rounded-xl px-3 text-xs font-bold transition ${
+                    active
+                      ? 'bg-white text-slate-900 shadow-xs dark:bg-neutral-800 dark:text-white'
+                      : 'bg-transparent text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              )
+            })}
+          </div>
+        )}
       </header>
 
       {/* compact diletakkan di kolom sempit (mis. 340px di UnifiedBodyWorkspace): dua kolom dipilih dari LEBAR KOTAKNYA
           (container query), bukan lebar layar — breakpoint viewport menyisakan ~78px untuk kolom kedua di 1440px. */}
-      <div className={`dark grid min-w-0 gap-0 bg-[#050708] text-white ${compact ? '@[44rem]:grid-cols-[minmax(260px,.72fr)_minmax(0,1.28fr)]' : 'lg:grid-cols-[minmax(320px,.78fr)_minmax(0,1.22fr)]'}`}>
-        <div ref={avatarRef} className={`min-w-0 border-b border-white/10 ${compact ? '@[44rem]:border-b-0 @[44rem]:border-r' : 'lg:border-b-0 lg:border-r'}`}>
+      <div className={`dark grid min-w-0 gap-0 bg-[#050708] text-white ${compact ? '@[44rem]:grid-cols-[minmax(260px,.72fr)_minmax(0,1.28fr)]' : 'lg:grid-cols-[minmax(320px,.78fr)_minmax(0,1.22fr)] lg:items-start'}`}>
+        <div
+          ref={avatarRef}
+          className={`min-w-0 border-b border-white/10 ${
+            compact
+              ? '@[44rem]:border-b-0 @[44rem]:border-r'
+              : 'lg:sticky lg:top-20 lg:self-start lg:border-b-0 lg:border-r'
+          }`}
+        >
           <PersonalBodyAvatar3D compact={compact} />
         </div>
 

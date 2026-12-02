@@ -9,6 +9,7 @@ import { Prosa } from '../../components/ui/Prosa'
 import { FetalMriContext } from './FetalMriContext'
 import { FETAL_PARCEL_COLORS, parseFetalParcelDataset, visibleParcelTriangles, wholeLungOverlap, type FetalParcelDataset } from '../../domains/body-exposure/engine/fetalParcelInspection.ts'
 import '../fetalParcelInspector.css'
+import { SearchableSelect } from '../../components/ui/SearchableSelect'
 
 const BASE = `${import.meta.env.BASE_URL}bodyexposure/dataset-inspection/fetal-parcels/`
 type Section = 'off' | 'sagittal' | 'coronal' | 'axial'
@@ -203,7 +204,7 @@ export function FetalParcelInspector() {
         <p role="status">{loaded && dataset ? `${activeLabels.length} visible regions · ${visibleParcelTriangles(dataset.regions, activeLabels).toLocaleString()} triangles` : 'Loading source geometry…'}</p>
         <div className="fpi-controls" aria-label="Dataset views">{(['anterior', 'left', 'superior'] as const).map(view => <button key={view} disabled={!loaded} onClick={() => sceneRef.current?.fit(view)}>{view.charAt(0).toUpperCase() + view.slice(1)}</button>)}</div>
         <button disabled={!loaded} onClick={() => { setIsolate(true); sceneRef.current?.fit('anterior', selected) }}>Focus selected region</button>
-        <label>Display cut <select value={section} onChange={e => setSection(e.target.value as Section)}>{(['off', 'sagittal', 'coronal', 'axial'] as const).map(value => <option key={value}>{value}</option>)}</select></label>
+        <label>Display cut <SearchableSelect value={section} onChange={e => setSection(e.target.value as Section)}>{(['off', 'sagittal', 'coronal', 'axial'] as const).map(value => <option key={value}>{value}</option>)}</SearchableSelect></label>
         {section !== 'off' && <label>Cut position <input aria-label="Cut position" type="range" min="0" max="100" value={cut} onChange={e => setCut(Number(e.target.value))} /></label>}
         <label>Surface opacity <input type="range" min="0.15" max="1" step="0.05" value={opacity} onChange={e => setOpacity(Number(e.target.value))} /></label>
         <Prosa kelas="fpi-note">+X subject left · +Y superior · +Z anterior. Metres, source origin retained. Cuts expose open display surfaces; underlying meshes remain closed.</Prosa>

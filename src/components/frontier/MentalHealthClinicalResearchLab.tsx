@@ -9,6 +9,7 @@ import {
   type MentalHealthResearchDomain,
 } from '../../lib/mentalHealthClinicalResearch'
 import { BatasKlaimKesehatan } from '../BatasKlaimKesehatan'
+import { SearchableSelect } from '../ui/SearchableSelect'
 
 const DOMAIN_LABELS: Record<MentalHealthResearchDomain, string> = {
   depression: 'Depression',
@@ -105,7 +106,7 @@ export function MentalHealthClinicalResearchLab() {
               <div className="text-[9px] font-black uppercase tracking-[.14em] text-white/30">
                 Compound / mechanism model
               </div>
-              <select
+              <SearchableSelect
                 value={selected.id}
                 onChange={(event) => setCompoundId(event.target.value)}
                 className="dark mt-2 min-h-[44px] w-full max-w-xl border-b border-white/20 bg-black py-2 text-sm font-black text-white outline-none sm:min-w-[380px]"
@@ -115,7 +116,7 @@ export function MentalHealthClinicalResearchLab() {
                     {item.name}
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
             </div>
             <span className="w-fit rounded-full border border-white/10 px-3 py-1.5 text-[9px] font-black uppercase tracking-[.1em] text-white/55">
               {EVIDENCE_LABELS[selected.evidenceClass]}

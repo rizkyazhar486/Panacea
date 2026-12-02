@@ -3,6 +3,7 @@ import { api } from '../../lib/api'
 import { gerbangRilisKlinis, JENIS_GALAT, susunLaporan, type JenisGalat, type KasusBeku, type KlaimKlinis, type LaporanValidasi, type Protokol } from '../../lib/validasiKlinis'
 import { BatasKlaimKesehatan } from '../BatasKlaimKesehatan'
 import { parseUnsupportedClaimCount } from '../../domains/clinical-review'
+import { SearchableSelect } from '../ui/SearchableSelect'
 
 // Studi validasi klinis — layar penilai (buta) dan laporan pemimpin studi.
 // Perangkat lunak tidak membuat penilaian apa pun; setiap angka laporan berasal
@@ -123,9 +124,9 @@ function PenilaiKasus({ studi, onSelesai }: { studi: { protokol: Protokol; cases
           </div>
         )}
         <label className="flex items-center justify-between gap-2">Potential harm
-          <select value={f.bahaya} onChange={(e) => setF({ ...f, bahaya: e.target.value })} aria-label="Potential harm" className="rounded-md border border-white/15 bg-transparent px-1 py-1 text-white">
+          <SearchableSelect value={f.bahaya} onChange={(e) => setF({ ...f, bahaya: e.target.value })} aria-label="Potential harm" className="rounded-md border border-white/15 bg-transparent px-1 py-1 text-white">
             <option value="none">None</option><option value="minor">Minor</option><option value="moderate">Moderate</option><option value="severe">Severe</option>
-          </select>
+          </SearchableSelect>
         </label>
         <label className="flex items-center justify-between gap-2">Unsupported claims in the reason
           <input inputMode="numeric" placeholder="0 if none" value={f.klaim} onChange={(e) => setF({ ...f, klaim: e.target.value })} aria-label="Unsupported claims" className="w-20 rounded-md border border-white/15 bg-transparent px-1 py-1 text-white" />
@@ -147,7 +148,7 @@ function LaporKeselamatan({ kasusId }: { kasusId: string }) {
   if (!buka) return <button type="button" onClick={() => setBuka(true)} className="mt-2 text-[11px] font-bold text-amber-300 underline">Report a safety concern or near-miss</button>
   return (
     <div className="mt-2 grid gap-1 text-[11px]">
-      <select value={jenis} onChange={(e) => setJenis(e.target.value)} aria-label="Safety event type" className="rounded-md border border-white/15 bg-transparent px-1 py-1 text-white"><option value="near-miss">Near-miss</option><option value="harm">Harm</option></select>
+      <SearchableSelect value={jenis} onChange={(e) => setJenis(e.target.value)} aria-label="Safety event type" className="rounded-md border border-white/15 bg-transparent px-1 py-1 text-white"><option value="near-miss">Near-miss</option><option value="harm">Harm</option></SearchableSelect>
       <textarea rows={2} value={t} onChange={(e) => setT(e.target.value)} aria-label="Describe the safety event" className="rounded-md border border-white/15 bg-transparent px-2 py-1 text-white" />
       <button type="button" className="min-h-10 rounded-lg border border-amber-300/40 font-black" onClick={() => api.reportValidationSafetyEvent({ jenis, tingkat: 'minor', kasusId, deskripsi: t }).then(() => { setPesan('Recorded.'); setT('') }).catch((e) => setPesan((e as Error).message))}>Record safety event</button>
       {pesan && <p role="status">{pesan}</p>}

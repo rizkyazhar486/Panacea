@@ -10,6 +10,7 @@ import { BatasKlaimKesehatan } from '../components/BatasKlaimKesehatan'
 import { useOptionalStore } from '../lib/store'
 import { useOptionalLongitudinalState } from '../lib/useLongitudinalState'
 import { getVitals } from '../lib/healthVitals'
+import { SearchableSelect } from '../components/ui/SearchableSelect'
 
 const BodyComposition = lazy(() => import('./bodyhub/BodyComposition').then((m) => ({ default: m.BodyComposition })))
 const BodyExposureOS = lazy(() => import('./bodyhub/BodyExposureOS').then((m) => ({ default: m.BodyExposureOS })))
@@ -217,7 +218,7 @@ export function UnifiedBodyWorkspace() {
 
               <label className="shrink-0">
                 <span className="sr-only">More features</span>
-                <select
+                <SearchableSelect
                   aria-label="More features"
                   value={secondaryValue}
                   onChange={(event) => {
@@ -233,7 +234,7 @@ export function UnifiedBodyWorkspace() {
                 >
                   <option value="">More features</option>
                   {secondaryViews.map((view) => <option key={view.key} value={view.key}>{view.short}</option>)}
-                </select>
+                </SearchableSelect>
               </label>
             </div>
 

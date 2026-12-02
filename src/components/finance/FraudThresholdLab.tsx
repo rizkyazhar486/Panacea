@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { Card, SectionTitle, Badge } from '../ui'
+import { Card, SectionTitle, Badge, SearchableSelect } from '../ui'
 import { Prosa } from '../Prosa'
 import { IconChartUp } from '../icons'
 import {
@@ -90,15 +90,15 @@ export function FraudThresholdLab() {
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="text-xs font-bold text-neutral-600 dark:text-neutral-300">
               True label column
-              <select value={labelColumn} onChange={(e) => setLabelColumn(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm dark:border-white/10 dark:bg-neutral-900">
+              <SearchableSelect value={labelColumn} onChange={(e) => setLabelColumn(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm dark:border-white/10 dark:bg-neutral-900">
                 {headers.map((header) => <option key={header} value={header}>{header}</option>)}
-              </select>
+              </SearchableSelect>
             </label>
             <label className="text-xs font-bold text-neutral-600 dark:text-neutral-300">
               Fraud score column
-              <select value={scoreColumn} onChange={(e) => setScoreColumn(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm dark:border-white/10 dark:bg-neutral-900">
+              <SearchableSelect value={scoreColumn} onChange={(e) => setScoreColumn(e.target.value)} className="mt-1 min-h-11 w-full rounded-xl border border-neutral-200 bg-white px-3 text-sm dark:border-white/10 dark:bg-neutral-900">
                 {headers.map((header) => <option key={header} value={header}>{header}</option>)}
-              </select>
+              </SearchableSelect>
             </label>
           </div>
           {labelColumn === scoreColumn && <p role="alert" className="mt-3 text-xs font-semibold text-red-600">Label and score must be different columns.</p>}

@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { hariIni } from '../../lib/tanggal'
 import { useStore, uid, OWNER_EMAIL } from '../../lib/store'
 import { Wordmark } from '../../components/Logo'
-import { inputClass } from '../../components/ui'
+import { inputClass, SearchableSelect } from '../../components/ui'
 import { IconSun, IconMoon } from '../../components/icons'
 import { api, backendEnabled, renderGoogleButton, type Health } from '../../lib/api'
 import { getTheme, toggleTheme, type Theme } from '../../lib/theme'
@@ -742,14 +742,14 @@ export function Login({ onBack }: { onBack?: () => void }) {
                         <label className="mb-1 block text-[11px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
                           Jenis Kelamin
                         </label>
-                        <select
+                        <SearchableSelect
                           className={`${inputClass} h-[42px]`}
                           value={f.sex}
                           onChange={e => setF(p => ({ ...p, sex: e.target.value as 'L' | 'P' }))}
                         >
                           <option value="L">Laki-laki</option>
                           <option value="P">Perempuan</option>
-                        </select>
+                        </SearchableSelect>
                       </div>
                       <div>
                         <label className="mb-1 block text-[11px] font-semibold" style={{ color: 'var(--text-secondary)' }}>

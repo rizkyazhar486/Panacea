@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Card, SectionTitle, Field, inputClass } from '../../components/ui'
+import { Card, SectionTitle, Field, inputClass, SearchableSelect } from '../../components/ui'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 import { SumberKalkulator } from '../../components/ui/SumberKalkulator'
 import { IconDrop } from '../../components/icons'
@@ -52,11 +52,11 @@ export function AlcoholCalculator() {
       <Card className="!p-5">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label={tr('Biological sex (for the r constant)')}>
-            <select className={inputClass} value={sex} onChange={(e) => setSex(e.target.value as '' | 'M' | 'F')}>
+            <SearchableSelect className={inputClass} value={sex} onChange={(e) => setSex(e.target.value as '' | 'M' | 'F')}>
               <option value="">Select…</option>
               <option value="M">Male (r ≈ 0.68)</option>
               <option value="F">Female (r ≈ 0.55)</option>
-            </select>
+            </SearchableSelect>
           </Field>
           <Field label="Body weight (kg)">
             <input className={inputClass} type="number" min={30} max={200} value={weightKg} onChange={(e) => setWeightKg(e.target.value)} />

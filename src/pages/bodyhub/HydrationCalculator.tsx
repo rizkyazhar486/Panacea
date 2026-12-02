@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Prosa } from '../../components/Prosa'
-import { Card, SectionTitle, Field, inputClass } from '../../components/ui'
+import { Card, SectionTitle, Field, inputClass, SearchableSelect } from '../../components/ui'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 import { SumberKalkulator } from '../../components/ui/SumberKalkulator'
 import { IconActivity } from '../../components/icons'
@@ -80,12 +80,12 @@ export function HydrationCalculator() {
             <input className={inputClass} type="number" min={0} max={600} value={exerciseMin} onChange={(e) => setExerciseMin(e.target.value)} />
           </Field>
           <Field label="Exercise intensity">
-            <select className={inputClass} value={intensity} onChange={(e) => setIntensity(e.target.value as HydrationIntensity)}>
+            <SearchableSelect className={inputClass} value={intensity} onChange={(e) => setIntensity(e.target.value as HydrationIntensity)}>
               <option value="none">No exercise</option>
               <option value="light">Light (easy walk, gentle yoga)</option>
               <option value="moderate">Moderate (jog, cycling, gym session)</option>
               <option value="intense">Intense (hard training, hot/humid, heavy sweating)</option>
-            </select>
+            </SearchableSelect>
           </Field>
           <div className="flex flex-col justify-end gap-2">
             <label className="flex items-center gap-2 text-sm font-semibold text-neutral-600">

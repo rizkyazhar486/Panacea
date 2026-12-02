@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useStore } from '../../lib/store'
-import { Card, SectionTitle, Badge, Button } from '../../components/ui'
+import { Card, SectionTitle, Badge, Button, SearchableSelect } from '../../components/ui'
 import { IconShield, IconSparkle, IconCheck } from '../../components/icons'
 import { verifyMaterial } from '../../lib/ai'
 import { api, backendEnabled } from '../../lib/api'
@@ -44,7 +44,7 @@ export function Verification() {
           right={
             <label className="flex items-center gap-2 text-sm">
               <span className="text-neutral-500">Acting as:</span>
-              <select
+              <SearchableSelect
                 value={currentUser.id}
                 onChange={(e) => setCurrentUser(e.target.value)}
                 className="rounded-lg border border-neutral-200 px-2 py-1 text-sm font-semibold"
@@ -54,7 +54,7 @@ export function Verification() {
                     {c.name} {c.canVerify ? '(Verifier)' : ''}
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
             </label>
           }
         />

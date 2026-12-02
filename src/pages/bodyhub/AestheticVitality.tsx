@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { KolomAngka } from '../../components/KolomAngka'
-import { Card, SectionTitle, Field, inputClass, Badge } from '../../components/ui'
+import { Card, SectionTitle, Field, inputClass, Badge, SearchableSelect } from '../../components/ui'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 import { IconSparkle, IconHeart, IconChartUp, IconActivity } from '../../components/icons'
 import { getHealthCache, pushBiometrics } from '../../lib/profile'
@@ -262,9 +262,9 @@ export function AestheticVitality() {
         <SectionTitle icon={<IconActivity size={20} />} title="Measurements" subtitle="Body-proportion and vitality inputs — most fill in automatically from other pages; the facial section is optional and self-measured" />
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
           <Field label="Sex">
-            <select className={inputClass} value={d.g} onChange={(e) => u({ g: e.target.value as 'M' | 'F' })}>
+            <SearchableSelect className={inputClass} value={d.g} onChange={(e) => u({ g: e.target.value as 'M' | 'F' })}>
               <option value="M">Male</option><option value="F">Female</option>
-            </select>
+            </SearchableSelect>
           </Field>
           {num('Waist (cm)', 'waist')}
           {num('Hip (cm)', 'hip')}
