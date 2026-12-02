@@ -25,6 +25,7 @@ export const GROUPS = [
     name: 'Clinical',
     tools: [
       { to: '/visit-os', name: 'Visit OS', kw: 'doctor visit camera medical device realtime ai emr' },
+      { to: '/service-os', name: 'Service & Queue OS', kw: 'booking queue triage appointment sbar surgery verifier ice sdm human understanding' },
       { to: '/body-explorer', name: 'Body Explorer', kw: 'anatomy physiology imaging atlas' },
       { to: '/frontier-health', name: 'Discovery & Innovation', kw: 'research discovery invention simulation' },
       { to: '/genome-lab', name: 'Genome Databank', kw: 'gene genome dna variant genetics' },

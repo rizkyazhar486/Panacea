@@ -151,6 +151,7 @@ const AturFitur = lazy(() => import('./pages/AturFitur').then((m) => ({ default:
 const AnalisisPro = lazy(() => import('./pages/fitness/AnalisisPro').then((m) => ({ default: m.AnalisisPro })))
 const BodyBattery = lazy(() => import('./pages/bodyhub/BodyBattery').then((m) => ({ default: m.BodyBattery })))
 const ClinicalHub = lazy(() => import('./pages/clinical/ClinicalHub').then((m) => ({ default: m.ClinicalHub })))
+const ServiceOrchestrationHub = lazy(() => import('./pages/clinical/ServiceOrchestrationHub').then((m) => ({ default: m.ServiceOrchestrationHub })))
 const DoctorReviewChecklist = lazy(() => import('./pages/clinical/DoctorReviewChecklist').then((m) => ({ default: m.DoctorReviewChecklist })))
 const LabResultReview = lazy(() => import('./pages/clinical/LabResultReview').then((m) => ({ default: m.LabResultReview })))
 const DoctorBodyReview = lazy(() => import('./pages/bodyhub/DoctorBodyReview').then((m) => ({ default: m.DoctorBodyReview })))
@@ -446,6 +447,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/shape-forming" element={<Navigate to="/latihan?t=bentuk" replace />} />
               <Route path="/consult" element={<Consult />} />
               <Route path="/visit-os" element={<VisitOS />} />
+              <Route path="/service-os" element={<ServiceOrchestrationHub />} />
               <Route path="/poli" element={<VisitOS />} />
               <Route path="/hospitals" element={<Hospitals />} />
               <Route path="/pharmacy" element={<Pharmacy />} />
