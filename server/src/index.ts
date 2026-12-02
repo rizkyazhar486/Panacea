@@ -163,6 +163,7 @@ import { lookupDrugLabel } from './domains/medical-reference/drugInfo.js'
 import { sendEmail } from './domains/identity/email.js'
 import { sendPush, notify, keadaanPush } from './domains/push/push.js'
 import { submitEmr, isConfigured as satusehatConfigured } from './domains/clinical-records/satusehat.js'
+import { sanitizeSatusehatError } from './domains/security/clinicalAiEgressGuard.js'
 import {
   resolveCodeMaxEnvironmentStatus,
   validateCodeMaxDoctorRequest,
@@ -2461,12 +2462,14 @@ app.post('/api/satusehat/encounter', requireAuth, async (req, res) => {
     addAudit(u, 'satusehat.submit', (patient as { id?: string })?.id)
     res.json({ ok: true, ...out })
   } catch (e) {
-    res.status(502).json({ error: 'satusehat_failed', detail: String(e) })
+    res.status(502).json({ error: 'satusehat_failed', detail: sanitizeSatusehatError(e) })
   }
 })
 
-// --- SATUSEHAT interoperability (Kemenkes) — integration skeleton ---
-app.get('/api/satusehat/status', requireAuth, (_req, res) => {
+// --- SATUSEHAT interoperability (Kemenkes) — clinician/owner status check ---
+app.get('/api/satusehat/status', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  if (u.role !== 'dokter' && !isOwner(u)) return res.status(403).json({ error: 'forbidden' })
   const configured = Boolean(process.env.SATUSEHAT_CLIENT_ID && process.env.SATUSEHAT_CLIENT_SECRET)
   res.json({ configured, env: process.env.SATUSEHAT_ENV || 'sandbox', note: configured ? 'Kredensial terdeteksi — siap integrasi.' : 'Belum dikonfigurasi (set SATUSEHAT_CLIENT_ID/SECRET).' })
 })

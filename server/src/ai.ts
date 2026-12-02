@@ -4,6 +4,7 @@ import { balance, credit, getStats, listManualTopups, listDoctors, getAudit } fr
 import { config } from './config.js'
 import { MAX_AI_SYSTEM_CHARS, toPublicAiFailure, validateAiProxyRequest } from './aiRequestPolicy.js'
 import { buildSyntheticClinicalContext } from './domains/clinical/syntheticClinicalRag.js'
+import { evaluateClinicalAiEgress } from './domains/security/clinicalAiEgressGuard.js'
 
 // Server-side Claude proxy — keeps the Anthropic key on the server so AI works
 // for every signed-in user without anyone pasting a key in the browser.
@@ -143,7 +144,12 @@ async function callAnthropic(model: string, system: string, messages: Msg[], max
  * mesin tidak boleh dijawab model cepat yang bebas membungkusnya dengan prosa.
  */
 export async function panggilModel(system: string, prompt: string, maxTokens: number, json = true): Promise<string> {
-  return callAnthropic('opus', system, [{ role: 'user', content: prompt }], maxTokens, json)
+  const messages: Msg[] = [{ role: 'user', content: prompt }]
+  const egress = evaluateClinicalAiEgress({ system, messages })
+  if (!egress.ok) {
+    throw new Error(egress.error)
+  }
+  return callAnthropic('opus', system, messages, maxTokens, json)
 }
 
 // Vision: supports both bedside clinical photographs (skin/eye/wound, etc.)
@@ -184,6 +190,14 @@ export async function aiVision(req: Request, res: Response) {
   if (!checked.ok) {
     return res.status(checked.status).json({ error: checked.error, reason: checked.reason })
   }
+  const egress = evaluateClinicalAiEgress({
+    system: checked.value.system,
+    messages: checked.value.messages,
+    containsProtectedClinicalContext: (req.body as { protected_clinical_data?: unknown })?.protected_clinical_data === true,
+  })
+  if (!egress.ok) {
+    return res.status(egress.status).json({ error: egress.error, reason: egress.reason })
+  }
   try {
     const text = await callAnthropic(
       'claude-opus-4-8',
@@ -207,6 +221,14 @@ export async function aiMessages(req: Request, res: Response) {
     return res.status(checked.status).json({ error: checked.error, reason: checked.reason })
   }
   const body = checked.value
+  const egress = evaluateClinicalAiEgress({
+    system: body.system,
+    messages: body.messages,
+    containsProtectedClinicalContext: (req.body as { protected_clinical_data?: unknown })?.protected_clinical_data === true,
+  })
+  if (!egress.ok) {
+    return res.status(egress.status).json({ error: egress.error, reason: egress.reason })
+  }
   try {
     let system = body.system
     let knowledge: Record<string, unknown> | undefined
@@ -272,6 +294,14 @@ export async function aiConsult(req: Request, res: Response) {
   })
   if (!checked.ok) {
     return res.status(checked.status).json({ error: checked.error, reason: checked.reason })
+  }
+  const egress = evaluateClinicalAiEgress({
+    system: checked.value.system,
+    messages: checked.value.messages,
+    containsProtectedClinicalContext: (req.body as { protected_clinical_data?: unknown })?.protected_clinical_data === true,
+  })
+  if (!egress.ok) {
+    return res.status(egress.status).json({ error: egress.error, reason: egress.reason })
   }
   try {
     const text = await callAnthropic(
