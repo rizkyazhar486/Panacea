@@ -38,8 +38,10 @@ export default function UniversalAtlasDepthRail({
 
         <details className="relative shrink-0">
           <summary
+            data-touch-compact="true"
             aria-label="About universal atlas depth"
-            className="grid h-8 w-8 cursor-pointer list-none place-items-center rounded-full border border-white/[.10] bg-white/[.025] text-[9px] font-black text-white/48"
+            style={{ width: 28, height: 28, minWidth: 28, minHeight: 28 }}
+            className="grid h-7 w-7 cursor-pointer list-none place-items-center rounded-full border border-white/[.12] bg-white/[.04] text-[10px] font-black text-white/60"
           >
             i
           </summary>
@@ -58,9 +60,20 @@ export default function UniversalAtlasDepthRail({
             <button
               key={depth.id}
               type="button"
+              data-pmd-native="true"
               onClick={() => onOpenScale(depth.semanticScale)}
               aria-pressed={active}
               title={depth.rule}
+              style={{
+                minWidth: 96,
+                height: 64,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'flex-start',
+                justifyContent: 'flex-start',
+                paddingTop: 8,
+                paddingBottom: 18,
+              }}
               className={
                 'group relative min-h-[54px] min-w-[92px] shrink-0 overflow-hidden rounded-[16px] border px-2.5 text-left transition ' +
                 (active
@@ -68,7 +81,7 @@ export default function UniversalAtlasDepthRail({
                   : 'border-white/[.07] bg-white/[.018] text-white/46 hover:bg-white/[.04] hover:text-white/72')
               }
             >
-              <span className="absolute inset-x-2 bottom-2 flex h-3 items-end gap-[2px]" aria-hidden="true">
+              <span className="pointer-events-none absolute inset-x-2.5 bottom-1.5 flex h-2.5 items-end gap-[2px]" aria-hidden="true">
                 {Array.from({ length: 8 }).map((_, barIndex) => (
                   <i
                     key={barIndex}
@@ -76,20 +89,20 @@ export default function UniversalAtlasDepthRail({
                       'w-[2px] rounded-full ' +
                       (active ? 'bg-cyan-200/75' : 'bg-white/20')
                     }
-                    style={{ height: `${4 + ((barIndex + index) % 5) * 2}px` }}
+                    style={{ height: `${3 + ((barIndex + index) % 5) * 1.5}px` }}
                   />
                 ))}
               </span>
-              <span className={`block text-[8px] font-black uppercase tracking-[.13em] ${active ? 'opacity-95' : 'opacity-80'}`}>
+              <span className={`block leading-none text-[8px] font-black uppercase tracking-[.13em] ${active ? 'opacity-95' : 'opacity-80'}`}>
                 {String(index + 1).padStart(2, '0')}
               </span>
-              <span className="mt-0.5 block text-[10px] font-black">{depth.label}</span>
+              <span className="mt-1 block leading-none text-[10px] font-black">{depth.label}</span>
             </button>
           )
         })}
       </div>
 
-      <div className="mt-1 flex min-w-0 items-center gap-2 text-[8px] font-bold text-white/28">
+      <div className="mt-1.5 flex min-w-0 items-center gap-2 text-[8px] font-bold leading-[1.4] text-white/28">
         <span className="shrink-0">{requirements.length} depth targets</span>
         <span aria-hidden>·</span>
         <span className="truncate">{requirements.map((item) => item.label).join(' · ')}</span>

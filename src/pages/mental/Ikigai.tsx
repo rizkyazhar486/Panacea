@@ -3,6 +3,8 @@ import { simpanTeks } from '../../lib/unduh'
 import { hariIni } from '../../lib/tanggal'
 import { Card, SectionTitle, Button, Field } from '../../components/ui'
 import { IconSparkle, IconHeart } from '../../components/icons'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Ikigai & Legacy Letter — a structured "sense of purpose" exercise. Purpose in
@@ -26,6 +28,7 @@ function load(): IkigaiData {
 }
 
 export function Ikigai() {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const [d, setD] = useState<IkigaiData>(load)
   const [saved, setSaved] = useState(false)
 
@@ -98,7 +101,7 @@ export function Ikigai() {
         )}
         {filled === 4 && (
           <div className="mt-4 rounded-2xl bg-brand-50 p-4 text-[13px] leading-relaxed text-brand-dark">
-            <b>Ikigai Anda, dalam satu kalimat:</b> I find purpose in <i>{d.love.trim().toLowerCase()}</i>,
+            <b>{tr('Your ikigai, in one sentence:')}</b> I find purpose in <i>{d.love.trim().toLowerCase()}</i>,
             using my strength in <i>{d.goodAt.trim().toLowerCase()}</i> to address <i>{d.worldNeeds.trim().toLowerCase()}</i>,
             in a way that can sustain me through <i>{d.paidFor.trim().toLowerCase()}</i>.
           </div>

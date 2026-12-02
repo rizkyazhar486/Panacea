@@ -2,12 +2,15 @@ import React from 'react'
 import { Reveal } from '../../../components/Reveal'
 import { FEATURES, MARQUEE } from '../landingData'
 import { IconArrowRight } from '../landingSvgs'
+import { tr } from '../../../lib/i18n'
+import { useBahasa } from '../../../lib/useBahasa'
 
 interface FeaturesSectionProps {
   onMasuk: () => void
 }
 
 export function FeaturesSection({ onMasuk }: FeaturesSectionProps) {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   return (
     <section
       id="features"
@@ -19,13 +22,13 @@ export function FeaturesSection({ onMasuk }: FeaturesSectionProps) {
           <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div className="max-w-2xl space-y-2">
               <span className="inline-block font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-[#047857] dark:text-emerald-400">
-                EKOSISTEM SATU PINTU
+                {tr('ONE-DOOR ECOSYSTEM')}
               </span>
               <h2
                 id="features-title"
                 className="font-display text-3xl font-bold tracking-tight text-neutral-950 dark:text-white sm:text-4xl"
               >
-                Enam Pilar Operasional dalam Satu Sistem Terpadu.
+                {tr('Six operational pillars in one integrated system.')}
               </h2>
             </div>
 
@@ -35,7 +38,7 @@ export function FeaturesSection({ onMasuk }: FeaturesSectionProps) {
               onClick={onMasuk}
               className="inline-flex min-h-[44px] w-fit items-center gap-2 rounded-full bg-emerald-700 px-5 py-2.5 text-xs font-bold text-white transition hover:bg-emerald-800"
             >
-              <span>Buka Ruang Kerja</span>
+              <span>{tr('Open workspace')}</span>
               <IconArrowRight size={14} stroke="#ffffff" />
             </button>
           </div>
@@ -98,7 +101,7 @@ export function FeaturesSection({ onMasuk }: FeaturesSectionProps) {
           <div className="overflow-hidden rounded-2xl border border-neutral-200 dark:border-white/10 lg:col-span-5">
             <img
               src="/images/sourcing.webp"
-              alt="Kuratela kualitas dan sumber klinis PanaceaMed"
+              alt="{tr('PanaceaMed clinical quality and source curation')}"
               width={1200}
               height={800}
               loading="lazy"
@@ -108,10 +111,10 @@ export function FeaturesSection({ onMasuk }: FeaturesSectionProps) {
           </div>
           <div className="space-y-2.5 lg:col-span-7">
             <span className="inline-block font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#047857] dark:text-emerald-400">
-              TRANSPARANSI &amp; INTEGRITAS KLINIS
+              {tr('CLINICAL TRANSPARENCY & INTEGRITY')}
             </span>
             <h3 className="font-display text-2xl font-bold text-neutral-950 dark:text-white">
-              Fakta Klinis Pasien Terpisah Tegas dari Estimasi AI.
+              {tr('Patient clinical facts stay strictly separate from AI estimates.')}
             </h3>
             <p className="text-sm leading-relaxed text-neutral-700 dark:text-neutral-300">
               Draf anamnesis, ringkasan literatur, dan estimasi longevity selalu ditandai{' '}

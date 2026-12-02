@@ -5,6 +5,8 @@ import { IconActivity } from '../../components/icons'
 import { ScoreTrend } from '../../components/ScoreTrend'
 import { CopyNote } from '../../components/CopyNote'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Pain / Symptom Diary — log a 0-10 severity rating with location/notes and
@@ -15,6 +17,7 @@ import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function PainDiary() {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const [level, setLevel] = useState(4)
   const [location, setLocation] = useState('')
   const [trigger, setTrigger] = useState('')
@@ -25,9 +28,9 @@ export function PainDiary() {
   return (
     <div className="mx-auto max-w-2xl space-y-5 pb-24">
       <Card className="!p-5">
-        <SectionTitle icon={<IconActivity size={20} />} title="Pain / Symptom Diary" subtitle="Ikuti derajat beratnya dari waktu ke waktu — berguna bagi Anda dan tenaga medis Anda" />
+        <SectionTitle icon={<IconActivity size={20} />} title="Pain / Symptom Diary" subtitle={tr('Track severity over time — useful for you and your clinician')} />
         <BatasKlaimKesehatan permukaan="wellness.pain-diary" />
-        <Prosa kelas="mt-2 text-[13px] leading-relaxed text-neutral-500">Satu bacaan hanyalah potret sesaat; sebuah tren adalah keterangan. Nilai derajat nyeri atau gejala Anda sekarang, tambahkan letaknya dan apa yang mungkin memicunya, lalu simpan — grafik di bawah mengikuti tiap catatan supaya Anda (atau dokter Anda) melihat polanya, bukan hanya hari ini.</Prosa>
+        <Prosa kelas="mt-2 text-[13px] leading-relaxed text-neutral-500">{tr('A single reading is only a snapshot; a trend is evidence. Rate your pain or symptom now, add where it is and what may have triggered it, then save — the chart below follows every entry so you (or your doctor) see the pattern, not just today.')}</Prosa>
       </Card>
 
       <Card className="!p-5">

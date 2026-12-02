@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom'
 import type { Pratinjau } from '../../lib/pratinjauBeranda'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Kartu pratinjau fitur.
@@ -60,12 +62,13 @@ export function KartuPratinjau({ p }: { p: Pratinjau }) {
 }
 
 export function DeretPratinjau({ daftar }: { daftar: Pratinjau[] }) {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   if (!daftar.length) return null
   return (
     <section>
-      <h2 className="t-kecil font-black uppercase tracking-wide text-neutral-500">Keadaan Anda</h2>
+      <h2 className="t-kecil font-black uppercase tracking-wide text-neutral-500">{tr('How you are')}</h2>
       <p className="t-kecil mb-2 leading-snug text-neutral-400">
-        Isi tiap fitur, bukan hanya pintunya. Geser untuk melihat sisanya.
+        {tr('What each feature holds, not just its door. Swipe to see the rest.')}
       </p>
       {/* Deret dijauhkan dari tepi layar supaya tidak menelan sapuan kembali —
           alasannya ditulis lengkap di .geser-aman pada index.css. */}

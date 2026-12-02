@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useAdaptive } from './useAdaptive'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 export interface AdaptiveDialogProps {
   isOpen: boolean
@@ -34,6 +36,7 @@ export function AdaptiveDialog({
   className = '',
   ariaLabel,
 }: AdaptiveDialogProps) {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const { isDesktop } = useAdaptive()
   const contentRef = useRef<HTMLDivElement>(null)
   const dragStartY = useRef<number | null>(null)
@@ -140,7 +143,7 @@ export function AdaptiveDialog({
                 onClick={onClose}
                 className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50"
                 style={{ backgroundColor: 'var(--surface-secondary)', color: 'var(--text-secondary)' }}
-                aria-label="Tutup Dialog"
+                aria-label={tr('Close dialog')}
               >
                 <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
                   <path d="M3.5 3.5l7 7m0-7l-7 7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
@@ -210,7 +213,7 @@ export function AdaptiveDialog({
                 onClick={onClose}
                 className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full"
                 style={{ backgroundColor: 'var(--surface-secondary)', color: 'var(--text-secondary)' }}
-                aria-label="Tutup"
+                aria-label={tr('Close')}
               >
                 <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
                   <path d="M3.5 3.5l7 7m0-7l-7 7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />

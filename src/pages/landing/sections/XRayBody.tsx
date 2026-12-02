@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { tr } from '../../../lib/i18n'
+import { useBahasa } from '../../../lib/useBahasa'
 
 // The landing hero's one visual: two renders of the SAME reference body from the Panaceamed 3D engine, taken from the
 // same camera (muscle layer and skeleton layer). Dragging the divider reveals one beneath the other, so the page shows
@@ -11,6 +13,7 @@ export function batasReveal(v: number): number {
 }
 
 export function XRayBody() {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const [pos, setPos] = useState(56)
   const p = batasReveal(pos)
 
@@ -27,7 +30,7 @@ export function XRayBody() {
       >
         <img
           src="/landing/body-skeleton.webp"
-          alt="Rangka tubuh manusia dari model anatomi 3D"
+          alt={tr('Human skeleton from a 3D anatomy model')}
           width={640}
           height={1251}
           {...({ fetchpriority: 'high' } as Record<string, string>)}
@@ -36,7 +39,7 @@ export function XRayBody() {
         />
         <img
           src="/landing/body-muscles.webp"
-          alt="Otot tubuh manusia dari model anatomi 3D yang sama"
+          alt={tr('Human musculature from the same 3D anatomy model')}
           width={640}
           height={1251}
           decoding="async"
@@ -57,16 +60,16 @@ export function XRayBody() {
           step={1}
           value={p}
           onChange={(e) => setPos(Number(e.target.value))}
-          aria-label="Geser untuk melihat lapisan otot dan tulang"
-          aria-valuetext={`${p}% otot, ${100 - p}% tulang`}
+          aria-label={tr('Drag to reveal the muscle and bone layers')}
+          aria-valuetext={tr('{otot}% muscle, {tulang}% bone', { otot: p, tulang: 100 - p })}
           className="absolute inset-0 h-full w-full cursor-ew-resize opacity-0"
         />
       </div>
-        <span className="pointer-events-none absolute left-[8%] top-[3%] rounded-full border border-white/15 bg-black/40 px-2.5 py-1 text-[11px] font-semibold text-rose-200 backdrop-blur">Otot</span>
-        <span className="pointer-events-none absolute right-[8%] top-[3%] rounded-full border border-white/15 bg-black/40 px-2.5 py-1 text-[11px] font-semibold text-amber-100 backdrop-blur">Tulang</span>
+        <span className="pointer-events-none absolute left-[8%] top-[3%] rounded-full border border-white/15 bg-black/40 px-2.5 py-1 text-[11px] font-semibold text-rose-200 backdrop-blur">{tr('Muscle')}</span>
+        <span className="pointer-events-none absolute right-[8%] top-[3%] rounded-full border border-white/15 bg-black/40 px-2.5 py-1 text-[11px] font-semibold text-amber-100 backdrop-blur">{tr('Bone')}</span>
       </div>
       <figcaption className="mt-2 text-center text-[11px] leading-snug text-slate-400">
-        Model anatomi referensi (Z-Anatomy / BodyParts3D, CC BY-SA 4.0) dari mesin 3D Panaceamed. Bukan pindaian tubuh Anda.
+        {tr('Reference anatomy model (Z-Anatomy / BodyParts3D, CC BY-SA 4.0) from the Panaceamed 3D engine. Not a scan of your body.')}
       </figcaption>
     </figure>
   )

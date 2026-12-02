@@ -4,6 +4,8 @@ import {
   denyutMaksPerkiraan, hrGenggam, bacaLangkah, bacaSebaran,
 } from '../../lib/bugarIlmiah'
 import { BatasKlaimKesehatan } from '../BatasKlaimKesehatan'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Panel kebugaran yang setiap angkanya dapat dilacak ke sumbernya.
@@ -56,6 +58,7 @@ function warnaPita(selisihMet: number): string {
 
 /** Skala VO2max dengan titik tengah usia sebagai jangkar, bukan sebagai nilai baik. */
 function SkalaVo2({ vo2, titik, jk, usia }: { vo2: number; titik: number; jk: 'L' | 'P'; usia: number }) {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   // Rentang skala dibuat simetris terhadap titik tengah supaya tidak memberi
   // kesan bahwa "penuh ke kanan" berarti sehat.
   const lebar = Math.max(14, titik * 0.6)
@@ -177,7 +180,7 @@ export function PanelKebugaranIlmiah(b: BahanPanel) {
           </div>
           <div className="mt-0.5 flex items-baseline gap-1.5">
             <span className="text-[22px] font-black leading-none text-ink dark:text-white">{hasil.vo2.toFixed(1)}</span>
-            <span className="text-[11px] text-neutral-500">mL/kg/menit</span>
+            <span className="text-[11px] text-neutral-500">{tr('mL/kg/min')}</span>
             {perkiraan && (
               <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[9.5px] font-bold text-amber-700 dark:text-amber-400">
                 perkiraan

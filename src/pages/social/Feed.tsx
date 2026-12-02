@@ -27,6 +27,8 @@ import type { SocialPost, PostType, Role, ProfileEdit, Story, MoodEntry, HealthG
 import { useVitals, useVitalField } from '../../lib/useVitals'
 import { useLiveHeartRate } from '../../lib/useLiveHeartRate'
 import { vitalsAge } from '../../lib/healthVitals'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 /* ═══════════════════════════════════════════════════════
    GPS SPORTS MODES
@@ -635,7 +637,7 @@ function GpsTrackerCard({ onShareToFeed, authorName }: { onShareToFeed: (data: S
                 // Bluetooth, so say what actually works instead of a dead button.
                 <p className="text-[10px] leading-relaxed text-neutral-500">
                   This browser cannot read Bluetooth heart-rate straps — iPhone browsers do not support it at all.
-                  Sync your watch through <a href="#/health-data" className="font-bold text-brand-dark underline">Data Kesehatan</a> to
+                  Sync your watch through <a href="#/health-data" className="font-bold text-brand-dark underline">{tr('Health Data')}</a> to
                   fill HR automatically, or type your bpm above.
                 </p>
               )
@@ -1395,6 +1397,7 @@ function tierFor(tiers: typeof LOVE_TIERS, n: number) {
 }
 
 export function KomunitasSehat({ viewerEmail, viewerName }: { viewerEmail: string; viewerName: string }) {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const { state, setBuddy, checkInToday, addMood, sendSupport, startChallenge, bumpChallenge, createCircle, addGratitude, createCommunity, joinCommunity } = useStore()
   const [buddyDraft, setBuddyDraft] = useState(state.buddyName ?? '')
   const [moodNote, setMoodNote] = useState('')

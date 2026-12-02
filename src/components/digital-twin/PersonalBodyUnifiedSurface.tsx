@@ -88,14 +88,14 @@ export function PersonalBodyUnifiedSurface(props: PersonalBodyUnifiedSurfaceProp
       <div
         data-personal-body-launcher="v1"
         onClick={() => setLayarPenuh(true)}
-        className="dark grid w-full cursor-pointer grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-3 rounded-[20px] border border-white/10 bg-[#050708] p-3 text-left text-white"
+        className="pmd-surface-card grid w-full cursor-pointer grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-3 p-3 text-left text-slate-900 dark:text-white"
       >
         <SiluetTubuh />
         <span className="min-w-0">
-          <span className="block text-[15px] font-black tracking-[-.01em]">{title}</span>
-          <span className="block text-[12px] font-semibold text-white/60">Your 3D body and anatomy.</span>
+          <span className="block text-[15px] font-black tracking-[-.01em] text-slate-900 dark:text-white">{title}</span>
+          <span className="block text-[12px] font-semibold text-slate-600 dark:text-white/65">Your 3D body and anatomy.</span>
         </span>
-        <button type="button" aria-haspopup="dialog" className="min-h-10 rounded-full px-4 text-[12px] font-black">Open 3D</button>
+        <button type="button" data-pmd-native="true" aria-haspopup="dialog" style={{ backgroundColor: '#00a857', color: '#ffffff' }} className="min-h-10 rounded-full px-4 text-[12px] font-black shadow-sm transition hover:brightness-95">Open 3D</button>
       </div>
     )
   }
@@ -162,19 +162,20 @@ function PermukaanTubuh({
   return (
     <section
       data-personal-body-unified-surface="v1"
-      className="@container dark pmd-product-surface overflow-hidden rounded-[26px] border border-white/10 bg-[#050708] text-white"
+      className="@container pmd-surface-card overflow-hidden text-slate-900 dark:text-white"
       aria-label="Unified personal body and anatomy surface"
     >
-      <header className="grid gap-2 border-b border-white/10 px-3 py-3 sm:px-4">
+      <header className="grid gap-3 border-b border-black/10 px-4 py-3.5 dark:border-white/10 sm:px-5">
         <div className="flex items-center gap-2">
-          <h2 className="min-w-0 flex-1 text-base font-black tracking-[-.02em]">{title}</h2>
-          <BatasKlaimKesehatan permukaan="body.personal-surface" className="mt-2 text-[11px] leading-snug text-white/55" />
+          <h2 className="min-w-0 flex-1 text-base font-extrabold tracking-tight text-slate-900 dark:text-white">{title}</h2>
+          <BatasKlaimKesehatan permukaan="body.personal-surface" className="inline-block" />
 
           {cameraCapture ? (
             <button
               type="button"
+              data-pmd-native="true"
               onClick={() => setScanOpen((value) => !value)}
-              className="min-h-9 shrink-0 rounded-full border border-white/12 px-3 text-[11px] font-black text-white/80 hover:bg-white/[.06]"
+              className="pmd-btn-secondary min-h-[36px] shrink-0 rounded-full px-3.5 text-xs font-bold"
             >
               {scanOpen ? 'Close scan' : 'Scan'}
             </button>
@@ -183,9 +184,10 @@ function PermukaanTubuh({
           {shareable ? (
             <button
               type="button"
+              data-pmd-native="true"
               onClick={() => void share()}
               disabled={shareState === 'busy'}
-              className="min-h-9 shrink-0 rounded-full border border-white/12 px-3 text-[11px] font-black text-white/80 hover:bg-white/[.06] disabled:opacity-50"
+              className="pmd-btn-secondary min-h-[36px] shrink-0 rounded-full px-3.5 text-xs font-bold disabled:opacity-50"
             >
               {shareState === 'busy' ? 'Preparing…' : shareState === 'done' ? 'Shared ✓' : shareState === 'error' ? 'Try again' : 'Share'}
             </button>
@@ -194,34 +196,43 @@ function PermukaanTubuh({
           {onClose ? (
             <button
               type="button"
+              data-pmd-native="true"
               onClick={onClose}
               aria-label={`Close ${title}`}
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white text-[15px] font-black text-black"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-black/10 bg-slate-100 text-[15px] font-black text-slate-900 dark:border-white/15 dark:bg-white dark:text-black"
             >
               ✕
             </button>
           ) : null}
         </div>
 
-        <div className="grid grid-cols-3 gap-1 rounded-full border border-white/10 bg-white/[.035] p-1" role="tablist" aria-label="Personal body view">
-          {FOCUS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="tab"
-              aria-selected={focus === item.id}
-              onClick={() => setFocus(item.id)}
-              className={`min-h-9 rounded-full px-3 text-[11px] font-black transition ${focus === item.id ? 'bg-white text-black' : 'text-white/70 hover:bg-white/[.06] hover:text-white'}`}
-            >
-              {item.label}
-            </button>
-          ))}
+        <div className="pmd-surface-grouped grid grid-cols-3 gap-1 p-1" role="tablist" aria-label="Personal body view">
+          {FOCUS.map((item) => {
+            const active = focus === item.id
+            return (
+              <button
+                key={item.id}
+                type="button"
+                data-pmd-native="true"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setFocus(item.id)}
+                className={`min-h-[38px] rounded-xl px-3 text-xs font-bold transition ${
+                  active
+                    ? 'bg-white text-slate-900 shadow-xs dark:bg-neutral-800 dark:text-white'
+                    : 'bg-transparent text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white'
+                }`}
+              >
+                {item.label}
+              </button>
+            )
+          })}
         </div>
       </header>
 
       {/* compact diletakkan di kolom sempit (mis. 340px di UnifiedBodyWorkspace): dua kolom dipilih dari LEBAR KOTAKNYA
           (container query), bukan lebar layar — breakpoint viewport menyisakan ~78px untuk kolom kedua di 1440px. */}
-      <div className={`grid min-w-0 gap-0 ${compact ? '@[44rem]:grid-cols-[minmax(260px,.72fr)_minmax(0,1.28fr)]' : 'lg:grid-cols-[minmax(320px,.78fr)_minmax(0,1.22fr)]'}`}>
+      <div className={`dark grid min-w-0 gap-0 bg-[#050708] text-white ${compact ? '@[44rem]:grid-cols-[minmax(260px,.72fr)_minmax(0,1.28fr)]' : 'lg:grid-cols-[minmax(320px,.78fr)_minmax(0,1.22fr)]'}`}>
         <div ref={avatarRef} className={`min-w-0 border-b border-white/10 ${compact ? '@[44rem]:border-b-0 @[44rem]:border-r' : 'lg:border-b-0 lg:border-r'}`}>
           <PersonalBodyAvatar3D compact={compact} />
         </div>
@@ -239,25 +250,27 @@ function PermukaanTubuh({
       </div>
 
       {cameraCapture && scanOpen ? (
-        <div className="border-t border-white/10 p-2 sm:p-3">
-          <Suspense fallback={<div className="grid min-h-56 place-items-center text-xs font-bold text-white/55">Opening camera…</div>}>
+        <div className="border-t border-black/10 p-3 dark:border-white/10 sm:p-4">
+          <Suspense fallback={<div className="grid min-h-56 place-items-center text-xs font-bold text-slate-500 dark:text-white/55">Opening camera…</div>}>
             <PersonalAvatarCameraCapture />
           </Suspense>
         </div>
       ) : null}
 
-      <footer className="border-t border-white/10 px-3 py-4 sm:px-4 space-y-4">
+      <footer className="space-y-4 border-t border-black/10 px-4 py-4 dark:border-white/10 sm:px-5">
         <Suspense fallback={null}><PersonalBodyGlassTelemetry /></Suspense>
-        <p className="text-[11px] leading-relaxed text-white/65">Your outer avatar is personal; internal anatomy is a source-backed reference.</p>
-        <SurfaceGuide
-          label="How to use"
-          summary="rotate yourself → open anatomy → Clinical for sourced context"
-          steps={[
-            'Rotate your personal avatar to orient the body.',
-            'Open the matching anatomy system instead of hunting through menus.',
-            'Share only the personal render you intentionally choose; internal anatomy stays reference-only until real patient imaging is registered.',
-          ]}
-        />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[11px] leading-relaxed text-slate-600 dark:text-white/65">Your outer avatar is personal; internal anatomy is a source-backed reference.</p>
+          <SurfaceGuide
+            label="How to use"
+            summary="rotate yourself → open anatomy → Clinical for sourced context"
+            steps={[
+              'Rotate your personal avatar to orient the body.',
+              'Open the matching anatomy system instead of hunting through menus.',
+              'Share only the personal render you intentionally choose; internal anatomy stays reference-only until real patient imaging is registered.',
+            ]}
+          />
+        </div>
       </footer>
     </section>
   )

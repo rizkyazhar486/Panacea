@@ -2,7 +2,9 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useGestur } from '../../lib/useGestur'
 import { pasangKilau } from '../../lib/kilau'
 import { buatAlurKembali } from '../../lib/alurHalaman'
-import { useState, useEffect, useLayoutEffect, useCallback, useRef, lazy, Suspense, type ReactNode } from 'react'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
+import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef, lazy, Suspense, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { LogoMark } from '../Logo'
 import { kirimRingkasan } from '../../lib/ringkasan'
@@ -293,6 +295,15 @@ const KATALOG: Nav[] = [
 }
 export const SEMUA_TUJUAN = NAV_UNTUK_PENGATURAN
 
+// Gabungan menu harian + katalog lengkap, dihitung sekali di lingkup modul.
+//
+// Sebelumnya tiap render Shell membangun ulang `[...nav, ...KATALOG]` tiga kali
+// -- sekali untuk judul, sekali untuk rute aktif, sekali lagi di bawahnya --
+// padahal kedua sumbernya konstanta modul yang tidak pernah berubah. Shell
+// ikut dirender ulang di setiap perpindahan rute, jadi alokasi itu dibayar
+// tepat pada saat yang paling sensitif terhadap jank.
+const SEMUA_NAV: Nav[] = [...nav, ...KATALOG]
+
 // Pages that show the active-patient context. Patients see only their own data
 // (no selector); doctors manage patients via the selector.
 const PATIENT_PAGES = ['/clinical', '/chatbot', '/emr', '/planning', '/poli']
@@ -315,6 +326,7 @@ const riskLabel: Record<string, string> = {
 }
 
 export function Shell({ children }: { children: ReactNode }) {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const { state, activePatient, setActivePatient, logout, setMode } = useStore()
   const loc = useLocation()
   const navigate = useNavigate()
@@ -436,7 +448,21 @@ export function Shell({ children }: { children: ReactNode }) {
   useEffect(() => {
     setSpacesOpen(false)
     setUserMenuBuka(false)
-    trackVisit(loc.pathname)
+    // Pencatatan pemakaian ditunda ke saat utas utama senggang.
+    //
+    // trackVisit membaca localStorage, mem-parse JSON, menulisnya kembali, lalu
+    // menyimpannya -- semuanya sinkron. Dijalankan tepat saat rute berganti,
+    // kerja itu menumpang di frame yang sedang dipakai memasang halaman baru.
+    // Hitungannya tidak dibaca siapa pun sampai Beranda dirender berikutnya,
+    // jadi menundanya tidak mengubah apa pun yang dilihat pengguna.
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void }
+    const jalankan = () => trackVisit(loc.pathname)
+    if (typeof w.requestIdleCallback === 'function') {
+      w.requestIdleCallback(jalankan, { timeout: 2000 })
+      return
+    }
+    const t = window.setTimeout(jalankan, 300)
+    return () => window.clearTimeout(t)
   }, [loc.pathname])
 
   const placeUserMenu = useCallback(() => {
@@ -501,6 +527,27 @@ export function Shell({ children }: { children: ReactNode }) {
   const [tersembunyi, setTersembunyi] = useState<string[]>(ambilTersembunyi)
   useEffect(() => langgananFitur(setTersembunyi), [])
 
+  // Turunan navigasi dimemoisasi.
+  //
+  // Ketiganya memindai daftar gabungan ~300 entri dan hanya berubah kalau rute,
+  // peran, atau daftar fitur tersembunyi berubah -- bukan setiap kali salah satu
+  // dari sembilan state Shell bergerak. Semuanya harus berada di atas return
+  // kondisional di bawah; hook yang dipanggil setelahnya membuat React crash
+  // saat rute berpindah antara Login dan halaman biasa.
+  const peranAktif = state.account?.role
+  const itemsNav = useMemo(
+    () => (peranAktif ? saring(nav.filter((n) => n.roles.includes(peranAktif)), tersembunyi) : []),
+    [peranAktif, tersembunyi],
+  )
+  const ruteNavAktif = useMemo(
+    () => SEMUA_NAV.find((n) => navMatches(n, loc.pathname)),
+    [loc.pathname],
+  )
+  const judulHalaman = useMemo(
+    () => judulRute(loc.pathname, itemsNav, SEMUA_NAV, navMatches),
+    [loc.pathname, itemsNav],
+  )
+
   // Harus berada SEBELUM return awal di bawah: hook yang dipanggil setelah
   // return kondisional membuat React crash ("rendered more hooks") saat rute
   // berpindah antara /design-demo atau Login dan halaman biasa.
@@ -548,7 +595,7 @@ export function Shell({ children }: { children: ReactNode }) {
               onClick={() => setMasukDariAtlas(true)}
               className="min-h-[40px] whitespace-nowrap rounded-full bg-gradient-to-b from-[#00BF63] to-[#0b7a4b] px-4 py-2 text-xs font-extrabold text-white shadow-md shadow-brand/20 transition hover:brightness-105 active:scale-95"
             >
-              Masuk / Sign In
+              {tr('Sign in')}
             </button>
           </div>
         </header>
@@ -575,9 +622,9 @@ export function Shell({ children }: { children: ReactNode }) {
   )
 
   if (!account) return <PublicEntry />
-  const items = saring(nav.filter((n) => n.roles.includes(account.role)), tersembunyi)
-  const judul = judulRute(loc.pathname, items, [...nav, ...KATALOG], navMatches)
-  const ruteAktif = [...nav, ...KATALOG].find((n) => navMatches(n, loc.pathname))
+  const items = itemsNav
+  const judul = judulHalaman
+  const ruteAktif = ruteNavAktif
   const superPageAktif = activeSuperPageForLocation(loc.pathname, loc.search, ruteAktif?.group ?? '')
   const homeAktif = loc.pathname === '/' && superPageAktif === null
   const judulBilah = loc.pathname === '/'
@@ -819,8 +866,8 @@ export function Shell({ children }: { children: ReactNode }) {
                     ? 'border-brand ring-2 ring-brand/30 dark:border-brand/70'
                     : 'border-black/10 hover:border-black/20 dark:border-white/15 dark:hover:border-white/30'
                 }`}
-                aria-label="Menu akun dan keluar"
-                title="Akun & Pengaturan (Klik untuk menu)"
+                aria-label={tr('Account menu and sign out')}
+                title={tr('Account & settings')}
                 aria-expanded={userMenuBuka}
               >
                 {/* Avatar dengan titik indikator aktif */}
@@ -864,7 +911,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 <div
                   ref={userMenuPanelRef}
                   role="menu"
-                  aria-label="Menu Akun Pengguna"
+                  aria-label={tr('User account menu')}
                   style={{ top: `${userMenuPos.top}px`, right: `${userMenuPos.right}px` }}
                   className="fixed z-[100] w-72 origin-top-right overflow-hidden rounded-3xl border border-black/10 bg-white p-2 shadow-2xl dark:border-white/15 dark:bg-neutral-900 menu-turun"
                 >
@@ -897,7 +944,7 @@ export function Shell({ children }: { children: ReactNode }) {
                       className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-neutral-700 transition hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800"
                     >
                       <IconUser size={16} className="text-emerald-600 dark:text-emerald-400" />
-                      <span>Profil &amp; Rekam Medis</span>
+                      <span>{tr('Profile & medical records')}</span>
                     </NavLink>
                     <NavLink
                       to="/settings"
@@ -905,7 +952,7 @@ export function Shell({ children }: { children: ReactNode }) {
                       className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-neutral-700 transition hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800"
                     >
                       <IconSettings size={16} className="text-emerald-600 dark:text-emerald-400" />
-                      <span>Pengaturan Akun</span>
+                      <span>{tr('Account settings')}</span>
                     </NavLink>
                     <button
                       type="button"
@@ -923,16 +970,16 @@ export function Shell({ children }: { children: ReactNode }) {
                   {/* Switch Role / Ganti Peran */}
                   <div className="border-t border-black/5 px-2 py-2 dark:border-white/10">
                     <div className="mb-1.5 flex items-center justify-between px-1 text-[10px] font-bold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">
-                      <span>Ganti Peran Aktif</span>
-                      <span className="rounded bg-neutral-100 px-1.5 py-0.5 text-[9px] font-semibold text-neutral-500 dark:bg-neutral-800">Cepat</span>
+                      <span>{tr('Switch active role')}</span>
+                      <span className="rounded bg-neutral-100 px-1.5 py-0.5 text-[9px] font-semibold text-neutral-500 dark:bg-neutral-800">{tr('Quick')}</span>
                     </div>
                     <div className="grid grid-cols-2 gap-1">
                       {([
-                        { r: 'pasien', label: 'Pasien', icon: '🩺' },
-                        { r: 'dokter', label: 'Dokter', icon: '👨‍⚕️' },
-                        { r: 'admin', label: 'Faskes / Klinik', icon: '🏥' },
-                        { r: 'verifikator', label: 'Verifikator', icon: '🔍' },
-                        { r: 'kontributor', label: 'Kontributor', icon: '✍️' },
+                        { r: 'pasien', label: tr('Patient'), icon: '🩺' },
+                        { r: 'dokter', label: tr('Doctor'), icon: '👨‍⚕️' },
+                        { r: 'admin', label: tr('Facility / clinic'), icon: '🏥' },
+                        { r: 'verifikator', label: tr('Verifier'), icon: '🔍' },
+                        { r: 'kontributor', label: tr('Contributor'), icon: '✍️' },
                       ] as const).map(({ r, label, icon }) => {
                         const isCur = account.role === r
                         return (
@@ -988,9 +1035,9 @@ export function Shell({ children }: { children: ReactNode }) {
                     >
                       <div className="flex items-center gap-2">
                         <IconLogout size={16} className="text-rose-600 dark:text-rose-400" />
-                        <span>Keluar dari Akun (Log Out)</span>
+                        <span>{tr('Log out')}</span>
                       </div>
-                      <span className="text-[10px] font-semibold text-rose-500/80">Keluar ↵</span>
+                      <span className="text-[10px] font-semibold text-rose-500/80">{tr('Log out')} ↵</span>
                     </button>
                   </div>
                 </div>,

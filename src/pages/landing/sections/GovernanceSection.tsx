@@ -10,8 +10,11 @@ import {
   IconTikTok,
   IconLinkedIn,
 } from '../../../components/icons'
+import { tr } from '../../../lib/i18n'
+import { useBahasa } from '../../../lib/useBahasa'
 
 export function GovernanceSection() {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   return (
     <>
       {/* ── INSTITUTIONAL GOVERNANCE & CORPORATE CONTACT ─────────── */}
@@ -23,7 +26,7 @@ export function GovernanceSection() {
               <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-700 dark:text-emerald-400">
                 Tata Kelola Institusional
               </span>
-              <h2 className="mt-1 text-2xl font-extrabold text-neutral-950 dark:text-white">Tentang Panaceamed</h2>
+              <h2 className="mt-1 text-2xl font-extrabold text-neutral-950 dark:text-white">{tr('About Panaceamed')}</h2>
               <Prosa baris={8} kelas="mt-3 text-sm leading-relaxed text-neutral-600 dark:text-neutral-300">
                 Panaceamed.id adalah platform integrasi data klinis dan kesehatan preventif jangka panjang: sistem AI-EMR memfasilitasi anamnesis awal terstruktur, dokter berizin melakukan telaah rekam medis. Misi kami menghadirkan layanan kesehatan presisi, pemantauan penyakit kronis, dan sains longevity teruji yang dapat diakses secara merata — berlandaskan kepatuhan penuh terhadap UU Perlindungan Data Pribadi (UU PDP No. 27/2022).
               </Prosa>
@@ -40,7 +43,7 @@ export function GovernanceSection() {
                     <IconMail size={16} />
                   </span>
                   <div>
-                    <span className="block text-[11px] font-bold uppercase tracking-wider text-neutral-500">Dukungan Pengguna</span>
+                    <span className="block text-[11px] font-bold uppercase tracking-wider text-neutral-500">{tr('User support')}</span>
                     <a href="mailto:support@panaceamed.id" className="font-bold text-brand-dark hover:underline dark:text-emerald-400">
                       support@panaceamed.id
                     </a>

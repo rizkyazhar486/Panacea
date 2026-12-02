@@ -101,3 +101,101 @@ test('pemilih_bahasa_menandai_yang_belum_siap_dan_mematikan_tombolnya', () => {
     assert.match(sumber, /Coming soon/, `${rel} harus menjelaskan kenapa tombolnya mati`)
   }
 })
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Lapisan kedua: kamus kalimat. Kunci kamusnya adalah kalimat Inggrisnya sendiri,
+// jadi terjemahan yang tertinggal GAGAL DENGAN AMAN — layarnya berbahasa Inggris,
+// bukan menampilkan kunci mentah. Yang diuji di sini: jangan sampai ada layar yang
+// separuh Inggris separuh Indonesia, karena itulah cacat yang sebenarnya terlihat.
+// ─────────────────────────────────────────────────────────────────────────────
+
+import { execSync } from 'node:child_process'
+
+const akar = new URL('../../', import.meta.url)
+const bacaRepo = (rel) => readFileSync(new URL(rel, akar), 'utf8')
+
+function literalTr(isi) {
+  const keluar = new Set()
+  for (const m of isi.matchAll(/\btr\(\s*(["'])((?:(?!\1)[^\\]|\\.)*)\1/g)) {
+    keluar.add(m[2].replace(/\\(["'])/g, '$1'))
+  }
+  return keluar
+}
+
+function kunciKamus(isi) {
+  const keluar = new Set()
+  for (const m of isi.matchAll(/^  (["'])((?:(?!\1)[^\\]|\\.)*)\1\s*:/gm)) {
+    keluar.add(m[2].replace(/\\(["'])/g, '$1'))
+  }
+  return keluar
+}
+
+const berkasTr = execSync(
+  "grep -rl '\\btr(' src --include=*.tsx --include=*.ts",
+  { cwd: fileURLToPath(akar), encoding: 'utf8' },
+).trim().split('\n').filter(Boolean)
+
+test('kamus_indonesia_tanpa_kunci_ganda', () => {
+  // Kunci ganda adalah galat TS1117, dan yang terakhir diam-diam menang.
+  const isi = bacaRepo('src/locales/id.ts')
+  const terlihat = new Set()
+  const ganda = []
+  for (const m of isi.matchAll(/^  (["'])((?:(?!\1)[^\\]|\\.)*)\1\s*:/gm)) {
+    const k = m[2].replace(/\\(["'])/g, '$1')
+    if (terlihat.has(k)) ganda.push(k)
+    terlihat.add(k)
+  }
+  assert.deepEqual(ganda, [], 'kunci kamus tidak boleh ganda')
+})
+
+test('tiap_kalimat_tr_punya_terjemahan_indonesia', () => {
+  // Kalau satu kalimat dibungkus tr() tetapi tidak ada di id.ts, layarnya jadi
+  // campur saat bahasanya Indonesia — persis keadaan yang sedang diperbaiki.
+  const kunci = kunciKamus(bacaRepo('src/locales/id.ts'))
+  const hilang = []
+  for (const f of berkasTr) {
+    for (const kalimat of literalTr(bacaRepo(f))) {
+      if (!kunci.has(kalimat)) hilang.push(`${f}: ${kalimat}`)
+    }
+  }
+  assert.deepEqual(hilang, [], 'tiap kalimat tr() wajib punya terjemahan Indonesia')
+})
+
+test('layar_yang_sudah_dibereskan_tidak_lagi_memuat_teks_indonesia_mentah', () => {
+  // Regresi: berkas-berkas ini pernah mencampur dua bahasa dalam satu layar.
+  const sudahBeres = [
+    'src/components/layout/Shell.tsx',
+    'src/components/layout/AppStatus.tsx',
+    'src/components/tiles/UbinMotivasi.tsx',
+    'src/components/dashboard/OnboardingTour.tsx',
+    'src/components/QrHealthPassModal.tsx',
+    'src/pages/medstudy/PainDiary.tsx',
+    'src/pages/bodyhub/DataLab.tsx',
+    'src/pages/bodyhub/AlcoholCalculator.tsx',
+    'src/pages/wellness/Kitab.tsx',
+    'src/pages/wellness/Adzan.tsx',
+    'src/pages/wellness/KisahNabi.tsx',
+    'src/domains/body-exposure/ui/BodyExposureLocalHub.tsx',
+    'src/pages/landing/sections/HeroSection.tsx',
+    'src/pages/landing/sections/LandingCtaSection.tsx',
+    'src/pages/landing/sections/RolesSection.tsx',
+    'src/pages/landing/sections/XRayBody.tsx',
+    'src/components/landing/PricingSection.tsx',
+    'src/shared/adaptive/AdaptiveDataView.tsx',
+    'src/components/clinical/RecentLabClosureCard.tsx',
+  ]
+  // Kata-kata ini tidak pernah muncul dalam kalimat Inggris, jadi kemunculannya
+  // di teks yang terlihat berarti ada kalimat yang tertinggal.
+  const KATA_ID = /\b(yang|untuk|dengan|tidak|Anda|adalah|sudah|belum|tutup|unggah|unduh|pilih|simpan|pengaturan|kembali|jadwal|dibaca|diambil)\b/i
+  const temuan = []
+  for (const f of sudahBeres) {
+    const isi = bacaRepo(f)
+    // Hanya teks JSX yang terlihat dan prop teks; komentar Indonesia tetap boleh.
+    const terlihat = [
+      ...[...isi.matchAll(/>[ \t]*([A-Za-zÀ-ÿ][^<>{}\n]{3,160}?)[ \t]*</g)].map((m) => m[1]),
+      ...[...isi.matchAll(/(?:label|title|subtitle|placeholder|aria-label|alt)=["']([^"']{4,160})["']/g)].map((m) => m[1]),
+    ]
+    for (const teks of terlihat) if (KATA_ID.test(teks)) temuan.push(`${f}: ${teks}`)
+  }
+  assert.deepEqual(temuan, [], 'layar ini harus berbahasa Inggris dengan terjemahan di src/locales/id.ts')
+})

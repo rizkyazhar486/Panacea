@@ -430,10 +430,10 @@ export function DigitalTwinScanFlow({
               </div>
 
               {/* Camera Viewfinder Stage (intentionally dark for optical reticle legibility) */}
-              <div className="relative mt-3 flex h-52 items-center justify-center overflow-hidden rounded-2xl border border-black/15 bg-slate-950 dark:border-cyan-400/25 dark:bg-black">
+              <div className="relative mt-3 flex h-60 items-center justify-center overflow-hidden rounded-2xl border border-black/15 bg-slate-950 dark:border-cyan-400/25 dark:bg-black">
                 <video ref={videoRef} muted playsInline className={`h-full w-full object-cover ${cameraActive ? 'block' : 'hidden'}`} />
                 {!cameraActive && (
-                  <svg viewBox="0 0 180 140" className="h-36 w-44" role="img" aria-label={`Scan reticle: ${SCAN_STEPS[step].label}`}>
+                  <svg viewBox="0 0 180 140" className="h-44 w-52" role="img" aria-label={`Scan reticle: ${SCAN_STEPS[step].label}`}>
                     <ellipse cx="90" cy="68" rx={step === 3 ? 28 : 34} ry={step === 3 ? 52 : 46} fill="none" stroke="#22d3ee" strokeWidth="1.5" strokeDasharray="5 5" />
                     <path d="M40 24 L26 24 L26 38 M140 24 L154 24 L154 38 M40 116 L26 116 L26 102 M140 116 L154 116 L154 102" fill="none" stroke="#10b981" strokeWidth="2" />
                     <text x="90" y="72" textAnchor="middle" fill="#cbd5e1" fontSize="10" fontFamily="monospace">
@@ -535,8 +535,8 @@ export function DigitalTwinScanFlow({
             </div>
 
             {/* 6-Attribute Radar + Rating Grid */}
-            <div className="mt-4 grid grid-cols-1 items-center gap-4 sm:grid-cols-[200px_1fr]">
-              <svg viewBox="0 0 180 180" className="mx-auto h-44 w-44 text-slate-600 dark:text-slate-300" role="img" aria-label="6-Attribute FIFA Archetype Radar">
+            <div className="mt-4 grid grid-cols-1 items-center gap-4 sm:grid-cols-[220px_1fr]">
+              <svg viewBox="0 0 180 180" className="mx-auto h-52 w-52 text-slate-600 dark:text-slate-300" role="img" aria-label="6-Attribute FIFA Archetype Radar">
                 {[30, 52, 74].map((r) => (
                   <polygon key={r} points={radarPolygon([100, 100, 100, 100, 100, 100], 90, 90, r)} fill="none" stroke="rgba(100,116,139,0.28)" strokeWidth="1" />
                 ))}

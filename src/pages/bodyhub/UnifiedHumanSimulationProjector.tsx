@@ -340,7 +340,7 @@ export default function UnifiedHumanSimulationProjector({
                 Selection comes from the rendered source mesh, not inferred screen position. The exact structure can stay in context while the projection changes.
               </p>
               {selectedStructureName && (
-                <button type="button" onClick={() => setSelectedStructureName(null)} className="mt-3 min-h-9 rounded-full border border-white/10 px-3 text-[9px] font-black text-white/55 hover:text-white">
+                <button type="button" data-pmd-native="true" onClick={() => setSelectedStructureName(null)} className="mt-3 min-h-9 rounded-full border border-white/10 px-3 text-[9px] font-black text-white/55 hover:text-white">
                   Clear structure
                 </button>
               )}
@@ -352,6 +352,7 @@ export default function UnifiedHumanSimulationProjector({
                   <button
                     key={name}
                     type="button"
+                    data-pmd-native="true"
                     aria-pressed={selectedStructureName === name}
                     onClick={() => setSelectedStructureName(name)}
                     className="min-h-8 max-w-full truncate rounded-full border border-white/[.08] bg-black/20 px-2.5 text-[8px] font-bold text-white/45 aria-pressed:border-cyan-300/35 aria-pressed:bg-cyan-300/[.10] aria-pressed:text-cyan-100"
@@ -400,6 +401,7 @@ export default function UnifiedHumanSimulationProjector({
               <button
                 key={item.id}
                 type="button"
+                data-pmd-native="true"
                 role="tab"
                 aria-selected={domain === item.id}
                 onClick={() => selectDomain(item.id)}
@@ -495,6 +497,7 @@ export default function UnifiedHumanSimulationProjector({
             </p>
             <button
               type="button"
+              data-pmd-native="true"
               onClick={() => navigate('/med-study?bagian=golden-journey')}
               style={{ marginTop: '0.5rem', width: '100%', minHeight: '36px', borderRadius: '0.5rem', border: '1px solid rgba(165,243,252,0.4)', backgroundColor: 'rgba(6,182,212,0.15)', padding: '0.375rem 0.5rem', fontSize: '9px', fontWeight: 900, color: '#cffafe', cursor: 'pointer' }}
             >

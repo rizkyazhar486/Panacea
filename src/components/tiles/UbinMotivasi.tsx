@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import { getWorkouts } from '../../lib/workoutStore'
 import { useStoreSelector } from '../../lib/store'
 import { ambilRiwayat } from '../../lib/riwayatVitals'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Widget motivasi — DARI ANGKA SENDIRI, bukan dari kalimat semangat buatan.
@@ -46,6 +48,7 @@ function rangkaianHari(tanggal: Set<string>): number {
 // re-render saat DUA field itu berubah — bukan tiap perubahan AppState di mana
 // pun (posts, vitals, wallet, dll) seperti useStore() biasa.
 function UbinMotivasiInner() {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const sleepLogs = useStoreSelector((s) => s.sleepLogs)
   const wellness = useStoreSelector((s) => s.wellness)
 
@@ -111,7 +114,7 @@ function UbinMotivasiInner() {
               <>
                 <span className="flex items-baseline gap-1.5">
                   <span className="text-[24px] font-black leading-none tabular-nums nyala text-ink dark:text-white">{rangkaian}</span>
-                  <span className="t-mikro font-bold text-neutral-400">hari berturut-turut</span>
+                  <span className="t-mikro font-bold text-neutral-400">{tr('day streak')}</span>
                 </span>
                 {/* Perbandingan dua pekan, digambar sebagai dua batang dengan
                     dasar nol dan pembagi yang sama — bukan sebagai persen.

@@ -13,6 +13,8 @@ import {
 } from '../../lib/kitab'
 import { usePemutarAyat, TombolPutar } from '../../components/PemutarAyat'
 import { Field, inputClass } from '../../components/ui'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Scripture — pembaca kitab suci.
@@ -31,6 +33,7 @@ import { Field, inputClass } from '../../components/ui'
 type Tab = 'quran' | 'bible' | 'tanakh' | 'lain'
 
 export function Kitab() {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const [tab, setTab] = useState<Tab>('quran')
   const [surah, setSurah] = useState<Surah[]>([])
   const [buka, setBuka] = useState<number | null>(null)
@@ -98,7 +101,7 @@ export function Kitab() {
   return (
     <div className="mx-auto max-w-2xl space-y-4 pb-24">
       <SectionTitle icon={<IconShield />} title="Scripture"
-        subtitle="Dibaca dari sumbernya, dan sumbernya disebutkan" />
+        subtitle={tr('Read from the source, with the source named')} />
 
       <div className="flex flex-wrap gap-1.5">
         {([['quran', 'Qur’an'], ['bible', 'Bible'], ['tanakh', 'Torah / Tanakh'], ['lain', 'Other traditions']] as const)
@@ -136,14 +139,14 @@ export function Kitab() {
           How this page treats the text
         </div>
         <div className="mt-2 space-y-1.5">
-          <Poin ikon="📖"><b>Tidak ada satu pun di sini yang kami tulis sendiri.</b> Every letter is fetched from the
+          <Poin ikon="📖"><b>{tr('Nothing here is written by us.')}</b> Every letter is fetched from the
             provider named below and shown unaltered. This app never generates scripture.</Poin>
-          <Poin ikon="🧾"><b>Tafsir disebutkan penulisnya.</b> Where tafsir is shown, the scholar or
+          <Poin ikon="🧾"><b>{tr('Tafsir is attributed to its author.')}</b> Where tafsir is shown, the scholar or
             work is named, so you know whose reading you are reading.</Poin>
           <Poin ikon="🚫"><b>No "scientific miracle" claims.</b> Matching verses to current science
             is rejected by many scholars and scientists alike — it makes revelation depend on
             findings that change every decade.</Poin>
-          <Poin ikon="🕌"><b>Ini pembaca teks, bukan guru.</b> Questions of ruling and meaning
+          <Poin ikon="🕌"><b>{tr('This is a text reader, not a teacher.')}</b> Questions of ruling and meaning
             belong with a qualified teacher in your own tradition.</Poin>
         </div>
       </Card>
@@ -179,9 +182,9 @@ export function Kitab() {
                 <div className="space-y-1.5">
                   <Poin ikon="1️⃣">There must be exactly {TOTAL_SURAH} surahs.</Poin>
                   <Poin ikon="2️⃣">The ayah counts must total {TOTAL_AYAT_HAFS} — the count of the Hafs reading.</Poin>
-                  <Poin ikon="3️⃣">Tiap surah harus datang dengan jumlah ayat persis seperti yang dinyatakannya — inilah yang menangkap teks yang terpotong.</Poin>
-                  <Poin ikon="4️⃣">Tiap ayat harus memuat aksara Arab, tanpa huruf Latin dan tanpa aksara pengganti.</Poin>
-                  <Poin ikon="⚠️">Bila satu pemeriksaan saja gagal, tidak ada yang ditampilkan sama sekali. Pemeriksaan ini membuktikan teksnya sampai utuh — hanya mushaf cetak yang dapat membuktikan teksnya benar.</Poin>
+                  <Poin ikon="3️⃣">{tr('Every surah must arrive with exactly the ayah count it declares — this is what catches truncated text.')}</Poin>
+                  <Poin ikon="4️⃣">{tr('Every ayah must contain Arabic script, with no Latin letters and no replacement characters.')}</Poin>
+                  <Poin ikon="⚠️">{tr('If a single check fails, nothing is shown at all. These checks prove the text arrived intact — only a printed mushaf can prove the text is correct.')}</Poin>
                 </div>
               } />
           </div>
@@ -248,7 +251,7 @@ export function Kitab() {
                 latin ? 'bg-brand text-white' : 'bg-neutral-100 text-neutral-600'}`}>
               🔤 Latin transliteration
             </button>
-            <Prosa kelas="mt-1 text-[10px] leading-relaxed text-neutral-500">Panduan pelafalan, bukan terjemahan, dan sama sekali bukan pengganti teks Arabnya. Diambil dari penyedia seperti seluruh isi halaman ini.</Prosa>
+            <Prosa kelas="mt-1 text-[10px] leading-relaxed text-neutral-500">{tr('A pronunciation guide, not a translation, and in no way a substitute for the Arabic text. Fetched from the provider like everything else on this page.')}</Prosa>
 
             <div className="mt-3 text-[10px] font-black uppercase tracking-wide text-neutral-500">Recitation</div>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -313,7 +316,7 @@ export function Kitab() {
           {isi && isi.gagalSebagian.length > 0 && (
             <Card className="!border-amber-500/40 !bg-amber-500/5">
               <p className="text-[12px] leading-relaxed text-amber-800">
-                <b>Diminta tetapi tidak sampai:</b> {isi.gagalSebagian.join(', ')}. The verses and
+                <b>{tr('Requested but did not arrive:')}</b> {isi.gagalSebagian.join(', ')}. The verses and
                 translation below came through intact and were checked; only the missing parts are
                 absent. They are named here rather than left blank, so you are never looking at a
                 page that quietly dropped something you asked for.
@@ -608,7 +611,7 @@ function TradisiLain({ x }: { x: Pengantar }) {
         </div>
       ) : (
         <p className="mt-3 rounded-xl bg-amber-500/10 p-2.5 text-[11px] leading-relaxed text-amber-800">
-          <b>Sengaja tidak ada pembaca langsung di sini.</b> The archives below are good to read, but none of
+          <b>{tr('There is deliberately no live reader here.')}</b> The archives below are good to read, but none of
           them offers an interface we can call while still naming the edition and editor for each
           passage. Showing this text without being able to say which edition it came from would be
           showing text of unknown origin — the one thing this page will not do.

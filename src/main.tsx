@@ -1,6 +1,8 @@
 import { StrictMode, Suspense, lazy } from 'react'
 import { createRoot } from 'react-dom/client'
 import { captureFoldsPreference } from './shared/ui/foldsPreference'
+import { buatPrefetcher, hematDataAktif, pasangPrefetchTautan, prefetchSaatSenggang } from './lib/prefetchRute'
+import { getUsageCounts } from './lib/usage'
 import { pasangPelaporGalat } from './lib/laporGalatKlien'
 import { API_BASE } from './lib/api'
 import { HashRouter, Routes, Route, Navigate } from 'react-router-dom'
@@ -470,6 +472,34 @@ createRoot(document.getElementById('root')!).render(
     </ErrorBoundary>
   </StrictMode>,
 )
+
+// Hangatkan chunk rute sebelum menunya dibuka.
+//
+// Tiap menu adalah chunk lazy tersendiri dan service worker sengaja tidak
+// meng-cache apa pun, jadi menu yang belum pernah dibuka membayar satu
+// perjalanan jaringan dingin tepat saat tombolnya ditekan. Dua penghangat di
+// bawah memindahkan unduhan itu lebih awal tanpa mengubah alur navigasi:
+// satu pendengar terdelegasi untuk saat jari/fokus mendekati tautan, dan satu
+// penghangat senggang untuk segelintir rute yang paling sering dipakai
+// perangkat ini. Keduanya mati sendiri bila pengguna meminta hemat data.
+const prefetcher = buatPrefetcher({ hematData: hematDataAktif(navigator) })
+pasangPrefetchTautan({ dokumen: document, prefetcher })
+
+const jadwalkanSenggang = (cb: () => void) => {
+  const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void }
+  if (typeof w.requestIdleCallback === 'function') w.requestIdleCallback(cb, { timeout: 6000 })
+  else window.setTimeout(cb, 2500)
+}
+const hangatkanTerpopuler = () => {
+  const hitungan = getUsageCounts()
+  const terurut = Object.keys(hitungan).sort((a, b) => (hitungan[b] ?? 0) - (hitungan[a] ?? 0))
+  prefetchSaatSenggang(prefetcher, terurut, 6, jadwalkanSenggang)
+}
+// readyState diperiksa lebih dulu: kalau seluruh muatan sudah selesai sebelum
+// modul ini dijalankan -- yang terjadi pada muat ulang dengan cache hangat --
+// peristiwa 'load' tidak akan datang lagi dan penghangatnya tidak pernah jalan.
+if (document.readyState === 'complete') hangatkanTerpopuler()
+else window.addEventListener('load', hangatkanTerpopuler, { once: true })
 
 // Dismiss the inline splash screen once the app has painted — floored at
 // 500ms so it never flashes imperceptibly on a fast connection.
