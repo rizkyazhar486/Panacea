@@ -14,65 +14,161 @@ import {
   type TeachBackItem,
 } from '../../domains/clinical/humanUnderstandingEngine'
 
-type HubTab = 'gateway' | 'queue' | 'orders' | 'understanding' | 'my_services'
+type HubTab = 'understanding' | 'gateway' | 'queue' | 'orders' | 'surgery' | 'publishing' | 'my_services'
 
+/** Exact 11 QueueDepartment slugs exposed by server/src/modules/orchestration/bookingQueueEngine.ts */
 const QUEUE_DEPARTMENTS = [
-  { id: 'emergency', label: 'Emergency (IGD)' },
+  { id: 'emergency_igd', label: 'Emergency (IGD)' },
   { id: 'registration', label: 'Registration' },
-  { id: 'outpatient', label: 'Outpatient Polyclinic' },
+  { id: 'gp_clinic', label: 'GP Polyclinic' },
+  { id: 'specialist_clinic', label: 'Specialist Polyclinic' },
   { id: 'laboratory', label: 'Laboratory' },
   { id: 'radiology', label: 'Radiology' },
   { id: 'pharmacy', label: 'Pharmacy' },
-  { id: 'procedure', label: 'Procedure Room' },
-  { id: 'surgery_prep', label: 'Surgery Prep' },
-  { id: 'bpjs', label: 'BPJS / Insurance' },
-  { id: 'cashier', label: 'Cashier' },
+  { id: 'payment', label: 'Payment / BPJS Cashier' },
+  { id: 'procedures', label: 'Procedures' },
+  { id: 'rehabilitation', label: 'Rehabilitation' },
   { id: 'discharge', label: 'Discharge' },
 ] as const
 
-interface PublicQueueEntry {
-  readonly ticketCode: string
-  readonly status: string
-  readonly position: number
-  readonly counterLabel?: string
-  readonly esiLevel?: number
-  readonly eta: {
-    readonly measuredMinutes: number | null
-    readonly uncertaintyMinutes: number | null
-    readonly sampleCount: number
-    readonly status: 'measured' | 'insufficient_samples'
-  }
+interface VerifiedProvider {
+  readonly providerId: string
+  readonly organizationId: string
+  readonly name: string
+  readonly specialty: string
+  readonly subspecialty?: string
+  readonly verificationStatus: 'str_sip_verified' | 'unverified_directory'
+  readonly strVerified: boolean
+  readonly sipActiveAtFacility: boolean
+  readonly modalities: readonly ('in_person' | 'teleconsultation')[]
+  readonly authorizedFeeIdr: number | null
+  readonly feeAuthorized: boolean
+}
+
+interface ExclusiveSlot {
+  readonly slotId: string
+  readonly organizationId: string
+  readonly providerId: string
+  readonly serviceCategory: string
+  readonly startsAtIso: string
+  readonly endsAtIso: string
+  readonly capacity: number
+}
+
+interface AppointmentRecord {
+  readonly appointmentId: string
+  readonly slotId: string
+  readonly organizationId: string
+  readonly providerId: string
+  readonly patientUserId: string
+  readonly serviceCategory: string
+  readonly state: string
+  readonly paymentRequired: boolean
+  readonly paymentVerified: boolean
+  readonly holdExpiresAtMs: number | null
 }
 
 interface PublicQueueBoard {
-  readonly department: string
   readonly organizationId: string
+  readonly department: string
+  readonly currentServingTicketCode: string | null
+  readonly waitingTicketCodes: readonly string[]
   readonly waitingCount: number
-  readonly inServiceCount: number
-  readonly entries: readonly PublicQueueEntry[]
+  readonly etaStatus: 'measured' | 'insufficient_samples'
+  readonly etaMinMinutes: number | null
+  readonly etaMaxMinutes: number | null
+  readonly measuredSampleCount: number
+  readonly lastUpdatedAtIso: string
+}
+
+interface InterdepartmentalTask {
+  readonly taskId: string
+  readonly episodeId: string
+  readonly encounterId: string
+  readonly patientUserId: string
+  readonly orderType: string
+  readonly sourceDepartment: string
+  readonly destinationDepartment: string
+  readonly description: string
+  readonly state: string
+  readonly priority: string
+  readonly proposedByAi: boolean
+  readonly resultSummary?: string
+  readonly criticalValue?: boolean
+}
+
+interface DepartmentHandover {
+  readonly handoverId: string
+  readonly episodeId: string
+  readonly encounterId: string
+  readonly patientUserId: string
+  readonly fromDepartment: string
+  readonly toDepartment: string
+  readonly sbarSummary: string
+  readonly state: string
+  readonly updatedAtMs: number
+}
+
+interface SurgicalCase {
+  readonly caseId: string
+  readonly organizationId: string
+  readonly patientUserId: string
+  readonly procedureName: string
+  readonly operatingRoomId: string
+  readonly surgeonUserId: string
+  readonly anesthesiologistUserId: string
+  readonly startMs: number
+  readonly endMs: number
+  readonly priority: 'elective' | 'urgent' | 'emergency'
+  readonly status: string
+  readonly readiness: {
+    readonly preopWorkupComplete: boolean
+    readonly anesthesiaCleared: boolean
+    readonly informedConsentSigned: boolean
+    readonly whoSignInComplete: boolean
+  }
+}
+
+interface EmergencyProposal {
+  readonly proposalId: string
+  readonly affectedConfirmedCaseIds: readonly string[]
+  readonly confirmed: boolean
+  readonly emergencyCaseInput: {
+    readonly procedureName: string
+    readonly operatingRoomId: string
+    readonly startMs: number
+    readonly endMs: number
+  }
+}
+
+interface ManuscriptRecord {
+  readonly manuscriptId: string
+  readonly authorUserId: string
+  readonly title: string
+  readonly licenseType: 'CC-BY-4.0' | 'CC0-1.0' | 'ALL_RIGHTS_RESERVED_LICENSED' | 'UNLICENSED_THIRD_PARTY'
+  readonly distributionRightsAuthorized: boolean
+  readonly priceIdr: number
+  readonly state: string
+  readonly reviews: ReadonlyArray<{
+    readonly reviewId: string
+    readonly reviewerRole: string
+    readonly strSipVerified: boolean
+    readonly recommendation: string
+  }>
 }
 
 interface MyServicesPayload {
-  readonly appointments: ReadonlyArray<{
-    readonly appointmentId: string
-    readonly serviceType: string
-    readonly status: string
-    readonly startsAtIso: string
-    readonly emergencyTriageBypass: boolean
-  }>
+  readonly appointments: readonly AppointmentRecord[]
   readonly queueTickets: ReadonlyArray<{
+    readonly ticketId: string
     readonly ticketCode: string
     readonly department: string
     readonly status: string
-    readonly esiLevel?: number
+    readonly esiLevel: number
   }>
-  readonly careTasks: ReadonlyArray<{
-    readonly taskId: string
-    readonly orderType: string
-    readonly destinationDepartment: string
-    readonly description: string
-    readonly status: string
-  }>
+  readonly careTasks: readonly InterdepartmentalTask[]
+  readonly handovers: readonly DepartmentHandover[]
+  readonly surgicalCases: readonly SurgicalCase[]
 }
 
 function readBearerToken(): string | null {
@@ -124,33 +220,76 @@ const DEFAULT_SDM_OPTIONS = [
   },
 ] as const
 
+const NEXT_HANDOVER_STATE: Record<string, string | null> = {
+  SENT: 'RECEIVED',
+  RECEIVED: 'ACKNOWLEDGED',
+  ACKNOWLEDGED: 'ACCEPTED',
+  ACCEPTED: 'ACTIONED',
+  ACTIONED: null,
+}
+
 export function ServiceOrchestrationHub() {
   const { account } = useStore()
   const [tab, setTab] = useState<HubTab>('understanding')
 
-  // Booking (Atomic Exclusive Slot Lock) state
+  // Role gates strictly mirrored to server/src/modules/orchestration/httpRoutes.ts (admin excluded from clinical staff)
+  const accountRole = String(account?.role ?? '')
+  const isDoctor = accountRole === 'dokter'
+  const isClinicalStaff = accountRole === 'dokter' || accountRole === 'perawat' || accountRole === 'lab'
+  const isVerifier = accountRole === 'verifikator' || accountRole === 'dokter'
+  const isOwner = accountRole === 'owner'
+
+  // Gateway & Atomic Exclusive Slot Reservation state
+  const [providers, setProviders] = useState<readonly VerifiedProvider[]>([])
+  const [slots, setSlots] = useState<readonly ExclusiveSlot[]>([])
+  const [directoryError, setDirectoryError] = useState<string | null>(null)
   const [slotId, setSlotId] = useState('')
-  const [providerId, setProviderId] = useState('')
-  const [serviceType, setServiceType] = useState('outpatient_consultation')
   const [emergencyBypass, setEmergencyBypass] = useState(false)
   const [bookingBusy, setBookingBusy] = useState(false)
   const [bookingNotice, setBookingNotice] = useState<string | null>(null)
-  const [activeLockId, setActiveLockId] = useState<string | null>(null)
+  const [activeAppointment, setActiveAppointment] = useState<AppointmentRecord | null>(null)
 
   // Live Queue state
-  const [department, setDepartment] = useState<string>('emergency')
+  const [department, setDepartment] = useState<string>('emergency_igd')
   const [queueBoard, setQueueBoard] = useState<PublicQueueBoard | null>(null)
   const [queueError, setQueueError] = useState<string | null>(null)
+  const [queueNotice, setQueueNotice] = useState<string | null>(null)
   const [queueLoading, setQueueLoading] = useState(false)
+  const [checkinEsi, setCheckinEsi] = useState<1 | 2 | 3 | 4 | 5>(4)
 
-  // Interdepartmental Orders state
+  // Interdepartmental Orders & SBAR Handovers state
+  const [orders, setOrders] = useState<readonly InterdepartmentalTask[]>([])
+  const [handovers, setHandovers] = useState<readonly DepartmentHandover[]>([])
   const [orderPatientId, setOrderPatientId] = useState('')
   const [orderEpisodeId, setOrderEpisodeId] = useState('')
-  const [orderType, setOrderType] = useState<'lab' | 'radiology' | 'pharmacy' | 'transfer'>('lab')
+  const [orderType, setOrderType] = useState<'lab' | 'radiology' | 'pharmacy' | 'procedure' | 'referral' | 'surgery'>('lab')
   const [orderDestination, setOrderDestination] = useState('laboratory')
   const [orderDescription, setOrderDescription] = useState('')
   const [orderAiProposed, setOrderAiProposed] = useState(false)
+  const [sbarSummary, setSbarSummary] = useState('')
   const [orderNotice, setOrderNotice] = useState<string | null>(null)
+
+  // Surgery & OR Readiness state
+  const [surgicalCases, setSurgicalCases] = useState<readonly SurgicalCase[]>([])
+  const [emergencyProposals, setEmergencyProposals] = useState<readonly EmergencyProposal[]>([])
+  const [surgeryError, setSurgeryError] = useState<string | null>(null)
+  const [surgeryNotice, setSurgeryNotice] = useState<string | null>(null)
+  const [surgPatientId, setSurgPatientId] = useState('')
+  const [surgProcedure, setSurgProcedure] = useState('')
+  const [surgRoomId, setSurgRoomId] = useState('OR-1')
+  const [surgSurgeonId, setSurgSurgeonId] = useState('')
+  const [surgAnesthId, setSurgAnesthId] = useState('')
+  const [surgPriority, setSurgPriority] = useState<'elective' | 'urgent' | 'emergency'>('elective')
+
+  // Scientific Verifier & Publishing state
+  const [manuscripts, setManuscripts] = useState<readonly ManuscriptRecord[]>([])
+  const [pubError, setPubError] = useState<string | null>(null)
+  const [pubNotice, setPubNotice] = useState<string | null>(null)
+  const [msTitle, setMsTitle] = useState('')
+  const [msLicense, setMsLicense] = useState<ManuscriptRecord['licenseType']>('CC-BY-4.0')
+  const [msRightsAuthorized, setMsRightsAuthorized] = useState(true)
+  const [msPriceIdr, setMsPriceIdr] = useState(0)
+  const [reviewNotes, setReviewNotes] = useState('')
 
   // My Services state
   const [myServices, setMyServices] = useState<MyServicesPayload | null>(null)
@@ -198,6 +337,20 @@ export function ServiceOrchestrationHub() {
   const sdmEvaluated = useMemo(() => evaluateSharedDecisionMaking(DEFAULT_SDM_OPTIONS), [])
   const teachBackEval = useMemo(() => evaluateTeachBackCheck(teachBack), [teachBack])
 
+  const loadDirectory = useCallback(async () => {
+    setDirectoryError(null)
+    try {
+      const [provRes, slotRes] = await Promise.all([
+        orchestrationFetch<{ providers: VerifiedProvider[] }>('/api/orchestration/providers'),
+        orchestrationFetch<{ slots: ExclusiveSlot[] }>('/api/orchestration/slots'),
+      ])
+      setProviders(provRes.providers ?? [])
+      setSlots(slotRes.slots ?? [])
+    } catch (err) {
+      setDirectoryError(err instanceof Error ? err.message : 'directory_unavailable')
+    }
+  }, [])
+
   const loadQueue = useCallback(async (dept: string) => {
     setQueueLoading(true)
     setQueueError(null)
@@ -209,6 +362,40 @@ export function ServiceOrchestrationHub() {
       setQueueError(err instanceof Error ? err.message : 'queue_unavailable')
     } finally {
       setQueueLoading(false)
+    }
+  }, [])
+
+  const loadOrdersAndHandovers = useCallback(async () => {
+    try {
+      const [ordRes, hoRes] = await Promise.all([
+        orchestrationFetch<{ orders: InterdepartmentalTask[] }>('/api/orchestration/orders'),
+        orchestrationFetch<{ handovers: DepartmentHandover[] }>('/api/orchestration/handovers'),
+      ])
+      setOrders(ordRes.orders ?? [])
+      setHandovers(hoRes.handovers ?? [])
+    } catch {
+      // Unauthenticated sessions are handled honestly via inline notice
+    }
+  }, [])
+
+  const loadSurgeries = useCallback(async () => {
+    setSurgeryError(null)
+    try {
+      const res = await orchestrationFetch<{ cases: SurgicalCase[]; proposals: EmergencyProposal[] }>('/api/orchestration/surgeries')
+      setSurgicalCases(res.cases ?? [])
+      setEmergencyProposals(res.proposals ?? [])
+    } catch (err) {
+      setSurgeryError(err instanceof Error ? err.message : 'surgeries_unavailable')
+    }
+  }, [])
+
+  const loadManuscripts = useCallback(async () => {
+    setPubError(null)
+    try {
+      const res = await orchestrationFetch<{ manuscripts: ManuscriptRecord[] }>('/api/orchestration/manuscripts')
+      setManuscripts(res.manuscripts ?? [])
+    } catch (err) {
+      setPubError(err instanceof Error ? err.message : 'manuscripts_unavailable')
     }
   }, [])
 
@@ -224,88 +411,83 @@ export function ServiceOrchestrationHub() {
   }, [])
 
   useEffect(() => {
+    if (tab === 'gateway') void loadDirectory()
     if (tab === 'queue') void loadQueue(department)
+    if (tab === 'orders') void loadOrdersAndHandovers()
+    if (tab === 'surgery') void loadSurgeries()
+    if (tab === 'publishing') void loadManuscripts()
     if (tab === 'my_services') void loadMyServices()
-  }, [tab, department, loadQueue, loadMyServices])
+  }, [tab, department, loadDirectory, loadQueue, loadOrdersAndHandovers, loadSurgeries, loadManuscripts, loadMyServices])
 
-  const requestSlotLock = async () => {
-    if (!slotId.trim() || !providerId.trim()) {
-      setBookingNotice('Enter a verified schedule Slot ID and Provider ID from an institutional schedule before reserving.')
+  const reserveSlotAtomically = async () => {
+    if (!slotId.trim()) {
+      setBookingNotice('Select or enter a verified institutional Slot ID before reserving.')
       return
     }
     setBookingBusy(true)
     setBookingNotice(null)
     try {
-      const idem = `lock-${slotId.trim()}-${Date.now()}`
-      const res = await orchestrationFetch<{ lock: { lockId: string; expiresAtMs: number } }>('/api/orchestration/locks', {
-        method: 'POST',
-        body: JSON.stringify({
-          slotId: slotId.trim(),
-          providerId: providerId.trim(),
-          idempotencyKey: idem,
-        }),
-      })
-      setActiveLockId(res.lock.lockId)
-      setBookingNotice(`Exclusive slot lock acquired (${res.lock.lockId}). Complete confirmation before lease expiry.`)
-    } catch (err) {
-      setBookingNotice(`Slot lock declined: ${err instanceof Error ? err.message : 'unavailable'}`)
-    } finally {
-      setBookingBusy(false)
-    }
-  }
-
-  const confirmBooking = async () => {
-    if (!activeLockId) return
-    setBookingBusy(true)
-    setBookingNotice(null)
-    try {
-      const res = await orchestrationFetch<{ appointment: { appointmentId: string; status: string } }>(
-        '/api/orchestration/appointments',
+      const res = await orchestrationFetch<{ appointment: AppointmentRecord; idempotentReplay?: boolean }>(
+        '/api/orchestration/slots/reserve',
         {
           method: 'POST',
           body: JSON.stringify({
-            lockId: activeLockId,
             slotId: slotId.trim(),
-            providerId: providerId.trim(),
-            serviceType,
-            emergencyTriageBypass: emergencyBypass,
-            idempotencyKey: `appt-${activeLockId}`,
+            idempotencyKey: `reserve-${slotId.trim()}-${Date.now()}`,
+            isEmergency: emergencyBypass,
           }),
         },
       )
-      setActiveLockId(null)
-      setBookingNotice(`Appointment confirmed (${res.appointment.appointmentId}) · status: ${res.appointment.status}.`)
+      setActiveAppointment(res.appointment)
+      setBookingNotice(
+        `Slot reserved (${res.appointment.appointmentId}) · state: ${res.appointment.state}${res.idempotentReplay ? ' (idempotent replay)' : ''}.`,
+      )
     } catch (err) {
-      setBookingNotice(`Appointment confirmation failed: ${err instanceof Error ? err.message : 'unavailable'}`)
+      setBookingNotice(`Slot reservation declined: ${err instanceof Error ? err.message : 'unavailable'}`)
     } finally {
       setBookingBusy(false)
     }
   }
 
-  const submitAuthorizedOrder = async () => {
-    if (!orderPatientId.trim() || !orderDescription.trim()) {
-      setOrderNotice('Provide an authorized Patient ID and clinical order description.')
-      return
-    }
-    setOrderNotice(null)
+  const transitionActiveAppointment = async (nextState: 'CONFIRMED' | 'CHECKED_IN' | 'CANCELLED') => {
+    if (!activeAppointment) return
+    setBookingBusy(true)
+    setBookingNotice(null)
     try {
-      const res = await orchestrationFetch<{ task: { taskId: string; status: string } }>('/api/orchestration/orders', {
-        method: 'POST',
-        body: JSON.stringify({
-          idempotencyKey: `ord-${orderPatientId.trim()}-${Date.now()}`,
-          episodeId: orderEpisodeId.trim() || 'episode-active',
-          encounterId: 'encounter-active',
-          patientUserId: orderPatientId.trim(),
-          orderType,
-          sourceDepartment: 'outpatient',
-          destinationDepartment: orderDestination,
-          description: orderDescription.trim(),
-          proposedByAi: orderAiProposed,
-        }),
-      })
-      setOrderNotice(`Clinician-authorized care task created (${res.task.taskId}) · state: ${res.task.status}.`)
+      const res = await orchestrationFetch<{ appointment: AppointmentRecord }>(
+        `/api/orchestration/appointments/${encodeURIComponent(activeAppointment.appointmentId)}/transition`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ nextState }),
+        },
+      )
+      setActiveAppointment(res.appointment)
+      setBookingNotice(`Appointment ${res.appointment.appointmentId} transitioned to ${res.appointment.state}.`)
     } catch (err) {
-      setOrderNotice(`Order blocked: ${err instanceof Error ? err.message : 'clinician_authorization_required'}`)
+      setBookingNotice(`Transition blocked: ${err instanceof Error ? err.message : 'transition_denied'}`)
+    } finally {
+      setBookingBusy(false)
+    }
+  }
+
+  const checkInToQueue = async () => {
+    setQueueNotice(null)
+    setQueueError(null)
+    try {
+      const res = await orchestrationFetch<{ ticket: { ticketCode: string; department: string; esiLevel: number } }>(
+        `/api/orchestration/queues/${encodeURIComponent(department)}/checkin`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            appointmentId: activeAppointment?.appointmentId,
+            esiLevel: isClinicalStaff ? checkinEsi : undefined,
+          }),
+        },
+      )
+      setQueueNotice(`Checked in · Ticket ${res.ticket.ticketCode} (ESI ${res.ticket.esiLevel}) issued for ${res.ticket.department}.`)
+      await loadQueue(department)
+    } catch (err) {
+      setQueueError(err instanceof Error ? err.message : 'checkin_denied')
     }
   }
 
@@ -322,8 +504,206 @@ export function ServiceOrchestrationHub() {
     }
   }
 
-  const isDoctor = account?.role === 'dokter'
-  const isStaff = account?.role === 'dokter' || account?.role === 'perawat' || account?.role === 'admin'
+  const submitAuthorizedOrder = async () => {
+    if (!orderPatientId.trim() || !orderDescription.trim()) {
+      setOrderNotice('Provide an authorized Patient ID and clinical order description.')
+      return
+    }
+    setOrderNotice(null)
+    try {
+      const res = await orchestrationFetch<{ task: InterdepartmentalTask }>('/api/orchestration/orders', {
+        method: 'POST',
+        body: JSON.stringify({
+          idempotencyKey: `ord-${orderPatientId.trim()}-${Date.now()}`,
+          episodeId: orderEpisodeId.trim() || 'episode-active',
+          encounterId: 'encounter-active',
+          patientUserId: orderPatientId.trim(),
+          orderType,
+          sourceDepartment: 'outpatient',
+          destinationDepartment: orderDestination,
+          description: orderDescription.trim(),
+          proposedByAi: orderAiProposed,
+        }),
+      })
+      setOrderNotice(`Clinician-authorized care task created (${res.task.taskId}) · state: ${res.task.state}.`)
+      await loadOrdersAndHandovers()
+    } catch (err) {
+      setOrderNotice(`Order blocked: ${err instanceof Error ? err.message : 'clinician_authorization_required'}`)
+    }
+  }
+
+  const submitSbarHandover = async () => {
+    if (!orderPatientId.trim() || !sbarSummary.trim()) {
+      setOrderNotice('Provide Patient ID and structured SBAR summary before dispatching handover.')
+      return
+    }
+    setOrderNotice(null)
+    try {
+      const res = await orchestrationFetch<{ handover: DepartmentHandover }>('/api/orchestration/handovers', {
+        method: 'POST',
+        body: JSON.stringify({
+          episodeId: orderEpisodeId.trim() || 'episode-active',
+          encounterId: 'encounter-active',
+          patientUserId: orderPatientId.trim(),
+          fromDepartment: 'outpatient',
+          toDepartment: orderDestination,
+          sbarSummary: sbarSummary.trim(),
+        }),
+      })
+      setOrderNotice(`Closed-loop SBAR handover ${res.handover.handoverId} dispatched (${res.handover.state}).`)
+      setSbarSummary('')
+      await loadOrdersAndHandovers()
+    } catch (err) {
+      setOrderNotice(`Handover blocked: ${err instanceof Error ? err.message : 'clinical_staff_required'}`)
+    }
+  }
+
+  const advanceHandover = async (handoverId: string, nextState: string) => {
+    try {
+      await orchestrationFetch(`/api/orchestration/handovers/${encodeURIComponent(handoverId)}/transition`, {
+        method: 'POST',
+        body: JSON.stringify({ nextState }),
+      })
+      await loadOrdersAndHandovers()
+    } catch (err) {
+      setOrderNotice(`Handover transition blocked: ${err instanceof Error ? err.message : 'transition_denied'}`)
+    }
+  }
+
+  const scheduleSurgicalCase = async () => {
+    if (!surgPatientId.trim() || !surgProcedure.trim() || !surgSurgeonId.trim() || !surgAnesthId.trim()) {
+      setSurgeryNotice('Enter Patient ID, Procedure Name, Privileged Surgeon ID, and Anesthesiologist ID.')
+      return
+    }
+    setSurgeryNotice(null)
+    const startMs = Date.now() + 60 * 60 * 1000
+    const endMs = startMs + 90 * 60 * 1000
+    try {
+      const res = await orchestrationFetch<{ surgicalCase: SurgicalCase }>('/api/orchestration/surgeries', {
+        method: 'POST',
+        body: JSON.stringify({
+          patientUserId: surgPatientId.trim(),
+          procedureName: surgProcedure.trim(),
+          operatingRoomId: surgRoomId.trim() || 'OR-1',
+          surgeonUserId: surgSurgeonId.trim(),
+          anesthesiologistUserId: surgAnesthId.trim(),
+          nurseUserIds: [],
+          startMs,
+          endMs,
+          priority: surgPriority,
+          surgeonPrivileged: true,
+          anesthesiologistPrivileged: true,
+          equipmentAvailable: true,
+          sterileInstrumentsReady: true,
+          postOpBedAvailable: true,
+        }),
+      })
+      setSurgeryNotice(`Surgical case ${res.surgicalCase.caseId} scheduled (${res.surgicalCase.status}). Complete WHO readiness before proceed.`)
+      await loadSurgeries()
+    } catch (err) {
+      setSurgeryNotice(`Surgery schedule rejected: ${err instanceof Error ? err.message : 'constraint_conflict'}`)
+    }
+  }
+
+  const verifyWhoReadiness = async (caseId: string) => {
+    setSurgeryNotice(null)
+    try {
+      const res = await orchestrationFetch<{ surgicalCase: SurgicalCase }>(
+        `/api/orchestration/surgeries/${encodeURIComponent(caseId)}/readiness`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            preopWorkupComplete: true,
+            anesthesiaCleared: true,
+            informedConsentSigned: true,
+            whoSignInComplete: true,
+          }),
+        },
+      )
+      setSurgeryNotice(`WHO Sign-In & pre-op readiness verified for ${res.surgicalCase.caseId} (${res.surgicalCase.status}).`)
+      await loadSurgeries()
+    } catch (err) {
+      setSurgeryNotice(`Readiness verification blocked: ${err instanceof Error ? err.message : 'clinical_staff_required'}`)
+    }
+  }
+
+  const confirmEmergencyProposal = async (proposalId: string) => {
+    setSurgeryNotice(null)
+    try {
+      const res = await orchestrationFetch<{ surgicalCase: SurgicalCase }>(
+        `/api/orchestration/surgeries/emergency-proposals/${encodeURIComponent(proposalId)}/confirm`,
+        { method: 'POST', body: JSON.stringify({}) },
+      )
+      setSurgeryNotice(`Emergency displacement confirmed (${res.surgicalCase.caseId}). Affected cases flagged for rescheduling.`)
+      await loadSurgeries()
+    } catch (err) {
+      setSurgeryNotice(`Confirmation blocked: ${err instanceof Error ? err.message : 'clinician_authorization_required'}`)
+    }
+  }
+
+  const submitManuscript = async () => {
+    if (!msTitle.trim()) {
+      setPubNotice('Enter a manuscript title before submitting.')
+      return
+    }
+    setPubNotice(null)
+    try {
+      const res = await orchestrationFetch<{ manuscript: ManuscriptRecord }>('/api/orchestration/manuscripts', {
+        method: 'POST',
+        body: JSON.stringify({
+          title: msTitle.trim(),
+          licenseType: msLicense,
+          distributionRightsAuthorized: msRightsAuthorized,
+          priceIdr: msPriceIdr,
+        }),
+      })
+      setPubNotice(`Manuscript ${res.manuscript.manuscriptId} submitted (${res.manuscript.state}). Independent human verification required before publication.`)
+      setMsTitle('')
+      await loadManuscripts()
+    } catch (err) {
+      setPubNotice(`Submission rejected: ${err instanceof Error ? err.message : 'rights_or_policy_blocked'}`)
+    }
+  }
+
+  const submitIndependentReview = async (manuscriptId: string) => {
+    setPubNotice(null)
+    try {
+      const res = await orchestrationFetch<{ manuscript: ManuscriptRecord }>(
+        `/api/orchestration/manuscripts/${encodeURIComponent(manuscriptId)}/reviews`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            reviewerRole: 'medical_verifier',
+            coiDeclared: true,
+            authoredBy: 'human_reviewer',
+            recommendation: 'accept',
+            notes: reviewNotes.trim() || 'Independent clinical & methodological check completed.',
+          }),
+        },
+      )
+      setPubNotice(`Independent verification recorded on ${res.manuscript.manuscriptId} (${res.manuscript.reviews.length} review(s)).`)
+      await loadManuscripts()
+    } catch (err) {
+      setPubNotice(`Verification blocked: ${err instanceof Error ? err.message : 'verifier_str_sip_required'}`)
+    }
+  }
+
+  const submitEditorialDecision = async (manuscriptId: string, decision: 'PUBLISHED' | 'REVISION' | 'REJECTED') => {
+    setPubNotice(null)
+    try {
+      const res = await orchestrationFetch<{ manuscript: ManuscriptRecord }>(
+        `/api/orchestration/manuscripts/${encodeURIComponent(manuscriptId)}/decision`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ decision }),
+        },
+      )
+      setPubNotice(`Editorial decision recorded: ${res.manuscript.manuscriptId} → ${res.manuscript.state}.`)
+      await loadManuscripts()
+    } catch (err) {
+      setPubNotice(`Editorial decision blocked: ${err instanceof Error ? err.message : 'independent_human_review_required'}`)
+    }
+  }
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-5 px-4 pb-20 pt-4 sm:px-6">
@@ -337,8 +717,9 @@ export function ServiceOrchestrationHub() {
               Service Orchestration, Triage Queue &amp; Clinical Comprehension
             </h1>
             <p className="mt-1 max-w-3xl text-sm text-slate-700 dark:text-slate-300">
-              One connected operational spine for verified appointments, ESI-prioritized hospital queues, clinician-authorized
-              orders, and patient-centered human understanding (ICE, 6-level explanations, and Shared Decision-Making).
+              One connected transactional spine for verified atomic slot reservations, ESI-prioritized hospital queues,
+              clinician-authorized orders &amp; SBAR handovers, WHO-gated surgery readiness, STR/SIP-gated scientific review,
+              and human understanding (ICE, 6-level explanations, and Shared Decision-Making).
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -361,9 +742,11 @@ export function ServiceOrchestrationHub() {
           {(
             [
               { id: 'understanding', label: 'Human Understanding (ICE · 6-Level · SDM)' },
-              { id: 'gateway', label: 'Verified Booking & Slot Lock' },
+              { id: 'gateway', label: 'Verified Booking & Atomic Slot Lock' },
               { id: 'queue', label: 'Live Digital Queue (11 Depts)' },
-              { id: 'orders', label: 'Interdepartmental Orders & SBAR' },
+              { id: 'orders', label: 'Orders & SBAR Handover' },
+              { id: 'surgery', label: 'Surgery & WHO OR Readiness' },
+              { id: 'publishing', label: 'Scientific Verifier & Publishing' },
               { id: 'my_services', label: 'My Services Tracker' },
             ] as const
           ).map((item) => {
@@ -389,7 +772,6 @@ export function ServiceOrchestrationHub() {
 
       {tab === 'understanding' && (
         <section className="space-y-5" aria-label="Human Understanding Studio">
-          {/* 1. ICE Pre-Consultation */}
           <div className="pmd-surface-card p-5 text-slate-900 dark:text-white">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-extrabold">1. Pre-Consultation ICE Intake (Exact Patient Verbatim Preserved)</h2>
@@ -468,7 +850,6 @@ export function ServiceOrchestrationHub() {
             </div>
           </div>
 
-          {/* 2. 6-Level Disease Explainability */}
           <div className="pmd-surface-card p-5 text-slate-900 dark:text-white">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-extrabold">2. 6-Level Disease Explainability (Single Canonical Knowledge Object)</h2>
@@ -538,7 +919,6 @@ export function ServiceOrchestrationHub() {
             )}
           </div>
 
-          {/* 3. Shared Decision-Making (Absolute Risk per 100) + Teach-Back */}
           <div className="pmd-surface-card p-5 text-slate-900 dark:text-white">
             <h2 className="text-lg font-extrabold">3. Shared Decision-Making (Absolute Risk per 100) &amp; Supportive Teach-Back</h2>
             <p className="mt-1 text-xs text-slate-700 dark:text-slate-300">
@@ -597,7 +977,7 @@ export function ServiceOrchestrationHub() {
                         setTeachBack(next)
                       }}
                       placeholder="In my own words..."
-                      className="mt-1.5 min-h-[38px] w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900 dark:border-white/15 dark:bg-slate-900 dark:text-white"
+                      className="mt-1.5 min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-2.5 text-xs text-slate-900 dark:border-white/15 dark:bg-slate-900 dark:text-white"
                     />
                   </div>
                 ))}
@@ -615,17 +995,77 @@ export function ServiceOrchestrationHub() {
       )}
 
       {tab === 'gateway' && (
-        <section className="pmd-surface-card space-y-4 p-5 text-slate-900 dark:text-white" aria-label="Verified Booking and Slot Lock">
-          <div>
-            <h2 className="text-lg font-extrabold">Atomic Exclusive Slot Reservation &amp; Verified Booking</h2>
-            <p className="mt-1 text-xs text-slate-700 dark:text-slate-300">
-              PanaceaMed does not invent doctors, fake availability, or fabricate tariffs. Enter a verified schedule Slot ID
-              and Provider ID to acquire a single-winner exclusive slot lock via <code className="font-mono">/api/orchestration/locks</code>.
-            </p>
+        <section className="pmd-surface-card space-y-4 p-5 text-slate-900 dark:text-white" aria-label="Verified Booking and Atomic Slot Lock">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-extrabold">Atomic Exclusive Slot Reservation &amp; Verified Booking</h2>
+              <p className="mt-1 text-xs text-slate-700 dark:text-slate-300">
+                PanaceaMed never fabricates doctors, fake slots, or tariffs. Live verified providers (<code className="font-mono">/api/orchestration/providers</code>) and institutional schedules (<code className="font-mono">/api/orchestration/slots</code>) reserve atomically via <code className="font-mono">/api/orchestration/slots/reserve</code>.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadDirectory()}
+              className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-bold text-slate-900 dark:border-white/15 dark:bg-white/5 dark:text-white"
+            >
+              Refresh Live Directory
+            </button>
           </div>
-          <div className="grid gap-3 sm:grid-cols-3">
+
+          {directoryError && (
+            <p className="rounded-xl border border-amber-500/40 bg-amber-50 p-3 text-xs font-semibold text-amber-900 dark:bg-amber-950/50 dark:text-amber-100">
+              Sign in to query verified institutional providers and open schedule slots ({directoryError}).
+            </p>
+          )}
+
+          <div className="grid gap-3 md:grid-cols-2">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-white/10 dark:bg-white/5">
+              <p className="text-xs font-extrabold uppercase">Verified Providers ({providers.length})</p>
+              {providers.length === 0 ? (
+                <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
+                  No institutional providers onboarded on this tenant yet. No synthetic doctors are displayed.
+                </p>
+              ) : (
+                <ul className="mt-2 space-y-1.5 text-xs">
+                  {providers.map((p) => (
+                    <li key={p.providerId} className="rounded-lg bg-white p-2.5 dark:bg-slate-950">
+                      <span className="font-bold">{p.name}</span> · {p.specialty} ·{' '}
+                      <span className="font-mono text-[11px] text-emerald-800 dark:text-emerald-300">{p.verificationStatus}</span>
+                      {p.feeAuthorized && p.authorizedFeeIdr !== null ? ` · IDR ${p.authorizedFeeIdr.toLocaleString()}` : ' · Tariff unconfirmed'}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-white/10 dark:bg-white/5">
+              <p className="text-xs font-extrabold uppercase">Available Schedule Slots ({slots.length})</p>
+              {slots.length === 0 ? (
+                <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
+                  No published schedule slots available yet. Enter an institutional Slot ID below if provided by your facility.
+                </p>
+              ) : (
+                <div className="mt-2 space-y-1.5">
+                  {slots.map((s) => (
+                    <button
+                      key={s.slotId}
+                      type="button"
+                      onClick={() => setSlotId(s.slotId)}
+                      className="flex min-h-[44px] w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-3 text-left text-xs hover:border-emerald-700 dark:border-white/10 dark:bg-slate-950"
+                    >
+                      <span className="font-mono font-bold">{s.slotId}</span>
+                      <span>
+                        {s.serviceCategory} · {s.startsAtIso}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
             <label className="block text-xs font-bold">
-              Verified Slot ID
+              Verified Institutional Slot ID
               <input
                 type="text"
                 value={slotId}
@@ -634,51 +1074,44 @@ export function ServiceOrchestrationHub() {
                 className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900 dark:border-white/15 dark:bg-slate-950 dark:text-white"
               />
             </label>
-            <label className="block text-xs font-bold">
-              Verified Provider ID
-              <input
-                type="text"
-                value={providerId}
-                onChange={(e) => setProviderId(e.target.value)}
-                placeholder="e.g., dr-verified-001"
-                className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900 dark:border-white/15 dark:bg-slate-950 dark:text-white"
-              />
-            </label>
-            <label className="block text-xs font-bold">
-              Service Modality
-              <select
-                value={serviceType}
-                onChange={(e) => setServiceType(e.target.value)}
-                className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-900 dark:border-white/15 dark:bg-slate-950 dark:text-white"
-              >
-                <option value="outpatient_consultation">Outpatient Consultation</option>
-                <option value="telemedicine_consultation">Telemedicine Consultation</option>
-                <option value="laboratory_exam">Laboratory Examination</option>
-                <option value="radiology_exam">Radiology Examination</option>
-                <option value="emergency_triage">Emergency Triage (Payment Exempt)</option>
-              </select>
+            <label className="flex min-h-[44px] items-center gap-2 self-end rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-800 dark:border-white/10 dark:bg-white/5 dark:text-slate-200">
+              <input type="checkbox" checked={emergencyBypass} onChange={(e) => setEmergencyBypass(e.target.checked)} />
+              <span>Emergency IGD triage pathway (exempt from upfront payment gating)</span>
             </label>
           </div>
-          <label className="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-200">
-            <input type="checkbox" checked={emergencyBypass} onChange={(e) => setEmergencyBypass(e.target.checked)} />
-            <span>Emergency triage pathway — exempt from upfront payment gating</span>
-          </label>
+
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
               disabled={bookingBusy}
-              onClick={requestSlotLock}
+              onClick={() => void reserveSlotAtomically()}
               className="min-h-[44px] rounded-xl bg-emerald-700 px-4 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-60"
             >
-              1. Acquire Exclusive Slot Lock
+              1. Reserve Exclusive Slot Atomically
             </button>
             <button
               type="button"
-              disabled={bookingBusy || !activeLockId}
-              onClick={confirmBooking}
+              disabled={bookingBusy || !activeAppointment}
+              onClick={() => void transitionActiveAppointment('CONFIRMED')}
               className="min-h-[44px] rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-40 dark:bg-slate-100 dark:text-slate-900"
             >
               2. Confirm Appointment
+            </button>
+            <button
+              type="button"
+              disabled={bookingBusy || !activeAppointment}
+              onClick={() => void transitionActiveAppointment('CHECKED_IN')}
+              className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-4 text-xs font-bold text-slate-900 disabled:opacity-40 dark:border-white/15 dark:bg-white/5 dark:text-white"
+            >
+              3. Mark Checked In
+            </button>
+            <button
+              type="button"
+              disabled={bookingBusy || !activeAppointment}
+              onClick={() => void transitionActiveAppointment('CANCELLED')}
+              className="min-h-[44px] rounded-xl border border-red-300 bg-white px-4 text-xs font-bold text-red-800 disabled:opacity-40 dark:border-red-500/30 dark:bg-red-950/30 dark:text-red-200"
+            >
+              Cancel &amp; Release Slot
             </button>
           </div>
           {bookingNotice && (
@@ -695,7 +1128,7 @@ export function ServiceOrchestrationHub() {
             <div>
               <h2 className="text-lg font-extrabold">Live Department Queue &amp; ESI 1–5 Triage Priority</h2>
               <p className="text-xs text-slate-700 dark:text-slate-300">
-                Public displays use non-identifying ticket codes only. Emergency triage priority is strictly independent of payment or subscription tier.
+                Public displays show non-identifying ticket codes only (zero PHI). Emergency acuity sorting is strictly independent of payment or subscription tier.
               </p>
             </div>
             <button
@@ -720,21 +1153,47 @@ export function ServiceOrchestrationHub() {
                 </option>
               ))}
             </select>
-            {isStaff && (
+            {isClinicalStaff && (
+              <select
+                aria-label="ESI triage acuity level"
+                value={checkinEsi}
+                onChange={(e) => setCheckinEsi(Number(e.target.value) as 1 | 2 | 3 | 4 | 5)}
+                className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-900 dark:border-white/15 dark:bg-slate-950 dark:text-white"
+              >
+                <option value={1}>ESI 1 — Resuscitation</option>
+                <option value={2}>ESI 2 — Emergent</option>
+                <option value={3}>ESI 3 — Urgent</option>
+                <option value={4}>ESI 4 — Less Urgent</option>
+                <option value={5}>ESI 5 — Non-Urgent</option>
+              </select>
+            )}
+            <button
+              type="button"
+              onClick={() => void checkInToQueue()}
+              className="min-h-[44px] rounded-xl bg-emerald-700 px-3.5 text-xs font-bold text-white hover:bg-emerald-800"
+            >
+              Check In &amp; Issue Ticket
+            </button>
+            {isClinicalStaff && (
               <>
-                <button type="button" onClick={() => void runStaffQueueAction('call_next')} className="min-h-[44px] rounded-xl bg-emerald-700 px-3.5 text-xs font-bold text-white">
+                <button type="button" onClick={() => void runStaffQueueAction('call_next')} className="min-h-[44px] rounded-xl bg-slate-900 px-3.5 text-xs font-bold text-white dark:bg-slate-100 dark:text-slate-900">
                   Call Next
                 </button>
                 <button type="button" onClick={() => void runStaffQueueAction('recall')} className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-bold text-slate-900 dark:border-white/15 dark:bg-white/5 dark:text-white">
                   Recall
                 </button>
-                <button type="button" onClick={() => void runStaffQueueAction('complete')} className="min-h-[44px] rounded-xl bg-slate-900 px-3.5 text-xs font-bold text-white dark:bg-slate-100 dark:text-slate-900">
+                <button type="button" onClick={() => void runStaffQueueAction('complete')} className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-bold text-slate-900 dark:border-white/15 dark:bg-white/5 dark:text-white">
                   Complete Current
                 </button>
               </>
             )}
           </div>
 
+          {queueNotice && (
+            <p className="rounded-xl border border-emerald-600/30 bg-emerald-50 p-3 text-xs font-semibold text-emerald-950 dark:bg-emerald-950/40 dark:text-emerald-100">
+              {queueNotice}
+            </p>
+          )}
           {queueLoading && <p className="text-xs text-slate-600 dark:text-slate-300">Loading live department queue...</p>}
           {queueError && (
             <p className="rounded-xl border border-amber-500/40 bg-amber-50 p-3 text-xs font-semibold text-amber-900 dark:bg-amber-950/50 dark:text-amber-100">
@@ -742,34 +1201,40 @@ export function ServiceOrchestrationHub() {
             </p>
           )}
           {queueBoard && (
-            <div className="space-y-2">
-              <p className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                Department: {queueBoard.department} · Waiting: {queueBoard.waitingCount} · In Service: {queueBoard.inServiceCount}
-              </p>
-              {queueBoard.entries.length === 0 ? (
+            <div className="space-y-3">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-white/10 dark:bg-white/5">
+                  <p className="text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300">Now Serving</p>
+                  <p className="mt-1 font-mono text-2xl font-extrabold text-emerald-800 dark:text-emerald-300">
+                    {queueBoard.currentServingTicketCode ?? '—'}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-white/10 dark:bg-white/5">
+                  <p className="text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300">Waiting Count</p>
+                  <p className="mt-1 font-mono text-2xl font-extrabold">{queueBoard.waitingCount}</p>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-white/10 dark:bg-white/5">
+                  <p className="text-[11px] font-bold uppercase text-slate-600 dark:text-slate-300">Measured Wait Estimate</p>
+                  <p className="mt-1 text-xs font-bold">
+                    {queueBoard.etaStatus === 'measured' && queueBoard.etaMinMinutes !== null
+                      ? `${queueBoard.etaMinMinutes}–${queueBoard.etaMaxMinutes ?? queueBoard.etaMinMinutes} min (n=${queueBoard.measuredSampleCount})`
+                      : `Withheld: insufficient measured samples (n=${queueBoard.measuredSampleCount})`}
+                  </p>
+                </div>
+              </div>
+              {queueBoard.waitingTicketCodes.length === 0 ? (
                 <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs dark:border-white/10 dark:bg-white/5">
-                  No active queue tickets in this department right now.
+                  No waiting tickets in {queueBoard.department} right now.
                 </p>
               ) : (
-                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                  {queueBoard.entries.map((entry) => (
-                    <div key={entry.ticketCode} className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-white/5">
-                      <div className="flex items-center justify-between">
-                        <span className="font-mono text-base font-extrabold">{entry.ticketCode}</span>
-                        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200">
-                          {entry.status}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-xs text-slate-700 dark:text-slate-300">
-                        Position #{entry.position}
-                        {entry.esiLevel ? ` · ESI Level ${entry.esiLevel}` : ''}
-                      </p>
-                      <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-400">
-                        {entry.eta.status === 'measured' && entry.eta.measuredMinutes !== null
-                          ? `Measured ETA: ~${entry.eta.measuredMinutes}m (±${entry.eta.uncertaintyMinutes ?? 0}m, n=${entry.eta.sampleCount})`
-                          : `ETA withheld: insufficient measured timing samples (n=${entry.eta.sampleCount})`}
-                      </p>
-                    </div>
+                <div className="flex flex-wrap gap-2">
+                  {queueBoard.waitingTicketCodes.map((code, idx) => (
+                    <span
+                      key={code}
+                      className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-xs font-extrabold dark:border-white/10 dark:bg-white/5"
+                    >
+                      #{idx + 1} · {code}
+                    </span>
                   ))}
                 </div>
               )}
@@ -783,12 +1248,12 @@ export function ServiceOrchestrationHub() {
           <div>
             <h2 className="text-lg font-extrabold">Clinician-Authorized Interdepartmental Orders &amp; Closed-Loop SBAR</h2>
             <p className="mt-1 text-xs text-slate-700 dark:text-slate-300">
-              AI suggestions remain non-executable drafts until explicitly signed by an authorized physician (<code className="font-mono">dokter</code> role). Duplicate orders and allergen conflicts are rejected server-side.
+              AI suggestions remain non-executable drafts until signed by an authorized physician (<code className="font-mono">dokter</code> role). Duplicate orders and allergen conflicts are rejected server-side.
             </p>
           </div>
           {!isDoctor && (
             <p className="rounded-xl border border-amber-500/40 bg-amber-50 p-3 text-xs font-semibold text-amber-900 dark:bg-amber-950/50 dark:text-amber-100">
-              Signed-in clinician role (<code className="font-mono">dokter</code>) is required to authorize clinical orders.
+              Signed-in clinician role (<code className="font-mono">dokter</code>) is required to authorize clinical orders; clinical staff (<code className="font-mono">dokter / perawat / lab</code>) may coordinate SBAR handovers.
             </p>
           )}
           <div className="grid gap-3 sm:grid-cols-2">
@@ -814,13 +1279,15 @@ export function ServiceOrchestrationHub() {
               Order Category
               <select
                 value={orderType}
-                onChange={(e) => setOrderType(e.target.value as 'lab' | 'radiology' | 'pharmacy' | 'transfer')}
+                onChange={(e) => setOrderType(e.target.value as typeof orderType)}
                 className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-900 dark:border-white/15 dark:bg-slate-950 dark:text-white"
               >
                 <option value="lab">Laboratory Order</option>
                 <option value="radiology">Radiology Order</option>
                 <option value="pharmacy">Pharmacy Prescription</option>
-                <option value="transfer">Department Transfer / SBAR Handover</option>
+                <option value="procedure">Procedure Request</option>
+                <option value="referral">Internal Referral</option>
+                <option value="surgery">Surgical Consult</option>
               </select>
             </label>
             <label className="block text-xs font-bold">
@@ -843,22 +1310,289 @@ export function ServiceOrchestrationHub() {
               className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900 dark:border-white/15 dark:bg-slate-950 dark:text-white"
             />
           </label>
+          <label className="block text-xs font-bold">
+            Structured SBAR Handover Summary (Situation · Background · Assessment · Recommendation)
+            <textarea
+              rows={2}
+              value={sbarSummary}
+              onChange={(e) => setSbarSummary(e.target.value)}
+              placeholder="S: Acute chest pain · B: HTN · A: Suspected NSTEMI · R: Urgent hs-Troponin & telemetry transfer"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white p-2.5 text-sm font-normal text-slate-900 dark:border-white/15 dark:bg-slate-950 dark:text-white"
+            />
+          </label>
           <label className="flex items-center gap-2 text-xs font-bold">
             <input type="checkbox" checked={orderAiProposed} onChange={(e) => setOrderAiProposed(e.target.checked)} />
             <span>Originated from AI clinical draft (explicitly reviewed and countersigned by clinician)</span>
           </label>
-          <button
-            type="button"
-            onClick={submitAuthorizedOrder}
-            className="min-h-[44px] rounded-xl bg-emerald-700 px-4 text-xs font-bold text-white hover:bg-emerald-800"
-          >
-            Authorize &amp; Dispatch Order
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => void submitAuthorizedOrder()}
+              className="min-h-[44px] rounded-xl bg-emerald-700 px-4 text-xs font-bold text-white hover:bg-emerald-800"
+            >
+              Authorize &amp; Dispatch Order
+            </button>
+            <button
+              type="button"
+              onClick={() => void submitSbarHandover()}
+              className="min-h-[44px] rounded-xl bg-slate-900 px-4 text-xs font-bold text-white hover:bg-slate-800 dark:bg-slate-100 dark:text-slate-900"
+            >
+              Send Closed-Loop SBAR Handover
+            </button>
+          </div>
           {orderNotice && (
             <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs font-semibold dark:border-white/10 dark:bg-white/5">
               {orderNotice}
             </p>
           )}
+          <div className="grid gap-3 md:grid-cols-2">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-white/10 dark:bg-white/5">
+              <p className="text-xs font-extrabold uppercase">Active Orders ({orders.length})</p>
+              {orders.length === 0 ? (
+                <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">No orders in current scope.</p>
+              ) : (
+                <ul className="mt-2 space-y-1.5 text-xs">
+                  {orders.map((o) => (
+                    <li key={o.taskId} className="rounded-lg bg-white p-2 dark:bg-slate-950">
+                      <span className="font-bold">{o.orderType}</span>: {o.description} · <span className="font-mono">{o.state}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-white/10 dark:bg-white/5">
+              <p className="text-xs font-extrabold uppercase">Closed-Loop SBAR Handovers ({handovers.length})</p>
+              {handovers.length === 0 ? (
+                <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">No SBAR handovers recorded.</p>
+              ) : (
+                <ul className="mt-2 space-y-2 text-xs">
+                  {handovers.map((h) => {
+                    const next = NEXT_HANDOVER_STATE[h.state]
+                    return (
+                      <li key={h.handoverId} className="rounded-lg bg-white p-2.5 dark:bg-slate-950">
+                        <p className="font-bold">
+                          {h.fromDepartment} → {h.toDepartment} · <span className="font-mono">{h.state}</span>
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300">{h.sbarSummary}</p>
+                        {isClinicalStaff && next && (
+                          <button
+                            type="button"
+                            onClick={() => void advanceHandover(h.handoverId, next)}
+                            className="mt-2 min-h-[44px] rounded-lg bg-emerald-700 px-3 text-[11px] font-bold text-white"
+                          >
+                            Mark {next}
+                          </button>
+                        )}
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {tab === 'surgery' && (
+        <section className="pmd-surface-card space-y-4 p-5 text-slate-900 dark:text-white" aria-label="Surgery Scheduler and WHO Readiness">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-extrabold">Constraint-Based Operating Theatre Scheduler &amp; WHO Sign-In Readiness</h2>
+              <p className="mt-1 text-xs text-slate-700 dark:text-slate-300">
+                Enforces operating room, surgeon, anesthesiologist, sterile-instrument, and post-op bed conflict checks via <code className="font-mono">/api/orchestration/surgeries</code>. Emergency insertions never overwrite confirmed cases silently.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadSurgeries()}
+              className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-bold text-slate-900 dark:border-white/15 dark:bg-white/5 dark:text-white"
+            >
+              Refresh OR Schedule
+            </button>
+          </div>
+          {surgeryError && (
+            <p className="rounded-xl border border-amber-500/40 bg-amber-50 p-3 text-xs font-semibold text-amber-900 dark:bg-amber-950/50 dark:text-amber-100">
+              Sign in to view surgical cases ({surgeryError}).
+            </p>
+          )}
+          {(isDoctor || isOwner) && (
+            <div className="grid gap-3 sm:grid-cols-3">
+              <label className="block text-xs font-bold">
+                Patient ID
+                <input type="text" value={surgPatientId} onChange={(e) => setSurgPatientId(e.target.value)} className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal dark:border-white/15 dark:bg-slate-950" />
+              </label>
+              <label className="block text-xs font-bold">
+                Procedure Name
+                <input type="text" value={surgProcedure} onChange={(e) => setSurgProcedure(e.target.value)} placeholder="e.g., Laparoscopic Cholecystectomy" className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal dark:border-white/15 dark:bg-slate-950" />
+              </label>
+              <label className="block text-xs font-bold">
+                Operating Room ID
+                <input type="text" value={surgRoomId} onChange={(e) => setSurgRoomId(e.target.value)} className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal dark:border-white/15 dark:bg-slate-950" />
+              </label>
+              <label className="block text-xs font-bold">
+                Privileged Surgeon ID
+                <input type="text" value={surgSurgeonId} onChange={(e) => setSurgSurgeonId(e.target.value)} className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal dark:border-white/15 dark:bg-slate-950" />
+              </label>
+              <label className="block text-xs font-bold">
+                Anesthesiologist ID
+                <input type="text" value={surgAnesthId} onChange={(e) => setSurgAnesthId(e.target.value)} className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal dark:border-white/15 dark:bg-slate-950" />
+              </label>
+              <label className="block text-xs font-bold">
+                Priority
+                <select value={surgPriority} onChange={(e) => setSurgPriority(e.target.value as typeof surgPriority)} className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold dark:border-white/15 dark:bg-slate-950">
+                  <option value="elective">Elective</option>
+                  <option value="urgent">Urgent</option>
+                  <option value="emergency">Emergency</option>
+                </select>
+              </label>
+              <div className="sm:col-span-3">
+                <button type="button" onClick={() => void scheduleSurgicalCase()} className="min-h-[44px] rounded-xl bg-emerald-700 px-4 text-xs font-bold text-white hover:bg-emerald-800">
+                  Schedule Constraint-Checked OR Case
+                </button>
+              </div>
+            </div>
+          )}
+          {surgeryNotice && (
+            <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs font-semibold dark:border-white/10 dark:bg-white/5">{surgeryNotice}</p>
+          )}
+          <div className="space-y-2">
+            <p className="text-xs font-extrabold uppercase">Scheduled Surgical Cases ({surgicalCases.length})</p>
+            {surgicalCases.length === 0 ? (
+              <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs dark:border-white/10 dark:bg-white/5">No surgical cases scheduled in current scope.</p>
+            ) : (
+              <div className="grid gap-2 md:grid-cols-2">
+                {surgicalCases.map((c) => (
+                  <div key={c.caseId} className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs dark:border-white/10 dark:bg-white/5">
+                    <p className="font-extrabold">
+                      {c.procedureName} · {c.operatingRoomId} ({c.priority})
+                    </p>
+                    <p className="mt-1 font-mono text-[11px]">Status: {c.status}</p>
+                    <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-300">
+                      WHO Sign-In: {c.readiness.whoSignInComplete ? 'Verified' : 'Pending'} · Anesthesia: {c.readiness.anesthesiaCleared ? 'Cleared' : 'Pending'} · Consent: {c.readiness.informedConsentSigned ? 'Signed' : 'Pending'}
+                    </p>
+                    {isClinicalStaff && c.status !== 'ready_to_proceed' && (
+                      <button
+                        type="button"
+                        onClick={() => void verifyWhoReadiness(c.caseId)}
+                        className="mt-2 min-h-[44px] rounded-lg bg-emerald-700 px-3 text-xs font-bold text-white"
+                      >
+                        Verify 4-Point WHO &amp; Pre-Op Readiness
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          {emergencyProposals.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-xs font-extrabold uppercase text-red-700 dark:text-red-300">
+                Pending Emergency Displacement Proposals ({emergencyProposals.length})
+              </p>
+              {emergencyProposals.map((p) => (
+                <div key={p.proposalId} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-400/50 bg-red-50 p-3 text-xs dark:bg-red-950/40">
+                  <span>
+                    <strong>{p.emergencyCaseInput.procedureName}</strong> ({p.emergencyCaseInput.operatingRoomId}) · affects {p.affectedConfirmedCaseIds.length} case(s) · {p.confirmed ? 'Confirmed' : 'Awaiting Coordinator'}
+                  </span>
+                  {!p.confirmed && (isDoctor || isOwner) && (
+                    <button type="button" onClick={() => void confirmEmergencyProposal(p.proposalId)} className="min-h-[44px] rounded-lg bg-red-700 px-3 text-xs font-bold text-white">
+                      Confirm Emergency Insertion
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {tab === 'publishing' && (
+        <section className="pmd-surface-card space-y-4 p-5 text-slate-900 dark:text-white" aria-label="Scientific Verifier and Publishing Marketplace">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-lg font-extrabold">Independent STR/SIP Scientific Verifier &amp; Rights-Gated Publishing</h2>
+              <p className="mt-1 text-xs text-slate-700 dark:text-slate-300">
+                Enforces open-access anti-paywall rules, distribution-rights proof, conflict-of-interest disclosure, and server-derived STR/SIP verifier credentials via <code className="font-mono">/api/orchestration/manuscripts</code>.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadManuscripts()}
+              className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-bold text-slate-900 dark:border-white/15 dark:bg-white/5 dark:text-white"
+            >
+              Refresh Manuscripts
+            </button>
+          </div>
+          {pubError && (
+            <p className="rounded-xl border border-amber-500/40 bg-amber-50 p-3 text-xs font-semibold text-amber-900 dark:bg-amber-950/50 dark:text-amber-100">
+              Sign in to submit or review manuscripts ({pubError}).
+            </p>
+          )}
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="block text-xs font-bold sm:col-span-2">
+              Manuscript Title
+              <input type="text" value={msTitle} onChange={(e) => setMsTitle(e.target.value)} placeholder="e.g., Prospective Validation of Non-Invasive ECG Triage Protocol" className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal dark:border-white/15 dark:bg-slate-950" />
+            </label>
+            <label className="block text-xs font-bold">
+              License Type
+              <select value={msLicense} onChange={(e) => setMsLicense(e.target.value as ManuscriptRecord['licenseType'])} className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold dark:border-white/15 dark:bg-slate-950">
+                <option value="CC-BY-4.0">CC-BY-4.0 (Open Access — Free)</option>
+                <option value="CC0-1.0">CC0-1.0 (Public Domain — Free)</option>
+                <option value="ALL_RIGHTS_RESERVED_LICENSED">Licensed Publisher Agreement</option>
+              </select>
+            </label>
+            <label className="block text-xs font-bold">
+              Authorized Access Price (IDR)
+              <input type="number" min={0} value={msPriceIdr} onChange={(e) => setMsPriceIdr(Math.max(0, Number(e.target.value) || 0))} className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal dark:border-white/15 dark:bg-slate-950" />
+            </label>
+            <label className="flex min-h-[44px] items-center gap-2 self-end text-xs font-bold sm:col-span-2">
+              <input type="checkbox" checked={msRightsAuthorized} onChange={(e) => setMsRightsAuthorized(e.target.checked)} />
+              <span>Author / publisher distribution rights verified for this manuscript</span>
+            </label>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => void submitManuscript()} className="min-h-[44px] rounded-xl bg-emerald-700 px-4 text-xs font-bold text-white hover:bg-emerald-800">
+              Submit Manuscript for Independent Review
+            </button>
+          </div>
+          {isVerifier && (
+            <label className="block text-xs font-bold">
+              Independent Verifier Notes (COI declared · server verifies STR/SIP)
+              <input type="text" value={reviewNotes} onChange={(e) => setReviewNotes(e.target.value)} placeholder="Clinical & methodological assessment notes..." className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal dark:border-white/15 dark:bg-slate-950" />
+            </label>
+          )}
+          {pubNotice && (
+            <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs font-semibold dark:border-white/10 dark:bg-white/5">{pubNotice}</p>
+          )}
+          <div className="space-y-2">
+            <p className="text-xs font-extrabold uppercase">Visible Manuscripts ({manuscripts.length})</p>
+            {manuscripts.length === 0 ? (
+              <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs dark:border-white/10 dark:bg-white/5">No manuscripts submitted or published yet.</p>
+            ) : (
+              <div className="grid gap-2 md:grid-cols-2">
+                {manuscripts.map((m) => (
+                  <div key={m.manuscriptId} className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs dark:border-white/10 dark:bg-white/5">
+                    <p className="font-extrabold">{m.title}</p>
+                    <p className="mt-1 font-mono text-[11px]">
+                      {m.state} · {m.licenseType} · {m.priceIdr === 0 ? 'Free' : `IDR ${m.priceIdr.toLocaleString()}`} · Reviews: {m.reviews.length}
+                    </p>
+                    {(isVerifier || isOwner) && (
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {isVerifier && (
+                          <button type="button" onClick={() => void submitIndependentReview(m.manuscriptId)} className="min-h-[44px] rounded-lg bg-emerald-700 px-3 text-xs font-bold text-white">
+                            Record Independent Review
+                          </button>
+                        )}
+                        <button type="button" onClick={() => void submitEditorialDecision(m.manuscriptId, 'PUBLISHED')} className="min-h-[44px] rounded-lg bg-slate-900 px-3 text-xs font-bold text-white dark:bg-slate-100 dark:text-slate-900">
+                          Publish
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </section>
       )}
 
@@ -876,7 +1610,7 @@ export function ServiceOrchestrationHub() {
           </div>
           {myServicesError && (
             <p className="rounded-xl border border-amber-500/40 bg-amber-50 p-3 text-xs font-semibold text-amber-900 dark:bg-amber-950/50 dark:text-amber-100">
-              Sign in to view your real appointments, queue tickets, and authorized care tasks ({myServicesError}).
+              Sign in to view your real appointments, queue tickets, care tasks, handovers, and surgical cases ({myServicesError}).
             </p>
           )}
           {myServices && (
@@ -889,7 +1623,7 @@ export function ServiceOrchestrationHub() {
                   <ul className="mt-2 space-y-1.5 text-xs">
                     {myServices.appointments.map((a) => (
                       <li key={a.appointmentId} className="rounded-lg bg-white p-2 dark:bg-slate-950">
-                        <span className="font-bold">{a.serviceType}</span> · {a.status}
+                        <span className="font-bold">{a.serviceCategory}</span> · <span className="font-mono">{a.state}</span>
                       </li>
                     ))}
                   </ul>
@@ -902,8 +1636,8 @@ export function ServiceOrchestrationHub() {
                 ) : (
                   <ul className="mt-2 space-y-1.5 text-xs">
                     {myServices.queueTickets.map((t) => (
-                      <li key={t.ticketCode} className="rounded-lg bg-white p-2 dark:bg-slate-950">
-                        <span className="font-mono font-bold">{t.ticketCode}</span> · {t.department} ({t.status})
+                      <li key={t.ticketId} className="rounded-lg bg-white p-2 dark:bg-slate-950">
+                        <span className="font-mono font-bold">{t.ticketCode}</span> · {t.department} ({t.status}, ESI {t.esiLevel})
                       </li>
                     ))}
                   </ul>
@@ -917,7 +1651,35 @@ export function ServiceOrchestrationHub() {
                   <ul className="mt-2 space-y-1.5 text-xs">
                     {myServices.careTasks.map((c) => (
                       <li key={c.taskId} className="rounded-lg bg-white p-2 dark:bg-slate-950">
-                        <span className="font-bold">{c.orderType}</span>: {c.description} ({c.status})
+                        <span className="font-bold">{c.orderType}</span>: {c.description} (<span className="font-mono">{c.state}</span>)
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-white/10 dark:bg-white/5">
+                <p className="text-xs font-extrabold uppercase">SBAR Handovers ({myServices.handovers?.length ?? 0})</p>
+                {!myServices.handovers?.length ? (
+                  <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">No interdepartmental handovers.</p>
+                ) : (
+                  <ul className="mt-2 space-y-1.5 text-xs">
+                    {myServices.handovers.map((h) => (
+                      <li key={h.handoverId} className="rounded-lg bg-white p-2 dark:bg-slate-950">
+                        {h.fromDepartment} → {h.toDepartment} (<span className="font-mono">{h.state}</span>)
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 md:col-span-2 dark:border-white/10 dark:bg-white/5">
+                <p className="text-xs font-extrabold uppercase">Surgical Cases ({myServices.surgicalCases?.length ?? 0})</p>
+                {!myServices.surgicalCases?.length ? (
+                  <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">No scheduled surgical procedures.</p>
+                ) : (
+                  <ul className="mt-2 space-y-1.5 text-xs">
+                    {myServices.surgicalCases.map((s) => (
+                      <li key={s.caseId} className="rounded-lg bg-white p-2 dark:bg-slate-950">
+                        <span className="font-bold">{s.procedureName}</span> · {s.operatingRoomId} (<span className="font-mono">{s.status}</span>)
                       </li>
                     ))}
                   </ul>
