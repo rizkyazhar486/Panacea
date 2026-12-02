@@ -172,7 +172,71 @@ export function mountOrchestrationRoutes(app: Express) {
     if (!r.ok) return res.status(r.status).json({ error: r.error })
     persistRt()
     addAudit(u, 'orchestration.slot_reserved', r.data.appointmentId)
-    return res.status(r.idempotentReplay ? 200 : 201).json({ appointment: r.data, idempotentReplay: Boolean(r.idempotentReplay) })
+    return res.status(r.idempotentReplay ? 200 : 201).json({ appointment: { ...r.data, status: r.data.state }, idempotentReplay: Boolean(r.idempotentReplay) })
+  })
+
+  app.post('/api/orchestration/locks', requireAuth, (req, res) => {
+    const u = (req as AuthedReq).user
+    const b = (req.body ?? {}) as { slotId?: string; providerId?: string; idempotencyKey?: string; isEmergency?: boolean }
+    const slotId = String(b.slotId ?? '').trim()
+    const providerId = String(b.providerId ?? '').trim()
+    const runtime = ensureRt()
+    if (providerId) {
+      const slot = runtime.booking.listSlots().find((s) => s.slotId === slotId)
+      if (slot && slot.providerId !== providerId) {
+        return res.status(409).json({ error: 'provider_slot_mismatch' })
+      }
+    }
+    const nowMs = Date.now()
+    const r = runtime.booking.reserveSlotAtomically({
+      slotId,
+      patientUserId: u.id,
+      idempotencyKey: String(b.idempotencyKey ?? ''),
+      isEmergency: Boolean(b.isEmergency),
+      nowMs,
+    })
+    if (!r.ok) return res.status(r.status).json({ error: r.error })
+    persistRt()
+    addAudit(u, 'orchestration.slot_locked', r.data.appointmentId)
+    return res.status(r.idempotentReplay ? 200 : 201).json({
+      lock: {
+        lockId: r.data.appointmentId,
+        expiresAtMs: r.data.holdExpiresAtMs ?? nowMs + 10 * 60_000,
+      },
+      appointment: { ...r.data, status: r.data.state },
+      idempotentReplay: Boolean(r.idempotentReplay),
+    })
+  })
+
+  app.post('/api/orchestration/appointments', requireAuth, (req, res) => {
+    const u = (req as AuthedReq).user
+    const b = (req.body ?? {}) as { lockId?: string; slotId?: string; paymentVerified?: boolean }
+    const lockId = String(b.lockId ?? '').trim()
+    if (!lockId) return res.status(400).json({ error: 'lock_id_required' })
+    const runtime = ensureRt()
+    const appt = runtime.booking.getAppointment(lockId)
+    if (!appt) return res.status(404).json({ error: 'lock_not_found' })
+    const isStaff = CLINICAL_STAFF_ROLES.has(u.role) || isOwnerUser(u)
+    if (appt.patientUserId !== u.id && !isStaff) {
+      return res.status(403).json({ error: 'appointment_access_denied' })
+    }
+    if (b.slotId && String(b.slotId).trim() !== appt.slotId) {
+      return res.status(409).json({ error: 'slot_lock_mismatch' })
+    }
+    if (appt.state === 'CONFIRMED') {
+      return res.status(200).json({ appointment: { ...appt, status: appt.state }, idempotentReplay: true })
+    }
+    const r = runtime.booking.transitionAppointment({
+      appointmentId: appt.appointmentId,
+      nextState: 'CONFIRMED',
+      actorUserId: u.id,
+      nowMs: Date.now(),
+      paymentVerified: isStaff && typeof b.paymentVerified === 'boolean' ? b.paymentVerified : undefined,
+    })
+    if (!r.ok) return res.status(r.status).json({ error: r.error })
+    persistRt()
+    addAudit(u, 'orchestration.appointment_confirmed', r.data.appointmentId)
+    return res.status(200).json({ appointment: { ...r.data, status: r.data.state } })
   })
 
   app.post('/api/orchestration/appointments/:id/transition', requireAuth, (req, res) => {
@@ -230,10 +294,12 @@ export function mountOrchestrationRoutes(app: Express) {
     const u = (req as AuthedReq).user
     if (!CLINICAL_STAFF_ROLES.has(u.role)) return res.status(403).json({ error: 'clinical_staff_required' })
     const body = (req.body ?? {}) as Record<string, unknown>
+    const rawAction = String(body.action ?? 'call_next')
+    const action = (rawAction === 'complete' ? 'complete_service' : rawAction) as Parameters<DepartmentQueueManager['staffAction']>[0]['action']
     const r = ensureRt().queues.staffAction({
       organizationId: String(body.organizationId ?? 'default'),
       department: req.params.department as QueueDepartment,
-      action: String(body.action ?? 'call_next') as Parameters<DepartmentQueueManager['staffAction']>[0]['action'],
+      action,
       ticketId: typeof body.ticketId === 'string' ? body.ticketId : undefined,
       targetDepartment: typeof body.targetDepartment === 'string' ? (body.targetDepartment as QueueDepartment) : undefined,
       counterLabel: typeof body.counterLabel === 'string' ? body.counterLabel : undefined,
@@ -241,7 +307,7 @@ export function mountOrchestrationRoutes(app: Express) {
     })
     if (!r.ok) return res.status(r.status).json({ error: r.error })
     persistRt()
-    addAudit(u, `orchestration.queue_${String(body.action ?? 'action')}`, r.data.ticketCode)
+    addAudit(u, `orchestration.queue_${action}`, r.data.ticketCode)
     return res.json({ ticket: r.data })
   })
 
@@ -282,7 +348,7 @@ export function mountOrchestrationRoutes(app: Express) {
     if (!r.ok) return res.status(r.status).json({ error: r.error })
     persistRt()
     addAudit(u, 'orchestration.order_authorized', r.data.taskId)
-    return res.status(r.idempotentReplay ? 200 : 201).json({ task: r.data })
+    return res.status(r.idempotentReplay ? 200 : 201).json({ task: { ...r.data, status: r.data.state } })
   })
 
   app.post('/api/orchestration/orders/:id/transition', requireAuth, (req, res) => {
@@ -304,7 +370,7 @@ export function mountOrchestrationRoutes(app: Express) {
     if (!r.ok) return res.status(r.status).json({ error: r.error })
     persistRt()
     addAudit(u, `orchestration.order_${nextState}`, r.data.taskId)
-    return res.json({ task: r.data })
+    return res.json({ task: { ...r.data, status: r.data.state } })
   })
 
   app.get('/api/orchestration/handovers', requireAuth, (req, res) => {

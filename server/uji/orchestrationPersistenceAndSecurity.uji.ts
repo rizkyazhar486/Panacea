@@ -190,6 +190,40 @@ try {
   })
   assert.equal(surg.status, 201)
 
+  // /service-os 2-step contract: POST /locks -> anti-IDOR check -> POST /appointments -> task.status -> staff action:'complete'
+  assert.equal(verifiedOrder.body.task.status, 'PENDING')
+  const slotLockRes = await srv.call('POST', '/api/orchestration/slots', owner.token, {
+    slotId: 'slot_service_os_10',
+    organizationId: 'rs_nusantara',
+    providerId: 'prov_cardio_1',
+    serviceCategory: 'specialist_consultation',
+    startsAtIso: '2026-12-05T10:00:00+07:00',
+    endsAtIso: '2026-12-05T10:30:00+07:00',
+    capacity: 1,
+  })
+  assert.equal(slotLockRes.status, 201)
+  const lockStep = await srv.call('POST', '/api/orchestration/locks', patA.token, {
+    slotId: 'slot_service_os_10',
+    providerId: 'prov_cardio_1',
+    idempotencyKey: 'lock_service_os_a',
+  })
+  assert.equal(lockStep.status, 201)
+  const lockId = lockStep.body.lock.lockId as string
+  assert.equal((await srv.call('POST', '/api/orchestration/appointments', patB.token, { lockId, slotId: 'slot_service_os_10' })).status, 403)
+  const confirmStep = await srv.call('POST', '/api/orchestration/appointments', patA.token, {
+    lockId,
+    slotId: 'slot_service_os_10',
+    providerId: 'prov_cardio_1',
+    serviceType: 'specialist_consultation',
+    idempotencyKey: 'appt_service_os_a',
+  })
+  assert.equal(confirmStep.status, 200)
+  assert.equal(confirmStep.body.appointment.status, 'CONFIRMED')
+  assert.equal((await srv.call('POST', '/api/orchestration/queues/specialist_clinic/staff-action', docUser.token, { organizationId: 'rs_nusantara', action: 'call_next' })).status, 200)
+  const queueComplete = await srv.call('POST', '/api/orchestration/queues/specialist_clinic/staff-action', docUser.token, { organizationId: 'rs_nusantara', ticketId: checkin.body.ticket.ticketId, action: 'complete' })
+  assert.equal(queueComplete.status, 200)
+  assert.equal(queueComplete.body.ticket.status, 'COMPLETED')
+
   // 5. Mutate adminAccount to stored role='admin' & verify FULL restart survivability on same PANACEA_DATA_FILE
   await srv.restart((data) => {
     const u = (data.users as Array<{ id: string; role: string }>).find((x) => x.id === adminAccount.user.id)
@@ -209,8 +243,9 @@ try {
 
   const myServicesAfter = await srv.call('GET', '/api/orchestration/my-services', patA.token)
   assert.equal(myServicesAfter.status, 200)
-  assert.equal(myServicesAfter.body.appointments.length, 1)
+  assert.equal(myServicesAfter.body.appointments.length, 2)
   assert.equal(myServicesAfter.body.appointments[0].appointmentId, apptId)
+  assert.equal(myServicesAfter.body.appointments[1].state, 'CONFIRMED')
   assert.equal(myServicesAfter.body.queueTickets.length, 1)
   assert.equal(myServicesAfter.body.careTasks.length, 1)
   assert.equal(myServicesAfter.body.surgicalCases.length, 1)

@@ -323,7 +323,7 @@ export function ServiceOrchestrationHub() {
   }
 
   const isDoctor = account?.role === 'dokter'
-  const isStaff = account?.role === 'dokter' || account?.role === 'perawat' || account?.role === 'admin'
+  const isStaff = account?.role === 'dokter' || account?.role === 'perawat' || account?.role === 'lab'
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-5 px-4 pb-20 pt-4 sm:px-6">
