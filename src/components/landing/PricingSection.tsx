@@ -2,6 +2,8 @@ import { type ReactNode } from 'react'
 import { Reveal } from '../Reveal'
 import { MANUAL_BANK } from '../../lib/payment'
 import { BatasKlaimKesehatan } from '../BatasKlaimKesehatan'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 // Clean Apple-inspired "Services & Prices" section embedded directly in the
 // public Landing flow. Opts out of legacy v43 copy-clamping and v45 liquid
@@ -65,44 +67,46 @@ type Tier = {
   highlight?: boolean
 }
 
-const TIERS: Tier[] = [
+function daftarTier(): Tier[] {
+  return [
   {
-    name: 'Gratis',
-    tagline: 'Untuk semua orang, selamanya',
+    name: tr('Free'),
+    tagline: tr('For everyone, forever'),
     price: 'Rp0',
     features: [
-      <>Anamnesis AI &amp; edukasi kesehatan berbasis bukti</>,
-      <>Komunitas Hidup Sehat, Radar Faskes GPS &amp; Darurat SOS</>,
-      <>Akses Kalkulator Klinis standar (skoring awal)</>,
+      <>{tr('AI history taking & evidence-based health education')}</>,
+      <>{tr('Healthy-living community, GPS facility radar & SOS emergency')}</>,
+      <>{tr('Access to standard clinical calculators (initial scoring)')}</>,
     ],
   },
   {
     name: 'Plus',
-    badge: 'Paling Populer',
-    tagline: 'Wawasan longevity personal bertenaga AI',
+    badge: tr('Most popular'),
+    tagline: tr('AI-powered personal longevity insight'),
     price: 'Rp49.000',
     note: '/bulan',
     highlight: true,
     features: [
-      <>Seluruh fitur pada paket Gratis</>,
-      <>Kalkulator AI Longevity — estimasi nutrisi, aktivitas, tidur &amp; paparan sinar</>,
-      <>2× Sesi Konsultasi AI Mendalam per bulan</>,
-      <>Akses penuh 34 Skoring &amp; Kalkulator Klinis Terstandar</>,
+      <>{tr('Everything in the Free plan')}</>,
+      <>{tr('AI longevity calculator — nutrition, activity, sleep & sun-exposure estimates')}</>,
+      <>{tr('2× in-depth AI consultation sessions per month')}</>,
+      <>{tr('Full access to 34 standardised clinical scores & calculators')}</>,
     ],
   },
   {
-    name: 'Profesional',
-    tagline: 'Pemantauan komprehensif & kondisi kronis',
+    name: tr('Professional'),
+    tagline: tr('Comprehensive monitoring & chronic conditions'),
     price: 'Rp199.000',
     note: '/bulan',
     features: [
-      <>Seluruh fitur pada paket Plus</>,
-      <>Pemantauan Kronis — tren biomarker &amp; evaluasi berkala</>,
-      <>Konsultasi AI mendalam tanpa batas frekuensi</>,
-      <>Dukungan prioritas &amp; ringkasan terstruktur untuk dokter</>,
+      <>{tr('Everything in the Plus plan')}</>,
+      <>{tr('Chronic monitoring — biomarker trends & periodic review')}</>,
+      <>{tr('Unlimited in-depth AI consultations')}</>,
+      <>{tr('Priority support & structured summaries for doctors')}</>,
     ],
   },
-]
+  ]
+}
 
 const PAYMENT_METHODS = ['QRIS', 'BCA', 'Mandiri', 'BNI', 'GoPay', 'Kartu Kredit'] as const
 
@@ -113,6 +117,7 @@ export function PricingSection({
   onMasuk: () => void
   promo?: { slotsLeft: number; discountPct: number } | null
 }) {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   return (
     <section
       id="pricing"
@@ -124,12 +129,12 @@ export function PricingSection({
       <div className="mx-auto max-w-5xl">
         {/* Clean Apple-style section header: single quiet eyebrow, crisp display title, centered subtitle + compliance badge */}
         <Reveal className="mx-auto max-w-2xl text-center">
-          <p className="pmd-type-eyebrow">Tarif &amp; Paket</p>
+          <p className="pmd-type-eyebrow">{tr('Pricing & plans')}</p>
           <h2 className="pmd-type-display mt-3 text-3xl font-bold sm:text-5xl">
-            Layanan &amp; Tarif Berlangganan
+            {tr('Services & subscription pricing')}
           </h2>
           <p className="pmd-type-body mx-auto mt-4 max-w-xl text-sm sm:text-base">
-            Tiga opsi paket terstruktur — pilih sesuai kebutuhan Anda, upgrade atau sesuaikan kapan saja tanpa komitmen tersembunyi.
+            {tr('Three structured plans — pick what fits you, and upgrade or adjust any time with no hidden commitment.')}
           </p>
           <div className="mt-4 flex justify-center">
             <BatasKlaimKesehatan permukaan="care.pricing" className="mt-0 inline-block text-left" />
@@ -162,7 +167,7 @@ export function PricingSection({
 
         {/* Three aligned pricing cards */}
         <div className="mt-12 grid items-stretch gap-5 lg:grid-cols-3">
-          {TIERS.map((t, i) => (
+          {daftarTier().map((t, i) => (
             <Reveal key={t.name} delay={40 + i * 45} className="h-full">
               <article
                 className="pmd-surface-card flex h-full flex-col p-6 transition-transform duration-200 hover:-translate-y-0.5 sm:p-7"
@@ -245,27 +250,27 @@ export function PricingSection({
                   className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
                   style={{ backgroundColor: 'var(--accent-brand-soft)', color: 'var(--accent-brand)' }}
                 >
-                  Baru
+                  {tr('New')}
                 </span>
                 <span className="text-xs font-semibold uppercase tracking-[0.1em]" style={{ color: 'var(--text-tertiary)' }}>
-                  Kalkulator Klinis — Sekali Bayar
+                  {tr('Clinical calculators — one-time payment')}
                 </span>
               </div>
               <p className="pmd-type-body mt-3 text-xs sm:text-sm">
-                34 skor klinis berstandar internasional &amp; alat bantu keputusan (APGAR, GCS, CURB-65, NIHSS, Parkland, Analisa Gas Darah, dll.) bagi pengguna tanpa langganan bulanan.
+                {tr('34 internationally standardised clinical scores & decision aids (APGAR, GCS, CURB-65, NIHSS, Parkland, blood gas analysis, and more) for users without a monthly subscription.')}
               </p>
               <div className="mt-5">
-                <PriceLine label="Bayar dengan saldo PanaceaToken" price="500 PNC" />
-                <PriceLine label="Ekuivalen transfer bank" price="Rp500.000" note="sekali bayar, akses seumur hidup" />
+                <PriceLine label={tr('Pay with your PanaceaToken balance')} price="500 PNC" />
+                <PriceLine label={tr('Bank transfer equivalent')} price="Rp500.000" note={tr('one-time payment, lifetime access')} />
               </div>
             </article>
 
             <article className="pmd-surface-card flex flex-col p-6 sm:p-7">
               <span className="text-xs font-semibold uppercase tracking-[0.1em]" style={{ color: 'var(--text-tertiary)' }}>
-                Pemantauan Kronis — Akun Seumur Hidup
+                {tr('Chronic monitoring — lifetime account')}
               </span>
               <p className="pmd-type-body mt-3 text-xs sm:text-sm">
-                Pilihan optimal bagi pasien dengan pemantauan jangka panjang yang menghendaki satu kali pembayaran tanpa perpanjangan bulanan.
+                {tr('The best fit for patients on long-term monitoring who prefer a single payment with no monthly renewal.')}
               </p>
               <div className="mt-5">
                 <PriceLine label="Pemantauan Kronis Seumur Hidup" price="Rp19.900.000" note="sekali bayar" />
@@ -302,7 +307,7 @@ export function PricingSection({
                 {MANUAL_BANK.bank} · {MANUAL_BANK.number}
               </div>
               <div className="mt-1 text-xs" style={{ color: 'var(--text-secondary)' }}>
-                Atas Nama: <strong style={{ color: 'var(--text-primary)' }}>{MANUAL_BANK.holder}</strong>{' '}
+                {tr('Account holder:')} <strong style={{ color: 'var(--text-primary)' }}>{MANUAL_BANK.holder}</strong>{' '}
                 <span style={{ color: 'var(--text-tertiary)' }}>(PT Panacea Digital Nusantara)</span>
               </div>
             </div>

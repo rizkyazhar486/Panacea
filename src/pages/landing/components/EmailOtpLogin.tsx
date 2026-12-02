@@ -10,6 +10,8 @@ import {
   sanitizeEmail,
   sanitizeOtpCode,
 } from '../../../shared/validation/formValidation'
+import { tr } from '../../../lib/i18n'
+import { useBahasa } from '../../../lib/useBahasa'
 
 export function EmailOtpLogin({
   role,
@@ -32,6 +34,7 @@ export function EmailOtpLogin({
   consentOk: () => boolean
   onLogin: (a: Account) => void
 }) {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const [code, setCode] = useState('')
   const [sent, setSent] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -44,7 +47,7 @@ export function EmailOtpLogin({
   async function start() {
     if (!consentOk()) return
     if (!emailReady) {
-      setMsg({ kind: 'error', text: 'Masukkan alamat email yang valid terlebih dahulu.' })
+      setMsg({ kind: 'error', text: tr('Enter a valid email address first.') })
       return
     }
     setBusy(true)
@@ -52,9 +55,9 @@ export function EmailOtpLogin({
     try {
       await api.emailOtpStart(email.trim())
       setSent(true)
-      setMsg({ kind: 'info', text: 'Kode 6 digit telah dikirim ke email Anda.' })
+      setMsg({ kind: 'info', text: tr('A 6-digit code has been sent to your email.') })
     } catch {
-      setMsg({ kind: 'error', text: 'Gagal mengirim kode verifikasi. Periksa koneksi lalu coba lagi.' })
+      setMsg({ kind: 'error', text: tr('Could not send the verification code. Check your connection and try again.') })
     } finally {
       setBusy(false)
     }
@@ -62,7 +65,7 @@ export function EmailOtpLogin({
 
   async function verify() {
     if (!isValidOtpCode(code)) {
-      setMsg({ kind: 'error', text: 'Masukkan 6 digit angka kode verifikasi dari email Anda.' })
+      setMsg({ kind: 'error', text: tr('Enter the 6-digit verification code from your email.') })
       return
     }
     setBusy(true)
@@ -80,7 +83,7 @@ export function EmailOtpLogin({
         consentAt: new Date().toISOString(),
       })
     } catch {
-      setMsg({ kind: 'error', text: 'Kode verifikasi salah atau sudah kedaluwarsa.' })
+      setMsg({ kind: 'error', text: tr('The verification code is wrong or has expired.') })
     } finally {
       setBusy(false)
     }
@@ -98,7 +101,7 @@ export function EmailOtpLogin({
             <rect x="2" y="4" width="20" height="16" rx="3" />
             <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
           </svg>
-          <span>Masuk Cepat via Kode OTP Email</span>
+          <span>{tr('Quick sign-in with an email OTP code')}</span>
         </div>
         {sent && (
           <button
@@ -108,7 +111,7 @@ export function EmailOtpLogin({
             className="cursor-pointer text-[11px] font-semibold underline underline-offset-2"
             style={{ color: 'var(--text-tertiary)' }}
           >
-            Kirim ulang
+            {tr('Resend')}
           </button>
         )}
       </div>

@@ -8,6 +8,8 @@ import {
   STEM_CELLS,
   ROBOTICS,
 } from '../landingData'
+import { tr } from '../../../lib/i18n'
+import { useBahasa } from '../../../lib/useBahasa'
 
 /**
  * Realistic historical science plate replacing uncanny auto-playing synthetic era clips.
@@ -36,7 +38,7 @@ export function VideoSaatTerlihat({ src, judul }: { src: string; judul: string }
           onClick={() => setShowClip(false)}
           className="astro-chip inline-flex min-h-[44px] items-center rounded-xl px-3 text-[11px] font-bold"
         >
-          Kembali ke diagram arsip
+          {tr('Back to the archive diagram')}
         </button>
       </div>
     )
@@ -75,7 +77,7 @@ export function VideoSaatTerlihat({ src, judul }: { src: string; judul: string }
             onClick={() => setShowClip(true)}
             className="inline-flex min-h-[44px] items-center rounded-xl border border-emerald-400/35 bg-emerald-500/15 px-3.5 text-[11px] font-bold text-emerald-200 transition hover:bg-emerald-500/25"
           >
-            Putar klip arsip opsional
+            {tr('Play the optional archive clip')}
           </button>
         </div>
       )}
@@ -84,6 +86,7 @@ export function VideoSaatTerlihat({ src, judul }: { src: string; judul: string }
 }
 
 export function ScienceOdysseySection() {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const [scienceTab, setScienceTab] = useState<'eras' | 'modern' | 'stem' | 'robotics' | 'all'>('eras')
   const [activeEra, setActiveEra] = useState(0)
 
@@ -104,24 +107,24 @@ export function ScienceOdysseySection() {
             </div>
             <div>
               <span className="rounded-full border border-emerald-700/20 bg-white px-3.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-800 dark:border-white/10 dark:bg-[#111815] dark:text-emerald-300">
-                Warisan Ribuan Tahun Peradaban
+                {tr('A heritage of thousands of years of civilisation')}
               </span>
             </div>
             <h2 className="mt-3 text-3xl font-extrabold text-neutral-950 dark:text-white sm:text-4xl">
-              Evolusi Sains Medis &amp; <span className="font-serif-display italic text-emerald-700 dark:text-emerald-400">Eksplorasi Longevity</span>
+              {tr('The evolution of medical science &')} <span className="font-serif-display italic text-emerald-700 dark:text-emerald-400">{tr('longevity exploration')}</span>
             </h2>
             <Prosa kelas="mx-auto mt-3 max-w-2xl text-neutral-600 dark:text-neutral-300">
-              Dari papirus era Firaun, tradisi kenabian, kedokteran Yunani-Romawi, hingga perintis sel punca dan presisi robotik — pencarian kesehatan optimal adalah warisan peradaban yang kini diakselerasi Panaceamed.id bersama AI.
+              {tr('From the papyri of pharaonic Egypt, prophetic tradition and Greco-Roman medicine to stem-cell pioneers and robotic precision — the search for optimal health is a civilisational inheritance that Panaceamed.id now accelerates with AI.')}
             </Prosa>
 
             {/* Chapter Tabs Controller */}
             <div className="mx-auto mt-8 flex flex-wrap justify-center gap-2">
               {[
-                { id: 'eras', label: 'Warisan Kedokteran (6 Era)' },
-                { id: 'modern', label: 'Era Modern & FHIR' },
-                { id: 'stem', label: 'Frontier Sel Punca' },
-                { id: 'robotics', label: 'Presisi Robotik Medis' },
-                { id: 'all', label: 'Semua Bab (Lengkap)' },
+                { id: 'eras', label: tr('Medical heritage (6 eras)') },
+                { id: 'modern', label: tr('The modern era & FHIR') },
+                { id: 'stem', label: tr('The stem-cell frontier') },
+                { id: 'robotics', label: tr('Medical robotic precision') },
+                { id: 'all', label: tr('All chapters (complete)') },
               ].map((tab) => (
                 <button
                   key={tab.id}
@@ -263,10 +266,10 @@ export function ScienceOdysseySection() {
             <>
               <Reveal className="mt-14 text-center">
                 <h3 className="text-2xl font-extrabold text-neutral-950 dark:text-white">
-                  Era Modern — <span className="font-serif-display italic text-emerald-700 dark:text-emerald-400">Dekade demi Dekade</span>
+                  {tr('The modern era —')} <span className="font-serif-display italic text-emerald-700 dark:text-emerald-400">{tr('decade by decade')}</span>
                 </h3>
                 <p className="mx-auto mt-2 max-w-2xl text-sm text-neutral-600 dark:text-neutral-300">
-                  Dari penemuan antibiotik &amp; rekam medis, sensor tubuh pintar, standar data FHIR, hingga kecerdasan artifisial.
+                  {tr('From the discovery of antibiotics and the medical record, to smart body sensors, the FHIR data standard, and artificial intelligence.')}
                 </p>
               </Reveal>
               <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -351,13 +354,13 @@ export function ScienceOdysseySection() {
             <>
               <Reveal className="mt-14 text-center">
                 <span className="rounded-full border border-emerald-700/20 bg-emerald-50 px-3.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-                  Presisi Robotik Medis
+                  {tr('Medical robotic precision')}
                 </span>
                 <h3 className="mt-3 text-2xl font-extrabold text-neutral-950 dark:text-white">
-                  Robotik dalam <span className="font-serif-display italic text-emerald-700 dark:text-emerald-400">Dunia Medis</span>
+                  {tr('Robotics in')} <span className="font-serif-display italic text-emerald-700 dark:text-emerald-400">{tr('the medical world')}</span>
                 </h3>
                 <Prosa kelas="mx-auto mt-2 max-w-2xl text-sm text-neutral-600 dark:text-neutral-300">
-                  Dari lengan bedah mikro hingga navigasi intravaskular — mesin memperluas kapabilitas dokter, menjadikan penanganan medis lebih presisi, minim sayatan, dan mempercepat pemulihan pasien.
+                  {tr('From microsurgical arms to intravascular navigation — machines extend what a doctor can do, making treatment more precise, less invasive, and faster to recover from.')}
                 </Prosa>
               </Reveal>
               <div className="mt-6 grid gap-4 sm:grid-cols-2">

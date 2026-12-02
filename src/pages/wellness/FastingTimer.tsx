@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Card, SectionTitle, Badge } from '../../components/ui'
 import { IconTimer, IconActivity } from '../../components/icons'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Fasting & Autophagy Timer — maps to several longevity-list features (autophagy
@@ -39,6 +41,7 @@ function fmt(ms: number) {
 }
 
 export function FastingTimer() {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const [start, setStart] = useState<number | null>(() => { try { const v = Number(localStorage.getItem(KEY)); return v > 0 ? v : null } catch { return null } })
   const [plan, setPlan] = useState<string>(() => { try { return localStorage.getItem(PLAN_KEY) || '16:8' } catch { return '16:8' } })
   const [now, setNow] = useState(Date.now())
@@ -66,7 +69,7 @@ export function FastingTimer() {
   return (
     <div className="mx-auto max-w-2xl space-y-5 pb-24">
       <Card className="!p-5">
-        <SectionTitle icon={<IconTimer size={20} />} title="Fasting & Autophagy Timer" subtitle="Ikuti jalannya puasa dan lihat tahap metabolik mana yang kemungkinan sedang berlangsung" />
+        <SectionTitle icon={<IconTimer size={20} />} title="Fasting & Autophagy Timer" subtitle={tr('Follow the fast and see which metabolic phase is likely under way')} />
         <BatasKlaimKesehatan permukaan="wellness.fasting-timer" />
 
         {/* Plan picker */}
@@ -113,7 +116,7 @@ export function FastingTimer() {
       {/* Current phase detail + next */}
       {start && (
         <Card className="!p-5">
-          <SectionTitle icon={<IconActivity size={20} />} title="Apa yang sedang terjadi" />
+          <SectionTitle icon={<IconActivity size={20} />} title={tr('What is happening now')} />
           <p className="mt-2 text-sm leading-relaxed text-neutral-600 dark:text-neutral-300">{phase.emoji} <b>{phase.name}.</b> {phase.note}</p>
           {nextPhase && (
             <p className="mt-2 rounded-xl bg-neutral-50 p-3 text-[12px] text-neutral-500 dark:bg-white/5 dark:text-neutral-500">

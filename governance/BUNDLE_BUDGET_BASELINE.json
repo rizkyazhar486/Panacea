@@ -1,12 +1,12 @@
 {
- "_catatan": "Anggaran muatan awal F2 (scripts/qa/bundle-budget.mjs). Mengukur apa yang dirujuk dist/index.html: stylesheet pemblokir render, JS (modul + defer + modulepreload), gzip level 9. Metodologi: parse tag, baca berkas dari dist/, berkas yang dirujuk tapi hilang = galat, stylesheet lintas-origin dihitung sebagai pemblokir tetapi tidak diukur. Bukan waktu muat: audit UX memakai server dev Vite (muatMsMaks ~30-40 detik, kompilasi dingin) dan runner berderau, jadi detik tidak digerbang. Diukur lokal pada main ad48a2b25 (vite build): cssBlokirBerkas 15, cssBlokirGzip 111813, cssBlokirEksternal 2 (Google Fonts), jsBerkas 8, jsGzip 248975, jsBlokirBerkas 0, totalGzip 360788. Batas byte = terukur + 3%; hitungan berkas = terukur (jsBerkas +2 karena pemisahan chunk Vite dapat menambah modulepreload). Ini BATAS, bukan klaim 15 stylesheet render-blocking itu baik: temuan terbuka (788 KB CSS mentah dari ui-iterations/ dimuat sebelum render). Angka hanya boleh turun; ganti dengan pengukuran CI + 3% bila CI berbeda.",
+ "_catatan": "Anggaran muatan awal F2 (scripts/qa/bundle-budget.mjs). Mengukur apa yang dirujuk dist/index.html: stylesheet pemblokir render, JS (modul + defer + modulepreload), gzip level 9. Metodologi: parse tag, baca berkas dari dist/, berkas yang dirujuk tapi hilang = galat, stylesheet lintas-origin dihitung sebagai pemblokir tetapi tidak diukur. Bukan waktu muat. Diukur ulang setelah dua perbaikan muat pertama: (1) 13 lapisan ui-iterations/*.css digabung jadi satu berkas ter-hash saat build (scripts/vite/bundleStaticUiCss.mjs; sumber di public/ dan server dev tidak berubah), (2) lapisan mati welcome-*-v28 dibuang karena .hero-video-scrim tidak pernah dirender sejak 9f9cc3798. Terukur lokal (vite build, dua kali berturut-turut, byte-identik): cssBlokirBerkas 2, cssBlokirGzip 97057, cssBlokirEksternal 2 (Google Fonts), jsBerkas 7, jsGzip 197979, jsBlokirBerkas 0, totalGzip 295036. Sebelumnya: 15 / 111813 / 2 / 8 / 248975 / 0 / 360788. Batas byte = terukur + ~3%; hitungan berkas = terukur (jsBerkas +2 karena pemisahan chunk Vite dapat menambah modulepreload). Temuan terbuka yang TERSISA: 2 stylesheet lintas-origin Google Fonts masih memblokir render. Angka hanya boleh turun.",
  "batas": {
-  "cssBlokirBerkas": 15,
-  "cssBlokirGzip": 115200,
+  "cssBlokirBerkas": 2,
+  "cssBlokirGzip": 100000,
   "cssBlokirEksternal": 2,
-  "jsBerkas": 10,
-  "jsGzip": 256500,
+  "jsBerkas": 9,
+  "jsGzip": 204000,
   "jsBlokirBerkas": 0,
-  "totalGzip": 371700
+  "totalGzip": 304000
  }
 }

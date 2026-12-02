@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { installState, promptInstall, onInstallableChange, isBannerDismissed, dismissBanner, type InstallState } from '../../lib/pwa'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 // Compact, dismissible "install" banner for the home screen.
 export function InstallBanner() {
@@ -64,6 +66,7 @@ export function InstallBanner() {
 // "Pasang Aplikasi" card — installs the PWA to the home screen (free, no store).
 // On iOS (which has no install prompt) it shows the manual Share-sheet steps.
 export function InstallApp() {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const [state, setState] = useState<InstallState>(installState)
   const [showIos, setShowIos] = useState(false)
 
@@ -117,7 +120,7 @@ export function InstallApp() {
           {showIos && state === 'ios' && (
             <ol className="mt-3 list-decimal space-y-1 rounded-xl bg-white p-3 pl-7 text-[12px] text-neutral-600">
               <li>Tap the <b>Share</b> button (a box with an upward arrow) in Safari.</li>
-              <li>Gulir ke bawah lalu pilih <b>“Add to Home Screen”</b>.</li>
+              <li>{tr('Scroll down and choose')} <b>“Add to Home Screen”</b>.</li>
               <li>Tap <b>Add</b> — the Panaceamed icon appears on your home screen.</li>
             </ol>
           )}

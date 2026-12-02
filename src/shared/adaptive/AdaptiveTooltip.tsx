@@ -1,6 +1,8 @@
 import { useState, useRef, useEffect, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useAdaptive } from './useAdaptive'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 export interface AdaptiveTooltipProps {
   content: ReactNode
@@ -15,6 +17,7 @@ export function AdaptiveTooltip({
   children,
   className = '',
 }: AdaptiveTooltipProps) {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const { isDesktop } = useAdaptive()
   const [buka, setBuka] = useState(false)
   const triggerRef = useRef<HTMLSpanElement>(null)
@@ -126,7 +129,7 @@ export function AdaptiveTooltip({
                   onClick={() => setBuka(false)}
                   className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full"
                   style={{ backgroundColor: 'var(--surface-secondary)', color: 'var(--text-secondary)' }}
-                  aria-label="Tutup info"
+                  aria-label={tr('Close info')}
                 >
                   <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true">
                     <path d="M3.5 3.5l7 7m0-7l-7 7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />

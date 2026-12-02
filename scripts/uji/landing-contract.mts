@@ -56,7 +56,9 @@ gagal('render_tubuh_nyata_ada_kecil_dan_berkredit', () => {
   const kredit = readFileSync('public/landing/CREDITS.txt', 'utf8')
   assert.match(kredit, /CC BY-SA 4\.0/)
   assert.match(kredit, /not a scan of any person/i)
-  assert.match(xray, /Bukan pindaian tubuh Anda/, 'the caption says it is reference anatomy')
+  assert.match(xray, /Not a scan of your body\./, 'the caption says it is reference anatomy')
+  const kamusId = readFileSync('src/locales/id.ts', 'utf8')
+  assert.match(kamusId, /Bukan pindaian tubuh Anda/, 'the Indonesian caption keeps the same disclaimer')
 })
 
 const { batasReveal } = await import('../../src/pages/landing/sections/XRayBody.tsx')

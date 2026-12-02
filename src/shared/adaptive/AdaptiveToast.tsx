@@ -1,6 +1,8 @@
 import { type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useAdaptive } from './useAdaptive'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 export type ToastTone = 'info' | 'success' | 'warning' | 'error'
 
@@ -61,6 +63,7 @@ const TONE_META: Record<ToastTone, { surface: string; accent: string; icon: Reac
 }
 
 export function AdaptiveToast({ toasts, onDismiss }: AdaptiveToastProps) {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const { isDesktop } = useAdaptive()
 
   if (typeof document === 'undefined' || toasts.length === 0) return null
@@ -92,7 +95,7 @@ export function AdaptiveToast({ toasts, onDismiss }: AdaptiveToastProps) {
                 data-pmd-native="true"
                 onClick={() => onDismiss(t.id)}
                 className="grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded-full text-white/60 transition-colors hover:bg-white/10 hover:text-white"
-                aria-label="Tutup notifikasi"
+                aria-label={tr('Dismiss notification')}
               >
                 <svg width="11" height="11" viewBox="0 0 14 14" fill="none" aria-hidden="true">
                   <path d="M3.5 3.5l7 7m0-7l-7 7" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />

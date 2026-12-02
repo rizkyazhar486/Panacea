@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react'
 import type { AutoSyncStatus } from '../../lib/autoIsi'
 import { SmartNotificationOrchestrator } from '../SmartNotificationOrchestrator'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 // Small ambient status layer: offline state, service-worker updates, and a
 // non-blocking automation-sync notice. The sync notice appears only after an
 // actual partial/failed refresh event; it does not occupy dashboard space and
 // does not turn a stale status from an old session into a permanent warning.
 export function AppStatus() {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const [offline, setOffline] = useState(typeof navigator !== 'undefined' && !navigator.onLine)
   const [update, setUpdate] = useState(false)
   const [syncIssue, setSyncIssue] = useState<AutoSyncStatus | null>(null)
@@ -98,7 +101,7 @@ export function AppStatus() {
               setSyncIssue(null)
             }}
             className="shrink-0 text-white/50 hover:text-white"
-            aria-label="Tutup notifikasi sinkronisasi"
+            aria-label={tr('Close sync notification')}
           >
             <svg aria-hidden="true" viewBox="0 0 12 12" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><path d="M2 2l8 8M10 2l-8 8" /></svg>
           </button>

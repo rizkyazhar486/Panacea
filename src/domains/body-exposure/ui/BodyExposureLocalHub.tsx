@@ -34,6 +34,8 @@ import { useOptionalLongitudinalState } from '../../../lib/useLongitudinalState'
 import { mergeVitals, type Vitals } from '../../../lib/healthVitals'
 import { deretMetrik } from '../../../lib/riwayatVitals'
 import { downloadClinicalFhirBundle, printClinicalReport } from '../../clinical-operations'
+import { tr } from '../../../lib/i18n'
+import { useBahasa } from '../../../lib/useBahasa'
 
 const BluetoothWearablePanel = lazy(loadBluetoothWearablePanel)
 const FaceCapture = lazy(() => import('./face-capture/FaceCapture.tsx').then((m) => ({ default: m.FaceCapture })))
@@ -120,6 +122,7 @@ export function BodyExposureLocalHub({
   readonly initialTab?: HubTab
   readonly compact?: boolean
 } = {}) {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const store = useOptionalStore()
   const longitudinal = useOptionalLongitudinalState()
   const account = store?.account ?? null
@@ -415,7 +418,7 @@ export function BodyExposureLocalHub({
             <button
               type="button"
               onClick={handleExportFhir}
-              title="Unduh data dalam format standar HL7 FHIR R4 SATUSEHAT"
+              title={tr('Download data in the HL7 FHIR R4 SATUSEHAT standard format')}
               style={{
                 ...subtleButton,
                 minHeight: TOUCH,
@@ -427,12 +430,12 @@ export function BodyExposureLocalHub({
                 color: TONE.liveText,
               }}
             >
-              📥 Ekspor FHIR R4
+              📥 {tr('Export FHIR R4')}
             </button>
             <button
               type="button"
               onClick={() => printClinicalReport()}
-              title="Cetak kartu atau laporan klinis sebagai PDF"
+              title={tr('Print the card or clinical report as a PDF')}
               style={{
                 ...subtleButton,
                 minHeight: TOUCH,
@@ -783,8 +786,8 @@ export function BodyExposureLocalHub({
               <div style={{ marginTop: 12, paddingTop: 12, borderTop: `1px solid ${TONE.line}` }}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                   <div>
-                    <span style={{ fontSize: 12, fontWeight: 700, color: TONE.text }}>Pemindaian &amp; Verifikasi Token Medis</span>
-                    <span style={{ marginLeft: 8, fontSize: 10, color: TONE.dim }}>Kamera langsung atau berkas gambar</span>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: TONE.text }}>{tr('Medical token scanning & verification')}</span>
+                    <span style={{ marginLeft: 8, fontSize: 10, color: TONE.dim }}>{tr('Live camera or image file')}</span>
                   </div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
                     {!scannerActive ? (
@@ -794,7 +797,7 @@ export function BodyExposureLocalHub({
                         disabled={scannerStatus === 'requesting'}
                         style={{ ...primaryButton, minHeight: TOUCH, padding: '0 14px', fontSize: 11, width: 'auto' }}
                       >
-                        📷 Buka Kamera Pemindai
+                        📷 {tr('Open scanner camera')}
                       </button>
                     ) : (
                       <button
@@ -802,11 +805,11 @@ export function BodyExposureLocalHub({
                         onClick={stopScanner}
                         style={{ ...subtleButton, minHeight: TOUCH, padding: '0 14px', fontSize: 11, borderColor: '#ef4444', color: '#ef4444' }}
                       >
-                        ✕ Tutup Kamera
+                        ✕ {tr('Close camera')}
                       </button>
                     )}
                     <label style={{ ...subtleButton, minHeight: TOUCH, padding: '0 14px', fontSize: 11, display: 'inline-flex', alignItems: 'center', cursor: 'pointer', color: TONE.liveText, borderColor: TONE.lineStrong }}>
-                      📁 Unggah Gambar QR
+                      📁 {tr('Upload QR image')}
                       <input
                         type="file"
                         disabled={readingCode}
@@ -825,19 +828,19 @@ export function BodyExposureLocalHub({
 
                 {scannerStatus === 'requesting' && (
                   <p style={{ margin: '8px 0 0', fontSize: 11, color: TONE.sim }}>
-                    Meminta izin akses kamera pada browser Anda…
+                    {tr('Requesting camera permission in your browser…')}
                   </p>
                 )}
 
                 {scannerStatus === 'denied' && (
                   <p style={{ margin: '8px 0 0', fontSize: 11, color: '#f87171' }}>
-                    Izin kamera ditolak pada pengaturan situs. Anda tetap dapat menggunakan tombol <strong>Unggah Gambar QR</strong> di atas.
+                    {tr('Camera permission is blocked in this site’s settings. You can still use the')} <strong>{tr('Upload QR image')}</strong> {tr('button above.')}
                   </p>
                 )}
 
                 {scannerStatus === 'unsupported' && (
                   <p style={{ margin: '8px 0 0', fontSize: 11, color: TONE.dim }}>
-                    Browser tidak mendukung kamera langsung di rute ini. Gunakan tombol <strong>Unggah Gambar QR</strong>.
+                    {tr('This browser does not support a live camera on this route. Use the')} <strong>{tr('Upload QR image')}</strong> {tr('button instead.')}
                   </p>
                 )}
 

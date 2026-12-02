@@ -6,6 +6,8 @@ import {
 } from '../../lib/notificationUtilities'
 import { useStore } from '../../lib/store'
 import { Card } from '../ui'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 function Toggle({
   checked,
@@ -35,6 +37,7 @@ function Toggle({
 }
 
 export function UtilityNotificationSettings() {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const { account } = useStore()
   const [preferences, setPreferences] = useState<UtilityNotificationPreferences>(loadUtilityNotificationPreferences)
 
@@ -56,7 +59,7 @@ export function UtilityNotificationSettings() {
         <Toggle
           checked={preferences.faithDaily}
           onChange={(faithDaily) => update({ faithDaily })}
-          label="Ayat hari ini & arah kiblat"
+          label={tr('Verse of the day & qibla direction')}
           description="Opt in to one morning reminder. The alert links to Faith; it does not invent a verse, prayer time or qibla bearing outside the actual Faith tools."
         />
         {account?.isOwner && (

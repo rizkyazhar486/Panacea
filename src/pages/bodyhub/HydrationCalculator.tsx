@@ -6,6 +6,8 @@ import { SumberKalkulator } from '../../components/ui/SumberKalkulator'
 import { IconActivity } from '../../components/icons'
 import { getHealthCache, hasHealth } from '../../lib/profile'
 import { hydrationTarget, parseNumberField, type HydrationIntensity } from '../../domains/clinical-calculators'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Daily Hydration Calculator — pure arithmetic, no external API. Baseline is
@@ -27,6 +29,7 @@ function deviceWeight(): number | undefined {
 }
 
 export function HydrationCalculator() {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const [weightKg, setWeightKg] = useState(() => String(deviceWeight() ?? 70))
   const [weightFromDevice, setWeightFromDevice] = useState(hasHealth('weightKg'))
   const [exerciseMin, setExerciseMin] = useState('0')
@@ -119,7 +122,7 @@ export function HydrationCalculator() {
             </div>
           ))}
         </div>
-        <Prosa kelas="mt-3 text-[11px] text-neutral-500">Sudah termasuk air dari semua minuman dan makanan (sekitar 20% asupan biasanya berasal dari makanan). Sebarkan asupannya sepanjang hari, bukan diminum sekaligus.</Prosa>
+        <Prosa kelas="mt-3 text-[11px] text-neutral-500">{tr('This already includes water from all drinks and food (about 20% of intake usually comes from food). Spread it across the day rather than drinking it all at once.')}</Prosa>
           </>
         )}
       </Card>

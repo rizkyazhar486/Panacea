@@ -5,6 +5,8 @@ import { IconChartUp, IconActivity } from '../../components/icons'
 import { FraudThresholdLab } from '../../components/finance/FraudThresholdLab'
 import { analyzeCsv, type AnalysisResult, type ColumnStats } from '../../lib/dataAnalyzer'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 // Data Lab keeps the existing health-device CSV workflow and adds a separate,
 // explicitly non-clinical finance analytics mode. Files remain browser-local.
@@ -21,6 +23,7 @@ const MAX_BYTES = 25 * 1024 * 1024
 type LabMode = 'health' | 'fraud'
 
 export function DataLab() {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const [mode, setMode] = useState<LabMode>('health')
   const [result, setResult] = useState<AnalysisResult | null>(null)
   const [err, setErr] = useState('')
@@ -53,9 +56,9 @@ export function DataLab() {
       {mode === 'fraud' ? <FraudThresholdLab /> : (
         <>
           <Card className="!p-5">
-            <SectionTitle icon={<IconChartUp size={20} />} title="Data Lab" subtitle="Unggah ekspor dari jam tangan / CGM / timbangan / tensimeter — diubah menjadi kesimpulan yang gamblang" />
+            <SectionTitle icon={<IconChartUp size={20} />} title="Data Lab" subtitle={tr('Upload exports from a watch / CGM / scale / blood-pressure monitor — turned into plain conclusions')} />
             <BatasKlaimKesehatan permukaan="lab.data-lab" />
-            <Prosa kelas="mt-2 text-sm leading-relaxed text-neutral-600 dark:text-neutral-300">Ekspor berkas CSV dari perangkat atau aplikasi kesehatan Anda (pemantau glukosa, jam tangan, timbangan pintar, tensimeter), lalu jatuhkan di sini. Panaceamed mengenali kolomnya dan mengolahnya menjadi apa artinya bagi Anda — tidak ada yang keluar dari perangkat Anda.</Prosa>
+            <Prosa kelas="mt-2 text-sm leading-relaxed text-neutral-600 dark:text-neutral-300">{tr('Export a CSV from your device or health app (glucose monitor, watch, smart scale, blood-pressure monitor), then drop it here. Panaceamed recognises the columns and turns them into what they mean for you — nothing leaves your device.')}</Prosa>
             <button onClick={() => fileRef.current?.click()}
               className="mt-4 flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-brand/40 bg-brand-50 py-8 text-sm font-bold text-brand-dark dark:bg-white/5">
               📄 {fileName ? `Re-upload (last: ${fileName})` : 'Choose a CSV file'}
@@ -106,7 +109,7 @@ export function DataLab() {
 
           {!result && !err && (
             <Card className="!p-5">
-              <SectionTitle icon={<IconActivity size={20} />} title="Apa yang Anda dapatkan" />
+              <SectionTitle icon={<IconActivity size={20} />} title={tr('What you get')} />
               <ul className="mt-2 ml-4 list-disc space-y-1 text-sm text-neutral-600 dark:text-neutral-300">
                 <li><b>Glucose (CGM):</b> time-in-range, estimated HbA1c, variability, high/low flags.</li>
                 <li><b>Heart rate / HRV:</b> resting estimate, averages, recovery trend.</li>

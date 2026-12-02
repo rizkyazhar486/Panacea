@@ -1,6 +1,8 @@
 import { type ReactNode } from 'react'
 import { useAdaptive } from './useAdaptive'
 import { AdaptivePagination, type AdaptivePaginationProps } from './AdaptivePagination'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 export interface ColumnDef<T> {
   header: ReactNode
@@ -41,8 +43,9 @@ export function AdaptiveDataView<T>({
   emptyState,
   loadingState,
   className = '',
-  ariaLabel = 'Tabel Data Klinis',
+  ariaLabel = tr('Clinical data table'),
 }: AdaptiveDataViewProps<T>) {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const { isDesktop } = useAdaptive()
 
   // ── LOADING STATE ──────────────────────────────────────────────────
@@ -83,10 +86,10 @@ export function AdaptiveDataView<T>({
           </svg>
         </div>
         <span className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
-          Belum ada data tersedia
+          {tr('No data yet')}
         </span>
         <span className="mt-1 text-xs" style={{ color: 'var(--text-tertiary)' }}>
-          Data yang baru ditambahkan akan muncul di sini.
+          {tr('Newly added data will appear here.')}
         </span>
       </div>
     )
