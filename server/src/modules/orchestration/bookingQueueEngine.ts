@@ -128,12 +128,46 @@ const ALLOWED_TRANSITIONS: Readonly<Record<AppointmentState, readonly Appointmen
   NO_SHOW: [],
 }
 
+export interface AtomicBookingSnapshot {
+  readonly providers: VerifiedProviderProfile[]
+  readonly slots: ExclusiveSlot[]
+  readonly appointments: AppointmentRecord[]
+  readonly seq: number
+}
+
 export class AtomicBookingManager {
   private readonly providers = new Map<string, VerifiedProviderProfile>()
   private readonly slots = new Map<string, ExclusiveSlot>()
   private readonly appointments = new Map<string, AppointmentRecord>()
   private readonly idempotencyIndex = new Map<string, string>()
   private seq = 0
+
+  exportSnapshot(): AtomicBookingSnapshot {
+    return {
+      providers: [...this.providers.values()],
+      slots: [...this.slots.values()],
+      appointments: [...this.appointments.values()],
+      seq: this.seq,
+    }
+  }
+
+  hydrateSnapshot(snap: Partial<AtomicBookingSnapshot> | undefined): void {
+    if (!snap) return
+    this.providers.clear()
+    this.slots.clear()
+    this.appointments.clear()
+    this.idempotencyIndex.clear()
+    for (const p of snap.providers ?? []) this.providers.set(p.providerId, p)
+    for (const s of snap.slots ?? []) this.slots.set(s.slotId, s)
+    let maxSeq = typeof snap.seq === 'number' && Number.isFinite(snap.seq) ? snap.seq : 0
+    for (const a of snap.appointments ?? []) {
+      this.appointments.set(a.appointmentId, a)
+      this.idempotencyIndex.set(`${a.patientUserId}::${a.idempotencyKey}`, a.appointmentId)
+      const n = Number(a.appointmentId.replace(/^appt_/, ''))
+      if (Number.isFinite(n) && n > maxSeq) maxSeq = n
+    }
+    this.seq = maxSeq
+  }
 
   registerProvider(provider: VerifiedProviderProfile): void {
     this.providers.set(provider.providerId, provider)
@@ -306,11 +340,46 @@ const DEPT_PREFIX: Record<QueueDepartment, string> = {
   emergency_igd: 'IGD',
 }
 
+export interface DepartmentQueueSnapshot {
+  readonly tickets: QueueTicket[]
+  readonly deptCounters: Record<string, number>
+  readonly serviceDurationsMin: Record<string, number[]>
+  readonly lastUpdatedMs: number
+}
+
 export class DepartmentQueueManager {
   private readonly tickets = new Map<string, QueueTicket>()
   private readonly deptCounters = new Map<string, number>()
   private readonly serviceDurationsMin = new Map<string, number[]>()
   private lastUpdatedMs = 0
+
+  exportSnapshot(): DepartmentQueueSnapshot {
+    return {
+      tickets: [...this.tickets.values()],
+      deptCounters: Object.fromEntries(this.deptCounters.entries()),
+      serviceDurationsMin: Object.fromEntries(this.serviceDurationsMin.entries()),
+      lastUpdatedMs: this.lastUpdatedMs,
+    }
+  }
+
+  hydrateSnapshot(snap: Partial<DepartmentQueueSnapshot> | undefined): void {
+    if (!snap) return
+    this.tickets.clear()
+    this.deptCounters.clear()
+    this.serviceDurationsMin.clear()
+    for (const t of snap.tickets ?? []) this.tickets.set(t.ticketId, t)
+    for (const [k, v] of Object.entries(snap.deptCounters ?? {})) {
+      if (typeof v === 'number' && Number.isFinite(v)) this.deptCounters.set(k, v)
+    }
+    for (const [k, arr] of Object.entries(snap.serviceDurationsMin ?? {})) {
+      if (Array.isArray(arr)) this.serviceDurationsMin.set(k, arr.filter((n) => typeof n === 'number' && Number.isFinite(n)))
+    }
+    this.lastUpdatedMs = typeof snap.lastUpdatedMs === 'number' && Number.isFinite(snap.lastUpdatedMs) ? snap.lastUpdatedMs : 0
+  }
+
+  getTicket(ticketId: string): QueueTicket | undefined {
+    return this.tickets.get(ticketId)
+  }
 
   enqueue(input: {
     readonly organizationId: string
