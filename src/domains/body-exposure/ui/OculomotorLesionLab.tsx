@@ -7,7 +7,6 @@ import {
   OCULOMOTOR_SYNDROME_OPTIONS,
   simulateOculomotor,
 } from '../engine/oculomotorLesionEngine'
-import { SearchableSelect } from '../../../components/ui/SearchableSelect'
 
 const GAZE_ORDER: OculomotorGazeKey[] = [
   'up-left', 'up', 'up-right',
@@ -97,9 +96,9 @@ export function OculomotorLesionLab() {
         <div className="space-y-3">
           <label className="block rounded-xl border border-neutral-200 bg-white p-3 dark:border-white/10 dark:bg-white/[.03]">
             <span className="text-[9px] font-black text-neutral-600 dark:text-neutral-300">Pattern</span>
-            <SearchableSelect value={choiceId} onChange={(event) => setChoiceId(event.target.value)} className="mt-2 w-full rounded-lg border border-neutral-200 bg-white px-2 py-2 text-[9px] font-bold text-neutral-800 dark:border-white/10 dark:bg-[#10161c] dark:text-white">
+            <select value={choiceId} onChange={(event) => setChoiceId(event.target.value)} className="mt-2 w-full rounded-lg border border-neutral-200 bg-white px-2 py-2 text-[9px] font-bold text-neutral-800 dark:border-white/10 dark:bg-[#10161c] dark:text-white">
               {PATTERNS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
-            </SearchableSelect>
+            </select>
           </label>
 
           <div className="grid grid-cols-2 gap-2">

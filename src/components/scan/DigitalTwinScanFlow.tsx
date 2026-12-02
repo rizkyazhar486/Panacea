@@ -466,7 +466,7 @@ export function DigitalTwinScanFlow({
                   type="button"
                   data-pmd-native="true"
                   onClick={captureStep}
-                  style={{ backgroundColor: '#00a857', color: '#ffffff' }}
+                  style={{ backgroundColor: '#047857', color: '#ffffff' }}
                   className="min-h-[44px] rounded-xl text-xs font-bold transition hover:opacity-95 active:scale-[.98]"
                 >
                   Capture {SCAN_STEPS[step].label}
@@ -528,7 +528,7 @@ export function DigitalTwinScanFlow({
                       data-pmd-native="true"
                       aria-pressed={active}
                       onClick={() => setArchetypeId(a.id)}
-                      style={active ? { backgroundColor: '#00a857', color: '#ffffff', borderColor: '#00a857' } : undefined}
+                      style={active ? { backgroundColor: '#047857', color: '#ffffff', borderColor: '#047857' } : undefined}
                       className={`min-h-[36px] shrink-0 whitespace-nowrap rounded-full border px-3 text-[11px] font-bold transition ${
                         active
                           ? 'shadow-xs'
@@ -560,7 +560,7 @@ export function DigitalTwinScanFlow({
                 <polygon
                   points={radarPolygon(currentVals, 90, 90, 74)}
                   fill="rgba(0,168,87,0.20)"
-                  stroke="#00a857"
+                  stroke="#047857"
                   strokeWidth="2"
                 />
                 {radarLabels.map((lbl, idx) => {
@@ -756,7 +756,7 @@ export function DigitalTwinScanFlow({
                     data-pmd-native="true"
                     aria-pressed={active}
                     onClick={() => setEegDevice(d.id)}
-                    style={active ? { backgroundColor: '#00a857', color: '#ffffff' } : undefined}
+                    style={active ? { backgroundColor: '#047857', color: '#ffffff' } : undefined}
                     className={`min-h-[36px] shrink-0 whitespace-nowrap rounded-lg px-3 font-mono text-[11px] font-bold transition ${
                       active
                         ? 'shadow-xs'

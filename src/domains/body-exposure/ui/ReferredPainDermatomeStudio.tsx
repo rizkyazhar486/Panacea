@@ -15,7 +15,6 @@ import {
   type VisceralOrganKey,
 } from '../engine/referredPainEngine.ts'
 import { DECK_ACTIVE_FILL } from './deck-kit/deckA11y.ts'
-import { SearchableSelect } from '../../../components/ui/SearchableSelect'
 
 const ORGAN_OPTIONS: readonly { key: VisceralOrganKey; label: string; badge: string }[] = [
   { key: 'heart-myocardium', label: 'Heart (Angina / Myocardium)', badge: 'T1–T5, C3–C5' },
@@ -153,7 +152,7 @@ export function ReferredPainDermatomeStudio({ initialOrgan = 'heart-myocardium' 
         >
           Select Visceral Organ (12 Multi-System Targets):
         </label>
-        <SearchableSelect
+        <select
           id="organ-select-dropdown"
           value={selectedOrgan}
           onChange={(e) => setSelectedOrgan(e.target.value as VisceralOrganKey)}
@@ -176,7 +175,7 @@ export function ReferredPainDermatomeStudio({ initialOrgan = 'heart-myocardium' 
               {opt.label} — [{opt.badge}]
             </option>
           ))}
-        </SearchableSelect>
+        </select>
       </div>
 
       {/* Two-Column Responsive Layout: Visual Anatomical Projection & Controls */}

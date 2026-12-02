@@ -172,7 +172,7 @@ export function HomeSocialWorkspace() {
                     boxShadow: '0 1px 2px rgba(0, 0, 0, 0.04)',
                   }}
                 >
-                  <IconSparkle size={14} className="text-[#00a857]" />
+                  <IconSparkle size={14} className="text-[#047857]" />
                   <span className="hidden sm:inline">Quick Tools</span>
                   <span className="sm:hidden">Quick</span>
                 </button>
@@ -243,14 +243,14 @@ export function HomeSocialWorkspace() {
                   className="dark flex w-full items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#050a18] px-3.5 py-2.5 text-left text-white shadow-sm transition hover:brightness-110 lg:hidden"
                 >
                   <span className="min-w-0">
-                    <span className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-widest text-rose-400">
+                    <span className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-widest text-rose-300" style={{ color: '#fda4af' }}>
                       <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
                       LIVE · Heart 70 bpm
                     </span>
                     <span className="mt-0.5 block truncate text-xs font-bold text-white">Your Interactive 3D Body</span>
                   </span>
                   <span
-                    style={{ backgroundColor: '#00a857', color: '#ffffff' }}
+                    style={{ backgroundColor: '#047857', color: '#ffffff' }}
                     className="shrink-0 rounded-full px-3 py-1.5 text-[11px] font-black"
                   >
                     Open 3D →

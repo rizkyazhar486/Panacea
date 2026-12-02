@@ -47,7 +47,7 @@ export function OfflineReady({ pages }: { pages: readonly OfflinePage[] }) {
       {busy ? (
         <div className="mt-1">
           <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
-            <div className="h-full rounded-full bg-[#00a857] transition-all duration-300" style={{ width: `${(done / pages.length) * 100}%` }} />
+            <div className="h-full rounded-full bg-[#047857] transition-all duration-300" style={{ width: `${(done / pages.length) * 100}%` }} />
           </div>
           <p className="mt-2 text-[12px] text-slate-500 dark:text-slate-400">Preparing… {done}/{pages.length}</p>
         </div>
@@ -57,14 +57,14 @@ export function OfflineReady({ pages }: { pages: readonly OfflinePage[] }) {
             type="button"
             data-pmd-native="true"
             onClick={prepare}
-            style={{ backgroundColor: '#00a857', color: '#ffffff' }}
+            style={{ backgroundColor: '#047857', color: '#ffffff' }}
             className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-[14px] font-semibold shadow-2xs transition hover:brightness-95 active:scale-[0.99]"
           >
             <IconDownload size={16} />
             <span>{readyAt ? 'Update Offline Data' : 'Set Up Offline Mode'}</span>
           </button>
           {readyAt && (
-            <p className="mt-2.5 flex items-center gap-1.5 text-[12px] font-medium text-[#008f49] dark:text-emerald-400">
+            <p className="mt-2.5 flex items-center gap-1.5 text-[12px] font-medium text-[#065f46] dark:text-emerald-400">
               <IconCheck size={14} /> Ready to use offline — last prepared {fmtWhen(readyAt)}
             </p>
           )}
@@ -73,7 +73,7 @@ export function OfflineReady({ pages }: { pages: readonly OfflinePage[] }) {
 
       <div className="mt-3.5 grid gap-2.5 sm:grid-cols-2">
         <div className="rounded-xl border border-emerald-500/15 bg-emerald-50/70 p-3 dark:border-emerald-500/20 dark:bg-emerald-950/20">
-          <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#008f49] dark:text-emerald-300">
+          <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#065f46] dark:text-emerald-300">
             <IconCheck size={13} />
             <span>Works without internet</span>
           </div>

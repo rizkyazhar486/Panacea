@@ -17,7 +17,7 @@ export function InstallBanner() {
     >
       <span
         aria-hidden="true"
-        className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-[#00a857] dark:text-emerald-400"
+        className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-[#047857] dark:text-emerald-400"
       >
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <rect x="6" y="2" width="12" height="20" rx="2.5" />
@@ -35,7 +35,7 @@ export function InstallBanner() {
           data-touch-compact="true"
           onClick={() => promptInstall()}
           className="shrink-0 cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold text-white shadow-2xs transition hover:brightness-95 active:scale-[0.98]"
-          style={{ backgroundColor: '#00a857' }}
+          style={{ backgroundColor: '#047857' }}
         >
           Install
         </button>
@@ -44,7 +44,7 @@ export function InstallBanner() {
         <a
           href="/settings"
           className="shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold text-white shadow-2xs transition hover:brightness-95"
-          style={{ backgroundColor: '#00a857', textDecoration: 'none' }}
+          style={{ backgroundColor: '#047857', textDecoration: 'none' }}
         >
           How
         </a>
@@ -77,7 +77,7 @@ export function InstallApp() {
       <div className="flex items-center gap-3 rounded-[20px] border border-emerald-500/20 bg-emerald-50/70 p-4 dark:border-emerald-500/25 dark:bg-emerald-950/25">
         <span
           aria-hidden="true"
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-[#00a857] dark:text-emerald-400"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-[#047857] dark:text-emerald-400"
         >
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
             <path d="M20 6 9 17l-5-5" />
@@ -96,7 +96,7 @@ export function InstallApp() {
       <div className="flex items-start gap-3">
         <span
           aria-hidden="true"
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-500/12 text-[#00a857] dark:bg-emerald-500/18 dark:text-emerald-400"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-500/12 text-[#047857] dark:bg-emerald-500/18 dark:text-emerald-400"
         >
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <rect x="6" y="2" width="12" height="20" rx="2.5" />
@@ -115,7 +115,7 @@ export function InstallApp() {
                 type="button"
                 data-pmd-native="true"
                 onClick={() => promptInstall()}
-                style={{ backgroundColor: '#00a857', color: '#ffffff' }}
+                style={{ backgroundColor: '#047857', color: '#ffffff' }}
                 className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-[13px] font-semibold shadow-2xs transition hover:brightness-95 active:scale-[0.98]"
               >
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -130,7 +130,7 @@ export function InstallApp() {
                 type="button"
                 data-pmd-native="true"
                 onClick={() => setShowIos((v) => !v)}
-                className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-50/70 px-4 py-2 text-[13px] font-semibold text-[#008f49] transition hover:bg-emerald-100/70 dark:border-emerald-400/30 dark:bg-emerald-500/15 dark:text-emerald-300"
+                className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-50/70 px-4 py-2 text-[13px] font-semibold text-[#065f46] transition hover:bg-emerald-100/70 dark:border-emerald-400/30 dark:bg-emerald-500/15 dark:text-emerald-300"
               >
                 <span>How to install on iPhone/iPad</span>
                 <span aria-hidden="true">{showIos ? '▴' : '▾'}</span>

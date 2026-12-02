@@ -20,13 +20,11 @@ export function SurfaceGuide({ summary, steps, label = 'Guide' }: SurfaceGuidePr
         ref={triggerRef}
         type="button"
         data-pmd-native="true"
-        data-touch-compact="true"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-label={`${label}: ${summary}`}
         title={`${label}: ${summary}`}
-        style={{ width: 28, height: 28, minWidth: 28, minHeight: 28 }}
-        className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-neutral-300 bg-neutral-100 p-1 text-neutral-800 transition hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 dark:border-white/15 dark:bg-white/[0.08] dark:text-slate-100 dark:hover:text-white"
+        className="inline-flex min-h-[44px] min-w-[44px] lg:min-h-[32px] lg:min-w-[32px] cursor-pointer items-center justify-center rounded-full border border-neutral-300 bg-neutral-100 p-1 text-neutral-800 transition hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 dark:border-white/15 dark:bg-white/[0.08] dark:text-slate-100 dark:hover:text-white"
       >
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="8.5" />

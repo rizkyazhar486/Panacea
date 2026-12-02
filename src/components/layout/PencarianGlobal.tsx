@@ -391,7 +391,7 @@ export function PencarianGlobal({ buka, tutup }: { buka: boolean; tutup: () => v
                     style={{ height: 28, minHeight: 28 }}
                     className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[11px] font-semibold transition ${
                       active
-                        ? 'bg-[#00a857] text-white shadow-xs'
+                        ? 'bg-emerald-700 text-white shadow-xs'
                         : 'border border-black/[0.08] bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-300 dark:hover:bg-white/12 dark:hover:text-white'
                     }`}
                   >

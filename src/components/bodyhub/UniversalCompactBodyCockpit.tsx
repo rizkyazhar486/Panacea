@@ -121,7 +121,7 @@ export function UniversalCompactBodyCockpit() {
           the summary line still shows the headline numbers the person recorded. */}
       <summary className="flex min-h-[44px] cursor-pointer list-none flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <span className="text-sm font-bold tracking-tight" style={{ color: 'var(--text-primary)' }}>Your body numbers</span>
-        <span className="text-xs font-semibold tabular-nums text-[#00a857]" data-cockpit-headline>
+        <span className="text-xs font-semibold tabular-nums text-[#047857] dark:text-emerald-400" data-cockpit-headline>
           {[r.weight && `${r.weight.value.toFixed(1)} kg`, r.bmi && `BMI ${r.bmi.value.toFixed(1)}`].filter(Boolean).join(' · ') || 'Tap to view 12 body signals'}
         </span>
       </summary>
@@ -153,12 +153,12 @@ export function UniversalCompactBodyCockpit() {
       )}
 
       <details className="mt-3 rounded-xl border border-black/8 bg-slate-50/70 px-3 py-2 dark:border-cyan-400/20 dark:bg-white/[0.02]">
-        <summary className="min-h-[44px] cursor-pointer text-xs font-bold text-[#00a857] dark:text-cyan-200">
+        <summary className="min-h-[44px] cursor-pointer text-xs font-bold text-[#047857] dark:text-cyan-200">
           Multi-compartment BIA · Network Physiology · 3D/4D &amp; Recovery
         </summary>
         <div className="mt-2 grid gap-2 sm:grid-cols-3">
           <div className="rounded-xl border border-black/8 bg-white p-3 text-[11px] dark:border-white/10 dark:bg-black/30">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-[#00a857] dark:text-cyan-300">Compartments (BIA)</div>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-[#047857] dark:text-cyan-300">Compartments (BIA)</div>
             <div className="mt-1.5 space-y-1 text-slate-700 dark:text-white/80">
               <div>Lean / Fat: <b className="font-mono">{r.compartments.leanMassKg ? `${r.compartments.leanMassKg.value} kg` : '—'} / {r.compartments.fatMassKg ? `${r.compartments.fatMassKg.value} kg` : '—'}</b></div>
               <div>Skeletal Muscle: <b className="font-mono">{r.compartments.skeletalMuscleMassKg ? `${r.compartments.skeletalMuscleMassKg.value} kg` : 'not recorded'}</b></div>
@@ -167,7 +167,7 @@ export function UniversalCompactBodyCockpit() {
           </div>
 
           <div className="rounded-xl border border-black/8 bg-white p-3 text-[11px] dark:border-white/10 dark:bg-black/30">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-[#00a857] dark:text-cyan-300">4-Bus &amp; Circadian SCN</div>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-[#047857] dark:text-cyan-300">4-Bus &amp; Circadian SCN</div>
             <div className="mt-1.5 space-y-1 text-slate-700 dark:text-white/80">
               <div>Vagal / Hemo: <b className="font-mono">{r.networkBuses.autonomicVagal ? r.networkBuses.autonomicVagal.value : '—'} / {r.networkBuses.hemodynamicOxygen ? r.networkBuses.hemodynamicOxygen.value : '—'}</b></div>
               <div>Metab / Sleep: <b className="font-mono">{r.networkBuses.metabolicAtp ? r.networkBuses.metabolicAtp.value : '—'} / {r.networkBuses.circadianRepair ? r.networkBuses.circadianRepair.value : '—'}</b></div>
@@ -176,7 +176,7 @@ export function UniversalCompactBodyCockpit() {
           </div>
 
           <div className="rounded-xl border border-black/8 bg-white p-3 text-[11px] dark:border-white/10 dark:bg-black/30">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-[#00a857] dark:text-cyan-300">Allostatic PID (Draft)</div>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-[#047857] dark:text-cyan-300">Allostatic PID (Draft)</div>
             {r.allostaticPid ? (
               <div className="mt-1.5 space-y-1 text-slate-700 dark:text-white/80">
                 <div>Load Index: <b className="font-mono text-emerald-700 dark:text-emerald-300">{r.allostaticPid.loadIndex0to100}/100</b></div>
@@ -188,9 +188,9 @@ export function UniversalCompactBodyCockpit() {
           </div>
         </div>
         <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1">
-          <a href="/medscihub-4d-anatomy-emr.html" className="inline-flex min-h-[44px] items-center text-xs font-semibold text-[#00a857] hover:underline dark:text-cyan-300">4D Anatomy &amp; EMR ↗</a>
-          <a href="/deep-human-lab/medscihub-3d-multiscale-simulation.html" className="inline-flex min-h-[44px] items-center text-xs font-semibold text-[#00a857] hover:underline dark:text-emerald-300">3D Multiscale Lab ↗</a>
-          <a href="/cellular-spacetime-debugger-os.html" className="inline-flex min-h-[44px] items-center text-xs font-semibold text-[#00a857] hover:underline dark:text-cyan-200">Bio-GDB Cellular ↗</a>
+          <a href="/medscihub-4d-anatomy-emr.html" className="inline-flex min-h-[44px] items-center text-xs font-semibold text-[#047857] hover:underline dark:text-cyan-300">4D Anatomy &amp; EMR ↗</a>
+          <a href="/deep-human-lab/medscihub-3d-multiscale-simulation.html" className="inline-flex min-h-[44px] items-center text-xs font-semibold text-[#047857] hover:underline dark:text-emerald-300">3D Multiscale Lab ↗</a>
+          <a href="/cellular-spacetime-debugger-os.html" className="inline-flex min-h-[44px] items-center text-xs font-semibold text-[#047857] hover:underline dark:text-cyan-200">Bio-GDB Cellular ↗</a>
           <Link to="/tubuh?tab=pulih" className="inline-flex min-h-[44px] items-center text-xs font-semibold text-amber-700 hover:underline dark:text-amber-300">5-Modality Recovery →</Link>
         </div>
       </details>
@@ -198,8 +198,8 @@ export function UniversalCompactBodyCockpit() {
       <details className="mt-3 rounded-xl border border-black/8 px-3 py-2 dark:border-white/10">
         <summary className="min-h-[44px] cursor-pointer text-xs font-semibold text-slate-700 dark:text-white/75">Hand off to care (draft, not reviewed by a clinician)</summary>
         <div className="mt-2 flex flex-wrap gap-x-5">
-          <Link to="/clinical-hub" className="inline-flex min-h-[44px] items-center text-xs font-semibold text-[#00a857] hover:underline dark:text-emerald-300">Clinical Hub →</Link>
-          <Link to="/visit-os" className="inline-flex min-h-[44px] items-center text-xs font-semibold text-[#00a857] hover:underline dark:text-cyan-300">Visit OS →</Link>
+          <Link to="/clinical-hub" className="inline-flex min-h-[44px] items-center text-xs font-semibold text-[#047857] hover:underline dark:text-emerald-300">Clinical Hub →</Link>
+          <Link to="/visit-os" className="inline-flex min-h-[44px] items-center text-xs font-semibold text-[#047857] hover:underline dark:text-cyan-300">Visit OS →</Link>
           <Link to="/health-data" className="inline-flex min-h-[44px] items-center text-xs font-semibold text-amber-700 hover:underline dark:text-amber-300">Health data &amp; sync →</Link>
         </div>
       </details>

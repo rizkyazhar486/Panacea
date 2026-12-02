@@ -2,7 +2,25 @@ import { useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { LANGS, setLang, tr } from '../../../lib/i18n'
 import { useBahasa } from '../../../lib/useBahasa'
-import { IconAlertTriangle, IconChat, IconCheck, IconHeart, IconPill, IconSearch } from '../../../components/ui/icons'
+interface SvgIconProps { size?: number; className?: string }
+function IconAlertTriangle({ size = 20, className }: SvgIconProps) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" /></svg>
+}
+function IconChat({ size = 20, className }: SvgIconProps) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5Z" /></svg>
+}
+function IconCheck({ size = 12, className }: SvgIconProps) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true"><polyline points="20 6 9 17 4 12" /></svg>
+}
+function IconHeart({ size = 20, className }: SvgIconProps) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78Z" /></svg>
+}
+function IconPill({ size = 20, className }: SvgIconProps) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z" /><path d="m8.5 8.5 7 7" /></svg>
+}
+function IconSearch({ size = 16, className }: SvgIconProps) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>
+}
 import { SleepCheckin } from '../../recovery-checkin/index'
 import { readSimpleStart, writeSimpleStart } from '../adapters/simpleModeStorage'
 import { SEE_EVERYTHING_ROUTE, SIMPLE_ACTIONS, type SimpleAction } from '../model/simpleActions'
@@ -151,7 +169,7 @@ export function SimpleHome() {
                     {active && l.siap && (
                       <span
                         aria-hidden="true"
-                        className="absolute right-1.5 top-1.5 grid h-4 w-4 place-items-center rounded-full bg-[#00a857] text-white"
+                        className="absolute right-1.5 top-1.5 grid h-4 w-4 place-items-center rounded-full bg-emerald-700 text-white"
                       >
                         <IconCheck size={10} />
                       </span>
@@ -192,11 +210,7 @@ export function SimpleHome() {
               </button>
             </div>
 
-            <div data-pmd-unclamped="true">
-              <p className="m-0 text-xs leading-relaxed" style={{ color: 'var(--text-tertiary)' }}>
-                {tr('Also makes text and buttons bigger on every page.')}
-              </p>
-            </div>
+            <div data-pmd-unclamped="true"><p className="m-0 text-xs leading-relaxed" style={{ color: 'var(--text-tertiary)' }}>{tr('Also makes text and buttons bigger on every page.')}</p></div>
 
             {gagalSimpan && (
               <p role="alert" className="m-0 text-xs font-semibold text-rose-600">
