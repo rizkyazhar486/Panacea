@@ -289,6 +289,37 @@ export interface SurgicalReadinessChecklist {
   readonly whoSignInComplete: boolean
 }
 
+export type WhoChecklistStage = 'sign_in' | 'time_out' | 'sign_out'
+
+export type WhoComplianceStatus =
+  | 'INCOMPLETE'
+  | 'SIGN_IN_COMPLETE'
+  | 'TIME_OUT_COMPLETE'
+  | 'FULL_3STAGE_WHO_COMPLETE'
+
+export interface WhoStageRecord {
+  readonly completed: boolean
+  readonly completedByUserId?: string
+  readonly completedAtMs?: number
+  readonly verifiedItems: readonly string[]
+}
+
+export interface ThreeStageWhoChecklist {
+  readonly signIn: WhoStageRecord
+  readonly timeOut: WhoStageRecord
+  readonly signOut: WhoStageRecord
+  readonly complianceStatus: WhoComplianceStatus
+}
+
+function emptyThreeStageWhoChecklist(): ThreeStageWhoChecklist {
+  return {
+    signIn: { completed: false, verifiedItems: [] },
+    timeOut: { completed: false, verifiedItems: [] },
+    signOut: { completed: false, verifiedItems: [] },
+    complianceStatus: 'INCOMPLETE',
+  }
+}
+
 export interface SurgicalCase {
   readonly caseId: string
   readonly organizationId: string
@@ -303,12 +334,13 @@ export interface SurgicalCase {
   readonly priority: 'elective' | 'urgent' | 'emergency'
   readonly status: 'provisional_scheduled' | 'ready_to_proceed' | 'displaced_pending_reschedule' | 'completed' | 'cancelled'
   readonly readiness: SurgicalReadinessChecklist
+  readonly whoChecklist: ThreeStageWhoChecklist
   readonly confirmedByCoordinatorId: string
 }
 
 export interface EmergencyDisplacementProposal {
   readonly proposalId: string
-  readonly emergencyCaseInput: Omit<SurgicalCase, 'caseId' | 'status' | 'readiness' | 'confirmedByCoordinatorId'>
+  readonly emergencyCaseInput: Omit<SurgicalCase, 'caseId' | 'status' | 'readiness' | 'whoChecklist' | 'confirmedByCoordinatorId'>
   readonly affectedConfirmedCaseIds: readonly string[]
   readonly requiresCoordinatorConfirmation: true
   readonly confirmed: boolean
@@ -343,7 +375,7 @@ export class SurgerySchedulerManager {
     this.proposals.clear()
     let maxSeq = typeof snap.seq === 'number' && Number.isFinite(snap.seq) ? snap.seq : 0
     for (const c of snap.cases ?? []) {
-      this.cases.set(c.caseId, c)
+      this.cases.set(c.caseId, { ...c, whoChecklist: c.whoChecklist ?? emptyThreeStageWhoChecklist() })
       const n = Number(c.caseId.replace(/^surg_/, ''))
       if (Number.isFinite(n) && n > maxSeq) maxSeq = n
     }
@@ -432,6 +464,7 @@ export class SurgerySchedulerManager {
         informedConsentSigned: false,
         whoSignInComplete: false,
       },
+      whoChecklist: emptyThreeStageWhoChecklist(),
       confirmedByCoordinatorId: input.confirmedByCoordinatorId,
     }
     this.cases.set(caseId, created)
@@ -493,6 +526,7 @@ export class SurgerySchedulerManager {
         informedConsentSigned: false,
         whoSignInComplete: false,
       },
+      whoChecklist: emptyThreeStageWhoChecklist(),
       confirmedByCoordinatorId: coordinatorUserId,
     }
     this.cases.set(caseId, inserted)
@@ -513,6 +547,66 @@ export class SurgerySchedulerManager {
     }
     const updated: SurgicalCase = { ...cur, readiness, status: 'ready_to_proceed' }
     this.cases.set(caseId, updated)
+    return { ok: true, data: updated }
+  }
+
+  /**
+   * Full 3-Stage WHO Surgical Safety Checklist enforcement:
+   * - Stage 1 (sign_in): before induction of anesthesia.
+   * - Stage 2 (time_out): before skin incision (requires sign_in completed).
+   * - Stage 3 (sign_out): before patient leaves OR (requires time_out completed).
+   * Pre-op readiness alone NEVER grants FULL_3STAGE_WHO_COMPLETE compliance.
+   */
+  recordWhoStage(input: {
+    readonly caseId: string
+    readonly stage: WhoChecklistStage
+    readonly verifiedItems: readonly string[]
+    readonly actorUserId: string
+    readonly nowMs: number
+  }): OrchestrationResult<SurgicalCase> {
+    const cur = this.cases.get(input.caseId)
+    if (!cur) return { ok: false, status: 404, error: 'surgical_case_not_found' }
+    const cleaned = [...new Set(input.verifiedItems.map((x) => x.trim()).filter(Boolean))]
+    const REQUIRED_ITEMS: Record<WhoChecklistStage, readonly string[]> = {
+      sign_in: ['patient_identity_site_consent', 'anesthesia_safety_check', 'pulse_oximeter_functional', 'allergy_airway_bloodloss_assessed'],
+      time_out: ['team_introductions', 'patient_site_procedure_reconfirmed', 'antibiotic_prophylaxis_verified', 'critical_events_reviewed'],
+      sign_out: ['procedure_recorded', 'sponge_instrument_needle_count', 'specimen_labeled', 'recovery_plan_handed_over'],
+    }
+    const missing = REQUIRED_ITEMS[input.stage].filter((req) => !cleaned.includes(req))
+    if (missing.length > 0) {
+      return { ok: false, status: 409, error: `who_${input.stage}_incomplete:${missing.join(',')}` }
+    }
+    const prev = cur.whoChecklist ?? emptyThreeStageWhoChecklist()
+    if (input.stage === 'time_out' && !prev.signIn.completed) {
+      return { ok: false, status: 409, error: 'who_sign_in_required_before_time_out' }
+    }
+    if (input.stage === 'sign_out' && !prev.timeOut.completed) {
+      return { ok: false, status: 409, error: 'who_time_out_required_before_sign_out' }
+    }
+    const rec: WhoStageRecord = {
+      completed: true,
+      completedByUserId: input.actorUserId,
+      completedAtMs: input.nowMs,
+      verifiedItems: cleaned,
+    }
+    const nextChecklist: ThreeStageWhoChecklist =
+      input.stage === 'sign_in'
+        ? { ...prev, signIn: rec, complianceStatus: prev.signOut.completed ? 'FULL_3STAGE_WHO_COMPLETE' : prev.timeOut.completed ? 'TIME_OUT_COMPLETE' : 'SIGN_IN_COMPLETE' }
+        : input.stage === 'time_out'
+          ? { ...prev, timeOut: rec, complianceStatus: prev.signOut.completed ? 'FULL_3STAGE_WHO_COMPLETE' : 'TIME_OUT_COMPLETE' }
+          : { ...prev, signOut: rec, complianceStatus: 'FULL_3STAGE_WHO_COMPLETE' }
+
+    const nextReadiness: SurgicalReadinessChecklist =
+      input.stage === 'sign_in' ? { ...cur.readiness, whoSignInComplete: true } : cur.readiness
+    const nextStatus: SurgicalCase['status'] =
+      input.stage === 'sign_out' ? 'completed' : cur.status
+    const updated: SurgicalCase = {
+      ...cur,
+      readiness: nextReadiness,
+      whoChecklist: nextChecklist,
+      status: nextStatus,
+    }
+    this.cases.set(cur.caseId, updated)
     return { ok: true, data: updated }
   }
 

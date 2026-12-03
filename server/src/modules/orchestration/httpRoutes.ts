@@ -29,6 +29,7 @@ import {
   type OrderType,
   type PublishingVerifierSnapshot,
   type SurgerySchedulerSnapshot,
+  type WhoChecklistStage,
 } from './workflowSurgeryPublishingEngine.js'
 
 type AuthedReq = Request & { user: User }
@@ -230,10 +231,12 @@ export function mountOrchestrationRoutes(app: Express) {
     const u = (req as AuthedReq).user
     if (!CLINICAL_STAFF_ROLES.has(u.role)) return res.status(403).json({ error: 'clinical_staff_required' })
     const body = (req.body ?? {}) as Record<string, unknown>
+    const rawAction = String(body.action ?? 'call_next')
+    const normalizedAction = (rawAction === 'complete' ? 'complete_service' : rawAction) as Parameters<DepartmentQueueManager['staffAction']>[0]['action']
     const r = ensureRt().queues.staffAction({
       organizationId: String(body.organizationId ?? 'default'),
       department: req.params.department as QueueDepartment,
-      action: String(body.action ?? 'call_next') as Parameters<DepartmentQueueManager['staffAction']>[0]['action'],
+      action: normalizedAction,
       ticketId: typeof body.ticketId === 'string' ? body.ticketId : undefined,
       targetDepartment: typeof body.targetDepartment === 'string' ? (body.targetDepartment as QueueDepartment) : undefined,
       counterLabel: typeof body.counterLabel === 'string' ? body.counterLabel : undefined,
@@ -434,6 +437,28 @@ export function mountOrchestrationRoutes(app: Express) {
     if (!r.ok) return res.status(r.status).json({ error: r.error })
     persistRt()
     addAudit(u, 'orchestration.surgery_readiness_verified', r.data.caseId)
+    return res.json({ surgicalCase: r.data })
+  })
+
+  app.post('/api/orchestration/surgeries/:id/who-checklist', requireAuth, (req, res) => {
+    const u = (req as AuthedReq).user
+    if (!CLINICAL_STAFF_ROLES.has(u.role)) return res.status(403).json({ error: 'clinical_staff_required' })
+    const b = (req.body ?? {}) as Record<string, unknown>
+    const stageRaw = String(b.stage ?? '')
+    if (stageRaw !== 'sign_in' && stageRaw !== 'time_out' && stageRaw !== 'sign_out') {
+      return res.status(400).json({ error: 'invalid_who_checklist_stage' })
+    }
+    const verifiedItems = Array.isArray(b.verifiedItems) ? b.verifiedItems.map(String) : []
+    const r = ensureRt().surgery.recordWhoStage({
+      caseId: req.params.id,
+      stage: stageRaw as WhoChecklistStage,
+      verifiedItems,
+      actorUserId: u.id,
+      nowMs: Date.now(),
+    })
+    if (!r.ok) return res.status(r.status).json({ error: r.error })
+    persistRt()
+    addAudit(u, `orchestration.surgery_who_${stageRaw}`, r.data.caseId)
     return res.json({ surgicalCase: r.data })
   })
 

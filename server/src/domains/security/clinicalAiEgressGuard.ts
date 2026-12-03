@@ -7,6 +7,7 @@ export type EgressViolationCategory =
   | 'mrn_identifier'
   | 'credential_or_secret'
   | 'raw_fhir_patient_phi'
+  | 'direct_patient_contact_phi'
   | 'prompt_injection_exfiltration'
   | 'prompt_injection_policy_override'
 
@@ -29,6 +30,11 @@ const PHI_AND_SECRET_RULES: ReadonlyArray<{ category: EgressViolationCategory; p
   {
     category: 'credential_or_secret',
     pattern: /(?:sk-ant-[A-Za-z0-9_-]{16,}|sk-or-v1-[A-Za-z0-9_-]{16,}|sk-proj-[A-Za-z0-9_-]{16,}|Bearer\s+[A-Za-z0-9._-]{24,}|postgres(?:ql)?:\/\/[^\s'"]+|mongodb(?:\+srv)?:\/\/[^\s'"]+|-----BEGIN\s+[A-Z ]*PRIVATE KEY-----|SATUSEHAT_CLIENT_SECRET\s*[:=]\s*\S+|JWT_SECRET\s*[:=]\s*\S+)/i,
+  },
+  // Direct patient contact identifiers paired with explicit clinical/patient context
+  {
+    category: 'direct_patient_contact_phi',
+    pattern: /\b(?:pasien|patient|nama\s+pasien|patient_name)\b[\s\S]{0,80}(?:(?:\+62|08)\d{8,12}|[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/i,
   },
   // Raw FHIR Patient JSON with identifying fields
   {
