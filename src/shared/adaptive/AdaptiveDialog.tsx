@@ -11,7 +11,7 @@ export interface AdaptiveDialogProps {
   subtitle?: ReactNode
   children: ReactNode
   footer?: ReactNode
-  maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '4xl'
+  maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl'
   className?: string
   ariaLabel?: string
 }
@@ -22,7 +22,20 @@ const MAX_WIDTH_MAP = {
   lg: 'sm:max-w-lg',
   xl: 'sm:max-w-xl',
   '2xl': 'sm:max-w-2xl',
+  '3xl': 'sm:max-w-3xl',
   '4xl': 'sm:max-w-4xl',
+  '5xl': 'sm:max-w-5xl',
+}
+
+const MAX_WIDTH_STYLE: Record<NonNullable<AdaptiveDialogProps['maxWidth']>, string> = {
+  sm: 'min(94vw, 24rem)',
+  md: 'min(94vw, 28rem)',
+  lg: 'min(94vw, 32rem)',
+  xl: 'min(94vw, 36rem)',
+  '2xl': 'min(94vw, 42rem)',
+  '3xl': 'min(94vw, 48rem)',
+  '4xl': 'min(94vw, 56rem)',
+  '5xl': 'min(92vw, 70rem)',
 }
 
 export function AdaptiveDialog({
@@ -107,8 +120,8 @@ export function AdaptiveDialog({
       data-pmd-liquid="off"
       className={
         isDesktop
-          ? 'fixed inset-0 z-[120] flex items-center justify-center p-4 sm:p-6'
-          : 'fixed inset-0 z-[120] flex flex-col justify-end'
+          ? 'fixed inset-0 z-[220] flex items-center justify-center p-4 sm:p-6'
+          : 'fixed inset-0 z-[220] flex flex-col justify-end'
       }
     >
       {/* Dimming scrim */}
@@ -123,7 +136,7 @@ export function AdaptiveDialog({
         <div
           ref={contentRef}
           className={`pmd-surface-card menu-turun relative z-10 flex max-h-[90vh] w-full ${MAX_WIDTH_MAP[maxWidth]} flex-col overflow-hidden ${className}`}
-          style={{ borderRadius: '24px', boxShadow: 'var(--shadow-sheet)' }}
+          style={{ borderRadius: '24px', boxShadow: 'var(--shadow-sheet)', maxWidth: MAX_WIDTH_STYLE[maxWidth] }}
         >
           {(title || subtitle) && (
             <div
