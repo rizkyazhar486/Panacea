@@ -200,8 +200,15 @@ export interface TitikLingkar { volume: number; tekanan: number }
  * kembali ke tempat ia mulai.
  */
 export function lingkarTekananVolume(p: ParameterBilik, langkahPerFase = 24): TitikLingkar[] {
+  // This four-phase teaching cycle requires passive filling below opening pressure.
+  const edv = p.volumeAkhirDiastol
+  if (!Number.isSafeInteger(langkahPerFase) || langkahPerFase < 1 ||
+      ![edv, p.ees, p.afterload, p.v0, p.kekakuanPasif, p.eksponenPasif].every(Number.isFinite) ||
+      edv < p.v0 || p.ees <= 0 || p.afterload <= 0 || p.kekakuanPasif < 0 || p.eksponenPasif < 0) return []
   const esv = volumeAkhirSistolik(p)
-  const edv = Math.max(esv, p.volumeAkhirDiastol)
+  const pEd = tekananPasif(edv, p)
+  const peak = Math.min(p.afterload, tekananAkhirSistolik(edv, p))
+  if (pEd > peak) return []
   const titik: TitikLingkar[] = []
 
   // 1. Pengisian: dari ESV ke EDV mengikuti kurva pasif.
@@ -210,18 +217,17 @@ export function lingkarTekananVolume(p: ParameterBilik, langkahPerFase = 24): Ti
     titik.push({ volume: v, tekanan: tekananPasif(v, p) })
   }
   // 2. Kontraksi isovolumik: volume tetap, tekanan naik sampai katup membuka.
-  const pEd = tekananPasif(edv, p)
   for (let i = 1; i <= langkahPerFase; i++) {
-    titik.push({ volume: edv, tekanan: pEd + ((p.afterload - pEd) * i) / langkahPerFase })
+    titik.push({ volume: edv, tekanan: pEd + ((peak - pEd) * i) / langkahPerFase })
   }
   // 3. Ejeksi: volume turun pada tekanan arteri.
   for (let i = 1; i <= langkahPerFase; i++) {
-    titik.push({ volume: edv - ((edv - esv) * i) / langkahPerFase, tekanan: p.afterload })
+    titik.push({ volume: edv - ((edv - esv) * i) / langkahPerFase, tekanan: peak })
   }
   // 4. Relaksasi isovolumik: kembali turun ke tekanan pengisian di ESV.
   const pEs = tekananPasif(esv, p)
   for (let i = 1; i <= langkahPerFase; i++) {
-    titik.push({ volume: esv, tekanan: p.afterload - ((p.afterload - pEs) * i) / langkahPerFase })
+    titik.push({ volume: esv, tekanan: peak - ((peak - pEs) * i) / langkahPerFase })
   }
   return titik
 }
@@ -234,6 +240,7 @@ export function lingkarTekananVolume(p: ParameterBilik, langkahPerFase = 24): Ti
  * dan angka berpisah, uji akan menangkapnya.
  */
 export function kerjaSekuncup(lingkar: readonly TitikLingkar[]): number {
+  if (lingkar.length === 0) return Number.NaN
   let dua = 0
   for (let i = 0; i < lingkar.length; i++) {
     const a = lingkar[i]

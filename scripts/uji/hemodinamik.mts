@@ -215,3 +215,18 @@ console.log('Lingkar P-V: tertutup, lebarnya sama dengan isi sekuncup, tekanan a
   assert.equal(defaultMiliJoule.toFixed(1), '754.1')
   console.log('Kerja sekuncup: oracle persegi panjang, volume tetap, dan integral kontinu lulus.')
 }
+
+// With the valve shut the chamber reaches Ees * (EDV - V0), at fixed volume.
+for (const afterload of [63, 200]) {
+  const loop = lingkarTekananVolume({ ...BILIK_RUJUKAN, ees: 0.6, afterload })
+  assert.ok(loop.length > 0)
+  assert.ok(loop.every(point => point.volume === 120))
+  assert.equal(Math.max(...loop.map(point => point.tekanan)), 63)
+  assert.ok(dekat(kerjaSekuncupMilijoule(loop), 0))
+}
+// Passive end-diastolic pressure is 210.47 mmHg, already above 40 mmHg afterload.
+const unsupportedLoop = lingkarTekananVolume({ ...BILIK_RUJUKAN, volumeAkhirDiastol: 220, afterload: 40 })
+assert.deepEqual(unsupportedLoop, [])
+assert.ok(Number.isNaN(kerjaSekuncupMilijoule(unsupportedLoop)))
+const raisedAfterloadWork = kerjaSekuncupMilijoule(lingkarTekananVolume({ ...BILIK_RUJUKAN, afterload: 170 }))
+assert.ok(raisedAfterloadWork < kerjaSekuncupMilijoule(lingkarTekananVolume(BILIK_RUJUKAN)))
