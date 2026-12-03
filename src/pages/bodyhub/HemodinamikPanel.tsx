@@ -4,7 +4,7 @@ import {
   kandunganOksigen, isiSekuncup, curahJantung, fraksiEjeksi,
   hantaranOksigen, konsumsiOksigenFick, rasioEkstraksiOksigen,
   RUJUKAN_HEMODINAMIK as R,
-  BILIK_RUJUKAN, volumeAkhirSistolik, lingkarTekananVolume, kerjaSekuncupMilijoule, tekananPasif, tekananAkhirSistolik,
+  BILIK_RUJUKAN, volumeAkhirSistolik, lingkarTekananVolume, kerjaSekuncupMilijoule, tekananPasif,
   tekananAkhirSistolik, type ParameterBilik,
 } from '../../lib/hemodinamik'
 
