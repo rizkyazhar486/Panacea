@@ -216,6 +216,43 @@ import {
   }
 }
 
+// Independent reference: distances [0, 3, 4] mm and two shared voxels among sets of sizes 4 and 3.
+{
+  const spec = {
+    inspectionId: 'INDEPENDENT-CAI', partId: 'REFERENCE', toleranceMm: 4,
+    nominalPoints: [{ x: 0, y: 0, z: 0 }, { x: 3, y: 0, z: 0 }, { x: 0, y: 5, z: 0 }],
+    measuredPoints: [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }],
+    referenceMaskVoxels: ['a', 'b', 'c', 'd'],
+    measuredMaskVoxels: ['a', 'b', 'e'],
+  }
+  const result = runCaiInspectionGate(spec)
+  assert.equal(result.status, 'REJECTED_NCR_OPENED')
+  assert.ok(Math.abs(result.rmseMm - 2.886751345948129) < 1e-12)
+  assert.ok(Math.abs(result.maeMm - 2.3333333333333335) < 1e-12)
+  assert.equal(result.maxDeviationMm, 4)
+  assert.equal(result.withinToleranceRatio, 1)
+  assert.equal(result.diceSimilarityCoefficient, 0.5714285714285714)
+  assert.ok(result.ncr?.exceededMetrics.some(metric => metric.startsWith('dice_below_threshold')))
+
+  for (const thresholds of [
+    { maxAllowedRmseMm: Number.NaN }, { maxAllowedRmseMm: Infinity }, { maxAllowedRmseMm: -1 },
+    { minDiceRequired: Number.NaN }, { minDiceRequired: -0.01 }, { minDiceRequired: 1.01 },
+  ]) {
+    assert.equal(runCaiInspectionGate({ ...spec, ...thresholds }).status, 'ABSTAINED')
+  }
+
+  const pointOnly = { ...spec, referenceMaskVoxels: undefined, measuredMaskVoxels: undefined }
+  assert.equal(runCaiInspectionGate({ ...pointOnly, minDiceRequired: 0.8 }).status, 'ABSTAINED')
+  const noMasks = runCaiInspectionGate(pointOnly)
+  assert.equal(noMasks.status, 'PASSED')
+  assert.equal(noMasks.diceSimilarityCoefficient, null)
+  assert.equal(runCaiInspectionGate({
+    ...spec,
+    nominalPoints: [{ x: 0, y: 0, z: 0 }],
+    measuredPoints: [{ x: 1e200, y: 0, z: 0 }],
+  }).status, 'ABSTAINED')
+}
+
 // ── 6. Pure Domain Boundary Hygiene ──────────────────────────────────────────
 for (const path of [
   'src/domains/body-exposure/molecularPharmacologySolvers.ts',
