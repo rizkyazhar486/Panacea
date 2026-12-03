@@ -3,7 +3,7 @@ import {
   kandunganOksigen, isiSekuncup, curahJantung, fraksiEjeksi,
   hantaranOksigen, konsumsiOksigenFick, curahJantungFick, rasioEkstraksiOksigen,
   HUFNER, KELARUTAN_PLASMA, RUJUKAN_HEMODINAMIK as R,
-  BILIK_RUJUKAN, volumeAkhirSistolik, lingkarTekananVolume, kerjaSekuncup, tekananPasif,
+  BILIK_RUJUKAN, volumeAkhirSistolik, lingkarTekananVolume, kerjaSekuncup, kerjaSekuncupMilijoule, tekananPasif,
 } from '../../src/lib/hemodinamik.ts'
 
 const dekat = (a: number, b: number, tol = 1e-9) => Math.abs(a - b) <= tol
@@ -183,3 +183,35 @@ console.log('Hemodinamik: rantai rujukan mendarat pada CaO2 20 mL/dL, DO2 ~1000 
 }
 
 console.log('Lingkar P-V: tertutup, lebarnya sama dengan isi sekuncup, tekanan akhir-diastolik 10 mmHg, dan afterload/kontraktilitas/preload menggesernya ke tiga arah yang berbeda.')
+
+// Independent rectangular loop: (120 − 60) mL × (90 − 10) mmHg = 4800 mmHg·mL.
+// Convert in SI: 60e-6 m³ × (80 × 133.3224) Pa × 1000 mJ/J = 639.94752 mJ.
+{
+  const rectangle = [
+    { volume: 60, tekanan: 10 },
+    { volume: 120, tekanan: 10 },
+    { volume: 120, tekanan: 90 },
+    { volume: 60, tekanan: 90 },
+  ]
+  assert.equal(kerjaSekuncup(rectangle), 4800)
+  assert.ok(dekat(kerjaSekuncupMilijoule(rectangle), 639.94752, 1e-9))
+  const noEjection = lingkarTekananVolume({ ...BILIK_RUJUKAN, afterload: 200, ees: 0.6 })
+  assert.ok(dekat(kerjaSekuncupMilijoule(noEjection), 0, 1e-9))
+}
+
+// Continuous oracle: integrate the pressure gap along the volume axis.
+// ESV = 15 mL + 90 mmHg / (2.3 mmHg/mL), ΔV = 120 mL − ESV.
+// Integral = (90 + .45)ΔV − (.45/.03)[exp(.03(120−15)) − exp(.03(ESV−15))].
+// This is independent of the sampled polygon area used by the engine.
+{
+  const esv = 15 + 90 / 2.3
+  const exactMiliJoule = ((90 + 0.45) * (120 - esv)
+    - (0.45 / 0.03) * (Math.exp(0.03 * (120 - 15)) - Math.exp(0.03 * (esv - 15))))
+    * 133.3224 * 1e-6 * 1000
+  const defaultMiliJoule = kerjaSekuncupMilijoule(lingkarTekananVolume(BILIK_RUJUKAN))
+  const refinedMiliJoule = kerjaSekuncupMilijoule(lingkarTekananVolume(BILIK_RUJUKAN, 96))
+  assert.ok(dekat(defaultMiliJoule, exactMiliJoule, 0.03))
+  assert.ok(dekat(refinedMiliJoule, exactMiliJoule, 0.002))
+  assert.equal(defaultMiliJoule.toFixed(1), '754.1')
+  console.log('Kerja sekuncup: oracle persegi panjang, volume tetap, dan integral kontinu lulus.')
+}

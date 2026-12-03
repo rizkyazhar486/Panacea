@@ -4,7 +4,7 @@ import {
   kandunganOksigen, isiSekuncup, curahJantung, fraksiEjeksi,
   hantaranOksigen, konsumsiOksigenFick, rasioEkstraksiOksigen,
   RUJUKAN_HEMODINAMIK as R,
-  BILIK_RUJUKAN, volumeAkhirSistolik, lingkarTekananVolume, kerjaSekuncup, tekananPasif,
+  BILIK_RUJUKAN, volumeAkhirSistolik, lingkarTekananVolume, kerjaSekuncupMilijoule, tekananPasif,
   tekananAkhirSistolik, type ParameterBilik,
 } from '../../lib/hemodinamik'
 
@@ -210,7 +210,7 @@ export function HemodinamikPanel() {
   // dan angka-angkanya tidak bisa menceritakan dua hal yang berbeda.
   const bilik = useMemo(() => ({ ...BILIK_RUJUKAN, afterload, ees, volumeAkhirDiastol: edv }), [afterload, ees, edv])
   const esvLingkar = volumeAkhirSistolik(bilik)
-  const kerja = useMemo(() => kerjaSekuncup(lingkarTekananVolume(bilik)), [bilik])
+  const kerjaMiliJoule = useMemo(() => kerjaSekuncupMilijoule(lingkarTekananVolume(bilik)), [bilik])
 
   const h = useMemo(() => {
     const sv = Math.max(0, isiSekuncup(edv, esv))
@@ -277,7 +277,7 @@ export function HemodinamikPanel() {
         <div className="mt-2 grid grid-cols-3 gap-2">
           <Angka2 nilai={esvLingkar.toFixed(0)} satuan="mL" label="End-systolic" />
           <Angka2 nilai={(edv - esvLingkar).toFixed(0)} satuan="mL" label="Loop width = SV" />
-          <Angka2 nilai={(kerja / 1000).toFixed(1)} satuan="J·10⁻³" label="Stroke work" />
+          <Angka2 nilai={kerjaMiliJoule.toFixed(1)} satuan="mJ" label="Stroke work" />
         </div>
         <Geser label="Afterload (aortic pressure)" nilai={afterload} min={RENTANG_HEMODINAMIK.afterload.min} maks={RENTANG_HEMODINAMIK.afterload.maks} onUbah={setAfterload} satuan="mmHg" />
         <Geser label="Contractility (Ees)" nilai={ees} min={RENTANG_HEMODINAMIK.ees.min} maks={RENTANG_HEMODINAMIK.ees.maks} step={0.1} onUbah={setEes} satuan="mmHg/mL" />

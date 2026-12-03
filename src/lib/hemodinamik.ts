@@ -242,3 +242,11 @@ export function kerjaSekuncup(lingkar: readonly TitikLingkar[]): number {
   }
   return Math.abs(dua) / 2
 }
+
+/** Kerja sekuncup dalam mJ. Konvensi NIST: 1 mmHg = 133.3224 Pa.
+ * https://www.nist.gov/pml/special-publication-811/nist-guide-si-appendix-b-conversion-factors/nist-guide-si-appendix-b8
+ * 1 mL = 10⁻⁶ m³ dan 1 Pa·m³ = 1 J, jadi 1 mmHg·mL = 0.1333224 mJ.
+ */
+export function kerjaSekuncupMilijoule(lingkar: readonly TitikLingkar[]): number {
+  return kerjaSekuncup(lingkar) * 0.1333224
+}
