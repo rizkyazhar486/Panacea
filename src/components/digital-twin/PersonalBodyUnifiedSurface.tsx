@@ -1,10 +1,12 @@
 import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import type { BodySystemId } from '../../lib/bodySystemSourceWave'
 import { sharePersonalBodyCanvas } from '../../lib/sharePersonalBody'
 import { PersonalBodyAvatar3D } from '../PersonalBodyAvatar3D'
 import { Portal } from '../Portal'
 import { SurfaceGuide } from '../SurfaceGuide'
 import { BatasKlaimKesehatan } from '../BatasKlaimKesehatan'
+import { AdaptiveDialog } from '../../shared/adaptive/AdaptiveDialog'
 
 const PersonalBodyGlassTelemetry = lazy(() => import('./PersonalBodyGlassTelemetry').then(m => ({ default: m.PersonalBodyGlassTelemetry })))
 const UnifiedHumanSimulationProjector = lazy(() => import('../../pages/bodyhub/UnifiedHumanSimulationProjector'))
@@ -194,26 +196,15 @@ function PermukaanTubuh({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {mode === 'overview' && onOpenFullBody ? (
-              <button
-                type="button"
-                data-pmd-native="true"
-                onClick={onOpenFullBody}
-                style={{ backgroundColor: '#047857', color: '#ffffff' }}
-                className="min-h-[36px] shrink-0 cursor-pointer rounded-full px-3.5 text-xs font-bold shadow-2xs transition hover:brightness-95"
-              >
-                Open Body &amp; Clinical →
-              </button>
-            ) : null}
-
             {cameraCapture ? (
               <button
                 type="button"
                 data-pmd-native="true"
-                onClick={() => setScanOpen((value) => !value)}
+                aria-haspopup="dialog"
+                onClick={() => setScanOpen(true)}
                 className="pmd-btn-secondary min-h-[36px] shrink-0 rounded-full px-3.5 text-xs font-bold"
               >
-                {scanOpen ? 'Close scan' : 'Scan'}
+                Scan
               </button>
             ) : null}
 
@@ -297,16 +288,46 @@ function PermukaanTubuh({
         </div>
       </div>
 
-      {cameraCapture && scanOpen ? (
-        <div className="border-t border-black/10 p-3 dark:border-white/10 sm:p-4">
+      {cameraCapture ? (
+        <AdaptiveDialog
+          isOpen={scanOpen}
+          onClose={() => setScanOpen(false)}
+          title="3D Surface Avatar Scan"
+          subtitle="Guided 9-angle RGB camera capture for My Body"
+          maxWidth="5xl"
+          footer={(
+            <div className="flex w-full flex-wrap items-center justify-between gap-2">
+              <Link
+                to="/scan"
+                onClick={() => {
+                  setScanOpen(false)
+                  onClose?.()
+                }}
+                className="text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
+              >
+                Open Full Scan Studio (Archetype · Skin · Brain) →
+              </Link>
+              <button
+                type="button"
+                data-pmd-native="true"
+                onClick={() => setScanOpen(false)}
+                className="pmd-btn-secondary w-full rounded-xl px-4 py-2 text-sm font-semibold sm:w-auto"
+              >
+                Done
+              </button>
+            </div>
+          )}
+        >
           <Suspense fallback={<div className="grid min-h-56 place-items-center text-xs font-bold text-slate-500 dark:text-white/55">Opening camera…</div>}>
-            <PersonalAvatarCameraCapture />
+            <PersonalAvatarCameraCapture embedded />
           </Suspense>
-        </div>
+        </AdaptiveDialog>
       ) : null}
 
       <footer className="space-y-4 border-t border-black/10 px-4 py-4 dark:border-white/10 sm:px-5">
-        <Suspense fallback={null}><PersonalBodyGlassTelemetry /></Suspense>
+        <Suspense fallback={null}>
+          <PersonalBodyGlassTelemetry compact={mode === 'overview' || compact} onOpenFullBody={onOpenFullBody} />
+        </Suspense>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-[11px] leading-relaxed text-slate-600 dark:text-white/65">Your outer avatar is personal; internal anatomy is a source-backed reference.</p>
           <SurfaceGuide

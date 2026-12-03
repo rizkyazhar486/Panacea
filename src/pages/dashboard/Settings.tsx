@@ -41,6 +41,7 @@ import { enablePush, disablePush, pushStatus, resyncPush, type PushStatus } from
 import { InstallApp } from '../../components/InstallApp'
 import { OfflineReady, type OfflinePage } from '../../components/OfflineReady'
 import { api, backendEnabled } from '../../lib/api'
+import { SearchableSelect } from '../../components/ui/SearchableSelect'
 
 const OFFLINE_PAGES: OfflinePage[] = [
   { label: 'Athlete', imp: () => import('../Athlete') },
@@ -254,26 +255,22 @@ export function Settings() {
       style={{ fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif' }}
       className="mx-auto w-full max-w-6xl pb-10"
     >
-      {/* Mobile compact quick-jump pills (< 1024px) */}
-      <div className="no-scrollbar mb-4 flex gap-1.5 overflow-x-auto pb-1 lg:hidden">
-        {navItems.map((item) => {
-          const active = activeSection === item.id
-          return (
-            <button
-              key={item.id}
-              type="button"
-              data-pmd-native="true"
-                    onClick={() => jumpTo(item.id)}
-              className={`inline-flex min-h-[44px] lg:min-h-[44px] lg:min-h-[34px] shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[12px] font-semibold transition ${
-                active
-                  ? 'bg-emerald-700 text-white shadow-2xs'
-                  : 'border border-black/[0.08] bg-white text-slate-600 dark:border-white/10 dark:bg-[#15171b] dark:text-slate-300'
-              }`}
-            >
+      {/* Mobile searchable section picker (< 1024px) */}
+      <div className="mb-4 lg:hidden">
+        <SearchableSelect
+          id="settings-section-mobile"
+          aria-label="Settings section"
+          searchPlaceholder="Search settings section…"
+          value={activeSection}
+          onChange={(e) => jumpTo(e.target.value as SettingsSectionId)}
+          className="w-full rounded-xl border border-black/[0.08] bg-white px-3.5 py-2.5 text-[13px] font-semibold text-slate-900 shadow-2xs dark:border-white/15 dark:bg-[#15171b] dark:text-white"
+        >
+          {navItems.map((item) => (
+            <option key={item.id} value={item.id}>
               {item.label}
-            </button>
-          )
-        })}
+            </option>
+          ))}
+        </SearchableSelect>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[260px_minmax(0,1fr)] lg:items-start lg:gap-8">
@@ -542,46 +539,65 @@ export function Settings() {
             />
             <div className="space-y-3">
               <div className="rounded-2xl border border-black/[0.06] bg-slate-50/70 p-3.5 dark:border-white/10 dark:bg-white/[0.03]">
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                  <span className="text-[14px] font-medium text-slate-900 dark:text-white">Auto-Export on Sync</span>
-                  <div
-                    className="grid grid-cols-2 gap-1 rounded-xl bg-slate-900/[0.05] p-1 dark:bg-white/[0.07] sm:inline-flex"
-                    role="radiogroup"
-                    aria-label="Auto-Export on Sync"
-                  >
-                    {(
-                      [
-                        { id: 'off', label: 'Off' },
-                        { id: 'local', label: 'Local Download' },
-                        { id: 'neon', label: 'Neon Cloud' },
-                        { id: 'both', label: 'Both' },
-                      ] as const
-                    ).map((opt) => {
-                      const active = autoExportMode === opt.id
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          role="radio"
-                          aria-checked={active}
-                          data-pmd-native="true"
-                                            onClick={() => changeAutoExportMode(opt.id)}
-                          style={{
-                                                        backgroundColor: active ? '#047857' : 'transparent',
-                            color: active ? '#ffffff' : undefined,
-                          }}
-                          className={`min-h-[44px] lg:min-h-[44px] lg:min-h-[34px] cursor-pointer whitespace-nowrap rounded-lg px-2.5 py-1 text-[12px] font-semibold transition ${
-                            active
-                              ? 'shadow-2xs'
-                              : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
-                          }`}
+                {(() => {
+                  const exportModes = [
+                    { id: 'off', label: 'Off' },
+                    { id: 'local', label: 'Local Download' },
+                    { id: 'neon', label: 'Neon Cloud' },
+                    { id: 'both', label: 'Both' },
+                  ] as const
+                  return (
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                      <span className="text-[14px] font-medium text-slate-900 dark:text-white">Auto-Export on Sync</span>
+                      <div className="sm:hidden">
+                        <SearchableSelect
+                          id="settings-auto-export-mobile"
+                          aria-label="Auto-Export on Sync"
+                          searchPlaceholder="Search export mode…"
+                          value={autoExportMode}
+                          onChange={(e) => changeAutoExportMode(e.target.value as AutoExportMode)}
+                          className="w-full rounded-xl border border-black/[0.08] bg-white px-3.5 py-2.5 text-[13px] font-semibold text-slate-900 dark:border-white/12 dark:bg-white/[0.06] dark:text-white"
                         >
-                          {opt.label}
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
+                          {exportModes.map((opt) => (
+                            <option key={opt.id} value={opt.id}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </SearchableSelect>
+                      </div>
+                      <div
+                        className="hidden gap-1 rounded-xl bg-slate-900/[0.05] p-1 dark:bg-white/[0.07] sm:inline-flex"
+                        role="radiogroup"
+                        aria-label="Auto-Export on Sync"
+                      >
+                        {exportModes.map((opt) => {
+                          const active = autoExportMode === opt.id
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              role="radio"
+                              aria-checked={active}
+                              data-pmd-native="true"
+                              onClick={() => changeAutoExportMode(opt.id)}
+                              style={{
+                                backgroundColor: active ? '#047857' : 'transparent',
+                                color: active ? '#ffffff' : undefined,
+                              }}
+                              className={`min-h-[44px] lg:min-h-[34px] cursor-pointer whitespace-nowrap rounded-lg px-2.5 py-1 text-[12px] font-semibold transition ${
+                                active
+                                  ? 'shadow-2xs'
+                                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )
+                })()}
                 <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {(
                     [
@@ -703,7 +719,24 @@ function FeedbackCard({ simple: S }: { simple: boolean }) {
         subtitle="Send feedback straight to the developer — all of it is read"
         iconBg="bg-teal-500/12 text-teal-600 dark:bg-teal-400/15 dark:text-teal-300"
       />
-      <div className="flex flex-wrap gap-1.5">
+      <div className="sm:hidden">
+        <SearchableSelect
+          id="settings-feedback-kind-mobile"
+          aria-label="Feedback category"
+          searchPlaceholder="Search category…"
+          value={kind}
+          onChange={(e) => setKind(e.target.value as typeof kind)}
+          className="w-full rounded-xl border border-black/[0.08] bg-slate-50/70 px-3.5 py-2.5 text-[13px] font-semibold text-slate-900 dark:border-white/12 dark:bg-white/[0.04] dark:text-white"
+        >
+          {(['Suggestion', 'Problem/Bug', 'Question', 'Compliment', 'Feature Request'] as const).map((k) => (
+            <option key={k} value={k}>
+              {k}
+            </option>
+          ))}
+        </SearchableSelect>
+      </div>
+
+      <div className="hidden flex-wrap gap-1.5 sm:flex">
         {(['Suggestion', 'Problem/Bug', 'Question', 'Compliment', 'Feature Request'] as const).map((k) => {
           const active = kind === k
           return (
@@ -711,13 +744,13 @@ function FeedbackCard({ simple: S }: { simple: boolean }) {
               key={k}
               type="button"
               data-pmd-native="true"
-                    onClick={() => setKind(k)}
+              onClick={() => setKind(k)}
               style={{
                 height: 32,
-                                backgroundColor: active ? '#047857' : undefined,
+                backgroundColor: active ? '#047857' : undefined,
                 color: active ? '#ffffff' : undefined,
               }}
-              className={`min-h-[44px] lg:min-h-[44px] lg:min-h-[34px] cursor-pointer rounded-full px-3 text-[12px] font-semibold transition ${
+              className={`min-h-[34px] cursor-pointer rounded-full px-3 text-[12px] font-semibold transition ${
                 active
                   ? 'shadow-2xs'
                   : 'border border-black/[0.06] bg-slate-100/80 text-slate-600 hover:bg-slate-200/70 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-300'
@@ -971,11 +1004,11 @@ function ToggleRow({ title, sub, on, onToggle, simple: S }: { title: string; sub
       aria-checked={on}
       data-pmd-native="true"
       onClick={() => onToggle(!on)}
-      className={`flex w-full cursor-pointer items-center justify-between gap-4 px-4 text-left transition hover:bg-black/[0.02] dark:hover:bg-white/[0.03] ${S ? 'min-h-[60px] py-3.5' : 'min-h-[54px] py-3'}`}
+      className={`flex w-full cursor-pointer items-center justify-between gap-4 whitespace-normal px-4 text-left transition hover:bg-black/[0.02] dark:hover:bg-white/[0.03] ${S ? 'min-h-[60px] py-3.5' : 'min-h-[54px] py-3'}`}
     >
-      <span className="min-w-0">
-        <span className={`block font-medium text-slate-900 dark:text-white ${S ? 'text-base' : 'text-[14px]'}`}>{title}</span>
-        <span className="mt-0.5 block text-[12px] leading-snug text-slate-500 dark:text-slate-400">{sub}</span>
+      <span className="min-w-0 flex-1 whitespace-normal">
+        <span className={`block whitespace-normal break-words font-medium text-slate-900 dark:text-white ${S ? 'text-base' : 'text-[14px]'}`}>{title}</span>
+        <span className="mt-0.5 block whitespace-normal break-words text-[12px] leading-snug text-slate-500 dark:text-slate-400">{sub}</span>
       </span>
       <span
         aria-hidden="true"
@@ -998,14 +1031,14 @@ function LinkRow({ icon, title, sub, onClick, simple: S }: { icon: ReactNode; ti
       type="button"
       data-pmd-native="true"
       onClick={onClick}
-      className={`flex w-full cursor-pointer items-center gap-3 px-4 text-left transition hover:bg-black/[0.025] dark:hover:bg-white/[0.04] ${S ? 'min-h-[60px] py-3.5' : 'min-h-[54px] py-3'}`}
+      className={`flex w-full cursor-pointer items-center gap-3 whitespace-normal px-4 text-left transition hover:bg-black/[0.025] dark:hover:bg-white/[0.04] ${S ? 'min-h-[60px] py-3.5' : 'min-h-[54px] py-3'}`}
     >
       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-500/12 text-[#047857] dark:bg-emerald-500/18 dark:text-emerald-300">
         {icon}
       </span>
-      <span className="min-w-0 flex-1">
-        <span className={`block font-medium text-slate-900 dark:text-white ${S ? 'text-base' : 'text-[14px]'}`}>{title}</span>
-        <span className="block text-[12px] text-slate-500 dark:text-slate-400">{sub}</span>
+      <span className="min-w-0 flex-1 whitespace-normal">
+        <span className={`block whitespace-normal break-words font-medium text-slate-900 dark:text-white ${S ? 'text-base' : 'text-[14px]'}`}>{title}</span>
+        <span className="mt-0.5 block whitespace-normal break-words text-[12px] leading-snug text-slate-500 dark:text-slate-400">{sub}</span>
       </span>
       <IconChevronRight size={17} className="shrink-0 text-slate-400" />
     </button>
