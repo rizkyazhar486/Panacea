@@ -1,26 +1,30 @@
 import { useEffect, useRef, useState } from 'react'
 import wasmLoaderPath from '@mediapipe/tasks-vision/vision_wasm_internal.js?url'
 import wasmBinaryPath from '@mediapipe/tasks-vision/vision_wasm_internal.wasm?url'
-import { boundedOrbit, clamp, pinchActive, readHand, spreadDistance, type HandSample } from './spatialGestureMath'
+import { boundedOrbit, clamp, pinchActive, readHand, smoothPointer, spreadDistance, type HandSample } from './spatialGestureMath'
 
+import type { AtlasRepresentation } from './atlasRepresentation'
+
+// A single spatial viewer may request or hold the camera in this document.
+let cameraOwner: symbol | null = null
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'
 export type SpatialCommand =
   | { kind: 'orbit'; x: number; y: number }
   | { kind: 'zoom'; factor: number }
   | { kind: 'pick'; x: number; y: number }
-  | { kind: 'spread'; amount: number }
-type Mode = 'orbit' | 'select' | 'particles'
-type Props = { onCommand: (command: SpatialCommand) => void; particles: number | null; onParticles: (value: number | null) => void }
+  | { kind: 'spread' | 'unfold'; amount: number }
+type Mode = 'orbit' | 'select' | 'particles' | 'unfold'
+type Props = { unfold: number; onUnfold: (amount: number) => void; representation: AtlasRepresentation; onRepresentation: (mode: AtlasRepresentation) => void; onCommand: (command: SpatialCommand) => void; particles: number | null; onParticles: (value: number | null) => void }
 
-export default function SpatialHandControls({ onCommand, particles, onParticles }: Props) {
+export default function SpatialHandControls({ onCommand, particles, onParticles, representation, onRepresentation, unfold, onUnfold }: Props) {
   const [open, setOpen] = useState(false)
   const [status, setStatus] = useState<'off' | 'loading' | 'live' | 'error'>('off')
   const [message, setMessage] = useState('')
   const [mode, setMode] = useState<Mode>('orbit')
   const videoRef = useRef<HTMLVideoElement>(null)
   const cancelRef = useRef<() => void>(() => undefined)
-  const current = useRef({ onCommand, mode })
-  current.current = { onCommand, mode }
+  const current = useRef({ onCommand, mode, particlesEnabled: particles !== null })
+  current.current = { onCommand, mode, particlesEnabled: particles !== null }
 
   function stop() {
     cancelRef.current()
@@ -32,20 +36,43 @@ export default function SpatialHandControls({ onCommand, particles, onParticles 
     const hidden = () => {
       if (document.hidden) { cancelRef.current(); setStatus('off'); setMessage('Camera stopped when the tab was hidden.') }
     }
+    const leave = () => { cancelRef.current(); setStatus('off'); setMessage('Camera stopped.') }
+    window.addEventListener('pagehide', leave)
     document.addEventListener('visibilitychange', hidden)
-    return () => { document.removeEventListener('visibilitychange', hidden); cancelRef.current() }
+    return () => { window.removeEventListener('pagehide', leave); document.removeEventListener('visibilitychange', hidden); cancelRef.current() }
   }, [])
 
   async function start() {
     cancelRef.current()
     const video = videoRef.current
     if (!video || !navigator.mediaDevices?.getUserMedia) { setStatus('error'); setMessage('Camera unavailable. Touch and mouse still work.'); return }
+    if (document.hidden || cameraOwner !== null) {
+      setStatus('error')
+      setMessage('Open a visible atlas and stop its other spatial camera session before starting.')
+      return
+    }
+    const owner = Symbol()
+    cameraOwner = owner
+    let permissionPending = true
+    const releaseOwner = () => { if (cameraOwner === owner) cameraOwner = null }
     let cancelled = false
     let stream: MediaStream | null = null
     let model: { close(): void } | null = null
     let timer: ReturnType<typeof setTimeout> | null = null
+    const interrupted = () => {
+      if (cancelled) return
+      cancel()
+      setStatus('error')
+      setMessage('Camera interrupted. Restart it or use the manual controls.')
+    }
     const cancel = () => {
+      if (cancelled) return
       cancelled = true
+      if (!permissionPending) releaseOwner()
+      for (const track of stream?.getVideoTracks() ?? []) {
+        track.removeEventListener('ended', interrupted)
+        track.removeEventListener('mute', interrupted)
+      }
       if (timer !== null) clearTimeout(timer)
       stream?.getTracks().forEach(track => track.stop())
       if (video.srcObject === stream) video.srcObject = null
@@ -57,8 +84,19 @@ export default function SpatialHandControls({ onCommand, particles, onParticles 
     setMessage('Requesting camera and loading the local hand model…')
     try {
       const acquired = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24 } } })
-      if (cancelled) { acquired.getTracks().forEach(track => track.stop()); return }
+      permissionPending = false
+      if (cancelled) { acquired.getTracks().forEach(track => track.stop()); releaseOwner(); return }
       stream = acquired
+      const tracks = stream.getVideoTracks()
+      if (!tracks.length || tracks.some(track => track.readyState !== 'live' || track.muted)) {
+        interrupted()
+        return
+      }
+      for (const track of tracks) {
+        track.addEventListener('ended', interrupted)
+        track.addEventListener('mute', interrupted)
+      }
+      setMessage('Camera active · loading the on-device hand model…')
       video.srcObject = stream
       await video.play()
       if (cancelled) return
@@ -79,25 +117,41 @@ export default function SpatialHandControls({ onCommand, particles, onParticles 
       let lastSpread: number | null = null
       let lastMode = current.current.mode
       let lastVideo = -1
+      let lastFrameAt = performance.now()
+      let lastHand = ''
       const reset = () => { last = null; pinched = false; armed = false; stable = 0; lastSpread = null }
       const loop = () => {
         if (cancelled) return
         try {
           if (!stream?.getVideoTracks().some(track => track.readyState === 'live')) throw Error('Camera stopped')
-          if (video.readyState >= 2 && video.currentTime !== lastVideo) {
+          const now = performance.now()
+          if (now - lastFrameAt > 350) reset()
+          if (now - lastFrameAt > 2500) throw Error('Camera frames stalled')
+          if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0 && video.currentTime !== lastVideo) {
+            const elapsedMs = now - lastFrameAt
+            lastFrameAt = now
             lastVideo = video.currentTime
             const { mode: action, onCommand: send } = current.current
             if (action !== lastMode) { reset(); lastMode = action }
-            const hands = detector.detectForVideo(video, performance.now()).landmarks.map(readHand).filter((hand): hand is HandSample => hand !== null)
-            if (hands.length === 2) {
+            const result = detector.detectForVideo(video, now)
+            const hands = result.landmarks.map(points => readHand(points, video.videoWidth / video.videoHeight))
+            const identity = result.handedness[0]?.[0]?.categoryName ?? ''
+            if (hands.length === 1 && identity !== lastHand) reset()
+            lastHand = hands.length === 1 ? identity : ''
+            // Missing geometry for either hand suppresses the whole pair.
+            const first = hands[0]
+            const second = hands[1]
+            if (hands.length === 2 && first && second) {
               last = null; pinched = false; armed = false; stable = 0
-              const distance = spreadDistance(hands[0], hands[1])
-              if (action === 'particles') send({ kind: 'spread', amount: clamp((distance - 0.12)/0.56, 0, 1) })
+              const distance = spreadDistance(first, second)
+              const amount = clamp((distance - 0.12) / 0.56, 0, 1)
+              if (action === 'unfold') send({kind: 'unfold', amount})
+              else if (action === 'particles' && current.current.particlesEnabled) send({ kind: 'spread', amount })
               else if (action === 'orbit' && lastSpread !== null) send({ kind: 'zoom', factor: clamp(lastSpread/distance, 0.94, 1.06) })
               lastSpread = distance
-            } else if (hands.length === 1) {
+            } else if (hands.length === 1 && first) {
               lastSpread = null
-              const hand = hands[0]
+              const hand = smoothPointer(last, first, elapsedMs)
               const next = pinchActive(pinched, hand.pinch)
               if (!next) { armed = true; stable = 0 }
               else if (armed) {
@@ -118,6 +172,8 @@ export default function SpatialHandControls({ onCommand, particles, onParticles 
       }
       loop()
     } catch {
+      permissionPending = false
+      if (cancelled) releaseOwner()
       if (!cancelled) { cancel(); setStatus('error'); setMessage('Camera permission or hand model unavailable. Touch and mouse still work.') }
     }
   }
@@ -130,10 +186,22 @@ export default function SpatialHandControls({ onCommand, particles, onParticles 
         <button type="button" className="min-h-11 w-full rounded border border-white/30 px-2" onClick={() => status === 'live' || status === 'loading' ? stop() : void start()}>{status === 'live' || status === 'loading' ? 'Stop camera' : 'Start camera'}</button>
         <video ref={videoRef} muted playsInline className={status === 'live' ? 'w-full rounded [transform:scaleX(-1)]' : 'hidden'} aria-label="Local mirrored camera preview" />
         <p role="status" aria-live="polite">{message}</p>
+        <label className="block">Atlas appearance
+          <select value={representation} className="block min-h-11 w-full rounded bg-neutral-900 p-1" onChange={e => onRepresentation(e.target.value as AtlasRepresentation)}>
+            <option value="surface">Anatomical surface</option>
+            <option value="cyan">Transparent cyan surface</option>
+            <option value="wireframe">Mesh wireframe</option>
+          </select>
+        </label>
+        <label className="block">Exploded view · {Math.round(unfold * 100)}%
+          <input aria-label="Exploded view" type="range" min={0} max={1} step={0.01}
+            value={unfold} onChange={e => onUnfold(Number(e.target.value))} className="block w-full" />
+        </label>
         <label className="block">Gesture mode
           <select value={mode} className="mt-1 min-h-11 w-full rounded bg-neutral-900 p-1" onChange={e => setMode(e.target.value as Mode)}>
             <option value="orbit">Pinch and drag / two-hand zoom</option>
             <option value="select">Open then pinch to inspect</option>
+            <option value="unfold">Two-hand exploded view</option>
             <option value="particles">Two-hand particle spread</option>
           </select>
         </label>

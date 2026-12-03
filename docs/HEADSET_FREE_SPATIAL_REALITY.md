@@ -21,3 +21,18 @@ The Body overview and /body-exposure use the existing AtlasViewer. A Spatial lau
 - Release via normal PR CI and production build-info exact SHA, followed by real-device test. No VR or camera requirement for basic use.
 
 References: https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker/web_js ; https://threejs.org/docs/#api/en/objects/Points ; https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia
+
+## Corrective verification, 4 December 2026
+
+The reference atlas offers anatomical surface, transparent cyan and wireframe in its existing Spatial control. All three use the same loaded mesh, camera, picked entity and dissection state. The exploded-view slider reuses the Body dissection transform. In the two-hand exploded-view mode the same 0–1 value controls separation. This transform illustrates assembly geometry. The particle overlay samples vertex positions and its spread is dimensionless.
+
+| Capability | Implementation and test | Evidence and limits |
+|---|---|---|
+| Appearance | `Body3D.tsx`, `atlasRepresentation.ts`, `scripts/qa/spatial-hand-lifecycle.mjs` | Chromium rendered the repository skeletal GLB on one canvas. Switching cyan and wireframe changed the rendered pixels. Restoring the anatomical material restored the initial image. This fixture uses software WebGL. |
+| Hand coordinates | `spatialGestureMath.ts`, `scripts/uji/spatial-gesture-math.mts` | A 56 px fingertip separation and 200 px palm give a 0.28 pinch ratio in landscape and portrait. Input uses image width and height. A 45 ms time constant filters the display pointer. The visibility, timing and confidence thresholds are interaction heuristics. |
+| Optical input lifecycle | `SpatialHandControls.tsx`, `scripts/qa/spatial-hand-lifecycle.mjs` | The spatial camera has one owner per document, including a pending permission prompt. Stop, track interruption, hidden document and unmount release acquired tracks. Late permission results are discarded. An interruption requires deliberate restart. |
+| Model loading | Same smoke command with `SPATIAL_REAL_DETECTOR=1` | Chromium loaded the packaged WASM and pinned external MediaPipe model with a synthetic browser camera. This verifies asset compatibility and initialization. Accuracy on a physical hand and real-device timing remain unknown. |
+| Access and deployment baseline | Production frontend marker `ec8fd8c360f72c741b0abb44b384c6c4ebf5c8a5`, clean artifact | An anonymous 390 × 844 Chromium session reached Body Explorer. Body and Clinical workspace links showed the public landing experience. Authenticated clinical projection, patient-specific geometry, headset-free AR and head tracking have no release proof here. |
+| Other branches | #3090 contains a separate spatial command surface. #3087 contains a CAE studio. #3022 supplied the merged shared-viewer path. #1706 was closed unmerged. | This integration uses the existing Body viewport. Geometry appearance and hand input produce visual commands only. |
+
+Use `node scripts/uji/spatial-gesture-math.mts` and `node scripts/qa/spatial-hand-lifecycle.mjs` after installing the repository and browser dependencies. The default smoke uses a fake camera and a deterministic detector. The real-detector variant requires access to the pinned model. A camera-free render check follows the lifecycle cases. Production GO also requires the exact merged build marker, the actual deployed journey and appropriate device-specific evidence. The 30-minute memory, thermal and gesture latency targets remain open.

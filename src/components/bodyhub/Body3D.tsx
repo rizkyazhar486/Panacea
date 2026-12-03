@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { SpatialCommand } from './SpatialHandControls'
+import { applyAtlasRepresentation, type AtlasRepresentation } from './atlasRepresentation'
 import { makeAtlasParticles } from './atlasParticles'
 
 const SpatialHandControls = lazy(() => import('./SpatialHandControls'))
@@ -154,7 +155,7 @@ function isDescendantOf(obj: THREE.Object3D, ancestor: THREE.Object3D): boolean 
  * diseksi, atau teks bantu sumber yang disembunyikan.
  */
 function kandidatPilih(obj: THREE.Object3D): PickCandidate {
-  let visible = true
+  let visible = obj.layers.isEnabled(0)
   for (let p: THREE.Object3D | null = obj; p; p = p.parent) {
     if (!p.visible) { visible = false; break }
   }
@@ -430,6 +431,9 @@ export function Body3D({
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const spatialCommandRef = useRef<(command: SpatialCommand) => void>(() => undefined)
+  const [spatialUnfold, setSpatialUnfold] = useState<number | null>(null)
+  const displayedUnfold = spatialInteraction && renderMode === 'anatomy' ? spatialUnfold ?? unfold : unfold
+  const [representation, setRepresentation] = useState<AtlasRepresentation>('surface')
   const [particleSpread, setParticleSpread] = useState<number | null>(null)
   const particlesRef = useRef<ReturnType<typeof makeAtlasParticles>>(null)
   const particlesEnabled = spatialInteraction && renderMode === 'anatomy' && particleSpread !== null
@@ -743,7 +747,13 @@ export function Body3D({
     }
     spatialCommandRef.current = (command) => {
       if (document.hidden || !inViewport || contextLifecycle.isLost()) return
-      if (command.kind === 'spread') { setParticleSpread(Math.max(0, Math.min(1, command.amount))); return }
+      if (command.kind === 'spread' || command.kind === 'unfold') {
+        if (!Number.isFinite(command.amount)) return
+        const amount = Math.max(0, Math.min(1, command.amount))
+        if (command.kind === 'unfold') setSpatialUnfold(amount)
+        else setParticleSpread(amount)
+        return
+      }
       if (command.kind === 'pick') {
         if (![command.x,command.y].every(n => Number.isFinite(n) && n >= 0 && n <= 1)) return
         pointer.set(command.x*2-1,1-command.y*2)
@@ -1148,6 +1158,21 @@ export function Body3D({
     requestRenderRef.current()
   }, [renderMode, ctWindow, slicePlane, slicePos, loadingLayers])
 
+  const activeRepresentation = spatialInteraction && renderMode === 'anatomy' ? representation : 'surface'
+  useEffect(() => {
+    if (!spatialInteraction) return
+    const materials = new Set<THREE.Material>()
+    for (const group of mountedGroups()) {
+      for (const owned of group.userData.body3dOwnedMaterials ?? []) materials.add(owned)
+    }
+    // Selected mesh clones retain their selection highlight and camera pose.
+    for (const [mesh, entry] of highlightedMeshesRef.current) {
+      if (materials.has(entry.baseMaterial)) materials.add(mesh.material as THREE.Material)
+    }
+    for (const material of materials) applyAtlasRepresentation(material, activeRepresentation)
+    requestRenderRef.current()
+  }, [activeRepresentation, spatialInteraction, renderMode, loadingLayers, senseReady])
+
   // Membuka tubuh dan kedalaman diseksi. Opacity X-ray tidak boleh ditimpa:
   // dissection mengalikan opacity dasar modalitas dan menjaga depthWrite=false.
   useEffect(() => {
@@ -1176,7 +1201,7 @@ export function Body3D({
           const g = geserBuka(
             { x: pd.x, y: pd.y, z: pd.z },
             { x: pusat.x, y: pusat.y, z: pusat.z },
-            unfold,
+            displayedUnfold,
             dalam,
           )
           obj.position.set(asal.x + g.x, asal.y + g.y, asal.z + g.z)
@@ -1204,7 +1229,7 @@ export function Body3D({
       })
     }
     requestRenderRef.current()
-  }, [unfold, dissect, layers, loadingLayers, renderMode])
+  }, [displayedUnfold, dissect, layers, loadingLayers, renderMode, activeRepresentation, senseReady])
 
   // Rencana gerak berganti (skenario, jeda): satu bingkai cukup untuk memulai atau memadamkan cahaya; selama
   // rencana aktif, renderFrame meminta bingkai berikutnya sendiri.
@@ -1295,12 +1320,12 @@ export function Body3D({
       if (particlesRef.current === points) particlesRef.current = null
       requestRenderRef.current()
     }
-  }, [particlesEnabled, layers, loadingLayers, senseReady, unfold, dissect, highlighted, focusKeywords])
+  }, [particlesEnabled, layers, loadingLayers, senseReady, displayedUnfold, dissect, highlighted, focusKeywords])
   useEffect(() => {
     if (!particlesRef.current || particleSpread === null) return
     particlesRef.current.scale.setScalar(1 + particleSpread * 0.7)
     requestRenderRef.current()
-  }, [particleSpread, particlesEnabled, layers, loadingLayers, senseReady, unfold, dissect, highlighted, focusKeywords])
+  }, [particleSpread, particlesEnabled, layers, loadingLayers, senseReady, displayedUnfold, dissect, highlighted, focusKeywords])
 
   const isLoading = loadingLayers.size > 0
   // Initial anatomy load may cover the empty viewer, but once at least one
@@ -1311,7 +1336,7 @@ export function Body3D({
   return (
     <div className={stageClassName ?? 'relative -mx-5 -mt-5 mb-3 h-[68vh] max-h-[820px] min-h-[480px] overflow-hidden rounded-t-2xl bg-gradient-to-b from-neutral-900 to-neutral-950'}>
       <div ref={containerRef} className="h-full w-full touch-none" />
-      {spatialInteraction && !fatal && renderMode === 'anatomy' && <Suspense fallback={null}><SpatialHandControls onCommand={command => spatialCommandRef.current(command)} particles={particleSpread} onParticles={setParticleSpread} /></Suspense>}
+      {spatialInteraction && !fatal && renderMode === 'anatomy' && <Suspense fallback={null}><SpatialHandControls onCommand={command => spatialCommandRef.current(command)} particles={particleSpread} onParticles={setParticleSpread} representation={representation} onRepresentation={setRepresentation} unfold={displayedUnfold} onUnfold={setSpatialUnfold} /></Suspense>}
       {fatal && (
         <div className="absolute inset-0 flex items-center justify-center p-5">
           <p className="text-center text-xs leading-relaxed text-neutral-300">{fatal}</p>
