@@ -328,6 +328,7 @@ export function SearchableSelect({
         title={title ?? (selectedOption ? selectedOption.label : undefined)}
         style={style}
         data-pmd-native="true"
+        data-value={currentValue}
         {...dataAttrs}
         onClick={() => !disabled && setOpen((v) => !v)}
         onKeyDown={handleKeyDown}
@@ -496,6 +497,7 @@ export function SearchableSelect({
                           aria-selected={selected}
                           disabled={opt.disabled}
                           data-pmd-native="true"
+                          data-option-value={opt.value}
                           onMouseEnter={() => setHighlightIndex(idx)}
                           onClick={() => selectOption(opt)}
                           className={`flex min-h-[42px] w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-[13px] transition ${

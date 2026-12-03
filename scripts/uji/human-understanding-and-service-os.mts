@@ -36,6 +36,7 @@ import {
   const cov = getExplainabilityCoverage()
   assert.equal(cov.canonicalConditionsCount, CANONICAL_CONDITION_EXPLANATIONS.length)
   assert.equal(cov.levelsPerCondition, 6)
+  assert.ok(cov.canonicalConditionsCount >= 9, 'Expected >= 9 canonical condition models (including HIV, TB, Stroke, Depression, CKD, Oncology)')
   assert.equal(cov.totalVerifiedViews, CANONICAL_CONDITION_EXPLANATIONS.length * 6)
   assert.match(cov.coverageDisclosure, /Measured coverage:/)
 
