@@ -737,7 +737,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 to={dest.to}
                 end={dest.end}
                 className={({ isActive }) =>
-                  `inline-flex min-h-[36px] items-center rounded-full px-3 text-xs font-bold transition ${
+                  `inline-flex min-h-[40px] items-center rounded-full px-3 text-xs font-bold transition ${
                     isActive
                       ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200'
                       : 'text-neutral-700 hover:bg-black/5 hover:text-ink dark:text-slate-200 dark:hover:bg-white/10 dark:hover:text-white'
