@@ -248,10 +248,9 @@ export function UnifiedBodyWorkspace() {
                   <button
                     type="button"
                     data-pmd-native="true"
-                    data-touch-compact="true"
                     onClick={() => setCompModalOpen(true)}
                     aria-haspopup="dialog"
-                    className="min-h-[34px] cursor-pointer rounded-full px-3 text-xs font-semibold transition hover:brightness-95"
+                    className="min-h-[44px] cursor-pointer rounded-full px-3 text-xs font-semibold transition hover:brightness-95"
                     style={{
                       backgroundColor: 'var(--surface-secondary)',
                       color: 'var(--text-primary)',
@@ -263,10 +262,9 @@ export function UnifiedBodyWorkspace() {
                   <button
                     type="button"
                     data-pmd-native="true"
-                    data-touch-compact="true"
                     onClick={() => setToolsModalOpen(true)}
                     aria-haspopup="dialog"
-                    className="min-h-[34px] cursor-pointer rounded-full px-3 text-xs font-semibold transition hover:brightness-95"
+                    className="min-h-[44px] cursor-pointer rounded-full px-3 text-xs font-semibold transition hover:brightness-95"
                     style={{
                       backgroundColor: 'var(--surface-secondary)',
                       color: 'var(--text-primary)',
@@ -281,16 +279,15 @@ export function UnifiedBodyWorkspace() {
               <button
                 type="button"
                 data-pmd-native="true"
-                data-touch-compact="true"
                 onClick={() => setInfoOpen((v) => !v)}
                 aria-expanded={infoOpen}
                 aria-label={`About ${active.label}`}
                 title={`About ${active.label}`}
                 style={{
-                  width: 34,
-                  minWidth: 34,
-                  height: 34,
-                  minHeight: 34,
+                  width: 44,
+                  minWidth: 44,
+                  height: 44,
+                  minHeight: 44,
                   backgroundColor: 'var(--surface-secondary)',
                   color: 'var(--text-secondary)',
                   border: '1px solid var(--separator)',
