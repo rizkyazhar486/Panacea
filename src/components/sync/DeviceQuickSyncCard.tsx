@@ -14,6 +14,7 @@ import {
   writeAutoExportMode,
 } from './autoExportBrowserAdapter'
 import { InfoDisclosure } from '../ui/InfoDisclosure'
+import { SearchableSelect } from '../ui/ui'
 
 interface QuickDevice {
   readonly id: string
@@ -306,12 +307,12 @@ export function DeviceQuickSyncCard({ headerBadge }: { readonly headerBadge?: Re
     <section
       data-device-quick-sync="v2"
       aria-label="Phone to Wearable Sync and Auto Export"
-      className="dark rounded-3xl border border-white/10 bg-[#05070b] p-4 text-white sm:p-5"
+      className="pmd-surface-card p-5 text-slate-900 dark:text-white sm:p-6"
     >
-      <header className="flex items-center justify-between gap-2 border-b border-white/10 pb-3">
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-black/10 pb-3.5 dark:border-white/10">
         <div>
-          <h2 className="text-base font-black tracking-tight text-white">Device Sync</h2>
-          <p className="font-mono text-[11px] text-slate-200">
+          <h2 className="text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">Device Sync</h2>
+          <p className="font-mono text-xs text-slate-500 dark:text-slate-300">
             {realDataPresent
               ? `Active data source: ${vitals.source || 'Imported'} · Verified metrics loaded`
               : 'No wearable data synced yet · Connect Apple Health Auto Export or import file'}
@@ -326,30 +327,35 @@ export function DeviceQuickSyncCard({ headerBadge }: { readonly headerBadge?: Re
         </div>
       </header>
 
-      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {QUICK_DEVICES.map((d) => {
           const connected = isVerifiedConnected(d)
           return (
             <button
               key={d.id}
               type="button"
+              data-pmd-native="true"
               disabled={d.kind === 'ble' && bleBusy}
               onClick={() => void onDeviceTap(d)}
-              className={`group flex min-h-[56px] items-center gap-2.5 rounded-2xl border px-3 py-2.5 text-left transition ${
+              className={`group flex min-h-[72px] items-center gap-3.5 rounded-2xl border p-3.5 text-left transition active:scale-[.99] ${
                 connected
-                  ? 'border-emerald-400/50 bg-emerald-500/10'
-                  : 'border-white/10 bg-[#0b1019] hover:border-cyan-400/50'
+                  ? 'border-emerald-600/40 bg-emerald-50/70 dark:border-emerald-400/50 dark:bg-emerald-500/15'
+                  : 'border-black/10 bg-slate-50/80 hover:border-emerald-600/40 hover:bg-white dark:border-white/12 dark:bg-white/[.04] dark:hover:bg-white/[.08]'
               }`}
             >
               <span
                 aria-hidden="true"
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border border-white/15 bg-black/50 font-mono text-sm font-black text-cyan-200"
+                className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl border font-mono text-base font-black ${
+                  connected
+                    ? 'border-emerald-700/30 bg-emerald-700 text-white dark:border-emerald-400/40 dark:bg-emerald-500/25 dark:text-emerald-200'
+                    : 'border-black/10 bg-white text-[#047857] dark:border-white/12 dark:bg-white/10 dark:text-emerald-300'
+                }`}
               >
                 {d.glyph}
               </span>
               <span className="min-w-0">
-                <span className="block truncate text-xs font-black text-white">{d.name}</span>
-                <span className={`block font-mono text-[10px] font-bold ${connected ? 'text-emerald-300' : 'text-slate-300'}`}>
+                <span className="block truncate text-xs font-extrabold text-slate-900 dark:text-white">{d.name}</span>
+                <span className={`mt-0.5 block font-mono text-[11px] font-bold ${connected ? 'text-[#047857] dark:text-emerald-300' : 'text-slate-500 dark:text-slate-300'}`}>
                   {connected ? 'Synced' : d.kind === 'apple_webhook' ? 'Setup Auto Export' : 'Not Connected'}
                 </span>
               </span>
@@ -359,51 +365,58 @@ export function DeviceQuickSyncCard({ headerBadge }: { readonly headerBadge?: Re
       </div>
 
       {appleDrawerOpen && (
-        <div data-apple-health-webhook-panel="v1" className="mt-3 rounded-2xl border border-cyan-400/35 bg-[#09111c] p-3.5 text-xs">
+        <div
+          data-apple-health-webhook-panel="v1"
+          className="pmd-surface-grouped mt-4 border border-emerald-600/25 p-4 text-xs dark:border-emerald-400/30"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-cyan-300">
+              <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#047857] dark:text-emerald-300">
                 Apple Health · iPhone Health Auto Export Webhook
               </div>
-              <p className="mt-0.5 text-slate-300">
+              <p className="mt-0.5 text-slate-600 dark:text-slate-300">
                 Paste your private REST URL into the iPhone Health Auto Export app (Format: JSON), then check live deliveries.
               </p>
             </div>
             <a
               href="#/health-sync"
-              className="inline-flex min-h-[36px] items-center rounded-lg border border-white/15 bg-white/5 px-2.5 font-mono text-[11px] font-bold text-cyan-200 hover:bg-white/10"
+              className="pmd-btn-secondary inline-flex min-h-[40px] items-center rounded-full px-3 font-mono text-[11px] font-bold"
             >
               Full iPhone Guide ↗
             </a>
           </div>
 
-          {appleLoading && <p className="mt-2 font-mono text-[11px] text-cyan-200">Checking PanaceaMed sync server…</p>}
-          {webhookError && <p role="alert" className="mt-2 font-mono text-[11px] text-amber-300">{webhookError}</p>}
+          {appleLoading && <p className="mt-2 font-mono text-[11px] text-[#047857] dark:text-emerald-300">Checking PanaceaMed sync server…</p>}
+          {webhookError && <p role="alert" className="mt-2 font-mono text-[11px] font-semibold text-rose-700 dark:text-amber-300">{webhookError}</p>}
 
           {webhookUrl && (
-            <div className="mt-2.5 rounded-xl border border-white/10 bg-black/60 p-2.5">
-              <div className="font-mono text-[10px] uppercase text-slate-400">Private Webhook URL (REST API · JSON)</div>
-              <div className="mt-1 break-all font-mono text-[11px] text-white">{webhookUrl}</div>
-              <div className="mt-2 flex flex-wrap gap-2">
+            <div className="mt-3 rounded-xl border border-black/10 bg-white/80 p-3 dark:border-white/10 dark:bg-black/40">
+              <div className="font-mono text-[10px] uppercase text-slate-500 dark:text-slate-400">Private Webhook URL (REST API · JSON)</div>
+              <div className="mt-1 break-all font-mono text-[11px] text-slate-900 dark:text-white">{webhookUrl}</div>
+              <div className="mt-2.5 flex flex-wrap gap-2">
                 <button
                   type="button"
+                  data-pmd-native="true"
                   onClick={() => {
                     void navigator.clipboard?.writeText(webhookUrl).catch(() => {})
                     setStatusMsg('Private Apple Health webhook URL copied')
                   }}
-                  className="min-h-[36px] rounded-lg bg-emerald-500 px-3 font-mono text-[11px] font-black text-black hover:bg-emerald-400"
+                  style={{ backgroundColor: '#047857', color: '#ffffff' }}
+                  className="min-h-[40px] cursor-pointer rounded-xl px-3.5 font-mono text-[11px] font-bold transition hover:opacity-95"
                 >
                   Copy Webhook URL
                 </button>
                 <button
                   type="button"
+                  data-pmd-native="true"
                   onClick={() => void loadAppleAutoExportStatus(true)}
-                  className="min-h-[36px] rounded-lg border border-cyan-400/40 bg-cyan-500/15 px-3 font-mono text-[11px] font-bold text-cyan-100 hover:bg-cyan-500/25"
+                  className="pmd-btn-secondary min-h-[40px] cursor-pointer rounded-xl px-3.5 font-mono text-[11px] font-bold"
                 >
                   Check &amp; Pull Live Data
                 </button>
                 <button
                   type="button"
+                  data-pmd-native="true"
                   onClick={() => {
                     setAppleLoading(true)
                     api.rotateHealthWebhookToken()
@@ -414,7 +427,7 @@ export function DeviceQuickSyncCard({ headerBadge }: { readonly headerBadge?: Re
                       .catch(() => setWebhookError('Could not rotate webhook token'))
                       .finally(() => setAppleLoading(false))
                   }}
-                  className="min-h-[36px] rounded-lg border border-white/15 bg-white/5 px-3 font-mono text-[11px] font-bold text-slate-200 hover:bg-white/10"
+                  className="pmd-btn-secondary min-h-[40px] cursor-pointer rounded-xl px-3.5 font-mono text-[11px] font-bold"
                 >
                   Rotate Link
                 </button>
@@ -423,13 +436,22 @@ export function DeviceQuickSyncCard({ headerBadge }: { readonly headerBadge?: Re
           )}
 
           {diag && (
-            <div className="mt-2.5 rounded-xl border border-white/10 bg-black/40 p-2.5 font-mono text-[11px]">
-              <div className="text-slate-200">
-                Server deliveries: <strong className={diag.deliveries > 0 ? 'text-emerald-300' : 'text-amber-300'}>{diag.deliveries}</strong>
+            <div className="mt-3 rounded-xl border border-black/10 bg-white/80 p-3 font-mono text-[11px] dark:border-white/10 dark:bg-black/40">
+              <div className="text-slate-700 dark:text-slate-200">
+                Server deliveries: <strong className={diag.deliveries > 0 ? 'text-[#047857] dark:text-emerald-300' : 'text-amber-700 dark:text-amber-300'}>{diag.deliveries}</strong>
                 {diag.lastAt ? ` · Last received: ${diag.lastAt.slice(0, 19).replace('T', ' ')} UTC` : ' · No deliveries received yet'}
               </div>
               {diag.findings.slice(0, 2).map((f, i) => (
-                <div key={i} className={`mt-1 ${f.level === 'error' ? 'text-rose-300' : f.level === 'warn' ? 'text-amber-200' : 'text-emerald-300'}`}>
+                <div
+                  key={i}
+                  className={`mt-1 ${
+                    f.level === 'error'
+                      ? 'text-rose-700 dark:text-rose-300'
+                      : f.level === 'warn'
+                        ? 'text-amber-700 dark:text-amber-200'
+                        : 'text-[#047857] dark:text-emerald-300'
+                  }`}
+                >
                   • {f.judul}: {f.detail}
                 </div>
               ))}
@@ -438,18 +460,21 @@ export function DeviceQuickSyncCard({ headerBadge }: { readonly headerBadge?: Re
         </div>
       )}
 
-      <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
         <button
           type="button"
+          data-pmd-native="true"
           onClick={() => fileRef.current?.click()}
-          className="min-h-[44px] rounded-xl bg-emerald-500 px-4 text-xs font-black text-black hover:bg-emerald-400"
+          style={{ backgroundColor: '#047857', color: '#ffffff' }}
+          className="min-h-[44px] cursor-pointer rounded-xl px-4 text-xs font-bold transition hover:opacity-95 active:scale-[.99]"
         >
           Import Health File (XML / CSV / JSON)
         </button>
         <button
           type="button"
+          data-pmd-native="true"
           onClick={() => setQrOpen((v) => !v)}
-          className="min-h-[44px] rounded-xl border border-cyan-400/40 bg-cyan-500/15 px-4 text-xs font-bold text-cyan-200 hover:bg-cyan-500/25"
+          className="pmd-btn-secondary min-h-[44px] cursor-pointer rounded-xl px-4 text-xs font-bold"
         >
           {qrOpen ? 'Hide Phone Handoff Link' : 'Phone Handoff Link'}
         </button>
@@ -464,50 +489,76 @@ export function DeviceQuickSyncCard({ headerBadge }: { readonly headerBadge?: Re
       />
 
       {qrOpen && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cyan-400/30 bg-black/70 p-3.5">
+        <div className="pmd-surface-grouped mt-3 flex flex-wrap items-center justify-between gap-3 p-4">
           <div>
-            <div className="font-mono text-[10px] font-bold uppercase text-cyan-300">Phone Handoff Link</div>
-            <div className="mt-1 break-all font-mono text-xs text-white">{handoffUrl}</div>
+            <div className="font-mono text-[10px] font-bold uppercase text-[#047857] dark:text-emerald-300">Phone Handoff Link</div>
+            <div className="mt-1 break-all font-mono text-xs text-slate-800 dark:text-white">{handoffUrl}</div>
           </div>
           <button
             type="button"
+            data-pmd-native="true"
             onClick={() => {
               void navigator.clipboard?.writeText(handoffUrl).catch(() => {})
               setStatusMsg('Handoff link copied')
             }}
-            className="min-h-[44px] rounded-xl border border-white/15 bg-white/[0.06] px-3 font-mono text-[11px] font-bold text-white"
+            className="pmd-btn-secondary min-h-[40px] cursor-pointer rounded-full px-4 font-mono text-[11px] font-bold"
           >
             Copy Link
           </button>
         </div>
       )}
 
-      <div className="mt-4 rounded-2xl border border-white/10 bg-[#090d14] p-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-slate-300">
+      <div className="pmd-surface-grouped mt-4 p-4">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3">
+          <span className="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-slate-600 dark:text-slate-300">
             Auto-Export on Sync
           </span>
-          <div className="flex flex-wrap gap-1" role="radiogroup" aria-label="Auto-Export on Sync mode">
-            {AUTO_EXPORT_OPTIONS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                role="radio"
-                aria-checked={autoMode === opt.id}
-                onClick={() => handleAutoModeChange(opt.id)}
-                className={`min-h-[44px] rounded-lg border px-2.5 font-mono text-[10px] font-bold transition ${
-                  autoMode === opt.id
-                    ? 'border-emerald-400 bg-emerald-500/20 text-emerald-100'
-                    : 'border-white/10 bg-black/50 text-slate-300 hover:text-white'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
+          <div className="sm:hidden">
+            <SearchableSelect
+              id="sync-auto-export-mobile"
+              aria-label="Auto-Export on Sync mode"
+              searchPlaceholder="Search export mode…"
+              value={autoMode}
+              onChange={(e) => handleAutoModeChange(e.target.value as AutoExportMode)}
+              className="w-full rounded-xl border border-black/[0.08] bg-white px-3.5 py-2.5 text-[13px] font-semibold text-slate-900 dark:border-white/12 dark:bg-white/[0.06] dark:text-white"
+            >
+              {AUTO_EXPORT_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.label}
+                </option>
+              ))}
+            </SearchableSelect>
+          </div>
+          <div
+            className="hidden flex-wrap gap-1 rounded-xl border border-black/10 bg-white/70 p-1 dark:border-white/10 dark:bg-white/[.04] sm:flex"
+            role="radiogroup"
+            aria-label="Auto-Export on Sync mode"
+          >
+            {AUTO_EXPORT_OPTIONS.map((opt) => {
+              const active = autoMode === opt.id
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  data-pmd-native="true"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => handleAutoModeChange(opt.id)}
+                  style={active ? { backgroundColor: '#047857', color: '#ffffff' } : undefined}
+                  className={`min-h-[36px] cursor-pointer rounded-lg px-3 font-mono text-[11px] font-bold transition ${
+                    active
+                      ? 'shadow-xs'
+                      : 'bg-transparent text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              )
+            })}
           </div>
         </div>
 
-        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           {(
             [
               { id: 'json', label: 'Export JSON' },
@@ -519,8 +570,9 @@ export function DeviceQuickSyncCard({ headerBadge }: { readonly headerBadge?: Re
             <button
               key={btn.id}
               type="button"
+              data-pmd-native="true"
               onClick={() => void handleManualExport(btn.id)}
-              className="min-h-[44px] rounded-xl border border-white/15 bg-white/[0.05] font-mono text-[11px] font-bold text-white transition hover:border-cyan-400/60"
+              className="pmd-btn-secondary min-h-[44px] cursor-pointer rounded-xl font-mono text-[11px] font-bold"
             >
               {btn.label}
             </button>
@@ -529,7 +581,7 @@ export function DeviceQuickSyncCard({ headerBadge }: { readonly headerBadge?: Re
       </div>
 
       {statusMsg && (
-        <p role="status" className="mt-2.5 font-mono text-[11px] text-emerald-300">
+        <p role="status" className="mt-3 font-mono text-xs font-semibold text-[#047857] dark:text-emerald-300">
           {statusMsg}
         </p>
       )}

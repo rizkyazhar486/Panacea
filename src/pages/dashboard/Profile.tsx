@@ -1,6 +1,6 @@
 import { lazy, Suspense, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useStore, uid, OWNER_EMAIL } from '../../lib/store'
-import { HealthSnapshot } from '../../components/HealthSnapshot'
 import { PostCard } from '../social/Feed'
 import { compressImage, readAsDataUrl } from '../../lib/upload'
 import { IconX, IconLogout } from '../../components/icons'
@@ -11,11 +11,11 @@ import { SurfaceGuide } from '../../components/SurfaceGuide'
 import { initialsOf, sanitizeDisplayName, sanitizeUsername } from '../../domains/identity/profileEdit'
 import type { ProfileEdit } from '../../lib/types'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
-import { WhenOpened } from '../../shared/ui/WhenOpened'
 import { buildNeonOutboxEvent } from '../../domains/character/index.ts'
 import { tr } from '../../lib/i18n'
 import { useBahasa } from '../../lib/useBahasa'
 import { SearchableSelect } from '../../components/ui/SearchableSelect'
+import { AdaptiveDialog } from '../../shared/adaptive/AdaptiveDialog'
 
 const GtaCharacterPersonaCard = lazy(() =>
   import('../../components/GtaCharacterPersonaCard').then((m) => ({ default: m.GtaCharacterPersonaCard })),
@@ -108,9 +108,10 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
     logout()
   }
   const [tab, setTab] = useState<Tab>('posts')
-  const [profileTab, setProfileTab] = useState<'overview' | 'body-clinical'>('overview')
+  const [profileTab, setProfileTab] = useState<'overview' | 'body-clinical' | 'posts'>('overview')
   const [editing, setEditing] = useState(false)
   const [qrOpen, setQrOpen] = useState(false)
+  const [hudOpen, setHudOpen] = useState(false)
   const [shareNote, setShareNote] = useState('')
   const [draft, setDraft] = useState<ProfileEdit>({})
   const [busy, setBusy] = useState(false)
@@ -229,7 +230,7 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
 
   return (
     <div className="mx-auto w-full max-w-[1580px] space-y-4 pb-10">
-      {/* Split Menu: Profile (2 kolom seimbang; mobile My Body di atas Collections & Log out) | Body & Clinical (penuh 12 kolom) */}
+      {/* Split Menu ala Apple: Profile (1 layar bersih) | Body & Clinical (penuh) | Posts (koleksi) */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
           role="tablist"
@@ -240,6 +241,7 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
             [
               { id: 'overview', label: 'Profile' },
               { id: 'body-clinical', label: 'Body & Clinical' },
+              { id: 'posts', label: 'Posts' },
             ] as const
           ).map((item) => {
             const active = profileTab === item.id
@@ -250,7 +252,7 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
                 role="tab"
                 aria-selected={active}
                 data-pmd-native="true"
-                        onClick={() => setProfileTab(item.id)}
+                onClick={() => setProfileTab(item.id)}
                 className={`min-h-[44px] lg:min-h-[34px] cursor-pointer whitespace-nowrap rounded-full px-4 text-[13px] font-semibold transition ${
                   active
                     ? 'bg-white text-slate-900 shadow-xs dark:bg-neutral-800 dark:text-white'
@@ -267,6 +269,66 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
       {profileTab === 'body-clinical' ? (
         <div className="w-full space-y-4">
           <PersonalBodyUnifiedSurface defaultFocus="clinical" shareable cameraCapture />
+        </div>
+      ) : profileTab === 'posts' ? (
+        <div className="mx-auto w-full max-w-3xl space-y-4">
+          <section aria-label="Profile collections" className="pmd-surface-card p-5">
+            <div className="sm:hidden">
+              <SearchableSelect
+                id="profile-collections-mobile"
+                aria-label="Collection tab"
+                searchPlaceholder="Search collection…"
+                value={tab}
+                onChange={(e) => setTab(e.target.value as Tab)}
+                className="w-full rounded-xl border border-black/[0.08] bg-white px-3.5 py-2.5 text-[13px] font-semibold text-slate-900 shadow-2xs dark:border-white/15 dark:bg-white/[0.06] dark:text-white"
+              >
+                {TABS.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.label} ({collections[t.id].length})
+                  </option>
+                ))}
+              </SearchableSelect>
+            </div>
+
+            <div className="pmd-surface-grouped hidden gap-1 p-1 sm:grid sm:grid-cols-3 xl:grid-cols-6">
+              {TABS.map((t) => {
+                const active = tab === t.id
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    data-pmd-native="true"
+                    data-touch-compact="true"
+                    onClick={() => setTab(t.id)}
+                    aria-label={t.label}
+                    className={`flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 text-xs font-bold transition ${
+                      active
+                        ? 'bg-white text-slate-900 shadow-xs dark:bg-neutral-800 dark:text-white'
+                        : 'bg-transparent text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white'
+                    }`}
+                  >
+                    <ProfileTabIcon tab={t.id} />
+                    <span>{t.label}</span>
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className="mt-4 space-y-4">
+              {list.length === 0 ? (
+                <div className="pmd-surface-grouped p-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                  {tab === 'posts' && 'No posts yet. Create one using the ＋ button.'}
+                  {tab === 'locked' && 'No locked posts yet. Locked posts are only visible to you.'}
+                  {tab === 'reposts' && 'No reposts yet.'}
+                  {tab === 'saved' && 'Nothing saved yet. Bookmark posts to see them here (private).'}
+                  {tab === 'liked' && 'Nothing liked yet.'}
+                  {tab === 'archive' && 'Archive is empty. Archived posts are hidden from the public.'}
+                </div>
+              ) : (
+                list.map((p) => <PostCard key={p.id} post={p} viewerEmail={email} viewerName={account.name} />)
+              )}
+            </div>
+          </section>
         </div>
       ) : (
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-5">
@@ -357,7 +419,7 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
               )}
             </div>
 
-            {/* Action buttons + One-Scan QR Pass */}
+            {/* Action buttons: 1 primary CTA + 2 subtle secondary actions */}
             <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
               <button
                 type="button"
@@ -388,124 +450,63 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
             {shareNote && <p className="font-astro-mono mt-2 text-[11px] text-emerald-700 dark:text-emerald-300">{shareNote}</p>}
           </section>
 
-          <HealthSnapshot />
-
-          {/* Anggota Keluarga / Multi-Profil Nyata */}
-          <section aria-label={tr('Family members & multi-profile')} className="pmd-surface-card p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">Family Profiles</h2>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">{state.patients.length} active</p>
+          {/* Apple Inset Grouped List — menggantikan tumpukan 3 kartu penuh tombol */}
+          <section aria-label="Health and identity settings" className="pmd-surface-card overflow-hidden divide-y divide-black/[0.06] dark:divide-white/[0.08]">
+            <Link
+              to="/health-data"
+              data-pmd-native="true"
+              className="flex min-h-[54px] items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-black/[0.025] dark:hover:bg-white/[0.03]"
+            >
+              <div className="min-w-0">
+                <div className="text-[14px] font-semibold text-slate-900 dark:text-white">Health Data</div>
+                <div className="truncate text-[12px] text-slate-500 dark:text-slate-400">Add baseline vitals &amp; lab measurements</div>
               </div>
-              <button
-                type="button"
-                data-pmd-native="true"
-                onClick={() => setFamilyOpen((v) => !v)}
-                style={{ backgroundColor: '#047857', color: '#ffffff' }}
-                className="min-h-[40px] rounded-full px-4 py-2 text-xs font-bold transition hover:opacity-95 active:scale-95"
-              >
-                {familyOpen ? 'Close' : '+ Add Profile'}
-              </button>
-            </div>
+              <span aria-hidden className="text-sm font-semibold text-slate-400 dark:text-slate-500">›</span>
+            </Link>
 
-            <div className="mt-3 flex flex-wrap gap-2">
-              {state.patients.map((p) => {
-                const active = p.id === activePatient.id
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    data-pmd-native="true"
-                    aria-pressed={active}
-                    onClick={() => setActivePatient(p.id)}
-                    className={`min-h-[44px] rounded-xl border px-3 py-2 text-left text-xs font-bold transition ${
-                      active
-                        ? 'border-emerald-600/40 bg-emerald-50 text-emerald-800 dark:border-emerald-400/50 dark:bg-emerald-500/15 dark:text-emerald-200'
-                        : 'border-black/10 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-white/15 dark:bg-white/[.04] dark:text-slate-300'
-                    }`}
-                  >
-                    <div>{p.name}</div>
-                    <div className="text-[10px] font-normal text-slate-500 dark:text-slate-400">MRN {p.mrn || p.id.slice(0, 8)} {active ? '· Aktif' : ''}</div>
-                  </button>
-                )
-              })}
-            </div>
+            <Link
+              to="/sync"
+              data-pmd-native="true"
+              className="flex min-h-[54px] items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-black/[0.025] dark:hover:bg-white/[0.03]"
+            >
+              <div className="min-w-0">
+                <div className="text-[14px] font-semibold text-slate-900 dark:text-white">Wearable &amp; Sync</div>
+                <div className="truncate text-[12px] text-slate-500 dark:text-slate-400">Pair watch, ring or Auto Export feed</div>
+              </div>
+              <span aria-hidden className="text-sm font-semibold text-slate-400 dark:text-slate-500">›</span>
+            </Link>
 
-            {familyOpen && (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  const cleanName = famName.trim()
-                  if (cleanName.length < 2) return
-                  const newId = uid()
-                  addPatient({
-                    id: newId,
-                    name: cleanName,
-                    sex: famSex,
-                    dob: famDob || '1990-01-01',
-                    mrn: `FAM-${newId.slice(-6).toUpperCase()}`,
-                    heightCm: 0,
-                    weightKg: 0,
-                    allergies: famAllergies.split(',').map((s) => s.trim()).filter(Boolean),
-                    chronicConditions: [],
-                    riskFlags: [],
-                    avatarColor: '#00BF63',
-                  })
-                  setFamName('')
-                  setFamDob('')
-                  setFamAllergies('')
-                  setFamilyOpen(false)
-                }}
-                className="mt-3 grid gap-2 border-t border-black/10 pt-3 sm:grid-cols-2 dark:border-white/10"
-              >
-                <input
-                  value={famName}
-                  onChange={(e) => setFamName(e.target.value)}
-                  placeholder="Nama lengkap anggota keluarga"
-                  required
-                  className="min-h-[44px] rounded-xl border border-black/10 bg-slate-50 px-3 text-xs text-slate-900 outline-none dark:border-white/15 dark:bg-white/[.04] dark:text-white"
-                />
-                <div className="flex gap-2">
-                  <SearchableSelect value={famSex} onChange={(e) => setFamSex(e.target.value as 'L' | 'P')} aria-label="Jenis kelamin anggota keluarga" className="min-h-[44px] rounded-xl border border-black/10 bg-slate-50 px-2 text-xs text-slate-900 dark:border-white/15 dark:bg-neutral-900 dark:text-white">
-                    <option value="L">{tr('Male')}</option>
-                    <option value="P">{tr('Female')}</option>
-                  </SearchableSelect>
-                  <input value={famDob} onChange={(e) => setFamDob(e.target.value)} type="date" aria-label="Tanggal lahir" className="min-h-[44px] flex-1 rounded-xl border border-black/10 bg-slate-50 px-2 text-xs text-slate-900 dark:border-white/15 dark:bg-white/[.04] dark:text-white" />
+            <button
+              type="button"
+              data-pmd-native="true"
+              onClick={() => setFamilyOpen(true)}
+              className="flex min-h-[54px] w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-black/[0.025] dark:hover:bg-white/[0.03]"
+            >
+              <div className="min-w-0">
+                <div className="text-[14px] font-semibold text-slate-900 dark:text-white">Family Profiles</div>
+                <div className="truncate text-[12px] text-slate-500 dark:text-slate-400">
+                  {state.patients.length} active · {activePatient.name}
                 </div>
-                <input
-                  value={famAllergies}
-                  onChange={(e) => setFamAllergies(e.target.value)}
-                  placeholder={tr('Recorded allergies (optional, comma-separated)')}
-                  className="min-h-[44px] rounded-xl border border-black/10 bg-slate-50 px-3 text-xs text-slate-900 outline-none sm:col-span-2 dark:border-white/15 dark:bg-white/[.04] dark:text-white"
-                />
-                <button
-                  type="submit"
-                  data-pmd-native="true"
-                  style={{ backgroundColor: '#047857', color: '#ffffff' }}
-                  className="min-h-[44px] rounded-xl px-4 text-xs font-bold sm:col-span-2"
-                >
-                  {tr('Save profile')}
-                </button>
-              </form>
-            )}
-          </section>
-
-          <details className="pmd-surface-card px-5 py-2">
-            <summary className="font-astro flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-2 text-xs font-bold uppercase tracking-[0.12em] text-slate-800 dark:text-cyan-200">
-              <span>Digital Twin HUD</span>
-              <span className="font-astro-mono text-[10px] font-bold text-emerald-700 dark:text-emerald-300">OPEN ▾</span>
-            </summary>
-            <WhenOpened>
-              <div className="mt-3 pb-2">
-                <Suspense fallback={<p role="status" className="py-2 text-xs text-slate-500 dark:text-slate-300">Loading Character HUD…</p>}>
-                  <GtaCharacterPersonaCard />
-                </Suspense>
               </div>
-            </WhenOpened>
-          </details>
+              <span aria-hidden className="text-sm font-semibold text-slate-400 dark:text-slate-500">›</span>
+            </button>
+
+            <button
+              type="button"
+              data-pmd-native="true"
+              onClick={() => setHudOpen(true)}
+              className="flex min-h-[54px] w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-black/[0.025] dark:hover:bg-white/[0.03]"
+            >
+              <div className="min-w-0">
+                <div className="text-[14px] font-semibold text-slate-900 dark:text-white">Digital Twin HUD</div>
+                <div className="truncate text-[12px] text-slate-500 dark:text-slate-400">Morph calibration, 360° layers &amp; check-in token</div>
+              </div>
+              <span aria-hidden className="text-sm font-semibold text-slate-400 dark:text-slate-500">›</span>
+            </button>
+          </section>
         </div>
 
-        {/* Mobile: tampil di atas Collections & Log out. Desktop: menepati kolom kanan 7-col berdampingan */}
+        {/* Mobile: My Body tepat di atas Log out. Desktop: kolom kanan 7-col bersih ~1 layar */}
         <div className="min-w-0 space-y-4 lg:col-span-7 lg:col-start-6 lg:row-start-1 lg:row-span-2">
           <PersonalBodyUnifiedSurface
             compact
@@ -517,70 +518,117 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
           />
         </div>
 
-        {/* Collections + Log out: Mobile di bagian paling bawah; Desktop rapat di kolom kiri bawah */}
-        <div className="min-w-0 space-y-4 lg:col-span-5 lg:col-start-1 lg:row-start-2">
-          <section aria-label="Profile collections" className="pmd-surface-card p-5">
-            <div className="sm:hidden">
-              <SearchableSelect
-                id="profile-collections-mobile"
-                aria-label="Collection tab"
-                searchPlaceholder="Search collection…"
-                value={tab}
-                onChange={(e) => setTab(e.target.value as Tab)}
-                className="w-full rounded-xl border border-black/[0.08] bg-white px-3.5 py-2.5 text-[13px] font-semibold text-slate-900 shadow-2xs dark:border-white/15 dark:bg-white/[0.06] dark:text-white"
-              >
-                {TABS.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.label} ({collections[t.id].length})
-                  </option>
-                ))}
-              </SearchableSelect>
-            </div>
-
-            <div className="pmd-surface-grouped hidden gap-1 p-1 sm:grid sm:grid-cols-3 xl:grid-cols-6">
-              {TABS.map((t) => {
-                const active = tab === t.id
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    data-pmd-native="true"
-                    data-touch-compact="true"
-                    onClick={() => setTab(t.id)}
-                    aria-label={t.label}
-                    className={`flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 text-xs font-bold transition ${
-                      active
-                        ? 'bg-white text-slate-900 shadow-xs dark:bg-neutral-800 dark:text-white'
-                        : 'bg-transparent text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white'
-                    }`}
-                  >
-                    <ProfileTabIcon tab={t.id} />
-                    <span>{t.label}</span>
-                  </button>
-                )
-              })}
-            </div>
-
-            <div className="mt-4 space-y-4">
-              {list.length === 0 ? (
-                <div className="pmd-surface-grouped p-6 text-center text-xs text-slate-500 dark:text-slate-400">
-                  {tab === 'posts' && 'No posts yet. Create one using the ＋ button.'}
-                  {tab === 'locked' && 'No locked posts yet. Locked posts are only visible to you.'}
-                  {tab === 'reposts' && 'No reposts yet.'}
-                  {tab === 'saved' && 'Nothing saved yet. Bookmark posts to see them here (private).'}
-                  {tab === 'liked' && 'Nothing liked yet.'}
-                  {tab === 'archive' && 'Archive is empty. Archived posts are hidden from the public.'}
-                </div>
-              ) : (
-                list.map((p) => <PostCard key={p.id} post={p} viewerEmail={email} viewerName={account.name} />)
-              )}
-            </div>
-          </section>
-
+        {/* Log out: paling bawah di mobile & kolom kiri bawah di desktop */}
+        <div className="min-w-0 lg:col-span-5 lg:col-start-1 lg:row-start-2">
           <ProfileLogoutButton onClick={doLogout} />
         </div>
       </div>
       )}
+
+      {/* Modal Family Profiles (switch & tambah anggota keluarga tanpa memanjangkan halaman Overview) */}
+      <AdaptiveDialog
+        isOpen={familyOpen}
+        onClose={() => setFamilyOpen(false)}
+        title="Family Profiles"
+        subtitle={`${state.patients.length} active profiles`}
+        maxWidth="lg"
+      >
+        <div className="space-y-4">
+          <div className="flex flex-wrap gap-2">
+            {state.patients.map((p) => {
+              const active = p.id === activePatient.id
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  data-pmd-native="true"
+                  aria-pressed={active}
+                  onClick={() => setActivePatient(p.id)}
+                  className={`min-h-[44px] rounded-xl border px-3 py-2 text-left text-xs font-bold transition ${
+                    active
+                      ? 'border-emerald-600/40 bg-emerald-50 text-emerald-800 dark:border-emerald-400/50 dark:bg-emerald-500/15 dark:text-emerald-200'
+                      : 'border-black/10 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-white/15 dark:bg-white/[.04] dark:text-slate-300'
+                  }`}
+                >
+                  <div>{p.name}</div>
+                  <div className="text-[10px] font-normal text-slate-500 dark:text-slate-400">MRN {p.mrn || p.id.slice(0, 8)} {active ? '· Aktif' : ''}</div>
+                </button>
+              )
+            })}
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              const cleanName = famName.trim()
+              if (cleanName.length < 2) return
+              const newId = uid()
+              addPatient({
+                id: newId,
+                name: cleanName,
+                sex: famSex,
+                dob: famDob || '1990-01-01',
+                mrn: `FAM-${newId.slice(-6).toUpperCase()}`,
+                heightCm: 0,
+                weightKg: 0,
+                allergies: famAllergies.split(',').map((s) => s.trim()).filter(Boolean),
+                chronicConditions: [],
+                riskFlags: [],
+                avatarColor: '#00BF63',
+              })
+              setFamName('')
+              setFamDob('')
+              setFamAllergies('')
+            }}
+            className="grid gap-2.5 border-t border-black/10 pt-3 sm:grid-cols-2 dark:border-white/10"
+          >
+            <div className="text-xs font-bold text-slate-700 sm:col-span-2 dark:text-slate-200">+ Add Family Profile</div>
+            <input
+              value={famName}
+              onChange={(e) => setFamName(e.target.value)}
+              placeholder="Nama lengkap anggota keluarga"
+              required
+              className="min-h-[44px] rounded-xl border border-black/10 bg-slate-50 px-3 text-xs text-slate-900 outline-none dark:border-white/15 dark:bg-white/[.04] dark:text-white"
+            />
+            <div className="flex gap-2">
+              <SearchableSelect value={famSex} onChange={(e) => setFamSex(e.target.value as 'L' | 'P')} aria-label="Jenis kelamin anggota keluarga" className="min-h-[44px] rounded-xl border border-black/10 bg-slate-50 px-2 text-xs text-slate-900 dark:border-white/15 dark:bg-neutral-900 dark:text-white">
+                <option value="L">{tr('Male')}</option>
+                <option value="P">{tr('Female')}</option>
+              </SearchableSelect>
+              <input value={famDob} onChange={(e) => setFamDob(e.target.value)} type="date" aria-label="Tanggal lahir" className="min-h-[44px] flex-1 rounded-xl border border-black/10 bg-slate-50 px-2 text-xs text-slate-900 dark:border-white/15 dark:bg-white/[.04] dark:text-white" />
+            </div>
+            <input
+              value={famAllergies}
+              onChange={(e) => setFamAllergies(e.target.value)}
+              placeholder={tr('Recorded allergies (optional, comma-separated)')}
+              className="min-h-[44px] rounded-xl border border-black/10 bg-slate-50 px-3 text-xs text-slate-900 outline-none sm:col-span-2 dark:border-white/15 dark:bg-white/[.04] dark:text-white"
+            />
+            <button
+              type="submit"
+              data-pmd-native="true"
+              style={{ backgroundColor: '#047857', color: '#ffffff' }}
+              className="min-h-[44px] rounded-xl px-4 text-xs font-bold sm:col-span-2"
+            >
+              {tr('Save profile')}
+            </button>
+          </form>
+        </div>
+      </AdaptiveDialog>
+
+      {/* Modal Digital Twin HUD (dibuka dalam dialog lebar kontras gelap agar rapi dan tidak meledak 3 layar) */}
+      <AdaptiveDialog
+        isOpen={hudOpen}
+        onClose={() => setHudOpen(false)}
+        title="Digital Twin HUD"
+        subtitle="Simulated morph calibration, 360° layers & check-in pass"
+        maxWidth="4xl"
+      >
+        <div className="dark rounded-2xl bg-[#070b11] p-3 text-white sm:p-4">
+          <Suspense fallback={<p role="status" className="py-4 text-center text-xs text-slate-300">Loading Character HUD…</p>}>
+            <GtaCharacterPersonaCard />
+          </Suspense>
+        </div>
+      </AdaptiveDialog>
 
       {/* Edit modal — portaled to <body> so it can't get trapped behind the
           mobile bottom nav's stacking context (see components/Portal.tsx) */}

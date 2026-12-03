@@ -11,6 +11,7 @@ import { useOptionalStore } from '../lib/store'
 import { useOptionalLongitudinalState } from '../lib/useLongitudinalState'
 import { getVitals } from '../lib/healthVitals'
 import { SearchableSelect } from '../components/ui/SearchableSelect'
+import { AdaptiveDialog } from '../shared/adaptive/AdaptiveDialog'
 
 const BodyComposition = lazy(() => import('./bodyhub/BodyComposition').then((m) => ({ default: m.BodyComposition })))
 const BodyExposureOS = lazy(() => import('./bodyhub/BodyExposureOS').then((m) => ({ default: m.BodyExposureOS })))
@@ -115,6 +116,9 @@ export function UnifiedBodyWorkspace() {
   const secondaryViews = VIEWS.filter((view) => !PRIMARY_VIEW_KEYS.has(view.key))
   const secondaryValue = secondaryViews.some((view) => view.key === activeKey) ? activeKey : ''
   const workspaceRailRef = useRef<HTMLDivElement | null>(null)
+  const [infoOpen, setInfoOpen] = useState(false)
+  const [compModalOpen, setCompModalOpen] = useState(false)
+  const [toolsModalOpen, setToolsModalOpen] = useState(false)
 
   useLayoutEffect(() => {
     const rail = workspaceRailRef.current
@@ -154,9 +158,9 @@ export function UnifiedBodyWorkspace() {
         <PanaceaZoneNav />
       </div>
 
-      {/* Apple Light/Theme-aware navigation header — keeps 3D Atlas as the single focused dark stage */}
+      {/* Apple Light/Theme-aware single-row navigation bar — keeps 3D Atlas as the 1-screen focused dark stage */}
       <section
-        className="pmd-surface-card relative rounded-[24px] p-3.5 sm:p-4"
+        className="pmd-surface-card relative rounded-[20px] p-2.5 sm:px-3.5 sm:py-2.5"
         data-pmd-unclamped="true"
         data-pmd-liquid="off"
       >
@@ -169,7 +173,7 @@ export function UnifiedBodyWorkspace() {
               role="tablist" (ARIA: tablist hanya memiliki tab; axe aria-required-children). */}
           <div
             ref={workspaceRailRef}
-            className={`no-scrollbar flex flex-wrap items-center justify-between gap-2 pb-1 ${isExposure ? 'mt-1' : ''}`}
+            className={`no-scrollbar flex flex-wrap items-center justify-between gap-2 ${isExposure ? 'mt-1' : ''}`}
             data-body-workspace-rail="v1"
           >
             <div className="no-scrollbar flex min-w-0 items-center gap-2 overflow-x-auto">
@@ -225,7 +229,7 @@ export function UnifiedBodyWorkspace() {
                     const target = VIEWS.find((view) => view.key === event.target.value)
                     if (target) select(target)
                   }}
-                  className="min-h-[42px] cursor-pointer rounded-full px-3.5 text-xs font-semibold outline-none"
+                  className="min-h-[40px] cursor-pointer rounded-full px-3.5 text-xs font-semibold outline-none"
                   style={{
                     backgroundColor: 'var(--surface-primary)',
                     color: 'var(--text-primary)',
@@ -238,61 +242,112 @@ export function UnifiedBodyWorkspace() {
               </label>
             </div>
 
-            <BatasKlaimKesehatan permukaan="body.workspace" />
+            <div className="flex shrink-0 items-center gap-1.5">
+              {showAtlas ? (
+                <>
+                  <button
+                    type="button"
+                    data-pmd-native="true"
+                    data-touch-compact="true"
+                    onClick={() => setCompModalOpen(true)}
+                    aria-haspopup="dialog"
+                    className="min-h-[34px] cursor-pointer rounded-full px-3 text-xs font-semibold transition hover:brightness-95"
+                    style={{
+                      backgroundColor: 'var(--surface-secondary)',
+                      color: 'var(--text-primary)',
+                      border: '1px solid var(--separator)',
+                    }}
+                  >
+                    Composition &amp; Vitals
+                  </button>
+                  <button
+                    type="button"
+                    data-pmd-native="true"
+                    data-touch-compact="true"
+                    onClick={() => setToolsModalOpen(true)}
+                    aria-haspopup="dialog"
+                    className="min-h-[34px] cursor-pointer rounded-full px-3 text-xs font-semibold transition hover:brightness-95"
+                    style={{
+                      backgroundColor: 'var(--surface-secondary)',
+                      color: 'var(--text-primary)',
+                      border: '1px solid var(--separator)',
+                    }}
+                  >
+                    All 97 Tools
+                  </button>
+                </>
+              ) : null}
+
+              <button
+                type="button"
+                data-pmd-native="true"
+                data-touch-compact="true"
+                onClick={() => setInfoOpen((v) => !v)}
+                aria-expanded={infoOpen}
+                aria-label={`About ${active.label}`}
+                title={`About ${active.label}`}
+                style={{
+                  width: 34,
+                  minWidth: 34,
+                  height: 34,
+                  minHeight: 34,
+                  backgroundColor: 'var(--surface-secondary)',
+                  color: 'var(--text-secondary)',
+                  border: '1px solid var(--separator)',
+                }}
+                className="grid shrink-0 cursor-pointer place-items-center rounded-full text-xs font-bold transition hover:brightness-95"
+              >
+                <span aria-hidden>i</span>
+                <span className="sr-only">About {active.label}</span>
+              </button>
+
+              <BatasKlaimKesehatan permukaan="body.workspace" />
+            </div>
           </div>
 
-          {/* Satu ⓘ untuk semua penjelasan: deskripsi tampilan, cara pakai, dan
-              tangga kedalaman. Sebelumnya ketiganya tampil terbuka di layar
-              pertama dan menambah 8 tombol sebelum isi apa pun. */}
-          <details
-            className="mt-2 rounded-2xl border px-3.5 py-2 text-xs"
-            style={{
-              backgroundColor: 'var(--surface-secondary)',
-              borderColor: 'var(--separator)',
-              color: 'var(--text-secondary)',
-            }}
-          >
-            <summary className="flex min-h-8 cursor-pointer list-none items-center gap-2 font-semibold" style={{ color: 'var(--text-primary)' }}>
-              <span
-                aria-hidden
-                className="grid h-5 w-5 place-items-center rounded-full border text-[10px] font-bold"
-                style={{ borderColor: 'var(--separator)', color: 'var(--text-tertiary)' }}
-              >
-                i
-              </span>
-              About {active.label}
-            </summary>
-            <p className="mt-2 leading-relaxed">{active.description}</p>
-            <ol className="mt-2 grid gap-1 leading-relaxed">
-              {[
-                'Open Body to explore anatomy.',
-                'Use the six primary destinations for daily work.',
-                'Open More features for specialist tools.',
-              ].map((langkah, i) => (
-                <li key={langkah} className="flex gap-2">
-                  <span className="font-bold text-[#047857] dark:text-emerald-400 dark:text-emerald-400">{i + 1}</span>
-                  {langkah}
-                </li>
-              ))}
-            </ol>
-            <div className="mt-2.5 rounded-xl bg-slate-900/95 p-1.5 dark:bg-white/[.04]">
-              <SurfaceDepthNavigator
-                surface="your-body"
-                activeStopId={BODY_DEPTH_BY_VIEW[activeKey]}
-                onSelect={selectDepth}
-              />
+          {infoOpen ? (
+            <div
+              className="mt-2 rounded-2xl border px-3.5 py-2.5 text-xs"
+              style={{
+                backgroundColor: 'var(--surface-secondary)',
+                borderColor: 'var(--separator)',
+                color: 'var(--text-secondary)',
+              }}
+            >
+              <div className="font-semibold" style={{ color: 'var(--text-primary)' }}>
+                About {active.label}
+              </div>
+              <p className="mt-1 leading-relaxed">{active.description}</p>
+              <ol className="mt-2 grid gap-1 leading-relaxed">
+                {[
+                  'Open Body to explore anatomy.',
+                  'Use Composition & Vitals for baseline measurements.',
+                  'Open More features or All 97 Tools for specialist calculators.',
+                ].map((langkah, i) => (
+                  <li key={langkah} className="flex gap-2">
+                    <span className="font-bold text-[#047857] dark:text-emerald-400">{i + 1}</span>
+                    {langkah}
+                  </li>
+                ))}
+              </ol>
+              <div className="mt-2.5 rounded-xl bg-slate-900/95 p-1.5 dark:bg-white/[.04]">
+                <SurfaceDepthNavigator
+                  surface="your-body"
+                  activeStopId={BODY_DEPTH_BY_VIEW[activeKey]}
+                  onSelect={selectDepth}
+                />
+              </div>
             </div>
-          </details>
+          ) : null}
         </div>
       </section>
 
       <section role="tabpanel" aria-label={active.label} className="min-w-0 space-y-3">
-        {showAtlas && (
+        {showAtlas ? (
           <section aria-label="Body atlas" data-body-stage="v1" className="dark rounded-[24px] border border-white/[.075] bg-[#020306]">
             <Suspense fallback={<Loader exposure />}><BodyAtlasStage /></Suspense>
           </section>
-        )}
-        {isCharacter ? (
+        ) : isCharacter ? (
           <>
             <div className="mx-auto w-full max-w-[720px]" data-body-workspace-personal>
               <PersonalBodyUnifiedSurface compact defaultFocus="identity" shareable cameraCapture />
@@ -304,17 +359,60 @@ export function UnifiedBodyWorkspace() {
         ) : (
           <Suspense fallback={<Loader exposure={isExposure} />}><Active /></Suspense>
         )}
-        {activeKey === 'body' && (
-          <Suspense fallback={<div className="p-4 text-xs text-white/50">Loading cockpit…</div>}>
-            <UniversalCompactBodyCockpit />
-          </Suspense>
-        )}
-        {['body', 'training', 'ranked', 'recovery', 'nutrition', 'health-data'].includes(activeKey) && (
+
+        {!showAtlas && ['training', 'ranked', 'recovery', 'nutrition', 'health-data'].includes(activeKey) && (
           <YourBodyDailyStrip activeKey={activeKey} />
         )}
       </section>
 
-      <SuperPageCapabilityRail domain="body" initialLimit={16} />
+      {!showAtlas && <SuperPageCapabilityRail domain="body" initialLimit={16} />}
+
+      {/* Modals dari Body overview — menjaga halaman Body fokus 1 layar penuh pada Atlas 3D */}
+      <AdaptiveDialog
+        isOpen={compModalOpen}
+        onClose={() => setCompModalOpen(false)}
+        title="Body Composition & Recorded Numbers"
+        subtitle="Quick baseline setup, measurements & 12 body signals"
+        maxWidth="4xl"
+        footer={(
+          <button
+            type="button"
+            data-pmd-native="true"
+            onClick={() => setCompModalOpen(false)}
+            className="pmd-btn-secondary w-full rounded-xl px-4 py-2 text-sm font-semibold sm:w-auto"
+          >
+            Done
+          </button>
+        )}
+      >
+        <div className="space-y-4">
+          <Suspense fallback={<Loader />}><BodyComposition /></Suspense>
+          <Suspense fallback={<div className="p-4 text-xs text-slate-500 dark:text-white/50">Loading cockpit…</div>}>
+            <UniversalCompactBodyCockpit />
+          </Suspense>
+          <YourBodyDailyStrip activeKey="health-data" />
+        </div>
+      </AdaptiveDialog>
+
+      <AdaptiveDialog
+        isOpen={toolsModalOpen}
+        onClose={() => setToolsModalOpen(false)}
+        title="All Body Capabilities"
+        subtitle="Explore body composition, training, recovery, labs & genomics"
+        maxWidth="4xl"
+        footer={(
+          <button
+            type="button"
+            data-pmd-native="true"
+            onClick={() => setToolsModalOpen(false)}
+            className="pmd-btn-secondary w-full rounded-xl px-4 py-2 text-sm font-semibold sm:w-auto"
+          >
+            Done
+          </button>
+        )}
+      >
+        <SuperPageCapabilityRail domain="body" initialLimit={24} />
+      </AdaptiveDialog>
     </div>
   )
 }

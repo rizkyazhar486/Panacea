@@ -402,28 +402,6 @@ export default function UnifiedHumanSimulationProjector({
           </div>
         </div>
 
-        {compactIdentityMode && (
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button
-              type="button"
-              data-pmd-native="true"
-              onClick={() => navigate('/sync')}
-              style={{ backgroundColor: '#047857', color: '#ffffff' }}
-              className="min-h-10 rounded-full px-4 text-xs font-black transition hover:brightness-95"
-            >
-              Sync Wearable →
-            </button>
-            <button
-              type="button"
-              data-pmd-native="true"
-              onClick={() => navigate('/scan')}
-              className="min-h-10 rounded-full border border-white/15 bg-white/[.08] px-4 text-xs font-bold text-white transition hover:bg-white/[.14]"
-            >
-              Open 3D Scan →
-            </button>
-          </div>
-        )}
-
         {!compact && (
           <div className="no-scrollbar mt-3 flex gap-1.5 overflow-x-auto pb-1" role="tablist" aria-label="Unified simulation domains">
             {DOMAINS.map((item) => (
@@ -460,7 +438,7 @@ export default function UnifiedHumanSimulationProjector({
         />
       )}
 
-      {!hideReferenceAtlasCanvas && (
+      {!compactIdentityMode && !hideReferenceAtlasCanvas && (
         <UniversalAtlasDepthRail
           semanticScale={semanticZoom.scale}
           selectedSystemId={selectedSystemId}
@@ -576,7 +554,7 @@ export default function UnifiedHumanSimulationProjector({
           )}
           </div>
         </>
-      ) : (
+      ) : !compactIdentityMode ? (
         <details className="border-t border-white/[.08]">
           <summary
             data-touch-compact="true"
@@ -598,7 +576,7 @@ export default function UnifiedHumanSimulationProjector({
             </Suspense>
           </div>
         </details>
-      )}
+      ) : null}
     </section>
   )
 }

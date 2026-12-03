@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Field, inputClass, SearchableSelect } from '../../components/ui/ui'
-import { IconHeart, IconPhone, IconShield } from '../../components/icons'
+import { IconAlertTriangle, IconHeart, IconMapPin, IconPhone, IconPlus, IconShield, IconUser } from '../../components/icons'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 import { tr } from '../../lib/i18n'
 import { useBahasa } from '../../lib/useBahasa'
@@ -65,36 +65,36 @@ export function EmergencyCard() {
 
   return (
     <div className="emc-page">
+      <header className="emc-header">
+        <div className="emc-eyebrow">{tr('Emergency')}</div>
+        <h2 id="emc-sos-title" className="emc-title">{tr('Emergency SOS')}</h2>
+      </header>
+
       {/* SOS — selalu di atas: satu tindakan utama, tombol panggil raksasa */}
       <section className="emc-sos" aria-labelledby="emc-sos-title">
-        <div>
-          <div className="emc-eyebrow">{tr('Emergency')}</div>
-          <h2 id="emc-sos-title" className="emc-title">{tr('Emergency SOS')}</h2>
-        </div>
-
         <a href={emergencyTelHref(d.localEmergencyNumber)} className="emc-call" data-testid="emc-call" aria-label={`${tr('Call')} ${callNumber}`}>
-          <span className="emc-call__icon" aria-hidden="true"><IconPhone size={36} /></span>
+          <span className="emc-call__icon" aria-hidden="true"><IconPhone size={26} /></span>
           <span>
             <span className="emc-call__label">{tr('Call')}</span>
             <span className="emc-call__number">{callNumber}</span>
           </span>
         </a>
 
-        <div className={'emc-tiles' + (contactHref ? '' : ' emc-tiles--single')}>
+        <div className="emc-tiles">
           <button type="button" className="emc-tile" onClick={shareLocation} disabled={locStatus === 'getting'} data-testid="emc-share">
-            <span className="emc-tile__glyph" aria-hidden="true">📍</span>
-            {locStatus === 'getting' ? tr('Getting location…') : tr('Share my location')}
+            <span className="emc-tile__glyph" aria-hidden="true"><IconMapPin size={19} /></span>
+            <span>{locStatus === 'getting' ? tr('Getting location…') : tr('Share my location')}</span>
           </button>
           {contactHref ? (
             <a href={contactHref} className="emc-tile emc-tile--contact" data-testid="emc-contact">
-              <span className="emc-tile__glyph" aria-hidden="true">👤</span>
-              {tr('Call my contact')}
+              <span className="emc-tile__glyph" aria-hidden="true"><IconUser size={19} /></span>
+              <span>{tr('Call my contact')}</span>
               {d.emergencyName && <span className="emc-tile__sub">{d.emergencyName}</span>}
             </a>
           ) : (
             <button type="button" className="emc-tile emc-tile--ghost" onClick={() => setEditing(true)} data-testid="emc-add-contact">
-              <span className="emc-tile__glyph" aria-hidden="true">➕</span>
-              {tr('Add a contact')}
+              <span className="emc-tile__glyph" aria-hidden="true"><IconPlus size={19} /></span>
+              <span>{tr('Add a contact')}</span>
             </button>
           )}
         </div>
@@ -108,8 +108,10 @@ export function EmergencyCard() {
 
         {/* Teks batas klaim: kata-katanya TIDAK diubah dan sengaja tidak diterjemahkan (perubahan memerlukan peninjau klinis). */}
         <div className="emc-note" data-pmd-unclamped="true">
-          <p style={{ margin: 0, fontWeight: 700 }}>Local emergency card + one-tap call/share — not a clinically validated Panacea emergency system</p>
-          <BatasKlaimKesehatan permukaan="care.emergency-card" />
+          <div className="emc-note__head">
+            <p className="emc-note__title">Local emergency card + one-tap call/share — not a clinically validated Panacea emergency system</p>
+            <BatasKlaimKesehatan permukaan="care.emergency-card" className="shrink-0" />
+          </div>
           <p>
             Stored on this device until you tap SOS or share. Does not replace certified emergency services, medical-alert devices, or institutional triage. Verify the local emergency number for your country.
           </p>
@@ -119,7 +121,7 @@ export function EmergencyCard() {
       {/* Kartu Identitas Medis */}
       <section className="emc-id" aria-labelledby="emc-id-title">
         <div className="emc-id__bar">
-          <span className="emc-id__tag" id="emc-id-title"><IconShield size={18} /> {tr('Medical ID')}</span>
+          <span className="emc-id__tag" id="emc-id-title"><IconShield size={16} /> {tr('Medical ID')}</span>
           <button type="button" className="emc-pill" onClick={() => setEditing((e) => !e)} data-testid="emc-edit">{editing ? tr('Done') : tr('Edit')}</button>
         </div>
 
@@ -143,7 +145,7 @@ export function EmergencyCard() {
               <Field label="Emergency contact phone"><input className={inputClass} value={d.emergencyPhone} onChange={(e) => u({ emergencyPhone: e.target.value })} inputMode="tel" /></Field>
             </div>
             <Field label="Other notes"><input className={inputClass} value={d.notes} onChange={(e) => u({ notes: e.target.value })} placeholder="Pacemaker, pregnancy, DNR wishes…" /></Field>
-            <label className="flex items-center gap-3 text-sm font-semibold">
+            <label className="flex items-center gap-2.5 text-[13px] font-medium">
               <input type="checkbox" checked={d.organDonor} onChange={(e) => u({ organDonor: e.target.checked })} /> {tr('Registered organ donor')}
             </label>
             <button type="button" className="emc-cta" onClick={() => setEditing(false)} data-testid="emc-save">{tr('Save card')}</button>
@@ -153,13 +155,24 @@ export function EmergencyCard() {
             <div className="emc-id__head">
               <div style={{ minWidth: 0 }}>
                 <h2 className="emc-name">{d.name || tr('Add your name')}</h2>
-                <div className="emc-sub">{age != null ? `${age} ${tr('yrs')}` : ''}{d.organDonor ? ` · 🫀 ${tr('Organ donor')}` : ''}</div>
+                {(age != null || d.organDonor) && (
+                  <div className="emc-sub">
+                    {age != null ? `${age} ${tr('yrs')}` : ''}
+                    {age != null && d.organDonor ? ' · ' : ''}
+                    {d.organDonor && (
+                      <span className="inline-flex items-center gap-1">
+                        <IconHeart size={13} className="text-rose-500" />
+                        {tr('Organ donor')}
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
               {d.bloodType && <div className="emc-blood" data-testid="emc-blood"><b>{d.bloodType}</b><span>{tr('Blood')}</span></div>}
             </div>
             {d.allergies && (
               <div className="emc-alert" role="note" data-testid="emc-allergies">
-                <span className="emc-alert__glyph" aria-hidden="true">⚠️</span>
+                <span className="emc-alert__glyph" aria-hidden="true"><IconAlertTriangle size={18} /></span>
                 <div><b>{tr('Allergies')}</b><span>{d.allergies}</span></div>
               </div>
             )}
@@ -181,7 +194,7 @@ export function EmergencyCard() {
         )}
       </section>
 
-      <div className="emc-foot" style={{ gridColumn: '1 / -1' }}>
+      <div className="emc-foot">
         <IconHeart size={12} className="mr-1 inline" /> Saved only on this device and shown even without internet. Location is shared only when you tap the button. Tip: install Panaceamed to your home screen and add this page as a shortcut so it's reachable fast in an emergency. Local emergency numbers vary — set yours above (112 works in many countries).
       </div>
     </div>

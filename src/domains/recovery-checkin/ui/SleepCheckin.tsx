@@ -7,15 +7,16 @@ import { SLEEP_FACES, type SleepQuality } from '../model/types'
 // Gaya inline untuk lantai sentuh 88px & bungkus teks (menjaga anggaran CSS & gerbang aksesibilitas).
 const wajah = (aktif: boolean): CSSProperties => ({
   display: 'grid',
-  gap: 4,
+  gap: 5,
   placeItems: 'center',
+  alignContent: 'center',
   minHeight: 88,
-  padding: '8px 4px',
+  padding: '8px 3px',
   borderRadius: 14,
   cursor: 'pointer',
-  border: aktif ? '1.5px solid #00a857' : '1px solid var(--separator)',
-  backgroundColor: aktif ? 'rgba(0, 168, 87, 0.12)' : 'var(--surface-secondary)',
-  color: aktif ? '#007a3d' : 'var(--text-primary)',
+  border: aktif ? '1.5px solid #047857' : '1px solid var(--separator)',
+  backgroundColor: aktif ? 'rgba(4, 120, 87, 0.10)' : 'var(--surface-secondary)',
+  color: aktif ? '#065f46' : 'var(--text-primary)',
   boxSizing: 'border-box',
   whiteSpace: 'normal',
   overflowWrap: 'normal',
@@ -48,7 +49,7 @@ export function SleepCheckin() {
         </h3>
       </div>
 
-      <div role="group" aria-labelledby="sleep-checkin-title" className="grid grid-cols-5 gap-2">
+      <div role="group" aria-labelledby="sleep-checkin-title" className="grid grid-cols-5 gap-1.5 sm:gap-2">
         {SLEEP_FACES.map((f) => (
           <button
             key={f.value}
@@ -59,8 +60,8 @@ export function SleepCheckin() {
             data-testid={`sleep-${f.value}`}
             style={wajah(nilai === f.value)}
           >
-            <span aria-hidden="true" className="text-[24px] leading-none">{f.face}</span>
-            <span className="text-[11px] font-semibold leading-tight">{tr(f.label)}</span>
+            <span aria-hidden="true" className="text-[20px] leading-none sm:text-[23px]">{f.face}</span>
+            <span className="text-[10.5px] font-semibold leading-tight sm:text-[11px]">{tr(f.label)}</span>
           </button>
         ))}
       </div>
@@ -70,7 +71,7 @@ export function SleepCheckin() {
           {tr('Tap one. Your own rating, saved on this device.')}
         </p>
       ) : (
-        <p className="m-0 text-xs font-semibold" style={{ color: '#00a857' }}>
+        <p className="m-0 text-xs font-semibold text-[#047857] dark:text-emerald-300">
           {tr('Saved for today.')}{' '}
           <Link to="/readiness" className="underline hover:opacity-80" style={{ color: 'inherit' }}>
             {tr('See more')}

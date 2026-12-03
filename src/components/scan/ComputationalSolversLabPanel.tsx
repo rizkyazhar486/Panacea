@@ -71,7 +71,7 @@ export function ComputationalSolversLabPanel() {
   const [physInsulinBolus, setPhysInsulinBolus] = useState(35)
 
   // Virtual CAPP / CAM / CAI state
-  const [cappUse, setCappUse] = useState<'surgical_planning_phantom' | 'anatomical_teaching_model' | 'clinical_implant'>('surgical_planning_phantom')
+  const [cappUse, setCappUse] = useState<'surgical_planning_phantom' | 'anatomical_education_model' | 'clinical_implant'>('surgical_planning_phantom')
   const [camLayerMm, setCamLayerMm] = useState(1.5)
   const [caiInjectDefect, setCaiInjectDefect] = useState(false)
 
@@ -507,7 +507,7 @@ export function ComputationalSolversLabPanel() {
                 className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-2 text-xs font-bold text-slate-900 dark:border-white/15 dark:bg-slate-950 dark:text-white"
               >
                 <option value="surgical_planning_phantom">Surgical Planning Phantom (Research)</option>
-                <option value="anatomical_teaching_model">Anatomical Teaching Model (Research)</option>
+                <option value="anatomical_education_model">Anatomical Teaching Model (Research)</option>
                 <option value="clinical_implant">Clinical Implant Attempt (Must Block)</option>
               </select>
             </label>
@@ -524,7 +524,7 @@ export function ComputationalSolversLabPanel() {
             <div className="pmd-surface-grouped p-3"><div className="text-[10px] uppercase">CAPP Gate Status</div><div className="mt-1 text-xs font-black">{cappPlan.status}</div></div>
             <div className="pmd-surface-grouped p-3"><div className="text-[10px] uppercase">CAM Manifold / Slices</div><div className="mt-1 text-xs font-black">{camArtifact.status === 'COMPUTED' ? `${camArtifact.isManifold ? 'Watertight' : 'Open'} · ${camArtifact.slices.length} Z-slices` : 'Abstained'}</div></div>
             <div className="pmd-surface-grouped p-3"><div className="text-[10px] uppercase">Signed Vol / Overhang</div><div className="mt-1 text-xs font-black">{camArtifact.status === 'COMPUTED' ? `${camArtifact.signedVolumeMm3.toFixed(0)} mm³ · ${(camArtifact.overhangAreaRatio * 100).toFixed(1)}%` : '—'}</div></div>
-            <div className="pmd-surface-grouped p-3"><div className="text-[10px] uppercase">CAI Gate / Dice</div><div className="mt-1 text-xs font-black">{caiInspection.status}{caiInspection.status !== 'ABSTAINED' ? ` · DSC=${caiInspection.diceSimilarityCoefficient.toFixed(2)}` : ''}</div></div>
+            <div className="pmd-surface-grouped p-3"><div className="text-[10px] uppercase">CAI Gate / Dice</div><div className="mt-1 text-xs font-black">{caiInspection.status}{caiInspection.status !== 'ABSTAINED' && caiInspection.diceSimilarityCoefficient != null ? ` · DSC=${caiInspection.diceSimilarityCoefficient.toFixed(2)}` : ''}</div></div>
           </div>
           {cappPlan.status === 'BLOCKED_REGULATORY_GATE' && (
             <p className="rounded-lg border border-red-500/40 bg-red-50 p-2 text-xs font-semibold text-red-900 dark:bg-red-950/50 dark:text-red-100">

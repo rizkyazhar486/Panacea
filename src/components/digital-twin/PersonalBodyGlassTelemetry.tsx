@@ -19,6 +19,8 @@ export interface PersonalBodyGlassTelemetryProps {
   readonly leanMassKg?: number
   readonly biologicalAgeDeltaYears?: number
   readonly longitudinalId?: string
+  readonly compact?: boolean
+  readonly onOpenFullBody?: () => void
 }
 
 function posNum(v: unknown): number | null {
@@ -49,6 +51,8 @@ export const PersonalBodyGlassTelemetry: React.FC<PersonalBodyGlassTelemetryProp
   leanMassKg,
   biologicalAgeDeltaYears,
   longitudinalId,
+  compact = false,
+  onOpenFullBody,
 }) => {
   const store = useOptionalStore()
   const longitudinal = useOptionalLongitudinalState()
@@ -304,89 +308,106 @@ export const PersonalBodyGlassTelemetry: React.FC<PersonalBodyGlassTelemetryProp
         </div>
       </div>
 
-      <div className="mt-4">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <span className="font-astro-mono text-[10px] uppercase text-slate-500 dark:text-slate-400">
-            5 Recorded System Pillars
-          </span>
-          <Link to="/sync" className="font-astro-mono text-[10px] font-bold text-emerald-700 hover:underline dark:text-emerald-300">
-            Sync wearables or enter Health Data →
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-          {healthspanPillars.map((p) => {
-            const active = activePillar === p.id
-            return (
-              <button
-                key={p.id}
-                type="button"
-                data-pmd-native="true"
-                onClick={() => setActivePillar(p.id)}
-                style={active ? { borderColor: p.jewel } : undefined}
-                className={`cursor-pointer rounded-xl border p-2.5 text-left transition ${
-                  active
-                    ? 'bg-white shadow-xs dark:bg-white/[.08]'
-                    : 'border-black/10 bg-white/70 hover:bg-white dark:border-white/10 dark:bg-white/[.02] dark:hover:bg-white/[.05]'
-                }`}
-              >
-                <div className="mb-1 flex items-center justify-between">
-                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: p.jewel }} />
-                  <span className="text-xs font-bold text-slate-900 dark:text-white">{p.score}</span>
-                </div>
-                <div className="truncate text-[11px] font-semibold text-slate-800 dark:text-slate-100">{p.label}</div>
-              </button>
-            )
-          })}
-        </div>
-
-        <div
-          className="mt-2.5 rounded-2xl border border-black/10 bg-white/90 p-3.5 dark:border-white/10 dark:bg-white/[.025]"
-          style={{ borderLeft: `4px solid ${currentPillar.jewel}` }}
-        >
-          <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
-            <h4 className="m-0 text-xs font-bold text-slate-900 dark:text-white">{currentPillar.label} Summary</h4>
-            <span className="font-astro-mono text-[11px] text-slate-600 dark:text-slate-300">{currentPillar.metric}</span>
+      {compact ? (
+        onOpenFullBody ? (
+          <div className="mt-3 flex justify-end border-t border-black/10 pt-3 dark:border-white/10">
+            <button
+              type="button"
+              data-pmd-native="true"
+              onClick={onOpenFullBody}
+              className="text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
+            >
+              Explore Anatomy &amp; Full Telemetry →
+            </button>
           </div>
-          <p className="m-0 text-xs leading-relaxed text-slate-600 dark:text-slate-400">{currentPillar.desc}</p>
-        </div>
-      </div>
+        ) : null
+      ) : (
+        <>
+          <div className="mt-4">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <span className="font-astro-mono text-[10px] uppercase text-slate-500 dark:text-slate-400">
+                5 Recorded System Pillars
+              </span>
+              <Link to="/sync" className="font-astro-mono text-[10px] font-bold text-emerald-700 hover:underline dark:text-emerald-300">
+                Sync wearables or enter Health Data →
+              </Link>
+            </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-black/10 pt-3.5 dark:border-white/10 sm:grid-cols-4">
-        <div className="rounded-2xl border border-black/10 bg-white/90 p-3 dark:border-white/10 dark:bg-white/[.025]">
-          <div className="font-astro-mono text-[10px] uppercase text-slate-500 dark:text-slate-400">Weight</div>
-          <div className="mt-0.5 text-base font-bold text-slate-900 dark:text-white">
-            {weightKg != null ? weightKg.toFixed(1) : '—'} <span className="text-[11px] font-normal text-slate-500 dark:text-slate-400">kg</span>
-          </div>
-          <div className="font-astro-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">{weightKg != null ? 'Recorded' : 'Not recorded'}</div>
-        </div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+              {healthspanPillars.map((p) => {
+                const active = activePillar === p.id
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    data-pmd-native="true"
+                    onClick={() => setActivePillar(p.id)}
+                    style={active ? { borderColor: p.jewel } : undefined}
+                    className={`cursor-pointer rounded-xl border p-2.5 text-left transition ${
+                      active
+                        ? 'bg-white shadow-xs dark:bg-white/[.08]'
+                        : 'border-black/10 bg-white/70 hover:bg-white dark:border-white/10 dark:bg-white/[.02] dark:hover:bg-white/[.05]'
+                    }`}
+                  >
+                    <div className="mb-1 flex items-center justify-between">
+                      <span className="h-2 w-2 rounded-full" style={{ backgroundColor: p.jewel }} />
+                      <span className="text-xs font-bold text-slate-900 dark:text-white">{p.score}</span>
+                    </div>
+                    <div className="truncate text-[11px] font-semibold text-slate-800 dark:text-slate-100">{p.label}</div>
+                  </button>
+                )
+              })}
+            </div>
 
-        <div className="rounded-2xl border border-black/10 bg-white/90 p-3 dark:border-white/10 dark:bg-white/[.025]">
-          <div className="font-astro-mono text-[10px] uppercase text-slate-500 dark:text-slate-400">Lean Mass</div>
-          <div className="mt-0.5 text-base font-bold text-slate-900 dark:text-white">
-            {muscleKg != null ? muscleKg.toFixed(1) : '—'} <span className="text-[11px] font-normal text-slate-500 dark:text-slate-400">kg</span>
+            <div
+              className="mt-2.5 rounded-2xl border border-black/10 bg-white/90 p-3.5 dark:border-white/10 dark:bg-white/[.025]"
+              style={{ borderLeft: `4px solid ${currentPillar.jewel}` }}
+            >
+              <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
+                <h4 className="m-0 text-xs font-bold text-slate-900 dark:text-white">{currentPillar.label} Summary</h4>
+                <span className="font-astro-mono text-[11px] text-slate-600 dark:text-slate-300">{currentPillar.metric}</span>
+              </div>
+              <p className="m-0 text-xs leading-relaxed text-slate-600 dark:text-slate-400">{currentPillar.desc}</p>
+            </div>
           </div>
-          <div className="font-astro-mono text-[10px] text-sky-700 dark:text-sky-300">
-            Body fat: {fatPct != null ? `${fatPct.toFixed(1)}%` : '—'}
-          </div>
-        </div>
 
-        <div className="rounded-2xl border border-black/10 bg-white/90 p-3 dark:border-white/10 dark:bg-white/[.025]">
-          <div className="font-astro-mono text-[10px] uppercase text-slate-500 dark:text-slate-400">Blood Pressure</div>
-          <div className="mt-0.5 text-base font-bold text-slate-900 dark:text-white">{bpText ?? '—'}</div>
-          <div className="font-astro-mono text-[10px] text-slate-500 dark:text-slate-400">{bpText ? 'Oscillometric / log' : 'Not recorded'}</div>
-        </div>
+          <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-black/10 pt-3.5 dark:border-white/10 sm:grid-cols-4">
+            <div className="rounded-2xl border border-black/10 bg-white/90 p-3 dark:border-white/10 dark:bg-white/[.025]">
+              <div className="font-astro-mono text-[10px] uppercase text-slate-500 dark:text-slate-400">Weight</div>
+              <div className="mt-0.5 text-base font-bold text-slate-900 dark:text-white">
+                {weightKg != null ? weightKg.toFixed(1) : '—'} <span className="text-[11px] font-normal text-slate-500 dark:text-slate-400">kg</span>
+              </div>
+              <div className="font-astro-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">{weightKg != null ? 'Recorded' : 'Not recorded'}</div>
+            </div>
 
-        <div className="rounded-2xl border border-black/10 bg-white/90 p-3 dark:border-white/10 dark:bg-white/[.025]">
-          <div className="font-astro-mono text-[10px] uppercase text-slate-500 dark:text-slate-400">SpO2 &amp; Temp</div>
-          <div className="mt-0.5 text-base font-bold text-slate-900 dark:text-white">
-            {spo2 != null ? `${spo2.toFixed(1)}%` : '—'}
+            <div className="rounded-2xl border border-black/10 bg-white/90 p-3 dark:border-white/10 dark:bg-white/[.025]">
+              <div className="font-astro-mono text-[10px] uppercase text-slate-500 dark:text-slate-400">Lean Mass</div>
+              <div className="mt-0.5 text-base font-bold text-slate-900 dark:text-white">
+                {muscleKg != null ? muscleKg.toFixed(1) : '—'} <span className="text-[11px] font-normal text-slate-500 dark:text-slate-400">kg</span>
+              </div>
+              <div className="font-astro-mono text-[10px] text-sky-700 dark:text-sky-300">
+                Body fat: {fatPct != null ? `${fatPct.toFixed(1)}%` : '—'}
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-black/10 bg-white/90 p-3 dark:border-white/10 dark:bg-white/[.025]">
+              <div className="font-astro-mono text-[10px] uppercase text-slate-500 dark:text-slate-400">Blood Pressure</div>
+              <div className="mt-0.5 text-base font-bold text-slate-900 dark:text-white">{bpText ?? '—'}</div>
+              <div className="font-astro-mono text-[10px] text-slate-500 dark:text-slate-400">{bpText ? 'Oscillometric / log' : 'Not recorded'}</div>
+            </div>
+
+            <div className="rounded-2xl border border-black/10 bg-white/90 p-3 dark:border-white/10 dark:bg-white/[.025]">
+              <div className="font-astro-mono text-[10px] uppercase text-slate-500 dark:text-slate-400">SpO2 &amp; Temp</div>
+              <div className="mt-0.5 text-base font-bold text-slate-900 dark:text-white">
+                {spo2 != null ? `${spo2.toFixed(1)}%` : '—'}
+              </div>
+              <div className="font-astro-mono text-[10px] text-slate-500 dark:text-slate-400">
+                Temp: {tempC != null ? `${tempC.toFixed(1)}°C` : '—'}
+              </div>
+            </div>
           </div>
-          <div className="font-astro-mono text-[10px] text-slate-500 dark:text-slate-400">
-            Temp: {tempC != null ? `${tempC.toFixed(1)}°C` : '—'}
-          </div>
-        </div>
-      </div>
+        </>
+      )}
     </section>
   )
 }
