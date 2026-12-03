@@ -102,6 +102,7 @@ export function AdaptiveDialog({
       role="dialog"
       aria-modal="true"
       aria-label={ariaLabel || (typeof title === 'string' ? title : isDesktop ? 'Dialog' : 'Lembar Bawah')}
+      data-adaptive-dialog="true"
       data-pmd-unclamped="true"
       data-pmd-liquid="off"
       className={

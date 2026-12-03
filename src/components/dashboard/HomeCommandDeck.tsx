@@ -9,6 +9,7 @@ import { getUsageCounts } from '../../lib/usage'
 import { pintasanTerpakai } from '../../lib/pintasanTerpakai'
 import '../../styles/home-human-interface.css'
 import { BatasKlaimKesehatan } from '../BatasKlaimKesehatan'
+import { SearchableSelect } from '../ui/SearchableSelect'
 
 type Domain = 'Your Body' | 'Clinical' | 'For You'
 
@@ -188,29 +189,47 @@ export function HomeCommandDeck() {
       {showIndex ? (
         <div className="panacea-bento" data-searching={searching} aria-label="Capability index" aria-live={searching ? 'polite' : 'off'}>
           {!searching && groups.length > 0 ? (
-            <aside className="panacea-bento-sidebar" aria-label="Capability categories">
-              {groups.map((group) => {
-                const active = selectedGroup?.name === group.name
-                const groupVis = inferFeatureVisual(group.items[0]?.to ?? '/', group.name)
-                return (
-                  <button
-                    key={group.name}
-                    type="button"
-                    data-pmd-native="true"
-                    className="panacea-bento-head"
-                    data-active={active}
-                    aria-pressed={active}
-                    onClick={() => setOpenGroup(group.name)}
-                  >
-                    <span className="flex min-w-0 items-center gap-2.5">
-                      <DeckGlyph glyph={groupVis.glyph} />
-                      <span className="panacea-bento-name">{group.name}</span>
-                    </span>
-                    <span className="panacea-bento-count" aria-hidden>{group.items.length}</span>
-                  </button>
-                )
-              })}
-            </aside>
+            <>
+              <div className="md:hidden">
+                <SearchableSelect
+                  id="home-command-category-mobile"
+                  aria-label="Capability category"
+                  searchPlaceholder="Search category…"
+                  value={selectedGroup?.name ?? ''}
+                  onChange={(e) => setOpenGroup(e.target.value)}
+                  className="w-full rounded-xl border border-black/[0.08] bg-white px-3.5 py-2.5 text-[13px] font-semibold text-slate-900 shadow-2xs dark:border-white/15 dark:bg-white/[0.06] dark:text-white"
+                >
+                  {groups.map((group) => (
+                    <option key={group.name} value={group.name}>
+                      {group.name} ({group.items.length})
+                    </option>
+                  ))}
+                </SearchableSelect>
+              </div>
+              <aside className="panacea-bento-sidebar" aria-label="Capability categories">
+                {groups.map((group) => {
+                  const active = selectedGroup?.name === group.name
+                  const groupVis = inferFeatureVisual(group.items[0]?.to ?? '/', group.name)
+                  return (
+                    <button
+                      key={group.name}
+                      type="button"
+                      data-pmd-native="true"
+                      className="panacea-bento-head"
+                      data-active={active}
+                      aria-pressed={active}
+                      onClick={() => setOpenGroup(group.name)}
+                    >
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <DeckGlyph glyph={groupVis.glyph} />
+                        <span className="panacea-bento-name">{group.name}</span>
+                      </span>
+                      <span className="panacea-bento-count" aria-hidden>{group.items.length}</span>
+                    </button>
+                  )
+                })}
+              </aside>
+            </>
           ) : null}
 
           <div className="panacea-bento-detail">
