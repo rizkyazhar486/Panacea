@@ -349,10 +349,9 @@ export function Tumpukan({ judul, anak, aksi }: { judul?: string; anak: WidgetIt
           <div className="widget-instrument-id-v5">
             <span className="widget-instrument-icon-v5" aria-hidden>{meta.icon}</span>
             <div className="widget-instrument-copy-v5">
-              <div className="widget-instrument-kicker-v5">{meta.kicker}</div>
+              <div className="widget-instrument-kicker-v5">{judul || 'Summary'} · {meta.kicker}</div>
               <div className="widget-instrument-title-row-v5">
                 <h2 className="widget-instrument-title-v5">{meta.name}</h2>
-                <span className="widget-instrument-state-v5">{judul || 'Summary'}</span>
               </div>
             </div>
           </div>
@@ -397,7 +396,7 @@ export function Tumpukan({ judul, anak, aksi }: { judul?: string; anak: WidgetIt
 
       {tampil.length > 1 && (
         <div className="widget-instrument-foot-v5" aria-label="Widget navigation">
-          <button type="button" className="widget-instrument-nav-v5" onClick={() => ke(aktif - 1)} disabled={aktif <= 0} aria-label="Previous widget">‹</button>
+          <button type="button" data-pmd-native="true" className="widget-instrument-nav-v5" onClick={() => ke(aktif - 1)} disabled={aktif <= 0} aria-label="Previous widget">‹</button>
           <div className="widget-instrument-track-v5">
             {/* Titik, bukan garis kemajuan.
                 Garis hanya bisa dibaca; titik bisa ditekan, dan itu mengubah
@@ -417,6 +416,8 @@ export function Tumpukan({ judul, anak, aksi }: { judul?: string; anak: WidgetIt
                 <button
                   key={tampil[i]?.kunci ?? i}
                   type="button"
+                  data-pmd-native="true"
+                  data-touch-compact="true"
                   aria-current={i === aktif ? 'true' : undefined}
                   aria-label={`Show ${metaFor(tampil[i]?.kunci).name}`}
                   className={`widget-instrument-dot-v5${i === aktif ? ' is-active' : ''}`}
@@ -426,7 +427,7 @@ export function Tumpukan({ judul, anak, aksi }: { judul?: string; anak: WidgetIt
             </div>
             <span className="widget-instrument-label-v5">Next · {nextMeta.name}</span>
           </div>
-          <button type="button" className="widget-instrument-nav-v5" onClick={() => ke(aktif + 1)} disabled={aktif >= tampil.length - 1} aria-label="Next widget">›</button>
+          <button type="button" data-pmd-native="true" className="widget-instrument-nav-v5" onClick={() => ke(aktif + 1)} disabled={aktif >= tampil.length - 1} aria-label="Next widget">›</button>
         </div>
       )}
     </section>

@@ -171,8 +171,8 @@ export function FeatureMapOrbit({ icons, hub = FEATURE_MAP_HOME_HUB }: FeatureMa
           <circle cx="50" cy="50" r="37" />
           <circle cx="50" cy="50" r="24" strokeDasharray="0.8 2.2" />
           <circle cx="50" cy="50" r="18" />
-          <path className="pmd-feature-map__tick" d="M50 2v3 M50 95v3 M2 50h3 M95 50h3" />
-          <polygon points="50,23 73,37 70,63 50,75 28,62 30,36" fill="rgba(34, 211, 238, 0.08)" stroke="rgba(103, 232, 249, 0.35)" strokeWidth="0.4" />
+          <path className="pmd-feature-map__tick" d="M50 1.5v2.5 M50 96v2.5 M1.5 50h2.5 M96 50h2.5" />
+          <polygon points="50,24 72.52,37 72.52,63 50,76 27.48,63 27.48,37" fill="rgba(34, 211, 238, 0.08)" stroke="rgba(103, 232, 249, 0.35)" strokeWidth="0.4" />
           {points.map((point, index) => (
             <g key={index}>
               <path

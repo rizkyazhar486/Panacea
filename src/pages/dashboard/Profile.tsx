@@ -28,14 +28,64 @@ const NEON_OUTBOX_KEY = 'pmd_neon_sync_outbox_v1'
 
 type Tab = 'posts' | 'locked' | 'reposts' | 'saved' | 'liked' | 'archive'
 
-const TABS: { id: Tab; icon: string; label: string }[] = [
-  { id: 'posts', icon: '▦', label: 'Posts' },
-  { id: 'locked', icon: '🔒', label: 'Locked' },
-  { id: 'reposts', icon: '🔁', label: 'Reposts' },
-  { id: 'saved', icon: '🔖', label: 'Saved' },
-  { id: 'liked', icon: '❤️', label: 'Liked' },
-  { id: 'archive', icon: '📦', label: 'Archive' },
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'posts', label: 'Posts' },
+  { id: 'locked', label: 'Locked' },
+  { id: 'reposts', label: 'Reposts' },
+  { id: 'saved', label: 'Saved' },
+  { id: 'liked', label: 'Liked' },
+  { id: 'archive', label: 'Archive' },
 ]
+
+function ProfileTabIcon({ tab }: { tab: Tab }) {
+  switch (tab) {
+    case 'posts':
+      return (
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="7" rx="1" />
+          <rect x="14" y="3" width="7" height="7" rx="1" />
+          <rect x="3" y="14" width="7" height="7" rx="1" />
+          <rect x="14" y="14" width="7" height="7" rx="1" />
+        </svg>
+      )
+    case 'locked':
+      return (
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <rect x="4" y="11" width="16" height="10" rx="2" />
+          <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+        </svg>
+      )
+    case 'reposts':
+      return (
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M17 2l4 4-4 4" />
+          <path d="M3 11V9a4 4 0 0 1 4-4h14" />
+          <path d="M7 22l-4-4 4-4" />
+          <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+        </svg>
+      )
+    case 'saved':
+      return (
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+        </svg>
+      )
+    case 'liked':
+      return (
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+        </svg>
+      )
+    case 'archive':
+      return (
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <polyline points="21 8 21 21 3 21 3 8" />
+          <rect x="1" y="3" width="22" height="5" rx="1" />
+          <line x1="10" y1="12" x2="14" y2="12" />
+        </svg>
+      )
+  }
+}
 
 // User profile — TikTok/Instagram-style: counts, bio, and tabbed collections
 // (posts, locked, reposts, bookmarks, liked, archive). Locked/archived/saved are
@@ -472,7 +522,24 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
         {/* Collections + Log out: Mobile di bagian paling bawah; Desktop rapat di kolom kiri bawah */}
         <div className="min-w-0 space-y-4 lg:col-span-5 lg:col-start-1 lg:row-start-2">
           <section aria-label="Profile collections" className="pmd-surface-card p-5">
-            <div className="pmd-surface-grouped flex gap-1 overflow-x-auto p-1 no-scrollbar">
+            <div className="sm:hidden">
+              <SearchableSelect
+                id="profile-collections-mobile"
+                aria-label="Collection tab"
+                searchPlaceholder="Search collection…"
+                value={tab}
+                onChange={(e) => setTab(e.target.value as Tab)}
+                className="w-full rounded-xl border border-black/[0.08] bg-white px-3.5 py-2.5 text-[13px] font-semibold text-slate-900 shadow-2xs dark:border-white/15 dark:bg-white/[0.06] dark:text-white"
+              >
+                {TABS.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.label} ({collections[t.id].length})
+                  </option>
+                ))}
+              </SearchableSelect>
+            </div>
+
+            <div className="pmd-surface-grouped hidden gap-1 p-1 sm:grid sm:grid-cols-3 xl:grid-cols-6">
               {TABS.map((t) => {
                 const active = tab === t.id
                 return (
@@ -480,15 +547,17 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
                     key={t.id}
                     type="button"
                     data-pmd-native="true"
+                    data-touch-compact="true"
                     onClick={() => setTab(t.id)}
                     aria-label={t.label}
-                    className={`flex min-h-[42px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 text-xs font-bold transition sm:flex-1 ${
+                    style={{ minHeight: 38, height: 38 }}
+                    className={`flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-2 text-xs font-bold transition ${
                       active
                         ? 'bg-white text-slate-900 shadow-xs dark:bg-neutral-800 dark:text-white'
                         : 'bg-transparent text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white'
                     }`}
                   >
-                    <span>{t.icon}</span>
+                    <ProfileTabIcon tab={t.id} />
                     <span>{t.label}</span>
                   </button>
                 )

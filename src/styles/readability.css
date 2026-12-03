@@ -228,7 +228,7 @@ textarea:focus-visible,
     border-radius: 22px;
   }
 
-  [role='dialog'] {
+  [role='dialog']:not([data-pmd-fullscreen='true']):not([data-adaptive-dialog='true']) {
     max-width: calc(100vw - 16px) !important;
     max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px) !important;
   }

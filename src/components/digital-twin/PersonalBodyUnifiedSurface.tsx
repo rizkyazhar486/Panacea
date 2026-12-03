@@ -2,6 +2,7 @@ import { createContext, lazy, Suspense, useContext, useEffect, useRef, useState,
 import type { BodySystemId } from '../../lib/bodySystemSourceWave'
 import { sharePersonalBodyCanvas } from '../../lib/sharePersonalBody'
 import { PersonalBodyAvatar3D } from '../PersonalBodyAvatar3D'
+import { Portal } from '../Portal'
 import { SurfaceGuide } from '../SurfaceGuide'
 import { BatasKlaimKesehatan } from '../BatasKlaimKesehatan'
 
@@ -103,16 +104,18 @@ export function PersonalBodyUnifiedSurface(props: PersonalBodyUnifiedSurfaceProp
   }
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={title} className="dark fixed inset-0 z-[120] overflow-y-auto overscroll-contain bg-[#030405] pb-[env(safe-area-inset-bottom)]">
-      <PermukaanTubuh
-        {...props}
-        compact={false}
-        onClose={() => {
-          setLayarPenuh(false)
-          if (window.history.state?.pmdBody3d) window.history.back()
-        }}
-      />
-    </div>
+    <Portal>
+      <div role="dialog" aria-modal="true" aria-label={title} data-pmd-fullscreen="true" data-pmd-unclamped="true" data-pmd-liquid="off" className="dark fixed inset-0 z-[200] overflow-y-auto overscroll-contain bg-[#030405] pb-[env(safe-area-inset-bottom)]">
+        <PermukaanTubuh
+          {...props}
+          compact={false}
+          onClose={() => {
+            setLayarPenuh(false)
+            if (window.history.state?.pmdBody3d) window.history.back()
+          }}
+        />
+      </div>
+    </Portal>
   )
 }
 
@@ -172,60 +175,74 @@ function PermukaanTubuh({
   return (
     <section
       data-personal-body-unified-surface="v1"
-      className="@container pmd-surface-card overflow-x-clip rounded-[22px] text-slate-900 dark:text-white"
+      className={
+        onClose
+          ? '@container min-h-dvh overflow-x-clip bg-[#050708] text-white'
+          : '@container pmd-surface-card overflow-x-clip rounded-[22px] text-slate-900 dark:text-white'
+      }
       aria-label="Unified personal body and anatomy surface"
     >
-      <header className="grid gap-3 border-b border-black/10 px-4 py-3.5 dark:border-white/10 sm:px-5">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="min-w-0 flex-1 text-base font-extrabold tracking-tight text-slate-900 dark:text-white">{title}</h2>
-          <BatasKlaimKesehatan permukaan="body.personal-surface" className="inline-block" />
+      <header
+        className={`grid gap-3 border-b border-black/10 px-4 py-3.5 dark:border-white/10 sm:px-5 ${
+          onClose ? 'sticky top-0 z-20 bg-[#050708]/95 pt-[max(14px,env(safe-area-inset-top))] backdrop-blur-md' : ''
+        }`}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-[140px] flex-1 items-center gap-2">
+            <h2 className="shrink-0 whitespace-nowrap text-base font-extrabold tracking-tight text-slate-900 dark:text-white">{title}</h2>
+            <BatasKlaimKesehatan permukaan="body.personal-surface" className="inline-block shrink-0" />
+          </div>
 
-          {mode === 'overview' && onOpenFullBody ? (
-            <button
-              type="button"
-              data-pmd-native="true"
-              onClick={onOpenFullBody}
-              style={{ backgroundColor: '#00a857', color: '#ffffff' }}
-              className="min-h-[36px] shrink-0 cursor-pointer rounded-full px-3.5 text-xs font-bold shadow-2xs transition hover:brightness-95"
-            >
-              Open Body &amp; Clinical →
-            </button>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-2">
+            {mode === 'overview' && onOpenFullBody ? (
+              <button
+                type="button"
+                data-pmd-native="true"
+                onClick={onOpenFullBody}
+                style={{ backgroundColor: '#00a857', color: '#ffffff' }}
+                className="min-h-[36px] shrink-0 cursor-pointer rounded-full px-3.5 text-xs font-bold shadow-2xs transition hover:brightness-95"
+              >
+                Open Body &amp; Clinical →
+              </button>
+            ) : null}
 
-          {cameraCapture ? (
-            <button
-              type="button"
-              data-pmd-native="true"
-              onClick={() => setScanOpen((value) => !value)}
-              className="pmd-btn-secondary min-h-[36px] shrink-0 rounded-full px-3.5 text-xs font-bold"
-            >
-              {scanOpen ? 'Close scan' : 'Scan'}
-            </button>
-          ) : null}
+            {cameraCapture ? (
+              <button
+                type="button"
+                data-pmd-native="true"
+                onClick={() => setScanOpen((value) => !value)}
+                className="pmd-btn-secondary min-h-[36px] shrink-0 rounded-full px-3.5 text-xs font-bold"
+              >
+                {scanOpen ? 'Close scan' : 'Scan'}
+              </button>
+            ) : null}
 
-          {shareable ? (
-            <button
-              type="button"
-              data-pmd-native="true"
-              onClick={() => void share()}
-              disabled={shareState === 'busy'}
-              className="pmd-btn-secondary min-h-[36px] shrink-0 rounded-full px-3.5 text-xs font-bold disabled:opacity-50"
-            >
-              {shareState === 'busy' ? 'Preparing…' : shareState === 'done' ? 'Shared ✓' : shareState === 'error' ? 'Try again' : 'Share'}
-            </button>
-          ) : null}
+            {shareable ? (
+              <button
+                type="button"
+                data-pmd-native="true"
+                onClick={() => void share()}
+                disabled={shareState === 'busy'}
+                className="pmd-btn-secondary min-h-[36px] shrink-0 rounded-full px-3.5 text-xs font-bold disabled:opacity-50"
+              >
+                {shareState === 'busy' ? 'Preparing…' : shareState === 'done' ? 'Shared ✓' : shareState === 'error' ? 'Try again' : 'Share'}
+              </button>
+            ) : null}
 
-          {onClose ? (
-            <button
-              type="button"
-              data-pmd-native="true"
-              onClick={onClose}
-              aria-label={`Close ${title}`}
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-black/10 bg-slate-100 text-[15px] font-black text-slate-900 dark:border-white/15 dark:bg-white dark:text-black"
-            >
-              ✕
-            </button>
-          ) : null}
+            {onClose ? (
+              <button
+                type="button"
+                data-pmd-native="true"
+                data-touch-compact="true"
+                onClick={onClose}
+                aria-label={`Close ${title}`}
+                style={{ width: 36, minWidth: 36, height: 36, minHeight: 36 }}
+                className="grid shrink-0 place-items-center rounded-full border border-black/10 bg-slate-100 text-[15px] font-black text-slate-900 dark:border-white/15 dark:bg-white dark:text-black"
+              >
+                ✕
+              </button>
+            ) : null}
+          </div>
         </div>
 
         {mode !== 'overview' && (

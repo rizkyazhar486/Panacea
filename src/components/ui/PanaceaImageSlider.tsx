@@ -23,30 +23,57 @@ export function PanaceaImageSlider() {
         <strong className="pmd-one-line">Slide through the body</strong>
       </div>
 
-      <SlidableRail
-        ref={rail}
-        ariaLabel="Human body image slider"
-        mandatorySnap
-        className="pmd-image-slider"
-        itemClassName="w-[82vw] max-w-[460px] sm:w-[420px]"
-        onActiveIndexChange={setActive}
-      >
-        {SLIDES.map((slide) => (
-          <Link
-            key={slide.id}
-            to={'/fitness-hub?view=body-exposure&organ=' + slide.id}
-            className="pmd-image-slide"
-            aria-label={'Open ' + slide.label + ' in Your Body'}
-          >
-            <img src={slide.image} alt="" loading="lazy" decoding="async" />
-            <span className="pmd-image-slide-shade" aria-hidden />
-            <span className="pmd-image-slide-label">
-              <strong className="pmd-one-line">{slide.label}</strong>
-              <span aria-hidden>↗</span>
-            </span>
-          </Link>
-        ))}
-      </SlidableRail>
+      <div className="relative">
+        <SlidableRail
+          ref={rail}
+          ariaLabel="Human body image slider"
+          mandatorySnap
+          className="pmd-image-slider"
+          itemClassName="w-full sm:w-[420px]"
+          onActiveIndexChange={setActive}
+        >
+          {SLIDES.map((slide) => (
+            <Link
+              key={slide.id}
+              to={'/fitness-hub?view=body-exposure&organ=' + slide.id}
+              className="pmd-image-slide"
+              aria-label={'Open ' + slide.label + ' in Your Body'}
+            >
+              <img src={slide.image} alt="" loading="lazy" decoding="async" />
+              <span className="pmd-image-slide-shade" aria-hidden />
+              <span className="pmd-image-slide-label">
+                <strong className="pmd-one-line">{slide.label}</strong>
+                <span aria-hidden>↗</span>
+              </span>
+            </Link>
+          ))}
+        </SlidableRail>
+
+        <button
+          type="button"
+          data-pmd-native="true"
+          data-touch-compact="true"
+          onClick={() => rail.current?.scrollToIndex(Math.max(0, active - 1))}
+          disabled={active <= 0}
+          aria-label="Previous body image"
+          style={{ width: 32, minWidth: 32, height: 32, minHeight: 32 }}
+          className="absolute left-2 top-1/2 z-10 grid -translate-y-1/2 place-items-center rounded-full border border-white/25 bg-black/55 text-base font-bold text-white backdrop-blur-sm transition hover:bg-black/75 disabled:opacity-25 sm:hidden"
+        >
+          ‹
+        </button>
+        <button
+          type="button"
+          data-pmd-native="true"
+          data-touch-compact="true"
+          onClick={() => rail.current?.scrollToIndex(Math.min(SLIDES.length - 1, active + 1))}
+          disabled={active >= SLIDES.length - 1}
+          aria-label="Next body image"
+          style={{ width: 32, minWidth: 32, height: 32, minHeight: 32 }}
+          className="absolute right-2 top-1/2 z-10 grid -translate-y-1/2 place-items-center rounded-full border border-white/25 bg-black/55 text-base font-bold text-white backdrop-blur-sm transition hover:bg-black/75 disabled:opacity-25 sm:hidden"
+        >
+          ›
+        </button>
+      </div>
 
       <div className="pmd-slider-footer">
         <span className="pmd-one-line">{activeSlide.label}</span>
