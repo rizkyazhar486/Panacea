@@ -44,6 +44,23 @@ for (const bad of [
 ]) assert.throws(bad, /oxygen-content input/)
 
 
+// Fractions and concentrations carry their own units at the two public entry points.
+for (const invalid of [1.01, 98, Infinity, NaN]) {
+  assert.ok(Number.isNaN(kandunganOksigen(15, invalid, 100)))
+}
+assert.ok(Number.isNaN(kandunganOksigen(Infinity, 0.98, 100)))
+assert.ok(Number.isNaN(kandunganOksigen(15, 0.98, Infinity)))
+assert.ok(Number.isNaN(kandunganOksigen(Number.MAX_VALUE, 1, 100)))
+assert.equal(kandunganOksigen(15, 0, 100), 0.3)
+assert.ok(Math.abs(kandunganOksigen(15, 1, 100) - 20.4) < 1e-12)
+// Untyped imports can supply missing or unsupported units at runtime.
+for (const unit of [undefined, 'mg/dL', 'mmol/L']) {
+  const malformed = {value: 15, unit} as unknown as {value: number; unit: 'g/dL'}
+  assert.throws(() => oxygenContentMlDl(DEFAULT_OXYGEN_CONTENT_CONVENTION, malformed, 0.98, 100), /hemoglobin unit/)
+}
+assert.throws(() => oxygenContentMlDl(DEFAULT_OXYGEN_CONTENT_CONVENTION, Number.MAX_VALUE, 1, 100), /finite range/)
+
+
 // SATU sumber untuk koefisien kandungan O2. Konvensi (1.34 vs 1.39, kelarutan 0.003 vs 0.0031/0.0034) dipilih
 // secara eksplisit di registri; salinan literal di tempat lain tidak ikut berubah dan membuat satu layar
 // menampilkan angka berbeda dari layar lain untuk pasien yang sama. Yang dilarang adalah ARITMATIKA berliteral

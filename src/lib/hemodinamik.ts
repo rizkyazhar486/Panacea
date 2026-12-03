@@ -1,4 +1,4 @@
-import { DEFAULT_OXYGEN_CONTENT_CONVENTION, oxygenContentConvention } from './physiology/oxygenContentConventions.ts'
+import { DEFAULT_OXYGEN_CONTENT_CONVENTION, oxygenContentConvention, oxygenContentMlDl } from './physiology/oxygenContentConventions.ts'
 
 // Hemodinamika dan hantaran oksigen.
 //
@@ -39,8 +39,12 @@ export const KELARUTAN_PLASMA = OXYGEN_CONVENTION.dissolvedMlO2PerDlPerMmHg
  * dijelaskan, dan keduanya justru terletak persis di suku itu.
  */
 export function kandunganOksigen(hemoglobin: number, saturasi: number, tekananParsial: number): number {
-  if (!(hemoglobin >= 0) || !(saturasi >= 0) || !(tekananParsial >= 0)) return Number.NaN
-  return HUFNER * hemoglobin * saturasi + KELARUTAN_PLASMA * tekananParsial
+  // Preserve the panel's numeric missing-value contract at the registry boundary.
+  try {
+    return oxygenContentMlDl(DEFAULT_OXYGEN_CONTENT_CONVENTION, hemoglobin, saturasi, tekananParsial)
+  } catch {
+    return Number.NaN
+  }
 }
 
 /** Isi sekuncup dari volume: SV = EDV - ESV. */

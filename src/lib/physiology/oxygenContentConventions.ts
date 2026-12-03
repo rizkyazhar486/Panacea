@@ -93,7 +93,9 @@ function hemoglobinGdl(input: { value: number; unit: 'g/dL' | 'g/L' } | number):
   if (!input || !Number.isFinite(input.value) || input.value < 0) {
     throw new Error('oxygen-content input: hemoglobin must be a non-negative finite number');
   }
-  return input.unit === 'g/L' ? input.value / 10 : input.value;
+  if (input.unit === 'g/L') return input.value / 10;
+  if (input.unit === 'g/dL') return input.value;
+  throw new Error('oxygen-content input: hemoglobin unit must be g/L or g/dL');
 }
 
 export function oxygenContentMlDl(
@@ -133,5 +135,7 @@ export function oxygenContentMlDl(
     throw new Error('oxygen-content input: PO2 must be a non-negative finite number');
   }
 
-  return convention.hufnerMlO2PerGHb * hbGdl * sat + convention.dissolvedMlO2PerDlPerMmHg * po2;
+  const content = convention.hufnerMlO2PerGHb * (hbGdl * sat) + convention.dissolvedMlO2PerDlPerMmHg * po2;
+  if (!Number.isFinite(content)) throw new Error('oxygen-content result exceeds finite range');
+  return content;
 }
