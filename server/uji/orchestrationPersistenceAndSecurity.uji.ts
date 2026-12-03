@@ -189,6 +189,42 @@ try {
     postOpBedAvailable: true,
   })
   assert.equal(surg.status, 201)
+  const surgId = surg.body.surgicalCase.caseId as string
+  assert.equal(surg.body.surgicalCase.whoChecklist.complianceStatus, 'INCOMPLETE')
+
+  // Full 3-Stage WHO Surgical Safety Checklist: enforce strict sequential Sign-In -> Time-Out -> Sign-Out
+  assert.equal(
+    (await srv.call('POST', `/api/orchestration/surgeries/${surgId}/who-checklist`, docUser.token, {
+      stage: 'time_out',
+      verifiedItems: ['team_introductions', 'patient_site_procedure_reconfirmed', 'antibiotic_prophylaxis_verified', 'critical_events_reviewed'],
+    })).status,
+    409,
+    'WHO Time-Out must be rejected before Sign-In',
+  )
+  const who1 = await srv.call('POST', `/api/orchestration/surgeries/${surgId}/who-checklist`, docUser.token, {
+    stage: 'sign_in',
+    verifiedItems: ['patient_identity_site_consent', 'anesthesia_safety_check', 'pulse_oximeter_functional', 'allergy_airway_bloodloss_assessed'],
+  })
+  assert.equal(who1.status, 200)
+  assert.equal(who1.body.surgicalCase.whoChecklist.complianceStatus, 'SIGN_IN_COMPLETE')
+  const who2 = await srv.call('POST', `/api/orchestration/surgeries/${surgId}/who-checklist`, docUser.token, {
+    stage: 'time_out',
+    verifiedItems: ['team_introductions', 'patient_site_procedure_reconfirmed', 'antibiotic_prophylaxis_verified', 'critical_events_reviewed'],
+  })
+  assert.equal(who2.status, 200)
+  assert.equal(who2.body.surgicalCase.whoChecklist.complianceStatus, 'TIME_OUT_COMPLETE')
+  const who3 = await srv.call('POST', `/api/orchestration/surgeries/${surgId}/who-checklist`, docUser.token, {
+    stage: 'sign_out',
+    verifiedItems: ['procedure_recorded', 'sponge_instrument_needle_count', 'specimen_labeled', 'recovery_plan_handed_over'],
+  })
+  assert.equal(who3.status, 200)
+  assert.equal(who3.body.surgicalCase.whoChecklist.complianceStatus, 'FULL_3STAGE_WHO_COMPLETE')
+
+  // Queue staff-action: call_next -> 'complete' alias resolves currently serving ticket even without explicit ticketId
+  assert.equal((await srv.call('POST', '/api/orchestration/queues/specialist_clinic/staff-action', docUser.token, { organizationId: 'rs_nusantara', action: 'call_next' })).status, 200)
+  const completeNoId = await srv.call('POST', '/api/orchestration/queues/specialist_clinic/staff-action', docUser.token, { organizationId: 'rs_nusantara', action: 'complete' })
+  assert.equal(completeNoId.status, 200)
+  assert.equal(completeNoId.body.ticket.status, 'COMPLETED')
 
   // 5. Mutate adminAccount to stored role='admin' & verify FULL restart survivability on same PANACEA_DATA_FILE
   await srv.restart((data) => {
@@ -214,6 +250,7 @@ try {
   assert.equal(myServicesAfter.body.queueTickets.length, 1)
   assert.equal(myServicesAfter.body.careTasks.length, 1)
   assert.equal(myServicesAfter.body.surgicalCases.length, 1)
+  assert.equal(myServicesAfter.body.surgicalCases[0].whoChecklist.complianceStatus, 'FULL_3STAGE_WHO_COMPLETE')
 
   // Slot exclusivity lock still prevents double-booking after restart
   const raceAfterRestart = await srv.call('POST', '/api/orchestration/slots/reserve', patB.token, {

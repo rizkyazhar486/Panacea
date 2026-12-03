@@ -71,6 +71,7 @@ interface AppointmentRecord {
 interface PublicQueueBoard {
   readonly organizationId: string
   readonly department: string
+  readonly currentServingTicketId?: string | null
   readonly currentServingTicketCode: string | null
   readonly waitingTicketCodes: readonly string[]
   readonly waitingCount: number
@@ -126,6 +127,12 @@ interface SurgicalCase {
     readonly anesthesiaCleared: boolean
     readonly informedConsentSigned: boolean
     readonly whoSignInComplete: boolean
+  }
+  readonly whoChecklist?: {
+    readonly signIn: { readonly completed: boolean }
+    readonly timeOut: { readonly completed: boolean }
+    readonly signOut: { readonly completed: boolean }
+    readonly complianceStatus: 'INCOMPLETE' | 'SIGN_IN_COMPLETE' | 'TIME_OUT_COMPLETE' | 'FULL_3STAGE_WHO_COMPLETE'
   }
 }
 
@@ -449,7 +456,7 @@ export function ServiceOrchestrationHub() {
     }
   }
 
-  const transitionActiveAppointment = async (nextState: 'CONFIRMED' | 'CHECKED_IN' | 'CANCELLED') => {
+  const transitionActiveAppointment = async (nextState: 'CONFIRMED' | 'CHECKED_IN' | 'RESCHEDULED' | 'NO_SHOW' | 'CANCELLED') => {
     if (!activeAppointment) return
     setBookingBusy(true)
     setBookingNotice(null)
@@ -491,12 +498,17 @@ export function ServiceOrchestrationHub() {
     }
   }
 
-  const runStaffQueueAction = async (action: 'call_next' | 'complete' | 'recall') => {
+  const runStaffQueueAction = async (action: 'call_next' | 'start_service' | 'complete_service' | 'recall') => {
     setQueueError(null)
     try {
       await orchestrationFetch(`/api/orchestration/queues/${encodeURIComponent(department)}/staff-action`, {
         method: 'POST',
-        body: JSON.stringify({ action }),
+        body: JSON.stringify({
+          action,
+          ...(action !== 'call_next' && queueBoard?.currentServingTicketId
+            ? { ticketId: queueBoard.currentServingTicketId }
+            : {}),
+        }),
       })
       await loadQueue(department)
     } catch (err) {
@@ -602,6 +614,30 @@ export function ServiceOrchestrationHub() {
       await loadSurgeries()
     } catch (err) {
       setSurgeryNotice(`Surgery schedule rejected: ${err instanceof Error ? err.message : 'constraint_conflict'}`)
+    }
+  }
+
+  const recordWhoStageAction = async (caseId: string, stage: 'sign_in' | 'time_out' | 'sign_out') => {
+    setSurgeryNotice(null)
+    const itemsByStage = {
+      sign_in: ['patient_identity_site_consent', 'anesthesia_safety_check', 'pulse_oximeter_functional', 'allergy_airway_bloodloss_assessed'],
+      time_out: ['team_introductions', 'patient_site_procedure_reconfirmed', 'antibiotic_prophylaxis_verified', 'critical_events_reviewed'],
+      sign_out: ['procedure_recorded', 'sponge_instrument_needle_count', 'specimen_labeled', 'recovery_plan_handed_over'],
+    } as const
+    try {
+      const res = await orchestrationFetch<{ surgicalCase: SurgicalCase }>(
+        `/api/orchestration/surgeries/${encodeURIComponent(caseId)}/who-checklist`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ stage, verifiedItems: itemsByStage[stage] }),
+        },
+      )
+      setSurgeryNotice(
+        `WHO stage ${stage.replace('_', ' ')} recorded for ${res.surgicalCase.caseId} · compliance: ${res.surgicalCase.whoChecklist?.complianceStatus ?? 'updated'}.`,
+      )
+      await loadSurgeries()
+    } catch (err) {
+      setSurgeryNotice(`WHO checklist stage blocked: ${err instanceof Error ? err.message : 'stage_order_required'}`)
     }
   }
 
@@ -1114,6 +1150,14 @@ export function ServiceOrchestrationHub() {
             <button
               type="button"
               disabled={bookingBusy || !activeAppointment}
+              onClick={() => void transitionActiveAppointment('RESCHEDULED')}
+              className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-4 text-xs font-bold text-slate-900 disabled:opacity-40 dark:border-white/15 dark:bg-white/5 dark:text-white"
+            >
+              Reschedule
+            </button>
+            <button
+              type="button"
+              disabled={bookingBusy || !activeAppointment}
               onClick={() => void transitionActiveAppointment('CANCELLED')}
               className="min-h-[44px] rounded-xl border border-red-300 bg-white px-4 text-xs font-bold text-red-800 disabled:opacity-40 dark:border-red-500/30 dark:bg-red-950/30 dark:text-red-200"
             >
@@ -1188,7 +1232,10 @@ export function ServiceOrchestrationHub() {
                 <button type="button" onClick={() => void runStaffQueueAction('recall')} className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-bold text-slate-900 dark:border-white/15 dark:bg-white/5 dark:text-white">
                   Recall
                 </button>
-                <button type="button" onClick={() => void runStaffQueueAction('complete')} className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-bold text-slate-900 dark:border-white/15 dark:bg-white/5 dark:text-white">
+                <button type="button" onClick={() => void runStaffQueueAction('start_service')} className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-bold text-slate-900 dark:border-white/15 dark:bg-white/5 dark:text-white">
+                  Start Service
+                </button>
+                <button type="button" onClick={() => void runStaffQueueAction('complete_service')} className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 text-xs font-bold text-slate-900 dark:border-white/15 dark:bg-white/5 dark:text-white">
                   Complete Current
                 </button>
               </>
@@ -1474,16 +1521,34 @@ export function ServiceOrchestrationHub() {
                     </p>
                     <p className="mt-1 font-mono text-[11px]">Status: {c.status}</p>
                     <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-300">
-                      WHO Sign-In: {c.readiness.whoSignInComplete ? 'Verified' : 'Pending'} · Anesthesia: {c.readiness.anesthesiaCleared ? 'Cleared' : 'Pending'} · Consent: {c.readiness.informedConsentSigned ? 'Signed' : 'Pending'}
+                      Pre-Op Readiness: {c.readiness.anesthesiaCleared && c.readiness.informedConsentSigned ? 'Cleared' : 'Pending'} · WHO 3-Stage Compliance: <strong className="font-mono">{c.whoChecklist?.complianceStatus ?? 'INCOMPLETE'}</strong>
                     </p>
-                    {isClinicalStaff && c.status !== 'ready_to_proceed' && (
-                      <button
-                        type="button"
-                        onClick={() => void verifyWhoReadiness(c.caseId)}
-                        className="mt-2 min-h-[44px] rounded-lg bg-emerald-700 px-3 text-xs font-bold text-white"
-                      >
-                        Verify 4-Point WHO &amp; Pre-Op Readiness
-                      </button>
+                    <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-400">
+                      Stage 1 Sign-In: {c.whoChecklist?.signIn.completed ? 'Done' : 'Pending'} · Stage 2 Time-Out: {c.whoChecklist?.timeOut.completed ? 'Done' : 'Pending'} · Stage 3 Sign-Out: {c.whoChecklist?.signOut.completed ? 'Done' : 'Pending'}
+                    </p>
+                    {isClinicalStaff && (
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {c.status === 'provisional_scheduled' && (
+                          <button type="button" onClick={() => void verifyWhoReadiness(c.caseId)} className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold text-slate-900 dark:border-white/15 dark:bg-white/5 dark:text-white">
+                            Verify Pre-Op Readiness
+                          </button>
+                        )}
+                        {!c.whoChecklist?.signIn.completed && (
+                          <button type="button" onClick={() => void recordWhoStageAction(c.caseId, 'sign_in')} className="min-h-[44px] rounded-lg bg-emerald-700 px-3 text-xs font-bold text-white">
+                            1. WHO Sign-In
+                          </button>
+                        )}
+                        {c.whoChecklist?.signIn.completed && !c.whoChecklist?.timeOut.completed && (
+                          <button type="button" onClick={() => void recordWhoStageAction(c.caseId, 'time_out')} className="min-h-[44px] rounded-lg bg-emerald-700 px-3 text-xs font-bold text-white">
+                            2. WHO Time-Out
+                          </button>
+                        )}
+                        {c.whoChecklist?.timeOut.completed && !c.whoChecklist?.signOut.completed && (
+                          <button type="button" onClick={() => void recordWhoStageAction(c.caseId, 'sign_out')} className="min-h-[44px] rounded-lg bg-slate-900 px-3 text-xs font-bold text-white dark:bg-slate-100 dark:text-slate-900">
+                            3. WHO Sign-Out
+                          </button>
+                        )}
+                      </div>
                     )}
                   </div>
                 ))}

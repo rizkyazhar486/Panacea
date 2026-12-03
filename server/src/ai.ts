@@ -73,6 +73,11 @@ function toOpenAIContent(content: string | any[]): any {
 }
 
 async function callOpenRouter(model: string, system: string, messages: Msg[], maxTokens: number, json = false): Promise<string> {
+  // Defense-in-depth: enforce fail-closed egress inspection on OpenRouter transport directly
+  const egress = inspectExternalAiEgress(system, messages)
+  if (!egress.ok) {
+    throw new Error(`${egress.error}:${egress.reason}`)
+  }
   const oaMessages = [
     { role: 'system', content: system },
     ...messages.map((m) => ({ role: m.role, content: toOpenAIContent(m.content) })),

@@ -265,6 +265,16 @@ console.log('AI proxy validates bounded content, keeps synthetic RAG out of pati
     retryable: false,
   })
 
-  // Defense-in-depth: callAnthropic itself must invoke inspectExternalAiEgress
-  assert.match(aiSource, /inspectExternalAiEgress\(system,\s*messages\)/)
+  const contactLeak = validateAiProxyRequest({
+    messages: [{ role: 'user', content: 'Ringkas riwayat pasien Budi telepon 081234567890 untuk kontrol.' }],
+  })
+  assert.equal(contactLeak.ok, false)
+  if (!contactLeak.ok) {
+    assert.equal(contactLeak.status, 403)
+    assert.equal(contactLeak.reason, 'direct_patient_contact_phi')
+  }
+
+  // Defense-in-depth: BOTH callOpenRouter and callAnthropic must invoke inspectExternalAiEgress
+  const egressCalls = aiSource.match(/inspectExternalAiEgress\(system,\s*messages\)/g) ?? []
+  assert.ok(egressCalls.length >= 2, `Expected >= 2 inspectExternalAiEgress calls (callOpenRouter + callAnthropic), found ${egressCalls.length}`)
 }

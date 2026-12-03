@@ -316,6 +316,7 @@ export interface QueueTicket {
 export interface PublicQueueBoard {
   readonly organizationId: string
   readonly department: QueueDepartment
+  readonly currentServingTicketId: string | null
   readonly currentServingTicketCode: string | null
   readonly waitingTicketCodes: readonly string[]
   readonly waitingCount: number
@@ -440,7 +441,14 @@ export class DepartmentQueueManager {
       return { ok: true, data: updated }
     }
 
-    const cur = input.ticketId ? this.tickets.get(input.ticketId) : undefined
+    const cur = input.ticketId
+      ? this.tickets.get(input.ticketId)
+      : [...this.tickets.values()].find(
+          (t) =>
+            t.organizationId === input.organizationId &&
+            t.department === input.department &&
+            (t.status === 'IN_SERVICE' || t.status === 'CALLED'),
+        )
     if (!cur || cur.organizationId !== input.organizationId) {
       return { ok: false, status: 404, error: 'ticket_not_found' }
     }
@@ -519,6 +527,7 @@ export class DepartmentQueueManager {
     return {
       organizationId,
       department,
+      currentServingTicketId: serving?.ticketId ?? null,
       currentServingTicketCode: serving?.ticketCode ?? null,
       waitingTicketCodes: waiting.map((t) => t.ticketCode),
       waitingCount: waiting.length,
