@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Prosa } from '../../components/Prosa'
-import { Card, SectionTitle, Field, inputClass, Badge } from '../../components/ui'
+import { Card, SectionTitle, Field, inputClass, Badge, SearchableSelect } from '../../components/ui'
 import { IconActivity, IconRun, IconHeart, IconChartUp, IconTimer } from '../../components/icons'
 import { getDemo, setDemo, hasHealth, pushBiometrics } from '../../lib/profile'
 import { PrefillBadge } from '../../components/HealthSnapshot'
@@ -378,16 +378,16 @@ function RunnerCoach() {
         <Field label="Distance (km)"><input className={inputClass} type="number" step={0.1} value={km || ''} placeholder="e.g. 3" onChange={(e) => setKm(+e.target.value)} /></Field>
         <Field label="Time (minutes)"><input className={inputClass} type="number" value={min || ''} placeholder="e.g. 25" onChange={(e) => setMin(+e.target.value)} /></Field>
         <Field label="How hard did it feel?">
-          <select className={inputClass} value={effort} onChange={(e) => setEffort(e.target.value as typeof effort)}>
+          <SearchableSelect className={inputClass} value={effort} onChange={(e) => setEffort(e.target.value as typeof effort)}>
             <option value="easy">Easy (can still hold a conversation)</option>
             <option value="moderate">Moderate (fairly hard)</option>
             <option value="hard">All-out (maximal)</option>
-          </select>
+          </SearchableSelect>
         </Field>
         <Field label="Age / Sex">
           <div className="flex gap-1">
             <input className={inputClass + ' w-14'} type="number" value={age} onChange={(e) => updAge(+e.target.value)} />
-            <select className={inputClass} value={g} onChange={(e) => updSex(e.target.value as 'M' | 'F')}><option value="M">M</option><option value="F">F</option></select>
+            <SearchableSelect className={inputClass} value={g} onChange={(e) => updSex(e.target.value as 'M' | 'F')}><option value="M">M</option><option value="F">F</option></SearchableSelect>
           </div>
         </Field>
       </div>
@@ -560,20 +560,20 @@ export function TrainingPlan() {
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
           <div className="col-span-2 sm:col-span-1">
             <Field label="Goal">
-              <select className={inputClass} value={goal} onChange={(e) => setGoal(e.target.value as Goal)}>
+              <SearchableSelect className={inputClass} value={goal} onChange={(e) => setGoal(e.target.value as Goal)}>
                 {GOALS.map((g) => <option key={g} value={g}>{g}</option>)}
-              </select>
+              </SearchableSelect>
             </Field>
           </div>
           <Field label="Level">
-            <select className={inputClass} value={level} onChange={(e) => setLevel(e.target.value as Level)}>
+            <SearchableSelect className={inputClass} value={level} onChange={(e) => setLevel(e.target.value as Level)}>
               <option value="pemula">Beginner</option><option value="menengah">Intermediate</option><option value="lanjut">Advanced</option>
-            </select>
+            </SearchableSelect>
           </Field>
           <Field label="Training days/week">
-            <select className={inputClass} value={days} onChange={(e) => setDays(+e.target.value)}>
+            <SearchableSelect className={inputClass} value={days} onChange={(e) => setDays(+e.target.value)}>
               {[2, 3, 4, 5, 6].map((d) => <option key={d} value={d}>{d} days</option>)}
-            </select>
+            </SearchableSelect>
           </Field>
         </div>
         <div className="mt-3 flex gap-1.5">

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Card, SectionTitle, Field, inputClass, Badge, Button } from '../../components/ui'
+import { Card, SectionTitle, Field, inputClass, Badge, Button, SearchableSelect } from '../../components/ui'
 import { IconSearch, IconShield, IconChartUp, IconStethoscope } from '../../components/icons'
 import { useStore } from '../../lib/store'
 import {
@@ -205,9 +205,9 @@ export function ClinicalEvidence() {
             <input className={inputClass} value={specialty} onChange={(e) => setSpecialty(e.target.value)} placeholder="e.g. Cardiology" />
           </Field>
           <Field label="Population">
-            <select className={inputClass} value={population} onChange={(e) => setPopulation(e.target.value)}>
+            <SearchableSelect className={inputClass} value={population} onChange={(e) => setPopulation(e.target.value)}>
               {POPULATIONS.map((p) => <option key={p} value={p}>{p || 'Any'}</option>)}
-            </select>
+            </SearchableSelect>
           </Field>
           <Field label="Region (optional)">
             <input className={inputClass} value={region} onChange={(e) => setRegion(e.target.value)} placeholder="e.g. Indonesia" />

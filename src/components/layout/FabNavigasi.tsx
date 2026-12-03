@@ -100,12 +100,16 @@ const TATA = [
   'col-start-3 row-start-1',
 ]
 
-function viewport() {
+function viewport(_pathname = '') {
+  const width = typeof window !== 'undefined' ? window.innerWidth : 390
+  const height = typeof window !== 'undefined' ? window.innerHeight : 844
+  const isMobile = width < 1024
+  const hasMobileBottomBar = width < 768
   return {
-    width: window.innerWidth,
-    height: window.innerHeight,
-    topInset: 56,
-    bottomInset: 8,
+    width,
+    height,
+    topInset: isMobile ? 84 : 76,
+    bottomInset: hasMobileBottomBar ? 78 : isMobile ? 20 : 20,
   }
 }
 
@@ -150,8 +154,17 @@ export function FabNavigasi({ onCari, onKembali, tersembunyi = false }: {
   const [prefs, setPrefs] = useState<AssistivePreferences>(loadAssistivePreferences)
   const [pos, setPos] = useState<AssistivePosition>(() => {
     const saved = loadAssistivePosition()
-    const defaultPos = { x: window.innerWidth - 72, y: window.innerHeight - 88 }
-    return clampAssistivePosition(saved ?? defaultPos, viewport(), loadAssistivePreferences().size)
+    const initialPrefs = loadAssistivePreferences()
+    const vp = viewport(lokasi.pathname)
+    const isMobile = typeof window !== 'undefined' && window.innerWidth < 1024
+    const defaultPos = { x: vp.width - initialPrefs.size - 12, y: vp.height - initialPrefs.size - 12 - (vp.bottomInset ?? 20) }
+    const unsafeTop = Boolean(saved && isMobile && saved.y < (vp.topInset ?? 84) + 8)
+    const raw = unsafeTop || !saved ? defaultPos : saved
+    const next = initialPrefs.snap
+      ? snapAssistivePosition(raw, vp, initialPrefs.size)
+      : clampAssistivePosition(raw, vp, initialPrefs.size)
+    if (unsafeTop || !saved || next.x !== saved.x || next.y !== saved.y) saveAssistivePosition(next)
+    return next
   })
   const [buka, setBuka] = useState(false)
   const [menggeser, setMenggeser] = useState(false)
@@ -227,8 +240,22 @@ export function FabNavigasi({ onCari, onKembali, tersembunyi = false }: {
   }, [bangunkan])
 
   useEffect(() => {
-    setPos((current) => clampAssistivePosition(current, viewport(), prefs.size))
-  }, [prefs.size])
+    setPos((current) => {
+      const vp = viewport(lokasi.pathname)
+      const isMobile = typeof window !== 'undefined' && window.innerWidth < 1024
+      if (isMobile && current.y < (vp.topInset ?? 84) + 8) {
+        const defaultPos = { x: vp.width - prefs.size - 12, y: vp.height - prefs.size - 12 - (vp.bottomInset ?? 20) }
+        const parked = prefs.snap
+          ? snapAssistivePosition(defaultPos, vp, prefs.size)
+          : clampAssistivePosition(defaultPos, vp, prefs.size)
+        saveAssistivePosition(parked)
+        return parked
+      }
+      return prefs.snap
+        ? snapAssistivePosition(current, vp, prefs.size)
+        : clampAssistivePosition(current, vp, prefs.size)
+    })
+  }, [lokasi.pathname, prefs.size, prefs.snap])
 
   useEffect(() => {
     setBuka(false)
@@ -244,14 +271,19 @@ export function FabNavigasi({ onCari, onKembali, tersembunyi = false }: {
   }, [buka, bangunkan])
 
   useEffect(() => {
-    const resize = () => setPos((current) => clampAssistivePosition(current, viewport(), prefs.size))
+    const resize = () => setPos((current) => {
+      const vp = viewport(lokasi.pathname)
+      return prefs.snap
+        ? snapAssistivePosition(current, vp, prefs.size)
+        : clampAssistivePosition(current, vp, prefs.size)
+    })
     window.addEventListener('resize', resize)
     window.addEventListener('orientationchange', resize)
     return () => {
       window.removeEventListener('resize', resize)
       window.removeEventListener('orientationchange', resize)
     }
-  }, [prefs.size])
+  }, [lokasi.pathname, prefs.size, prefs.snap])
 
   useEffect(() => {
     if (!buka) return
@@ -292,6 +324,7 @@ export function FabNavigasi({ onCari, onKembali, tersembunyi = false }: {
   }, [actions])
 
   const onPointerDown = useCallback((event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return
     event.preventDefault()
     bangunkan()
     longFired.current = false
@@ -316,35 +349,35 @@ export function FabNavigasi({ onCari, onKembali, tersembunyi = false }: {
 
   const onPointerMove = useCallback((event: ReactPointerEvent<HTMLButtonElement>) => {
     const current = pointer.current
-    if (!current || current.id !== event.pointerId) return
+    if (!current || current.id !== event.pointerId || longFired.current) return
     const dx = event.clientX - current.startX
     const dy = event.clientY - current.startY
     const distance = Math.hypot(dx, dy)
-    const elapsed = performance.now() - current.started
     if (distance > DEFAULT_GESTURE_THRESHOLDS.tapTolerancePx && longTimer.current) {
       window.clearTimeout(longTimer.current)
       longTimer.current = null
     }
-    // Swipe cepat tetap menjadi aksi. Drag baru diambil setelah gerakan cukup
-    // lama sehingga pengguna jelas sedang memindahkan orb, bukan menyapunya.
-    if (!current.dragging && elapsed > 220 && distance > DEFAULT_GESTURE_THRESHOLDS.tapTolerancePx) {
+    // Begitu pointer melewati toleransi ketuk (10 px), langsung aktifkan drag 1:1
+    // agar tombol melayang selalu mudah digeser dengan cepat maupun pelan.
+    if (!current.dragging && distance > DEFAULT_GESTURE_THRESHOLDS.tapTolerancePx) {
       current.dragging = true
       setMenggeser(true)
       setBuka(false)
     }
     if (!current.dragging) return
-    setPos(clampAssistivePosition({ x: current.orbX + dx, y: current.orbY + dy }, viewport(), prefs.size))
-  }, [prefs.size])
+    setPos(clampAssistivePosition({ x: current.orbX + dx, y: current.orbY + dy }, viewport(lokasi.pathname), prefs.size))
+  }, [lokasi.pathname, prefs.size])
 
   const finishDrag = useCallback(() => {
     setMenggeser(false)
     setPos((current) => {
-      const next = prefs.snap ? snapAssistivePosition(current, viewport(), prefs.size) : clampAssistivePosition(current, viewport(), prefs.size)
+      const vp = viewport(lokasi.pathname)
+      const next = prefs.snap ? snapAssistivePosition(current, vp, prefs.size) : clampAssistivePosition(current, vp, prefs.size)
       saveAssistivePosition(next)
       return next
     })
     bangunkan()
-  }, [bangunkan, prefs.size, prefs.snap])
+  }, [bangunkan, lokasi.pathname, prefs.size, prefs.snap])
 
   const onPointerUp = useCallback((event: ReactPointerEvent<HTMLButtonElement>) => {
     if (longTimer.current) {
@@ -417,9 +450,22 @@ export function FabNavigasi({ onCari, onKembali, tersembunyi = false }: {
     <>
       {aturBuka && <PemilihAksiFab tutup={() => setAturBuka(false)} />}
 
-      {buka && <div className="fixed inset-0 z-40 bg-black/20" onPointerDown={() => setBuka(false)} aria-hidden="true" />}
+      {buka && <div className="fixed inset-0 z-40 bg-black/20 backdrop-blur-[1px]" onPointerDown={() => setBuka(false)} aria-hidden="true" />}
 
-      <div className="fixed z-50" style={{ left: pos.x, top: pos.y }}>
+      <div
+        className="fixed z-50"
+        data-pmd-unclamped="true"
+        style={{
+          left: pos.x,
+          top: pos.y,
+          touchAction: 'none',
+          userSelect: 'none',
+          WebkitUserSelect: 'none',
+          transition: menggeser || reducedMotion()
+            ? 'none'
+            : 'left 0.24s cubic-bezier(0.32,0.72,0,1), top 0.24s cubic-bezier(0.32,0.72,0,1)',
+        }}
+      >
         {buka && (
           <div
             role="menu"
@@ -427,12 +473,12 @@ export function FabNavigasi({ onCari, onKembali, tersembunyi = false }: {
             data-panacea-assistive-orbit="true"
             data-pmd-unclamped="true"
             data-pmd-liquid="off"
-            className="dark absolute rounded-[28px] border border-white/12 bg-neutral-950/88 p-2.5 shadow-2xl backdrop-blur-2xl backdrop-saturate-150"
-            style={{ width: mapMode ? 'min(360px, calc(100vw - 24px))' : 244, [keAtas ? 'bottom' : 'top']: prefs.size + 8, [keKiri ? 'right' : 'left']: 0 } as React.CSSProperties}
+            className="absolute rounded-[26px] border border-black/10 bg-white/95 p-2.5 text-slate-900 shadow-2xl backdrop-blur-2xl backdrop-saturate-150 dark:border-white/15 dark:bg-neutral-950/92 dark:text-white"
+            style={{ width: mapMode ? 'min(360px, calc(100vw - 24px))' : 264, [keAtas ? 'bottom' : 'top']: prefs.size + 10, [keKiri ? 'right' : 'left']: 0 } as React.CSSProperties}
           >
-            <div className="mb-1.5 flex items-center justify-between gap-1.5 px-2 py-0.5">
-              <span className="truncate text-[10px] font-semibold uppercase tracking-[.12em] text-neutral-400">{mapMode ? 'Assisted Map' : 'Actions'}</span>
-              <div className="flex items-center gap-1.5">
+            <div className="mb-2 flex items-center justify-between gap-2 px-1.5 py-0.5">
+              <span className="min-w-0 truncate whitespace-nowrap text-[10px] font-bold uppercase tracking-[.12em] text-slate-400 dark:text-neutral-400">{mapMode ? 'Assisted Map' : 'Quick Actions'}</span>
+              <div className="flex shrink-0 items-center gap-1.5">
                 <button
                   type="button"
                   data-pmd-native="true"
@@ -440,7 +486,8 @@ export function FabNavigasi({ onCari, onKembali, tersembunyi = false }: {
                   onClick={() => setMapMode((v) => !v)}
                   aria-pressed={mapMode}
                   data-panacea-assisted-map-toggle="true"
-                  className="min-h-[30px] cursor-pointer rounded-full border border-white/15 bg-white/10 px-2.5 text-[10px] font-semibold text-white transition hover:bg-white/15"
+                  style={{ height: 28, minHeight: 28 }}
+                  className="shrink-0 whitespace-nowrap cursor-pointer rounded-full border border-black/10 bg-slate-100 px-2.5 text-[10px] font-semibold text-slate-700 transition hover:bg-slate-200 dark:border-white/15 dark:bg-white/10 dark:text-white dark:hover:bg-white/15"
                 >
                   {mapMode ? 'Controls' : 'Map 360°'}
                 </button>
@@ -449,7 +496,8 @@ export function FabNavigasi({ onCari, onKembali, tersembunyi = false }: {
                   data-pmd-native="true"
                   data-touch-compact="true"
                   onClick={() => { setBuka(false); setAturBuka(true) }}
-                  className="min-h-[30px] cursor-pointer rounded-full px-2.5 text-[11px] font-semibold text-neutral-300 transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50"
+                  style={{ height: 28, minHeight: 28 }}
+                  className="shrink-0 whitespace-nowrap cursor-pointer rounded-full px-2.5 text-[11px] font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 dark:text-neutral-300 dark:hover:bg-white/10 dark:hover:text-white"
                   aria-label="Customize Assistive Touch"
                 >
                   Edit
@@ -459,7 +507,7 @@ export function FabNavigasi({ onCari, onKembali, tersembunyi = false }: {
 
             {mapMode ? (
               <div className="max-h-[70vh] overflow-y-auto">
-                <Suspense fallback={<div className="p-4 text-center text-[11px] font-semibold text-emerald-300">Loading 360° Assisted Map…</div>}>
+                <Suspense fallback={<div className="p-4 text-center text-[11px] font-semibold text-emerald-600 dark:text-emerald-300">Loading 360° Assisted Map…</div>}>
                   <AssistedMapDrawer />
                 </Suspense>
               </div>
@@ -469,12 +517,13 @@ export function FabNavigasi({ onCari, onKembali, tersembunyi = false }: {
               ref={railRef}
               ariaLabel="Assistive Touch command pages"
               mandatorySnap
+              edgeFade={false}
               className="w-full"
-              itemClassName="w-[224px]"
+              itemClassName="w-[244px]"
               onActiveIndexChange={setHalaman}
             >
               {pages.map((page, pageIndex) => (
-                <div key={pageIndex} className="grid h-[204px] w-[224px] grid-cols-3 grid-rows-3 place-items-center gap-1.5">
+                <div key={pageIndex} className="grid h-[196px] w-[244px] grid-cols-3 grid-rows-3 place-items-center gap-1.5">
                   {page.map((action, index) => (
                     <button
                       key={`${pageIndex}-${action.id}`}
@@ -483,10 +532,10 @@ export function FabNavigasi({ onCari, onKembali, tersembunyi = false }: {
                       data-pmd-native="true"
                       data-panacea-assistive-action={action.id}
                       onClick={() => action.id === 'customize' ? (setBuka(false), setAturBuka(true)) : jalankan(action.id)}
-                      className={`dark flex h-[62px] w-[66px] cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl px-1 transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 ${TATA[index]} ${
+                      className={`flex h-[58px] w-[58px] cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl px-1 transition active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 ${TATA[index]} ${
                         action.primary
-                          ? 'bg-[#00a857] text-white shadow-sm'
-                          : 'border border-white/8 bg-white/[0.07] text-white/90 hover:bg-white/[0.13]'
+                          ? 'bg-emerald-700 text-white shadow-sm'
+                          : 'border border-black/[0.06] bg-slate-100/80 text-slate-700 hover:border-emerald-500/30 hover:bg-emerald-50/70 hover:text-emerald-800 dark:border-white/8 dark:bg-white/[0.07] dark:text-white/90 dark:hover:bg-white/[0.13]'
                       }`}
                     >
                       <AssistiveActionGlyph id={action.id} fallback={action.icon} />
@@ -495,12 +544,37 @@ export function FabNavigasi({ onCari, onKembali, tersembunyi = false }: {
                       </span>
                     </button>
                   ))}
+                  {!page.some((a) => a.id === 'semuaFitur') ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-pmd-native="true"
+                      onClick={() => jalankan('semuaFitur')}
+                      className="col-start-2 row-start-2 flex h-[58px] w-[58px] cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border border-emerald-500/20 bg-emerald-50/80 px-1 text-emerald-700 transition active:scale-95 hover:bg-emerald-100 dark:border-emerald-400/20 dark:bg-emerald-500/15 dark:text-emerald-300"
+                      aria-label="Open all apps"
+                    >
+                      <AssistiveActionGlyph id="semuaFitur" fallback="⊞" />
+                      <span className="w-full truncate text-center text-[10px] font-semibold leading-none">Apps</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      data-pmd-native="true"
+                      onClick={() => { setBuka(false); setAturBuka(true) }}
+                      className="col-start-2 row-start-2 flex h-[58px] w-[58px] cursor-pointer flex-col items-center justify-center gap-1 rounded-2xl border border-black/[0.06] bg-slate-100/90 px-1 text-slate-700 transition active:scale-95 hover:bg-slate-200 dark:border-white/10 dark:bg-white/[0.09] dark:text-white/90"
+                      aria-label="Customize menu"
+                    >
+                      <AssistiveActionGlyph id="customize" fallback="⚙" />
+                      <span className="w-full truncate text-center text-[10px] font-semibold leading-none">Setup</span>
+                    </button>
+                  )}
                 </div>
               ))}
             </SlidableRail>
 
             {pages.length > 1 && (
-              <div className="mt-2 flex items-center justify-center gap-1.5 pb-0.5">
+              <div className="mt-1.5 flex items-center justify-center gap-1 pb-0.5">
                 {pages.map((_, index) => (
                   <button
                     key={index}
@@ -510,10 +584,16 @@ export function FabNavigasi({ onCari, onKembali, tersembunyi = false }: {
                     aria-label={`Command page ${index + 1} of ${pages.length}`}
                     aria-current={index === halaman ? 'page' : undefined}
                     onClick={() => railRef.current?.scrollToIndex(index)}
-                    className={`h-1.5 cursor-pointer rounded-full border-0 p-0 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50 ${
-                      index === halaman ? 'w-4 bg-emerald-400' : 'w-1.5 bg-white/30 hover:bg-white/50'
-                    }`}
-                  />
+                    style={{ width: 24, height: 24, minHeight: 24, minWidth: 24 }}
+                    className="flex cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/50"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`block h-1.5 rounded-full transition-all ${
+                        index === halaman ? 'w-4 bg-emerald-700' : 'w-1.5 bg-slate-300 dark:bg-white/30'
+                      }`}
+                    />
+                  </button>
                 ))}
               </div>
             )}
@@ -525,32 +605,42 @@ export function FabNavigasi({ onCari, onKembali, tersembunyi = false }: {
         <button
           ref={orbRef}
           type="button"
+          draggable={false}
+          data-pmd-native="true"
           data-pmd-assistive="true"
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerCancel}
+          onDragStart={(event) => event.preventDefault()}
           onContextMenu={(event) => event.preventDefault()}
           onFocus={bangunkan}
           aria-label="Panacea Assistive Touch"
           aria-haspopup="menu"
           aria-expanded={buka}
-          className="kaca kaca-tekan grid place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/70 focus-visible:ring-offset-2"
+          className="grid select-none place-items-center rounded-full border border-black/15 bg-white/90 p-1 backdrop-blur-xl transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50 focus-visible:ring-offset-2 dark:border-white/20 dark:bg-neutral-900/90"
           style={{
             width: prefs.size,
             height: prefs.size,
             touchAction: 'none',
+            userSelect: 'none',
+            WebkitUserSelect: 'none',
             cursor: menggeser ? 'grabbing' : 'grab',
             transition: menggeser || reducedMotion() ? 'none' : 'transform 0.2s cubic-bezier(0.32,0.72,0,1), opacity 0.35s ease',
             // Menyingkir hanya saat memang sedang tidak dipakai: menu yang
             // terbuka dan orb yang sedang digeser TIDAK boleh hilang di tengah
             // gerakan jari — itu membatalkan aksi yang sedang berlangsung.
             transform: buka ? 'scale(1.06)' : menyingkir ? 'scale(0.82)' : 'none',
-            opacity: menyingkir ? 0 : redup && !buka && !menggeser ? prefs.idleOpacity : 1,
+            opacity: menyingkir ? 0 : redup && !buka && !menggeser ? Math.max(0.76, prefs.idleOpacity) : 1,
             pointerEvents: menyingkir ? 'none' : undefined,
           }}
         >
-          <LogoMark size={Math.max(28, Math.round(prefs.size * 0.52))} />
+          <span
+            aria-hidden="true"
+            className="pointer-events-none grid h-full w-full select-none place-items-center rounded-full border border-emerald-500/25 bg-slate-50/90 shadow-[0_4px_14px_rgba(15,23,42,0.14)] dark:border-emerald-400/25 dark:bg-neutral-800/95"
+          >
+            <LogoMark size={Math.max(28, Math.round(prefs.size * 0.54))} />
+          </span>
         </button>
       </div>
     </>

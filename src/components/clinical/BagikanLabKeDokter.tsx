@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, backendEnabled, type IzinLabKlien } from '../../lib/api'
 import { BatasKlaimKesehatan } from '../BatasKlaimKesehatan'
+import { SearchableSelect } from '../ui/SearchableSelect'
 
 // Pasien memberi satu dokter akses baca ke riwayat labnya untuk waktu terbatas,
 // melihat siapa yang sudah membukanya, dan dapat mencabutnya kapan saja.
@@ -30,10 +31,10 @@ export function BagikanLabKeDokter() {
         <div className="flex gap-1.5">
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Doctor's email" aria-label="Doctor's email"
             className="t-kecil min-w-0 flex-1 rounded-xl border border-neutral-200 bg-transparent px-2.5 py-2 text-ink dark:border-white/12 dark:text-white" />
-          <select value={hari} onChange={(e) => setHari(Number(e.target.value))} aria-label="Access length"
+          <SearchableSelect value={hari} onChange={(e) => setHari(Number(e.target.value))} aria-label="Access length"
             className="t-kecil rounded-xl border border-neutral-200 bg-transparent px-2 text-ink dark:border-white/12 dark:text-white">
             <option value={7}>7 days</option><option value={30}>30 days</option><option value={90}>90 days</option>
-          </select>
+          </SearchableSelect>
           <button type="button" onClick={() => void bagikan()} className="t-kecil shrink-0 rounded-xl bg-brand px-3 font-bold text-white">Share</button>
         </div>
         {pesan && <p role="status" className="t-mikro font-bold text-neutral-500">{pesan}</p>}

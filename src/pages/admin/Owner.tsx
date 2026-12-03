@@ -3,8 +3,11 @@ import { useStore, uid, PLATFORM_FEE, TOKEN_TO_IDR, OWNER_EMAIL } from '../../li
 import { Card, SectionTitle, Badge, Button, inputClass, SkeletonRows } from '../../components/ui'
 import { IconChartUp, IconToken, IconUsers, IconStore, IconShield, IconPlus, IconLock, IconCheck, IconBell, IconSend, IconSparkle } from '../../components/icons'
 import { api, backendEnabled, type AuditEntry, type DoctorRow, type Stats, type ManualTopup, type Application, type UserDirectoryRow, type FeedbackEntry } from '../../lib/api'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 export function Owner() {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const { state, account, addAdminEmail, removeAdminEmail } = useStore()
   const tx = state.wallet.transactions
   const [newAdmin, setNewAdmin] = useState('')
@@ -466,17 +469,17 @@ function UserDirectoryPanel() {
 
           <div className="mt-3 flex flex-col gap-3 rounded-2xl border border-neutral-100 bg-white/70 p-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
-              <div className="flex items-center gap-2 text-sm font-black text-ink"><IconBell size={16} /> Notifikasi pengguna baru</div>
+              <div className="flex items-center gap-2 text-sm font-black text-ink"><IconBell size={16} /> {tr('New user notifications')}</div>
               <p className="mt-1 text-[11px] leading-relaxed text-neutral-500">
-                Directory diperbarui tiap 30 detik. Browser alert hanya dipicu untuk pendaftaran baru setelah alert diaktifkan — akun lama tidak dikirim ulang.
+                {tr('The directory refreshes every 30 seconds. Browser alerts fire only for registrations made after alerts were enabled — existing accounts are never re-sent.')}
               </p>
               {alertStatus && <p className="mt-1 text-[11px] font-semibold text-brand-dark">{alertStatus}</p>}
             </div>
             <div className="shrink-0">
               {alertsEnabled ? (
-                <Button variant="outline" onClick={disableAlerts}><IconBell size={15} /> Alert aktif</Button>
+                <Button variant="outline" onClick={disableAlerts}><IconBell size={15} /> {tr('Alerts on')}</Button>
               ) : (
-                <Button onClick={enableAlerts}><IconBell size={15} /> Aktifkan alert</Button>
+                <Button onClick={enableAlerts}><IconBell size={15} /> {tr('Enable alerts')}</Button>
               )}
             </div>
           </div>
@@ -490,7 +493,7 @@ function UserDirectoryPanel() {
                 </p>
               </div>
               <a href="#/owner-analytics" className="rounded-full border border-brand/30 bg-white px-3 py-1.5 text-[11px] font-black text-brand-dark shadow-sm hover:bg-brand-50">
-                Buka Owner Analytics →
+                {tr('Open Owner Analytics')} →
               </a>
             </div>
 
@@ -523,8 +526,8 @@ function UserDirectoryPanel() {
           <div className="mt-4">
             <div className="mb-2 flex items-center justify-between gap-2">
               <div>
-                <div className="text-xs font-black uppercase tracking-wide text-neutral-500">Pendaftaran terbaru</div>
-                <div className="text-[10px] text-neutral-500">Enam akun terbaru berdasarkan timestamp server</div>
+                <div className="text-xs font-black uppercase tracking-wide text-neutral-500">{tr('Recent registrations')}</div>
+                <div className="text-[10px] text-neutral-500">{tr('The six newest accounts by server timestamp')}</div>
               </div>
               <button onClick={() => load(false)} className="rounded-full bg-neutral-100 px-3 py-1.5 text-[11px] font-bold text-neutral-600 hover:bg-neutral-200">Refresh</button>
             </div>
@@ -538,7 +541,7 @@ function UserDirectoryPanel() {
                         <div className="truncate text-sm font-black text-ink">{r.name}</div>
                         <div className="truncate text-[11px] text-neutral-500">{r.email}</div>
                       </div>
-                      {isToday ? <Badge tone="brand">Baru</Badge> : <Badge tone="neutral">{ROLE_LABEL[r.role] ?? r.role}</Badge>}
+                      {isToday ? <Badge tone="brand">{tr('New')}</Badge> : <Badge tone="neutral">{ROLE_LABEL[r.role] ?? r.role}</Badge>}
                     </div>
                     <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-neutral-500">
                       <span>{new Date(r.createdAt).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
@@ -547,12 +550,12 @@ function UserDirectoryPanel() {
                   </div>
                 )
               })}
-              {recent.length === 0 && <p className="col-span-full py-4 text-center text-sm text-neutral-500">Belum ada akun terdaftar.</p>}
+              {recent.length === 0 && <p className="col-span-full py-4 text-center text-sm text-neutral-500">{tr('No accounts registered yet.')}</p>}
             </div>
           </div>
 
           <div className="mt-5 border-t border-neutral-100 pt-4">
-            <div className="mb-2 text-xs font-black uppercase tracking-wide text-neutral-500">Semua pengguna</div>
+            <div className="mb-2 text-xs font-black uppercase tracking-wide text-neutral-500">{tr('All users')}</div>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
               <input className={`${inputClass} min-w-0 flex-1`} placeholder="Search email/name…" value={q} onChange={(e) => setQ(e.target.value)} />
               <div className="no-scrollbar flex max-w-full gap-1.5 overflow-x-auto pb-1 sm:pb-0">

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Prosa } from '../../../components/Prosa'
-import { Card, SectionTitle, Field, inputClass, Badge } from '../../../components/ui'
+import { Card, SectionTitle, Field, inputClass, Badge, SearchableSelect } from '../../../components/ui'
 import { IconActivity } from '../../../components/icons'
 import { ScoreTrend } from '../../../components/ScoreTrend'
 import { CopyNote } from '../../../components/CopyNote'
@@ -88,11 +88,11 @@ export function SofaScore() {
         </label>
         <div className="mt-3">
           <Field label="Cardiovascular status">
-            <select className={inputClass} value={cv} onChange={(e) => setCv(Number(e.target.value) as CvLevel)}>
+            <SearchableSelect className={inputClass} value={cv} onChange={(e) => setCv(Number(e.target.value) as CvLevel)}>
               {CV_OPTS.map((o) => (
                 <option key={o.pts} value={o.pts}>{o.label} ({o.pts} pt)</option>
               ))}
-            </select>
+            </SearchableSelect>
           </Field>
         </div>
       </Card>

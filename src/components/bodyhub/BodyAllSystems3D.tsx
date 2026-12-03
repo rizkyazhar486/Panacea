@@ -587,6 +587,7 @@ export default function BodyAllSystems3D({
         </div>
         <button
           type="button"
+          data-pmd-native="true"
           aria-expanded={open}
           onClick={toggleOpen}
           className="min-h-11 shrink-0 rounded-full border border-cyan-300/20 bg-cyan-300/[.08] px-4 text-[10px] font-black text-cyan-100 transition hover:bg-cyan-300/[.13] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/50"
@@ -602,6 +603,7 @@ export default function BodyAllSystems3D({
             <button
               key={system.id}
               type="button"
+              data-pmd-native="true"
               role="tab"
               aria-selected={active}
               onClick={() => selectSystem(system.id)}

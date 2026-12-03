@@ -1,4 +1,6 @@
 import { useAdaptive } from './useAdaptive'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 export interface AdaptivePaginationProps {
   currentPage: number
@@ -26,6 +28,7 @@ export function AdaptivePagination({
   isLoadingMore = false,
   className = '',
 }: AdaptivePaginationProps) {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const { isDesktop } = useAdaptive()
 
   // ── DESKTOP: Numbered Pagination (tabular-nums) ────────────────────
@@ -151,7 +154,7 @@ export function AdaptivePagination({
           </>
         ) : (
           <>
-            <span>Muat Lebih Banyak</span>
+            <span>{tr('Load more')}</span>
             <span
               className="pmd-num rounded-full px-2 py-0.5 text-[10px] font-semibold"
               style={{ backgroundColor: 'var(--surface-tertiary)', color: 'var(--text-secondary)' }}

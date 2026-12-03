@@ -88,53 +88,50 @@ export function ForYouDailyStack() {
   }, [vitals])
 
   return (
-    <section aria-label="For You daily stack" className="border-t border-white/10 pt-4">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <div className="text-[9px] font-black uppercase tracking-[.14em] text-white/34">Daily stack</div>
+    <section aria-label="For You daily stack" className="pmd-surface-card space-y-4 p-5 text-slate-900 dark:text-white">
+      <div className="flex items-center justify-between gap-3">
+        <div className="text-[11px] font-bold uppercase tracking-[.14em] text-slate-500 dark:text-slate-400">Daily stack</div>
         <button
           type="button"
           onClick={() => setExpanded((value) => !value)}
           aria-expanded={expanded}
-          className="min-h-[36px] rounded-full border border-white/[.08] px-3 text-[9px] font-black text-white/40 transition hover:border-white/15 hover:text-white/72"
+          className="min-h-[36px] rounded-full border border-black/10 bg-slate-50 px-3.5 text-[11px] font-bold text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 dark:border-white/12 dark:bg-white/[.06] dark:text-slate-200 dark:hover:bg-white/12 dark:hover:text-white"
         >
           {expanded ? 'Compact' : `All ${FOR_YOU_WIDGET_CATALOG.length}`}
         </button>
       </div>
 
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[18px] border border-white/[.07] bg-white/[.022] px-3 py-2 text-[11px] text-white/75">
+      <div className="pmd-surface-grouped flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-xs text-slate-700 dark:text-slate-200">
         <span>
           {vitals.restingHr || vitals.heartRate || vitals.hrvMs || vitals.sleepH || vitals.steps
             ? `Live signals — HR ${vitals.restingHr ?? vitals.heartRate ?? '—'} · HRV ${vitals.hrvMs ?? '—'} ms · Sleep ${vitals.sleepH != null ? `${vitals.sleepH.toFixed(1)}h` : '—'}`
             : 'No wearable readings recorded yet — connect a monitor in Body or enter Health Data.'}
         </span>
         <div className="flex items-center gap-3">
-          <Link to="/fitness?t=body-exposure" style={{ color: '#6ee7b7' }} className="font-bold transition hover:text-white">
+          <Link to="/fitness?t=body-exposure" className="font-bold text-emerald-700 transition hover:text-emerald-900 dark:text-emerald-300 dark:hover:text-white">
             Wearables →
           </Link>
-          <Link to="/emergency" style={{ color: '#fda4af' }} className="font-bold transition hover:text-white">
+          <Link to="/emergency" className="font-bold text-rose-600 transition hover:text-rose-800 dark:text-rose-300 dark:hover:text-white">
             Emergency 118/119 →
           </Link>
         </div>
       </div>
 
       {/* 24-Hour Circadian Companion (Fail-closed when vitals unrecorded) */}
-      <div className="mb-3 rounded-[18px] border border-white/[.07] bg-white/[.022] p-3 text-xs">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[.06] pb-2">
+      <div className="pmd-surface-grouped p-3.5 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/10 pb-2.5 dark:border-white/10">
           <div className="flex items-center gap-2">
             <span
+              className="inline-block h-2 w-2 rounded-full"
               style={{
-                width: 8,
-                height: 8,
-                borderRadius: 9999,
-                display: 'inline-block',
                 backgroundColor:
-                  triageTier === 'red' ? '#f43f5e'
-                    : triageTier === 'yellow' ? '#fbbf24'
-                      : triageTier === 'green' ? '#34d399'
-                        : '#94a3b8',
+                  triageTier === 'red' ? '#e11d48'
+                    : triageTier === 'yellow' ? '#d97706'
+                      : triageTier === 'green' ? '#059669'
+                        : '#64748b',
               }}
             />
-            <span className="font-bold text-white">
+            <span className="font-bold text-slate-900 dark:text-white">
               {triageTier === 'red'
                 ? 'Triase: Perhatian Medis Diperlukan Segera (Draft)'
                 : triageTier === 'yellow'
@@ -147,23 +144,21 @@ export function ForYouDailyStack() {
           <div className="flex items-center gap-2">
             <a
               href="tel:119"
-              style={{ minHeight: 36, borderRadius: 10, background: 'rgba(244,63,94,0.16)', border: '1px solid rgba(244,63,94,0.38)', color: '#fda4af', padding: '4px 10px' }}
-              className="inline-flex items-center text-[10px] font-black transition hover:text-white"
+              className="inline-flex min-h-[36px] items-center rounded-xl border border-rose-500/30 bg-rose-50 px-3 py-1 text-[11px] font-bold text-rose-700 transition hover:bg-rose-100 dark:border-rose-400/35 dark:bg-rose-500/15 dark:text-rose-200 dark:hover:bg-rose-500/25"
               title="Hubungi Sistem Penanggulangan Gawat Darurat Terpadu (SPGDT) 119"
             >
               SPGDT 119
             </a>
             <Link
               to="/emergency"
-              style={{ minHeight: 36, borderRadius: 10, background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.16)', padding: '4px 10px' }}
-              className="inline-flex items-center text-[10px] font-black text-white/80 hover:text-white"
+              className="inline-flex min-h-[36px] items-center rounded-xl border border-black/10 bg-white px-3 py-1 text-[11px] font-bold text-slate-700 transition hover:bg-slate-100 dark:border-white/15 dark:bg-white/[.08] dark:text-slate-200 dark:hover:bg-white/15"
             >
               Protokol Darurat →
             </Link>
           </div>
         </div>
 
-        <p style={{ fontSize: 11, lineHeight: 1.5 }} className="mt-2 text-white/70">
+        <p className="mt-2.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
           {triageTier === 'red'
             ? 'Bacaan terbaru berada di luar ambang istirahat normal. Bila muncul nyeri dada, sesak napas berat, atau pusing mendadak, hubungi SPGDT 119 atau kunjungi IGD terdekat.'
             : triageTier === 'yellow'
@@ -173,39 +168,39 @@ export function ForYouDailyStack() {
                 : 'Belum ada angka tekanan darah, denyut jantung, SpO2, atau tidur yang tercatat — lengkapi di Your Body -> Data atau sinkronkan wearable.'}
         </p>
 
-        <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
           {[
-            { tag: '06:00–09:00 · Pagi', color: '#fcd34d', title: 'Hidrasi & Cahaya Pagi', desc: 'Minum bertahap sesuai kebutuhan & paparan cahaya pagi.' },
-            { tag: '09:00–14:00 · Siang', color: '#67e8f9', title: 'Nutrisi & Ergonomi', desc: 'Makan seimbang & peregangan tiap 60 menit duduk.' },
+            { tag: '06:00–09:00 · Pagi', tagClass: 'text-amber-700 dark:text-amber-300', title: 'Hidrasi & Cahaya Pagi', desc: 'Minum bertahap sesuai kebutuhan & paparan cahaya pagi.' },
+            { tag: '09:00–14:00 · Siang', tagClass: 'text-cyan-700 dark:text-cyan-300', title: 'Nutrisi & Ergonomi', desc: 'Makan seimbang & peregangan tiap 60 menit duduk.' },
             {
               tag: '14:00–18:00 · Sore',
-              color: '#6ee7b7',
+              tagClass: 'text-emerald-700 dark:text-emerald-300',
               title: 'Aktivitas Terukur',
               desc: vitals.steps ? `Langkah tercatat: ${Math.round(vitals.steps).toLocaleString('en-US')}.` : 'Lanjutkan aktivitas fisik ringan sesuai kondisi Anda.',
             },
-            { tag: '18:00–22:00 · Malam', color: '#d8b4fe', title: 'Pemulihan Sirkadian', desc: 'Redupkan layar 1 jam sebelum tidur; target 7–8 jam.' },
+            { tag: '18:00–22:00 · Malam', tagClass: 'text-violet-700 dark:text-violet-300', title: 'Pemulihan Sirkadian', desc: 'Redupkan layar 1 jam sebelum tidur; target 7–8 jam.' },
           ].map((slot) => (
-            <div key={slot.tag} style={{ borderRadius: 14, border: '1px solid rgba(255,255,255,0.06)', background: 'rgba(0,0,0,0.22)', padding: 10 }}>
-              <div style={{ color: slot.color, fontSize: 9, fontWeight: 900, letterSpacing: '0.1em', textTransform: 'uppercase' }}>{slot.tag}</div>
-              <div style={{ fontSize: 11 }} className="mt-1 font-bold text-white">{slot.title}</div>
-              <p style={{ fontSize: 10, lineHeight: 1.45 }} className="mt-1 text-white/50">{slot.desc}</p>
+            <div key={slot.tag} className="rounded-xl border border-black/8 bg-white p-3 dark:border-white/10 dark:bg-white/[.04]">
+              <div className={`text-[10px] font-extrabold uppercase tracking-[0.08em] ${slot.tagClass}`}>{slot.tag}</div>
+              <div className="mt-1 text-xs font-bold text-slate-900 dark:text-white">{slot.title}</div>
+              <p className="mt-1 text-[11px] leading-snug text-slate-600 dark:text-slate-300">{slot.desc}</p>
             </div>
           ))}
         </div>
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
         {visibleWidgets.map((widget) => {
           const body = (
-            <div className="flex h-full min-h-[112px] flex-col justify-between rounded-[18px] border border-white/[.07] bg-white/[.022] p-3 transition hover:border-white/14 hover:bg-white/[.035]">
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-[8px] font-black uppercase tracking-[.12em] text-white/28">{widget.primaryVisual}</span>
-                <span className="truncate text-[8px] font-black uppercase tracking-[.1em] text-white/18">{sourceLabel(widget)}</span>
+            <div className="pmd-surface-grouped flex h-full min-h-[112px] flex-col justify-between p-3.5 transition hover:border-emerald-500/35">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[9px] font-bold uppercase tracking-[.12em] text-slate-500 dark:text-slate-400">{widget.primaryVisual}</span>
+                <span className="truncate text-[9px] font-bold uppercase tracking-[.08em] text-slate-400 dark:text-slate-500">{sourceLabel(widget)}</span>
               </div>
 
-              <div className="min-w-0">
-                <div className="truncate text-[9px] font-black uppercase tracking-[.12em] text-white/36">{widget.title}</div>
-                <div className="mt-1 truncate text-xl font-black tracking-[-.04em] text-white">{widgetMetric(widget, vitals)}</div>
+              <div className="min-w-0 pr-7">
+                <div className="truncate text-[10px] font-bold uppercase tracking-[.1em] text-slate-600 dark:text-slate-300">{widget.title}</div>
+                <div className="mt-1 truncate text-xl font-black tracking-[-.04em] text-slate-900 dark:text-white">{widgetMetric(widget, vitals)}</div>
               </div>
             </div>
           )
@@ -229,7 +224,7 @@ export function ForYouDailyStack() {
               ) : body}
               <button
                 type="button"
-                className="absolute bottom-2.5 right-2.5 z-10 grid h-7 w-7 place-items-center rounded-full border border-white/[.08] bg-black/25 text-[9px] font-black text-white/35 hover:text-white/70"
+                className="absolute bottom-2.5 right-2.5 z-10 grid h-7 w-7 place-items-center rounded-full border border-black/10 bg-white text-[10px] font-bold text-slate-500 transition hover:text-slate-900 dark:border-white/12 dark:bg-white/10 dark:text-slate-300 dark:hover:text-white"
                 onClick={() => setInfoId((current) => current === widget.id ? null : widget.id)}
                 aria-expanded={infoId === widget.id}
                 aria-label={`About ${widget.title}`}
@@ -237,13 +232,13 @@ export function ForYouDailyStack() {
                 i
               </button>
               {infoId === widget.id && (
-                <div className="mt-1 rounded-[14px] border border-white/[.06] bg-white/[.02] px-3 py-2 text-[10px] leading-relaxed text-white/42">
+                <div className="mt-1.5 rounded-xl border border-black/10 bg-white px-3 py-2 text-[11px] leading-relaxed text-slate-600 dark:border-white/10 dark:bg-white/[.04] dark:text-slate-300">
                   {widget.kind === 'music' && widget.adapters ? (
                     <ul className="space-y-1">
                       {widget.adapters.map((adapter) => (
                         <li key={adapter} className="flex items-center justify-between gap-2">
                           <span>{adapter === 'spotify' ? 'Spotify' : 'Apple Music'}</span>
-                          <span className="font-black uppercase tracking-[.08em] text-white/30">Not connected — sign-in not configured</span>
+                          <span className="font-bold uppercase tracking-[.06em] text-slate-500 dark:text-slate-400">Not connected — sign-in not configured</span>
                         </li>
                       ))}
                     </ul>

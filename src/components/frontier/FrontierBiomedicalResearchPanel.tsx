@@ -38,6 +38,7 @@ import type {
   FrontierResearchStudyRecord,
   GameMissionId,
 } from '../../lib/discovery/frontierBiomedicalTypes'
+import { SearchableSelect } from '../ui/SearchableSelect'
 
 export function FrontierBiomedicalResearchPanel() {
   const [activeTClinId, setActiveTClinId] = useState<string>('T-CLIN-65')
@@ -536,7 +537,7 @@ export function FrontierBiomedicalResearchPanel() {
           </div>
           <div className="flex items-center gap-2 text-xs">
             <label className="text-white/60">Intention:</label>
-            <select
+            <SearchableSelect
               value={bciIntention}
               onChange={(e) => setBciIntention(e.target.value as any)}
               className="dark rounded border border-white/10 bg-black px-2 py-1 text-xs text-white"
@@ -544,7 +545,7 @@ export function FrontierBiomedicalResearchPanel() {
               <option value="hand_grasp">Hand Grasp</option>
               <option value="hand_open">Hand Open</option>
               <option value="rest">Rest</option>
-            </select>
+            </SearchableSelect>
             <label className="text-white/60 ml-2">SNR (dB):</label>
             <input
               type="number"

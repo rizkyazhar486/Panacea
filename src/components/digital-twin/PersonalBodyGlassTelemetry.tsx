@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState, type CSSProperties } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { getDemoTersimpan } from '../../lib/profile'
 import { type Vitals } from '../../lib/healthVitals'
 import { readUnifiedLocalVitals } from '../../domains/identity/bootVitals'
@@ -18,21 +19,8 @@ export interface PersonalBodyGlassTelemetryProps {
   readonly leanMassKg?: number
   readonly biologicalAgeDeltaYears?: number
   readonly longitudinalId?: string
-}
-
-const cardBase: CSSProperties = {
-  backgroundColor: 'rgba(6, 9, 13, 0.94)',
-  border: '1px solid rgba(0, 191, 99, 0.22)',
-  borderRadius: '24px',
-  color: '#FFFFFF',
-  padding: '20px',
-}
-
-const tileBase: CSSProperties = {
-  backgroundColor: 'rgba(255, 255, 255, 0.025)',
-  border: '1px solid rgba(255, 255, 255, 0.08)',
-  borderRadius: '16px',
-  padding: '14px',
+  readonly compact?: boolean
+  readonly onOpenFullBody?: () => void
 }
 
 function posNum(v: unknown): number | null {
@@ -63,6 +51,8 @@ export const PersonalBodyGlassTelemetry: React.FC<PersonalBodyGlassTelemetryProp
   leanMassKg,
   biologicalAgeDeltaYears,
   longitudinalId,
+  compact = false,
+  onOpenFullBody,
 }) => {
   const store = useOptionalStore()
   const longitudinal = useOptionalLongitudinalState()
@@ -177,7 +167,7 @@ export const PersonalBodyGlassTelemetry: React.FC<PersonalBodyGlassTelemetryProp
     {
       id: 'NEURO' as const,
       label: 'Autonomic',
-      jewel: '#AF52DE',
+      jewel: '#C084FC',
       score: derivedSleepScore != null ? `${derivedSleepScore}%` : '—',
       metric: `HRV ${rmssd != null ? `${Math.round(rmssd)} ms` : '—'} · Sleep ${sleepH != null ? `${sleepH.toFixed(1)} h` : '—'}`,
       desc:
@@ -216,49 +206,24 @@ export const PersonalBodyGlassTelemetry: React.FC<PersonalBodyGlassTelemetryProp
     (account ? `LID-${(account.id ?? account.email).slice(-8).toUpperCase()}` : 'UNAUTHENTICATED-DRAFT')
 
   return (
-    <section aria-label="Cathedral Healthspan & Longitudinal Identity Matrix" style={cardBase}>
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          gap: '12px',
-          paddingBottom: '16px',
-          borderBottom: '1px solid rgba(255,255,255,0.1)',
-        }}
-      >
+    <section
+      aria-label="Cathedral Healthspan & Longitudinal Identity Matrix"
+      className="pmd-surface-grouped rounded-3xl border border-black/10 p-4 text-slate-900 dark:border-emerald-500/25 dark:bg-white/[.03] dark:text-white sm:p-5"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-black/10 pb-3.5 dark:border-white/10">
         <div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
-            <span style={{ width: '8px', height: '8px', borderRadius: '9999px', backgroundColor: '#00BF63' }} />
-            <span style={{ fontSize: '10px', fontFamily: 'monospace', textTransform: 'uppercase', color: '#9CA3AF' }}>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="h-2 w-2 rounded-full bg-[#047857]" />
+            <span className="font-astro-mono text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400">
               Longitudinal Telemetry · Recorded Signals Only
             </span>
-            <span
-              style={{
-                padding: '2px 8px',
-                borderRadius: '9999px',
-                fontSize: '10px',
-                fontFamily: 'monospace',
-                background: 'rgba(255,255,255,0.06)',
-                border: '1px solid rgba(255,255,255,0.1)',
-              }}
-            >
+            <span className="font-astro-mono rounded-full border border-black/10 bg-white/80 px-2 py-0.5 text-[10px] text-slate-700 dark:border-white/10 dark:bg-white/[.06] dark:text-slate-200">
               {effectiveLid}
             </span>
           </div>
-          <h3 style={{ margin: '8px 0 0', fontSize: '20px', fontWeight: 700, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px' }}>
+          <h3 className="mt-2 flex flex-wrap items-center gap-2 text-lg font-bold text-slate-900 dark:text-white">
             <span>{displayName}</span>
-            <span
-              style={{
-                fontSize: '11px',
-                padding: '2px 10px',
-                borderRadius: '9999px',
-                background: 'rgba(0, 191, 99, 0.14)',
-                color: '#6EE7B7',
-                border: '1px solid rgba(0, 191, 99, 0.3)',
-              }}
-            >
+            <span className="rounded-full border border-emerald-600/25 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">
               {biologicalAgeDeltaYears != null
                 ? `${biologicalAgeDeltaYears > 0 ? '+' : ''}${biologicalAgeDeltaYears} yrs`
                 : `${totalEvents} canonical events · Draft (clinically_reviewed=false)`}
@@ -268,167 +233,181 @@ export const PersonalBodyGlassTelemetry: React.FC<PersonalBodyGlassTelemetryProp
 
         <button
           type="button"
+          data-pmd-native="true"
           onClick={() => setShowDoctrine((v) => !v)}
-          style={{
-            padding: '8px 14px',
-            borderRadius: '9999px',
-            fontSize: '11px',
-            fontFamily: 'monospace',
-            border: '1px solid rgba(255,255,255,0.15)',
-            background: 'rgba(255,255,255,0.05)',
-            color: '#D1D5DB',
-            cursor: 'pointer',
-          }}
+          className="font-astro-mono min-h-[34px] cursor-pointer rounded-full border border-black/10 bg-white px-3.5 py-1.5 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-white/15 dark:bg-white/[.06] dark:text-slate-200 dark:hover:bg-white/10"
         >
           {showDoctrine ? 'Close Truth Charter' : 'Truth & Safety Charter'}
         </button>
       </div>
 
       {showDoctrine && (
-        <div style={{ marginTop: '14px', padding: '14px', borderRadius: '14px', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.1)' }}>
-          <p style={{ margin: 0, fontSize: '12px', lineHeight: 1.55, color: '#D1D5DB' }}>
+        <div className="mt-3 rounded-2xl border border-black/10 bg-white/80 p-3.5 dark:border-white/10 dark:bg-white/[.04]">
+          <p className="m-0 text-xs leading-relaxed text-slate-700 dark:text-slate-300">
             Canonical patient truth fails closed: unrecorded measurements render as &ldquo;—&rdquo; and never fabricate surrogate biometrics or diagnosis. Computed indices remain unverified drafts (clinically_reviewed=false) until signed by an authorized STR clinician.
           </p>
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px', marginTop: '16px' }}>
-        <div style={{ ...tileBase, border: '1px solid rgba(0, 191, 99, 0.25)', display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <div style={{ position: 'relative', width: '68px', height: '68px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <svg style={{ width: '68px', height: '68px', transform: 'rotate(-90deg)' }} viewBox="0 0 88 88">
-              <circle cx="44" cy="44" r="36" stroke="rgba(255,255,255,0.06)" strokeWidth="7" fill="none" />
-              <circle cx="44" cy="44" r="36" stroke="#00BF63" strokeWidth="7" strokeDasharray={C} strokeDashoffset={recoveryOffset} strokeLinecap="round" fill="none" />
+      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="flex items-center gap-3.5 rounded-2xl border border-emerald-600/20 bg-white/90 p-3.5 dark:border-emerald-500/25 dark:bg-white/[.03]">
+          <div className="relative flex h-[64px] w-[64px] shrink-0 items-center justify-center">
+            <svg className="h-[64px] w-[64px] -rotate-90" viewBox="0 0 88 88">
+              <circle cx="44" cy="44" r="36" stroke="currentColor" className="text-slate-200 dark:text-white/10" strokeWidth="7" fill="none" />
+              <circle cx="44" cy="44" r="36" stroke="#047857" strokeWidth="7" strokeDasharray={C} strokeDashoffset={recoveryOffset} strokeLinecap="round" fill="none" />
             </svg>
-            <span style={{ position: 'absolute', fontSize: '13px', fontWeight: 700, color: '#00BF63' }}>
+            <span className="absolute text-[13px] font-bold text-emerald-700 dark:text-emerald-400">
               {derivedRecovery != null ? `${derivedRecovery}%` : '—'}
             </span>
           </div>
-          <div>
-            <div style={{ fontSize: '10px', fontFamily: 'monospace', textTransform: 'uppercase', color: '#9CA3AF' }}>Autonomic Readiness</div>
-            <div style={{ fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Vagal Recovery</div>
-            <div style={{ fontSize: '11px', color: '#9CA3AF', fontFamily: 'monospace' }}>
+          <div className="min-w-0">
+            <div className="font-astro-mono text-[10px] uppercase text-slate-500 dark:text-slate-400">Autonomic Readiness</div>
+            <div className="text-sm font-semibold text-slate-900 dark:text-white">Vagal Recovery</div>
+            <div className="font-astro-mono text-[11px] text-slate-500 dark:text-slate-400">
               HRV {rmssd != null ? `${Math.round(rmssd)} ms` : '—'} · HRR60 {hrr60Bpm != null ? `${hrr60Bpm} bpm` : '—'}
             </div>
           </div>
         </div>
 
-        <div style={{ ...tileBase, border: '1px solid rgba(255, 159, 10, 0.25)', display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <div style={{ position: 'relative', width: '68px', height: '68px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <svg style={{ width: '68px', height: '68px', transform: 'rotate(-90deg)' }} viewBox="0 0 88 88">
-              <circle cx="44" cy="44" r="36" stroke="rgba(255,255,255,0.06)" strokeWidth="7" fill="none" />
+        <div className="flex items-center gap-3.5 rounded-2xl border border-amber-500/25 bg-white/90 p-3.5 dark:border-amber-400/25 dark:bg-white/[.03]">
+          <div className="relative flex h-[64px] w-[64px] shrink-0 items-center justify-center">
+            <svg className="h-[64px] w-[64px] -rotate-90" viewBox="0 0 88 88">
+              <circle cx="44" cy="44" r="36" stroke="currentColor" className="text-slate-200 dark:text-white/10" strokeWidth="7" fill="none" />
               <circle cx="44" cy="44" r="36" stroke="#FF9F0A" strokeWidth="7" strokeDasharray={C} strokeDashoffset={strainOffset} strokeLinecap="round" fill="none" />
             </svg>
-            <span style={{ position: 'absolute', fontSize: '13px', fontWeight: 700, color: '#FF9F0A' }}>
+            <span className="absolute text-[13px] font-bold text-amber-600 dark:text-amber-400">
               {derivedStrain != null ? derivedStrain : '—'}
             </span>
           </div>
-          <div>
-            <div style={{ fontSize: '10px', fontFamily: 'monospace', textTransform: 'uppercase', color: '#9CA3AF' }}>Daily Exposure</div>
-            <div style={{ fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Physical Load</div>
-            <div style={{ fontSize: '11px', color: '#9CA3AF', fontFamily: 'monospace' }}>
+          <div className="min-w-0">
+            <div className="font-astro-mono text-[10px] uppercase text-slate-500 dark:text-slate-400">Daily Exposure</div>
+            <div className="text-sm font-semibold text-slate-900 dark:text-white">Physical Load</div>
+            <div className="font-astro-mono text-[11px] text-slate-500 dark:text-slate-400">
               Steps {steps != null ? Math.round(steps).toLocaleString('en-US') : '—'}
             </div>
           </div>
         </div>
 
-        <div style={{ ...tileBase, border: '1px solid rgba(175, 82, 222, 0.25)', display: 'flex', alignItems: 'center', gap: '14px' }}>
-          <div style={{ position: 'relative', width: '68px', height: '68px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <svg style={{ width: '68px', height: '68px', transform: 'rotate(-90deg)' }} viewBox="0 0 88 88">
-              <circle cx="44" cy="44" r="36" stroke="rgba(255,255,255,0.06)" strokeWidth="7" fill="none" />
+        <div className="flex items-center gap-3.5 rounded-2xl border border-purple-500/25 bg-white/90 p-3.5 dark:border-purple-400/25 dark:bg-white/[.03]">
+          <div className="relative flex h-[64px] w-[64px] shrink-0 items-center justify-center">
+            <svg className="h-[64px] w-[64px] -rotate-90" viewBox="0 0 88 88">
+              <circle cx="44" cy="44" r="36" stroke="currentColor" className="text-slate-200 dark:text-white/10" strokeWidth="7" fill="none" />
               <circle cx="44" cy="44" r="36" stroke="#AF52DE" strokeWidth="7" strokeDasharray={C} strokeDashoffset={sleepOffset} strokeLinecap="round" fill="none" />
             </svg>
-            <span style={{ position: 'absolute', fontSize: '13px', fontWeight: 700, color: '#AF52DE' }}>
+            <span className="absolute text-[13px] font-bold text-purple-700 dark:text-purple-400">
               {derivedSleepScore != null ? `${derivedSleepScore}%` : '—'}
             </span>
           </div>
-          <div>
-            <div style={{ fontSize: '10px', fontFamily: 'monospace', textTransform: 'uppercase', color: '#9CA3AF' }}>Restorative Sleep</div>
-            <div style={{ fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>Sleep &amp; RHR</div>
-            <div style={{ fontSize: '11px', color: '#9CA3AF', fontFamily: 'monospace' }}>
+          <div className="min-w-0">
+            <div className="font-astro-mono text-[10px] uppercase text-slate-500 dark:text-slate-400">Restorative Sleep</div>
+            <div className="text-sm font-semibold text-slate-900 dark:text-white">Sleep &amp; RHR</div>
+            <div className="font-astro-mono text-[11px] text-slate-500 dark:text-slate-400">
               RHR {rhr != null ? `${Math.round(rhr)} bpm` : '—'} · Sleep {sleepH != null ? `${sleepH.toFixed(1)}h` : '—'}
             </div>
           </div>
         </div>
       </div>
 
-      <div style={{ marginTop: '18px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-          <span style={{ fontSize: '10px', fontFamily: 'monospace', textTransform: 'uppercase', color: '#9CA3AF' }}>
-            5 Recorded System Pillars
-          </span>
-          <span style={{ fontSize: '10px', fontFamily: 'monospace', color: '#6EE7B7' }}>
-            Sync wearables or enter Health Data
-          </span>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '8px' }}>
-          {healthspanPillars.map((p) => (
+      {compact ? (
+        onOpenFullBody ? (
+          <div className="mt-3 flex justify-end border-t border-black/10 pt-3 dark:border-white/10">
             <button
-              key={p.id}
               type="button"
-              onClick={() => setActivePillar(p.id)}
-              style={{
-                backgroundColor: activePillar === p.id ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.02)',
-                border: activePillar === p.id ? `1px solid ${p.jewel}` : '1px solid rgba(255,255,255,0.08)',
-                borderRadius: '12px',
-                padding: '10px',
-                textAlign: 'left',
-                cursor: 'pointer',
-              }}
+              data-pmd-native="true"
+              onClick={onOpenFullBody}
+              className="text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                <span style={{ width: '8px', height: '8px', borderRadius: '9999px', backgroundColor: p.jewel }} />
-                <span style={{ fontSize: '12px', fontWeight: 700, color: '#FFFFFF' }}>{p.score}</span>
-              </div>
-              <div style={{ fontSize: '11px', fontWeight: 500, color: '#FFFFFF' }}>{p.label}</div>
+              Explore Anatomy &amp; Full Telemetry →
             </button>
-          ))}
-        </div>
+          </div>
+        ) : null
+      ) : (
+        <>
+          <div className="mt-4">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <span className="font-astro-mono text-[10px] uppercase text-slate-500 dark:text-slate-400">
+                5 Recorded System Pillars
+              </span>
+              <Link to="/sync" className="font-astro-mono text-[10px] font-bold text-emerald-700 hover:underline dark:text-emerald-300">
+                Sync wearables or enter Health Data →
+              </Link>
+            </div>
 
-        <div style={{ marginTop: '10px', padding: '14px', borderRadius: '14px', background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.08)', borderLeft: `4px solid ${currentPillar.jewel}` }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: '8px', marginBottom: '4px' }}>
-            <h4 style={{ margin: 0, fontSize: '13px', fontWeight: 600, color: '#FFFFFF' }}>{currentPillar.label} Summary</h4>
-            <span style={{ fontSize: '11px', fontFamily: 'monospace', color: '#D1D5DB' }}>{currentPillar.metric}</span>
-          </div>
-          <p style={{ margin: 0, fontSize: '12px', color: '#9CA3AF', lineHeight: 1.5 }}>{currentPillar.desc}</p>
-        </div>
-      </div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+              {healthspanPillars.map((p) => {
+                const active = activePillar === p.id
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    data-pmd-native="true"
+                    onClick={() => setActivePillar(p.id)}
+                    style={active ? { borderColor: p.jewel } : undefined}
+                    className={`cursor-pointer rounded-xl border p-2.5 text-left transition ${
+                      active
+                        ? 'bg-white shadow-xs dark:bg-white/[.08]'
+                        : 'border-black/10 bg-white/70 hover:bg-white dark:border-white/10 dark:bg-white/[.02] dark:hover:bg-white/[.05]'
+                    }`}
+                  >
+                    <div className="mb-1 flex items-center justify-between">
+                      <span className="h-2 w-2 rounded-full" style={{ backgroundColor: p.jewel }} />
+                      <span className="text-xs font-bold text-slate-900 dark:text-white">{p.score}</span>
+                    </div>
+                    <div className="truncate text-[11px] font-semibold text-slate-800 dark:text-slate-100">{p.label}</div>
+                  </button>
+                )
+              })}
+            </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '10px', marginTop: '16px', paddingTop: '14px', borderTop: '1px solid rgba(255,255,255,0.1)' }}>
-        <div style={tileBase}>
-          <div style={{ fontSize: '10px', fontFamily: 'monospace', textTransform: 'uppercase', color: '#9CA3AF' }}>Weight</div>
-          <div style={{ fontSize: '18px', fontWeight: 500, color: '#FFFFFF' }}>
-            {weightKg != null ? weightKg.toFixed(1) : '—'} <span style={{ fontSize: '11px', color: '#9CA3AF' }}>kg</span>
+            <div
+              className="mt-2.5 rounded-2xl border border-black/10 bg-white/90 p-3.5 dark:border-white/10 dark:bg-white/[.025]"
+              style={{ borderLeft: `4px solid ${currentPillar.jewel}` }}
+            >
+              <div className="mb-1 flex flex-wrap items-baseline justify-between gap-2">
+                <h4 className="m-0 text-xs font-bold text-slate-900 dark:text-white">{currentPillar.label} Summary</h4>
+                <span className="font-astro-mono text-[11px] text-slate-600 dark:text-slate-300">{currentPillar.metric}</span>
+              </div>
+              <p className="m-0 text-xs leading-relaxed text-slate-600 dark:text-slate-400">{currentPillar.desc}</p>
+            </div>
           </div>
-          <div style={{ fontSize: '10px', color: '#6EE7B7', fontFamily: 'monospace' }}>{weightKg != null ? 'Recorded' : 'Not recorded'}</div>
-        </div>
 
-        <div style={tileBase}>
-          <div style={{ fontSize: '10px', fontFamily: 'monospace', textTransform: 'uppercase', color: '#9CA3AF' }}>Lean Mass</div>
-          <div style={{ fontSize: '18px', fontWeight: 500, color: '#FFFFFF' }}>
-            {muscleKg != null ? muscleKg.toFixed(1) : '—'} <span style={{ fontSize: '11px', color: '#9CA3AF' }}>kg</span>
-          </div>
-          <div style={{ fontSize: '10px', color: '#93C5FD', fontFamily: 'monospace' }}>
-            Body fat: {fatPct != null ? `${fatPct.toFixed(1)}%` : '—'}
-          </div>
-        </div>
+          <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-black/10 pt-3.5 dark:border-white/10 sm:grid-cols-4">
+            <div className="rounded-2xl border border-black/10 bg-white/90 p-3 dark:border-white/10 dark:bg-white/[.025]">
+              <div className="font-astro-mono text-[10px] uppercase text-slate-500 dark:text-slate-400">Weight</div>
+              <div className="mt-0.5 text-base font-bold text-slate-900 dark:text-white">
+                {weightKg != null ? weightKg.toFixed(1) : '—'} <span className="text-[11px] font-normal text-slate-500 dark:text-slate-400">kg</span>
+              </div>
+              <div className="font-astro-mono text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">{weightKg != null ? 'Recorded' : 'Not recorded'}</div>
+            </div>
 
-        <div style={tileBase}>
-          <div style={{ fontSize: '10px', fontFamily: 'monospace', textTransform: 'uppercase', color: '#9CA3AF' }}>Blood Pressure</div>
-          <div style={{ fontSize: '18px', fontWeight: 500, color: '#FFFFFF' }}>{bpText ?? '—'}</div>
-          <div style={{ fontSize: '10px', color: '#9CA3AF', fontFamily: 'monospace' }}>{bpText ? 'Oscillometric / log' : 'Not recorded'}</div>
-        </div>
+            <div className="rounded-2xl border border-black/10 bg-white/90 p-3 dark:border-white/10 dark:bg-white/[.025]">
+              <div className="font-astro-mono text-[10px] uppercase text-slate-500 dark:text-slate-400">Lean Mass</div>
+              <div className="mt-0.5 text-base font-bold text-slate-900 dark:text-white">
+                {muscleKg != null ? muscleKg.toFixed(1) : '—'} <span className="text-[11px] font-normal text-slate-500 dark:text-slate-400">kg</span>
+              </div>
+              <div className="font-astro-mono text-[10px] text-sky-700 dark:text-sky-300">
+                Body fat: {fatPct != null ? `${fatPct.toFixed(1)}%` : '—'}
+              </div>
+            </div>
 
-        <div style={tileBase}>
-          <div style={{ fontSize: '10px', fontFamily: 'monospace', textTransform: 'uppercase', color: '#9CA3AF' }}>SpO2 &amp; Temp</div>
-          <div style={{ fontSize: '18px', fontWeight: 500, color: '#FFFFFF' }}>
-            {spo2 != null ? `${spo2.toFixed(1)}%` : '—'}
+            <div className="rounded-2xl border border-black/10 bg-white/90 p-3 dark:border-white/10 dark:bg-white/[.025]">
+              <div className="font-astro-mono text-[10px] uppercase text-slate-500 dark:text-slate-400">Blood Pressure</div>
+              <div className="mt-0.5 text-base font-bold text-slate-900 dark:text-white">{bpText ?? '—'}</div>
+              <div className="font-astro-mono text-[10px] text-slate-500 dark:text-slate-400">{bpText ? 'Oscillometric / log' : 'Not recorded'}</div>
+            </div>
+
+            <div className="rounded-2xl border border-black/10 bg-white/90 p-3 dark:border-white/10 dark:bg-white/[.025]">
+              <div className="font-astro-mono text-[10px] uppercase text-slate-500 dark:text-slate-400">SpO2 &amp; Temp</div>
+              <div className="mt-0.5 text-base font-bold text-slate-900 dark:text-white">
+                {spo2 != null ? `${spo2.toFixed(1)}%` : '—'}
+              </div>
+              <div className="font-astro-mono text-[10px] text-slate-500 dark:text-slate-400">
+                Temp: {tempC != null ? `${tempC.toFixed(1)}°C` : '—'}
+              </div>
+            </div>
           </div>
-          <div style={{ fontSize: '10px', color: '#9CA3AF', fontFamily: 'monospace' }}>
-            Temp: {tempC != null ? `${tempC.toFixed(1)}°C` : '—'}
-          </div>
-        </div>
-      </div>
+        </>
+      )}
     </section>
   )
 }

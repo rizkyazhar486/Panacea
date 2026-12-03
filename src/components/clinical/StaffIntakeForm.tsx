@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, GalatApi } from '../../lib/api'
+import { SearchableSelect } from '../ui/SearchableSelect'
 
 // Intake hasil lab oleh perawat/staf lab untuk pasien yang DITUGASKAN. Server menegakkan penugasan; formulir hanya menawarkan pasien yang ditugaskan.
 // Tidak menafsirkan nilai dan tidak menebak rentang rujukan.
@@ -74,13 +75,13 @@ export function StaffIntakeForm({ onSaved }: { onSaved: () => void }) {
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
             Patient
-            <select
+            <SearchableSelect
               value={patientId}
               onChange={(e) => setPatientId(e.target.value)}
               className="pmd-surface-grouped mt-1.5 block min-h-[44px] w-full px-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
             >
               {patients.map((p) => <option key={p} value={p}>{p}</option>)}
-            </select>
+            </SearchableSelect>
           </label>
           <label className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
             Test name

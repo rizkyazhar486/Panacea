@@ -11,6 +11,7 @@ import {
   type DeNovoBinderCandidate,
 } from '../../domains/quantum-biology/index.ts'
 import { SubcellularMitochondrialAutophagyConsole } from '../../domains/quantum-biology/ui/SubcellularMitochondrialAutophagyConsole.tsx'
+import { SearchableSelect } from '../../components/ui/SearchableSelect'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // LABORATORIUM SEL — organel dalam tiga dimensi, dan biokimia yang berjalan di
@@ -482,7 +483,7 @@ export function CellLab() {
               <label htmlFor="select-target-id" style={{ fontSize: '11px', fontWeight: 700, color: '#e2e8f0', display: 'block', marginBottom: '0.375rem' }}>
                 Select Pathogen AMR Target:
               </label>
-              <select
+              <SearchableSelect
                 id="select-target-id"
                 value={selectedTargetId}
                 onChange={(e) => setSelectedTargetId(e.target.value)}
@@ -493,7 +494,7 @@ export function CellLab() {
                     {t.organism}: {t.targetName} ({t.pdbAccessionReference})
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
               <div style={{ marginTop: '0.5rem', fontSize: '10px', color: '#94a3b8' }}>
                 <b>Epitope:</b> <span style={{ fontFamily: 'monospace', color: '#38bdf8' }}>{currentEpitopeTarget.epitopeSequence}</span>
                 <div style={{ marginTop: '0.125rem', color: '#64748b' }}>{currentEpitopeTarget.clinicalSignificance}</div>

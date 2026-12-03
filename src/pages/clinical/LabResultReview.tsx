@@ -6,7 +6,7 @@ import { api, backendEnabled, GalatApi } from '../../lib/api'
 import { COMMUNICATION_CHANNELS, MAX_NOTE, bolehLangkah, buildAdvance, buildQueue, formatValue, parseLabResults, peranMeja, type LabResultRecord, type QueueRow } from '../../domains/lab-results'
 import { StaffIntakeForm } from '../../components/clinical/StaffIntakeForm'
 import { OwnerStaffPanel } from '../../components/clinical/OwnerStaffPanel'
-import { AdaptiveTabs, useAdaptive, type TabItem } from '../../shared/adaptive'
+import { AdaptiveTabs, useAdaptive, type TabItem, SearchableSelect } from '../../shared/adaptive'
 
 const STATUS_LABEL: Record<string, string> = {
   received: 'Received',
@@ -370,13 +370,13 @@ export function LabResultReview() {
                       <div className="grid gap-3 sm:grid-cols-[11rem_1fr]">
                         <label className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
                           Channel
-                          <select
+                          <SearchableSelect
                             value={comm.channel}
                             onChange={(e) => setComm({ ...comm, channel: e.target.value })}
                             className="pmd-surface-grouped mt-1.5 block min-h-[44px] w-full px-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
                           >
                             {COMMUNICATION_CHANNELS.map((c) => <option key={c} value={c}>{c}</option>)}
-                          </select>
+                          </SearchableSelect>
                         </label>
                         <label className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
                           What was communicated

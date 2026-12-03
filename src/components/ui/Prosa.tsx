@@ -33,11 +33,12 @@ export function Prosa({ children, kelas, baris = 1 }: {
       </span>
       <button
         type="button"
+        data-pmd-native="true"
         onClick={() => setBuka((value) => !value)}
         aria-expanded={buka}
         aria-label={buka ? 'Hide context' : 'Show context'}
         title={buka ? 'Hide context' : 'More context'}
-        className={`absolute right-0 top-0 grid h-7 w-7 place-items-center rounded-full border text-[10px] font-black leading-none transition ${
+        className={`absolute right-0 top-0 grid h-11 w-11 lg:h-7 lg:w-7 place-items-center rounded-full border text-[10px] font-black leading-none transition ${
           buka
             ? 'border-brand/35 bg-brand/15 text-brand-dark dark:text-emerald-200'
             : 'border-black/10 bg-black/[.035] text-neutral-500 hover:text-ink dark:border-white/10 dark:bg-white/[.05] dark:text-neutral-300 dark:hover:text-white'

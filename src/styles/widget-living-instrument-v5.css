@@ -11,12 +11,12 @@
 .widget-instrument-head-v5{
   display:grid;
   grid-template-columns:minmax(0,1fr) auto;
-  align-items:end;
+  align-items:center;
   gap:16px;
   min-width:0;
   padding-inline:2px
 }
-.widget-instrument-id-v5{display:flex;align-items:end;gap:0;min-width:0}
+.widget-instrument-id-v5{display:flex;align-items:center;gap:0;min-width:0}
 .widget-instrument-icon-v5{display:none!important}
 .widget-instrument-copy-v5{min-width:0}
 .widget-instrument-kicker-v5{
@@ -29,13 +29,13 @@
 }
 .widget-instrument-title-row-v5{display:flex;align-items:baseline;gap:10px;min-width:0}
 .widget-instrument-title-v5{
-  margin:5px 0 0;
+  margin:4px 0 0;
   min-width:0;
   overflow:hidden;
   text-overflow:ellipsis;
   white-space:nowrap;
   font-size:clamp(20px,3vw,30px);
-  line-height:1;
+  line-height:1.2;
   font-weight:850;
   letter-spacing:-.045em;
   color:rgba(255,255,255,.96)
@@ -165,8 +165,8 @@
 .widget-instrument-dot-v5{
   display:grid;
   place-items:center;
-  width:28px;
-  height:28px;
+  width:24px;
+  height:24px;
   padding:0;
   border:0!important;
   border-radius:999px;
@@ -187,17 +187,16 @@
 .widget-instrument-v5[data-kind]{--wa:rgba(255,255,255,.88);--wa-soft:rgba(255,255,255,.06)}
 html.pmd-low-memory .widget-instrument-shell-v5{box-shadow:none}
 
-@media(max-width:420px){
+@media(max-width:639px){
   .widget-instrument-head-v5{gap:10px}
-  .widget-instrument-title-v5{font-size:22px}
+  .widget-instrument-title-v5{font-size:18px}
   .widget-instrument-state-v5{display:none}
-  .widget-instrument-count-v5{min-width:34px}
   .widget-instrument-slide-v5{padding:13px 2px}
   .widget-instrument-foot-v5{grid-template-columns:40px minmax(0,1fr) 40px;gap:6px}
   .widget-instrument-nav-v5{width:40px;height:40px}
   .widget-instrument-label-v5{display:none}
   .widget-instrument-dots-v5{gap:0}
-  .widget-instrument-dot-v5{width:26px;height:26px}
+  .widget-instrument-dot-v5{width:24px;height:24px}
 }
 @media(max-width:350px){
   .widget-instrument-kicker-v5{display:none}

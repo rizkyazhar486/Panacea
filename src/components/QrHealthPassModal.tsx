@@ -39,6 +39,8 @@ import {
   sanitizeEmail,
   sanitizeOtpCode,
 } from '../shared/validation/formValidation'
+import { tr } from '../lib/i18n'
+import { useBahasa } from '../lib/useBahasa'
 
 export type QrModalInitialTab = 'qr' | 'authenticator' | 'recovery'
 
@@ -91,6 +93,7 @@ export function QrHealthPassModal({
   onClose,
   onAuthenticate,
 }: QrHealthPassModalProps) {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const store = useOptionalStore()
   const account = store?.account ?? null
   const patient = store?.activePatient ?? null
@@ -459,7 +462,7 @@ export function QrHealthPassModal({
               type="button"
               data-pmd-native="true"
               onClick={onClose}
-              aria-label="Tutup modal"
+              aria-label={tr('Close dialog')}
               className="pmd-btn-secondary grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full"
             >
               <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true">
@@ -481,7 +484,7 @@ export function QrHealthPassModal({
                 ]
               : [
                   { id: 'authenticator', label: 'Passkey & 6-Digit' },
-                  { id: 'qr', label: 'Pindai QR / Barcode' },
+                  { id: 'qr', label: tr('Scan QR / barcode') },
                 ]
             ).map((item) => {
               const isSelected = tab === item.id
@@ -766,7 +769,7 @@ export function QrHealthPassModal({
             <div className="mt-4 flex flex-col gap-3">
               <div className="pmd-surface-grouped space-y-2.5 p-4">
                 <div className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
-                  Passkey 1-Ketuk (Touch ID / Face ID)
+                  {tr('One-tap passkey (Touch ID / Face ID)')}
                 </div>
                 <p className="text-xs leading-relaxed" style={{ color: 'var(--text-tertiary)' }}>
                   {boundPasskeys.length > 0
@@ -799,8 +802,8 @@ export function QrHealthPassModal({
                     onBlur={() => setAuthEmailTouched(true)}
                     type="email"
                     autoComplete="email"
-                    placeholder="Alamat email akun"
-                    aria-label="Alamat email akun"
+                    placeholder={tr('Account email address')}
+                    aria-label={tr('Account email address')}
                     aria-invalid={Boolean(authEmailError)}
                     className={`min-h-[42px] w-full rounded-xl px-3 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/40 ${
                       authEmailError ? 'border border-rose-500' : ''
@@ -874,8 +877,8 @@ export function QrHealthPassModal({
                 rows={3}
                 value={scanInput}
                 onChange={(e) => setScanInput(e.target.value)}
-                placeholder="Tempel kode Pairing QR Panacea (PANACEA:PAIR:v1:...) atau Barcode Health Pass (PM-...)"
-                aria-label="Kode Pairing QR atau Barcode"
+                placeholder={tr('Paste a Panacea QR pairing code (PANACEA:PAIR:v1:...) or a Health Pass barcode (PM-...)')}
+                aria-label={tr('QR pairing code or barcode')}
                 className="pmd-surface-grouped w-full p-3 text-xs leading-relaxed focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
               />
               <button

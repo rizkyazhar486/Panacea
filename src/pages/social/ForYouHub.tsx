@@ -39,20 +39,22 @@ const MOTIVATION = [
 
 function DestinationRail({ label, items }: { label: string; items: Destination[] }) {
   return (
-    <section aria-label={label} className="border-t border-white/10 pt-4">
-      <div className="mb-1 text-[9px] font-black uppercase tracking-[.14em] text-white/34">{label}</div>
-      <nav className="flex gap-6 overflow-x-auto no-scrollbar">
+    <section aria-label={label} className="pmd-surface-card p-5">
+      <div className="mb-3 text-[10px] font-bold uppercase tracking-[.14em] text-slate-500 dark:text-slate-400">{label}</div>
+      <nav className="grid grid-cols-2 gap-2.5">
         {items.map((item) => {
           const Icon = item.icon
           return (
             <Link
               key={item.to}
               to={item.to}
-              className="flex min-h-[52px] shrink-0 items-center gap-2 text-xs font-black text-white/58 transition hover:text-white"
+              className="flex min-h-[48px] items-center justify-between gap-2 rounded-xl border border-black/10 bg-slate-50/80 px-3.5 py-2.5 text-xs font-bold text-slate-700 transition hover:border-emerald-600/35 hover:bg-emerald-50/60 hover:text-emerald-800 dark:border-white/10 dark:bg-white/[.04] dark:text-slate-200 dark:hover:border-emerald-400/35 dark:hover:bg-white/[.08] dark:hover:text-emerald-300"
             >
-              <Icon size={16} />
-              <span>{item.label}</span>
-              <span aria-hidden>↗</span>
+              <span className="flex min-w-0 items-center gap-2">
+                <Icon size={16} className="shrink-0 text-emerald-700 dark:text-emerald-400" />
+                <span className="truncate">{item.label}</span>
+              </span>
+              <span className="text-slate-400 dark:text-slate-500" aria-hidden>↗</span>
             </Link>
           )
         })}
@@ -98,7 +100,7 @@ export function ForYouHub() {
       return {
         tier: 'NEUTRAL',
         badge: 'AWAITING FIRST READING',
-        tone: '#94a3b8',
+        toneClass: 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300',
         title: 'Start with one simple check-in or wearable sync',
         action: 'Open My Health Data to pair Bluetooth sensors or log sleep/blood pressure. Missing values stay empty.',
         to: '/fitness-hub?view=health-data',
@@ -109,7 +111,7 @@ export function ForYouHub() {
       return {
         tier: 'RED',
         badge: 'PROMPT CHECK RECOMMENDED',
-        tone: '#fb7185',
+        toneClass: 'bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
         title: 'A recorded reading sits outside comfortable resting bounds',
         action: 'Sit quietly for 5 minutes and repeat measurement; if symptoms (chest pain, shortness of breath, dizziness) occur, seek urgent clinical evaluation.',
         to: '/emergency',
@@ -120,7 +122,7 @@ export function ForYouHub() {
       return {
         tier: 'AMBER',
         badge: 'GENTLE ATTENTION',
-        tone: '#fbbf24',
+        toneClass: 'bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
         title: 'Recovery or cardiovascular load deserves an easy day',
         action: 'Prioritize hydration, 10 minutes slow breathing, and an earlier bedtime tonight; discuss persistent elevated readings with a doctor.',
         to: '/fitness-hub?view=recovery',
@@ -130,7 +132,7 @@ export function ForYouHub() {
     return {
       tier: 'GREEN',
       badge: 'WITHIN REFERENCE BOUNDS',
-      tone: '#34d399',
+      toneClass: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
       title: 'Today’s recorded signals look steady',
       action: 'Keep up brisk walking / Zone-2 movement, regular sleep timing, and balanced meals. Draft preventive summary (clinicallyReviewed: false).',
       to: '/fitness-hub?view=body',
@@ -166,119 +168,147 @@ export function ForYouHub() {
   }
 
   return (
-    <main className="space-y-8 pb-28 text-white" aria-label="For You super page">
-      <header className="flex items-center justify-between gap-4 border-b border-white/10 pb-4">
-        <div className="min-w-0">
-          <div className="text-[9px] font-black uppercase tracking-[.14em] text-white/34">For You</div>
-          <h1 className="truncate text-2xl font-black tracking-[-.04em] sm:text-3xl">{name}</h1>
-        </div>
-        <Link to="/profile" className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-white/10 text-white/70 transition hover:text-white" aria-label="Open account">
-          <IconUser size={19} />
-        </Link>
-      </header>
+    <main data-for-you-root="true" className="mx-auto w-full max-w-7xl space-y-5 pb-28 text-slate-900 dark:text-white" aria-label="For You super page">
+      <section className="pmd-surface-card space-y-4 p-5 sm:p-6" aria-label="Ask Panacea">
+        <header className="flex items-center justify-between gap-4 border-b border-black/10 pb-4 dark:border-white/10">
+          <div className="min-w-0">
+            <div className="text-[10px] font-bold uppercase tracking-[.14em] text-slate-500 dark:text-slate-400">For You</div>
+            <h1 className="truncate text-2xl font-black tracking-[-.04em] text-slate-900 dark:text-white sm:text-3xl">{name}</h1>
+          </div>
+          <Link
+            to="/profile"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-black/10 bg-slate-50 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:border-white/12 dark:bg-white/[.06] dark:text-slate-200 dark:hover:bg-white/[.12] dark:hover:text-white"
+            aria-label="Open account"
+          >
+            <IconUser size={19} />
+          </Link>
+        </header>
 
-      <nav className="grid grid-cols-3 border-b border-white/10" aria-label="Personal controls">
-        <Link to="/messages" className="grid min-h-[52px] place-items-center border-r border-white/10 text-[11px] font-black text-white/64 hover:text-white">Messages</Link>
-        <Link to="/notifikasi" className="grid min-h-[52px] place-items-center border-r border-white/10 text-[11px] font-black text-white/64 hover:text-white">Alerts</Link>
-        <Link to="/settings" className="flex min-h-[52px] items-center justify-center gap-1.5 text-[11px] font-black text-white/64 hover:text-white"><IconSettings size={14} />Settings</Link>
-      </nav>
+        <nav className="pmd-surface-grouped grid grid-cols-3 divide-x divide-black/10 overflow-hidden dark:divide-white/10" aria-label="Personal controls">
+          <Link to="/messages" className="grid min-h-[48px] place-items-center text-xs font-bold text-slate-700 transition hover:bg-black/[.03] hover:text-slate-900 dark:text-slate-200 dark:hover:bg-white/[.06] dark:hover:text-white">Messages</Link>
+          <Link to="/notifikasi" className="grid min-h-[48px] place-items-center text-xs font-bold text-slate-700 transition hover:bg-black/[.03] hover:text-slate-900 dark:text-slate-200 dark:hover:bg-white/[.06] dark:hover:text-white">Alerts</Link>
+          <Link to="/settings" className="flex min-h-[48px] items-center justify-center gap-1.5 text-xs font-bold text-slate-700 transition hover:bg-black/[.03] hover:text-slate-900 dark:text-slate-200 dark:hover:bg-white/[.06] dark:hover:text-white"><IconSettings size={14} />Settings</Link>
+        </nav>
 
-      <section aria-label="Ask Panacea" className="border-b border-white/10 pb-8">
-        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_96px]">
-          <label className="flex min-h-[52px] items-center gap-3 border-b border-white/20 px-1 focus-within:border-white/70">
-            <IconChat size={16} />
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_116px]">
+          <label className="flex min-h-[50px] items-center gap-3 rounded-2xl border border-black/10 bg-slate-50/80 px-3.5 text-slate-900 transition focus-within:border-emerald-600 dark:border-white/12 dark:bg-white/[.05] dark:text-white dark:focus-within:border-emerald-400">
+            <IconChat size={16} className="shrink-0 text-slate-500 dark:text-slate-400" />
             <span className="sr-only">Ask Panacea</span>
             <input
               value={prompt}
               onChange={(event) => setPrompt(event.target.value)}
               placeholder="Ask Panacea"
-              className="min-w-0 flex-1 bg-transparent text-sm font-semibold outline-none placeholder:text-white/30"
+              className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-slate-900 outline-none placeholder:text-slate-400 dark:text-white dark:placeholder:text-slate-500"
             />
           </label>
-          <Link to="/chatbot" onClick={handoffPrompt} className="grid min-h-[52px] place-items-center rounded-full bg-white px-4 text-xs font-black text-black transition active:scale-[.98]">
+          <Link
+            to="/chatbot"
+            onClick={handoffPrompt}
+            data-pmd-native="true"
+            style={{ backgroundColor: '#00a857', color: '#ffffff' }}
+            className="grid min-h-[50px] place-items-center rounded-full px-4 text-xs font-black transition active:scale-[.98]"
+          >
             Ask →
           </Link>
         </div>
       </section>
 
-      <section aria-label="Personalized preventive triage" className="border-t border-white/10 pt-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: '0.12em', color: triage.tone }}>{triage.badge}</span>
-            <InfoDisclosure title="Preventive Summary Notice" badge="draft" align="left">
-              <p>{triage.action}</p>
-              <p className="text-[10px] text-amber-300">Draft summary (clinicallyReviewed: false). Not clinician-reviewed.</p>
-            </InfoDisclosure>
-          </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <Link to={triage.to} className="inline-flex min-h-[44px] items-center text-xs font-black text-emerald-300 hover:text-white">{triage.cta} →</Link>
-            <Link to="/emergency" className="inline-flex min-h-[44px] items-center text-xs font-black text-rose-300 hover:text-white">SOS 118/119 →</Link>
-          </div>
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
+        <div className="min-w-0 space-y-5 lg:col-span-8">
+          <ForYouOmniFeed />
+
+          <details className="group pmd-surface-card p-5">
+            <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between text-xs font-black text-slate-900 hover:text-emerald-700 dark:text-white dark:hover:text-emerald-300">
+              <span>Lifestyle, Hobbies, Travel &amp; Privacy Shield</span>
+              <span className="text-slate-400 dark:text-slate-500" aria-hidden>＋</span>
+            </summary>
+            <div className="pt-4">
+              <Suspense fallback={<div className="p-3 text-xs text-slate-500 dark:text-slate-400">Loading lifestyle spaces…</div>}>
+                <ForYouLifestyleDeck />
+              </Suspense>
+            </div>
+          </details>
         </div>
-        <h2 className="mt-1 text-base font-black text-white">{triage.title}</h2>
-      </section>
 
-      <ForYouOmniFeed />
+        <aside className="min-w-0 space-y-5 lg:col-span-4">
+          <section aria-label="Personalized preventive triage" className="pmd-surface-card p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-[10px] font-extrabold tracking-[.1em] ${triage.toneClass}`}>
+                  {triage.badge}
+                </span>
+                <InfoDisclosure title="Preventive Summary Notice" badge="draft" align="right">
+                  <p>{triage.action}</p>
+                  <p className="text-[10px] text-amber-700 dark:text-amber-300">Draft summary (clinicallyReviewed: false). Not clinician-reviewed.</p>
+                </InfoDisclosure>
+              </div>
+            </div>
+            <h2 className="mt-3 text-base font-black leading-snug text-slate-900 dark:text-white">{triage.title}</h2>
+            <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">{triage.action}</p>
+            <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-black/10 pt-3 dark:border-white/10">
+              <Link to={triage.to} className="inline-flex min-h-[40px] items-center text-xs font-black text-emerald-700 hover:text-emerald-900 dark:text-emerald-300 dark:hover:text-white">{triage.cta} →</Link>
+              <Link to="/emergency" className="inline-flex min-h-[40px] items-center text-xs font-black text-rose-600 hover:text-rose-800 dark:text-rose-300 dark:hover:text-white">SOS 118/119 →</Link>
+            </div>
+          </section>
 
-      <details className="group border-t border-white/10 pt-3">
-        <summary className="flex min-h-[48px] cursor-pointer list-none items-center justify-between text-xs font-black text-white/80 hover:text-white">
-          <span>Lifestyle, Hobbies, Travel &amp; Privacy Shield</span>
-          <span className="text-white/40" aria-hidden>＋</span>
-        </summary>
-        <div className="pt-3">
-          <Suspense fallback={<div className="p-3 text-xs text-white/50">Loading lifestyle spaces…</div>}>
-            <ForYouLifestyleDeck />
-          </Suspense>
-        </div>
-      </details>
+          <section aria-label="Personal tools" className="pmd-surface-card px-5 py-1">
+            <div className="border-b border-black/10 py-3 text-[10px] font-bold uppercase tracking-[.14em] text-slate-500 dark:border-white/10 dark:text-slate-400">
+              Personal Tools
+            </div>
 
-      <DestinationRail label="Intelligence" items={INTELLIGENCE} />
+            <details className="group border-b border-white/10">
+              <summary className="flex min-h-[54px] cursor-pointer list-none items-center justify-between gap-4 text-xs font-black text-slate-900 dark:text-white">
+                <span>Daily check-in</span>
+                <span className="text-2xl tabular-nums text-slate-900 dark:text-white">{score == null ? '—' : score}</span>
+              </summary>
+              <div className="pb-5">
+                <div className="mb-2 text-[10px] font-bold uppercase tracking-[.12em] text-slate-500 dark:text-slate-400">Self-rated · 0–100</div>
+                <input type="range" min="0" max="100" value={score ?? 50} onChange={(event) => setScore(Number(event.target.value))} className="w-full accent-emerald-600 dark:accent-emerald-400" aria-label="Self-rated daily check-in" />
+              </div>
+            </details>
 
-      <section aria-label="Personal tools" className="border-t border-white/10">
-        <details className="group border-b border-white/10">
-          <summary className="flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-4 text-xs font-black">
-            <span>Daily check-in</span>
-            <span className="text-2xl tabular-nums">{score == null ? '—' : score}</span>
-          </summary>
-          <div className="pb-5">
-            <div className="mb-2 text-[9px] font-bold uppercase tracking-[.12em] text-white/32">Self-rated · 0–100</div>
-            <input type="range" min="0" max="100" value={score ?? 50} onChange={(event) => setScore(Number(event.target.value))} className="w-full accent-emerald-300" aria-label="Self-rated daily check-in" />
-          </div>
-        </details>
+            <details className="group border-b border-black/10 dark:border-white/10">
+              <summary className="flex min-h-[54px] cursor-pointer list-none items-center justify-between gap-4 text-xs font-black text-slate-900 dark:text-white">
+                <span>Budget note</span>
+                <span className="text-slate-400 dark:text-slate-500" aria-hidden>＋</span>
+              </summary>
+              <div className="grid gap-3 pb-5 sm:grid-cols-[minmax(0,1fr)_88px]">
+                <input
+                  value={budget}
+                  onChange={(event) => setBudget(event.target.value)}
+                  placeholder="Budget note"
+                  className="min-h-[44px] rounded-xl border border-black/10 bg-slate-50 px-3 text-sm font-semibold text-slate-900 outline-none placeholder:text-slate-400 focus:border-emerald-600 dark:border-white/15 dark:bg-white/[.05] dark:text-white dark:placeholder:text-slate-500"
+                />
+                <button
+                  type="button"
+                  onClick={saveBudget}
+                  data-pmd-native="true"
+                  className="min-h-[44px] rounded-full border border-black/15 bg-slate-900 px-3 text-[11px] font-black text-white transition active:scale-[.98] dark:border-white/15 dark:bg-white dark:text-slate-900"
+                >
+                  {saved ? 'Saved ✓' : 'Save'}
+                </button>
+              </div>
+            </details>
 
-        <details className="group border-b border-white/10">
-          <summary className="flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-4 text-xs font-black">
-            <span>Budget note</span>
-            <span className="text-white/35" aria-hidden>＋</span>
-          </summary>
-          <div className="grid gap-3 pb-5 sm:grid-cols-[minmax(0,1fr)_96px]">
-            <input
-              value={budget}
-              onChange={(event) => setBudget(event.target.value)}
-              placeholder="Budget note"
-              className="min-h-[44px] border-b border-white/15 bg-transparent text-sm font-semibold outline-none placeholder:text-white/28"
-            />
-            <button type="button" onClick={saveBudget} className="min-h-[44px] rounded-full border border-white/12 text-[10px] font-black text-white/70">
-              {saved ? 'Saved ✓' : 'Save'}
-            </button>
-          </div>
-        </details>
+            <details className="group border-b border-black/10 dark:border-white/10">
+              <summary className="flex min-h-[54px] cursor-pointer list-none items-center justify-between gap-4 text-xs font-black text-slate-900 dark:text-white">
+                <span>Motivation</span>
+                <span className="text-slate-400 dark:text-slate-500" aria-hidden>＋</span>
+              </summary>
+              <div className="flex items-center justify-between gap-4 pb-5">
+                <span className="text-sm font-bold text-slate-700 dark:text-slate-200">{MOTIVATION[motivation]}</span>
+                <button type="button" onClick={() => setMotivation((value) => (value + 1) % MOTIVATION.length)} className="min-h-[44px] shrink-0 px-2 text-xs font-black text-emerald-700 hover:text-emerald-900 dark:text-emerald-300 dark:hover:text-white">Next →</button>
+              </div>
+            </details>
 
-        <details className="group border-b border-white/10">
-          <summary className="flex min-h-[56px] cursor-pointer list-none items-center justify-between gap-4 text-xs font-black">
-            <span>Motivation</span>
-            <span className="text-white/35" aria-hidden>＋</span>
-          </summary>
-          <div className="flex items-center justify-between gap-4 pb-5">
-            <span className="truncate text-sm font-bold text-white/72">{MOTIVATION[motivation]}</span>
-            <button type="button" onClick={() => setMotivation((value) => (value + 1) % MOTIVATION.length)} className="min-h-[44px] shrink-0 px-2 text-xs font-black text-white/55 hover:text-white">Next →</button>
-          </div>
-        </details>
+            <Link to="/prayer-times" className="flex min-h-[54px] items-center justify-between text-xs font-black text-slate-700 hover:text-emerald-700 dark:text-slate-200 dark:hover:text-emerald-300">
+              <span>Prayer times</span><span aria-hidden>→</span>
+            </Link>
+          </section>
 
-        <Link to="/prayer-times" className="flex min-h-[56px] items-center justify-between border-b border-white/10 text-xs font-black text-white/60 hover:text-white">
-          <span>Prayer times</span><span aria-hidden>→</span>
-        </Link>
-      </section>
+          <DestinationRail label="Intelligence" items={INTELLIGENCE} />
+        </aside>
+      </div>
 
       <SuperPageCapabilityRail domain="for-you" initialLimit={24} />
     </main>

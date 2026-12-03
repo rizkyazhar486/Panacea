@@ -1,5 +1,14 @@
-@import 'tailwindcss';
-@source not "../app";
+@import 'tailwindcss' source(none);
+/* Pemindaian sumber Tailwind dibatasi ke src/ secara eksplisit.
+   Tanpa ini, deteksi otomatis Tailwind v4 memindai dari akar git, yang di repo
+   ini berisi bodyexposure/ (781 MB) dan public/ (247 MB) -- keduanya tidak
+   di-gitignore dan tidak memuat satu pun kelas yang dipakai bundel ini.
+   Terukur di mesin pengembang: transform /src/index.css 299,5 s tanpa batasan
+   ini, 17,7 s dengan batasan ini. Itu biaya yang dibayar di setiap cold start
+   dev dan setiap kali modul CSS ini invalidasi.
+   app/ adalah sub-aplikasi terpisah dengan entry-nya sendiri; ia tidak pernah
+   masuk bundel ini, jadi tidak perlu lagi dikecualikan satu per satu. */
+@source "./";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -349,16 +358,6 @@ input:focus, textarea:focus, select:focus {
   font-family: 'Instrument Serif', ui-serif, Georgia, 'Times New Roman', serif;
   font-weight: 400;
   letter-spacing: -0.01em;
-}
-
-/* Scrim over the landing hero's background video: strong enough that the
-   template text stays comfortably readable in BOTH themes. Tailwind gradient
-   utilities aren't remapped by the .dark overrides, hence a dedicated class. */
-.hero-video-scrim {
-  background: linear-gradient(to bottom, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.8) 55%, #ffffff 100%);
-}
-.dark .hero-video-scrim {
-  background: linear-gradient(to bottom, rgba(12, 20, 16, 0.88) 0%, rgba(12, 20, 16, 0.82) 55%, #0c1410 100%);
 }
 
 .cta-fullwidth-emerald {
@@ -3260,4 +3259,8 @@ html:not(.dark) body button[data-cta="primary"] {
   .pmd-btn-secondary:active:not(:disabled) {
     transform: none;
   }
+}
+
+html:not(.dark) [data-for-you-root] details.border-white\/10 {
+  border-color: var(--separator);
 }

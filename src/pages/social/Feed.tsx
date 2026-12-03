@@ -9,7 +9,7 @@ import { WidgetBeranda } from '../../components/WidgetBeranda'
 // when the GPS tracker is opened.
 const RouteMap = lazy(() => import('../../components/RouteMap'))
 import { useStore, uid } from '../../lib/store'
-import { Card, Field, inputClass } from '../../components/ui'
+import { Card, Field, inputClass, SearchableSelect } from '../../components/ui'
 import {
   IconHome, IconUsers, IconSearch, IconUser, IconPlus, IconRun, IconDrop, IconFlame, IconLeaf,
   IconArticle, IconComment, IconMoon, IconVideo, IconHeart, IconRepost, IconBookmark, IconLock,
@@ -27,6 +27,8 @@ import type { SocialPost, PostType, Role, ProfileEdit, Story, MoodEntry, HealthG
 import { useVitals, useVitalField } from '../../lib/useVitals'
 import { useLiveHeartRate } from '../../lib/useLiveHeartRate'
 import { vitalsAge } from '../../lib/healthVitals'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 /* ═══════════════════════════════════════════════════════
    GPS SPORTS MODES
@@ -635,7 +637,7 @@ function GpsTrackerCard({ onShareToFeed, authorName }: { onShareToFeed: (data: S
                 // Bluetooth, so say what actually works instead of a dead button.
                 <p className="text-[10px] leading-relaxed text-neutral-500">
                   This browser cannot read Bluetooth heart-rate straps — iPhone browsers do not support it at all.
-                  Sync your watch through <a href="#/health-data" className="font-bold text-brand-dark underline">Data Kesehatan</a> to
+                  Sync your watch through <a href="#/health-data" className="font-bold text-brand-dark underline">{tr('Health Data')}</a> to
                   fill HR automatically, or type your bpm above.
                 </p>
               )
@@ -1000,12 +1002,12 @@ function ComposeModal({ onClose, onPost, onShareGps, authorEmail, authorName, ro
 
         {/* Type & Activity */}
         <div className="px-5 pb-3 flex gap-2">
-          <select className={inputClass + ' flex-1'} value={postType} onChange={e => setPostType(e.target.value as PostType)}>
+          <SearchableSelect className={inputClass + ' flex-1'} value={postType} onChange={e => setPostType(e.target.value as PostType)}>
             <option value="aktivitas">🏃 Activity</option>
             <option value="kebiasaan">🌿 Habit</option>
             <option value="artikel">📄 Article</option>
             <option value="resep">🍳 Recipe</option>
-          </select>
+          </SearchableSelect>
           <input className={inputClass + ' flex-1'} type="text" placeholder="Activity Name/Title" value={activity} onChange={e => setActivity(e.target.value)} />
         </div>
 
@@ -1395,6 +1397,7 @@ function tierFor(tiers: typeof LOVE_TIERS, n: number) {
 }
 
 export function KomunitasSehat({ viewerEmail, viewerName }: { viewerEmail: string; viewerName: string }) {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const { state, setBuddy, checkInToday, addMood, sendSupport, startChallenge, bumpChallenge, createCircle, addGratitude, createCommunity, joinCommunity } = useStore()
   const [buddyDraft, setBuddyDraft] = useState(state.buddyName ?? '')
   const [moodNote, setMoodNote] = useState('')
@@ -1923,12 +1926,12 @@ export function PusatKesehatanRealtime({ viewerEmail }: { viewerEmail: string })
           <KolomVitalTerikat ikat={ikatHeight} label="Height (cm)" satuan="cm" kelas="text-xs" />
           <Field label="Age"><input type="number" value={age} onChange={(e) => setAge(+e.target.value || 0)} className={inputClass + ' text-xs'} /></Field>
         </div>
-        <select value={activity} onChange={(e) => setActivity(+e.target.value)} className={inputClass + ' text-xs'}>
+        <SearchableSelect value={activity} onChange={(e) => setActivity(+e.target.value)} className={inputClass + ' text-xs'}>
           <option value={1.2}>Rarely exercise</option>
           <option value={1.4}>Light exercise</option>
           <option value={1.6}>Moderate exercise</option>
           <option value={1.9}>Heavy exercise</option>
-        </select>
+        </SearchableSelect>
         <div className="grid grid-cols-3 gap-2">
           <div className="rounded-xl p-2 text-center text-ink tinta-tetap" style={{ background: bmiCat.c }}>
             <div className="text-[10px] opacity-90">BMI</div>
@@ -2119,13 +2122,13 @@ export function PusatKesehatanRealtime({ viewerEmail }: { viewerEmail: string })
       <Card className="space-y-3">
         <div className="text-xs font-black text-ink">🎯 Health Goals</div>
         <div className="flex flex-wrap items-center gap-2">
-          <select value={goalMetric} onChange={(e) => setGoalMetric(e.target.value as HealthGoal['metric'])} className={inputClass + ' w-28 shrink-0 text-xs'}>
+          <SearchableSelect value={goalMetric} onChange={(e) => setGoalMetric(e.target.value as HealthGoal['metric'])} className={inputClass + ' w-28 shrink-0 text-xs'}>
             <option value="sleep">Sleep</option>
             <option value="checkin">Check-in streak</option>
             <option value="water">Water intake</option>
             <option value="steps">Steps</option>
             <option value="custom">Other</option>
-          </select>
+          </SearchableSelect>
           {goalMetric === 'custom' && <input value={goalLabel} onChange={(e) => setGoalLabel(e.target.value)} placeholder="Goal name" className={inputClass + ' min-w-[140px] flex-1 text-xs'} />}
           <input type="number" value={goalTarget} onChange={(e) => setGoalTarget(+e.target.value || 0)} className={inputClass + ' w-16 shrink-0 text-xs'} />
           <button onClick={() => {

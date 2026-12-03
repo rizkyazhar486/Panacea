@@ -11,6 +11,7 @@ import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 // rujukan dan aturan pemesanan yang tidak diperlukan sebelum rekamnya dibuka.
 const AutonomousFlow = lazy(() => import('../emr/AutonomousFlow'))
 const CodeMaxDoctorSdkConsole = lazy(() => import('../../components/clinical/CodeMaxDoctorSdkConsole'))
+const LongitudinalCareBriefPanel = lazy(() => import('../emr/LongitudinalCareBriefPanel'))
 import { IconEMR, IconCheck, IconSparkle, IconShield, IconBook } from '../../components/icons'
 import { BodyDiagram, type SystemFinding } from '../../components/BodyDiagram'
 import { ClinicalBodyTwin } from '../../components/ClinicalBodyTwin'
@@ -164,6 +165,7 @@ export function EMR() {
   const [encounterLoading, setEncounterLoading] = useState(false)
   const [encounterError, setEncounterError] = useState('')
   const [showCodeMaxSdk, setShowCodeMaxSdk] = useState(false)
+  const [showCareBrief, setShowCareBrief] = useState(false)
   const [bodyTwinHandoff, setBodyTwinHandoff] = useState<BodyTwinClinicalHandoff | null>(() => readBodyToEmrHandoff())
   useEffect(() => subscribeBodyToEmrHandoff(setBodyTwinHandoff), [])
 
@@ -394,6 +396,15 @@ export function EMR() {
             <IconSparkle size={14} />
             <span>{showCodeMaxSdk ? 'Hide' : 'Open'} CodeMax Doctor AI-EMR SDK · Environment &amp; Pipeline</span>
           </button>
+          <button
+            type="button"
+            onClick={() => setShowCareBrief((v) => !v)}
+            aria-expanded={showCareBrief}
+            data-emr-care-brief-toggle
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-amber-500/35 bg-neutral-950 px-3.5 font-mono text-[11px] font-bold text-amber-200 transition hover:bg-neutral-900"
+          >
+            <span>{showCareBrief ? 'Hide' : 'Open'} Longitudinal Care &amp; Family Brief</span>
+          </button>
           <a
             href="#/fitness-hub?view=body-exposure&domain=pathophysiology"
             className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-neutral-950 px-3.5 font-mono text-xs font-black text-emerald-200 transition hover:border-emerald-400"
@@ -401,6 +412,21 @@ export function EMR() {
             <span>3D Body Twin &amp; 732 Diseases ↗</span>
           </a>
         </div>
+        {showCareBrief && (
+          <Suspense fallback={<Card><p className="text-sm text-neutral-500">Loading Longitudinal Care Brief…</p></Card>}>
+            <LongitudinalCareBriefPanel
+              record={draft}
+              vitals={(state.vitals[activePatient.id] ?? []).flatMap((v) => [
+                { label: 'BP', value: `${v.systolic}/${v.diastolic}`, unit: 'mmHg', at: v.takenAt },
+                { label: 'HR', value: v.heartRate, unit: 'bpm', at: v.takenAt },
+                { label: 'SpO2', value: v.spo2, unit: '%', at: v.takenAt },
+                { label: 'Temp', value: v.tempC, unit: '°C', at: v.takenAt },
+              ])}
+              patientName={activePatient.name}
+              clinicianName={acc?.name || state.settings.doctorName || 'Dokter'}
+            />
+          </Suspense>
+        )}
         {showCodeMaxSdk && (
           <Suspense fallback={<Card><p className="text-sm text-neutral-500">Loading CodeMax Doctor SDK Console…</p></Card>}>
             <CodeMaxDoctorSdkConsole

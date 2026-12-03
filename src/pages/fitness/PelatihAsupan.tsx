@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Card, SectionTitle } from '../../components/ui'
+import { Card, SectionTitle, SearchableSelect } from '../../components/ui'
 import { IconActivity } from '../../components/icons'
 import { getDemoTersimpan } from '../../lib/profile'
 import { hitungTdee, TUJUAN_GIZI, AKTIVITAS_GIZI, type TujuanGizi, type TingkatAktivitas } from '../../lib/tdee'
@@ -75,34 +75,34 @@ function Kolom({ id, nilai, ubah }: { id: Masukan; nilai: NilaiForm; ubah: (k: k
   let kendali
   if (id === 'sex') {
     kendali = (
-      <select value={nilai.sex} onChange={(e) => ubah('sex', e.target.value)} className={kelas} aria-label={def.label}>
+      <SearchableSelect value={nilai.sex} onChange={(e) => ubah('sex', e.target.value)} className={kelas} aria-label={def.label}>
         <option value="">Not answered</option>
         <option value="F">Female</option>
         <option value="M">Male</option>
-      </select>
+      </SearchableSelect>
     )
   } else if (id === 'tingkatAktivitas') {
     kendali = (
-      <select value={nilai.tingkatAktivitas} onChange={(e) => ubah('tingkatAktivitas', e.target.value)} className={kelas} aria-label={def.label}>
+      <SearchableSelect value={nilai.tingkatAktivitas} onChange={(e) => ubah('tingkatAktivitas', e.target.value)} className={kelas} aria-label={def.label}>
         <option value="">Not answered</option>
         {AKTIVITAS_GIZI.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
-      </select>
+      </SearchableSelect>
     )
   } else if (id === 'tujuan') {
     kendali = (
-      <select value={nilai.tujuan} onChange={(e) => ubah('tujuan', e.target.value)} className={kelas} aria-label={def.label}>
+      <SearchableSelect value={nilai.tujuan} onChange={(e) => ubah('tujuan', e.target.value)} className={kelas} aria-label={def.label}>
         <option value="">Not answered</option>
         {TUJUAN_GIZI.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
-      </select>
+      </SearchableSelect>
     )
   } else if (id === 'tingkatKebugaran') {
     kendali = (
-      <select value={nilai.tingkatKebugaran} onChange={(e) => ubah('tingkatKebugaran', e.target.value)} className={kelas} aria-label={def.label}>
+      <SearchableSelect value={nilai.tingkatKebugaran} onChange={(e) => ubah('tingkatKebugaran', e.target.value)} className={kelas} aria-label={def.label}>
         <option value="">Not answered</option>
         <option value="pemula">Beginner</option>
         <option value="menengah">Intermediate</option>
         <option value="lanjut">Advanced</option>
-      </select>
+      </SearchableSelect>
     )
   } else if (ANGKA.includes(id)) {
     kendali = (

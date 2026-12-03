@@ -12,7 +12,7 @@ import { simpanTeks } from '../../lib/unduh'
 import { bacaTeksBia, PERINTAH_BACA } from '../../lib/biaGambar'
 import { hariIni } from '../../lib/tanggal'
 import { Link } from 'react-router-dom'
-import { Card, SectionTitle, Field, inputClass, Button, Badge } from '../../components/ui'
+import { Card, SectionTitle, Field, inputClass, Button, Badge, SearchableSelect } from '../../components/ui'
 
 const HealthTrendRechart = lazy(() =>
   import('./HealthTrendRechart').then((m) => ({ default: m.HealthTrendRechart })),
@@ -35,6 +35,8 @@ import { generateInsights } from '../../lib/healthInsights'
 import { benchmarkVo2max, benchmarkRestingHr, benchmarkSleep, BENCHMARK_DISCLAIMER, type BenchmarkItem } from '../../lib/benchmark'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 import { localDayOf } from '../../domains/personal-health/engine/glance/weekGlance.ts'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 // The analyzer (charts, every signal against the person's own record) loads after the page, not with it.
 const HealthAnalyzer = lazy(() => import('../../domains/personal-health/ui/glance/HealthAnalyzer.tsx'))
@@ -93,6 +95,7 @@ const saveBluetoothReading = (patch: WearableSavePatch) => {
 }
 
 export function HealthProfile() {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const { account, activePatient } = useStore()
   const analyzerSlot = useNearViewport('200px 0px')
   const [typicalDays, setTypicalDays] = useState<{ source: string; hours: HourProfiles; grids: DayHourGrids } | null>(null)
@@ -575,9 +578,9 @@ export function HealthProfile() {
         <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {num('Age', 'age', 1, 'e.g. 26')}
           <Field label="Sex">
-            <select className={inputClass} value={p.sex} onChange={(e) => u({ sex: e.target.value as 'M' | 'F' })}>
+            <SearchableSelect className={inputClass} value={p.sex} onChange={(e) => u({ sex: e.target.value as 'M' | 'F' })}>
               <option value="M">Male</option><option value="F">Female</option>
-            </select>
+            </SearchableSelect>
           </Field>
           {num('Height (cm)', 'heightCm', 1, 'e.g. 170')}
           {num('Weight (kg)', 'weightKg', 0.1, 'e.g. 68')}
@@ -656,7 +659,7 @@ function InsightCard({ history }: { history: Snapshot[] }) {
   }
   return (
     <Card className="!p-5">
-      <SectionTitle icon={<IconActivity size={20} />} title="Automatic Insights" subtitle="Dari tren data Anda sendiri — gratis, tanpa AI" />
+      <SectionTitle icon={<IconActivity size={20} />} title="Automatic Insights" subtitle={tr('From your own data trends — free, no AI')} />
       <div className="mt-3 space-y-2">
         {insights.map((ins) => (
           <div key={ins.id} className={`rounded-xl border p-3 ${toneClass[ins.tone]}`}>

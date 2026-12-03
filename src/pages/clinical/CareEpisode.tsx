@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useStore } from '../../lib/store'
 import { useLongitudinalState } from '../../lib/useLongitudinalState'
 import { api, backendEnabled, type FacilityPriceSubmission } from '../../lib/api'
-import { Card, SectionTitle, Badge, Button, Field, inputClass } from '../../components/ui'
+import { Card, SectionTitle, Badge, Button, Field, inputClass, SearchableSelect } from '../../components/ui'
 import { IconPlan, IconPlus } from '../../components/icons'
 import {
   deriveCareJourneyTimelineEvents,
@@ -871,7 +871,7 @@ function OutcomeVerificationSection({
         <div className="mt-1 grid gap-2 sm:grid-cols-2">
           <div>
             <label className="text-[10px] font-bold text-neutral-500 uppercase">Outcome Status</label>
-            <select
+            <SearchableSelect
               className={`${inputClass} !mt-1 !min-h-[36px] !text-xs w-full`}
               value={status}
               onChange={(e) => setStatus(e.target.value as ClinicalOutcomeStatus)}
@@ -881,7 +881,7 @@ function OutcomeVerificationSection({
               <option value="stable">Stable (Condition stabilized)</option>
               <option value="chronic_managed">Chronic Managed (Ongoing control established)</option>
               <option value="referred">Referred (Specialist continuation)</option>
-            </select>
+            </SearchableSelect>
           </div>
           <div>
             <label className="text-[10px] font-bold text-neutral-500 uppercase">Follow-up Plan</label>
@@ -5962,7 +5962,7 @@ function ProviderComparison({
       </div>
 
       {options.length > 0 && (
-        <select
+        <SearchableSelect
           className={`${inputClass} mb-3`}
           value=""
           onChange={(e) => e.target.value && onChange(addCandidate(episode, e.target.value))}
@@ -5975,7 +5975,7 @@ function ProviderComparison({
               {h.name} · {h.city} · {h.distanceKm} km
             </option>
           ))}
-        </select>
+        </SearchableSelect>
       )}
 
       {candidates.length === 0 && (
@@ -6081,14 +6081,14 @@ function CandidateRow({
           onChange={(e) => setSource(e.target.value)}
           onBlur={() => commit(candidate.costConfidence ?? 'estimated')}
         />
-        <select
+        <SearchableSelect
           className={`${inputClass} !min-h-[38px] !w-auto shrink-0`}
           value={candidate.costConfidence ?? 'estimated'}
           onChange={(e) => commit(e.target.value as 'estimated' | 'verified')}
         >
           <option value="estimated">Estimated</option>
           <option value="verified">Verified</option>
-        </select>
+        </SearchableSelect>
       </div>
 
       <CommunityPrices
@@ -6254,7 +6254,7 @@ function CostBreakdown({
       ) : (
         availablePresets.length > 0 && (
           <div className="mt-2 flex items-center gap-2">
-            <select
+            <SearchableSelect
               className={`${inputClass} min-w-0 flex-1`}
               value=""
               onChange={(e) => {
@@ -6275,7 +6275,7 @@ function CostBreakdown({
                 </option>
               ))}
               <option value="__other__">Other…</option>
-            </select>
+            </SearchableSelect>
           </div>
         )
       )}
@@ -6346,14 +6346,14 @@ function CostItemRow({
           onChange={(e) => setSource(e.target.value)}
           onBlur={() => commit(item.confidence ?? 'estimated')}
         />
-        <select
+        <SearchableSelect
           className={`${inputClass} !min-h-[38px] !w-auto shrink-0`}
           value={item.confidence ?? 'estimated'}
           onChange={(e) => commit(e.target.value as 'estimated' | 'verified')}
         >
           <option value="estimated">Estimated</option>
           <option value="verified">Verified</option>
-        </select>
+        </SearchableSelect>
       </div>
     </div>
   )
@@ -6414,14 +6414,14 @@ function CostEstimateField({
               onChange={(e) => setSource(e.target.value)}
               onBlur={() => commit(episode.costConfidence ?? 'estimated')}
             />
-            <select
+            <SearchableSelect
               className={`${inputClass} !w-auto shrink-0`}
               value={episode.costConfidence ?? 'estimated'}
               onChange={(e) => commit(e.target.value as 'estimated' | 'verified')}
             >
               <option value="estimated">Estimated</option>
               <option value="verified">Verified</option>
-            </select>
+            </SearchableSelect>
           </div>
           <button
             type="button"

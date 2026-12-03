@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react'
-import { Badge, Card, Field, inputClass } from '../ui'
+import { Badge, Card, Field, inputClass, SearchableSelect } from '../ui'
 import {
   parseComplaintCsv,
   routeComplaint,
@@ -92,20 +92,20 @@ export function CfpbComplaintRoutingLab() {
         {headers.length > 0 && (
           <div className="mt-4 grid gap-3 sm:grid-cols-3">
             <Field label="Complaint narrative">
-              <select className={inputClass} value={narrativeColumn} onChange={(event) => setNarrativeColumn(event.target.value)}>
+              <SearchableSelect className={inputClass} value={narrativeColumn} onChange={(event) => setNarrativeColumn(event.target.value)}>
                 {headers.map((header) => <option key={header} value={header}>{header}</option>)}
-              </select>
+              </SearchableSelect>
             </Field>
             <Field label="Known product/category">
-              <select className={inputClass} value={productColumn} onChange={(event) => setProductColumn(event.target.value)}>
+              <SearchableSelect className={inputClass} value={productColumn} onChange={(event) => setProductColumn(event.target.value)}>
                 {headers.map((header) => <option key={header} value={header}>{header}</option>)}
-              </select>
+              </SearchableSelect>
             </Field>
             <Field label="Complaint ID (optional)">
-              <select className={inputClass} value={idColumn} onChange={(event) => setIdColumn(event.target.value)}>
+              <SearchableSelect className={inputClass} value={idColumn} onChange={(event) => setIdColumn(event.target.value)}>
                 <option value="">Row number</option>
                 {headers.map((header) => <option key={header} value={header}>{header}</option>)}
-              </select>
+              </SearchableSelect>
             </Field>
           </div>
         )}

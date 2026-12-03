@@ -20,6 +20,7 @@ import {
 } from '../../engines/reality-view/etCausalisMultiorganEngine.ts'
 import { sanitizeClinicalText } from '../../engines/reality-view/realityViewVaultSync.ts'
 import type { AnatomicalSystemId } from '../../types/realityView.ts'
+import { SearchableSelect } from '../ui/SearchableSelect'
 
 export interface EtCausalisExplorerPanelProps {
   readonly selectedMeshId: string | null
@@ -197,7 +198,7 @@ export function EtCausalisExplorerPanel({
         <div className="space-y-1">
           <label htmlFor="ec-scenario-select" className="block min-h-[44px] text-xs font-bold text-slate-300">
             <span className="mb-1 block">Physiological Scenario (25 Coupled)</span>
-            <select
+            <SearchableSelect
               id="ec-scenario-select"
               aria-label="Coupled physiological scenario"
               value={scenarioId}
@@ -214,14 +215,14 @@ export function EtCausalisExplorerPanel({
                   {spec.label} ({spec.category})
                 </option>
               ))}
-            </select>
+            </SearchableSelect>
           </label>
         </div>
 
         <div className="space-y-1">
           <label htmlFor="ec-cohort-select" className="block min-h-[44px] text-xs font-bold text-slate-300">
             <span className="mb-1 block">Lifespan Demographic Cohort (22 Cohorts)</span>
-            <select
+            <SearchableSelect
               id="ec-cohort-select"
               aria-label="Lifespan demographic cohort"
               value={cohortId}
@@ -233,7 +234,7 @@ export function EtCausalisExplorerPanel({
                   {DEMOGRAPHIC_COHORTS[id].label}
                 </option>
               ))}
-            </select>
+            </SearchableSelect>
           </label>
         </div>
       </div>

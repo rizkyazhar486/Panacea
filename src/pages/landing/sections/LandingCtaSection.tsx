@@ -1,12 +1,15 @@
 import { Reveal } from '../../../components/Reveal'
 import { IconCheck } from '../../../components/icons'
 import { IconArrowRight } from '../landingSvgs'
+import { tr } from '../../../lib/i18n'
+import { useBahasa } from '../../../lib/useBahasa'
 
 interface LandingCtaSectionProps {
   onMasuk: () => void
 }
 
 export function LandingCtaSection({ onMasuk }: LandingCtaSectionProps) {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   return (
     <section className="px-6 pb-20 sm:px-10">
       <Reveal>
@@ -14,10 +17,10 @@ export function LandingCtaSection({ onMasuk }: LandingCtaSectionProps) {
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-white/10 via-transparent to-black/25" />
           <div className="relative">
             <h2 className="text-3xl font-extrabold text-white sm:text-5xl tracking-tight">
-              Mulai Perjalanan <span className="font-serif-display italic drop-shadow-md" style={{ color: '#fef08a' }}>Kesehatan &amp; Usia Produktif</span> Anda
+              {tr('Begin your journey to')} <span className="font-serif-display italic drop-shadow-md" style={{ color: '#fef08a' }}>{tr('health & productive years')}</span>
             </h2>
             <p className="mx-auto mt-4 max-w-xl text-emerald-50 sm:text-base leading-relaxed">
-              Mulai gratis — jelajahi anamnesis terstruktur berbasis AI dengan verifikasi dan pengawasan dokter berizin.
+              {tr('Start free — explore structured AI-assisted history taking, verified and supervised by licensed doctors.')}
             </p>
             <button
               type="button"
@@ -32,7 +35,7 @@ export function LandingCtaSection({ onMasuk }: LandingCtaSectionProps) {
               }}
             >
               <span className="text-base font-black tracking-tight" style={{ color: '#042412' }}>
-                Mulai Gratis Sekarang
+                {tr('Start free now')}
               </span>
               <span
                 className="cta-arrow-circle grid h-9 w-9 place-items-center rounded-full text-white transition-transform duration-300 group-hover:translate-x-1"
@@ -45,7 +48,7 @@ export function LandingCtaSection({ onMasuk }: LandingCtaSectionProps) {
             {/* Trust & compliance reassurance */}
             <div className="mt-8 flex flex-wrap items-center justify-center gap-6 text-xs font-semibold text-emerald-100">
               <span className="flex items-center gap-1.5">
-                <IconCheck size={14} className="text-emerald-300" /> Akses Evaluasi Mandiri Tanpa Biaya
+                <IconCheck size={14} className="text-emerald-300" /> {tr('Free self-assessment access')}
               </span>
               <span className="flex items-center gap-1.5">
                 <IconCheck size={14} className="text-emerald-300" /> Kepatuhan UU PDP No. 27/2022

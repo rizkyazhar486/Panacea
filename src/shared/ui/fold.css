@@ -71,7 +71,7 @@
   gap: 10px;
 }
 
-.pmd-fold-dock > .fold {
+.pmd-fold-dock .fold {
   margin-top: 0;
   min-width: 0;
 }
@@ -82,14 +82,37 @@
     flex-wrap: wrap;
     align-items: flex-start;
   }
-  .pmd-fold-dock > .fold {
+  .pmd-fold-dock .fold {
     flex: 1 1 180px;
-    order: 1;
-  }
-  .pmd-fold-dock > .fold[open] {
-    flex: 1 0 100%;
     order: 2;
   }
+  .pmd-fold-dock .fold[open] {
+    flex: 1 0 100%;
+    order: 1;
+  }
+}
+
+/* Explore tab already provides its own section heading; strip outer Fold box and duplicate Deck bar. */
+.pmd-explore-stage > .fold {
+  margin-top: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.dark .pmd-explore-stage > .fold {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.pmd-explore-stage > .fold > .fold__summary {
+  display: none;
+}
+
+.pmd-explore-stage > .fold > .fold__body {
+  padding: 0;
 }
 
 @media (prefers-reduced-motion: reduce) { .fold__chevron { transition: none; } }

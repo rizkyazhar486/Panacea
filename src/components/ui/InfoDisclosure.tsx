@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
+import { FloatingIconPopover } from './FloatingIconPopover'
 
 export interface InfoDisclosureProps {
   readonly label?: string
@@ -11,8 +12,8 @@ export interface InfoDisclosureProps {
 
 /**
  * Minimal (i) info-icon popover containment.
- * Keeps long explanations, mechanisms, equations, citations, and truthClass
- * details out of the primary canvas while remaining 1-tap keyboard accessible.
+ * Renders via FloatingIconPopover Portal so narrow inline triggers and `<main>`
+ * readability rules never crush disclosure copy into vertical 1-letter columns.
  */
 export function InfoDisclosure({
   label = 'More info',
@@ -22,39 +23,41 @@ export function InfoDisclosure({
   className = '',
   align = 'right',
 }: InfoDisclosureProps) {
+  const [open, setOpen] = useState(false)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+
   return (
-    <details className={`relative inline-block ${className}`}>
-      <summary
+    <div className={`relative inline-block ${className}`} data-pmd-unclamped="true" data-pmd-liquid="off">
+      <button
+        ref={triggerRef}
+        type="button"
+        data-pmd-native="true"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
         aria-label={label}
         title={title}
-        className="inline-flex min-h-[44px] min-w-[44px] lg:min-h-[32px] lg:min-w-[32px] cursor-pointer list-none items-center justify-center rounded-full"
+        className="inline-flex min-h-[44px] min-w-[44px] lg:min-h-[32px] lg:min-w-[32px] cursor-pointer items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500/40"
       >
-        <span
-          aria-hidden="true"
-          className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-neutral-400 bg-neutral-100 font-mono text-xs font-bold text-neutral-800 transition hover:border-cyan-600 hover:text-ink dark:border-white/20 dark:bg-white/[0.08] dark:text-slate-100 dark:hover:border-cyan-400/60 dark:hover:text-white"
-        >
-          i
-        </span>
-      </summary>
-      <div
+        <span aria-hidden="true" className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-neutral-400 bg-neutral-100 font-mono text-xs font-bold text-neutral-800 transition hover:border-cyan-600 hover:text-ink dark:border-white/20 dark:bg-white/[0.08] dark:text-slate-100 dark:hover:border-cyan-400/60 dark:hover:text-white">i</span>
+      </button>
+      <FloatingIconPopover
+        open={open}
+        onClose={() => setOpen(false)}
+        anchorRef={triggerRef}
+        title={title}
+        badge={badge}
+        align={align}
+        desktopWidth={320}
         role="note"
-        className={`absolute top-11 z-40 w-[min(320px,82vw)] rounded-2xl border border-neutral-200 bg-white/95 p-3.5 text-left text-xs leading-relaxed text-neutral-800 shadow-xl backdrop-blur-md dark:border-white/15 dark:bg-[#090d14]/95 dark:text-slate-100 ${
-          align === 'right' ? 'right-0' : 'left-0'
-        }`}
       >
-        <div className="mb-1.5 flex items-center justify-between gap-2">
-          <span className="font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-ink dark:text-cyan-300">
-            {title}
-          </span>
-          {badge && (
-            <span className="rounded-full border border-amber-400/40 bg-amber-500/10 px-2 py-0.5 font-mono text-[9px] font-bold uppercase text-amber-700 dark:text-amber-300">
-              {badge}
-            </span>
-          )}
+        <div
+          style={{ maxWidth: 'none', overflowWrap: 'normal' }}
+          className="space-y-1.5 text-xs leading-relaxed text-neutral-700 dark:text-slate-200"
+        >
+          {children}
         </div>
-        <div className="space-y-1.5">{children}</div>
-      </div>
-    </details>
+      </FloatingIconPopover>
+    </div>
   )
 }
 

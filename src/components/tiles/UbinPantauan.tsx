@@ -52,11 +52,20 @@ export function UbinPantauan() {
           type="button"
           data-pmd-native="true"
           onClick={() => window.dispatchEvent(new Event('panacea:cari'))}
-          className="pmd-surface-card group flex min-h-[68px] w-full items-center justify-center gap-2.5 px-4 py-3 text-xs font-semibold text-slate-600 transition hover:border-emerald-500/40 hover:text-emerald-700 active:scale-[0.99] dark:text-slate-300 dark:hover:text-emerald-400"
+          className="pmd-surface-card group flex min-h-[60px] w-full cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 text-left transition hover:border-emerald-500/40 active:scale-[0.99]"
           style={{ borderRadius: '18px' }}
         >
-          <IconSearch size={15} className="shrink-0 opacity-65" />
-          <span>Search disease, drug, or score, then tap ★ to pin here</span>
+          <span className="flex min-w-0 items-center gap-2.5">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-600 transition group-hover:bg-emerald-50 group-hover:text-emerald-600 dark:bg-white/10 dark:text-slate-300">
+              <IconSearch size={14} />
+            </span>
+            <span className="truncate text-xs font-medium text-slate-600 dark:text-slate-300">
+              Add disease, drug, or score…
+            </span>
+          </span>
+          <span className="shrink-0 rounded-full border border-black/10 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition group-hover:border-emerald-500/35 group-hover:bg-emerald-50 group-hover:text-emerald-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-300">
+            + Pin ★
+          </span>
         </button>
       </section>
     )

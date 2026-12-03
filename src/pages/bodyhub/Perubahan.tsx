@@ -10,6 +10,8 @@ import {
   type Keadaan, type Komitmen, type Wilayah,
 } from '../../lib/perubahan'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Change — halaman yang mengubah membaca menjadi berbuat.
@@ -32,6 +34,7 @@ const KOSONG: Komitmen = {
 }
 
 export function Perubahan() {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const [s, setS] = useState<Keadaan>(() => muat())
   const [draf, setDraf] = useState<Komitmen>(KOSONG)
   const [langkah, setLangkah] = useState(0)
@@ -221,7 +224,7 @@ function Susun({
         <h3 className="mt-1 text-[16px] font-black leading-snug text-ink">{L.judul}</h3>
         <p className="mt-1 text-[12px] leading-relaxed text-neutral-500">{L.bantu}</p>
         <div className="mt-3">
-          <Field label="Jawaban Anda">
+          <Field label={tr('Your answer')}>
             <input className={inputClass} value={nilai} placeholder={L.tempat}
               aria-label={L.judul}
               onChange={(e) => setDraf({ ...draf, [L.kunci]: e.target.value } as Komitmen)} />

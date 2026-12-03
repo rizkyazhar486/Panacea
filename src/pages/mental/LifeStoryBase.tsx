@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useStore } from '../../lib/store'
-import { Card, SectionTitle, Badge, Button, Field, inputClass } from '../../components/ui'
+import { Card, SectionTitle, Badge, Button, Field, inputClass, SearchableSelect } from '../../components/ui'
 import { IconBook, IconPlus, IconDownload } from '../../components/icons'
 import {
   LIFE_DOMAINS,
@@ -371,13 +371,13 @@ function NewQuestForm({ onAdd }: { onAdd: (q: Omit<Quest, 'id' | 'createdAt' | '
       </Field>
       <div className="flex gap-2">
         <Field label="Which part of life?">
-          <select className={inputClass} value={domain} onChange={(e) => setDomain(e.target.value as LifeDomain)}>
+          <SearchableSelect className={inputClass} value={domain} onChange={(e) => setDomain(e.target.value as LifeDomain)}>
             {LIFE_DOMAINS.map((d) => (
               <option key={d.key} value={d.key}>
                 {d.emoji} {d.label}
               </option>
             ))}
-          </select>
+          </SearchableSelect>
         </Field>
       </div>
       <div className="flex gap-2">
@@ -536,11 +536,11 @@ function NewEventForm({ onAdd }: { onAdd: (e: Omit<LifeEvent, 'id'>) => void }) 
           <input className={inputClass} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
         <Field label="How did it feel?">
-          <select className={inputClass} value={impact} onChange={(e) => setImpact(e.target.value as LifeEvent['impact'])}>
+          <SearchableSelect className={inputClass} value={impact} onChange={(e) => setImpact(e.target.value as LifeEvent['impact'])}>
             <option value="positive">🌱 Positive</option>
             <option value="neutral">➖ Neutral</option>
             <option value="negative">⛈️ Hard</option>
-          </select>
+          </SearchableSelect>
         </Field>
       </div>
 

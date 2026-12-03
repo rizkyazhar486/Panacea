@@ -4,6 +4,7 @@ import { pushStatus, type PushStatus } from '../../lib/push'
 import { DiagnosaNotifikasi } from '../DiagnosaNotifikasi'
 import { SaklarNotifikasi } from '../SaklarNotifikasi'
 import { muatSetelan, simpanSetelan } from '../../lib/adzan'
+import { SearchableSelect } from '../ui/SearchableSelect'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Satu tempat untuk menyalakan pengingat: latihan harian, gol tim, dan adzan.
@@ -197,7 +198,7 @@ export function UbinNotifikasi() {
             catatan={pushNyala ? `${setelan.salatLeadMin ?? 5} menit sebelumnya · ${setelan.salatKota ?? adzan.kota}` : 'Turn notifications on first'}
             kanan={
               <span className="flex shrink-0 items-center gap-2">
-                <select
+                <SearchableSelect
                   value={String(setelan.salatLeadMin ?? 5)}
                   onChange={(e) => void simpanServer({ salatLeadMin: Number(e.target.value), salatKota: adzan.kota, salatNegara: adzan.negara, salatMetode: adzan.metode } as Setelan)}
                   aria-label="How many minutes before the prayer time"
@@ -206,7 +207,7 @@ export function UbinNotifikasi() {
                   {[0, 2, 5, 10, 15].map((m) => (
                     <option key={m} value={m}>{m === 0 ? 'tepat' : `${m} mnt`}</option>
                   ))}
-                </select>
+                </SearchableSelect>
                 <Saklar
                   label="Pre-prayer reminder"
                   nyala={!!setelan.notifSalat && pushNyala}
@@ -282,14 +283,14 @@ export function UbinNotifikasi() {
               <span className="t-kecil block truncate font-bold text-ink dark:text-white">At most per day</span>
               <span className="t-mikro block truncate text-neutral-400">Once the quota is used up, the rest wait until tomorrow</span>
             </span>
-            <select
+            <SearchableSelect
               value={String(setelan.notifKuota ?? 6)}
               onChange={(e) => void simpanServer({ notifKuota: Number(e.target.value) })}
               aria-label="Daily notification quota"
               className="t-kecil shrink-0 rounded-lg border border-neutral-200 bg-transparent px-1.5 py-1 tabular-nums text-ink dark:border-white/12 dark:text-white"
             >
               {[2, 4, 6, 8, 12].map((n) => <option key={n} value={n}>{n}</option>)}
-            </select>
+            </SearchableSelect>
           </div>
 
           <div className="flex items-center gap-2 border-t border-neutral-100 py-2 dark:border-white/10">

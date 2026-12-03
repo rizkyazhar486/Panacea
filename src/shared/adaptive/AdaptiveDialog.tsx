@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useAdaptive } from './useAdaptive'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 export interface AdaptiveDialogProps {
   isOpen: boolean
@@ -9,7 +11,7 @@ export interface AdaptiveDialogProps {
   subtitle?: ReactNode
   children: ReactNode
   footer?: ReactNode
-  maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl'
+  maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl'
   className?: string
   ariaLabel?: string
 }
@@ -20,6 +22,20 @@ const MAX_WIDTH_MAP = {
   lg: 'sm:max-w-lg',
   xl: 'sm:max-w-xl',
   '2xl': 'sm:max-w-2xl',
+  '3xl': 'sm:max-w-3xl',
+  '4xl': 'sm:max-w-4xl',
+  '5xl': 'sm:max-w-5xl',
+}
+
+const MAX_WIDTH_STYLE: Record<NonNullable<AdaptiveDialogProps['maxWidth']>, string> = {
+  sm: 'min(94vw, 24rem)',
+  md: 'min(94vw, 28rem)',
+  lg: 'min(94vw, 32rem)',
+  xl: 'min(94vw, 36rem)',
+  '2xl': 'min(94vw, 42rem)',
+  '3xl': 'min(94vw, 48rem)',
+  '4xl': 'min(94vw, 56rem)',
+  '5xl': 'min(92vw, 70rem)',
 }
 
 export function AdaptiveDialog({
@@ -33,6 +49,7 @@ export function AdaptiveDialog({
   className = '',
   ariaLabel,
 }: AdaptiveDialogProps) {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const { isDesktop } = useAdaptive()
   const contentRef = useRef<HTMLDivElement>(null)
   const dragStartY = useRef<number | null>(null)
@@ -98,12 +115,13 @@ export function AdaptiveDialog({
       role="dialog"
       aria-modal="true"
       aria-label={ariaLabel || (typeof title === 'string' ? title : isDesktop ? 'Dialog' : 'Lembar Bawah')}
+      data-adaptive-dialog="true"
       data-pmd-unclamped="true"
       data-pmd-liquid="off"
       className={
         isDesktop
-          ? 'fixed inset-0 z-[120] flex items-center justify-center p-4 sm:p-6'
-          : 'fixed inset-0 z-[120] flex flex-col justify-end'
+          ? 'fixed inset-0 z-[220] flex items-center justify-center p-4 sm:p-6'
+          : 'fixed inset-0 z-[220] flex flex-col justify-end'
       }
     >
       {/* Dimming scrim */}
@@ -118,7 +136,7 @@ export function AdaptiveDialog({
         <div
           ref={contentRef}
           className={`pmd-surface-card menu-turun relative z-10 flex max-h-[90vh] w-full ${MAX_WIDTH_MAP[maxWidth]} flex-col overflow-hidden ${className}`}
-          style={{ borderRadius: '24px', boxShadow: 'var(--shadow-sheet)' }}
+          style={{ borderRadius: '24px', boxShadow: 'var(--shadow-sheet)', maxWidth: MAX_WIDTH_STYLE[maxWidth] }}
         >
           {(title || subtitle) && (
             <div
@@ -139,7 +157,7 @@ export function AdaptiveDialog({
                 onClick={onClose}
                 className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50"
                 style={{ backgroundColor: 'var(--surface-secondary)', color: 'var(--text-secondary)' }}
-                aria-label="Tutup Dialog"
+                aria-label={tr('Close dialog')}
               >
                 <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
                   <path d="M3.5 3.5l7 7m0-7l-7 7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
@@ -209,7 +227,7 @@ export function AdaptiveDialog({
                 onClick={onClose}
                 className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full"
                 style={{ backgroundColor: 'var(--surface-secondary)', color: 'var(--text-secondary)' }}
-                aria-label="Tutup"
+                aria-label={tr('Close')}
               >
                 <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
                   <path d="M3.5 3.5l7 7m0-7l-7 7" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />

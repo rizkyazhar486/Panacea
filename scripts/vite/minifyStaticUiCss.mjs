@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { transformWithEsbuild } from 'vite'
+import { gabungCssStatisDiDist } from './bundleStaticUiCss.mjs'
 
 /**
  * Minify comment and redundant whitespace in built static `ui-iterations/*.css`
@@ -60,6 +61,14 @@ export function minifyStaticUiCss() {
     },
     async closeBundle() {
       await minifyUiIterationCssDir(join(outDir, 'ui-iterations'))
+      // Urutan penting: lapisan diminifikasi dulu, baru disambung jadi satu
+      // berkas. Dibalik, hasil gabungannya tidak ikut terminifikasi.
+      const hasil = gabungCssStatisDiDist(outDir)
+      if (hasil.digabung) {
+        console.log(`[ui-css] ${hasil.lapisan} lapisan -> ${hasil.nama} (${hasil.bytes} B)`)
+      } else {
+        console.log(`[ui-css] penggabungan dilewati: ${hasil.alasan}`)
+      }
     },
   }
 }

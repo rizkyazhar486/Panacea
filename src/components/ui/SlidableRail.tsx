@@ -10,6 +10,7 @@ export interface SlidableRailProps {
   ariaLabel: string
   children: ReactNode
   mandatorySnap?: boolean
+  edgeFade?: boolean
   className?: string
   itemClassName?: string
   onActiveIndexChange?: (index: number) => void
@@ -34,7 +35,7 @@ function motionReduced(): boolean {
   return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 }
 
-export const SlidableRail = forwardRef<SlidableRailHandle, SlidableRailProps>(function SlidableRail({ ariaLabel, children, mandatorySnap = false, className = '', itemClassName = '', onActiveIndexChange }, forwardedRef) {
+export const SlidableRail = forwardRef<SlidableRailHandle, SlidableRailProps>(function SlidableRail({ ariaLabel, children, mandatorySnap = false, edgeFade = true, className = '', itemClassName = '', onActiveIndexChange }, forwardedRef) {
   const railRef = useRef<HTMLDivElement>(null)
   const drag = useRef<DragState | null>(null)
   const [canLeft, setCanLeft] = useState(false)
@@ -181,7 +182,7 @@ export const SlidableRail = forwardRef<SlidableRailHandle, SlidableRailProps>(fu
         role="group"
         aria-label={ariaLabel}
         tabIndex={0}
-        className={`pmd-slidable-rail flex min-w-0 gap-2 overflow-x-auto overscroll-x-contain ${snapClass} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/50 ${dragging ? 'cursor-grabbing select-none' : 'cursor-grab'}`}
+        className={`pmd-slidable-rail no-scrollbar flex min-w-0 gap-2 overflow-x-auto overscroll-x-contain ${snapClass} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/50 ${dragging ? 'cursor-grabbing select-none' : 'cursor-grab'}`}
         style={style}
         onScroll={refreshEdges}
         onKeyDown={onKeyDown}
@@ -197,8 +198,12 @@ export const SlidableRail = forwardRef<SlidableRailHandle, SlidableRailProps>(fu
           </div>
         ))}
       </div>
-      <span aria-hidden className={`pointer-events-none absolute inset-y-0 left-0 w-6 bg-gradient-to-r from-black/20 to-transparent transition-opacity ${canLeft ? 'opacity-100' : 'opacity-0'}`} />
-      <span aria-hidden className={`pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-black/20 to-transparent transition-opacity ${canRight ? 'opacity-100' : 'opacity-0'}`} />
+      {edgeFade && (
+        <>
+          <span aria-hidden className={`pointer-events-none absolute inset-y-0 left-0 w-6 bg-gradient-to-r from-black/20 to-transparent transition-opacity ${canLeft ? 'opacity-100' : 'opacity-0'}`} />
+          <span aria-hidden className={`pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-black/20 to-transparent transition-opacity ${canRight ? 'opacity-100' : 'opacity-0'}`} />
+        </>
+      )}
     </div>
   )
 })

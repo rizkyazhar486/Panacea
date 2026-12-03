@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Card, SectionTitle, Field, inputClass, Badge } from '../../components/ui'
+import { Card, SectionTitle, Field, inputClass, Badge, SearchableSelect } from '../../components/ui'
 import { IconHeart, IconActivity, IconChartUp } from '../../components/icons'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 
@@ -244,7 +244,7 @@ export function OrganVitality() {
           <SectionTitle icon={<IconActivity size={20} />} title="Body-Composition Aesthetics — with a Safety Floor" subtitle="Optimal shape without sacrificing hormones, immunity & organs" />
           <div className="mt-2 grid grid-cols-2 gap-3">
             <Field label="Sex">
-              <select className={inputClass} value={g} disabled><option>{g === 'M' ? 'Male' : 'Female'}</option></select>
+              <SearchableSelect className={inputClass} value={g} disabled><option>{g === 'M' ? 'Male' : 'Female'}</option></SearchableSelect>
             </Field>
             <Field label="% Body fat"><input className={inputClass} type="number" step={0.1} value={pbf} onChange={(e) => setPbf(+e.target.value)} /></Field>
           </div>

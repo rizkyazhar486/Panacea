@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Card, SectionTitle, Field, inputClass, Badge } from '../../components/ui'
+import { Card, SectionTitle, Field, inputClass, Badge, SearchableSelect } from '../../components/ui'
 import { IconRun, IconActivity, IconHeart, IconX } from '../../components/icons'
 import { ShareStatCard } from '../../components/ShareStatCard'
 import { PrefillBadge } from '../../components/HealthSnapshot'
@@ -306,9 +306,9 @@ export function Athlete() {
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Field label="Age"><input className={inputClass} type="number" value={p.age} onChange={(e) => upd({ age: +e.target.value })} /></Field>
           <Field label="Sex">
-            <select className={inputClass} value={p.g} onChange={(e) => upd({ g: e.target.value as 'M' | 'F' })}>
+            <SearchableSelect className={inputClass} value={p.g} onChange={(e) => upd({ g: e.target.value as 'M' | 'F' })}>
               <option value="M">Male</option><option value="F">Female</option>
-            </select>
+            </SearchableSelect>
           </Field>
           <Field label="Weight (kg)"><input className={inputClass} type="number" value={p.weight} onChange={(e) => upd({ weight: +e.target.value })} /></Field>
           <Field label={<>Resting HR<PrefillBadge show={hasHealth('restingHr')} /></>}><input className={inputClass} type="number" value={p.hrRest} onChange={(e) => upd({ hrRest: +e.target.value })} /></Field>
@@ -401,9 +401,9 @@ export function Athlete() {
         <SectionTitle icon={<IconHeart size={20} />} title="Training Status & Readiness" subtitle="Training Status, HRV and Recovery Time from your device" />
         <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
           <Field label="VO₂max Trend (4 wks)">
-            <select className={inputClass} value={p.vo2Trend} onChange={(e) => upd({ vo2Trend: e.target.value as AthleteProfile['vo2Trend'] })}>
+            <SearchableSelect className={inputClass} value={p.vo2Trend} onChange={(e) => upd({ vo2Trend: e.target.value as AthleteProfile['vo2Trend'] })}>
               <option value="up">Up ↑</option><option value="flat">Stable →</option><option value="down">Down ↓</option>
-            </select>
+            </SearchableSelect>
           </Field>
           <Field label={<>Overnight HRV (ms)<PrefillBadge show={hasHealth('hrvMs')} /></>}><input className={inputClass} type="number" value={p.hrv || ''} placeholder="e.g. 65" onChange={(e) => upd({ hrv: +e.target.value })} /></Field>
           <Field label="Baseline HRV (ms)"><input className={inputClass} type="number" value={p.hrvBaseline || ''} placeholder="e.g. 68" onChange={(e) => upd({ hrvBaseline: +e.target.value })} /></Field>

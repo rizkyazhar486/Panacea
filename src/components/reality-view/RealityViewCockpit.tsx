@@ -29,6 +29,7 @@ import {
 } from './performanceTierManager'
 import { sanitizeClinicalText } from '../../engines/reality-view/realityViewVaultSync'
 import { createPurposeConsentLedger } from '../../lib/purposeConsentLedger'
+import { SearchableSelect } from '../ui/SearchableSelect'
 
 const TIME_STOPS = [
   { offsetDays: -365, label: '-1Y' },
@@ -216,7 +217,7 @@ export function RealityViewCockpit() {
       <div className="mb-3 grid grid-cols-1 gap-2 rounded-2xl border border-white/10 bg-[#070e1c] p-2.5 md:grid-cols-12">
         <div className="flex flex-col gap-2 md:col-span-7">
           <div className="flex flex-wrap items-center gap-1.5">
-            <select
+            <SearchableSelect
               aria-label="Universal human demographic cohort"
               value={cohortId}
               onChange={(e) => { setVoiceInput(''); setCohortId(e.target.value as DemographicCohortId) }}
@@ -225,7 +226,7 @@ export function RealityViewCockpit() {
               {DEMOGRAPHIC_COHORT_IDS.map((id) => (
                 <option key={id} value={id}>{DEMOGRAPHIC_COHORTS[id].label}</option>
               ))}
-            </select>
+            </SearchableSelect>
             <input
               type="text"
               value={voiceInput}

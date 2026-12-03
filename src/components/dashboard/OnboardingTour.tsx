@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { AdaptiveDialog } from '../../shared/adaptive/AdaptiveDialog'
 import { IconActivity, IconHeart, IconHome, IconSearch, IconSparkle, IconStethoscope } from '../ui/icons'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 const KEY = 'panacea_onboarded_v1'
 
@@ -33,6 +35,7 @@ export function OnboardingTour() {
       isOpen={show}
       onClose={close}
       title="Welcome to Panaceamed"
+      ariaLabel="New user guide"
       subtitle="Here is how your workspace is organized"
       maxWidth="md"
       footer={(
@@ -91,6 +94,7 @@ function shouldPrompt(): boolean {
 }
 
 export function AssessmentPrompt() {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const [show, setShow] = useState(shouldPrompt)
   useEffect(() => {
     const onOnboarded = () => setShow(shouldPrompt())
@@ -128,7 +132,7 @@ export function AssessmentPrompt() {
               onClick={dismiss}
               className="pmd-btn-primary inline-flex items-center rounded-xl px-3 py-1.5 text-xs font-semibold"
             >
-              Mulai Sekarang →
+              {tr('Start now')} →
             </a>
             <button
               type="button"
@@ -137,7 +141,7 @@ export function AssessmentPrompt() {
               onClick={dismiss}
               className="rounded-xl px-2.5 py-1.5 text-xs font-semibold text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-200"
             >
-              Nanti saja
+              {tr('Later')}
             </button>
           </div>
         </div>
@@ -147,7 +151,7 @@ export function AssessmentPrompt() {
           data-touch-compact="true"
           onClick={dismiss}
           className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-neutral-400 hover:bg-black/5 hover:text-neutral-700 dark:hover:bg-white/10 dark:hover:text-neutral-200"
-          aria-label="Tutup prompt asesmen"
+          aria-label={tr('Dismiss assessment prompt')}
         >
           ✕
         </button>

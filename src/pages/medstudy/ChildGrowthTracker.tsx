@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Prosa } from '../../components/Prosa'
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend } from 'recharts'
-import { Card, SectionTitle, Field, inputClass, Button, Badge } from '../../components/ui'
+import { Card, SectionTitle, Field, inputClass, Button, Badge, SearchableSelect } from '../../components/ui'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 import { IconChartUp } from '../../components/icons'
 import { parseWhoVisit } from '../../domains/clinical-calculators'
@@ -112,10 +112,10 @@ export function ChildGrowthTracker() {
         <Prosa kelas="mt-2 text-[13px] leading-relaxed text-neutral-500">Unlike a one-visit percentile check, this page logs each visit and plots the child’s trajectory against a simplified WHO Child Growth Standards (2006) 0–60 month reference. A flattening or downward-crossing trend between visits matters more than any single point. This is a screening approximation with checkpoint interpolation — not the full WHO LMS table and not a growth diagnosis.</Prosa>
         <div className="mt-3">
           <Field label="Sex">
-            <select className={inputClass} value={state.sex} onChange={(e) => persist({ ...state, sex: e.target.value as 'M' | 'F' })}>
+            <SearchableSelect className={inputClass} value={state.sex} onChange={(e) => persist({ ...state, sex: e.target.value as 'M' | 'F' })}>
               <option value="M">Male</option>
               <option value="F">Female</option>
-            </select>
+            </SearchableSelect>
           </Field>
         </div>
       </Card>

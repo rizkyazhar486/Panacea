@@ -17,6 +17,8 @@ import {
   searchKardeksDictionary,
   type KardeksEntry,
 } from '../../domains/medstudyhub/engine/kardeksFormularyEngine'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 type HubSubTab = 'explorer' | 'osce-sim' | 'igd-rx' | 'vault-sync'
 
@@ -30,6 +32,7 @@ const SAMPLE_OSCE_CSV = [
 ].join('\n')
 
 export default function MedSciHubVaultWorkspace() {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const [subTab, setSubTab] = useState<HubSubTab>('igd-rx')
 
   // Explorer & Unified Search
@@ -147,7 +150,7 @@ export default function MedSciHubVaultWorkspace() {
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-sky-400/35 bg-sky-950/35 p-3">
             <div>
               <div className="text-sm font-extrabold text-white">
-                Kamus Pencarian Cepat {combinedKardeks.length}+ Nama Obat Kardeks DPJP ↔ Nama di Sistem SIMRS / Transmedic
+                {tr('Quick lookup for')} {combinedKardeks.length}+ {tr('kardeks drug names ↔ names in the SIMRS / Transmedic system')}
               </div>
               <p className="mt-1 text-white/75">
                 Referensi padanan nama dagang/kardeks → nama generik/SIMRS + bendera High-Alert/LASA. Tidak pernah melakukan peresepan otomatis.
@@ -162,7 +165,7 @@ export default function MedSciHubVaultWorkspace() {
             <input
               value={kardeksQ}
               onChange={(e) => setKardeksQ(e.target.value)}
-              placeholder="Ketik nama obat di Kardeks (contoh: Lasix, Ketesse, Primperan, Brilinta, Bactesyn, Resfar)..."
+              placeholder={tr('Type a drug name from the kardeks (e.g. Lasix, Ketesse, Primperan, Brilinta, Bactesyn, Resfar)…')}
               className="min-h-11 flex-1 rounded-xl border border-white/15 bg-slate-900 px-3 text-xs text-white"
             />
             <button type="button" onClick={() => setHighAlertOnly((v) => !v)} className={`min-h-11 rounded-xl border px-3 font-mono text-xs font-bold ${highAlertOnly ? 'border-rose-400 bg-rose-500/20 text-rose-200' : 'border-white/15 bg-slate-900 text-white/75'}`}>HIGH ALERT</button>
@@ -225,7 +228,7 @@ export default function MedSciHubVaultWorkspace() {
           <input
             value={unifiedQuery}
             onChange={(e) => setUnifiedQuery(e.target.value)}
-            placeholder="Cari satu pintu: obat (Lasix), gejala (nyeri dada), SKDI (STEMI), vaksin (Td), kalkulator (BMI)..."
+            placeholder={tr('One door: drugs (Lasix), symptoms (chest pain), SKDI (STEMI), vaccines (Td), calculators (BMI)…')}
             className="min-h-11 w-full rounded-xl border border-white/15 bg-slate-900 px-3 text-xs text-white"
           />
           <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-slate-900 p-2.5">
@@ -290,7 +293,7 @@ export default function MedSciHubVaultWorkspace() {
             rows={4}
             value={folderUrls}
             onChange={(e) => setFolderUrls(e.target.value)}
-            placeholder="Tempel 1 atau banyak URL / Folder ID Google Drive pribadi Anda (otomatis menduplikasi & membaca ?resourcekey=...)..."
+            placeholder={tr('Paste one or more of your own Google Drive URLs / folder IDs (duplicates and reads ?resourcekey=… automatically)')}
             className="w-full rounded-xl border border-white/15 bg-slate-900 p-3 font-mono text-[11px] text-white"
           />
           <div className="flex flex-wrap gap-2">

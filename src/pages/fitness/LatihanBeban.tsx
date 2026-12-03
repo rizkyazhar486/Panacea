@@ -9,6 +9,8 @@ import {
 import { parseStrengthDraft, type StrengthSetDraft } from '../../domains/personal-health/engine/strengthDraft'
 import { usePersonalHealthCacheScope } from '../../domains/personal-health/ui/usePersonalHealthCacheScope'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Latihan beban.
@@ -32,6 +34,7 @@ function hariIni(): string {
 const KOSONG: StrengthSetDraft[] = [{ ulangan: '', kg: '' }, { ulangan: '', kg: '' }, { ulangan: '', kg: '' }]
 
 export function LatihanBeban() {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const { scope, identity, allowed } = usePersonalHealthCacheScope()
   if (!allowed) return <p role="alert" className="p-4 text-sm">Session changed. Reopen this page after signing in.</p>
   return <LatihanBebanIsi key={identity} ephemeral={scope.kind === 'anonymous'} />
@@ -196,7 +199,7 @@ function LatihanBebanIsi({ ephemeral }: { ephemeral: boolean }) {
                   if (berikut.some((row) => row.id === s.id)) setGalat('Could not delete. Check your session and available storage')
                   setSemua(berikut)
                 }}
-                  className="flex h-9 shrink-0 items-center px-2 text-[11px] font-bold text-rose-500">Hapus</button>
+                  className="flex h-9 shrink-0 items-center px-2 text-[11px] font-bold text-rose-500">{tr('Delete')}</button>
               </div>
             ))}
           </div>

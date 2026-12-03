@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Prosa } from '../../components/Prosa'
-import { Card, SectionTitle, Field, inputClass, Badge, Button } from '../../components/ui'
+import { Card, SectionTitle, Field, inputClass, Badge, Button, SearchableSelect } from '../../components/ui'
 import { IconHeart, IconShield, IconActivity } from '../../components/icons'
 import { uid } from '../../lib/store'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
@@ -116,9 +116,9 @@ export function FamilyHealth() {
         <SectionTitle icon={<IconActivity size={20} />} title="Add a relative" />
         <div className="mt-3 grid grid-cols-2 gap-3">
           <Field label="Relative">
-            <select className={inputClass} value={relativeId} onChange={(e) => setRelativeId(e.target.value)}>
+            <SearchableSelect className={inputClass} value={relativeId} onChange={(e) => setRelativeId(e.target.value)}>
               {RELATIVES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
-            </select>
+            </SearchableSelect>
           </Field>
           <Field label="Age at diagnosis (optional)">
             <input className={inputClass} type="number" value={ageDx} onChange={(e) => setAgeDx(e.target.value === '' ? '' : +e.target.value)} placeholder="e.g. 52" />

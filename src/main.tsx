@@ -1,6 +1,12 @@
 import { StrictMode, Suspense, lazy } from 'react'
+import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
+import { registerClientPortal } from './components/ui/clientPortal'
+
+registerClientPortal(createPortal)
 import { captureFoldsPreference } from './shared/ui/foldsPreference'
+import { buatPrefetcher, hematDataAktif, pasangPrefetchTautan, prefetchSaatSenggang } from './app/prefetchRute'
+import { getUsageCounts } from './lib/usage'
 import { pasangPelaporGalat } from './lib/laporGalatKlien'
 import { API_BASE } from './lib/api'
 import { HashRouter, Routes, Route, Navigate } from 'react-router-dom'
@@ -145,6 +151,7 @@ const AturFitur = lazy(() => import('./pages/AturFitur').then((m) => ({ default:
 const AnalisisPro = lazy(() => import('./pages/fitness/AnalisisPro').then((m) => ({ default: m.AnalisisPro })))
 const BodyBattery = lazy(() => import('./pages/bodyhub/BodyBattery').then((m) => ({ default: m.BodyBattery })))
 const ClinicalHub = lazy(() => import('./pages/clinical/ClinicalHub').then((m) => ({ default: m.ClinicalHub })))
+const ServiceOrchestrationHub = lazy(() => import('./pages/clinical/ServiceOrchestrationHub').then((m) => ({ default: m.ServiceOrchestrationHub })))
 const DoctorReviewChecklist = lazy(() => import('./pages/clinical/DoctorReviewChecklist').then((m) => ({ default: m.DoctorReviewChecklist })))
 const LabResultReview = lazy(() => import('./pages/clinical/LabResultReview').then((m) => ({ default: m.LabResultReview })))
 const DoctorBodyReview = lazy(() => import('./pages/bodyhub/DoctorBodyReview').then((m) => ({ default: m.DoctorBodyReview })))
@@ -440,6 +447,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/shape-forming" element={<Navigate to="/latihan?t=bentuk" replace />} />
               <Route path="/consult" element={<Consult />} />
               <Route path="/visit-os" element={<VisitOS />} />
+              <Route path="/service-os" element={<ServiceOrchestrationHub />} />
               <Route path="/poli" element={<VisitOS />} />
               <Route path="/hospitals" element={<Hospitals />} />
               <Route path="/pharmacy" element={<Pharmacy />} />
@@ -470,6 +478,34 @@ createRoot(document.getElementById('root')!).render(
     </ErrorBoundary>
   </StrictMode>,
 )
+
+// Hangatkan chunk rute sebelum menunya dibuka.
+//
+// Tiap menu adalah chunk lazy tersendiri dan service worker sengaja tidak
+// meng-cache apa pun, jadi menu yang belum pernah dibuka membayar satu
+// perjalanan jaringan dingin tepat saat tombolnya ditekan. Dua penghangat di
+// bawah memindahkan unduhan itu lebih awal tanpa mengubah alur navigasi:
+// satu pendengar terdelegasi untuk saat jari/fokus mendekati tautan, dan satu
+// penghangat senggang untuk segelintir rute yang paling sering dipakai
+// perangkat ini. Keduanya mati sendiri bila pengguna meminta hemat data.
+const prefetcher = buatPrefetcher({ hematData: hematDataAktif(navigator) })
+pasangPrefetchTautan({ dokumen: document, prefetcher })
+
+const jadwalkanSenggang = (cb: () => void) => {
+  const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void }
+  if (typeof w.requestIdleCallback === 'function') w.requestIdleCallback(cb, { timeout: 6000 })
+  else window.setTimeout(cb, 2500)
+}
+const hangatkanTerpopuler = () => {
+  const hitungan = getUsageCounts()
+  const terurut = Object.keys(hitungan).sort((a, b) => (hitungan[b] ?? 0) - (hitungan[a] ?? 0))
+  prefetchSaatSenggang(prefetcher, terurut, 6, jadwalkanSenggang)
+}
+// readyState diperiksa lebih dulu: kalau seluruh muatan sudah selesai sebelum
+// modul ini dijalankan -- yang terjadi pada muat ulang dengan cache hangat --
+// peristiwa 'load' tidak akan datang lagi dan penghangatnya tidak pernah jalan.
+if (document.readyState === 'complete') hangatkanTerpopuler()
+else window.addEventListener('load', hangatkanTerpopuler, { once: true })
 
 // Dismiss the inline splash screen once the app has painted — floored at
 // 500ms so it never flashes imperceptibly on a fast connection.

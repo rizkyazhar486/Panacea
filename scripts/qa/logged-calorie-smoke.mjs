@@ -50,7 +50,7 @@ try {
       sessionStorage.setItem(token, '1')
       localStorage.setItem('panaceamed.state.v3', json)
     }, { json: seededState, token: seedToken })
-    await page.goto(`${origin}/#/`, { waitUntil: 'domcontentloaded' }); await page.reload({ waitUntil: 'domcontentloaded' })
+    await page.goto(`${origin}/#/?tab=tools`, { waitUntil: 'domcontentloaded' }); await page.reload({ waitUntil: 'domcontentloaded' })
     const fold = page.locator('details.fold', { has: page.getByText('Widgets', { exact: true }) }).first()
     try { await fold.waitFor({ timeout: Number(process.env.LOGGED_CALORIE_QA_FOLD_TIMEOUT_MS) || 30000 }) } catch (error) { await keepFailureEvidence(error); throw error }
     if (await fold.getAttribute('open') === null) await fold.locator('summary').click()

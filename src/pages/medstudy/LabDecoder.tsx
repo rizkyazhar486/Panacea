@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Card, SectionTitle, Field, inputClass, Badge } from '../../components/ui'
+import { Card, SectionTitle, Field, inputClass, Badge, SearchableSelect } from '../../components/ui'
 import { IconActivity, IconChartUp } from '../../components/icons'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 
@@ -90,9 +90,9 @@ export function LabDecoder() {
         </p>
         <div className="mt-3 max-w-[160px]">
           <Field label="Sex (for reference ranges)">
-            <select className={inputClass} value={sex} onChange={(e) => setSex(e.target.value as Sex)}>
+            <SearchableSelect className={inputClass} value={sex} onChange={(e) => setSex(e.target.value as Sex)}>
               <option value="M">Male</option><option value="F">Female</option>
-            </select>
+            </SearchableSelect>
           </Field>
         </div>
       </Card>

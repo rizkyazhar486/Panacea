@@ -1,10 +1,12 @@
 import { useState } from 'react'
-import { Card, SectionTitle, Field, inputClass } from '../../components/ui'
+import { Card, SectionTitle, Field, inputClass, SearchableSelect } from '../../components/ui'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 import { SumberKalkulator } from '../../components/ui/SumberKalkulator'
 import { IconDrop } from '../../components/icons'
 import { getDemoTersimpan } from '../../lib/profile'
 import { DRINKS, parseNumberField, widmarkBac } from '../../domains/clinical-calculators'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Alcohol Unit & BAC Estimator — pure arithmetic, no external API. Uses the
@@ -20,6 +22,7 @@ import { DRINKS, parseNumberField, widmarkBac } from '../../domains/clinical-cal
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function AlcoholCalculator() {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   // Hanya profil yang benar-benar disimpan: tanpa itu, BAC dihitung untuk pria 70 kg yang tidak pernah ada
   // (dan r pria 0.68 menaksir BAC perempuan terlalu rendah). Kosong = "belum diisi" -> mesin menolak.
   const tersimpan = getDemoTersimpan()
@@ -42,18 +45,18 @@ export function AlcoholCalculator() {
           This uses the classic Widmark formula, the standard teaching model in forensic toxicology — but
           it is an <b>estimate from population averages</b>, not a breathalyzer reading. Food intake,
           individual metabolism, medications, and genetics all shift the real number, often significantly.
-          <b> Satu-satunya kadar alkohol darah yang aman untuk menyetir adalah nol</b> — never use this tool to decide whether it's okay to drive.
+          <b> {tr('The only blood alcohol level that is safe for driving is zero')}</b> — never use this tool to decide whether it's okay to drive.
         </p>
       </Card>
 
       <Card className="!p-5">
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Jenis kelamin biologis (untuk tetapan r)">
-            <select className={inputClass} value={sex} onChange={(e) => setSex(e.target.value as '' | 'M' | 'F')}>
+          <Field label={tr('Biological sex (for the r constant)')}>
+            <SearchableSelect className={inputClass} value={sex} onChange={(e) => setSex(e.target.value as '' | 'M' | 'F')}>
               <option value="">Select…</option>
               <option value="M">Male (r ≈ 0.68)</option>
               <option value="F">Female (r ≈ 0.55)</option>
-            </select>
+            </SearchableSelect>
           </Field>
           <Field label="Body weight (kg)">
             <input className={inputClass} type="number" min={30} max={200} value={weightKg} onChange={(e) => setWeightKg(e.target.value)} />
@@ -76,7 +79,7 @@ export function AlcoholCalculator() {
             </Field>
           ))}
         </div>
-        <Field label="Berapa jam sejak mulai minum">
+        <Field label={tr('Hours since the first drink')}>
           <input className="mt-1 w-full accent-brand" type="range" min={0} max={12} step={0.5} value={hoursElapsed} onChange={(e) => setHoursElapsed(Number(e.target.value))} />
           <div className="mt-1 text-right text-[12px] font-semibold text-neutral-500">{hoursElapsed}h</div>
         </Field>

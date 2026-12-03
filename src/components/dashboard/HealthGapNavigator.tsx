@@ -1,6 +1,6 @@
 import { FRICTION_KEYS, parseFriction, type FrictionKey } from './frictionInputs'
 import { useMemo, useState } from 'react'
-import { Card, inputClass } from '../ui'
+import { Card, inputClass, SearchableSelect } from '../ui'
 import {
   DEFAULT_GAP_SIGNALS,
   GAP_NAVIGATOR_TRUTH_RULES,
@@ -96,7 +96,7 @@ export function HealthGapNavigator() {
                   <div className="text-sm font-bold text-ink dark:text-white">{signal.label}</div>
                   <div className="mt-0.5 text-[11px] leading-relaxed text-neutral-500">{signal.prompt}</div>
                 </div>
-                <select
+                <SearchableSelect
                   aria-label={`${signal.label} status`}
                   className={`rounded-xl border px-2.5 py-1.5 text-[11px] font-bold outline-none ${STATUS_CLASS[signal.status]}`}
                   value={signal.status}
@@ -105,7 +105,7 @@ export function HealthGapNavigator() {
                   {(Object.keys(STATUS_LABEL) as GapStatus[]).map((status) => (
                     <option key={status} value={status}>{STATUS_LABEL[status]}</option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
             </div>
           ))}

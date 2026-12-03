@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from 'react'
 import { useStore, TOKEN_TO_IDR } from '../../lib/store'
 import { parseWithdrawAmount } from '../../domains/wallet/index.ts'
-import { Card, SectionTitle, Badge, Button, Field, inputClass } from '../../components/ui'
+import { Card, SectionTitle, Badge, Button, Field, inputClass, SearchableSelect } from '../../components/ui'
 import { IconWallet, IconToken, IconCheck, IconShield, IconUpload } from '../../components/icons'
 import { api, backendEnabled } from '../../lib/api'
 import { MANUAL_BANK } from '../../lib/payment'
@@ -97,9 +97,9 @@ export function Billing() {
                 </div>
                 <div className="w-32">
                   <Field label="Bank">
-                    <select className={inputClass} value={bank} onChange={(e) => setBank(e.target.value)}>
+                    <SearchableSelect className={inputClass} value={bank} onChange={(e) => setBank(e.target.value)}>
                       {['BCA', 'Mandiri', 'BNI', 'BRI'].map((b) => <option key={b}>{b}</option>)}
-                    </select>
+                    </SearchableSelect>
                   </Field>
                 </div>
                 <Button
@@ -310,10 +310,10 @@ function EmrPurchaseModal({
         ) : (
           <div className="mt-4 space-y-3">
             <Field label="Buyer Type">
-              <select className={inputClass} value={orgType} onChange={(e) => setOrgType(e.target.value as 'Hospital' | 'Institution')}>
+              <SearchableSelect className={inputClass} value={orgType} onChange={(e) => setOrgType(e.target.value as 'Hospital' | 'Institution')}>
                 <option>Hospital</option>
                 <option>Institution</option>
-              </select>
+              </SearchableSelect>
             </Field>
             <Field label={`${orgType === 'Hospital' ? 'Hospital' : 'Institution'} Name`}>
               <input className={inputClass} value={orgName} onChange={(e) => setOrgName(e.target.value)} placeholder={`e.g. ${orgType === 'Hospital' ? 'Sehat Sentosa Hospital' : 'City Health Department'}`} />
@@ -595,7 +595,7 @@ function BackendWallet() {
       <div className="mt-5 rounded-2xl border border-neutral-200 p-4">
         <div className="mb-2 text-sm font-semibold text-neutral-600">Withdraw funds to a bank account</div>
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Bank"><select className={inputClass} value={bank} onChange={(e) => setBank(e.target.value)}>{['Mandiri', 'BCA', 'BNI', 'BRI', 'BSI', 'CIMB Niaga', 'Permata'].map((b) => <option key={b}>{b}</option>)}</select></Field>
+          <Field label="Bank"><SearchableSelect className={inputClass} value={bank} onChange={(e) => setBank(e.target.value)}>{['Mandiri', 'BCA', 'BNI', 'BRI', 'BSI', 'CIMB Niaga', 'Permata'].map((b) => <option key={b}>{b}</option>)}</SearchableSelect></Field>
           <Field label="Account Number"><input className={inputClass} inputMode="numeric" value={accountNumber} onChange={(e) => setAccountNumber(e.target.value)} placeholder="e.g. 1260007276065" /></Field>
           <Field label="Account Holder Name"><input className={inputClass} value={accountHolder} onChange={(e) => setAccountHolder(e.target.value.toUpperCase())} placeholder="e.g. RIZKY MUHAMMAD AZRIS" /></Field>
         </div>

@@ -1,12 +1,15 @@
 import { useState } from 'react'
 import { Reveal } from '../../../components/Reveal'
 import { ROLES } from '../landingData'
+import { tr } from '../../../lib/i18n'
+import { useBahasa } from '../../../lib/useBahasa'
 
 interface RolesSectionProps {
   onMasuk: () => void
 }
 
 export function RolesSection({ onMasuk }: RolesSectionProps) {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const [roleTab, setRoleTab] = useState<'patients' | 'doctors' | 'ecosystem'>('patients')
 
   return (
@@ -22,18 +25,18 @@ export function RolesSection({ onMasuk }: RolesSectionProps) {
             <div className="mx-auto mb-3 inline-flex items-center gap-2 rounded-full border border-emerald-700/20 bg-emerald-700/10 px-3.5 py-1 text-[10px] font-black uppercase tracking-[0.2em] text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-500/15 dark:text-emerald-300">
               <span className="font-mono font-extrabold text-emerald-700 dark:text-emerald-400">02</span>
               <span className="h-2 w-px bg-emerald-500/40" />
-              <span>Profil Pengguna &amp; Tata Kelola</span>
+              <span>{tr('User profiles & governance')}</span>
             </div>
             <div>
               <span className="rounded-full border border-emerald-700/20 bg-white px-3.5 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-800 dark:border-white/10 dark:bg-[#111815] dark:text-emerald-300">
-                Pengalaman Pengguna &amp; Peran
+                {tr('User experience & roles')}
               </span>
             </div>
             <h2 className="mt-3 text-3xl font-extrabold text-neutral-950 dark:text-white sm:text-4xl">
-              Satu Platform, <span className="font-serif-display italic text-emerald-700 dark:text-emerald-400">Berbagai Peran Klinis</span>
+              {tr('One platform,')} <span className="font-serif-display italic text-emerald-700 dark:text-emerald-400">{tr('many clinical roles')}</span>
             </h2>
             <p className="mx-auto mt-3 max-w-2xl text-neutral-600 dark:text-neutral-300">
-              Pengalaman antarmuka terpersonalisasi untuk pasien dan dokter, disokong oleh ekosistem kontributor terpercaya dan <b>PanaceaToken</b>.
+              {tr('A personalised interface for patients and doctors, supported by a trusted contributor ecosystem and')} <b>PanaceaToken</b>.
             </p>
 
             {/* Segmented Persona Tabs */}
@@ -48,7 +51,7 @@ export function RolesSection({ onMasuk }: RolesSectionProps) {
                     : 'text-neutral-700 hover:text-emerald-700 dark:text-neutral-300 dark:hover:text-emerald-300'
                 }`}
               >
-                Untuk Pasien &amp; Keluarga
+                {tr('For patients & families')}
               </button>
               <button
                 type="button"
@@ -60,7 +63,7 @@ export function RolesSection({ onMasuk }: RolesSectionProps) {
                     : 'text-neutral-700 hover:text-emerald-700 dark:text-neutral-300 dark:hover:text-emerald-300'
                 }`}
               >
-                Untuk Dokter &amp; Faskes
+                {tr('For doctors & facilities')}
               </button>
               <button
                 type="button"
@@ -119,7 +122,7 @@ export function RolesSection({ onMasuk }: RolesSectionProps) {
                       onClick={onMasuk}
                       className="min-h-[36px] rounded-full bg-neutral-100 px-3.5 py-1 text-xs font-bold text-neutral-900 transition hover:bg-emerald-700 hover:text-white dark:bg-neutral-800 dark:text-neutral-100"
                     >
-                      Coba Akses →
+                      {tr('Try access')} →
                     </button>
                   </div>
                 </div>

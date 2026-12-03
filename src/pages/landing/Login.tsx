@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useRef, useState } from 'react'
 import { hariIni } from '../../lib/tanggal'
 import { useStore, uid, OWNER_EMAIL } from '../../lib/store'
 import { Wordmark } from '../../components/Logo'
-import { inputClass } from '../../components/ui'
+import { inputClass, SearchableSelect } from '../../components/ui'
 import { IconSun, IconMoon } from '../../components/icons'
 import { api, backendEnabled, renderGoogleButton, type Health } from '../../lib/api'
 import { getTheme, toggleTheme, type Theme } from '../../lib/theme'
@@ -28,6 +28,8 @@ import {
   sanitizeFullName,
   sanitizeStrNumber,
 } from '../../shared/validation/formValidation'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 // Modal legal & QR/Passkey dimuat saat dibuka agar tidak membebani bundel awal.
 const LegalModal = lazy(() => import('./components/LegalModal').then((m) => ({ default: m.LegalModal })))
@@ -111,6 +113,7 @@ function Mini({
 /* ── Main Login ──────────────────────────────────────────────── */
 
 export function Login({ onBack }: { onBack?: () => void }) {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const { login, sendEmail, state } = useStore()
   const [authMode, setAuthMode] = useState<'masuk' | 'daftar'>('masuk')
   const [role, setRole] = useState<Role>('pasien')
@@ -420,7 +423,7 @@ export function Login({ onBack }: { onBack?: () => void }) {
                 className="pmd-btn-secondary inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold"
               >
                 <span aria-hidden="true">‹</span>
-                <span>Kembali ke Beranda</span>
+                <span>{tr('Back to home')}</span>
               </button>
             ) : (
               <div />
@@ -471,12 +474,12 @@ export function Login({ onBack }: { onBack?: () => void }) {
 
             <div>
               <h2 className="pmd-type-title text-2xl font-bold">
-                {authMode === 'masuk' ? 'Masuk ke Akun Anda' : 'Buat Akun Panaceamed'}
+                {authMode === 'masuk' ? tr('Sign in to your account') : tr('Create a Panaceamed account')}
               </h2>
               <p className="mt-1 text-xs" style={{ color: 'var(--text-tertiary)' }}>
                 {authMode === 'masuk'
-                  ? 'Pintu gerbang rekam medis & kesehatan longevity presisi.'
-                  : 'Pilih peran dan daftarkan diri untuk akses rekam medis digital.'}
+                  ? tr('Your gateway to medical records and precision longevity health.')
+                  : tr('Choose a role and register for digital medical-record access.')}
               </p>
             </div>
 
@@ -516,10 +519,10 @@ export function Login({ onBack }: { onBack?: () => void }) {
                   <div className="pmd-surface-grouped space-y-2 p-3">
                     <div className="flex items-center justify-between text-[11px]">
                       <span className="font-semibold uppercase tracking-wider" style={{ color: 'var(--text-tertiary)' }}>
-                        Peran Terpilih
+                        {tr('Selected role')}
                       </span>
                       <span className="font-semibold" style={{ color: 'var(--accent-brand)' }}>
-                        {clinical ? 'Kredensial STR Diperlukan' : 'Otorisasi Faskes / Admin'}
+                        {clinical ? tr('STR credential required') : tr('Facility / admin authorisation')}
                       </span>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
@@ -669,7 +672,7 @@ export function Login({ onBack }: { onBack?: () => void }) {
               </Field>
 
               {authMode === 'daftar' && (
-                <Field label="Nama Lengkap" required error={nameInlineError}>
+                <Field label={tr('Full name')} required error={nameInlineError}>
                   <input
                     className={`${inputClass} ${nameInlineError ? 'border-rose-500 focus:border-rose-500' : ''}`}
                     value={f.name}
@@ -739,14 +742,14 @@ export function Login({ onBack }: { onBack?: () => void }) {
                         <label className="mb-1 block text-[11px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
                           Jenis Kelamin
                         </label>
-                        <select
+                        <SearchableSelect
                           className={`${inputClass} h-[42px]`}
                           value={f.sex}
                           onChange={e => setF(p => ({ ...p, sex: e.target.value as 'L' | 'P' }))}
                         >
                           <option value="L">Laki-laki</option>
                           <option value="P">Perempuan</option>
-                        </select>
+                        </SearchableSelect>
                       </div>
                       <div>
                         <label className="mb-1 block text-[11px] font-semibold" style={{ color: 'var(--text-secondary)' }}>

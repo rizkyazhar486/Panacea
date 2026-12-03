@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom'
 
 const MeetMap = lazy(() => import('../../components/MeetMap'))
 const UniversalClubClassView = lazy(() => import('../../domains/club').then(m => ({ default: m.UniversalClubClassView })))
-import { Card, SectionTitle, inputClass } from '../../components/ui'
+import { Card, SectionTitle, inputClass, SearchableSelect } from '../../components/ui'
 import { IconUsers, IconActivity, IconMapPin } from '../../components/icons'
 import { api, type BackendMeet, type BackendClub } from '../../lib/api'
 import { useStore } from '../../lib/store'
@@ -546,16 +546,16 @@ function HostMeetSheet({ email, initialDay, onClose, onCreated }: { email: strin
         <div className="mt-4 space-y-3">
           <input className={inputClass} placeholder="Title (e.g. Saturday 5K)" value={title} onChange={(e) => setTitle(e.target.value)} />
           <input className={inputClass} placeholder="Club / group name (optional)" value={club} onChange={(e) => setClub(e.target.value)} />
-          <select className={inputClass} value={tag} onChange={(e) => setTag(e.target.value as (typeof TAGS)[number])}>
+          <SearchableSelect className={inputClass} value={tag} onChange={(e) => setTag(e.target.value as (typeof TAGS)[number])}>
             {TAGS.map((t) => <option key={t} value={t}>{t}</option>)}
-          </select>
+          </SearchableSelect>
           <input className={inputClass} placeholder="Venue (e.g. GBK Senayan Loop)" value={venue} onChange={(e) => setVenue(e.target.value)} />
           <input className={inputClass} placeholder="Address" value={address} onChange={(e) => setAddress(e.target.value)} />
           <div className="grid grid-cols-2 gap-3">
             <label className="text-[12px] font-bold text-neutral-500">Day
-              <select className={`${inputClass} mt-1`} value={day} onChange={(e) => setDay(Number(e.target.value))}>
+              <SearchableSelect className={`${inputClass} mt-1`} value={day} onChange={(e) => setDay(Number(e.target.value))}>
                 {Array.from({ length: 7 }, (_, i) => <option key={i} value={i}>{i === 0 ? 'Today' : dayName(i)}</option>)}
-              </select>
+              </SearchableSelect>
             </label>
             <label className="text-[12px] font-bold text-neutral-500">Time
               <input className={`${inputClass} mt-1`} type="time" value={time} onChange={(e) => setTime(e.target.value)} />
@@ -614,9 +614,9 @@ function NewClubSheet({ onClose, onCreated }: { onClose: () => void; onCreated: 
         <Prosa kelas="mt-1 text-[12px] leading-relaxed text-neutral-500">This creates a real, public club visible to every Panaceamed user — you become its first member. Once it exists, host meetups under it from the Meetups tab.</Prosa>
         <div className="mt-4 space-y-3">
           <input className={inputClass} placeholder="Club name (e.g. East Jakarta Trail Runners)" value={name} onChange={(e) => setName(e.target.value)} />
-          <select className={inputClass} value={sport} onChange={(e) => setSport(e.target.value as (typeof SPORTS)[number])}>
+          <SearchableSelect className={inputClass} value={sport} onChange={(e) => setSport(e.target.value as (typeof SPORTS)[number])}>
             {SPORTS.map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
+          </SearchableSelect>
           <input className={inputClass} placeholder="Level (e.g. All levels, Intermediate)" value={level} onChange={(e) => setLevel(e.target.value)} />
           <textarea className={`${inputClass} min-h-20`} placeholder="What's this club about? (optional)" value={desc} onChange={(e) => setDesc(e.target.value)} />
         </div>

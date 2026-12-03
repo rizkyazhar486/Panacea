@@ -7,6 +7,7 @@ import {
 } from '../../sdk/codemax'
 import type { EMRRecord, VitalSign } from '../../lib/types'
 import type { CareSetting, ExecutionMode } from '../../domains/clinical-operations/engine/clinicalToClaimShieldEngine'
+import { SearchableSelect } from '../ui/SearchableSelect'
 
 export interface CodeMaxDoctorSdkConsoleProps {
   readonly record: EMRRecord
@@ -214,7 +215,7 @@ export default function CodeMaxDoctorSdkConsole({
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 font-mono text-[10px]">
         <label className="flex flex-col gap-1 rounded-xl border border-white/10 bg-slate-950/80 p-2">
           <span className="text-slate-400">CLINIC TIER</span>
-          <select
+          <SearchableSelect
             value={clinicTier}
             onChange={(e) => setClinicTier(e.target.value as CodeMaxClinicTier)}
             className="rounded bg-slate-900 px-1.5 py-1 text-white outline-none"
@@ -222,11 +223,11 @@ export default function CodeMaxDoctorSdkConsole({
             {CLINIC_TIERS.map((t) => (
               <option key={t} value={t}>{t}</option>
             ))}
-          </select>
+          </SearchableSelect>
         </label>
         <label className="flex flex-col gap-1 rounded-xl border border-white/10 bg-slate-950/80 p-2">
           <span className="text-slate-400">CONNECTIVITY</span>
-          <select
+          <SearchableSelect
             value={connectivity}
             onChange={(e) => setConnectivity(e.target.value as CodeMaxConnectivityMode)}
             className="rounded bg-slate-900 px-1.5 py-1 text-white outline-none"
@@ -234,11 +235,11 @@ export default function CodeMaxDoctorSdkConsole({
             {CONNECTIVITY_MODES.map((m) => (
               <option key={m} value={m}>{m}</option>
             ))}
-          </select>
+          </SearchableSelect>
         </label>
         <label className="flex flex-col gap-1 rounded-xl border border-white/10 bg-slate-950/80 p-2">
           <span className="text-slate-400">CARE SETTING</span>
-          <select
+          <SearchableSelect
             value={careSetting}
             onChange={(e) => setCareSetting(e.target.value as CareSetting)}
             className="rounded bg-slate-900 px-1.5 py-1 text-white outline-none"
@@ -246,11 +247,11 @@ export default function CodeMaxDoctorSdkConsole({
             {CARE_SETTINGS.map((s) => (
               <option key={s} value={s}>{s}</option>
             ))}
-          </select>
+          </SearchableSelect>
         </label>
         <label className="flex flex-col gap-1 rounded-xl border border-white/10 bg-slate-950/80 p-2">
           <span className="text-slate-400">EXECUTION MODE</span>
-          <select
+          <SearchableSelect
             value={executionMode}
             onChange={(e) => setExecutionMode(e.target.value as ExecutionMode)}
             className="rounded bg-slate-900 px-1.5 py-1 text-white outline-none"
@@ -258,7 +259,7 @@ export default function CodeMaxDoctorSdkConsole({
             {EXEC_MODES.map((m) => (
               <option key={m} value={m}>{m}</option>
             ))}
-          </select>
+          </SearchableSelect>
         </label>
       </div>
 

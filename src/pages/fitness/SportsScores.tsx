@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Card, SectionTitle, Badge, Button, inputClass } from '../../components/ui'
+import { Card, SectionTitle, Badge, Button, inputClass, SearchableSelect } from '../../components/ui'
 import { IconActivity, IconTimer } from '../../components/icons'
 import { api, backendEnabled } from '../../lib/api'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
@@ -107,7 +107,7 @@ export function SportsScores() {
         <BatasKlaimKesehatan permukaan="performance.sports-scores" />
         <label className="mt-3 block">
           <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wide text-neutral-500">Choose league / sport</span>
-          <select
+          <SearchableSelect
             value={league}
             onChange={(e) => setLeague(e.target.value)}
             className={inputClass + ' cursor-pointer font-semibold'}
@@ -115,7 +115,7 @@ export function SportsScores() {
             {[...leagues, { id: 'f1', label: 'F1' }, { id: 'motogp', label: 'MotoGP' }].map((l) => (
               <option key={l.id} value={l.id}>{l.label}</option>
             ))}
-          </select>
+          </SearchableSelect>
         </label>
       </Card>
 

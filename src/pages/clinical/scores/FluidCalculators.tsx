@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Prosa } from '../../../components/Prosa'
-import { Card, SectionTitle, Field, inputClass, Badge } from '../../../components/ui'
+import { Card, SectionTitle, Field, inputClass, Badge, SearchableSelect } from '../../../components/ui'
 import { IconActivity } from '../../../components/icons'
 import { CopyNote } from '../../../components/CopyNote'
 import { BatasKlaimSkorTerbit } from '../../../components/BatasKlaimSkorTerbit'
@@ -201,10 +201,10 @@ function Electrolytes() {
             <Field label="Target Na (mEq/L)"><input className={inputClass} type="number" value={targetNaText} onChange={(e) => setTargetNa(e.target.value)} /></Field>
             <Field label="Weight (kg)"><input className={inputClass} type="number" value={weightRText} onChange={(e) => setWeightKgR(e.target.value)} /></Field>
             <Field label="Sex">
-              <select className={inputClass} value={sexR} onChange={(e) => setSexR(e.target.value as 'M' | 'F')}>
+              <SearchableSelect className={inputClass} value={sexR} onChange={(e) => setSexR(e.target.value as 'M' | 'F')}>
                 <option value="M">Male</option>
                 <option value="F">Female</option>
-              </select>
+              </SearchableSelect>
             </Field>
           </div>
           <Penolakan r={rate} />

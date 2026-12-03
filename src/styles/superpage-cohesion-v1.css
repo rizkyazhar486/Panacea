@@ -2,14 +2,22 @@
   --pmd-space-section: clamp(1.35rem, 3.1vw, 2.6rem);
   --pmd-space-major: clamp(1.8rem, 4vw, 3.5rem);
   --pmd-surface: #ffffff;
-  --pmd-line: rgba(0, 0, 0, .08);
-  --pmd-muted: rgba(100, 116, 139, .75);
+  --pmd-line: rgba(15, 23, 42, .1);
+  --pmd-muted: rgba(71, 85, 105, .82);
+  --pmd-text: #0f172a;
+  --pmd-text-soft: rgba(15, 23, 42, .72);
+  --pmd-text-muted: rgba(71, 85, 105, .82);
+  --pmd-accent-link: #047857;
 }
 
 .dark {
   --pmd-surface: #05070a;
   --pmd-line: rgba(255, 255, 255, .085);
   --pmd-muted: rgba(255, 255, 255, .42);
+  --pmd-text: #ffffff;
+  --pmd-text-soft: rgba(255, 255, 255, .76);
+  --pmd-text-muted: rgba(255, 255, 255, .48);
+  --pmd-accent-link: #70e6a4;
 }
 
 nav[aria-label="Panacea super pages"] {
@@ -71,11 +79,12 @@ main[aria-label="Clinical command surface"] nav {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  border: 1px solid var(--pmd-line);
-  border-radius: 16px;
+  border: 1px solid var(--separator, var(--pmd-line));
+  border-radius: var(--radius-card, 16px);
   padding: clamp(1rem, 2.8vw, 1.6rem);
-  background: var(--pmd-surface);
-  color: white;
+  background: var(--surface-primary, var(--pmd-surface));
+  color: var(--pmd-text);
+  box-shadow: var(--shadow-card);
 }
 
 .pmd-social-pulse-head {
@@ -87,12 +96,12 @@ main[aria-label="Clinical command surface"] nav {
 
 .pmd-social-kicker,
 .pmd-social-widget-label {
-  font-size: .6rem;
+  font-size: .625rem;
   line-height: 1rem;
-  font-weight: 900;
+  font-weight: 800;
   text-transform: uppercase;
-  letter-spacing: .16em;
-  color: rgba(255, 255, 255, .37);
+  letter-spacing: .14em;
+  color: var(--pmd-text-muted);
 }
 
 .pmd-social-title {
@@ -105,6 +114,7 @@ main[aria-label="Clinical command surface"] nav {
   letter-spacing: -.035em;
   text-overflow: ellipsis;
   white-space: nowrap;
+  color: var(--pmd-text);
 }
 
 .pmd-social-round-action {
@@ -113,17 +123,17 @@ main[aria-label="Clinical command surface"] nav {
   height: 2.75rem;
   flex: 0 0 auto;
   place-items: center;
-  border: 1px solid rgba(255, 255, 255, .12);
+  border: 1px solid var(--pmd-line);
   border-radius: 12px;
   background: transparent;
-  color: rgba(255, 255, 255, .76);
+  color: var(--pmd-text-soft);
   font-size: 1.2rem;
   transition: border-color .18s ease, color .18s ease, transform .18s ease;
 }
 
 .pmd-social-round-action:hover {
-  border-color: rgba(0, 191, 99, .45);
-  color: #70e6a4;
+  border-color: rgba(0, 168, 87, .45);
+  color: var(--pmd-accent-link);
 }
 
 .pmd-social-round-action:active {
@@ -149,14 +159,14 @@ main[aria-label="Clinical command surface"] nav {
   position: absolute;
   right: .1rem;
   bottom: .35rem;
-  font-size: .6rem;
-  font-weight: 900;
-  color: rgba(255, 255, 255, .32);
+  font-size: .65rem;
+  font-weight: 800;
+  color: var(--pmd-text-muted);
   transition: color .18s ease;
 }
 
 .pmd-social-live-widget:hover .pmd-social-widget-open {
-  color: #70e6a4;
+  color: var(--pmd-accent-link);
 }
 
 .pmd-social-feed-preview {
@@ -184,14 +194,14 @@ main[aria-label="Clinical command surface"] nav {
   min-height: 3rem;
   flex: 0 0 auto;
   align-items: center;
-  color: rgba(255, 255, 255, .48);
-  font-size: .68rem;
-  font-weight: 900;
+  color: var(--pmd-text-soft);
+  font-size: .72rem;
+  font-weight: 800;
   transition: color .18s ease;
 }
 
 .pmd-social-destination:hover {
-  color: #70e6a4;
+  color: var(--pmd-accent-link);
 }
 
 @media (min-width: 720px) {
