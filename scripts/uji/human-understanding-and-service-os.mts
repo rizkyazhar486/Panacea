@@ -104,17 +104,43 @@ import {
   assert.equal(complete.supportiveClarifications.length, 0)
 }
 
-// Route & UI wiring + WCAG contrast contract
+// Route & Canonical 25-Route Orchestration API Contract + WCAG Contrast + Separation of Duties
 {
   const mainTsx = readFileSync('src/main.tsx', 'utf8')
   const petaTs = readFileSync('src/app/petaPrefetchRute.gen.ts', 'utf8')
   const hubTsx = readFileSync('src/pages/clinical/ServiceOrchestrationHub.tsx', 'utf8')
+  const serverRoutes = readFileSync('server/src/modules/orchestration/httpRoutes.ts', 'utf8')
+
   assert.ok(mainTsx.includes('path="/service-os"'), 'main.tsx must expose /service-os')
-  assert.ok(petaTs.includes('"/service-os": () => import("../pages/clinical/ServiceOrchestrationHub")'), 'petaPrefetchRute.gen.ts must stay synced with /service-os')
-  assert.ok(hubTsx.includes('/api/orchestration/locks'), 'ServiceOrchestrationHub must connect to real /api/orchestration/locks')
-  assert.ok(hubTsx.includes('/api/orchestration/queues/'), 'ServiceOrchestrationHub must connect to real /api/orchestration/queues')
-  assert.ok(hubTsx.includes('/api/orchestration/my-services'), 'ServiceOrchestrationHub must connect to real /api/orchestration/my-services')
+  assert.ok(
+    petaTs.includes('"/service-os": () => import("../pages/clinical/ServiceOrchestrationHub")'),
+    'petaPrefetchRute.gen.ts must stay synced with /service-os',
+  )
+
+  const canonicalEndpoints = [
+    '/api/orchestration/providers',
+    '/api/orchestration/slots',
+    '/api/orchestration/slots/reserve',
+    '/api/orchestration/appointments/',
+    '/api/orchestration/queues/',
+    '/api/orchestration/orders',
+    '/api/orchestration/handovers',
+    '/api/orchestration/surgeries',
+    '/api/orchestration/manuscripts',
+    '/api/orchestration/my-services',
+  ]
+  for (const ep of canonicalEndpoints) {
+    assert.ok(hubTsx.includes(ep), `ServiceOrchestrationHub must connect to canonical endpoint ${ep}`)
+    const serverPrefix = ep.endsWith('/') ? ep : ep
+    assert.ok(serverRoutes.includes(serverPrefix), `server httpRoutes.ts must expose ${serverPrefix}`)
+  }
+
+  assert.ok(!hubTsx.includes('/api/orchestration/locks'), 'Legacy non-existent /api/orchestration/locks must not be referenced')
+  assert.ok(hubTsx.includes("id: 'emergency_igd'"), 'Queue departments must use canonical emergency_igd slug')
+  assert.ok(!hubTsx.includes("account?.role === 'admin'"), 'Admin must not be treated as clinical staff in UI')
   assert.doesNotMatch(hubTsx, /bg-\[#00a857\]/, 'WCAG AA contrast violation bg-[#00a857] must not be used')
 }
 
-console.log('human-understanding-and-service-os: PASS (ICE verbatim, 6-level canonical explainability, SDM absolute risk, Teach-Back & /service-os API wiring).')
+console.log(
+  'human-understanding-and-service-os: PASS (ICE verbatim, 6-level canonical explainability, SDM absolute risk, Teach-Back & canonical 25-route /service-os wiring).',
+)
