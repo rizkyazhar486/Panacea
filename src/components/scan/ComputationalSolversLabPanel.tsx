@@ -15,6 +15,7 @@ import {
   createCappProcessPlan,
   generateCamResearchArtifacts,
   runCaiInspectionGate,
+  type CappProcessPlanInput,
 } from '../../domains/body-exposure/cappCamCaiEngine'
 
 type SolverTab = 'fea' | 'cfd' | 'neural' | 'robotics' | 'pkpd' | 'physiology' | 'capp_cam_cai'
@@ -71,7 +72,7 @@ export function ComputationalSolversLabPanel() {
   const [physInsulinBolus, setPhysInsulinBolus] = useState(35)
 
   // Virtual CAPP / CAM / CAI state
-  const [cappUse, setCappUse] = useState<'surgical_planning_phantom' | 'anatomical_education_model' | 'clinical_implant'>('surgical_planning_phantom')
+  const [cappUse, setCappUse] = useState<CappProcessPlanInput['intendedUse']>('surgical_planning_phantom')
   const [camLayerMm, setCamLayerMm] = useState(1.5)
   const [caiInjectDefect, setCaiInjectDefect] = useState(false)
 
@@ -266,13 +267,13 @@ export function ComputationalSolversLabPanel() {
 
   return (
     <section
-      aria-label="Verified Computational Engineering Solvers Lab"
+      aria-label="Computational Engineering Solvers Lab"
       className="pmd-surface-card space-y-4 p-4 text-slate-900 dark:text-white"
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/10 pb-3 dark:border-white/10">
         <div>
           <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
-            M3–M4 Verified Numerical Solvers · Educational / Research Only
+            Numerical simulations · Educational / Research Only
           </p>
           <h3 className="text-base font-extrabold">
             Live FEA · CFD · Neural RK4 · Robotics SIL · PK-PD · Coupled Physiology · CAPP/CAM/CAI
@@ -524,7 +525,7 @@ export function ComputationalSolversLabPanel() {
             <div className="pmd-surface-grouped p-3"><div className="text-[10px] uppercase">CAPP Gate Status</div><div className="mt-1 text-xs font-black">{cappPlan.status}</div></div>
             <div className="pmd-surface-grouped p-3"><div className="text-[10px] uppercase">CAM Manifold / Slices</div><div className="mt-1 text-xs font-black">{camArtifact.status === 'COMPUTED' ? `${camArtifact.isManifold ? 'Watertight' : 'Open'} · ${camArtifact.slices.length} Z-slices` : 'Abstained'}</div></div>
             <div className="pmd-surface-grouped p-3"><div className="text-[10px] uppercase">Signed Vol / Overhang</div><div className="mt-1 text-xs font-black">{camArtifact.status === 'COMPUTED' ? `${camArtifact.signedVolumeMm3.toFixed(0)} mm³ · ${(camArtifact.overhangAreaRatio * 100).toFixed(1)}%` : '—'}</div></div>
-            <div className="pmd-surface-grouped p-3"><div className="text-[10px] uppercase">CAI Gate / Dice</div><div className="mt-1 text-xs font-black">{caiInspection.status}{caiInspection.status !== 'ABSTAINED' && caiInspection.diceSimilarityCoefficient != null ? ` · DSC=${caiInspection.diceSimilarityCoefficient.toFixed(2)}` : ''}</div></div>
+            <div className="pmd-surface-grouped p-3"><div className="text-[10px] uppercase">CAI Gate / Dice</div><div className="mt-1 text-xs font-black">{caiInspection.status}{caiInspection.status !== 'ABSTAINED' && caiInspection.diceSimilarityCoefficient !== null ? ` · DSC=${caiInspection.diceSimilarityCoefficient.toFixed(2)}` : ' · DSC unavailable'}</div></div>
           </div>
           {cappPlan.status === 'BLOCKED_REGULATORY_GATE' && (
             <p className="rounded-lg border border-red-500/40 bg-red-50 p-2 text-xs font-semibold text-red-900 dark:bg-red-950/50 dark:text-red-100">

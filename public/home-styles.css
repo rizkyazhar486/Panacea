@@ -796,19 +796,31 @@
 }
 
 @media (max-width: 767px) {
+  .panacea-command-topline {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .panacea-command-search-wrap {
+    flex: 1 1 auto;
+    width: 100%;
+    max-width: none;
+  }
+
+  .panacea-command-index-toggle {
+    width: 100%;
+    text-align: center;
+  }
+
   .panacea-bento {
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
   }
 
   .panacea-bento-sidebar {
-    flex-direction: row;
-    overflow-x: auto;
-    padding: 6px;
-    gap: 6px;
-    border-radius: 14px;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
+    display: none;
   }
 
   .panacea-bento-sidebar::-webkit-scrollbar {

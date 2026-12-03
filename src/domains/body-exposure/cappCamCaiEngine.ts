@@ -389,6 +389,12 @@ export function runCaiInspectionGate(input: CaiInspectionInput): CaiInspectionRe
     input.nominalPoints.length === 0 || input.nominalPoints.length !== input.measuredPoints.length) {
     return { ...CAD_CAM_PROVENANCE, status: 'ABSTAINED', reason: 'invalid_cai_point_cloud_input' }
   }
+  const maxAllowedRmse = input.maxAllowedRmseMm ?? input.toleranceMm * 0.75
+  const minDice = input.minDiceRequired ?? 0.9
+  if (!Number.isFinite(maxAllowedRmse) || maxAllowedRmse < 0 ||
+    !Number.isFinite(minDice) || minDice < 0 || minDice > 1) {
+    return { ...CAD_CAM_PROVENANCE, status: 'ABSTAINED', reason: 'invalid_cai_thresholds' }
+  }
   const n = input.nominalPoints.length
   let sumSq = 0
   let sumAbs = 0
@@ -408,6 +414,9 @@ export function runCaiInspectionGate(input: CaiInspectionInput): CaiInspectionRe
     if (d <= input.toleranceMm) inTol++
   }
 
+  if (!Number.isFinite(sumSq) || !Number.isFinite(sumAbs)) {
+    return { ...CAD_CAM_PROVENANCE, status: 'ABSTAINED', reason: 'non_finite_cai_deviation' }
+  }
   const rmseMm = Math.sqrt(sumSq / n)
   const maeMm = sumAbs / n
   const withinToleranceRatio = inTol / n
@@ -421,8 +430,10 @@ export function runCaiInspectionGate(input: CaiInspectionInput): CaiInspectionRe
     diceSimilarityCoefficient = (2 * inter) / (ref.size + meas.size)
   }
 
-  const maxAllowedRmse = input.maxAllowedRmseMm ?? input.toleranceMm * 0.75
-  const minDice = input.minDiceRequired ?? 0.9
+  if (diceSimilarityCoefficient === null && input.minDiceRequired !== undefined) {
+    return { ...CAD_CAM_PROVENANCE, status: 'ABSTAINED', reason: 'required_cai_masks_unavailable' }
+  }
+
   const exceededMetrics: string[] = []
   if (rmseMm > maxAllowedRmse) exceededMetrics.push(`rmse_exceeded(${rmseMm.toFixed(4)}>${maxAllowedRmse.toFixed(4)})`)
   if (maxDev > input.toleranceMm) exceededMetrics.push(`max_deviation_exceeded(${maxDev.toFixed(4)}>${input.toleranceMm.toFixed(4)})`)

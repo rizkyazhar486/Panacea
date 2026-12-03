@@ -4,7 +4,7 @@ import {
   kandunganOksigen, isiSekuncup, curahJantung, fraksiEjeksi,
   hantaranOksigen, konsumsiOksigenFick, rasioEkstraksiOksigen,
   RUJUKAN_HEMODINAMIK as R,
-  BILIK_RUJUKAN, volumeAkhirSistolik, lingkarTekananVolume, kerjaSekuncup, tekananPasif,
+  BILIK_RUJUKAN, volumeAkhirSistolik, lingkarTekananVolume, kerjaSekuncupMilijoule, tekananPasif, tekananAkhirSistolik,
   tekananAkhirSistolik, type ParameterBilik,
 } from '../../lib/hemodinamik'
 
@@ -69,7 +69,7 @@ export const KASUS_HEMODINAMIK: KasusHemodinamik[] = [
       hemoglobin: 15, saturasiArteri: 98, afterload: 170, ees: 2.3,
     },
     pelajaran: 'The ventricle now closes higher up the same ESPVR line, so it ejects less from the same '
-      + 'filling: the loop grows taller and narrower and stroke work rises for less output. Raise '
+      + 'filling: the loop grows taller and narrower. In this case stroke work falls. Raise '
       + 'contractility instead and the line itself rotates, which is a different change altogether.',
   },
 ]
@@ -123,12 +123,11 @@ function Geser({ label, nilai, min, maks, step = 1, onUbah, satuan }: {
  * di sepanjang garis yang sama, dan menaikkan preload hanya melebarkan
  * lingkarnya ke kanan tanpa menyentuh ESPVR sama sekali.
  */
-function LingkarPV({ bilik, berjalan }: { bilik: ParameterBilik; berjalan: boolean }) {
+function LingkarPV({ bilik, berjalan, lingkar }: { bilik: ParameterBilik; berjalan: boolean; lingkar: ReturnType<typeof lingkarTekananVolume> }) {
   const [fase, setFase] = useState(0)
   const rafRef = useRef(0)
   const jamRef = useRef(0)
 
-  const lingkar = useMemo(() => lingkarTekananVolume(bilik), [bilik])
   const esv = volumeAkhirSistolik(bilik)
 
   useEffect(() => {
@@ -156,7 +155,7 @@ function LingkarPV({ bilik, berjalan }: { bilik: ParameterBilik; berjalan: boole
   const kini = lingkar[Math.min(lingkar.length - 1, Math.floor(fase * lingkar.length))]
 
   // ESPVR: garis lurus dari V0, dipotong di afterload.
-  const vEspvr = bilik.v0 + pMaks / bilik.ees
+  const vEspvr = Math.min(vMaks, bilik.v0 + pMaks / bilik.ees)
   // EDPVR: kurva pengisian pasif.
   const edpvr: string[] = []
   for (let i = 0; i <= 40; i++) {
@@ -170,7 +169,7 @@ function LingkarPV({ bilik, berjalan }: { bilik: ParameterBilik; berjalan: boole
       <line x1="34" y1={H - 26} x2={L - 12} y2={H - 26} stroke="currentColor" strokeOpacity="0.25" />
       <line x1="34" y1="16" x2="34" y2={H - 26} stroke="currentColor" strokeOpacity="0.25" />
       <path d={edpvr.join(' ')} fill="none" stroke="currentColor" strokeOpacity="0.3" strokeWidth="1.4" strokeDasharray="4 3" />
-      <line x1={x(bilik.v0)} y1={y(0)} x2={x(Math.min(vMaks, vEspvr))} y2={y(pMaks)}
+      <line x1={x(bilik.v0)} y1={y(0)} x2={x(vEspvr)} y2={y(tekananAkhirSistolik(vEspvr, bilik))}
         stroke="#FF5A1F" strokeWidth="1.6" strokeDasharray="5 3" opacity="0.9" />
       <text x={L - 12} y="24" textAnchor="end" className="fill-current text-[8.5px] font-bold" opacity="0.8" style={{ fill: '#FF5A1F' }}>ESPVR</text>
       <path d={d} fill="rgba(0,191,99,0.12)" stroke="#00BF63" strokeWidth="2.4" strokeLinejoin="round" />
@@ -210,7 +209,8 @@ export function HemodinamikPanel() {
   // dan angka-angkanya tidak bisa menceritakan dua hal yang berbeda.
   const bilik = useMemo(() => ({ ...BILIK_RUJUKAN, afterload, ees, volumeAkhirDiastol: edv }), [afterload, ees, edv])
   const esvLingkar = volumeAkhirSistolik(bilik)
-  const kerja = useMemo(() => kerjaSekuncup(lingkarTekananVolume(bilik)), [bilik])
+  const lingkar = useMemo(() => lingkarTekananVolume(bilik), [bilik])
+  const kerjaMiliJoule = useMemo(() => kerjaSekuncupMilijoule(lingkar), [lingkar])
 
   const h = useMemo(() => {
     const sv = Math.max(0, isiSekuncup(edv, esv))
@@ -268,17 +268,19 @@ export function HemodinamikPanel() {
       <div className="rounded-2xl bg-[var(--pelatih-alas-1,rgba(15,23,42,0.04))] p-3">
         <div className="mb-1 flex items-center justify-between">
           <p className="text-[11px] font-black uppercase tracking-[0.14em] text-neutral-500">Pressure–volume loop</p>
-          <button type="button" onClick={() => setBerjalan((x) => !x)}
+          <button type="button" disabled={!lingkar.length} onClick={() => setBerjalan((x) => !x)}
             className="min-h-[30px] rounded-full border border-neutral-200 px-3 text-[11px] font-black text-ink dark:border-white/10 dark:text-white">
             {berjalan ? 'Pause' : 'Run'}
           </button>
         </div>
-        <LingkarPV bilik={bilik} berjalan={berjalan} />
-        <div className="mt-2 grid grid-cols-3 gap-2">
+        {lingkar.length > 0 ? <>
+          <LingkarPV bilik={bilik} berjalan={berjalan} lingkar={lingkar} />
+          <div className="mt-2 grid grid-cols-3 gap-2">
           <Angka2 nilai={esvLingkar.toFixed(0)} satuan="mL" label="End-systolic" />
           <Angka2 nilai={(edv - esvLingkar).toFixed(0)} satuan="mL" label="Loop width = SV" />
-          <Angka2 nilai={(kerja / 1000).toFixed(1)} satuan="J·10⁻³" label="Stroke work" />
-        </div>
+          <Angka2 nilai={kerjaMiliJoule.toFixed(1)} satuan="mJ" label="Stroke work" />
+          </div>
+        </> : <p role="status">Pressure–volume loop unavailable. Passive filling pressure exceeds the pressure this teaching cycle can reach. Adjust preload, afterload or contractility.</p>}
         <Geser label="Afterload (aortic pressure)" nilai={afterload} min={RENTANG_HEMODINAMIK.afterload.min} maks={RENTANG_HEMODINAMIK.afterload.maks} onUbah={setAfterload} satuan="mmHg" />
         <Geser label="Contractility (Ees)" nilai={ees} min={RENTANG_HEMODINAMIK.ees.min} maks={RENTANG_HEMODINAMIK.ees.maks} step={0.1} onUbah={setEes} satuan="mmHg/mL" />
         <Prosa kelas="mt-2 text-[11.5px] leading-relaxed text-neutral-600 dark:text-neutral-400">
