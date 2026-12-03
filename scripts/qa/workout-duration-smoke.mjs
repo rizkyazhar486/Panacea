@@ -21,6 +21,8 @@ try {
       localStorage.setItem('panacea_onboarded_v1','1'); localStorage.setItem('panacea_assessment_prompt_v1','1')
     }, rows)
     await page.goto(`${origin}/#/`, { waitUntil: 'domcontentloaded' }); await page.reload({ waitUntil: 'domcontentloaded' })
+    const toolsTab = page.locator('nav[aria-label="Home sections"] button', { hasText: 'Tools' }).first()
+    if (await toolsTab.count()) await toolsTab.click()
     const fold = page.locator('details.fold', { has: page.getByText('Widgets', { exact: true }) }).first()
     await fold.waitFor(); if (await fold.getAttribute('open') === null) await fold.locator('summary').click()
   }

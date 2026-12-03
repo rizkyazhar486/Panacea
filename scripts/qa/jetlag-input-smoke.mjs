@@ -13,7 +13,7 @@ try {
  await page.evaluate(({s,k})=>{localStorage.clear();localStorage.setItem('panaceamed.session.v1',JSON.stringify(s));localStorage.setItem('pmd-home-widgets',JSON.stringify(['jetlag']));localStorage.setItem('panacea_onboarded_v1','1');localStorage.setItem('panacea_assessment_prompt_v1','1');localStorage.setItem('pmd_jetlag_v1',JSON.stringify({selisih:'Infinity',tanggal:'2026-02-31'}));localStorage.setItem(k,JSON.stringify({selisih:'Infinity',tanggal:'2026-02-31'}))},{s:session('jetlag-a'),k:key('jetlag-a')})
  await page.goto(`${origin}/#/`,{waitUntil:'domcontentloaded'});await page.reload({waitUntil:'domcontentloaded'})
  const hours=page.getByLabel('Destination hour difference',{exact:true});const date=page.getByLabel('Departure date',{exact:true})
- async function openWidget(){await hours.waitFor({state:'attached'});const closed=hours.locator('xpath=ancestor::details[not(@open)]');if(await closed.count())await closed.first().locator('summary').first().click();await hours.waitFor()}
+ async function openWidget(){const toolsTab=page.locator('nav[aria-label="Home sections"] button',{hasText:'Tools'}).first();if(await toolsTab.count())await toolsTab.click();await hours.waitFor({state:'attached'});const closed=hours.locator('xpath=ancestor::details[not(@open)]');if(await closed.count())await closed.first().locator('summary').first().click();await hours.waitFor()}
  await openWidget()
  const widget=hours.locator('xpath=ancestor::section[1]')
  assert.equal(await hours.inputValue(),'','invalid saved hours must remain unknown')
