@@ -5,8 +5,39 @@ import {
   solveLinearElasticFea1D,
   solveVascularStenosisCfd1D,
 } from '../../domains/body-exposure/computationalEngineeringSolvers'
+import {
+  simulateCoupledPhysiologyStateSpace,
+  simulatePharmacokineticsRk4,
+  solveMichaelisMenten,
+  solveReceptorOccupancy,
+} from '../../domains/body-exposure/molecularPharmacologySolvers'
+import {
+  createCappProcessPlan,
+  generateCamResearchArtifacts,
+  runCaiInspectionGate,
+} from '../../domains/body-exposure/cappCamCaiEngine'
 
-type SolverTab = 'fea' | 'cfd' | 'neural' | 'robotics'
+type SolverTab = 'fea' | 'cfd' | 'neural' | 'robotics' | 'pkpd' | 'physiology' | 'capp_cam_cai'
+
+function buildSvgPolyline(points: ReadonlyArray<{ x: number; y: number }>, width = 320, height = 96): string {
+  if (points.length < 2) return ''
+  const xs = points.map((p) => p.x)
+  const ys = points.map((p) => p.y)
+  const minX = Math.min(...xs)
+  const maxX = Math.max(...xs)
+  const minY = Math.min(...ys)
+  const maxY = Math.max(...ys)
+  const dx = maxX - minX || 1
+  const dy = maxY - minY || 1
+  const pad = 8
+  return points
+    .map((p) => {
+      const px = pad + ((p.x - minX) / dx) * (width - pad * 2)
+      const py = height - pad - ((p.y - minY) / dy) * (height - pad * 2)
+      return `${px.toFixed(1)},${py.toFixed(1)}`
+    })
+    .join(' ')
+}
 
 export function ComputationalSolversLabPanel() {
   const [tab, setTab] = useState<SolverTab>('fea')
@@ -26,6 +57,23 @@ export function ComputationalSolversLabPanel() {
   // Robotics SIL Watchdog state
   const [targetDeg, setTargetDeg] = useState(45)
   const [simulateCommLoss, setSimulateCommLoss] = useState(false)
+
+  // Molecular Pharmacology PK-PD RK4 state
+  const [pkMode, setPkMode] = useState<'one_compartment_iv_bolus' | 'one_compartment_oral' | 'two_compartment_iv'>('one_compartment_oral')
+  const [pkDoseMg, setPkDoseMg] = useState(400)
+  const [pkClearance, setPkClearance] = useState(6)
+  const [pkInhibitorUm, setPkInhibitorUm] = useState(10)
+
+  // Coupled Physiology (Poiseuille + DO2/VO2 + Bergman Minimal Model) state
+  const [physHr, setPhysHr] = useState(74)
+  const [physRadiusPct, setPhysRadiusPct] = useState(85)
+  const [physGlucoseLoad, setPhysGlucoseLoad] = useState(75)
+  const [physInsulinBolus, setPhysInsulinBolus] = useState(35)
+
+  // Virtual CAPP / CAM / CAI state
+  const [cappUse, setCappUse] = useState<'surgical_planning_phantom' | 'anatomical_teaching_model' | 'clinical_implant'>('surgical_planning_phantom')
+  const [camLayerMm, setCamLayerMm] = useState(1.5)
+  const [caiInjectDefect, setCaiInjectDefect] = useState(false)
 
   const fea = useMemo(
     () =>
@@ -82,6 +130,140 @@ export function ComputationalSolversLabPanel() {
     [targetDeg, simulateCommLoss],
   )
 
+  const pkResult = useMemo(() => {
+    if (pkMode === 'one_compartment_iv_bolus') {
+      return simulatePharmacokineticsRk4({
+        mode: 'one_compartment_iv_bolus',
+        doseMg: pkDoseMg,
+        clearanceLPerH: pkClearance,
+        volumeL: 25,
+        horizonHours: 16,
+        stepHours: 0.1,
+      })
+    }
+    if (pkMode === 'one_compartment_oral') {
+      return simulatePharmacokineticsRk4({
+        mode: 'one_compartment_oral',
+        doseMg: pkDoseMg,
+        bioavailabilityF: 0.85,
+        absorptionRateKaPerH: 1.2,
+        clearanceLPerH: pkClearance,
+        volumeL: 30,
+        horizonHours: 16,
+        stepHours: 0.1,
+      })
+    }
+    return simulatePharmacokineticsRk4({
+      mode: 'two_compartment_iv',
+      doseMg: pkDoseMg,
+      clearanceLPerH: pkClearance,
+      volumeCentralL: 20,
+      intercompartmentClearanceQ: 8,
+      volumePeripheralL: 40,
+      horizonHours: 16,
+      stepHours: 0.1,
+    })
+  }, [pkMode, pkDoseMg, pkClearance])
+
+  const receptorPd = useMemo(
+    () =>
+      solveReceptorOccupancy({
+        ligandConcentrationNm: pkResult.status === 'COMPUTED' ? pkResult.cMaxMgPerL * 2.5 : 0,
+        kdNm: 15,
+        hillCoefficient: 1.4,
+        emaxPercent: 85,
+        baselinePercent: 5,
+      }),
+    [pkResult],
+  )
+
+  const mmClearance = useMemo(
+    () =>
+      solveMichaelisMenten({
+        substrateConcentrationUm: 25,
+        vmaxUmPerMin: 100,
+        kmUm: 25,
+        competitiveInhibitorUm: pkInhibitorUm,
+        kiUm: 10,
+      }),
+    [pkInhibitorUm],
+  )
+
+  const coupledPhys = useMemo(
+    () =>
+      simulateCoupledPhysiologyStateSpace({
+        heartRateBpm: physHr,
+        strokeVolumeMl: 72,
+        cvpMmHg: 4,
+        baselineSvrMmHgMinPerL: 16,
+        baselineRadiusMm: 2.0,
+        actualRadiusMm: Math.max(0.8, (2.0 * physRadiusPct) / 100),
+        hemoglobinGPerDl: 14,
+        saO2Fraction: 0.98,
+        paO2MmHg: 95,
+        svO2Fraction: 0.72,
+        basalGlucoseMgDl: 90,
+        basalInsulinUUmL: 10,
+        glucoseLoadMgDl: physGlucoseLoad,
+        insulinBolusUUmL: physInsulinBolus,
+        horizonMin: 120,
+        stepMin: 2,
+      }),
+    [physHr, physRadiusPct, physGlucoseLoad, physInsulinBolus],
+  )
+
+  const cappPlan = useMemo(
+    () =>
+      createCappProcessPlan({
+        partId: cappUse === 'clinical_implant' ? 'IMPLANT-BLOCKED-DEMO' : 'PHANTOM-VASC-01',
+        intendedUse: cappUse,
+        process: 'sla_resin',
+        material: 'clear_photopolymer_resin',
+        nominalToleranceMm: 0.2,
+      }),
+    [cappUse],
+  )
+
+  const camArtifact = useMemo(
+    () =>
+      generateCamResearchArtifacts({
+        solidName: 'stepped_phantom',
+        geometry: {
+          kind: 'stepped_phantom_cylinder',
+          outerRadiusMm: 10,
+          stepRadiusMm: 15,
+          lowerHeightMm: 6,
+          upperHeightMm: 6,
+          radialSegments: 36,
+        },
+        layerThicknessMm: camLayerMm,
+        overhangAngleDeg: 45,
+      }),
+    [camLayerMm],
+  )
+
+  const caiInspection = useMemo(() => {
+    const nominal = [
+      { x: 0, y: 0, z: 0 },
+      { x: 10, y: 0, z: 0 },
+      { x: 0, y: 10, z: 0 },
+      { x: 10, y: 10, z: 10 },
+    ]
+    return runCaiInspectionGate({
+      inspectionId: caiInjectDefect ? 'CAI-NCR-DEMO' : 'CAI-PASS-DEMO',
+      partId: 'PHANTOM-VASC-01',
+      toleranceMm: 0.2,
+      nominalPoints: nominal,
+      measuredPoints: nominal.map((p, i) => ({
+        x: p.x + (caiInjectDefect && i === 0 ? 0.65 : 0.04),
+        y: p.y,
+        z: p.z,
+      })),
+      referenceMaskVoxels: ['v1', 'v2', 'v3', 'v4'],
+      measuredMaskVoxels: caiInjectDefect ? ['v1', 'v2', 'v9'] : ['v1', 'v2', 'v3', 'v4'],
+    })
+  }, [caiInjectDefect])
+
   return (
     <section
       aria-label="Verified Computational Engineering Solvers Lab"
@@ -90,9 +272,11 @@ export function ComputationalSolversLabPanel() {
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/10 pb-3 dark:border-white/10">
         <div>
           <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
-            M3 Software-Verified Numerical Solvers · Educational / Research Only
+            M3–M4 Verified Numerical Solvers · Educational / Research Only
           </p>
-          <h3 className="text-base font-extrabold">Live FEA · CFD · Neural RK4 · Robotics SIL Workbench</h3>
+          <h3 className="text-base font-extrabold">
+            Live FEA · CFD · Neural RK4 · Robotics SIL · PK-PD · Coupled Physiology · CAPP/CAM/CAI
+          </h3>
         </div>
         <span className="rounded-full bg-amber-100 px-2.5 py-1 font-mono text-[10px] font-bold text-amber-900 dark:bg-amber-500/20 dark:text-amber-200">
           SIMULATED · NOT FOR CLINICAL USE
@@ -105,7 +289,10 @@ export function ComputationalSolversLabPanel() {
             { id: 'fea', label: 'FEA (K u = f)' },
             { id: 'cfd', label: 'CFD (1D Vessel)' },
             { id: 'neural', label: 'Neural (HH RK4)' },
-            { id: 'robotics', label: 'Robotics SIL Watchdog' },
+            { id: 'robotics', label: 'Robotics SIL' },
+            { id: 'pkpd', label: 'PK-PD (RK4)' },
+            { id: 'physiology', label: 'Coupled Physiology' },
+            { id: 'capp_cam_cai', label: 'CAPP / CAM / CAI' },
           ] as const
         ).map((t) => (
           <button
@@ -213,6 +400,135 @@ export function ComputationalSolversLabPanel() {
           {sil.warnings.length > 0 && (
             <p className="rounded-lg border border-red-500/40 bg-red-50 p-2 text-xs font-semibold text-red-900 dark:bg-red-950/50 dark:text-red-100">
               {sil.warnings.join(' ')}
+            </p>
+          )}
+        </div>
+      )}
+
+      {tab === 'pkpd' && pkResult.status === 'COMPUTED' && (
+        <div className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-4">
+            <label className="text-xs font-bold">
+              PK Compartment Model
+              <select
+                value={pkMode}
+                onChange={(e) => setPkMode(e.target.value as typeof pkMode)}
+                className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-2 text-xs font-bold text-slate-900 dark:border-white/15 dark:bg-slate-950 dark:text-white"
+              >
+                <option value="one_compartment_oral">1-Comp Oral (Bateman RK4)</option>
+                <option value="one_compartment_iv_bolus">1-Comp IV Bolus (RK4)</option>
+                <option value="two_compartment_iv">2-Comp IV Distribution (RK4)</option>
+              </select>
+            </label>
+            <label className="text-xs font-bold">
+              Dose: {pkDoseMg} mg
+              <input type="range" min={50} max={1000} step={50} value={pkDoseMg} onChange={(e) => setPkDoseMg(Number(e.target.value))} className="mt-1 w-full" />
+            </label>
+            <label className="text-xs font-bold">
+              Clearance CL: {pkClearance} L/h
+              <input type="range" min={1} max={15} step={1} value={pkClearance} onChange={(e) => setPkClearance(Number(e.target.value))} className="mt-1 w-full" />
+            </label>
+            <label className="text-xs font-bold">
+              Competitive Inhibitor [I]: {pkInhibitorUm} µM
+              <input type="range" min={0} max={40} step={2} value={pkInhibitorUm} onChange={(e) => setPkInhibitorUm(Number(e.target.value))} className="mt-1 w-full" />
+            </label>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-4 font-mono text-xs">
+            <div className="pmd-surface-grouped p-3"><div className="text-[10px] uppercase">Cmax / Tmax</div><div className="mt-1 text-sm font-black">{pkResult.cMaxMgPerL.toFixed(2)} mg/L @ {pkResult.tMaxHours.toFixed(1)}h</div></div>
+            <div className="pmd-surface-grouped p-3"><div className="text-[10px] uppercase">AUC (0–16h)</div><div className="mt-1 text-sm font-black">{pkResult.aucTrapMgHPerL.toFixed(1)} mg·h/L</div></div>
+            <div className="pmd-surface-grouped p-3"><div className="text-[10px] uppercase">Hill Occupancy / E</div><div className="mt-1 text-sm font-black">{receptorPd.status === 'COMPUTED' ? `${(receptorPd.occupancyFraction * 100).toFixed(0)}% · ${receptorPd.effectPercent.toFixed(1)}%` : '—'}</div></div>
+            <div className="pmd-surface-grouped p-3"><div className="text-[10px] uppercase">Mass Err / MM v</div><div className="mt-1 text-sm font-black">{pkResult.maxMassBalanceRelError.toExponential(1)} · {mmClearance.status === 'COMPUTED' ? `${mmClearance.velocityUmPerMin.toFixed(1)} µM/m` : '—'}</div></div>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-white/5">
+            <p className="text-[11px] font-bold">RK4 Plasma Concentration Trajectory (0–16 h) · Analytical max abs err: {pkResult.maxAnalyticalAbsError !== null ? pkResult.maxAnalyticalAbsError.toExponential(2) : '2-comp numerical'}</p>
+            <svg viewBox="0 0 320 96" className="mt-2 h-24 w-full" role="img" aria-label="PK-PD RK4 concentration-time curve">
+              <polyline
+                fill="none"
+                stroke="#047857"
+                strokeWidth="2.5"
+                points={buildSvgPolyline(pkResult.samples.map((s) => ({ x: s.tHours, y: s.concentrationMgPerL })))}
+              />
+            </svg>
+          </div>
+          <p className="text-[11px] text-slate-600 dark:text-slate-300">
+            Mechanistic research-only PK-PD simulation (`clinicallyReviewed=false`). Never convert exploratory dose–exposure curves directly into patient prescriptions.
+          </p>
+        </div>
+      )}
+
+      {tab === 'physiology' && coupledPhys.status === 'COMPUTED' && (
+        <div className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-4">
+            <label className="text-xs font-bold">
+              Heart Rate: {physHr} bpm
+              <input type="range" min={45} max={160} step={2} value={physHr} onChange={(e) => setPhysHr(Number(e.target.value))} className="mt-1 w-full" />
+            </label>
+            <label className="text-xs font-bold">
+              Arteriolar Radius: {physRadiusPct}%
+              <input type="range" min={55} max={125} step={5} value={physRadiusPct} onChange={(e) => setPhysRadiusPct(Number(e.target.value))} className="mt-1 w-full" />
+            </label>
+            <label className="text-xs font-bold">
+              Glucose Load: {physGlucoseLoad} mg/dL
+              <input type="range" min={0} max={120} step={5} value={physGlucoseLoad} onChange={(e) => setPhysGlucoseLoad(Number(e.target.value))} className="mt-1 w-full" />
+            </label>
+            <label className="text-xs font-bold">
+              Insulin Response: {physInsulinBolus} µU/mL
+              <input type="range" min={0} max={80} step={5} value={physInsulinBolus} onChange={(e) => setPhysInsulinBolus(Number(e.target.value))} className="mt-1 w-full" />
+            </label>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-4 font-mono text-xs">
+            <div className="pmd-surface-grouped p-3"><div className="text-[10px] uppercase">CO / MAP</div><div className="mt-1 text-sm font-black">{coupledPhys.cardiacOutputLPerMin.toFixed(2)} L/m · {coupledPhys.meanArterialPressureMmHg.toFixed(0)} mmHg</div></div>
+            <div className="pmd-surface-grouped p-3"><div className="text-[10px] uppercase">Poiseuille (r₀/r)⁴</div><div className="mt-1 text-sm font-black">{coupledPhys.poiseuilleResistanceMultiplier.toFixed(2)}× SVR</div></div>
+            <div className="pmd-surface-grouped p-3"><div className="text-[10px] uppercase">DO₂ / Fick VO₂</div><div className="mt-1 text-sm font-black">{coupledPhys.oxygenDeliveryDo2MlPerMin.toFixed(0)} / {coupledPhys.fickVo2MlPerMin.toFixed(0)} mL/m</div></div>
+            <div className="pmd-surface-grouped p-3"><div className="text-[10px] uppercase">Peak / Final Glucose</div><div className="mt-1 text-sm font-black">{coupledPhys.peakGlucoseMgDl.toFixed(0)} → {coupledPhys.finalGlucoseMgDl.toFixed(0)} mg/dL</div></div>
+          </div>
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-white/5">
+            <p className="text-[11px] font-bold">Coupled Bergman Glucose–Insulin RK4 Trajectory (0–120 min) · O₂ convention: {coupledPhys.oxygenContentConventionId}</p>
+            <svg viewBox="0 0 320 96" className="mt-2 h-24 w-full" role="img" aria-label="Coupled glucose trajectory">
+              <polyline
+                fill="none"
+                stroke="#047857"
+                strokeWidth="2.5"
+                points={buildSvgPolyline(coupledPhys.glucoseTrajectory.map((p) => ({ x: p.tMin, y: p.glucoseMgDl })))}
+              />
+            </svg>
+          </div>
+        </div>
+      )}
+
+      {tab === 'capp_cam_cai' && (
+        <div className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-3">
+            <label className="text-xs font-bold">
+              CAPP Intended Use Gate
+              <select
+                value={cappUse}
+                onChange={(e) => setCappUse(e.target.value as typeof cappUse)}
+                className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-2 text-xs font-bold text-slate-900 dark:border-white/15 dark:bg-slate-950 dark:text-white"
+              >
+                <option value="surgical_planning_phantom">Surgical Planning Phantom (Research)</option>
+                <option value="anatomical_teaching_model">Anatomical Teaching Model (Research)</option>
+                <option value="clinical_implant">Clinical Implant Attempt (Must Block)</option>
+              </select>
+            </label>
+            <label className="text-xs font-bold">
+              CAM Slice Layer Thickness: {camLayerMm.toFixed(1)} mm
+              <input type="range" min={0.5} max={3.0} step={0.5} value={camLayerMm} onChange={(e) => setCamLayerMm(Number(e.target.value))} className="mt-1 w-full" />
+            </label>
+            <label className="flex min-h-[44px] items-center gap-2 self-end text-xs font-bold">
+              <input type="checkbox" checked={caiInjectDefect} onChange={(e) => setCaiInjectDefect(e.target.checked)} />
+              <span>Inject 0.65 mm CAI defect (triggers NCR/CAPA quarantine)</span>
+            </label>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-4 font-mono text-xs">
+            <div className="pmd-surface-grouped p-3"><div className="text-[10px] uppercase">CAPP Gate Status</div><div className="mt-1 text-xs font-black">{cappPlan.status}</div></div>
+            <div className="pmd-surface-grouped p-3"><div className="text-[10px] uppercase">CAM Manifold / Slices</div><div className="mt-1 text-xs font-black">{camArtifact.status === 'COMPUTED' ? `${camArtifact.isManifold ? 'Watertight' : 'Open'} · ${camArtifact.slices.length} Z-slices` : 'Abstained'}</div></div>
+            <div className="pmd-surface-grouped p-3"><div className="text-[10px] uppercase">Signed Vol / Overhang</div><div className="mt-1 text-xs font-black">{camArtifact.status === 'COMPUTED' ? `${camArtifact.signedVolumeMm3.toFixed(0)} mm³ · ${(camArtifact.overhangAreaRatio * 100).toFixed(1)}%` : '—'}</div></div>
+            <div className="pmd-surface-grouped p-3"><div className="text-[10px] uppercase">CAI Gate / Dice</div><div className="mt-1 text-xs font-black">{caiInspection.status}{caiInspection.status !== 'ABSTAINED' ? ` · DSC=${caiInspection.diceSimilarityCoefficient.toFixed(2)}` : ''}</div></div>
+          </div>
+          {cappPlan.status === 'BLOCKED_REGULATORY_GATE' && (
+            <p className="rounded-lg border border-red-500/40 bg-red-50 p-2 text-xs font-semibold text-red-900 dark:bg-red-950/50 dark:text-red-100">
+              CAPP Regulatory Gate Blocked: physical clinical implant manufacturing &amp; release remain strictly prohibited without ISO 13485 QMS &amp; regulatory clearance.
             </p>
           )}
         </div>

@@ -222,4 +222,16 @@ import {
   }
 }
 
+
+// Benchmark 9 (Wave 2 Reality Digital Twin UI Integration & DEFERRED_EXTERNAL_AGREEMENT Policy)
+{
+  const panelSrc = readFileSync('src/components/scan/ComputationalSolversLabPanel.tsx', 'utf8')
+  assert.ok(panelSrc.includes('simulatePharmacokineticsRk4'), 'Digital Twin workbench must wire RK4 PK-PD solver')
+  assert.ok(panelSrc.includes('simulateCoupledPhysiologyStateSpace'), 'Digital Twin workbench must wire coupled physiology ODE solver')
+  assert.ok(panelSrc.includes('createCappProcessPlan') && panelSrc.includes('generateCamResearchArtifacts') && panelSrc.includes('runCaiInspectionGate'), 'Digital Twin workbench must wire CAPP/CAM/CAI pipeline')
+  assert.doesNotMatch(panelSrc, /bg-\[#00a857\]/, 'Digital Twin workbench must preserve WCAG AA contrast')
+  const invRaw = readFileSync('governance/SCIENTIFIC_CAPABILITY_INVENTORY.json', 'utf8')
+  assert.ok(invRaw.includes('DEFERRED_EXTERNAL_AGREEMENT'), 'Capability inventory must record DEFERRED_EXTERNAL_AGREEMENT status')
+}
+
 console.log('computational-engineering-vv-benchmarks: PASS (CAD/FEA/CFD/MBD/HH-RK4/Robotics-SIL/CAPP-CAM-CAI/V&V-Metrics & 26-category M0-M6 inventory verified).')
