@@ -49,14 +49,14 @@ export function HealthSnapshot({ className = '' }: { className?: string }) {
       <div className="mt-3 flex flex-wrap gap-2">
         <Link
           to="/health-data"
-          className="inline-flex min-h-[36px] flex-1 items-center justify-center rounded-xl border border-black/10 bg-white px-3 text-xs font-bold text-slate-800 transition hover:bg-slate-50 dark:border-white/15 dark:bg-white/10 dark:text-white dark:hover:bg-white/15"
+          className="inline-flex min-h-[44px] lg:min-h-[36px] flex-1 items-center justify-center rounded-xl border border-black/10 bg-white px-3 text-xs font-bold text-slate-800 transition hover:bg-slate-50 dark:border-white/15 dark:bg-white/10 dark:text-white dark:hover:bg-white/15"
         >
           + Add Measurements
         </Link>
         <Link
           to="/sync"
-          style={{ backgroundColor: '#00a857', color: '#ffffff' }}
-          className="inline-flex min-h-[36px] flex-1 items-center justify-center rounded-xl px-3 text-xs font-bold transition hover:brightness-95"
+          style={{ backgroundColor: '#047857', color: '#ffffff' }}
+          className="inline-flex min-h-[44px] lg:min-h-[36px] flex-1 items-center justify-center rounded-xl px-3 text-xs font-bold transition hover:brightness-95"
         >
           Pair Device →
         </Link>

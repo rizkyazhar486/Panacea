@@ -1,13 +1,17 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useOptionalStore } from '../../lib/store'
 import { readUnifiedLocalVitals } from '../../domains/identity/localRecovery'
 import { evaluateGtaCharacterPersonification } from '../../domains/character/index.ts'
 import {
+  ATTRIBUTE_PROVENANCE_META,
+  REAL_WORLD_CAE_SCENARIOS,
+  TARGET_ARCHETYPES,
   buildParametricAnatomicalCad,
   evaluateArchetypeComparison,
-  evaluateBiomechanicalCae,
-  TARGET_ARCHETYPES,
+  evaluateRealWorldPhysiologyCae,
+  type RealWorldCaeCondition,
+  type RealWorldCaeScenarioId,
   type TargetArchetypeId,
 } from '../../domains/body-exposure/biomedicalCadCaeEngine'
 import { evaluateOpticalSkinScan } from '../../domains/scan/index.ts'
@@ -20,6 +24,8 @@ import { computeOneWayAnova, computeRepeatedMeasuresAnova } from '../../domains/
 import { InfoDisclosure } from '../ui/InfoDisclosure'
 import { triggerSafeBrowserDownload } from '../sync/autoExportBrowserAdapter'
 import { sanitizeExportFilename, sha256Hex } from '../../lib/export/autoExportEngine'
+
+const ComputationalSolversLabPanel = lazy(() => import('./ComputationalSolversLabPanel'))
 
 type ScanTab = 'builder' | 'cad' | 'skin' | 'neuro' | 'anova'
 type ScanStep = 0 | 1 | 2 | 3
@@ -69,23 +75,33 @@ export function DigitalTwinScanFlow({
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
 
-  // Builder / Archetype state
+  // Builder / Archetype & honest data-provenance state
   const [archetypeId, setArchetypeId] = useState<TargetArchetypeId>('longevity_lean')
   const [compareTarget, setCompareTarget] = useState(true)
+  const [previewSimulation, setPreviewSimulation] = useState(false)
 
-  // CAD / CAE state
+  // CAD (3D parametric geometry) + CAE (real-world physiological validation) state
   const [cadView, setCadView] = useState<'cad' | 'cae' | 'anatomy'>('cae')
+  const [cadHeightCm, setCadHeightCm] = useState<number>(() => vitals.heightCm ?? 173)
+  const [cadWeightKg, setCadWeightKg] = useState<number>(() => vitals.weightKg ?? 68)
+  const [cadBodyFatPct, setCadBodyFatPct] = useState<number>(() => vitals.bodyFatPct ?? 17)
+  const [cadKyphosisDeg, setCadKyphosisDeg] = useState<number>(30)
+  const [caeScenarioId, setCaeScenarioId] = useState<RealWorldCaeScenarioId>('baseline_rest')
+  const [caeCondition, setCaeCondition] = useState<RealWorldCaeCondition>(() => REAL_WORLD_CAE_SCENARIOS[0].condition)
 
-  // Skin optical ROI state (sampled from camera canvas or baseline optical fixture)
-  const [skinOptical, setSkinOptical] = useState({
-    meanLuminance01: 0.56,
-    toneStdDev01: 0.085,
-    redGreenDelta: 0.055,
-    edgeEnergy01: 0.21,
-    pigmentContrast01: 0.17,
-    specularUniformity01: 0.76,
-  })
-  const [skinCaptureNote, setSkinCaptureNote] = useState('Optical baseline')
+  // Skin Digital Twin Camera & Optical ROI state (fail-closed until user captures)
+  const [skinFacing, setSkinFacing] = useState<'environment' | 'user'>('environment')
+  const [skinCameraActive, setSkinCameraActive] = useState(false)
+  const [skinCameraStatus, setSkinCameraStatus] = useState('Camera idle — start camera or capture photo')
+  const [skinOptical, setSkinOptical] = useState<{
+    meanLuminance01: number; toneStdDev01: number; redGreenDelta: number
+    edgeEnergy01: number; pigmentContrast01: number; specularUniformity01: number
+  } | null>(null)
+  const [skinSourceKind, setSkinSourceKind] = useState<'none' | 'live_camera' | 'uploaded_photo' | 'calibration_fixture'>('none')
+  const [skinPreviewUrl, setSkinPreviewUrl] = useState<string | null>(null)
+  const skinVideoRef = useRef<HTMLVideoElement | null>(null)
+  const skinStreamRef = useRef<MediaStream | null>(null)
+  const skinFileRef = useRef<HTMLInputElement | null>(null)
 
   // Neuro qEEG + OSA state (raw strings: blank never coerced to 0)
   const [eegDevice, setEegDevice] = useState<EegDeviceVendor>('muse')
@@ -103,6 +119,8 @@ export function DigitalTwinScanFlow({
     return () => {
       streamRef.current?.getTracks().forEach((t) => t.stop())
       streamRef.current = null
+      skinStreamRef.current?.getTracks().forEach((t) => t.stop())
+      skinStreamRef.current = null
     }
   }, [])
 
@@ -137,112 +155,111 @@ export function DigitalTwinScanFlow({
     setStep((cur) => (cur < 3 ? ((cur + 1) as ScanStep) : 0))
   }
 
-  const sampleSkinFrame = () => {
-    const video = videoRef.current
-    if (video && cameraActive && video.videoWidth > 0 && video.videoHeight > 0) {
-      try {
-        const c = document.createElement('canvas')
-        c.width = 64
-        c.height = 64
-        const ctx = c.getContext('2d')
-        if (ctx) {
-          ctx.drawImage(video, 0, 0, 64, 64)
-          const { data } = ctx.getImageData(16, 16, 32, 32)
-          let sumL = 0
-          let sumRG = 0
-          const lums: number[] = []
-          for (let i = 0; i < data.length; i += 4) {
-            const r = data[i] / 255
-            const g = data[i + 1] / 255
-            const b = data[i + 2] / 255
-            const lum = 0.299 * r + 0.587 * g + 0.114 * b
-            lums.push(lum)
-            sumL += lum
-            sumRG += r - g
-          }
-          const n = Math.max(1, lums.length)
-          const meanL = sumL / n
-          const variance = lums.reduce((acc, v) => acc + (v - meanL) ** 2, 0) / n
-          const stdL = Math.sqrt(variance)
-          setSkinOptical({
-            meanLuminance01: Math.max(0.18, Math.min(0.88, Number(meanL.toFixed(3)))),
-            toneStdDev01: Math.min(0.45, Number(stdL.toFixed(3))),
-            redGreenDelta: Math.max(-0.4, Math.min(0.4, Number((sumRG / n).toFixed(3)))),
-            edgeEnergy01: Math.min(0.95, Number((stdL * 2.4).toFixed(3))),
-            pigmentContrast01: Math.min(0.95, Number((stdL * 1.9).toFixed(3))),
-            specularUniformity01: Math.max(0.2, Math.min(0.95, Number((1 - stdL * 1.8).toFixed(3)))),
-          })
-          setSkinCaptureNote('Camera ROI sampled')
-          return
-        }
-      } catch { /* fallback to optical calibration below */ }
+  const decodeOpticalRoi = (source: CanvasImageSource, w: number, h: number) => {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 128
+    const ctx = c.getContext('2d'); if (!ctx || w <= 0 || h <= 0) return null
+    const side = Math.min(w, h)
+    ctx.drawImage(source, Math.max(0, (w - side) / 2), Math.max(0, (h - side) / 2), side, side, 0, 0, 128, 128)
+    const { data } = ctx.getImageData(32, 32, 64, 64)
+    let sumL = 0, sumRG = 0
+    const lums: number[] = []
+    for (let i = 0; i < data.length; i += 4) {
+      const r = data[i] / 255, g = data[i + 1] / 255, b = data[i + 2] / 255
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b
+      lums.push(lum); sumL += lum; sumRG += r - g
     }
-    setSkinCaptureNote('Optical ROI calibrated')
+    const n = Math.max(1, lums.length), meanL = sumL / n
+    const stdL = Math.sqrt(lums.reduce((a, v) => a + (v - meanL) ** 2, 0) / n)
+    return {
+      sample: {
+        meanLuminance01: Math.max(0.18, Math.min(0.88, Number(meanL.toFixed(3)))),
+        toneStdDev01: Math.min(0.45, Number(stdL.toFixed(3))),
+        redGreenDelta: Math.max(-0.4, Math.min(0.4, Number((sumRG / n).toFixed(3)))),
+        edgeEnergy01: Math.min(0.95, Number((stdL * 2.4).toFixed(3))),
+        pigmentContrast01: Math.min(0.95, Number((stdL * 1.9).toFixed(3))),
+        specularUniformity01: Math.max(0.2, Math.min(0.95, Number((1 - stdL * 1.8).toFixed(3)))),
+      },
+      preview: c.toDataURL('image/jpeg', 0.82),
+    }
   }
 
-  // Pure domain evaluations
-  const persona = useMemo(
-    () =>
-      evaluateGtaCharacterPersonification({
-        profileKey,
-        mrn,
-        heightCm: vitals.heightCm ?? 173,
-        weightKg: vitals.weightKg ?? 68,
-        bodyFatPct: vitals.bodyFatPct,
-        restingHrBpm: vitals.restingHr ?? vitals.heartRate,
-        hrvMs: vitals.hrvMs,
-        vo2max: vitals.vo2max,
-        dailySteps: vitals.steps,
-        sleepHours: vitals.sleepH,
-      }),
-    [profileKey, mrn, vitals],
-  )
+  const toggleSkinCamera = async (facing: 'environment' | 'user' = skinFacing) => {
+    if (skinCameraActive && facing === skinFacing) {
+      skinStreamRef.current?.getTracks().forEach((t) => t.stop()); skinStreamRef.current = null
+      if (skinVideoRef.current) skinVideoRef.current.srcObject = null
+      setSkinCameraActive(false); setSkinCameraStatus('Camera stopped'); return
+    }
+    skinStreamRef.current?.getTracks().forEach((t) => t.stop()); skinStreamRef.current = null
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      setSkinCameraStatus('Live camera unavailable — use Take / Upload Skin Photo below'); return
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing } }, audio: false })
+      skinStreamRef.current = stream; setSkinFacing(facing); setSkinCameraActive(true)
+      setSkinCameraStatus(`Live (${facing === 'environment' ? 'Rear macro' : 'Front'}) — align skin & capture`)
+      requestAnimationFrame(() => { if (skinVideoRef.current) { skinVideoRef.current.srcObject = stream; void skinVideoRef.current.play().catch(() => {}) } })
+    } catch { setSkinCameraActive(false); setSkinCameraStatus('Permission denied — use Take / Upload Skin Photo') }
+  }
 
-  const archetype = useMemo(
-    () =>
-      evaluateArchetypeComparison(
-        {
-          vo2max: vitals.vo2max ?? null,
-          hrvMs: vitals.hrvMs ?? null,
-          sleepHours: vitals.sleepH ?? null,
-          restingHrBpm: vitals.restingHr ?? vitals.heartRate ?? null,
-          bodyFatPct: vitals.bodyFatPct ?? null,
-          cognitiveScore0100: 82,
-          biologicalAgeDeltaYears: -1.4,
-        },
-        archetypeId,
-      ),
-    [vitals, archetypeId],
-  )
+  const sampleSkinFrame = () => {
+    const v = skinVideoRef.current
+    if (!v || !skinCameraActive || v.videoWidth <= 0 || v.videoHeight <= 0) {
+      setSkinCameraStatus('Start skin camera first or upload a skin photo'); return
+    }
+    const res = decodeOpticalRoi(v, v.videoWidth, v.videoHeight)
+    if (!res) { setSkinCameraStatus('Unable to sample video frame'); return }
+    setSkinOptical(res.sample); setSkinPreviewUrl(res.preview); setSkinSourceKind('live_camera')
+    setSkinCameraStatus('Captured from live camera ROI (on-device only)')
+  }
 
-  const cad = useMemo(
-    () =>
-      buildParametricAnatomicalCad({
-        heightCm: vitals.heightCm ?? 173,
-        weightKg: vitals.weightKg ?? 68,
-        bodyFatPct: vitals.bodyFatPct ?? null,
-      }),
-    [vitals.heightCm, vitals.weightKg, vitals.bodyFatPct],
-  )
+  const onSkinPhotoSelected = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]; e.target.value = ''; if (!file) return
+    const url = URL.createObjectURL(file); const img = new Image()
+    img.onload = () => {
+      try {
+        const res = decodeOpticalRoi(img, img.naturalWidth, img.naturalHeight)
+        if (res) { setSkinOptical(res.sample); setSkinPreviewUrl(res.preview); setSkinSourceKind('uploaded_photo'); setSkinCameraStatus(`Analyzed on-device photo: ${file.name}`) }
+      } finally { URL.revokeObjectURL(url) }
+    }
+    img.onerror = () => { URL.revokeObjectURL(url); setSkinCameraStatus('Unsupported image format') }
+    img.src = url
+  }
 
-  const cae = useMemo(
-    () =>
-      cad.ok
-        ? evaluateBiomechanicalCae({
-            cad,
-            gaitSpeedMps: 1.45,
-            restingSystolicMmHg: vitals.systolic ?? 118,
-            restingHrBpm: vitals.restingHr ?? vitals.heartRate ?? 62,
-            postureAlignment01: 0.78,
-          })
-        : null,
-    [cad, vitals.systolic, vitals.restingHr, vitals.heartRate],
-  )
+  const applyCaeScenario = (id: RealWorldCaeScenarioId) => {
+    const p = REAL_WORLD_CAE_SCENARIOS.find((s) => s.id === id)
+    if (p) { setCaeScenarioId(id); setCaeCondition({ ...p.condition }) }
+  }
 
-  const skin = useMemo(
-    () => evaluateOpticalSkinScan({ chronologicalAgeYears: 32, ...skinOptical }),
-    [skinOptical],
-  )
+  const signalConnectivity = useMemo(() => {
+    const hasVo2 = typeof vitals.vo2max === 'number' && Number.isFinite(vitals.vo2max)
+    const hasRec = (typeof vitals.hrvMs === 'number' && Number.isFinite(vitals.hrvMs)) || (typeof vitals.sleepH === 'number' && Number.isFinite(vitals.sleepH)) || (typeof (vitals.restingHr ?? vitals.heartRate) === 'number' && Number.isFinite(vitals.restingHr ?? vitals.heartRate))
+    const hasStr = (typeof vitals.bodyFatPct === 'number' && Number.isFinite(vitals.bodyFatPct)) || (typeof vitals.weightKg === 'number' && Number.isFinite(vitals.weightKg) && typeof vitals.heightCm === 'number' && Number.isFinite(vitals.heightCm))
+    const count = [hasVo2, hasRec, hasStr].filter(Boolean).length
+    return { ovr: count >= 2, vo2: hasVo2, rec: hasRec, str: hasStr, cog: false, bio: false, connectedCount: count, totalSignals: 5 }
+  }, [vitals])
+
+  const persona = useMemo(() => evaluateGtaCharacterPersonification({
+    profileKey, mrn, heightCm: vitals.heightCm ?? cadHeightCm, weightKg: vitals.weightKg ?? cadWeightKg,
+    bodyFatPct: vitals.bodyFatPct, restingHrBpm: vitals.restingHr ?? vitals.heartRate, hrvMs: vitals.hrvMs,
+    vo2max: vitals.vo2max, dailySteps: vitals.steps, sleepHours: vitals.sleepH,
+  }), [profileKey, mrn, vitals, cadHeightCm, cadWeightKg])
+
+  const archetype = useMemo(() => evaluateArchetypeComparison({
+    vo2max: vitals.vo2max ?? null, hrvMs: vitals.hrvMs ?? null, sleepHours: vitals.sleepH ?? null,
+    restingHrBpm: vitals.restingHr ?? vitals.heartRate ?? null, bodyFatPct: vitals.bodyFatPct ?? null,
+    cognitiveScore0100: null, biologicalAgeDeltaYears: null,
+  }, archetypeId), [vitals, archetypeId])
+
+  const cad = useMemo(() => buildParametricAnatomicalCad({
+    heightCm: cadHeightCm, weightKg: cadWeightKg, bodyFatPct: cadBodyFatPct, thoracicKyphosisDeg: cadKyphosisDeg,
+  }), [cadHeightCm, cadWeightKg, cadBodyFatPct, cadKyphosisDeg])
+
+  const realCae = useMemo(() => cad.ok ? evaluateRealWorldPhysiologyCae({
+    cad, restingSystolicMmHg: vitals.systolic ?? 118, restingHrBpm: vitals.restingHr ?? vitals.heartRate ?? 62, condition: caeCondition,
+  }) : null, [cad, vitals.systolic, vitals.restingHr, vitals.heartRate, caeCondition])
+  const cae = realCae?.biomechanics ?? null
+
+  const skin = useMemo(() => (skinOptical ? evaluateOpticalSkinScan({ chronologicalAgeYears: 32, ...skinOptical }) : null), [skinOptical])
 
   const qEeg = useMemo(
     () =>
@@ -310,14 +327,7 @@ export function DigitalTwinScanFlow({
   }
 
   const radarLabels = ['OVR', 'VO2', 'REC', 'STR', 'COG', 'BIO'] as const
-  const currentVals = [
-    archetype.current.ovr,
-    archetype.current.vo2,
-    archetype.current.rec,
-    archetype.current.str,
-    archetype.current.cog,
-    archetype.current.bio,
-  ]
+  const currentVals = ATTRIBUTE_PROVENANCE_META.map((m) => (signalConnectivity[m.code] || previewSimulation ? archetype.current[m.code] : 0))
   const targetVals = [
     archetype.target.ovr,
     archetype.target.vo2,
@@ -334,7 +344,7 @@ export function DigitalTwinScanFlow({
         <div className="flex items-center gap-2.5">
           <h2 className="text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">Digital Twin Studio</h2>
           <span className="rounded-full border border-emerald-600/25 bg-emerald-50 px-2.5 py-0.5 font-mono text-[11px] font-bold text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-500/15 dark:text-emerald-200">
-            OVR {archetype.current.ovr}
+            {signalConnectivity.ovr ? `OVR ${archetype.current.ovr}` : `${signalConnectivity.connectedCount}/${signalConnectivity.totalSignals} synced`}
           </span>
         </div>
 
@@ -458,7 +468,7 @@ export function DigitalTwinScanFlow({
                   type="button"
                   data-pmd-native="true"
                   onClick={captureStep}
-                  style={{ backgroundColor: '#00a857', color: '#ffffff' }}
+                  style={{ backgroundColor: '#047857', color: '#ffffff' }}
                   className="min-h-[44px] rounded-xl text-xs font-bold transition hover:opacity-95 active:scale-[.98]"
                 >
                   Capture {SCAN_STEPS[step].label}
@@ -520,7 +530,7 @@ export function DigitalTwinScanFlow({
                       data-pmd-native="true"
                       aria-pressed={active}
                       onClick={() => setArchetypeId(a.id)}
-                      style={active ? { backgroundColor: '#00a857', color: '#ffffff', borderColor: '#00a857' } : undefined}
+                      style={active ? { backgroundColor: '#047857', color: '#ffffff', borderColor: '#047857' } : undefined}
                       className={`min-h-[36px] shrink-0 whitespace-nowrap rounded-full border px-3 text-[11px] font-bold transition ${
                         active
                           ? 'shadow-xs'
@@ -552,7 +562,7 @@ export function DigitalTwinScanFlow({
                 <polygon
                   points={radarPolygon(currentVals, 90, 90, 74)}
                   fill="rgba(0,168,87,0.20)"
-                  stroke="#00a857"
+                  stroke="#047857"
                   strokeWidth="2"
                 />
                 {radarLabels.map((lbl, idx) => {
@@ -567,210 +577,178 @@ export function DigitalTwinScanFlow({
                 })}
               </svg>
 
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                {radarLabels.map((lbl, idx) => {
-                  const cur = currentVals[idx]
-                  const tgt = targetVals[idx]
-                  const delta = tgt - cur
-                  return (
-                    <div key={lbl} className="rounded-xl border border-black/10 bg-white p-3 dark:border-white/10 dark:bg-white/[.04]">
-                      <div className="font-mono text-[10px] font-bold text-slate-500 dark:text-slate-300">{lbl}</div>
-                      <div className="mt-0.5 flex items-baseline justify-between">
-                        <span className="font-mono text-xl font-black text-slate-900 dark:text-white">{cur}</span>
-                        {compareTarget && (
-                          <span className={`font-mono text-[11px] font-bold ${delta >= 0 ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-300'}`}>
-                            →{tgt}
-                          </span>
-                        )}
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <span className="text-slate-600 dark:text-slate-300">
+                    {signalConnectivity.connectedCount === 0 ? 'Apple Health / wearable not synced yet — unlinked indicators stay "—".' : `${signalConnectivity.connectedCount}/${signalConnectivity.totalSignals} signal sources synced.`}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button type="button" data-pmd-native="true" aria-pressed={previewSimulation} onClick={() => setPreviewSimulation((v) => !v)} className="min-h-[36px] rounded-full border border-black/15 px-2.5 font-mono text-[10px] font-bold text-slate-700 dark:border-white/15 dark:text-slate-200">
+                      {previewSimulation ? 'Demo: ON' : 'Preview Demo'}
+                    </button>
+                    <Link to="/sync" className="font-bold text-emerald-800 underline dark:text-emerald-300">Sync Apple Health →</Link>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {ATTRIBUTE_PROVENANCE_META.map((meta) => {
+                    const ok = signalConnectivity[meta.code]
+                    const show = ok || previewSimulation
+                    return (
+                      <div key={meta.code} className="rounded-xl border border-black/10 bg-white p-2.5 dark:border-white/10 dark:bg-white/[.04]">
+                        <div className="flex items-center justify-between gap-1 font-mono text-[10px] font-bold text-slate-700 dark:text-slate-200">
+                          <span>{meta.code.toUpperCase()}</span>
+                          <span className="text-[9px] text-slate-500 dark:text-slate-400">{ok ? 'Synced' : previewSimulation ? 'Demo' : 'Unlinked'}</span>
+                        </div>
+                        <div className="text-[10px] font-semibold text-slate-800 dark:text-slate-100">{meta.title}</div>
+                        <div className="mt-0.5 flex items-baseline justify-between">
+                          <span className="font-mono text-lg font-black text-slate-900 dark:text-white">{show ? archetype.current[meta.code] : '—'}</span>
+                          {compareTarget && <span className="font-mono text-[10px] font-bold text-amber-800 dark:text-amber-300">→{archetype.target[meta.code]}</span>}
+                        </div>
+                        <div className="mt-0.5 text-[9px] leading-tight text-slate-500 dark:text-slate-400">{meta.requiredSource}</div>
                       </div>
-                    </div>
-                  )
-                })}
+                    )
+                  })}
+                </div>
               </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* TAB 2: BIOMEDICAL CAD / CAE */}
-      {tab === 'cad' && cad.ok && cae && (
+      {/* TAB 2: PARAMETRIC 3D ANATOMY CAD + REAL-WORLD PHYSIOLOGICAL CAE */}
+      {tab === 'cad' && cad.ok && cae && realCae && (
         <div className="mt-4 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="pmd-surface-grouped inline-flex gap-1 p-1" role="group" aria-label="CAD CAE view mode">
-              {(
-                [
-                  { id: 'cad', label: 'CAD Mesh' },
-                  { id: 'cae', label: 'CAE Stress' },
-                  { id: 'anatomy', label: 'Anatomy' },
-                ] as const
-              ).map((m) => {
-                const active = cadView === m.id
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    data-pmd-native="true"
-                    aria-pressed={active}
-                    onClick={() => setCadView(m.id)}
-                    className={`min-h-[38px] rounded-xl px-3.5 text-xs font-bold transition ${
-                      active
-                        ? 'bg-white text-slate-900 shadow-xs dark:bg-neutral-800 dark:text-white'
-                        : 'bg-transparent text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white'
-                    }`}
-                  >
-                    {m.label}
-                  </button>
-                )
-              })}
+              {([{ id: 'cad', label: 'CAD Geometry' }, { id: 'cae', label: 'CAE Stress Lab' }, { id: 'anatomy', label: 'Coupled' }] as const).map((m) => (
+                <button key={m.id} type="button" data-pmd-native="true" aria-pressed={cadView === m.id} onClick={() => setCadView(m.id)} className={`min-h-[44px] rounded-xl px-3.5 text-xs font-bold transition ${cadView === m.id ? 'bg-white text-slate-900 shadow-xs dark:bg-neutral-800 dark:text-white' : 'bg-transparent text-slate-700 dark:text-slate-300'}`}>{m.label}</button>
+              ))}
             </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                data-pmd-native="true"
-                onClick={exportCadJson}
-                className="pmd-btn-secondary min-h-[38px] rounded-full px-3.5 font-mono text-[11px] font-bold"
-              >
-                Export CAD JSON
-              </button>
-              <InfoDisclosure title="CAD / CAE Simulation Equations" badge="simulated">
-                <p>{cad.epistemicNotice}</p>
-                <p>{cae.epistemicNotice}</p>
-                <p className="font-mono text-[10px] text-emerald-700 dark:text-cyan-200">
-                  Scale: ({cad.zAnatomyScaleVector.x}, {cad.zAnatomyScaleVector.y}, {cad.zAnatomyScaleVector.z}) · Tripod {cae.plantarTripodStress.heelPct}/{cae.plantarTripodStress.firstMtpPct}/{cae.plantarTripodStress.fifthMtpPct}%
-                </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" data-pmd-native="true" onClick={exportCadJson} className="pmd-btn-secondary min-h-[44px] rounded-full px-3.5 font-mono text-[11px] font-bold">Export CAD/CAE JSON</button>
+              <InfoDisclosure title="CAD vs CAE Equations" badge={realCae.truthClass}>
+                <p><strong>CAD:</strong> 3D parametric anatomy geometry. <strong>CAE:</strong> validates physiological response to activity, illness/fever, heat, fluid deficit, and stress.</p>
+                <p className="font-mono text-[10px] text-emerald-800 dark:text-cyan-200">{realCae.equationsUsed.join(' · ')}</p>
               </InfoDisclosure>
             </div>
           </div>
 
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Real-world CAE scenarios">
+            {REAL_WORLD_CAE_SCENARIOS.map((preset) => (
+              <button key={preset.id} type="button" data-pmd-native="true" aria-pressed={caeScenarioId === preset.id} onClick={() => applyCaeScenario(preset.id)} className={`min-h-[44px] rounded-full border px-3 text-xs font-bold transition ${caeScenarioId === preset.id ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-black/10 bg-white text-slate-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200'}`}>{preset.shortLabel}</button>
+            ))}
+          </div>
+
           <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
-            <div className="grid place-items-center rounded-2xl border border-black/15 bg-slate-950 p-4 dark:border-cyan-400/25 lg:col-span-4">
-              <svg viewBox="0 0 140 190" className="h-52 w-40" role="img" aria-label={`Biomedical ${cadView.toUpperCase()} model`}>
-                <g
-                  fill={cadView === 'anatomy' ? 'rgba(16,185,129,0.16)' : 'none'}
-                  stroke={cadView === 'cae' ? '#f59e0b' : cadView === 'cad' ? '#22d3ee' : '#10b981'}
-                  strokeWidth="1.5"
-                >
-                  <circle cx="70" cy="24" r="13" />
-                  <path d="M52 44 L88 44 L82 96 L58 96 Z" />
-                  <path d="M58 96 L52 174 M82 96 L88 174 M52 44 L36 102 M88 44 L104 102" />
+            <div className="dark flex flex-col items-center justify-between rounded-2xl border border-cyan-400/25 bg-[#070c14] p-4 text-white lg:col-span-4">
+              <div className="flex w-full items-center justify-between font-mono text-[10px]">
+                <span className="font-bold uppercase text-cyan-300">{cadView.toUpperCase()} TWIN</span>
+                <span className="rounded-full bg-white/10 px-2 py-0.5 font-bold uppercase text-amber-200">{realCae.safetyStatus.replaceAll('_', ' ')}</span>
+              </div>
+              <svg viewBox="0 0 180 220" className="my-2 h-52 w-40" role="img" aria-label={`Interactive Biomedical ${cadView.toUpperCase()} model`}>
+                <g fill={cadView === 'anatomy' ? 'rgba(16,185,129,0.16)' : 'rgba(34,211,238,0.06)'} stroke={cadView === 'cae' ? '#f59e0b' : cadView === 'cad' ? '#22d3ee' : '#34d399'} strokeWidth="1.8">
+                  <circle cx={90 + Math.round((cadKyphosisDeg - 28) * 0.35)} cy="28" r="14" />
+                  <path d={`M${90 - Math.round(16 + (cad.anthropometry.bmi - 18) * 0.6)} 50 L${90 + Math.round(16 + (cad.anthropometry.bmi - 18) * 0.6)} 50 L104 118 L76 118 Z`} />
+                  <path d="M78 118 L70 206 M102 118 L110 206 M72 52 L44 118 M108 52 L136 118" />
                 </g>
-                {cadView === 'cae' && (
+                {cadView !== 'cad' && (
                   <>
-                    <circle cx="55" cy="136" r="6" fill="rgba(255,45,70,0.45)" stroke="#ff2d46" />
-                    <circle cx="85" cy="136" r="6" fill="rgba(255,45,70,0.45)" stroke="#ff2d46" />
-                    <circle cx="70" cy="86" r="7" fill="rgba(245,158,11,0.45)" stroke="#f59e0b" />
+                    <circle cx="95" cy="74" r={Math.max(5, Math.min(13, 5 + realCae.cardiacStrainPct / 12))} fill="rgba(244,63,94,0.45)" stroke="#fb7185" />
+                    <circle cx="76" cy="164" r={Math.max(4, Math.min(11, 3 + cae.jointCompressiveLoad.kneeCompressionBw))} fill="rgba(245,158,11,0.45)" stroke="#fbbf24" />
+                    <circle cx="104" cy="164" r={Math.max(4, Math.min(11, 3 + cae.jointCompressiveLoad.kneeCompressionBw))} fill="rgba(245,158,11,0.45)" stroke="#fbbf24" />
                   </>
                 )}
               </svg>
+              <div className="w-full space-y-1.5 text-center font-mono text-[10px] text-slate-200">
+                <div>Scale ({cad.zAnatomyScaleVector.x}, {cad.zAnatomyScaleVector.y}, {cad.zAnatomyScaleVector.z}) · BMI {cad.anthropometry.bmi}</div>
+                <div className="text-amber-300">Limiting: {realCae.limitingSystem.replaceAll('_', ' ')} (simulated)</div>
+                <Link to="/body-exposure" className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-emerald-700 px-3 text-xs font-bold text-white no-underline">Open Full 3D Anatomy →</Link>
+              </div>
             </div>
 
             <div className="flex flex-col justify-between gap-3 lg:col-span-8">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="pmd-surface-grouped p-4">
-                  <div className="font-mono text-[10px] font-bold uppercase text-slate-500 dark:text-slate-300">Knee Load</div>
-                  <div className="mt-1 font-mono text-2xl font-black text-amber-700 dark:text-amber-300">
-                    {cae.jointCompressiveLoad.kneeCompressionBw}× BW
-                  </div>
-                </div>
-                <div className="pmd-surface-grouped p-4">
-                  <div className="font-mono text-[10px] font-bold uppercase text-slate-500 dark:text-slate-300">Plantar Peak</div>
-                  <div className="mt-1 font-mono text-2xl font-black text-sky-700 dark:text-cyan-300">
-                    {cae.plantarTripodStress.peakStressKpa} kPa
-                  </div>
-                </div>
-                <div className="pmd-surface-grouped p-4">
-                  <div className="font-mono text-[10px] font-bold uppercase text-slate-500 dark:text-slate-300">Wall Shear</div>
-                  <div className="mt-1 font-mono text-2xl font-black text-emerald-700 dark:text-emerald-300">
-                    {cae.vascularWallShearPa} Pa
-                  </div>
-                </div>
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                <div className="pmd-surface-grouped p-3.5"><div className="font-mono text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300">HR / Cardiac Output</div><div className="mt-1 font-mono text-xl font-black text-rose-700 dark:text-rose-300">{realCae.predictedHrBpm} bpm</div><div className="font-mono text-[10px] text-slate-600 dark:text-slate-300">CO {realCae.cardiacOutputLMin} L/m · SBP {realCae.predictedSbpMmHg}</div></div>
+                <div className="pmd-surface-grouped p-3.5"><div className="font-mono text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300">Knee / Lumbar</div><div className="mt-1 font-mono text-xl font-black text-amber-800 dark:text-amber-300">{cae.jointCompressiveLoad.kneeCompressionBw}× BW</div><div className="font-mono text-[10px] text-slate-600 dark:text-slate-300">Plantar {cae.plantarTripodStress.peakStressKpa} kPa</div></div>
+                <div className="pmd-surface-grouped p-3.5"><div className="font-mono text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300">Fluid / Wall Shear</div><div className="mt-1 font-mono text-xl font-black text-sky-800 dark:text-cyan-300">{cae.vascularWallShearPa} Pa</div><div className="font-mono text-[10px] text-slate-600 dark:text-slate-300">Sweat {realCae.sweatLossLPerHr} L/h · PV {realCae.plasmaVolumeChangePct}%</div></div>
               </div>
-
-              <div className="pmd-surface-grouped grid gap-3 p-4 sm:grid-cols-2">
-                <div>
-                  <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    Z-Anatomy Scale Vector
-                  </div>
-                  <div className="mt-1 font-mono text-xs font-bold text-slate-900 dark:text-white">
-                    ({cad.zAnatomyScaleVector.x}, {cad.zAnatomyScaleVector.y}, {cad.zAnatomyScaleVector.z})
-                  </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="pmd-surface-grouped space-y-2 p-3.5 text-[11px] font-semibold">
+                  <div className="font-mono text-[10px] font-extrabold uppercase text-emerald-800 dark:text-cyan-300">CAD · 3D Geometry</div>
+                  <label className="block"><span className="flex justify-between"><span>Height</span><span className="font-mono">{cadHeightCm} cm</span></span><input type="range" min={140} max={210} value={cadHeightCm} onChange={(e) => setCadHeightCm(Number(e.target.value))} className="w-full accent-emerald-700" /></label>
+                  <label className="block"><span className="flex justify-between"><span>Weight</span><span className="font-mono">{cadWeightKg} kg</span></span><input type="range" min={40} max={140} value={cadWeightKg} onChange={(e) => setCadWeightKg(Number(e.target.value))} className="w-full accent-emerald-700" /></label>
+                  <label className="block"><span className="flex justify-between"><span>Body Fat %</span><span className="font-mono">{cadBodyFatPct}%</span></span><input type="range" min={6} max={45} value={cadBodyFatPct} onChange={(e) => setCadBodyFatPct(Number(e.target.value))} className="w-full accent-emerald-700" /></label>
+                  <label className="block"><span className="flex justify-between"><span>Kyphosis</span><span className="font-mono">{cadKyphosisDeg}°</span></span><input type="range" min={18} max={55} value={cadKyphosisDeg} onChange={(e) => setCadKyphosisDeg(Number(e.target.value))} className="w-full accent-emerald-700" /></label>
                 </div>
-                <div>
-                  <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    Plantar Tripod Distribution
-                  </div>
-                  <div className="mt-1 font-mono text-xs font-bold text-slate-900 dark:text-white">
-                    Heel {cae.plantarTripodStress.heelPct}% · 1st MTP {cae.plantarTripodStress.firstMtpPct}% · 5th MTP {cae.plantarTripodStress.fifthMtpPct}%
-                  </div>
+                <div className="pmd-surface-grouped space-y-2 p-3.5 text-[11px] font-semibold">
+                  <div className="font-mono text-[10px] font-extrabold uppercase text-amber-800 dark:text-amber-300">CAE · Activity, Illness, Heat, Fluid, Stress</div>
+                  <label className="block"><span className="flex justify-between"><span>Activity</span><span className="font-mono">{caeCondition.activityMet.toFixed(1)} MET</span></span><input type="range" min={1} max={12} step={0.2} value={caeCondition.activityMet} onChange={(e) => { const met = Number(e.target.value); setCaeCondition((c) => ({ ...c, activityMet: met, gaitSpeedMps: Number((0.8 + (met - 1) * 0.34).toFixed(1)) })) }} className="w-full accent-amber-700" /></label>
+                  <label className="block"><span className="flex justify-between"><span>Illness / Temp</span><span className="font-mono">{caeCondition.coreTempC.toFixed(1)} °C</span></span><input type="range" min={36.2} max={40.4} step={0.1} value={caeCondition.coreTempC} onChange={(e) => setCaeCondition((c) => ({ ...c, coreTempC: Number(e.target.value) }))} className="w-full accent-rose-700" /></label>
+                  <label className="block"><span className="flex justify-between"><span>Ambient Heat</span><span className="font-mono">{caeCondition.ambientTempC} °C</span></span><input type="range" min={15} max={45} value={caeCondition.ambientTempC} onChange={(e) => setCaeCondition((c) => ({ ...c, ambientTempC: Number(e.target.value) }))} className="w-full accent-orange-700" /></label>
+                  <label className="block"><span className="flex justify-between"><span>Fluid Deficit</span><span className="font-mono">{caeCondition.fluidDeficitPct.toFixed(1)}%</span></span><input type="range" min={0} max={5.5} step={0.1} value={caeCondition.fluidDeficitPct} onChange={(e) => setCaeCondition((c) => ({ ...c, fluidDeficitPct: Number(e.target.value) }))} className="w-full accent-sky-700" /></label>
+                  <label className="block"><span className="flex justify-between"><span>Stress</span><span className="font-mono">{caeCondition.stressIndex0100}/100</span></span><input type="range" min={0} max={100} step={2} value={caeCondition.stressIndex0100} onChange={(e) => setCaeCondition((c) => ({ ...c, stressIndex0100: Number(e.target.value) }))} className="w-full accent-purple-700" /></label>
                 </div>
               </div>
             </div>
           </div>
+          <details className="pmd-surface-grouped p-3 lg:col-span-12">
+            <summary className="min-h-[44px] cursor-pointer text-xs font-extrabold text-emerald-800 dark:text-emerald-300">
+              Open Verified Numerical Solvers Lab (FEA K u = f · 1D Vessel CFD · Neural HH RK4 · Robotics SIL)
+            </summary>
+            <div className="mt-3">
+              <Suspense fallback={<p className="text-xs text-slate-500">Loading numerical solvers…</p>}>
+                <ComputationalSolversLabPanel />
+              </Suspense>
+            </div>
+          </details>
         </div>
       )}
 
-      {/* TAB 3: OPTICAL SKIN ANALYZER */}
-      {tab === 'skin' && skin.ok && (
-        <div className="mt-4 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="button"
-                data-pmd-native="true"
-                onClick={sampleSkinFrame}
-                style={{ backgroundColor: '#00a857', color: '#ffffff' }}
-                className="min-h-[42px] rounded-full px-4 text-xs font-bold transition hover:opacity-95 active:scale-[.98]"
-              >
-                Analyze Skin ROI
+      {/* TAB 3: SKIN DIGITAL TWIN — LIVE CAMERA & ON-DEVICE PHOTO ANALYZER */}
+      {tab === 'skin' && (
+        <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <div className="pmd-surface-grouped space-y-3 p-4 lg:col-span-5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono text-[11px] font-extrabold uppercase text-emerald-800 dark:text-cyan-300">Live Skin Camera</span>
+              <button type="button" data-pmd-native="true" onClick={() => void toggleSkinCamera(skinFacing === 'environment' ? 'user' : 'environment')} className="min-h-[44px] rounded-full border border-black/15 px-3 font-mono text-[10px] font-bold text-slate-800 dark:border-white/15 dark:text-slate-200">
+                Lens: {skinFacing === 'environment' ? 'Rear' : 'Front'} ⇄
               </button>
-              <span className="font-mono text-xs font-semibold text-slate-600 dark:text-slate-300">{skinCaptureNote}</span>
             </div>
-            <InfoDisclosure title="Optical Skin Boundary" badge={skin.truthClass}>
-              <p>{skin.epistemicNotice}</p>
-              <p className="font-mono text-[10px] text-emerald-700 dark:text-cyan-200">
-                Erythema proxy: {skin.scores.erythemaProxy}/100 · Pigment clarity: {skin.scores.pigmentClarity}/100
-              </p>
-            </InfoDisclosure>
+            <div className="relative flex h-52 items-center justify-center overflow-hidden rounded-2xl border border-black/15 bg-slate-950">
+              <video ref={skinVideoRef} muted playsInline className={`h-full w-full object-cover ${skinCameraActive ? 'block' : 'hidden'}`} />
+              {!skinCameraActive && skinPreviewUrl && <img src={skinPreviewUrl} alt="Captured skin ROI preview" className="h-full w-full object-cover" />}
+              {!skinCameraActive && !skinPreviewUrl && <p className="px-4 text-center text-xs text-slate-300">Start camera or take a macro skin photo. Processed 100% on-device.</p>}
+              <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center"><div className="h-24 w-24 rounded-full border-2 border-dashed border-emerald-400/85" /></div>
+            </div>
+            <p className="font-mono text-[11px] text-slate-700 dark:text-slate-300" role="status">{skinCameraStatus}</p>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" data-pmd-native="true" onClick={() => void toggleSkinCamera(skinFacing)} className="pmd-btn-secondary min-h-[44px] rounded-xl text-xs font-bold">{skinCameraActive ? 'Stop Skin Camera' : 'Start Skin Camera'}</button>
+              <button type="button" data-pmd-native="true" onClick={sampleSkinFrame} className="min-h-[44px] rounded-xl bg-emerald-700 text-xs font-bold text-white">Capture &amp; Analyze ROI</button>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <input ref={skinFileRef} type="file" accept="image/*" capture="environment" onChange={onSkinPhotoSelected} className="sr-only" aria-label="Take or upload skin photo" />
+              <button type="button" data-pmd-native="true" onClick={() => skinFileRef.current?.click()} className="pmd-btn-secondary min-h-[44px] flex-1 rounded-xl px-3 text-xs font-bold">Take / Upload Skin Photo</button>
+              <button type="button" data-pmd-native="true" onClick={() => { setSkinOptical({ meanLuminance01: 0.56, toneStdDev01: 0.085, redGreenDelta: 0.055, edgeEnergy01: 0.21, pigmentContrast01: 0.17, specularUniformity01: 0.76 }); setSkinPreviewUrl(null); setSkinSourceKind('calibration_fixture'); setSkinCameraStatus('Calibration demo fixture loaded (NOT your skin)') }} className="min-h-[44px] rounded-xl border border-black/15 px-3 font-mono text-[10px] font-bold text-slate-700 dark:border-white/15 dark:text-slate-200">Demo Fixture</button>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:col-span-8">
-              <div className="pmd-surface-grouped p-4">
-                <div className="font-mono text-[10px] font-bold uppercase text-slate-500 dark:text-slate-300">Tone</div>
-                <div className="mt-1 font-mono text-2xl font-black text-slate-900 dark:text-white">{skin.scores.toneUniformity}</div>
-              </div>
-              <div className="pmd-surface-grouped p-4">
-                <div className="font-mono text-[10px] font-bold uppercase text-slate-500 dark:text-slate-300">Texture</div>
-                <div className="mt-1 font-mono text-2xl font-black text-sky-700 dark:text-cyan-300">{skin.scores.textureSmoothness}</div>
-              </div>
-              <div className="pmd-surface-grouped p-4">
-                <div className="font-mono text-[10px] font-bold uppercase text-slate-500 dark:text-slate-300">Barrier</div>
-                <div className="mt-1 font-mono text-2xl font-black text-emerald-700 dark:text-emerald-300">{skin.scores.barrierHydration}</div>
-              </div>
-              <div className="pmd-surface-grouped p-4">
-                <div className="font-mono text-[10px] font-bold uppercase text-slate-500 dark:text-slate-300">Skin Age</div>
-                <div className="mt-1 font-mono text-2xl font-black text-amber-700 dark:text-amber-300">
-                  {skin.scores.estimatedOpticalSkinAgeYears}y
-                </div>
-              </div>
+          <div className="flex flex-col justify-between gap-3 lg:col-span-7">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono text-xs font-bold text-slate-800 dark:text-slate-100">
+                {skinSourceKind === 'live_camera' ? 'Source: Live Camera ROI (On-Device)' : skinSourceKind === 'uploaded_photo' ? 'Source: Uploaded Photo (On-Device)' : skinSourceKind === 'calibration_fixture' ? 'Source: Demo Fixture (Not Your Skin)' : 'No skin image captured yet — blank until capture'}
+              </span>
+              <InfoDisclosure title="Optical Skin Boundary" badge={skin?.ok ? skin.truthClass : 'awaiting_capture'}>
+                <p>{skin?.ok ? skin.epistemicNotice : 'Optical ROI analysis requires a camera frame or photo. Cosmetic/educational only; never diagnoses skin cancer.'}</p>
+              </InfoDisclosure>
             </div>
-
-            <div className="pmd-surface-grouped space-y-2 p-4 lg:col-span-4">
-              <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Optical Markers ({skin.truthClass})
-              </div>
-              <div className="flex items-center justify-between font-mono text-xs">
-                <span className="text-slate-600 dark:text-slate-300">Erythema proxy</span>
-                <strong className="text-slate-900 dark:text-white">{skin.scores.erythemaProxy}/100</strong>
-              </div>
-              <div className="flex items-center justify-between font-mono text-xs">
-                <span className="text-slate-600 dark:text-slate-300">Pigment clarity</span>
-                <strong className="text-slate-900 dark:text-white">{skin.scores.pigmentClarity}/100</strong>
-              </div>
-              <p className="border-t border-black/8 pt-2 text-[11px] leading-relaxed text-slate-500 dark:border-white/10 dark:text-slate-400">
-                {skin.epistemicNotice}
-              </p>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="pmd-surface-grouped p-4"><div className="font-mono text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300">Tone</div><div className="mt-1 font-mono text-2xl font-black">{skin?.ok ? skin.scores.toneUniformity : '—'}</div></div>
+              <div className="pmd-surface-grouped p-4"><div className="font-mono text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300">Texture</div><div className="mt-1 font-mono text-2xl font-black text-sky-800 dark:text-cyan-300">{skin?.ok ? skin.scores.textureSmoothness : '—'}</div></div>
+              <div className="pmd-surface-grouped p-4"><div className="font-mono text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300">Barrier</div><div className="mt-1 font-mono text-2xl font-black text-emerald-800 dark:text-emerald-300">{skin?.ok ? skin.scores.barrierHydration : '—'}</div></div>
+              <div className="pmd-surface-grouped p-4"><div className="font-mono text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300">Skin Age</div><div className="mt-1 font-mono text-2xl font-black text-amber-800 dark:text-amber-300">{skin?.ok ? `${skin.scores.estimatedOpticalSkinAgeYears}y` : '—'}</div></div>
+            </div>
+            <div className="pmd-surface-grouped p-4 font-mono text-xs text-slate-700 dark:text-slate-300">
+              Erythema: <strong>{skin?.ok ? `${skin.scores.erythemaProxy}/100` : '—'}</strong> · Pigment clarity: <strong>{skin?.ok ? `${skin.scores.pigmentClarity}/100` : '—'}</strong> · RGB pixels stay 100% on-device.
             </div>
           </div>
         </div>
@@ -790,7 +768,7 @@ export function DigitalTwinScanFlow({
                     data-pmd-native="true"
                     aria-pressed={active}
                     onClick={() => setEegDevice(d.id)}
-                    style={active ? { backgroundColor: '#00a857', color: '#ffffff' } : undefined}
+                    style={active ? { backgroundColor: '#047857', color: '#ffffff' } : undefined}
                     className={`min-h-[36px] shrink-0 whitespace-nowrap rounded-lg px-3 font-mono text-[11px] font-bold transition ${
                       active
                         ? 'shadow-xs'
@@ -941,7 +919,7 @@ export function DigitalTwinScanFlow({
                   </div>
                   <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
                     <div
-                      className="h-full rounded-full bg-[#00a857] dark:bg-emerald-400"
+                      className="h-full rounded-full bg-emerald-700 dark:bg-emerald-400"
                       style={{ width: `${Math.min(100, Math.max(8, g.mean))}%` }}
                     />
                   </div>

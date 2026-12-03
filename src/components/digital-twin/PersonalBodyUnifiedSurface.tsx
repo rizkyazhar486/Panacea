@@ -98,7 +98,7 @@ export function PersonalBodyUnifiedSurface(props: PersonalBodyUnifiedSurfaceProp
           <span className="block text-[15px] font-black tracking-[-.01em] text-slate-900 dark:text-white">{title}</span>
           <span className="block text-[12px] font-semibold text-slate-600 dark:text-white/65">Your 3D body and anatomy.</span>
         </span>
-        <button type="button" data-pmd-native="true" aria-haspopup="dialog" style={{ backgroundColor: '#00a857', color: '#ffffff' }} className="min-h-10 rounded-full px-4 text-[12px] font-black shadow-sm transition hover:brightness-95">Open 3D</button>
+        <button type="button" data-pmd-native="true" aria-haspopup="dialog" style={{ backgroundColor: '#047857', color: '#ffffff' }} className="min-h-10 rounded-full px-4 text-[12px] font-black shadow-sm transition hover:brightness-95">Open 3D</button>
       </div>
     )
   }
@@ -199,7 +199,7 @@ function PermukaanTubuh({
                 type="button"
                 data-pmd-native="true"
                 onClick={onOpenFullBody}
-                style={{ backgroundColor: '#00a857', color: '#ffffff' }}
+                style={{ backgroundColor: '#047857', color: '#ffffff' }}
                 className="min-h-[36px] shrink-0 cursor-pointer rounded-full px-3.5 text-xs font-bold shadow-2xs transition hover:brightness-95"
               >
                 Open Body &amp; Clinical →

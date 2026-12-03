@@ -208,6 +208,7 @@ import { attachRealtime } from './modules/visits/realtime.js'
 import { mountHttpMcp } from './mcp/mount.js'
 import { cronAuthorized } from './shared/secretCompare.js'
 import { mountVisitRoutes } from './modules/visits/visits.js'
+import { mountOrchestrationRoutes } from './modules/orchestration/httpRoutes.js'
 import { validasiPengingatBaru, validasiTambalPengingat } from './domains/medication-reminders/pengingatObat.js'
 import { postUntukPemirsa } from './domains/social-feed/postPrivacy.js'
 import { validasiLanggananPush, type LanggananPush } from './domains/push/pushSubscription.js'
@@ -291,6 +292,7 @@ app.use('/api', globalLimiter)
 mountHttpMcp(app)
 app.use(express.json({ limit: '12mb' })) // allow base64 images for AI vision
 mountVisitRoutes(app)
+mountOrchestrationRoutes(app)
 app.use(['/api/auth', '/api/login', '/api/dev-login'], authLimiter)
 
 // --- health / capability discovery ---
@@ -2458,13 +2460,15 @@ app.post('/api/satusehat/encounter', requireAuth, async (req, res) => {
     const out = await submitEmr(patient, record, u.name)
     addAudit(u, 'satusehat.submit', (patient as { id?: string })?.id)
     res.json({ ok: true, ...out })
-  } catch (e) {
-    res.status(502).json({ error: 'satusehat_failed', detail: String(e) })
+  } catch {
+    res.status(502).json({ error: 'satusehat_failed', retryable: true })
   }
 })
 
-// --- SATUSEHAT interoperability (Kemenkes) — integration skeleton ---
-app.get('/api/satusehat/status', requireAuth, (_req, res) => {
+// --- SATUSEHAT interoperability (Kemenkes) — clinician/owner status check ---
+app.get('/api/satusehat/status', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  if (u.role !== 'dokter' && !isOwner(u)) return res.status(403).json({ error: 'forbidden' })
   const configured = Boolean(process.env.SATUSEHAT_CLIENT_ID && process.env.SATUSEHAT_CLIENT_SECRET)
   res.json({ configured, env: process.env.SATUSEHAT_ENV || 'sandbox', note: configured ? 'Kredensial terdeteksi — siap integrasi.' : 'Belum dikonfigurasi (set SATUSEHAT_CLIENT_ID/SECRET).' })
 })

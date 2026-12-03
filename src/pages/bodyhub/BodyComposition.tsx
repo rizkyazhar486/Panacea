@@ -91,14 +91,17 @@ function BodyTypeGrid({ bmi, pbf, g }: { bmi: number; pbf: number; g: 'M' | 'F' 
     <div>
       <div className="text-xs font-bold text-neutral-500">Body Type</div>
       <div className="text-2xl font-extrabold text-ink">{label}</div>
-      <div className="mt-2 grid grid-cols-3 gap-1">
-        {CELLS.flatMap((r, ri) => r.map((c, ci) => (
-          <div key={`${ri}${ci}`}
-            className={'relative rounded-lg p-2 text-[10px] font-bold leading-tight ' + (ri === row && ci === col ? 'bg-amber-100 text-amber-700 ring-2 ring-amber-400' : 'bg-neutral-50 text-neutral-500')}>
-            {c}
-            {ri === row && ci === col && <span className="absolute bottom-1 right-1 h-2.5 w-2.5 rounded-full bg-amber-500" />}
-          </div>
-        )))}
+      <div className="mt-2 grid grid-cols-3 gap-1.5">
+        {CELLS.flatMap((r, ri) => r.map((c, ci) => {
+          const active = ri === row && ci === col
+          return (
+            <div key={`${ri}${ci}`}
+              className={'flex min-h-[40px] items-center justify-between gap-1 rounded-lg px-2 py-1.5 text-[10px] font-bold leading-tight ' + (active ? 'bg-amber-100 text-amber-800 ring-2 ring-amber-400' : 'bg-neutral-50 text-neutral-500')}>
+              <span className="min-w-0 break-words">{c}</span>
+              {active && <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-amber-500" />}
+            </div>
+          )
+        }))}
       </div>
       <div className="mt-1 flex justify-between text-[10px] text-neutral-500"><span>Low PBF</span><span>Normal</span><span>High</span></div>
     </div>
@@ -323,7 +326,7 @@ export function BodyComposition() {
                   type="button"
                   data-pmd-native="true"
                   onClick={() => setQuickOpen((x) => !x)}
-                  className="min-h-[34px] cursor-pointer rounded-full border border-emerald-500/35 px-3 text-[11px] font-semibold text-[#00a857] hover:bg-emerald-500/10"
+                  className="min-h-[34px] cursor-pointer rounded-full border border-emerald-500/35 px-3 text-[11px] font-semibold text-[#065f46] dark:text-emerald-400 hover:bg-emerald-500/10"
                 >
                   {quickOpen ? 'Done' : 'Quick edit'}
                 </button>
@@ -331,7 +334,7 @@ export function BodyComposition() {
             </div>
             {kurangSkor.length === 0 ? (
               <>
-                <div className="mt-1 text-4xl font-extrabold text-brand-dark">{d.score}<span className="text-sm font-medium text-neutral-500"> /100</span></div>
+                <div className="text-4xl font-extrabold text-brand-dark">{d.score}<span className="text-sm font-medium text-neutral-500"> /100</span></div>
                 <Badge tone={d.score >= 80 ? 'brand' : d.score >= 65 ? 'low' : 'critical'}>{d.score >= 80 ? 'Athletic' : d.score >= 65 ? 'Average' : 'Needs improvement'}</Badge>
                 <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
                   <div><span className="text-slate-500">BMI </span><b className="text-ink">{d.bmi.toFixed(1)}</b></div>
@@ -349,11 +352,7 @@ export function BodyComposition() {
               <BatasKlaimKesehatan permukaan="longevity.body-composition" />
             </div>
           </Card>
-          {kurangSkor.length === 0 ? (
-            <Card className="pmd-surface-card rounded-[20px] !p-5">
-              <BodyTypeGrid bmi={d.bmi} pbf={d.pbf} g={b.g} />
-            </Card>
-          ) : null}
+          {kurangSkor.length === 0 ? <Card className="pmd-surface-card rounded-[20px] !p-5"><BodyTypeGrid bmi={d.bmi} pbf={d.pbf} g={b.g} /></Card> : null}
         </div>
 
         {/* Quick Baseline 1-Click Setup right beside Score in 7 cols */}
@@ -370,7 +369,7 @@ export function BodyComposition() {
                     type="button"
                     data-pmd-native="true"
                     onClick={() => syncNow(false)}
-                    className="min-h-[40px] cursor-pointer rounded-full bg-[#00a857] px-4 py-1.5 text-xs font-semibold text-white transition hover:brightness-95 active:scale-95"
+                    className="min-h-[40px] cursor-pointer rounded-full bg-emerald-700 px-4 py-1.5 text-xs font-semibold text-white transition hover:brightness-95 active:scale-95"
                   >
                     Sync Wearable
                   </button>
@@ -398,7 +397,7 @@ export function BodyComposition() {
                       onClick={() => u({ g: sexVal })}
                       className={`min-h-[38px] cursor-pointer rounded-full px-4 text-xs font-semibold transition ${
                         active
-                          ? 'bg-[#00a857] text-white'
+                          ? 'bg-emerald-700 text-white'
                           : 'border border-black/10 text-slate-600 hover:bg-slate-50 dark:border-white/15 dark:text-slate-300'
                       }`}
                     >

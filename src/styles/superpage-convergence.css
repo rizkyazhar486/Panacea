@@ -366,7 +366,7 @@
 /* `header.kaca > *` (public/ui-iterations/panacea-liquid-infinite-v44.css) forces position:relative on every header child, and at the
    specificity of `.pmd-command-spaces` alone that rule won: the panel became a flex item of the header, was squeezed to ~176px, took the
    title's width (h1 collapsed to 0px) and painted over the page. This selector out-ranks it so the panel stays out of flow. */
-header.kaca > .pmd-command-spaces { position: absolute; z-index: 30; }
+header.kaca > .pmd-command-spaces { position: absolute; z-index: 50; }
 .pmd-command-space-link {
   display: flex;
   min-height: 46px;

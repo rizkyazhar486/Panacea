@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Prosa } from '../../components/Prosa'
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Legend, ReferenceLine } from 'recharts'
-import { Card, SectionTitle, Field, inputClass, Badge, SearchableSelect } from '../../components/ui'
+import { Card, SectionTitle, Field, inputClass, Badge } from '../../components/ui'
 import { IconSparkle } from '../../components/icons'
 import { getDemoTersimpan } from '../../lib/profile'
 import { parseNumberField, validateFraminghamInput } from '../../domains/clinical-calculators'
@@ -127,10 +127,10 @@ export function HealthSimulator() {
         <div className="mt-3 grid grid-cols-2 gap-3">
           {num('Age (years, 30–74)', 'age')}
           <Field label="Sex">
-            <SearchableSelect className={inputClass} value={flags.sex} onChange={(e) => setFlags((x) => ({ ...x, sex: e.target.value as 'M' | 'F' }))}>
+            <select className={inputClass} value={flags.sex} onChange={(e) => setFlags((x) => ({ ...x, sex: e.target.value as 'M' | 'F' }))}>
               <option value="M">Male</option>
               <option value="F">Female</option>
-            </SearchableSelect>
+            </select>
           </Field>
           {num('Total cholesterol (mg/dL)', 'totChol')}
           {num('HDL (mg/dL)', 'hdl')}

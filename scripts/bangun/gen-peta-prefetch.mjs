@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Menghasilkan src/lib/petaPrefetchRute.gen.ts dari deklarasi rute di src/main.tsx.
+// Menghasilkan src/app/petaPrefetchRute.gen.ts dari deklarasi rute di src/main.tsx.
 //
 // KENAPA DIHASILKAN, BUKAN DITULIS TANGAN. Peta ini memasangkan path rute ke
 // pemuat dinamisnya supaya chunk sebuah menu bisa diunduh sebelum jarinya
@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url'
 
 const AKAR = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
 const SUMBER = join(AKAR, 'src', 'main.tsx')
-const KELUARAN = join(AKAR, 'src', 'lib', 'petaPrefetchRute.gen.ts')
+const KELUARAN = join(AKAR, 'src', 'app', 'petaPrefetchRute.gen.ts')
 
 // Murni: tanpa fs/jaringan/jam, supaya bisa diuji langsung.
 export function ekstrakPeta(sumber) {
@@ -38,7 +38,7 @@ export function ekstrakPeta(sumber) {
     if (path.includes(':') || path.includes('*')) { dilewati.push(path); continue }
     const spesifier = pemuat.get(komponen)
     if (!spesifier) { dilewati.push(path); continue }
-    // Spesifier relatif terhadap src/main.tsx; berkas keluaran ada di src/lib/.
+    // Spesifier relatif terhadap src/main.tsx; berkas keluaran ada di src/app/.
     if (!spesifier.startsWith('./')) { dilewati.push(path); continue }
     peta.set(path, '../' + spesifier.slice(2))
   }
@@ -73,7 +73,7 @@ if (import.meta.url === new URL(`file://${process.argv[1]}`).href) {
   try { lama = readFileSync(KELUARAN, 'utf8') } catch { /* belum ada */ }
   if (cek) {
     if (lama !== isi) {
-      console.error('gen-peta-prefetch GAGAL: src/lib/petaPrefetchRute.gen.ts usang.\n  Jalankan: node scripts/bangun/gen-peta-prefetch.mjs')
+      console.error('gen-peta-prefetch GAGAL: src/app/petaPrefetchRute.gen.ts usang.\n  Jalankan: node scripts/bangun/gen-peta-prefetch.mjs')
       process.exit(1)
     }
     console.log(`gen-peta-prefetch: mutakhir (${peta.size} rute, ${dilewati.length} dilewati)`)

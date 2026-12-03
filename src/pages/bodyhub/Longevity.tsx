@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { KolomAngka } from '../../components/KolomAngka'
-import { Card, SectionTitle, Field, inputClass, Badge, SearchableSelect } from '../../components/ui'
+import { Card, SectionTitle, Field, inputClass, Badge } from '../../components/ui'
 import { IconHeart, IconActivity, IconChartUp, IconTimer } from '../../components/icons'
 import { PrefillBadge } from '../../components/HealthSnapshot'
 import { pushBiometrics, mergeHealthCache } from '../../lib/profile'
@@ -378,10 +378,10 @@ export function Longevity() {
         <div className="mt-3 grid grid-cols-2 gap-3">
           <Field label="Age"><KolomAngka ariaLabel="Age" nilai={isi.age ? d.age : undefined} onNilai={(n) => u({ age: n as number })} /></Field>
           <Field label="Sex">
-            <SearchableSelect className={inputClass} value={isi.g ? d.g : ''} onChange={(e) => u({ g: e.target.value as 'M' | 'F' })}>
+            <select className={inputClass} value={isi.g ? d.g : ''} onChange={(e) => u({ g: e.target.value as 'M' | 'F' })}>
               <option value="" disabled>Select</option>
               <option value="M">Male</option><option value="F">Female</option>
-            </SearchableSelect>
+            </select>
           </Field>
         </div>
       </Card>
@@ -434,16 +434,16 @@ export function Longevity() {
           {num('Resting HR (bpm)', 'rhr')}
           {num('Average sleep (hrs)', 'sleepH', 0.1)}
           <Field label="Smoking">
-            <SearchableSelect className={inputClass} value={isi.smoke ? d.smoke : ''} onChange={(e) => u({ smoke: e.target.value as LongevityData['smoke'] })}>
+            <select className={inputClass} value={isi.smoke ? d.smoke : ''} onChange={(e) => u({ smoke: e.target.value as LongevityData['smoke'] })}>
               <option value="" disabled>Select</option>
               <option value="never">Never</option><option value="former">Quit</option><option value="current">Still smoking</option>
-            </SearchableSelect>
+            </select>
           </Field>
           <Field label="Alcohol">
-            <SearchableSelect className={inputClass} value={isi.alcohol ? d.alcohol : ''} onChange={(e) => u({ alcohol: +e.target.value as LongevityData['alcohol'] })}>
+            <select className={inputClass} value={isi.alcohol ? d.alcohol : ''} onChange={(e) => u({ alcohol: +e.target.value as LongevityData['alcohol'] })}>
               <option value="" disabled>Select</option>
               <option value={0}>None</option><option value={1}>Occasional</option><option value={2}>Frequent</option>
-            </SearchableSelect>
+            </select>
           </Field>
         </div>
         <div className="mt-3 flex flex-wrap gap-1.5">

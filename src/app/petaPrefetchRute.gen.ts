@@ -114,6 +114,7 @@ export const PETA_PREFETCH_RUTE: Readonly<Record<string, PemuatRute>> = {
   "/sehat-sibuk": () => import("../pages/bodyhub/RealisticHealth"),
   "/self-assessment-toolkit": () => import("../pages/mental/SelfAssessmentToolkit"),
   "/semua-fitur": () => import("../pages/SemuaFitur"),
+  "/service-os": () => import("../pages/clinical/ServiceOrchestrationHub"),
   "/settings": () => import("../pages/Settings"),
   "/sexual-health": () => import("../pages/bodyhub/SexualHealth"),
   "/simple": () => import("../domains/simple-mode"),
