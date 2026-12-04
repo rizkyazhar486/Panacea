@@ -857,6 +857,20 @@ function timeAgoShort(d: Date): string {
 
 const SYNC_LINK_DEADLINE_MS = 15_000
 
+type ServerState = 'checking' | 'up' | 'down'
+
+function serverLabel(state: ServerState): string {
+  if (state === 'up') return 'Reachable'
+  if (state === 'down') return 'Not responding'
+  return 'Checking…'
+}
+
+function serverTone(state: ServerState): 'normal' | 'critical' | 'low' {
+  if (state === 'up') return 'normal'
+  if (state === 'down') return 'critical'
+  return 'low'
+}
+
 function AutoSyncCard() {
   const [token, setToken] = useState<string | null>(null)
   const [tokenLoading, setTokenLoading] = useState(true)
@@ -866,7 +880,7 @@ function AutoSyncCard() {
   // Connection state. Worth surfacing because "is the server even up?" is the
   // first thing to rule out when a sync produces nothing, and until now the
   // only way to answer it was to guess a URL by hand.
-  const [conn, setConn] = useState<'checking' | 'up' | 'down'>('checking')
+  const [conn, setConn] = useState<ServerState>('checking')
   const [lastSync, setLastSync] = useState<string | null | undefined>(undefined)
 
   const checkConnection = useCallback(async () => {
@@ -936,20 +950,24 @@ function AutoSyncCard() {
       {/* Server reachability + last push, so the two questions that actually
           matter when nothing arrives are answered without leaving the page. */}
       <div className="mt-3 rounded-xl bg-neutral-50 p-3 dark:bg-white/5">
+        {/* "Connected" belongs to the watch, and only once it has delivered data.
+            A reachable server says nothing about whether Apple Health is linked. */}
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[12px] font-bold text-neutral-600 dark:text-neutral-300">Server Panaceamed</span>
-          <div className="flex items-center gap-2">
-            <Badge tone={conn === 'up' ? 'normal' : conn === 'down' ? 'critical' : 'low'}>
-              {conn === 'up' ? 'Connected' : conn === 'down' ? 'Not responding' : 'Checking…'}
-            </Badge>
-            <button onClick={checkConnection} disabled={conn === 'checking'} className="text-[11px] font-bold text-brand-dark hover:underline disabled:opacity-50">Check again</button>
-          </div>
+          <span className="text-[12px] font-bold text-neutral-600 dark:text-neutral-300">Apple Watch</span>
+          <Badge tone={lastSync ? 'normal' : 'low'}>{lastSync ? 'Receiving data' : 'Not connected yet'}</Badge>
         </div>
         <div className="mt-1.5 flex items-center justify-between gap-2">
           <span className="text-[12px] font-bold text-neutral-600 dark:text-neutral-300">Last delivery from the device</span>
           <span className="text-[12px] font-black text-ink dark:text-ink">
             {lastSync ? timeAgoShort(new Date(lastSync)) : lastSync === null ? 'No recorded delivery' : 'Unknown'}
           </span>
+        </div>
+        <div className="mt-1.5 flex items-center justify-between gap-2">
+          <span className="text-[12px] font-bold text-neutral-600 dark:text-neutral-300">Panaceamed server</span>
+          <div className="flex items-center gap-2">
+            <Badge tone={serverTone(conn)}>{serverLabel(conn)}</Badge>
+            <button onClick={checkConnection} disabled={conn === 'checking'} className="text-[11px] font-bold text-brand-dark hover:underline disabled:opacity-50">Check again</button>
+          </div>
         </div>
         {conn === 'down' && (
           <p className="mt-2 text-[11px] leading-relaxed text-rose-600 dark:text-rose-600">

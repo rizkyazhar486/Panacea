@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { useOptionalStore } from '../../lib/store'
 import { readUnifiedLocalVitals } from '../../domains/identity/localRecovery'
 import { listSavedDevices, recordConnectedDevice } from '../../domains/devices'
@@ -37,6 +38,12 @@ const AUTO_EXPORT_OPTIONS: readonly { readonly id: AutoExportMode; readonly labe
   { id: 'local', label: 'Local Download' },
   { id: 'neon', label: 'Neon Cloud' },
   { id: 'both', label: 'Both' },
+]
+
+const DATA_DESTINATIONS: readonly { readonly to: string; readonly label: string }[] = [
+  { to: '/health-data', label: 'Health data' },
+  { to: '/scan', label: 'Digital twin' },
+  { to: '/fitness-hub', label: 'Body' },
 ]
 
 function hasRealVitalsData(v: ReturnType<typeof readUnifiedLocalVitals>): boolean {
@@ -314,7 +321,7 @@ export function DeviceQuickSyncCard({ headerBadge }: { readonly headerBadge?: Re
           <h2 className="text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">Device Sync</h2>
           <p className="font-mono text-xs text-slate-500 dark:text-slate-300">
             {realDataPresent
-              ? `Active data source: ${vitals.source || 'Imported'} · Verified metrics loaded`
+              ? `Measurements on file · source: ${vitals.source || 'Imported'}`
               : 'No wearable data synced yet · Connect Apple Health Auto Export or import file'}
           </p>
         </div>
@@ -326,6 +333,15 @@ export function DeviceQuickSyncCard({ headerBadge }: { readonly headerBadge?: Re
           {headerBadge}
         </div>
       </header>
+
+      {/* Synced numbers are used elsewhere; without these the page was a dead end. */}
+      <nav aria-label="Where your synced data is used" className="mt-3 flex flex-wrap gap-2">
+        {DATA_DESTINATIONS.map((d) => (
+          <Link key={d.to} to={d.to} className="pmd-btn-secondary inline-flex min-h-[44px] items-center rounded-full px-4 text-xs font-semibold">
+            {d.label} →
+          </Link>
+        ))}
+      </nav>
 
       <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {QUICK_DEVICES.map((d) => {
