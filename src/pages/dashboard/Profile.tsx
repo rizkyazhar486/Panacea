@@ -349,8 +349,54 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
           <PersonalBodyUnifiedSurface defaultFocus="clinical" shareable cameraCapture />
         </div>
       ) : profileTab === 'posts' ? (
-        <div className="mx-auto w-full max-w-3xl space-y-4">
-          <section aria-label="Profile collections" className="pmd-surface-card p-5">
+        <div className="grid w-full grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-5">
+          <aside aria-label="Collection summary" className="min-w-0 space-y-4 lg:col-span-4">
+            <section className="pmd-surface-card p-5 text-slate-900 dark:text-white">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">
+                Posts &amp; Collections
+              </div>
+              <h2 className="mt-1 truncate text-base font-extrabold tracking-tight text-slate-900 dark:text-white">
+                {displayName}
+              </h2>
+              <div className="truncate text-xs text-slate-500 dark:text-slate-400">{handle}</div>
+
+              <div className="pmd-surface-grouped mt-4 grid grid-cols-3 gap-2 p-2.5 text-center">
+                <div className="rounded-xl bg-white/80 px-2 py-2 dark:bg-white/[0.04]">
+                  <div className="text-base font-extrabold tabular-nums text-slate-900 dark:text-white">
+                    {collections.posts.length}
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">Posts</div>
+                </div>
+                <div className="rounded-xl bg-white/80 px-2 py-2 dark:bg-white/[0.04]">
+                  <div className="text-base font-extrabold tabular-nums text-slate-900 dark:text-white">
+                    {totalLikes}
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">Likes</div>
+                </div>
+                <div className="rounded-xl bg-white/80 px-2 py-2 dark:bg-white/[0.04]">
+                  <div className="text-base font-extrabold tabular-nums text-slate-900 dark:text-white">
+                    {collections.saved.length}
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">Saved</div>
+                </div>
+              </div>
+
+              <div className="mt-4 rounded-xl border border-black/[0.08] bg-slate-50/80 px-3.5 py-2.5 text-xs leading-relaxed text-slate-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-300">
+                <span className="font-semibold text-slate-800 dark:text-slate-100">Private tabs:</span>{' '}
+                Locked, Saved, and Archive are visible only to your account.
+              </div>
+
+              <Link
+                to="/feed"
+                data-pmd-native="true"
+                className="mt-4 flex min-h-[44px] w-full items-center justify-center rounded-xl bg-emerald-700 px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-800 active:scale-[0.98]"
+              >
+                Open Social Feed →
+              </Link>
+            </section>
+          </aside>
+
+          <section aria-label="Profile collections" className="pmd-surface-card min-w-0 p-5 lg:col-span-8">
             <div className="sm:hidden">
               <SearchableSelect
                 id="profile-collections-mobile"
@@ -371,6 +417,7 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
             <div className="pmd-surface-grouped hidden gap-1 p-1 sm:grid sm:grid-cols-3 xl:grid-cols-6">
               {TABS.map((t) => {
                 const active = tab === t.id
+                const count = collections[t.id].length
                 return (
                   <button
                     key={t.id}
@@ -387,23 +434,54 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
                   >
                     <ProfileTabIcon tab={t.id} />
                     <span>{t.label}</span>
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
+                        active
+                          ? 'bg-slate-100 text-slate-700 dark:bg-white/15 dark:text-slate-200'
+                          : 'bg-black/[0.05] text-slate-500 dark:bg-white/10 dark:text-slate-400'
+                      }`}
+                    >
+                      {count}
+                    </span>
                   </button>
                 )
               })}
             </div>
 
-            <div className="mt-4 space-y-4">
+            <div className="mt-4">
               {list.length === 0 ? (
-                <div className="pmd-surface-grouped p-6 text-center text-xs text-slate-500 dark:text-slate-400">
-                  {tab === 'posts' && 'No posts yet. Create one using the ＋ button.'}
-                  {tab === 'locked' && 'No locked posts yet. Locked posts are only visible to you.'}
-                  {tab === 'reposts' && 'No reposts yet.'}
-                  {tab === 'saved' && 'Nothing saved yet. Bookmark posts to see them here (private).'}
-                  {tab === 'liked' && 'Nothing liked yet.'}
-                  {tab === 'archive' && 'Archive is empty. Archived posts are hidden from the public.'}
+                <div className="pmd-surface-grouped flex min-h-[260px] flex-col items-center justify-center rounded-2xl p-8 text-center">
+                  <div className="grid h-11 w-11 place-items-center rounded-2xl border border-black/10 bg-white text-slate-600 shadow-2xs dark:border-white/12 dark:bg-white/[0.06] dark:text-slate-300">
+                    <ProfileTabIcon tab={tab} />
+                  </div>
+                  <div className="mt-3 text-sm font-bold text-slate-900 dark:text-white">
+                    {tab === 'posts' && 'No posts yet'}
+                    {tab === 'locked' && 'No locked posts yet'}
+                    {tab === 'reposts' && 'No reposts yet'}
+                    {tab === 'saved' && 'Nothing saved yet'}
+                    {tab === 'liked' && 'Nothing liked yet'}
+                    {tab === 'archive' && 'Archive is empty'}
+                  </div>
+                  <p className="mt-1 max-w-md text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                    {tab === 'posts' && 'Share a workout, daily update, or milestone in Social Feed to display it here.'}
+                    {tab === 'locked' && 'Locked posts remain private and are visible only to you.'}
+                    {tab === 'reposts' && 'Posts you repost from Social Feed will collect here.'}
+                    {tab === 'saved' && 'Bookmark posts in Social Feed to keep a private reference here.'}
+                    {tab === 'liked' && 'Posts you appreciate in Social Feed will appear here.'}
+                    {tab === 'archive' && 'Archived posts stay hidden from public views.'}
+                  </p>
+                  <Link
+                    to="/feed"
+                    data-pmd-native="true"
+                    className="mt-4 inline-flex min-h-[40px] items-center justify-center rounded-full border border-black/12 bg-white px-4 text-xs font-semibold text-slate-800 shadow-2xs transition hover:bg-slate-50 dark:border-white/15 dark:bg-white/10 dark:text-white dark:hover:bg-white/15"
+                  >
+                    {tab === 'posts' ? 'Create Post in Feed →' : 'Browse Social Feed →'}
+                  </Link>
                 </div>
               ) : (
-                list.map((p) => <PostCard key={p.id} post={p} viewerEmail={email} viewerName={account.name} />)
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  {list.map((p) => <PostCard key={p.id} post={p} viewerEmail={email} viewerName={account.name} />)}
+                </div>
               )}
             </div>
           </section>

@@ -24,9 +24,9 @@ type Destination = {
 }
 
 const INTELLIGENCE: Destination[] = [
-  { label: 'Ask Panacea', to: '/chatbot', icon: IconChat },
+  { label: 'Health Chat', to: '/chatbot', icon: IconChat },
   { label: 'AI-EMR', to: '/emr', icon: IconEMR },
-  { label: 'Care', to: '/care-episode', icon: IconPlan },
+  { label: 'Care Plan', to: '/care-episode', icon: IconPlan },
   { label: 'Materials', to: '/my-materials', icon: IconBook },
 ]
 
@@ -168,36 +168,38 @@ export function ForYouHub() {
   }
 
   return (
-    <main data-for-you-root="true" className="mx-auto w-full max-w-7xl space-y-5 pb-28 text-slate-900 dark:text-white" aria-label="For You super page">
-      <section className="pmd-surface-card space-y-4 p-5 sm:p-6" aria-label="Ask Panacea">
-        <header className="flex items-center justify-between gap-4 border-b border-black/10 pb-4 dark:border-white/10">
+    <main data-for-you-root="true" className="mx-auto w-full max-w-[1440px] space-y-4 pb-24 text-slate-900 dark:text-white" aria-label="For You super page">
+      <section className="pmd-surface-card space-y-3 p-4 sm:p-5" aria-label="Ask Panacea">
+        <header className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="text-[10px] font-bold uppercase tracking-[.14em] text-slate-500 dark:text-slate-400">For You</div>
-            <h1 className="truncate text-2xl font-black tracking-[-.04em] text-slate-900 dark:text-white sm:text-3xl">{name}</h1>
+            <h1 className="truncate text-xl font-black tracking-[-.035em] text-slate-900 dark:text-white sm:text-2xl">{name}</h1>
           </div>
-          <Link
-            to="/profile"
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-black/10 bg-slate-50 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:border-white/12 dark:bg-white/[.06] dark:text-slate-200 dark:hover:bg-white/[.12] dark:hover:text-white"
-            aria-label="Open account"
-          >
-            <IconUser size={19} />
-          </Link>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <nav className="pmd-surface-grouped inline-flex items-center divide-x divide-black/10 overflow-hidden dark:divide-white/10" aria-label="Personal controls">
+              <Link to="/messages" className="grid min-h-[38px] place-items-center px-3.5 text-xs font-bold text-slate-700 transition hover:bg-black/[.03] hover:text-slate-900 dark:text-slate-200 dark:hover:bg-white/[.06] dark:hover:text-white">Messages</Link>
+              <Link to="/notifikasi" className="grid min-h-[38px] place-items-center px-3.5 text-xs font-bold text-slate-700 transition hover:bg-black/[.03] hover:text-slate-900 dark:text-slate-200 dark:hover:bg-white/[.06] dark:hover:text-white">Alerts</Link>
+              <Link to="/settings" className="flex min-h-[38px] items-center justify-center gap-1.5 px-3.5 text-xs font-bold text-slate-700 transition hover:bg-black/[.03] hover:text-slate-900 dark:text-slate-200 dark:hover:bg-white/[.06] dark:hover:text-white"><IconSettings size={14} />Settings</Link>
+            </nav>
+            <Link
+              to="/profile"
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-black/10 bg-slate-50 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:border-white/12 dark:bg-white/[.06] dark:text-slate-200 dark:hover:bg-white/[.12] dark:hover:text-white"
+              aria-label="Open account"
+            >
+              <IconUser size={18} />
+            </Link>
+          </div>
         </header>
 
-        <nav className="pmd-surface-grouped grid grid-cols-3 divide-x divide-black/10 overflow-hidden dark:divide-white/10" aria-label="Personal controls">
-          <Link to="/messages" className="grid min-h-[48px] place-items-center text-xs font-bold text-slate-700 transition hover:bg-black/[.03] hover:text-slate-900 dark:text-slate-200 dark:hover:bg-white/[.06] dark:hover:text-white">Messages</Link>
-          <Link to="/notifikasi" className="grid min-h-[48px] place-items-center text-xs font-bold text-slate-700 transition hover:bg-black/[.03] hover:text-slate-900 dark:text-slate-200 dark:hover:bg-white/[.06] dark:hover:text-white">Alerts</Link>
-          <Link to="/settings" className="flex min-h-[48px] items-center justify-center gap-1.5 text-xs font-bold text-slate-700 transition hover:bg-black/[.03] hover:text-slate-900 dark:text-slate-200 dark:hover:bg-white/[.06] dark:hover:text-white"><IconSettings size={14} />Settings</Link>
-        </nav>
-
-        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_116px]">
-          <label className="flex min-h-[50px] items-center gap-3 rounded-2xl border border-black/10 bg-slate-50/80 px-3.5 text-slate-900 transition focus-within:border-emerald-600 dark:border-white/12 dark:bg-white/[.05] dark:text-white dark:focus-within:border-emerald-400">
-            <IconChat size={16} className="shrink-0 text-slate-500 dark:text-slate-400" />
+        <div className="grid gap-2.5 sm:grid-cols-[minmax(0,1fr)_104px]">
+          <label className="flex min-h-[44px] items-center gap-2.5 rounded-xl border border-black/10 bg-slate-50/80 px-3.5 text-slate-900 transition focus-within:border-emerald-600 dark:border-white/12 dark:bg-white/[.05] dark:text-white dark:focus-within:border-emerald-400">
+            <IconChat size={15} className="shrink-0 text-slate-500 dark:text-slate-400" />
             <span className="sr-only">Ask Panacea</span>
             <input
               value={prompt}
               onChange={(event) => setPrompt(event.target.value)}
-              placeholder="Ask Panacea"
+              placeholder="Ask Panacea anything about your health or schedule…"
               className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-slate-900 outline-none placeholder:text-slate-400 dark:text-white dark:placeholder:text-slate-500"
             />
           </label>
@@ -206,23 +208,23 @@ export function ForYouHub() {
             onClick={handoffPrompt}
             data-pmd-native="true"
             style={{ backgroundColor: '#00a857', color: '#ffffff' }}
-            className="grid min-h-[50px] place-items-center rounded-full px-4 text-xs font-black transition active:scale-[.98]"
+            className="grid min-h-[44px] place-items-center rounded-full px-4 text-xs font-black transition active:scale-[.98]"
           >
             Ask →
           </Link>
         </div>
       </section>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
-        <div className="min-w-0 space-y-5 lg:col-span-8">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-5">
+        <div className="min-w-0 space-y-4 lg:col-span-7">
           <ForYouOmniFeed />
 
-          <details className="group pmd-surface-card p-5">
-            <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between text-xs font-black text-slate-900 hover:text-emerald-700 dark:text-white dark:hover:text-emerald-300">
+          <details className="group pmd-surface-card p-4">
+            <summary className="flex min-h-[40px] cursor-pointer list-none items-center justify-between text-xs font-black text-slate-900 hover:text-emerald-700 dark:text-white dark:hover:text-emerald-300">
               <span>Lifestyle, Hobbies, Travel &amp; Privacy Shield</span>
               <span className="text-slate-400 dark:text-slate-500" aria-hidden>＋</span>
             </summary>
-            <div className="pt-4">
+            <div className="pt-3">
               <Suspense fallback={<div className="p-3 text-xs text-slate-500 dark:text-slate-400">Loading lifestyle spaces…</div>}>
                 <ForYouLifestyleDeck />
               </Suspense>
@@ -230,8 +232,8 @@ export function ForYouHub() {
           </details>
         </div>
 
-        <aside className="min-w-0 space-y-5 lg:col-span-4">
-          <section aria-label="Personalized preventive triage" className="pmd-surface-card p-5">
+        <aside className="min-w-0 space-y-4 lg:sticky lg:top-20 lg:col-span-5 lg:self-start">
+          <section aria-label="Personalized preventive triage" className="pmd-surface-card p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-[10px] font-extrabold tracking-[.1em] ${triage.toneClass}`}>
@@ -243,47 +245,47 @@ export function ForYouHub() {
                 </InfoDisclosure>
               </div>
             </div>
-            <h2 className="mt-3 text-base font-black leading-snug text-slate-900 dark:text-white">{triage.title}</h2>
-            <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">{triage.action}</p>
-            <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-black/10 pt-3 dark:border-white/10">
-              <Link to={triage.to} className="inline-flex min-h-[40px] items-center text-xs font-black text-emerald-700 hover:text-emerald-900 dark:text-emerald-300 dark:hover:text-white">{triage.cta} →</Link>
-              <Link to="/emergency" className="inline-flex min-h-[40px] items-center text-xs font-black text-rose-600 hover:text-rose-800 dark:text-rose-300 dark:hover:text-white">SOS 118/119 →</Link>
+            <h2 className="mt-2.5 text-base font-black leading-snug text-slate-900 dark:text-white">{triage.title}</h2>
+            <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">{triage.action}</p>
+            <div className="mt-3 flex flex-wrap items-center gap-3 border-t border-black/10 pt-2.5 dark:border-white/10">
+              <Link to={triage.to} className="inline-flex min-h-[36px] items-center text-xs font-black text-emerald-700 hover:text-emerald-900 dark:text-emerald-300 dark:hover:text-white">{triage.cta} →</Link>
+              <Link to="/emergency" className="inline-flex min-h-[36px] items-center text-xs font-black text-rose-600 hover:text-rose-800 dark:text-rose-300 dark:hover:text-white">SOS 118/119 →</Link>
             </div>
           </section>
 
-          <section aria-label="Personal tools" className="pmd-surface-card px-5 py-1">
-            <div className="border-b border-black/10 py-3 text-[10px] font-bold uppercase tracking-[.14em] text-slate-500 dark:border-white/10 dark:text-slate-400">
+          <section aria-label="Personal tools" className="pmd-surface-card px-4 py-1 sm:px-5">
+            <div className="border-b border-black/10 py-2.5 text-[10px] font-bold uppercase tracking-[.14em] text-slate-500 dark:border-white/10 dark:text-slate-400">
               Personal Tools
             </div>
 
             <details className="group border-b border-white/10">
-              <summary className="flex min-h-[54px] cursor-pointer list-none items-center justify-between gap-4 text-xs font-black text-slate-900 dark:text-white">
+              <summary className="flex min-h-[46px] cursor-pointer list-none items-center justify-between gap-4 text-xs font-black text-slate-900 dark:text-white">
                 <span>Daily check-in</span>
-                <span className="text-2xl tabular-nums text-slate-900 dark:text-white">{score == null ? '—' : score}</span>
+                <span className="text-xl tabular-nums text-slate-900 dark:text-white">{score == null ? '—' : score}</span>
               </summary>
-              <div className="pb-5">
+              <div className="pb-4">
                 <div className="mb-2 text-[10px] font-bold uppercase tracking-[.12em] text-slate-500 dark:text-slate-400">Self-rated · 0–100</div>
                 <input type="range" min="0" max="100" value={score ?? 50} onChange={(event) => setScore(Number(event.target.value))} className="w-full accent-emerald-600 dark:accent-emerald-400" aria-label="Self-rated daily check-in" />
               </div>
             </details>
 
             <details className="group border-b border-black/10 dark:border-white/10">
-              <summary className="flex min-h-[54px] cursor-pointer list-none items-center justify-between gap-4 text-xs font-black text-slate-900 dark:text-white">
+              <summary className="flex min-h-[46px] cursor-pointer list-none items-center justify-between gap-4 text-xs font-black text-slate-900 dark:text-white">
                 <span>Budget note</span>
                 <span className="text-slate-400 dark:text-slate-500" aria-hidden>＋</span>
               </summary>
-              <div className="grid gap-3 pb-5 sm:grid-cols-[minmax(0,1fr)_88px]">
+              <div className="grid gap-3 pb-4 sm:grid-cols-[minmax(0,1fr)_88px]">
                 <input
                   value={budget}
                   onChange={(event) => setBudget(event.target.value)}
                   placeholder="Budget note"
-                  className="min-h-[44px] rounded-xl border border-black/10 bg-slate-50 px-3 text-sm font-semibold text-slate-900 outline-none placeholder:text-slate-400 focus:border-emerald-600 dark:border-white/15 dark:bg-white/[.05] dark:text-white dark:placeholder:text-slate-500"
+                  className="min-h-[42px] rounded-xl border border-black/10 bg-slate-50 px-3 text-sm font-semibold text-slate-900 outline-none placeholder:text-slate-400 focus:border-emerald-600 dark:border-white/15 dark:bg-white/[.05] dark:text-white dark:placeholder:text-slate-500"
                 />
                 <button
                   type="button"
                   onClick={saveBudget}
                   data-pmd-native="true"
-                  className="min-h-[44px] rounded-full border border-black/15 bg-slate-900 px-3 text-[11px] font-black text-white transition active:scale-[.98] dark:border-white/15 dark:bg-white dark:text-slate-900"
+                  className="min-h-[42px] rounded-full border border-black/15 bg-slate-900 px-3 text-[11px] font-black text-white transition active:scale-[.98] dark:border-white/15 dark:bg-white dark:text-slate-900"
                 >
                   {saved ? 'Saved ✓' : 'Save'}
                 </button>
@@ -291,22 +293,22 @@ export function ForYouHub() {
             </details>
 
             <details className="group border-b border-black/10 dark:border-white/10">
-              <summary className="flex min-h-[54px] cursor-pointer list-none items-center justify-between gap-4 text-xs font-black text-slate-900 dark:text-white">
+              <summary className="flex min-h-[46px] cursor-pointer list-none items-center justify-between gap-4 text-xs font-black text-slate-900 dark:text-white">
                 <span>Motivation</span>
                 <span className="text-slate-400 dark:text-slate-500" aria-hidden>＋</span>
               </summary>
-              <div className="flex items-center justify-between gap-4 pb-5">
+              <div className="flex items-center justify-between gap-4 pb-4">
                 <span className="text-sm font-bold text-slate-700 dark:text-slate-200">{MOTIVATION[motivation]}</span>
-                <button type="button" onClick={() => setMotivation((value) => (value + 1) % MOTIVATION.length)} className="min-h-[44px] shrink-0 px-2 text-xs font-black text-emerald-700 hover:text-emerald-900 dark:text-emerald-300 dark:hover:text-white">Next →</button>
+                <button type="button" onClick={() => setMotivation((value) => (value + 1) % MOTIVATION.length)} className="min-h-[40px] shrink-0 px-2 text-xs font-black text-emerald-700 hover:text-emerald-900 dark:text-emerald-300 dark:hover:text-white">Next →</button>
               </div>
             </details>
 
-            <Link to="/prayer-times" className="flex min-h-[54px] items-center justify-between text-xs font-black text-slate-700 hover:text-emerald-700 dark:text-slate-200 dark:hover:text-emerald-300">
+            <Link to="/prayer-times" className="flex min-h-[46px] items-center justify-between text-xs font-black text-slate-700 hover:text-emerald-700 dark:text-slate-200 dark:hover:text-emerald-300">
               <span>Prayer times</span><span aria-hidden>→</span>
             </Link>
           </section>
 
-          <DestinationRail label="Intelligence" items={INTELLIGENCE} />
+          <DestinationRail label="Clinical & Tools" items={INTELLIGENCE} />
         </aside>
       </div>
 

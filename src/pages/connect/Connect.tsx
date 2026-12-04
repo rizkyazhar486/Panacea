@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Card, SectionTitle, Badge, Field, inputClass, Button } from '../../components/ui'
+import { Badge, Field } from '../../components/ui'
 import { IconUsers, IconShield } from '../../components/icons'
 import { useStore } from '../../lib/store'
 import {
@@ -32,6 +32,22 @@ function store(k: string, v: unknown) {
 
 const BANDS: MatchProfile['distanceBand'][] = ['<5 km', '5-15 km', '15-50 km', '>50 km']
 
+const FIELD_CLS =
+  'w-full rounded-xl border border-black/12 bg-slate-50/80 px-3.5 py-2.5 text-sm font-medium text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-emerald-600 focus:bg-white dark:border-white/15 dark:bg-white/[0.06] dark:text-white dark:placeholder:text-slate-500 dark:focus:border-emerald-400'
+
+function pillClass(active: boolean) {
+  return active
+    ? 'border border-emerald-700 bg-emerald-700 text-white shadow-2xs dark:border-emerald-500 dark:bg-emerald-600'
+    : 'border border-black/10 bg-slate-100/80 text-slate-700 hover:bg-slate-200/70 dark:border-white/12 dark:bg-white/[0.06] dark:text-slate-300 dark:hover:bg-white/[0.12]'
+}
+
+function parseAge(raw: string): number | null {
+  if (!/^\d{1,3}$/.test(raw.trim())) return null
+  const n = Number(raw)
+  if (!Number.isInteger(n) || n < 18 || n > 99) return null
+  return n
+}
+
 export function Connect() {
   const { account } = useStore()
   const [profile, setProfile] = useState<MatchProfile | null>(() => load<MatchProfile | null>(PROFILE_KEY, null))
@@ -39,11 +55,13 @@ export function Connect() {
     interestedIn: 'P', ageMin: 20, ageMax: 40, maxDistanceBand: '15-50 km',
     mustShareActivity: false, nonSmokerOnly: false,
   }))
+  const [ageMinInput, setAgeMinInput] = useState(() => String(prefs.ageMin))
+  const [ageMaxInput, setAgeMaxInput] = useState(() => String(prefs.ageMax))
   const [seen, setSeen] = useState<string[]>(() => load<string[]>(SEEN_KEY, []))
   const [liked, setLiked] = useState<string[]>(() => load<string[]>(LIKED_KEY, []))
   const [pool] = useState<MatchProfile[]>(() => load<MatchProfile[]>(POOL_KEY, []))
   const [safetyAck, setSafetyAck] = useState<boolean>(() => load<boolean>(SAFETY_KEY, false))
-  const [tab, setTab] = useState<'deck' | 'profil' | 'filter' | 'match' | 'aman'>('profil')
+  const [tab, setTab] = useState<'deck' | 'profil' | 'filter' | 'match' | 'aman'>(() => (load<MatchProfile | null>(PROFILE_KEY, null) ? 'deck' : 'profil'))
 
   useEffect(() => store(PREFS_KEY, prefs), [prefs])
   useEffect(() => store(SEEN_KEY, seen), [seen])
@@ -51,7 +69,30 @@ export function Connect() {
   useEffect(() => store(SAFETY_KEY, safetyAck), [safetyAck])
   useEffect(() => { if (profile) store(PROFILE_KEY, profile) }, [profile])
 
-  useEffect(() => { if (profile) setTab('deck') }, [profile?.id])
+  const parsedAgeMin = parseAge(ageMinInput)
+  const parsedAgeMax = parseAge(ageMaxInput)
+  const prefAgeError =
+    parsedAgeMin === null || parsedAgeMax === null
+      ? 'Age range must be between 18 and 99.'
+      : parsedAgeMin > parsedAgeMax
+        ? 'Minimum age cannot exceed maximum age.'
+        : null
+
+  const updateAgeMin = (raw: string) => {
+    setAgeMinInput(raw)
+    const parsed = parseAge(raw)
+    if (parsed !== null && parsed <= (parseAge(ageMaxInput) ?? 99)) {
+      setPrefs((prev) => ({ ...prev, ageMin: parsed }))
+    }
+  }
+
+  const updateAgeMax = (raw: string) => {
+    setAgeMaxInput(raw)
+    const parsed = parseAge(raw)
+    if (parsed !== null && parsed >= (parseAge(ageMinInput) ?? 18)) {
+      setPrefs((prev) => ({ ...prev, ageMax: parsed }))
+    }
+  }
 
   const deck = useMemo(
     () => (profile ? buildDeck(profile, prefs, pool, seen) : []),
@@ -80,156 +121,346 @@ export function Connect() {
   ] as const
 
   return (
-    <div className="mx-auto w-full max-w-xl space-y-4 p-4">
-      <div className="flex items-center gap-3">
-        <span className="grid h-11 w-11 place-items-center rounded-2xl bg-brand-50 text-2xl">🤝</span>
-        <div>
-          <h1 className="text-lg font-black text-ink dark:text-ink">Connect</h1>
-          <p className="text-xs text-neutral-500">Training partners &amp; matches</p>
+    <div data-pmd-unclamped="true" className="mx-auto w-full max-w-5xl space-y-4 px-4 py-4 pb-12 text-slate-900 dark:text-white">
+      <header className="pmd-surface-card flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
+        <div className="flex items-center gap-3">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-black/10 bg-emerald-50 text-emerald-700 dark:border-white/15 dark:bg-emerald-500/15 dark:text-emerald-300">
+            <IconUsers size={20} />
+          </span>
+          <div>
+            <h1 className="text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">Connect</h1>
+            <p className="text-xs text-slate-500 dark:text-slate-400">Training partners &amp; verified lifestyle matches</p>
+          </div>
         </div>
-      </div>
 
-      <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
-        {TABS.map((t) => (
-          <button key={t.id} onClick={() => setTab(t.id)}
-            className={`shrink-0 rounded-full px-4 py-2 text-xs font-bold transition ${tab === t.id ? 'bg-brand text-white' : 'bg-neutral-100 text-neutral-600 dark:bg-white/10'}`}>
-            {t.l}
-          </button>
-        ))}
-      </div>
+        <div
+          role="tablist"
+          aria-label="Connect sections"
+          className="pmd-surface-grouped no-scrollbar flex max-w-full gap-1 overflow-x-auto p-1"
+        >
+          {TABS.map((t) => {
+            const active = tab === t.id
+            return (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                data-pmd-native="true"
+                onClick={() => setTab(t.id)}
+                className={`min-h-[38px] shrink-0 whitespace-nowrap rounded-xl px-3.5 text-xs font-bold transition ${
+                  active
+                    ? 'bg-white text-slate-900 shadow-xs dark:bg-neutral-800 dark:text-white'
+                    : 'bg-transparent text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white'
+                }`}
+              >
+                {t.l}
+              </button>
+            )
+          })}
+        </div>
+      </header>
 
       {tab === 'profil' && (
-        <ProfileEditor initial={profile} defaultName={account?.name ?? ''} onSave={setProfile} />
+        <ProfileEditor
+          initial={profile}
+          defaultName={account?.name ?? ''}
+          onSave={(savedProfile) => {
+            const wasNew = !profile
+            setProfile(savedProfile)
+            if (wasNew) setTab('deck')
+          }}
+        />
       )}
 
       {tab === 'filter' && (
-        <Card className="!p-4">
-          <SectionTitle icon={<IconUsers size={18} />} title="Preference" subtitle="Decides who appears in Explore" />
-          <div className="mt-3 space-y-3">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
+          <section className="pmd-surface-card space-y-4 p-5 lg:col-span-7">
             <div>
-              <div className="text-[12px] font-bold text-ink dark:text-ink">Interested in</div>
-              <div className="mt-1 flex gap-1.5">
-                {(['P', 'L'] as Sex[]).map((s) => (
-                  <button key={s} onClick={() => setPrefs({ ...prefs, interestedIn: s })}
-                    className={`rounded-full px-3 py-1.5 text-[11px] font-bold ${prefs.interestedIn === s ? 'bg-brand text-white' : 'bg-neutral-100 text-neutral-600 dark:bg-white/10'}`}>
-                    {s === 'P' ? 'Women' : 'Men'}
-                  </button>
-                ))}
+              <h2 className="text-base font-extrabold tracking-tight text-slate-900 dark:text-white">Matching Preference</h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Decides who appears in Explore</p>
+            </div>
+
+            <div>
+              <div className="text-xs font-bold text-slate-800 dark:text-slate-200">Interested in</div>
+              <div className="mt-1.5 flex gap-2">
+                {(['P', 'L'] as Sex[]).map((s) => {
+                  const active = prefs.interestedIn === s
+                  return (
+                    <button
+                      key={s}
+                      type="button"
+                      data-pmd-native="true"
+                      aria-pressed={active}
+                      onClick={() => setPrefs({ ...prefs, interestedIn: s })}
+                      className={`min-h-[38px] cursor-pointer rounded-full px-4 text-xs font-bold transition ${pillClass(active)}`}
+                    >
+                      {s === 'P' ? 'Women' : 'Men'}
+                    </button>
+                  )
+                })}
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <Field label="Minimum age">
-                <input className={inputClass} inputMode="numeric" value={prefs.ageMin}
-                  onChange={(e) => setPrefs({ ...prefs, ageMin: Number(e.target.value) || 18 })} />
+
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Minimum age (18–99)">
+                <input
+                  className={FIELD_CLS}
+                  inputMode="numeric"
+                  value={ageMinInput}
+                  onChange={(e) => updateAgeMin(e.target.value)}
+                />
               </Field>
-              <Field label="Maximum age">
-                <input className={inputClass} inputMode="numeric" value={prefs.ageMax}
-                  onChange={(e) => setPrefs({ ...prefs, ageMax: Number(e.target.value) || 99 })} />
+              <Field label="Maximum age (18–99)">
+                <input
+                  className={FIELD_CLS}
+                  inputMode="numeric"
+                  value={ageMaxInput}
+                  onChange={(e) => updateAgeMax(e.target.value)}
+                />
               </Field>
             </div>
+            {prefAgeError && (
+              <p role="alert" className="text-xs font-semibold text-rose-600 dark:text-rose-400">
+                {prefAgeError}
+              </p>
+            )}
+
             <div>
-              <div className="text-[12px] font-bold text-ink dark:text-ink">Maximum distance</div>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                {BANDS.map((b) => (
-                  <button key={b} onClick={() => setPrefs({ ...prefs, maxDistanceBand: b })}
-                    className={`rounded-full px-3 py-1.5 text-[11px] font-bold ${prefs.maxDistanceBand === b ? 'bg-brand text-white' : 'bg-neutral-100 text-neutral-600 dark:bg-white/10'}`}>
-                    {b}
-                  </button>
-                ))}
+              <div className="text-xs font-bold text-slate-800 dark:text-slate-200">Maximum distance</div>
+              <div className="mt-1.5 flex flex-wrap gap-2">
+                {BANDS.map((b) => {
+                  const active = prefs.maxDistanceBand === b
+                  return (
+                    <button
+                      key={b}
+                      type="button"
+                      data-pmd-native="true"
+                      aria-pressed={active}
+                      onClick={() => setPrefs({ ...prefs, maxDistanceBand: b })}
+                      className={`min-h-[38px] cursor-pointer rounded-full px-3.5 text-xs font-bold transition ${pillClass(active)}`}
+                    >
+                      {b}
+                    </button>
+                  )
+                })}
               </div>
-              <p className="mt-1 text-[10px] text-neutral-500">
-                Banded distance only for privacy.
+              <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                Coarse distance bands only — exact coordinates are never shared.
               </p>
             </div>
-            <label className="flex items-center gap-2 rounded-xl bg-neutral-50 px-3 py-2.5 dark:bg-white/5">
-              <input type="checkbox" checked={prefs.mustShareActivity}
-                onChange={(e) => setPrefs({ ...prefs, mustShareActivity: e.target.checked })} />
-              <span className="text-[12px] font-semibold text-neutral-700 dark:text-neutral-200">Must share at least one sport</span>
-            </label>
-            <label className="flex items-center gap-2 rounded-xl bg-neutral-50 px-3 py-2.5 dark:bg-white/5">
-              <input type="checkbox" checked={prefs.nonSmokerOnly}
-                onChange={(e) => setPrefs({ ...prefs, nonSmokerOnly: e.target.checked })} />
-              <span className="text-[12px] font-semibold text-neutral-700 dark:text-neutral-200">Non-smokers only</span>
-            </label>
-          </div>
-        </Card>
+          </section>
+
+          <section className="pmd-surface-card space-y-4 p-5 lg:col-span-5">
+            <div>
+              <h2 className="text-base font-extrabold tracking-tight text-slate-900 dark:text-white">Lifestyle Filters</h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Optional compatibility rules</p>
+            </div>
+
+            <div className="space-y-2.5">
+              <label className="flex min-h-[46px] cursor-pointer items-center gap-3 rounded-xl border border-black/8 bg-slate-50/80 px-3.5 py-2.5 dark:border-white/10 dark:bg-white/[0.04]">
+                <input
+                  type="checkbox"
+                  checked={prefs.mustShareActivity}
+                  onChange={(e) => setPrefs({ ...prefs, mustShareActivity: e.target.checked })}
+                />
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">Must share at least one sport</span>
+              </label>
+              <label className="flex min-h-[46px] cursor-pointer items-center gap-3 rounded-xl border border-black/8 bg-slate-50/80 px-3.5 py-2.5 dark:border-white/10 dark:bg-white/[0.04]">
+                <input
+                  type="checkbox"
+                  checked={prefs.nonSmokerOnly}
+                  onChange={(e) => setPrefs({ ...prefs, nonSmokerOnly: e.target.checked })}
+                />
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">Non-smokers only</span>
+              </label>
+            </div>
+
+            <div className="pmd-surface-grouped rounded-xl p-3.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+              <div className="font-bold text-slate-800 dark:text-slate-100">Active Summary</div>
+              <div className="mt-1">
+                {prefs.interestedIn === 'P' ? 'Women' : 'Men'} · Age {prefs.ageMin}–{prefs.ageMax} · Within {prefs.maxDistanceBand}
+                {prefs.mustShareActivity ? ' · Shared sport required' : ''}
+                {prefs.nonSmokerOnly ? ' · Non-smokers' : ''}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              data-pmd-native="true"
+              disabled={Boolean(prefAgeError)}
+              onClick={() => setTab('deck')}
+              className="flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-xl bg-emerald-700 px-4 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              Open Explore →
+            </button>
+          </section>
+        </div>
       )}
 
       {tab === 'deck' && (
         !profile ? (
-          <Card className="!p-4">
-            <p className="text-[12px] leading-relaxed text-neutral-500">Fill in your profile first, in the <b>Profile</b> tab.</p>
-          </Card>
-        ) : !current ? (
-          <Card className="!p-4">
-            <p className="text-[12px] leading-relaxed text-neutral-500">
-              No other profile matches your current preferences. Loosen the filters in the
-              <b>Preference</b> tab, or wait for more people to join. This page shows no invented
-              profiles — only real people appear here.
+          <section className="pmd-surface-card flex min-h-[240px] flex-col items-center justify-center p-8 text-center">
+            <div className="grid h-11 w-11 place-items-center rounded-2xl border border-black/10 bg-slate-50 text-slate-700 dark:border-white/12 dark:bg-white/[0.06] dark:text-slate-200">
+              <IconUsers size={20} />
+            </div>
+            <h2 className="mt-3 text-base font-extrabold text-slate-900 dark:text-white">Complete your profile first</h2>
+            <p className="mt-1 max-w-md text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              Save your name, age, city, and preferred activities in Profile before browsing Explore.
             </p>
-          </Card>
+            <button
+              type="button"
+              data-pmd-native="true"
+              onClick={() => setTab('profil')}
+              className="mt-4 inline-flex min-h-[42px] cursor-pointer items-center justify-center rounded-xl bg-emerald-700 px-5 text-xs font-bold text-white transition hover:bg-emerald-800"
+            >
+              Complete Profile →
+            </button>
+          </section>
+        ) : !current ? (
+          <section className="pmd-surface-card flex min-h-[240px] flex-col items-center justify-center p-8 text-center">
+            <div className="grid h-11 w-11 place-items-center rounded-2xl border border-black/10 bg-slate-50 text-slate-700 dark:border-white/12 dark:bg-white/[0.06] dark:text-slate-200">
+              <IconUsers size={20} />
+            </div>
+            <h2 className="mt-3 text-base font-extrabold text-slate-900 dark:text-white">No matching profiles yet</h2>
+            <p className="mt-1 max-w-md text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              No real profiles currently match your filters. Adjust preferences or wait for more members — Panacea shows zero invented profiles.
+            </p>
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+              <button
+                type="button"
+                data-pmd-native="true"
+                onClick={() => setTab('filter')}
+                className="inline-flex min-h-[42px] cursor-pointer items-center justify-center rounded-xl bg-emerald-700 px-5 text-xs font-bold text-white transition hover:bg-emerald-800"
+              >
+                Adjust Preference →
+              </button>
+              {seen.length > 0 && (
+                <button
+                  type="button"
+                  data-pmd-native="true"
+                  onClick={() => setSeen([])}
+                  className="inline-flex min-h-[42px] cursor-pointer items-center justify-center rounded-xl border border-black/12 bg-white px-4 text-xs font-bold text-slate-700 transition hover:bg-slate-50 dark:border-white/15 dark:bg-white/[0.06] dark:text-slate-200"
+                >
+                  Reset skipped ({seen.length})
+                </button>
+              )}
+            </div>
+          </section>
         ) : (
-          <SwipeCard me={profile} them={current} iInitiate={iInitiate} onSwipe={swipe} remaining={deck.length} />
+          <div className="mx-auto max-w-xl">
+            <SwipeCard me={profile} them={current} iInitiate={iInitiate} onSwipe={swipe} remaining={deck.length} />
+          </div>
         )
       )}
 
       {tab === 'match' && (
         !safetyAck ? (
-          <Card className="!p-4">
-            <p className="text-[12px] leading-relaxed text-neutral-500">
-              Read and accept the safety guidance in the <b>Safety</b> tab before opening your
-              matches. This is deliberate — that section is not a formality.
+          <section className="pmd-surface-card flex min-h-[240px] flex-col items-center justify-center p-8 text-center">
+            <div className="grid h-11 w-11 place-items-center rounded-2xl border border-black/10 bg-slate-50 text-emerald-700 dark:border-white/12 dark:bg-white/[0.06] dark:text-emerald-300">
+              <IconShield size={20} />
+            </div>
+            <h2 className="mt-3 text-base font-extrabold text-slate-900 dark:text-white">Review safety guidance first</h2>
+            <p className="mt-1 max-w-md text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              Read and acknowledge the safety checklist in the Safety tab before viewing or messaging matches.
             </p>
-          </Card>
+            <button
+              type="button"
+              data-pmd-native="true"
+              onClick={() => setTab('aman')}
+              className="mt-4 inline-flex min-h-[42px] cursor-pointer items-center justify-center rounded-xl bg-emerald-700 px-5 text-xs font-bold text-white transition hover:bg-emerald-800"
+            >
+              Review Safety Guidance →
+            </button>
+          </section>
         ) : matches.length === 0 ? (
-          <Card className="!p-4"><p className="text-[12px] text-neutral-500">No matches yet.</p></Card>
+          <section className="pmd-surface-card flex min-h-[240px] flex-col items-center justify-center p-8 text-center">
+            <div className="grid h-11 w-11 place-items-center rounded-2xl border border-black/10 bg-slate-50 text-slate-700 dark:border-white/12 dark:bg-white/[0.06] dark:text-slate-200">
+              <IconUsers size={20} />
+            </div>
+            <h2 className="mt-3 text-base font-extrabold text-slate-900 dark:text-white">No matches yet</h2>
+            <p className="mt-1 max-w-md text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              When both sides connect from Explore, your matches will appear here.
+            </p>
+            <button
+              type="button"
+              data-pmd-native="true"
+              onClick={() => setTab('deck')}
+              className="mt-4 inline-flex min-h-[42px] cursor-pointer items-center justify-center rounded-xl bg-emerald-700 px-5 text-xs font-bold text-white transition hover:bg-emerald-800"
+            >
+              Open Explore →
+            </button>
+          </section>
         ) : (
-          <Card className="!p-4">
-            <div className="text-[11px] font-black uppercase tracking-wide text-neutral-500">Your matches</div>
-            <div className="mt-2 space-y-2">
+          <section className="pmd-surface-card space-y-4 p-5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">Your matches</div>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {iInitiate
+                  ? 'You start the conversation and can stop anytime.'
+                  : 'Waiting for her to start the conversation.'}
+              </p>
+            </div>
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               {matches.map((m) => (
-                <div key={m.id} className="rounded-xl bg-neutral-50 p-3 dark:bg-white/5">
-                  <div className="text-[13px] font-bold text-ink dark:text-ink">{m.displayName}, {m.age}</div>
-                  <div className="text-[11px] text-neutral-500">{m.city} · {m.distanceBand}</div>
+                <div key={m.id} className="pmd-surface-grouped rounded-xl p-3.5">
+                  <div className="text-sm font-bold text-slate-900 dark:text-white">{m.displayName}, {m.age}</div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">{m.city} · {m.distanceBand}</div>
                   {profile && (
-                    <p className="mt-1 text-[11px] leading-relaxed text-neutral-500">
+                    <div className="mt-1.5 text-xs text-slate-600 dark:text-slate-300">
                       {compatibility(profile, m).sharedActivities.join(', ') || 'No shared activities yet'}
-                    </p>
+                    </div>
                   )}
                 </div>
               ))}
             </div>
-            <p className="mt-3 text-[11px] leading-relaxed text-neutral-500">
-              {iInitiate
-                ? 'You start the conversation. You are never obliged to reply to anyone, and you can stop at any time.'
-                : 'Waiting for her to start the conversation. You cannot message first — this is deliberate, to cut down unwanted messages.'}
-            </p>
-          </Card>
+          </section>
         )
       )}
 
       {tab === 'aman' && (
-        <Card className="!p-4">
-          <SectionTitle icon={<IconShield size={18} />} title="Safety" subtitle="Required reading before your matches open" />
-          <ul className="mt-3 space-y-2">
+        <section className="pmd-surface-card space-y-4 p-5">
+          <div className="flex items-center gap-2.5">
+            <span className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+              <IconShield size={18} />
+            </span>
+            <div>
+              <h2 className="text-base font-extrabold tracking-tight text-slate-900 dark:text-white">Safety Guidance</h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Required reading before your matches open</p>
+            </div>
+          </div>
+
+          <ul className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
             {SAFETY_RULES.map((r, i) => (
-              <li key={i} className="flex gap-2 rounded-xl bg-neutral-50 p-3 text-[12px] leading-relaxed text-neutral-700 dark:bg-white/5 dark:text-neutral-200">
-                <span className="shrink-0 font-black text-brand-dark">{i + 1}.</span>
+              <li key={i} className="flex gap-2.5 rounded-xl border border-black/8 bg-slate-50/80 p-3 text-xs leading-relaxed text-slate-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200">
+                <span className="shrink-0 font-extrabold text-emerald-700 dark:text-emerald-400">{i + 1}.</span>
                 <span>{r}</span>
               </li>
             ))}
           </ul>
-          <label className="mt-3 flex items-center gap-2 rounded-xl bg-brand-50 px-3 py-3 dark:bg-brand/10">
-            <input type="checkbox" checked={safetyAck} onChange={(e) => setSafetyAck(e.target.checked)} />
-            <span className="text-[12px] font-bold text-brand-dark">I have read and understood this guidance</span>
-          </label>
-        </Card>
+
+          <div className="flex flex-col gap-3 border-t border-black/8 pt-4 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
+            <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-emerald-600/20 bg-emerald-50/70 px-3.5 py-2.5 dark:border-emerald-400/25 dark:bg-emerald-500/10">
+              <input type="checkbox" checked={safetyAck} onChange={(e) => setSafetyAck(e.target.checked)} />
+              <span className="text-xs font-bold text-emerald-800 dark:text-emerald-200">I have read and understood this guidance</span>
+            </label>
+
+            <button
+              type="button"
+              data-pmd-native="true"
+              disabled={!safetyAck}
+              onClick={() => setTab('match')}
+              className="inline-flex min-h-[42px] shrink-0 cursor-pointer items-center justify-center rounded-xl bg-emerald-700 px-5 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              View Matches →
+            </button>
+          </div>
+        </section>
       )}
 
-      <div className="rounded-2xl border border-neutral-100 bg-white p-4 text-center text-[11px] leading-relaxed text-neutral-500 dark:border-white/10 dark:bg-white/5">
-        Strictly 18 and over. Your profile and choices stay on this device. Report behaviour that makes
-        you uncomfortable — and stop communicating first, before you report.
-      </div>
+      <footer className="rounded-2xl border border-black/8 bg-white/80 p-3.5 text-center text-[11px] leading-relaxed text-slate-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-400">
+        Strictly 18+. Profiles stay local on this device — never include your home address, phone number, exact workplace, or national ID.
+      </footer>
     </div>
   )
 }
@@ -240,62 +471,65 @@ function SwipeCard({ me, them, iInitiate, onSwipe, remaining }: {
 }) {
   const c = compatibility(me, them)
   return (
-    <Card className="!p-5">
-      <div className="flex items-start justify-between gap-2">
+    <section className="pmd-surface-card space-y-4 p-5">
+      <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-[17px] font-black text-ink dark:text-ink">{them.displayName}, {them.age}</h2>
-          <div className="text-[11px] text-neutral-500">{them.city} · {them.distanceBand} · looking for {LOOKING_FOR_LABEL[them.lookingFor]}</div>
+          <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">{them.displayName}, {them.age}</h2>
+          <div className="text-xs text-slate-500 dark:text-slate-400">{them.city} · {them.distanceBand} · looking for {LOOKING_FOR_LABEL[them.lookingFor]}</div>
         </div>
         <Badge tone={c.label === 'many' ? 'normal' : c.label === 'some' ? 'low' : 'neutral'}>{MATCH_LABEL[c.label]}</Badge>
       </div>
 
-      <p className="mt-3 text-[13px] leading-relaxed text-neutral-700 dark:text-neutral-200">{them.bio}</p>
+      {them.bio && <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-200">{them.bio}</p>}
 
-      <div className="mt-3 flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-1.5">
         {them.activities.map((a) => (
-          <span key={a} className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
-            c.sharedActivities.includes(a) ? 'bg-brand text-white' : 'bg-neutral-100 text-neutral-600 dark:bg-white/10'}`}>
+          <span key={a} className={`rounded-full px-3 py-1 text-xs font-bold ${pillClass(c.sharedActivities.includes(a))}`}>
             {a}
           </span>
         ))}
       </div>
 
       {c.agreements.length > 0 && (
-        <div className="mt-3">
-          <div className="text-[11px] font-black uppercase tracking-wide text-emerald-700 dark:text-emerald-700">In common</div>
-          <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[12px] leading-relaxed text-neutral-600 dark:text-neutral-300">
+        <div>
+          <div className="text-[11px] font-extrabold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">In common</div>
+          <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
             {c.agreements.map((a, i) => <li key={i}>{a}</li>)}
           </ul>
         </div>
       )}
 
       {c.frictions.length > 0 && (
-        <div className="mt-3">
-          <div className="text-[11px] font-black uppercase tracking-wide text-amber-700 dark:text-amber-700">Differences</div>
-          <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[12px] leading-relaxed text-neutral-600 dark:text-neutral-300">
+        <div>
+          <div className="text-[11px] font-extrabold uppercase tracking-wide text-amber-700 dark:text-amber-400">Differences</div>
+          <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
             {c.frictions.map((f, i) => <li key={i}>{f}</li>)}
           </ul>
-          <p className="mt-1 text-[10px] leading-relaxed text-neutral-500">
-            Differences are shown on purpose, not hidden. An app that hides them to manufacture more
-            matches is working against its own users.
-          </p>
         </div>
       )}
 
-      <div className="mt-4 flex gap-2">
-        <button onClick={() => onSwipe('left')}
-          className="flex-1 rounded-xl bg-neutral-100 px-4 py-3 text-sm font-bold text-neutral-700 transition hover:bg-neutral-200 dark:bg-white/10 dark:text-neutral-200">
+      <div className="flex gap-2.5 pt-1">
+        <button
+          type="button"
+          data-pmd-native="true"
+          onClick={() => onSwipe('left')}
+          className="min-h-[44px] flex-1 cursor-pointer rounded-xl border border-black/10 bg-slate-100 px-4 text-sm font-bold text-slate-700 transition hover:bg-slate-200 dark:border-white/12 dark:bg-white/10 dark:text-slate-200"
+        >
           ← Skip
         </button>
-        <button onClick={() => onSwipe('right')}
-          className="flex-1 rounded-xl bg-brand px-4 py-3 text-sm font-bold text-white transition hover:opacity-90">
+        <button
+          type="button"
+          data-pmd-native="true"
+          onClick={() => onSwipe('right')}
+          className="min-h-[44px] flex-1 cursor-pointer rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white shadow-xs transition hover:bg-emerald-800"
+        >
           Like →
         </button>
       </div>
-      <p className="mt-2 text-center text-[10px] text-neutral-500">
+      <div className="text-center text-[11px] text-slate-500 dark:text-slate-400">
         {remaining} profiles left · {iInitiate ? 'You start the conversation if you match' : 'If you match, she starts the conversation'}
-      </p>
-    </Card>
+      </div>
+    </section>
   )
 }
 
@@ -309,86 +543,222 @@ function ProfileEditor({ initial, defaultName, onSave }: {
     lifestyle: { smokes: false, drinks: 'tidak', exerciseDaysPerWeek: 3, sleepSchedule: 'fleksibel', wantsChildren: 'belum yakin' },
     lookingFor: 'teman olahraga',
   })
+  const [ageInput, setAgeInput] = useState(() => String(initial?.age ?? 25))
+  const [touched, setTouched] = useState<{ name?: boolean; age?: boolean; city?: boolean }>({})
   const [saved, setSaved] = useState(false)
 
+  const trimmedName = p.displayName.trim()
+  const trimmedCity = p.city.trim()
+  const parsedAge = parseAge(ageInput)
+
+  const nameError = trimmedName.length < 2 ? 'Display name must be at least 2 characters.' : null
+  const ageError = parsedAge === null ? 'Age must be between 18 and 99.' : null
+  const cityError = trimmedCity.length < 2 ? 'City is required (e.g. Jakarta Selatan).' : null
+  const isFormValid = !nameError && !ageError && !cityError
+
   const toggleActivity = (a: string) =>
-    setP({ ...p, activities: p.activities.includes(a) ? p.activities.filter((x) => x !== a) : [...p.activities, a] })
+    setP((prev) => ({
+      ...prev,
+      activities: prev.activities.includes(a) ? prev.activities.filter((x) => x !== a) : [...prev.activities, a],
+    }))
+
+  const handleSave = () => {
+    setTouched({ name: true, age: true, city: true })
+    if (!isFormValid || parsedAge === null) return
+    const next: MatchProfile = {
+      ...p,
+      displayName: trimmedName,
+      city: trimmedCity,
+      bio: p.bio.trim(),
+      age: parsedAge,
+    }
+    setP(next)
+    onSave(next)
+    setSaved(true)
+    window.setTimeout(() => setSaved(false), 1800)
+  }
 
   return (
-    <Card className="!p-4">
-      <SectionTitle icon={<IconUsers size={18} />} title="Your profile" subtitle="What other people see" />
-      <div className="mt-3 space-y-2">
-        <div className="grid grid-cols-2 gap-2">
-          <Field label="Display name"><input className={inputClass} value={p.displayName} onChange={(e) => setP({ ...p, displayName: e.target.value })} /></Field>
-          <Field label="Age"><input className={inputClass} inputMode="numeric" value={p.age} onChange={(e) => setP({ ...p, age: Number(e.target.value) || 18 })} /></Field>
-        </div>
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
+      <section className="pmd-surface-card space-y-4 p-5 lg:col-span-7">
         <div>
-          <div className="text-[12px] font-bold text-ink dark:text-ink">Sex</div>
-          <div className="mt-1 flex gap-1.5">
-            {(['P', 'L'] as Sex[]).map((s) => (
-              <button key={s} onClick={() => setP({ ...p, sex: s })}
-                className={`rounded-full px-3 py-1.5 text-[11px] font-bold ${p.sex === s ? 'bg-brand text-white' : 'bg-neutral-100 text-neutral-600 dark:bg-white/10'}`}>
-                {s === 'P' ? 'Women' : 'Men'}
-              </button>
-            ))}
-          </div>
-          <p className="mt-1 text-[10px] leading-relaxed text-neutral-500">
-            Following the Bumble model: women start the conversation first.
-          </p>
-        </div>
-        <Field label="City"><input className={inputClass} placeholder="Jakarta Selatan" value={p.city} onChange={(e) => setP({ ...p, city: e.target.value })} /></Field>
-        <Field label="About you"><input className={inputClass} placeholder="Morning runner, works at a hospital" value={p.bio} onChange={(e) => setP({ ...p, bio: e.target.value })} /></Field>
-
-        <div>
-          <div className="text-[12px] font-bold text-ink dark:text-ink">Sports you do</div>
-          <div className="mt-1 flex flex-wrap gap-1.5">
-            {ACTIVITY_OPTIONS.map((a) => (
-              <button key={a} onClick={() => toggleActivity(a)}
-                className={`rounded-full px-3 py-1.5 text-[11px] font-bold ${p.activities.includes(a) ? 'bg-brand text-white' : 'bg-neutral-100 text-neutral-600 dark:bg-white/10'}`}>
-                {ACTIVITY_LABEL[a] ?? a}
-              </button>
-            ))}
-          </div>
+          <h2 className="text-base font-extrabold tracking-tight text-slate-900 dark:text-white">Your Profile</h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">What other people see in Explore</p>
         </div>
 
-        <div>
-          <div className="text-[12px] font-bold text-ink dark:text-ink">Looking for</div>
-          <div className="mt-1 flex flex-wrap gap-1.5">
-            {(['teman olahraga', 'hubungan serius', 'belum yakin'] as const).map((l) => (
-              <button key={l} onClick={() => setP({ ...p, lookingFor: l })}
-                className={`rounded-full px-3 py-1.5 text-[11px] font-bold ${p.lookingFor === l ? 'bg-brand text-white' : 'bg-neutral-100 text-neutral-600 dark:bg-white/10'}`}>
-                {LOOKING_FOR_LABEL[l]}
-              </button>
-            ))}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <Field label="Display name *">
+              <input
+                className={FIELD_CLS}
+                placeholder="Your name or nickname"
+                value={p.displayName}
+                onBlur={() => setTouched((t) => ({ ...t, name: true }))}
+                onChange={(e) => setP({ ...p, displayName: e.target.value })}
+              />
+            </Field>
+            {touched.name && nameError && <div className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">{nameError}</div>}
+          </div>
+
+          <div>
+            <Field label="Age (18–99) *">
+              <input
+                className={FIELD_CLS}
+                inputMode="numeric"
+                value={ageInput}
+                onBlur={() => setTouched((t) => ({ ...t, age: true }))}
+                onChange={(e) => {
+                  const raw = e.target.value
+                  setAgeInput(raw)
+                  const parsed = parseAge(raw)
+                  if (parsed !== null) setP((prev) => ({ ...prev, age: parsed }))
+                }}
+              />
+            </Field>
+            {touched.age && ageError && <div className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">{ageError}</div>}
           </div>
         </div>
 
-        <div>
-          <div className="text-[12px] font-bold text-ink dark:text-ink">Children</div>
-          <div className="mt-1 flex flex-wrap gap-1.5">
-            {(['ya', 'tidak', 'belum yakin'] as const).map((w) => (
-              <button key={w} onClick={() => setP({ ...p, lifestyle: { ...p.lifestyle, wantsChildren: w } })}
-                className={`rounded-full px-3 py-1.5 text-[11px] font-bold ${p.lifestyle.wantsChildren === w ? 'bg-brand text-white' : 'bg-neutral-100 text-neutral-600 dark:bg-white/10'}`}>
-                {CHILDREN_LABEL[w]}
-              </button>
-            ))}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <div className="text-xs font-bold text-slate-800 dark:text-slate-200">Sex</div>
+            <div className="mt-1.5 flex gap-2">
+              {(['P', 'L'] as Sex[]).map((s) => {
+                const active = p.sex === s
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    data-pmd-native="true"
+                    aria-pressed={active}
+                    onClick={() => setP({ ...p, sex: s })}
+                    className={`min-h-[38px] flex-1 cursor-pointer rounded-full px-3 text-xs font-bold transition ${pillClass(active)}`}
+                  >
+                    {s === 'P' ? 'Women' : 'Men'}
+                  </button>
+                )
+              })}
+            </div>
+            <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+              Women initiate conversations first.
+            </div>
+          </div>
+
+          <div>
+            <Field label="City *">
+              <input
+                className={FIELD_CLS}
+                placeholder="Jakarta Selatan"
+                value={p.city}
+                onBlur={() => setTouched((t) => ({ ...t, city: true }))}
+                onChange={(e) => setP({ ...p, city: e.target.value })}
+              />
+            </Field>
+            {touched.city && cityError && <div className="mt-1 text-xs font-medium text-rose-600 dark:text-rose-400">{cityError}</div>}
           </div>
         </div>
 
-        <label className="flex items-center gap-2 rounded-xl bg-neutral-50 px-3 py-2.5 dark:bg-white/5">
-          <input type="checkbox" checked={p.lifestyle.smokes}
-            onChange={(e) => setP({ ...p, lifestyle: { ...p.lifestyle, smokes: e.target.checked } })} />
-          <span className="text-[12px] font-semibold text-neutral-700 dark:text-neutral-200">I smoke</span>
+        <Field label="About you">
+          <textarea
+            rows={2}
+            maxLength={240}
+            className={FIELD_CLS}
+            placeholder="Morning runner, enjoys badminton and healthy cooking"
+            value={p.bio}
+            onChange={(e) => setP({ ...p, bio: e.target.value })}
+          />
+        </Field>
+      </section>
+
+      <section className="pmd-surface-card space-y-4 p-5 lg:col-span-5">
+        <div>
+          <h2 className="text-base font-extrabold tracking-tight text-slate-900 dark:text-white">Sports &amp; Lifestyle</h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">Shared habits power compatibility</p>
+        </div>
+
+        <div>
+          <div className="text-xs font-bold text-slate-800 dark:text-slate-200">Sports you do</div>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {ACTIVITY_OPTIONS.map((a) => {
+              const active = p.activities.includes(a)
+              return (
+                <button
+                  key={a}
+                  type="button"
+                  data-pmd-native="true"
+                  aria-pressed={active}
+                  onClick={() => toggleActivity(a)}
+                  className={`min-h-[34px] cursor-pointer rounded-full px-3 text-xs font-bold transition ${pillClass(active)}`}
+                >
+                  {ACTIVITY_LABEL[a] ?? a}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        <div>
+          <div className="text-xs font-bold text-slate-800 dark:text-slate-200">Looking for</div>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {(['teman olahraga', 'hubungan serius', 'belum yakin'] as const).map((l) => {
+              const active = p.lookingFor === l
+              return (
+                <button
+                  key={l}
+                  type="button"
+                  data-pmd-native="true"
+                  aria-pressed={active}
+                  onClick={() => setP({ ...p, lookingFor: l })}
+                  className={`min-h-[34px] cursor-pointer rounded-full px-3 text-xs font-bold transition ${pillClass(active)}`}
+                >
+                  {LOOKING_FOR_LABEL[l]}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        <div>
+          <div className="text-xs font-bold text-slate-800 dark:text-slate-200">Children</div>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {(['ya', 'tidak', 'belum yakin'] as const).map((w) => {
+              const active = p.lifestyle.wantsChildren === w
+              return (
+                <button
+                  key={w}
+                  type="button"
+                  data-pmd-native="true"
+                  aria-pressed={active}
+                  onClick={() => setP({ ...p, lifestyle: { ...p.lifestyle, wantsChildren: w } })}
+                  className={`min-h-[34px] cursor-pointer rounded-full px-3 text-xs font-bold transition ${pillClass(active)}`}
+                >
+                  {CHILDREN_LABEL[w]}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        <label className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border border-black/8 bg-slate-50/80 px-3.5 py-2.5 dark:border-white/10 dark:bg-white/[0.04]">
+          <input
+            type="checkbox"
+            checked={p.lifestyle.smokes}
+            onChange={(e) => setP({ ...p, lifestyle: { ...p.lifestyle, smokes: e.target.checked } })}
+          />
+          <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">I smoke</span>
         </label>
 
-        <Button className="w-full" onClick={() => { onSave(p); setSaved(true); setTimeout(() => setSaved(false), 1800) }}>
+        <button
+          type="button"
+          data-pmd-native="true"
+          disabled={!isFormValid}
+          onClick={handleSave}
+          className="flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-xl bg-emerald-700 px-4 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-45"
+        >
           {saved ? 'Saved ✓' : 'Save profile'}
-        </Button>
-        <p className="text-[10px] leading-relaxed text-neutral-500">
-          Do not put your home address, phone number, exact workplace, or national ID anywhere on this profile.
-        </p>
-      </div>
-    </Card>
+        </button>
+      </section>
+    </div>
   )
 }
 
