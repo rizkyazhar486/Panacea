@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
   TWENTY_FIVE_WEARABLE_CATALOG,
-  buildVitalityBioScrollCards,
+  buildVitalitySummary,
   computeLuhnCheckDigit,
   deriveTokenizedEmvPass,
   encodeCode128Pattern,
@@ -84,14 +84,64 @@ gagal('qr-21x21-dan-code128-deterministik', () => {
   assert.ok(c.bars.length > 20 && c.totalModules > 80)
 })
 
-// 6. Vitality Bio-Scrolling preserves empty/draft truth
-gagal('vitality-cards-jujur-saat-kosong', () => {
+// 6a. NEGATIF: tanpa sinyal terekam, panel tidak boleh menebak satu angka pun
+gagal('panel-vitals-menolak-menebak-saat-kosong', () => {
   const ws = resolveWearableHubSnapshot({}, null)
-  const emv = deriveTokenizedEmvPass({ accountId: null, epochMs: 1_763_254_560_000 })
-  const cards = buildVitalityBioScrollCards({ wearableSnapshot: ws, emvPass: emv, longitudinal: null })
-  assert.equal(cards.length, 3)
-  assert.equal(cards[0].metrics[0].value, '—')
-  assert.equal(cards[2].metrics[3].value, 'Draft only (false)')
+  const v = buildVitalitySummary({ wearableSnapshot: ws, longitudinal: null })
+  assert.equal(v.primary.value, '\u2014')
+  assert.deepEqual(v.secondary.map((r) => r.value), ['\u2014', '\u2014', '\u2014'])
+  assert.equal(v.availableCount, 0)
+  assert.equal(v.totalCount, 4)
+  assert.equal(v.statusTone, 'muted')
+  assert.equal(v.actionLabel, 'Connect a wearable')
+  assert.equal(v.depthLabel, 'Longitudinal trajectory needs recorded observations')
+})
+
+// 6b. POSITIF: sinyal nyata diformat persis, tanpa pembulatan diam-diam
+gagal('panel-vitals-memformat-sinyal-nyata', () => {
+  const ws = resolveWearableHubSnapshot({ restingHr: 58.4, hrvMs: 72.6, spo2Pct: 97.0, sleepH: 7.25 }, null)
+  const v = buildVitalitySummary({ wearableSnapshot: ws, longitudinal: null })
+  assert.equal(v.primary.value, '58')
+  assert.equal(v.primary.unit, 'bpm')
+  assert.deepEqual(v.secondary.map((r) => `${r.value}${r.unit ?? ''}`), ['73ms', '97%', '7.3h'])
+  assert.equal(v.availableCount, 4)
+  assert.equal(v.statusTone, 'live')
+  assert.equal(v.actionLabel, 'Open Health Data Sync')
+})
+
+// 6c. BATAS: ambang HR 95 dan tidur 6 jam, beserta pasangan yang hanya beda di kondisi itu
+gagal('panel-vitals-batas-hr-dan-tidur', () => {
+  const tone = (vitals: Record<string, number>) =>
+    buildVitalitySummary({ wearableSnapshot: resolveWearableHubSnapshot(vitals, null), longitudinal: null }).statusTone
+  assert.equal(tone({ restingHr: 94.4, sleepH: 7 }), 'live', 'HR 94 masih normal')
+  assert.equal(tone({ restingHr: 95, sleepH: 7 }), 'warn', 'HR tepat 95 sudah ditandai')
+  assert.equal(tone({ restingHr: 70, sleepH: 6 }), 'live', 'tidur tepat 6 jam belum pendek')
+  assert.equal(tone({ restingHr: 70, sleepH: 5.9 }), 'warn', 'tidur di bawah 6 jam ditandai')
+})
+
+// 6d. Satu panel, bukan tiga kartu bergulir; EMV pass tidak diduplikasi ke lane vitals
+gagal('hub-vitals-satu-fokus-tanpa-carousel', () => {
+  const hub = readFileSync('src/domains/body-exposure/ui/BodyExposureLocalHub.tsx', 'utf8')
+  assert.ok(!hub.includes('vitality-bio-scroll-strip'), 'strip carousel vitals harus hilang')
+  assert.ok(!hub.includes('Previous vitality card') && !hub.includes('Next vitality card'),
+    'tombol Prev/Next carousel harus hilang')
+  assert.ok(!hub.includes('onMouseEnter={() => setActiveCardIdx'), 'hover pointer-only tidak boleh mengubah state kartu')
+  assert.ok(hub.includes('vitality-instrument-panel'), 'lane vitals harus memakai satu InstrumentPanel bersama')
+  const engine = readFileSync('src/domains/body-exposure/engine/localHubEngine.ts', 'utf8')
+  assert.ok(!engine.includes('buildVitalityBioScrollCards'), 'builder tiga-kartu harus dihapus, bukan disimpan ganda')
+})
+
+// 6e. Panel instrumen bersama dipakai Home dan Body Exposure (satu bahasa visual)
+gagal('panel-instrumen-dipakai-bersama', () => {
+  // Komentar menyebut larangannya, jadi yang diperiksa hanya kode di luar komentar.
+  const shared = readFileSync('src/shared/ui/InstrumentPanel.tsx', 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/.*$/gm, '')
+  assert.ok(!/\bfetch\(|Date\.now\(|Math\.random\(/.test(shared),
+    'InstrumentPanel harus murni presentasi tanpa I/O atau sumber non-deterministik')
+  for (const caller of ['src/components/dashboard/HomeHealthBrief.tsx', 'src/domains/body-exposure/ui/BodyExposureLocalHub.tsx']) {
+    assert.ok(readFileSync(caller, 'utf8').includes('InstrumentPanel'), `${caller} harus memakai panel bersama`)
+  }
 })
 
 // 7. React route wiring + vite.config allowedHosts
@@ -106,4 +156,4 @@ gagal('keterhubungan-vite-dan-rute-nyata', () => {
   assert.ok(hp.includes('BodyExposureLocalHub'), 'HealthProfile Data tab must integrate BodyExposureLocalHub')
 })
 
-console.log('body-exposure-local-hub: 7/7 unit & wiring assertions PASS.')
+console.log('body-exposure-local-hub: 11/11 unit & wiring assertions PASS.')

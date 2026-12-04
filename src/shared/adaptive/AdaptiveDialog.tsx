@@ -11,7 +11,9 @@ export interface AdaptiveDialogProps {
   subtitle?: ReactNode
   children: ReactNode
   footer?: ReactNode
-  maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl'
+  maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl' | '4xl' | '5xl' | 'full'
+  darkSurface?: boolean
+  contentClassName?: string
   className?: string
   ariaLabel?: string
 }
@@ -25,6 +27,7 @@ const MAX_WIDTH_MAP = {
   '3xl': 'sm:max-w-3xl',
   '4xl': 'sm:max-w-4xl',
   '5xl': 'sm:max-w-5xl',
+  full: 'sm:max-w-[96vw]',
 }
 
 const MAX_WIDTH_STYLE: Record<NonNullable<AdaptiveDialogProps['maxWidth']>, string> = {
@@ -36,6 +39,7 @@ const MAX_WIDTH_STYLE: Record<NonNullable<AdaptiveDialogProps['maxWidth']>, stri
   '3xl': 'min(94vw, 48rem)',
   '4xl': 'min(94vw, 56rem)',
   '5xl': 'min(92vw, 70rem)',
+  full: 'min(96vw, 84rem)',
 }
 
 export function AdaptiveDialog({
@@ -46,6 +50,8 @@ export function AdaptiveDialog({
   children,
   footer,
   maxWidth = 'lg',
+  darkSurface = false,
+  contentClassName,
   className = '',
   ariaLabel,
 }: AdaptiveDialogProps) {
@@ -120,7 +126,7 @@ export function AdaptiveDialog({
       data-pmd-liquid="off"
       className={
         isDesktop
-          ? 'fixed inset-0 z-[220] flex items-center justify-center p-4 sm:p-6'
+          ? `fixed inset-0 z-[220] flex items-center justify-center ${maxWidth === 'full' ? 'p-2 sm:p-3' : 'p-4 sm:p-6'}`
           : 'fixed inset-0 z-[220] flex flex-col justify-end'
       }
     >
@@ -135,18 +141,29 @@ export function AdaptiveDialog({
         /* ── DESKTOP VIEW: CENTERED MACOS MODAL DIALOG ── */
         <div
           ref={contentRef}
-          className={`pmd-surface-card menu-turun relative z-10 flex max-h-[90vh] w-full ${MAX_WIDTH_MAP[maxWidth]} flex-col overflow-hidden ${className}`}
-          style={{ borderRadius: '24px', boxShadow: 'var(--shadow-sheet)', maxWidth: MAX_WIDTH_STYLE[maxWidth] }}
+          className={`${darkSurface ? 'dark ' : 'pmd-surface-card '}menu-turun relative z-10 flex ${maxWidth === 'full' ? 'max-h-[96vh]' : 'max-h-[92vh]'} w-full ${MAX_WIDTH_MAP[maxWidth]} flex-col overflow-hidden ${className}`}
+          style={{
+            borderRadius: '24px',
+            boxShadow: 'var(--shadow-sheet)',
+            maxWidth: MAX_WIDTH_STYLE[maxWidth],
+            ...(darkSurface
+              ? {
+                  backgroundColor: '#090d14',
+                  color: '#f8fafc',
+                  border: '1px solid rgba(255, 255, 255, 0.12)',
+                }
+              : {}),
+          }}
         >
           {(title || subtitle) && (
             <div
-              className="flex items-center justify-between gap-3 px-6 py-4"
-              style={{ borderBottom: '1px solid var(--separator)' }}
+              className={`flex items-center justify-between gap-3 px-6 ${darkSurface ? 'py-3' : 'py-3.5'}`}
+              style={{ borderBottom: darkSurface ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid var(--separator)' }}
             >
               <div className="min-w-0 flex-1">
-                {title && <h3 className="pmd-type-title text-base font-semibold">{title}</h3>}
+                {title && <h3 className={`pmd-type-title text-base font-semibold ${darkSurface ? 'text-white' : ''}`}>{title}</h3>}
                 {subtitle && (
-                  <p className="mt-0.5 text-xs" style={{ color: 'var(--text-tertiary)' }}>
+                  <p className="mt-0.5 text-xs" style={{ color: darkSurface ? 'rgba(203, 213, 225, 0.78)' : 'var(--text-tertiary)' }}>
                     {subtitle}
                   </p>
                 )}
@@ -156,7 +173,11 @@ export function AdaptiveDialog({
                 data-pmd-native="true"
                 onClick={onClose}
                 className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50"
-                style={{ backgroundColor: 'var(--surface-secondary)', color: 'var(--text-secondary)' }}
+                style={
+                  darkSurface
+                    ? { backgroundColor: 'rgba(255, 255, 255, 0.1)', color: '#e2e8f0' }
+                    : { backgroundColor: 'var(--surface-secondary)', color: 'var(--text-secondary)' }
+                }
                 aria-label={tr('Close dialog')}
               >
                 <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
@@ -166,14 +187,14 @@ export function AdaptiveDialog({
             </div>
           )}
 
-          <div className="flex-1 overflow-y-auto px-6 py-5 text-sm">{children}</div>
+          <div className={contentClassName ?? 'flex-1 overflow-y-auto px-6 py-5 text-sm'}>{children}</div>
 
           {footer && (
             <div
               className="flex items-center justify-end gap-2.5 px-6 py-3.5"
               style={{
-                borderTop: '1px solid var(--separator)',
-                backgroundColor: 'var(--surface-secondary)',
+                borderTop: darkSurface ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid var(--separator)',
+                backgroundColor: darkSurface ? 'rgba(255, 255, 255, 0.04)' : 'var(--surface-secondary)',
               }}
             >
               {footer}
@@ -184,11 +205,18 @@ export function AdaptiveDialog({
         /* ── MOBILE VIEW: IOS INTERRUPTIBLE BOTTOM SHEET (ZERO-DEP POINTER DRAG) ── */
         <div
           ref={contentRef}
-          className={`pmd-surface-card relative z-10 flex max-h-[88vh] w-full flex-col overflow-hidden ${className}`}
+          className={`${darkSurface ? 'dark ' : 'pmd-surface-card '}relative z-10 flex max-h-[90vh] w-full flex-col overflow-hidden ${className}`}
           style={{
             borderRadius: 'var(--radius-sheet) var(--radius-sheet) 0 0',
             borderBottomWidth: 0,
             boxShadow: 'var(--shadow-sheet)',
+            ...(darkSurface
+              ? {
+                  backgroundColor: '#090d14',
+                  color: '#f8fafc',
+                  border: '1px solid rgba(255, 255, 255, 0.12)',
+                }
+              : {}),
             transform: dragY !== 0 ? `translateY(${dragY}px)` : undefined,
             transition: dragging ? 'none' : 'transform 280ms var(--ease-apple)',
             animation: 'geser-ke-atas 0.28s var(--ease-apple)',
@@ -204,19 +232,19 @@ export function AdaptiveDialog({
           >
             <span
               className="h-1 w-10 rounded-full"
-              style={{ backgroundColor: 'var(--separator-strong)' }}
+              style={{ backgroundColor: darkSurface ? 'rgba(255, 255, 255, 0.25)' : 'var(--separator-strong)' }}
             />
           </div>
 
           {(title || subtitle) && (
             <div
               className="flex items-center justify-between gap-3 px-5 py-3"
-              style={{ borderBottom: '1px solid var(--separator)' }}
+              style={{ borderBottom: darkSurface ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid var(--separator)' }}
             >
               <div className="min-w-0 flex-1">
-                {title && <h3 className="pmd-type-title text-[15px] font-semibold">{title}</h3>}
+                {title && <h3 className={`pmd-type-title text-[15px] font-semibold ${darkSurface ? 'text-white' : ''}`}>{title}</h3>}
                 {subtitle && (
-                  <p className="mt-0.5 text-xs" style={{ color: 'var(--text-tertiary)' }}>
+                  <p className="mt-0.5 text-xs" style={{ color: darkSurface ? 'rgba(203, 213, 225, 0.78)' : 'var(--text-tertiary)' }}>
                     {subtitle}
                   </p>
                 )}
@@ -226,7 +254,11 @@ export function AdaptiveDialog({
                 data-pmd-native="true"
                 onClick={onClose}
                 className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full"
-                style={{ backgroundColor: 'var(--surface-secondary)', color: 'var(--text-secondary)' }}
+                style={
+                  darkSurface
+                    ? { backgroundColor: 'rgba(255, 255, 255, 0.1)', color: '#e2e8f0' }
+                    : { backgroundColor: 'var(--surface-secondary)', color: 'var(--text-secondary)' }
+                }
                 aria-label={tr('Close')}
               >
                 <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
@@ -236,14 +268,14 @@ export function AdaptiveDialog({
             </div>
           )}
 
-          <div className="flex-1 overflow-y-auto px-5 py-4 text-sm">{children}</div>
+          <div className={contentClassName ?? 'flex-1 overflow-y-auto px-5 py-4 text-sm'}>{children}</div>
 
           {footer && (
             <div
               className="px-5 pt-3.5 pb-[calc(1rem+env(safe-area-inset-bottom,0px))]"
               style={{
-                borderTop: '1px solid var(--separator)',
-                backgroundColor: 'var(--surface-secondary)',
+                borderTop: darkSurface ? '1px solid rgba(255, 255, 255, 0.1)' : '1px solid var(--separator)',
+                backgroundColor: darkSurface ? 'rgba(255, 255, 255, 0.04)' : 'var(--surface-secondary)',
               }}
             >
               {footer}

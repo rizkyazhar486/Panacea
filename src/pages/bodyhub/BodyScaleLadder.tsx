@@ -92,6 +92,7 @@ export function BodyScaleLadder({
               type="button"
               role="tab"
               aria-selected={selected}
+              data-pmd-native="true"
               onClick={() => {
                 const primary = group.id === 'structure' ? group.rungs[1]! : group.rungs[0]!
                 onSelectRung(primary)
@@ -118,6 +119,7 @@ export function BodyScaleLadder({
               key={rung.id}
               type="button"
               aria-pressed={active}
+              data-pmd-native="true"
               onClick={() => onSelectRung(rung)}
               className={`min-h-[34px] shrink-0 rounded-full border px-3 text-sm font-semibold transition ${
                 active

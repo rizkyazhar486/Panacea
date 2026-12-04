@@ -248,8 +248,9 @@ export function UnifiedBodyWorkspace() {
                   <button
                     type="button"
                     data-pmd-native="true"
-                    onClick={() => setCompModalOpen(true)}
-                    aria-haspopup="dialog"
+                    onClick={() => { setCompModalOpen(true); requestAnimationFrame(() => document.getElementById('body-composition-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })) }}
+                    aria-expanded={compModalOpen}
+                    aria-controls="body-composition-panel"
                     className="min-h-[44px] cursor-pointer rounded-full px-3 text-xs font-semibold transition hover:brightness-95"
                     style={{
                       backgroundColor: 'var(--surface-secondary)',
@@ -357,6 +358,20 @@ export function UnifiedBodyWorkspace() {
           <Suspense fallback={<Loader exposure={isExposure} />}><Active /></Suspense>
         )}
 
+        {showAtlas && compModalOpen ? (
+          <section id="body-composition-panel" aria-label="Body composition and recorded numbers" className="pmd-surface-card space-y-4 rounded-[24px] p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="min-w-0 text-base font-extrabold text-slate-900 dark:text-white">Composition &amp; vitals</h2>
+              <button type="button" data-pmd-native="true" onClick={() => setCompModalOpen(false)} className="pmd-btn-secondary min-h-[44px] shrink-0 rounded-full px-4 text-xs font-semibold">Close</button>
+            </div>
+            <Suspense fallback={<Loader />}><BodyComposition /></Suspense>
+            <Suspense fallback={<div className="p-4 text-xs text-slate-500 dark:text-white/50">Loading cockpit…</div>}>
+              <UniversalCompactBodyCockpit />
+            </Suspense>
+            <YourBodyDailyStrip activeKey="health-data" />
+          </section>
+        ) : null}
+
         {!showAtlas && ['training', 'ranked', 'recovery', 'nutrition', 'health-data'].includes(activeKey) && (
           <YourBodyDailyStrip activeKey={activeKey} />
         )}
@@ -365,31 +380,6 @@ export function UnifiedBodyWorkspace() {
       {!showAtlas && <SuperPageCapabilityRail domain="body" initialLimit={16} />}
 
       {/* Modals dari Body overview — menjaga halaman Body fokus 1 layar penuh pada Atlas 3D */}
-      <AdaptiveDialog
-        isOpen={compModalOpen}
-        onClose={() => setCompModalOpen(false)}
-        title="Body Composition & Recorded Numbers"
-        subtitle="Quick baseline setup, measurements & 12 body signals"
-        maxWidth="4xl"
-        footer={(
-          <button
-            type="button"
-            data-pmd-native="true"
-            onClick={() => setCompModalOpen(false)}
-            className="pmd-btn-secondary w-full rounded-xl px-4 py-2 text-sm font-semibold sm:w-auto"
-          >
-            Done
-          </button>
-        )}
-      >
-        <div className="space-y-4">
-          <Suspense fallback={<Loader />}><BodyComposition /></Suspense>
-          <Suspense fallback={<div className="p-4 text-xs text-slate-500 dark:text-white/50">Loading cockpit…</div>}>
-            <UniversalCompactBodyCockpit />
-          </Suspense>
-          <YourBodyDailyStrip activeKey="health-data" />
-        </div>
-      </AdaptiveDialog>
 
       <AdaptiveDialog
         isOpen={toolsModalOpen}

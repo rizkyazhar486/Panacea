@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { NORMAL, SKENARIO, simulate } from '../../src/lib/bodySim.ts'
-import { planScenarioMotion } from '../../src/domains/body-exposure/engine/body-motion/bodyMotion.ts'
+import { MOTION_SCENARIOS, planScenarioMotion } from '../../src/domains/body-exposure/engine/body-motion/bodyMotion.ts'
 
 const gagal = (nama: string, f: () => void) => { try { f() } catch (e) { throw new Error(`[${nama}] ${(e as Error).message}`) } }
 
@@ -38,8 +38,20 @@ gagal('kendali-menampilkan-angka-simulator', () => {
   assert.match(html, /data-sim-dial="normal"/)
   assert.match(html, new RegExp(`>${rest.cardiacOutput.toFixed(1)}<`), 'curah jantung tampil dari simulate(), satu desimal')
   assert.match(html, /Cardiac output/); assert.match(html, />Simulated</)
-  for (const s of SKENARIO) assert.ok(html.includes(`>${s.label}</option>`), `skenario "${s.label}" hilang dari pilihan`)
-  assert.equal((html.match(/<option /g) ?? []).length, SKENARIO.length, 'tidak ada skenario karangan di luar simulator')
+  // Pemilih skenario kini SearchableSelect: daftarnya dirender di portal saat dibuka, bukan sebagai <option> di SSR.
+  // Jaminan yang sama tetap diuji, hanya pada sumber daftarnya: setiap skenario simulator ditawarkan, dan
+  // tidak ada satu pun pilihan di luar simulator.
+  assert.deepEqual(
+    MOTION_SCENARIOS.map((s) => ({ key: s.key, label: s.label })),
+    SKENARIO.map((s) => ({ key: s.key, label: s.label })),
+    'daftar pilihan harus persis skenario simulator, tanpa tambahan atau yang hilang',
+  )
+  const dialSrc = readFileSync('src/domains/body-exposure/ui/atlas-stage/SimulationDial.tsx', 'utf8')
+  assert.match(dialSrc, /options=\{MOTION_SCENARIOS\.map/, 'pemilih skenario harus memetakan MOTION_SCENARIOS, bukan daftar tulisan tangan')
+  assert.doesNotMatch(dialSrc, /<option/, 'tidak boleh ada daftar skenario kedua yang ditulis manual')
+  assert.match(html, /data-sim-scenario-select="true"/, 'pemilih skenario hilang dari panggung')
+  const terpilih = SKENARIO.find((s) => s.key === 'normal')
+  assert.ok(terpilih && html.includes(terpilih.label), 'label skenario terpilih harus terbaca tanpa membuka daftar')
 })
 gagal('kendali-simulasi-dirender-sekali-di-bawah-panggung', () => {
   assert.equal((html.match(/data-sim-dial=/g) ?? []).length, 1)

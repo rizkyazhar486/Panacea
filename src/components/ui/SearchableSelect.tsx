@@ -366,7 +366,7 @@ export function SearchableSelect({
           <div
             data-pmd-unclamped="true"
             data-pmd-liquid="off"
-            className="fixed inset-0 z-[120]"
+            className="fixed inset-0 z-[260]"
             onClick={(e) => {
               if (e.target === e.currentTarget) closeMenu(true)
             }}
@@ -398,8 +398,8 @@ export function SearchableSelect({
               }
               className={
                 coords.isMobile
-                  ? 'fixed inset-x-3 bottom-[max(12px,env(safe-area-inset-bottom))] z-[121] flex flex-col overflow-hidden rounded-[22px] border border-black/10 bg-white/98 text-slate-900 shadow-2xl backdrop-blur-xl dark:border-white/15 dark:bg-[#111418]/98 dark:text-slate-100'
-                  : 'fixed z-[121] flex flex-col overflow-hidden rounded-2xl border border-black/10 bg-white/98 text-slate-900 shadow-2xl backdrop-blur-xl dark:border-white/15 dark:bg-[#111418]/98 dark:text-slate-100'
+                  ? 'fixed inset-x-3 bottom-[max(12px,env(safe-area-inset-bottom))] z-[261] flex flex-col overflow-hidden rounded-[22px] border border-black/10 bg-white/98 text-slate-900 shadow-2xl backdrop-blur-xl dark:border-white/15 dark:bg-[#111418]/98 dark:text-slate-100'
+                  : 'fixed z-[261] flex flex-col overflow-hidden rounded-2xl border border-black/10 bg-white/98 text-slate-900 shadow-2xl backdrop-blur-xl dark:border-white/15 dark:bg-[#111418]/98 dark:text-slate-100'
               }
             >
               {/* Search header */}

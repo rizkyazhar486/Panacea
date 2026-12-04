@@ -1,5 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { FloatingIconPopover } from '../ui/FloatingIconPopover'
 import { getDemoTersimpan } from '../../lib/profile'
 import { type Vitals } from '../../lib/healthVitals'
 import { readUnifiedLocalVitals } from '../../domains/identity/bootVitals'
@@ -58,6 +59,7 @@ export const PersonalBodyGlassTelemetry: React.FC<PersonalBodyGlassTelemetryProp
   const longitudinal = useOptionalLongitudinalState()
   const [activePillar, setActivePillar] = useState<'CARDIO' | 'METABOLIC' | 'NEURO' | 'ORTHO' | 'ENDOCRINE'>('CARDIO')
   const [showDoctrine, setShowDoctrine] = useState(false)
+  const truthBtnRef = useRef<HTMLButtonElement>(null)
   const [rev, setRev] = useState(0)
 
   useEffect(() => {
@@ -232,22 +234,31 @@ export const PersonalBodyGlassTelemetry: React.FC<PersonalBodyGlassTelemetryProp
         </div>
 
         <button
+          ref={truthBtnRef}
           type="button"
           data-pmd-native="true"
+          aria-expanded={showDoctrine}
           onClick={() => setShowDoctrine((v) => !v)}
           className="font-astro-mono min-h-[34px] cursor-pointer rounded-full border border-black/10 bg-white px-3.5 py-1.5 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-white/15 dark:bg-white/[.06] dark:text-slate-200 dark:hover:bg-white/10"
         >
-          {showDoctrine ? 'Close Truth Charter' : 'Truth & Safety Charter'}
+          Truth &amp; Safety Charter
         </button>
       </div>
 
-      {showDoctrine && (
-        <div className="mt-3 rounded-2xl border border-black/10 bg-white/80 p-3.5 dark:border-white/10 dark:bg-white/[.04]">
-          <p className="m-0 text-xs leading-relaxed text-slate-700 dark:text-slate-300">
-            Canonical patient truth fails closed: unrecorded measurements render as &ldquo;—&rdquo; and never fabricate surrogate biometrics or diagnosis. Computed indices remain unverified drafts (clinically_reviewed=false) until signed by an authorized STR clinician.
-          </p>
-        </div>
-      )}
+      <FloatingIconPopover
+        open={showDoctrine}
+        onClose={() => setShowDoctrine(false)}
+        anchorRef={truthBtnRef}
+        title="Truth & Safety Charter"
+        badge="Recorded only"
+        align="right"
+        desktopWidth={360}
+        role="note"
+      >
+        <p className="m-0 text-xs leading-relaxed text-slate-700 dark:text-slate-300">
+          Canonical patient truth fails closed: unrecorded measurements render as &ldquo;—&rdquo; and never fabricate surrogate biometrics or diagnosis. Computed indices remain unverified drafts (clinically_reviewed=false) until signed by an authorized STR clinician.
+        </p>
+      </FloatingIconPopover>
 
       <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="flex items-center gap-3.5 rounded-2xl border border-emerald-600/20 bg-white/90 p-3.5 dark:border-emerald-500/25 dark:bg-white/[.03]">

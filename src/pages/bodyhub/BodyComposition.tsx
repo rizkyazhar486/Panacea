@@ -76,6 +76,15 @@ function RangeBar({ label, value, unit, lo, hi, max, danger }: {
   )
 }
 
+// WHO adult BMI bands, with the lower Asia-Pacific cut-offs (WHO WPRO 2000) that the body-type grid below also uses.
+function bmiKategori(bmi: number): string {
+  if (bmi < 18.5) return 'Underweight (WHO)'
+  if (bmi < 23) return 'Normal (WHO and Asia-Pacific)'
+  if (bmi < 25) return 'Normal by WHO · overweight by Asia-Pacific cut-off'
+  if (bmi < 30) return 'Overweight (WHO) · obese by Asia-Pacific cut-off'
+  return 'Obese (WHO)'
+}
+
 // 9-cell body-type grid (BMI × PBF) like InBody's Comprehensive Analysis.
 function BodyTypeGrid({ bmi, pbf, g }: { bmi: number; pbf: number; g: 'M' | 'F' }) {
   const pbfLo = g === 'M' ? 10 : 18, pbfHi = g === 'M' ? 20 : 28
@@ -83,7 +92,7 @@ function BodyTypeGrid({ bmi, pbf, g }: { bmi: number; pbf: number; g: 'M' | 'F' 
   const row = bmi >= 23 ? 0 : bmi >= 18.5 ? 1 : 2
   const CELLS = [
     ['Athletic', 'Overweight', 'Obesity'],
-    ['Muscular', 'Average', 'Mild Obesity'],
+    ['Muscular', 'Average', 'High fat, normal BMI'],
     ['Thin', 'Slightly Thin', 'Sarcopenic'],
   ]
   const label = CELLS[row][col]
@@ -104,6 +113,7 @@ function BodyTypeGrid({ bmi, pbf, g }: { bmi: number; pbf: number; g: 'M' | 'F' 
         }))}
       </div>
       <div className="mt-1 flex justify-between text-[10px] text-neutral-500"><span>Low PBF</span><span>Normal</span><span>High</span></div>
+      <p className="mt-2 text-[11px] leading-relaxed text-neutral-500">Rows: BMI ≥ 23, 18.5–22.9, &lt; 18.5 (Asia-Pacific). Columns: body fat below, within or above {pbfLo}–{pbfHi}%. A normal BMI with high body fat is still a fat-related risk, which is why the two are read together.</p>
     </div>
   )
 }
@@ -240,10 +250,12 @@ export function BodyComposition() {
     const pbf = b.bfm > 0 ? (b.bfm / b.w) * 100 : navyBf(b)
     const fatMass = b.bfm > 0 ? b.bfm : (pbf / 100) * b.w
     const lean = b.w - fatMass
-    const smm = b.smm > 0 ? b.smm : lean * 0.55 // approx skeletal from lean
+    // Skeletal muscle and visceral fat are shown only when a scale or InBody measured them; neither is guessed.
+    const smm: number | null = b.smm > 0 ? b.smm : null
     const whr = b.waist / b.hip
     const basal = bmr(b)
-    const visceral = Math.max(1, Math.round((b.waist - (b.g === 'M' ? 78 : 70)) / 2 + pbf / 8))
+    const visceralRaw = vital.visceralFatLevel ?? vital.visceralFatIndex
+    const visceral: number | null = typeof visceralRaw === 'number' && visceralRaw > 0 ? visceralRaw : null
     // Cardio fitness ≈ VO2max tier + life-expectancy delta heuristic (Mandsager 2018 direction).
     const vo2Tier = b.vo2 >= 52 ? 'Elite' : b.vo2 >= 45 ? 'Excellent' : b.vo2 >= 38 ? 'Fair' : 'Low'
     const lifeBase = b.g === 'M' ? 72 : 76 // Indonesia approx
@@ -251,7 +263,7 @@ export function BodyComposition() {
     // adalah pilihan penulis, bukan hasil penelitian. Angkanya berguna untuk
     // melihat ARAH perubahan pada diri sendiri, bukan untuk dibandingkan
     // dengan orang lain atau dibaca sebagai tahun hidup.
-    const lifeAdj = (b.vo2 - 38) * 0.25 + (smm / b.w > 0.4 ? 2 : 0) - (whr > (b.g === 'M' ? 0.9 : 0.85) ? 2 : 0) - b.stress * 0.2 + (b.sleepH >= 7 ? 1 : -1)
+    const lifeAdj = (b.vo2 - 38) * 0.25 + (smm !== null && smm / b.w > 0.4 ? 2 : 0) - (whr > (b.g === 'M' ? 0.9 : 0.85) ? 2 : 0) - b.stress * 0.2 + (b.sleepH >= 7 ? 1 : -1)
     const lifeExp = Math.round(lifeBase + lifeAdj)
     // Restorative sleep = (REM + deep) / total.
     const restorative = b.sleepH > 0 ? ((b.remH + b.deepH) / b.sleepH) * 100 : 0
@@ -261,10 +273,8 @@ export function BodyComposition() {
     const readiness = Math.round(battery * 0.6 + Math.min(100, restorative * 2) * 0.4)
     // Pace of aging heuristic: 1.0 = normal.
     const aging = Math.max(0.6, Math.min(1.6, 1 + (38 - b.vo2) * 0.01 + b.stress * 0.02 - (b.sleepH - 7) * 0.05))
-    // InBody-like score.
-    const score = Math.max(20, Math.min(100, Math.round(80 + (smm / b.w - 0.42) * 100 - Math.max(0, pbf - (b.g === 'M' ? 20 : 28)) * 1.5)))
-    return { bmi, pbf, fatMass, lean, smm, whr, basal, visceral, vo2Tier, lifeExp, restorative, battery, readiness, aging, score }
-  }, [b])
+    return { bmi, pbf, fatMass, lean, smm, whr, basal, visceral, vo2Tier, lifeExp, restorative, battery, readiness, aging }
+  }, [b, vital])
 
   // Kolom yang sudah diisi perangkat diberi penanda ⌚ supaya angka yang
   // terisi sendiri tidak pernah disangka ketikan sendiri, dan koreksi manual
@@ -320,7 +330,7 @@ export function BodyComposition() {
           {/* Nothing to score yet: crisp Apple hairline surface card */}
           <Card className="pmd-surface-card rounded-[20px] !p-5">
             <div className="flex items-center justify-between gap-2">
-              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Composition Score</div>
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Body Composition</div>
               {kurangSkor.length === 0 && (
                 <button
                   type="button"
@@ -334,18 +344,26 @@ export function BodyComposition() {
             </div>
             {kurangSkor.length === 0 ? (
               <>
-                <div className="text-4xl font-extrabold text-brand-dark">{d.score}<span className="text-sm font-medium text-neutral-500"> /100</span></div>
-                <Badge tone={d.score >= 80 ? 'brand' : d.score >= 65 ? 'low' : 'critical'}>{d.score >= 80 ? 'Athletic' : d.score >= 65 ? 'Average' : 'Needs improvement'}</Badge>
-                <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
-                  <div><span className="text-slate-500">BMI </span><b className="text-ink">{d.bmi.toFixed(1)}</b></div>
-                  <div><span className="text-slate-500">BMR </span><b className="text-ink">{d.basal} kcal</b></div>
-                  <div><span className="text-slate-500">Visceral </span><b className="text-ink">Lv {d.visceral}</b></div>
+                <div className="mt-2 grid grid-cols-2 gap-3">
+                  <div>
+                    <div className="text-xs text-slate-500">BMI</div>
+                    <div className="text-3xl font-extrabold text-ink">{d.bmi.toFixed(1)}</div>
+                    <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">{bmiKategori(d.bmi)}</div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-slate-500">Body fat</div>
+                    <div className="text-3xl font-extrabold text-ink">{d.pbf.toFixed(1)}%</div>
+                    <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      {b.bfm > 0 ? 'From your InBody fat mass' : 'US Navy tape estimate'} · reference {b.g === 'M' ? '10–20' : '18–28'}%
+                    </div>
+                  </div>
                 </div>
+                <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">BMR {d.basal} kcal/day (Mifflin-St Jeor). BMI alone cannot tell muscle from fat, so read it together with body fat.</p>
               </>
             ) : (
               <div className="mt-3 flex items-center gap-3">
                 <div className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-dashed border-slate-300 text-lg font-extrabold text-slate-400 dark:border-white/25" aria-label="No score yet">—</div>
-                <p className="text-xs leading-snug text-slate-500 dark:text-slate-400" role="status">Enter your {kurangSkor.join(', ')} to see your score.</p>
+                <p className="text-xs leading-snug text-slate-500 dark:text-slate-400" role="status">Enter your {kurangSkor.join(', ')} to see your BMI and body fat.</p>
               </div>
             )}
             <div className="mt-3">
@@ -470,12 +488,12 @@ export function BodyComposition() {
         {kurangSkor.length > 0 && <p className="mt-3 rounded-xl bg-neutral-50 p-3 text-[11px] text-neutral-500" role="status">Enter your {kurangSkor.join(', ')} to see this analysis.</p>}
         {kurangSkor.length === 0 && <div className="mt-3 space-y-2.5">
           <RangeBar label="Body Weight" value={b.w} unit="kg" lo={18.5 * Math.pow(b.h / 100, 2)} hi={24.9 * Math.pow(b.h / 100, 2)} max={35 * Math.pow(b.h / 100, 2)} />
-          <RangeBar label="Skeletal Muscle Mass" value={d.smm} unit="kg" lo={b.w * 0.37} hi={b.w * 0.5} max={b.w * 0.6} />
+          {d.smm !== null && <RangeBar label="Skeletal Muscle Mass" value={d.smm} unit="kg" lo={b.w * 0.37} hi={b.w * 0.5} max={b.w * 0.6} />}
           <RangeBar label="Body Fat Mass" value={d.fatMass} unit="kg" lo={b.w * (b.g === 'M' ? 0.08 : 0.15)} hi={b.w * (b.g === 'M' ? 0.2 : 0.28)} max={b.w * 0.45} danger />
           <RangeBar label="BMI" value={d.bmi} unit="kg/m²" lo={18.5} hi={24.9} max={40} />
           <RangeBar label="Percent Body Fat" value={d.pbf} unit="%" lo={b.g === 'M' ? 10 : 18} hi={b.g === 'M' ? 20 : 28} max={50} danger />
           <RangeBar label="Waist-Hip Ratio" value={d.whr} unit="" lo={0.7} hi={b.g === 'M' ? 0.9 : 0.85} max={1.2} danger />
-          <RangeBar label="Visceral Fat Level" value={d.visceral} unit="Lv" lo={1} hi={9} max={20} danger />
+          {d.visceral !== null && <RangeBar label="Visceral Fat Level" value={d.visceral} unit="Lv" lo={1} hi={9} max={20} danger />}
           <RangeBar label="Lean Body Mass" value={d.lean} unit="kg" lo={b.w * 0.7} hi={b.w * 0.92} max={b.w} />
         </div>}
         <div className="mt-3 rounded-xl bg-neutral-50 p-3 text-[11px] leading-relaxed text-neutral-500">
@@ -488,7 +506,7 @@ export function BodyComposition() {
           ready={kurangSkor.length === 0}
           bmi={d.bmi}
           visceral={d.visceral}
-          smmRatio={b.w > 0 ? d.smm / b.w : 0}
+          smmRatio={d.smm !== null && b.w > 0 ? d.smm / b.w : null}
           whr={d.whr}
           sex={b.g}
           basal={d.basal}
@@ -696,8 +714,8 @@ function BodyAnalysisTrendAndAction({
 }: {
   readonly ready: boolean
   readonly bmi: number
-  readonly visceral: number
-  readonly smmRatio: number
+  readonly visceral: number | null
+  readonly smmRatio: number | null
   readonly whr: number
   readonly sex: 'M' | 'F'
   readonly basal: number
@@ -715,8 +733,8 @@ function BodyAnalysisTrendAndAction({
 
   const actions: string[] = []
   if (ready) {
-    if (visceral >= 10) actions.push('Visceral fat >= 10: prioritize 150–210 min/week Zone-2 aerobic movement & cut refined sugars.')
-    if (smmRatio < (sex === 'M' ? 0.42 : 0.36)) actions.push('Muscle mass below optimal band: add 2–3x progressive resistance sessions/week & distribute protein across meals.')
+    if (visceral !== null && visceral >= 10) actions.push('Visceral fat >= 10: prioritize 150–210 min/week Zone-2 aerobic movement & cut refined sugars.')
+    if (smmRatio !== null && smmRatio < (sex === 'M' ? 0.42 : 0.36)) actions.push('Muscle mass below optimal band: add 2–3x progressive resistance sessions/week & distribute protein across meals.')
     if (whr > (sex === 'M' ? 0.9 : 0.85)) actions.push(`Waist-hip ratio (${whr.toFixed(2)}) elevated: track waist weekly under fasting morning conditions.`)
     if (bmi < 18.5) actions.push(`BMI (${bmi.toFixed(1)}) underweight range: evaluate caloric surplus around BMR (${basal} kcal) with clinician/dietitian guidance.`)
     if (!actions.length) actions.push('Body composition within healthy reference bounds — keep resistance + aerobic consistency and weekly morning measurements.')
