@@ -43,5 +43,7 @@ const sumberTangan = bacaBerkas('src/components/bodyhub/SpatialHandControls.tsx'
 assert.match(sumberTangan, /data-spatial-pointer/, 'a pinch target is visible before it picks')
 assert.match(sumberTangan, /onClick=\{\(\) => setOpen\(!open\)\}/, 'collapsing the panel must not stop tracking')
 assert.match(sumberTangan, /\{cameraActive && <button[^>]*onClick=\{stop\}>Stop camera<\/button>\}/, 'Stop stays visible while the panel is collapsed')
+// Dua tombol Stop membuat getByRole('button', {name:'Stop camera'}) ambigu di suite siklus hidup.
+assert.equal(sumberTangan.match(/Stop camera/g)?.length, 1, 'exactly one Stop control')
 assert.match(sumberTangan, /<div hidden=\{!open\}/, 'the preview video stays mounted while collapsed')
 assert.doesNotMatch(bacaBerkas('src/domains/body-exposure/ui/BodyExposureLocalHub.tsx', 'utf8'), /\\u2192/, 'JSX text renders \\u escapes literally')
