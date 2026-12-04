@@ -35,7 +35,7 @@ import { applyEnvironmentToPhysiology, DEFAULT_ENVIRONMENT, type EnvironmentExpo
 import { ScaleChoices, ScalePicker, ScaleSource } from './atlas-stage/ScaleLadder'
 import { TONE, TOUCH, eyebrow, paragraph, primaryButton, subtleButton } from './atlas-stage/stageTokens'
 import { ATLAS_LAYERS, ANATOMICAL_REGIONS, type AtlasStage, type SelectedStructureInfo } from '../engine/atlasHomeConfig'
-import { planStageLayers, plateShows, type AtlasLayerId, type AtlasLayerOverrides, type AtlasPlateMode } from '../engine/atlas-stage/stageLayers'
+import { followedPlate, planStageLayers, plateShows, type AtlasLayerId, type AtlasLayerOverrides, type AtlasPlateMode } from '../engine/atlas-stage/stageLayers'
 import { regionFrameById } from '../engine/atlas-stage/regionFraming'
 import type { SheetSnap } from '../engine/atlas-stage/sheetSnap'
 import { describeStructure } from '../engine/atlas-stage/structureInfo'
@@ -107,10 +107,13 @@ export { decksFor, type StructureCouplingContext }
 export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestLab, focusSystem = null, ScenarioPicker }: BodyExposureAtlasHomeProps) {
   const { isDesktop } = useAdaptive()
   const [stage, setStage] = useState<AtlasStage>(focusSystem ? 'physiology' : 'anatomy')
-  const [depth, setDepth] = useState(0)
-  // Unset = follow the screen: a phone starts on the lighter 'focus' plate, a wide stage on the peeled body.
+  // Opens on the muscle layer: the atlas render reads as anatomy, where the bare skin shell read as an avatar.
+  // Skin stays one step out on the depth rail.
+  const [depth, setDepth] = useState(() => layerSpec('muscular')?.peelRank ?? 0)
+  // Unset = follow the screen: every screen opens on the lighter 'focus' plate, a wide stage peels once the depth moves.
   const [chosenMode, setChosenMode] = useState<AtlasPlateMode | null>(null)
-  const mode: AtlasPlateMode = chosenMode ?? (isDesktop ? 'peeled' : 'focus')
+  const [depthMoved, setDepthMoved] = useState(false)
+  const mode: AtlasPlateMode = chosenMode ?? followedPlate(isDesktop, depthMoved)
   const [overrides, setOverrides] = useState<AtlasLayerOverrides>({})
   const [selectedStructure, setSelectedStructure] = useState<SelectedStructureInfo | null>(null)
   const [couplingContext, setCouplingContext] = useState<StructureCouplingContext | null>(null)
@@ -191,6 +194,7 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
     const spec = layerSpec(hit.layer)
     if (!spec) return
     setDepth(spec.peelRank)
+    setDepthMoved(true)
     setOverrides((current) => {
       const next: Partial<Record<AtlasLayerId, boolean>> = { ...current }
       if (next[hit.layer] === false) delete next[hit.layer]
@@ -204,16 +208,17 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
 
   const changeDepth = useCallback((next: number) => {
     setDepth(next)
+    setDepthMoved(true)
     // A highlighted structure whose layer leaves the stage would be a name pointing at nothing.
     setSelectedStructure((current) => {
       if (!current?.layerId) return current
-      const after = planStageLayers({ depth: next, mode, overrides })
+      const after = planStageLayers({ depth: next, mode: chosenMode ?? followedPlate(isDesktop, true), overrides })
       const keeps = after.ok && after.solid.includes(current.layerId)
       if (!keeps) setCouplingContext(null)
       return keeps ? current : null
     })
     setFocusName(null)
-  }, [mode, overrides])
+  }, [chosenMode, isDesktop, overrides])
 
   const frameRegion = useCallback((id: string) => {
     setFocusName(null)

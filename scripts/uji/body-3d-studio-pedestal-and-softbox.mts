@@ -5,10 +5,9 @@ import { tissueShading } from '../../src/domains/body-exposure/engine/tissueShad
 const b3d = readFileSync(new URL('../../src/components/bodyhub/Body3D.tsx', import.meta.url), 'utf8')
 const micro = readFileSync(new URL('../../src/pages/bodyhub/SemanticMicroscopeStage.tsx', import.meta.url), 'utf8')
 
-// 1. Studio softbox panels baked into PMREM & grounded studio pedestal properly disposed
+// 1. Studio softbox panels baked into PMREM; the stage is a plain atlas plate, no decorative floor ring
 assert.ok(b3d.includes('RoomEnvironment'), 'Must retain RoomEnvironment base')
-assert.ok(b3d.includes('panacea-studio-pedestal'), 'Must include subtle grounded studio floor pedestal')
-assert.ok(b3d.includes('pedestalGeo.dispose()') && b3d.includes('pedestalMat.dispose()'), 'Pedestal GPU resources must dispose cleanly')
+assert.ok(!b3d.includes('RingGeometry'), 'No decorative pedestal ring under the clinical body')
 assert.ok(b3d.includes('ACESFilmicToneMapping'), 'Must render with ACES Filmic tone mapping')
 
 // 2. Dielectric PBR invariants preserved (metalness always 0, elevated clearcoat & sheen)
