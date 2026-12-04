@@ -208,11 +208,11 @@ export function HomeSocialWorkspace() {
                       : 'bg-transparent text-slate-600 dark:text-slate-300'
                   }`}
                 >
-                  Body 3D
+                  Body
                 </button>
               </div>
               <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                {mobileOverviewMode === 'summary' ? 'Today & Spaces' : 'Interactive Atlas'}
+                {mobileOverviewMode === 'summary' ? 'Today & Spaces' : 'Body overview'}
               </span>
             </div>
           )}
@@ -230,31 +230,26 @@ export function HomeSocialWorkspace() {
                   >
                     ← Back to Summary
                   </button>
-                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Interactive 3D Body</span>
+                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Body overview</span>
                 </div>
                 <LivingBodyHero />
               </div>
 
               <div className={`min-w-0 flex-col justify-between gap-2.5 lg:col-span-6 ${mobileOverviewMode === 'summary' ? 'flex' : 'hidden lg:flex'}`}>
+                {/* Opens the body overview on phones. Plain wording: the body is reference anatomy and its values are
+                    simulated, so nothing here may read as a live measurement of the user. */}
                 <button
                   type="button"
                   data-pmd-native="true"
                   onClick={() => setMobileOverviewMode('body3d')}
-                  className="dark flex w-full items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#050a18] px-3.5 py-2.5 text-left text-white shadow-sm transition hover:brightness-110 lg:hidden"
+                  className="flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition lg:hidden"
+                  style={{ borderColor: 'var(--separator-strong)', background: 'var(--surface-primary)', color: 'var(--text-primary)' }}
                 >
                   <span className="min-w-0">
-                    <span className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-widest text-rose-300" style={{ color: '#fda4af' }}>
-                      <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
-                      LIVE · Heart 70 bpm
-                    </span>
-                    <span className="mt-0.5 block truncate text-xs font-bold text-white">Your Interactive 3D Body</span>
+                    <span className="block text-[13px] font-semibold">Body overview</span>
+                    <span className="mt-0.5 block truncate text-[11px]" style={{ color: 'var(--text-secondary)' }}>Reference anatomy · simulated resting values</span>
                   </span>
-                  <span
-                    style={{ backgroundColor: '#047857', color: '#ffffff' }}
-                    className="shrink-0 rounded-full px-3 py-1.5 text-[11px] font-black"
-                  >
-                    Open 3D →
-                  </span>
+                  <span className="shrink-0 text-[12px] font-semibold" style={{ color: 'var(--accent-brand)' }}>View →</span>
                 </button>
                 <HomeHealthBrief />
                 <div className="space-y-1.5">

@@ -107,7 +107,9 @@ export { decksFor, type StructureCouplingContext }
 export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestLab, focusSystem = null, ScenarioPicker }: BodyExposureAtlasHomeProps) {
   const { isDesktop } = useAdaptive()
   const [stage, setStage] = useState<AtlasStage>(focusSystem ? 'physiology' : 'anatomy')
-  const [depth, setDepth] = useState(0)
+  // Opens on the muscle layer: the atlas render reads as anatomy, where the bare skin shell read as an avatar.
+  // Skin stays one step out on the depth rail.
+  const [depth, setDepth] = useState(() => layerSpec('muscular')?.peelRank ?? 0)
   // Unset = follow the screen: a phone starts on the lighter 'focus' plate, a wide stage on the peeled body.
   const [chosenMode, setChosenMode] = useState<AtlasPlateMode | null>(null)
   const mode: AtlasPlateMode = chosenMode ?? (isDesktop ? 'peeled' : 'focus')

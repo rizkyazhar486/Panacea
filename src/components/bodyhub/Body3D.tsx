@@ -522,16 +522,8 @@ export function Body3D({
     scene.environmentIntensity = STUDIO.env
     pmrem.dispose()
 
-    // Subtle grounded studio pedestal ring at y = 0 (kept outside anatomical layer groups)
-    const pedestalGeo = new THREE.RingGeometry(0.32, 0.56, 64)
-    const pedestalMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false })
-    const pedestal = new THREE.Mesh(pedestalGeo, pedestalMat)
-    pedestal.name = 'panacea-studio-pedestal'
-    pedestal.rotation.x = -Math.PI / 2
-    pedestal.position.y = 0.004
-    scene.add(pedestal)
-
-    latarRef.current = latarGradasi(0x182638, 0x060b14)
+    // Neutral grey ground, as in an anatomy atlas plate: no tint competes with tissue colour.
+    latarRef.current = latarGradasi(0x2b2d31, 0x131417)
     scene.background = latarRef.current
 
     const ambient = new THREE.AmbientLight(0xffffff, STUDIO.ambient)
@@ -893,9 +885,6 @@ export function Body3D({
       groupsRef.current = {}
       senseRef.current = null
 
-      scene.remove(pedestal)
-      pedestalGeo.dispose()
-      pedestalMat.dispose()
       lingkungan.dispose()
       latarRef.current?.dispose()
       latarRef.current = null

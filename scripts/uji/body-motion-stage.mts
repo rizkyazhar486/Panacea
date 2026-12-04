@@ -61,8 +61,9 @@ gagal('penampil-menerima-penerima-jeda-otomatis', () => {
   assert.equal(typeof diterima[0]?.onMotionStall, 'function', 'panggung harus bisa diberi tahu bila perangkat tak sanggup')
   assert.doesNotMatch(html, /data-sim-stalled/, 'awal: belum ada jeda otomatis')
 })
-gagal('lapisan-awal-kulit-menawarkan-lihat-ke-dalam', () => {
-  assert.match(html, /data-sim-see-inside/, 'pada kedalaman kulit organ yang menyala belum terpasang')
+gagal('lapisan-awal-otot-tubuh-terkupas-tidak-perlu-lihat-ke-dalam', () => {
+  // Atlas dibuka di lapisan otot; di layar lebar tubuh terkupas sudah memasang organ yang menyala.
+  assert.doesNotMatch(html, /data-sim-see-inside/, 'organ sudah terpasang, tawaran lihat-ke-dalam tidak perlu')
 })
 gagal('tombol-jeda-bernama-dan-cukup-besar', () => {
   assert.match(html, /aria-label="Pause simulation"/); assert.match(html, /aria-pressed="true"/)
