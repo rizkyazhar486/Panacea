@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync as bacaBerkas } from 'node:fs'
 import { boundedOrbit, pinchActive, readHand, smoothPointer, spreadDistance } from '../../src/components/bodyhub/spatialGestureMath.ts'
 const points = Array.from({length:21},()=>({x:0.5,y:0.5,z:0}))
 points[0] = {x:0.5,y:0.7,z:0}
@@ -37,3 +38,10 @@ const half = smoothPointer(origin, moved, 45 * Math.LN2)
 assert.ok(Math.abs(half.x - 0.5) < 1e-12 && Math.abs(half.y - 0.5) < 1e-12)
 assert.equal(half.pinch, moved.pinch)
 assert.deepEqual(smoothPointer(origin, moved, 351), moved)
+
+const sumberTangan = bacaBerkas('src/components/bodyhub/SpatialHandControls.tsx', 'utf8')
+assert.match(sumberTangan, /data-spatial-pointer/, 'a pinch target is visible before it picks')
+assert.match(sumberTangan, /onClick=\{\(\) => setOpen\(!open\)\}/, 'collapsing the panel must not stop tracking')
+assert.match(sumberTangan, /\{cameraActive && <button[^>]*onClick=\{stop\}>Stop camera<\/button>\}/, 'Stop stays visible while the panel is collapsed')
+assert.match(sumberTangan, /<div hidden=\{!open\}/, 'the preview video stays mounted while collapsed')
+assert.doesNotMatch(bacaBerkas('src/domains/body-exposure/ui/BodyExposureLocalHub.tsx', 'utf8'), /\\u2192/, 'JSX text renders \\u escapes literally')

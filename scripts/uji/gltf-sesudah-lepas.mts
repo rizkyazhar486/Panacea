@@ -113,7 +113,7 @@ const tanpaPenjaga = pemuat.filter((f) => {
   // Diterima: penjaga bersama ini, ATAU pembatalan buatan sendiri yang
   // benar-benar memeriksa keadaan sebelum memakai muatannya.
   const bersama = /penjaga\.terima\(/.test(s) && /penjaga\.lepas\(\)/.test(s)
-  const sendiri = /if \((?:!hidup|dibuang|disposed|cancelled|batal|!alive)\b[^)]*\)\s*(?:\{[^}]*)?return/.test(s)
+  const sendiri = /if \((?:!hidup|dibuang|disposed|cancelled|batal|!alive|!live)\b[^)]*\)\s*(?:\{[^}]*)?return/.test(s)
   return !bersama && !sendiri
 })
 
