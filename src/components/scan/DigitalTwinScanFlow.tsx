@@ -2,57 +2,96 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ChangeEvent,
 import { Link } from 'react-router-dom'
 import { useOptionalStore } from '../../lib/store'
 import { readUnifiedLocalVitals } from '../../domains/identity/localRecovery'
-import { evaluateGtaCharacterPersonification } from '../../domains/character/index.ts'
 import {
-  ATTRIBUTE_PROVENANCE_META,
   REAL_WORLD_CAE_SCENARIOS,
-  TARGET_ARCHETYPES,
   buildParametricAnatomicalCad,
-  evaluateArchetypeComparison,
   evaluateRealWorldPhysiologyCae,
   type RealWorldCaeCondition,
   type RealWorldCaeScenarioId,
-  type TargetArchetypeId,
 } from '../../domains/body-exposure/biomedicalCadCaeEngine'
-import { evaluateOpticalSkinScan } from '../../domains/scan/index.ts'
-import {
-  evaluateOsaSleepMonitor,
-  evaluateQeegBrainScan,
-  type EegDeviceVendor,
-} from '../../domains/neuro/index.ts'
-import { computeOneWayAnova, computeRepeatedMeasuresAnova } from '../../domains/analytics/index.ts'
+import { EEG_BANDS, EEG_BAND_HZ, evaluateOsaSleepMonitor, summarizeEegBandCsv, type EegCsvSummary } from '../../domains/neuro/index.ts'
+import { computeOneWayAnova, parseAnovaGroupsText } from '../../domains/analytics/index.ts'
 import { InfoDisclosure } from '../ui/InfoDisclosure'
+import { Prosa } from '../Prosa'
 import { triggerSafeBrowserDownload } from '../sync/autoExportBrowserAdapter'
 import { sanitizeExportFilename, sha256Hex } from '../../lib/export/autoExportEngine'
 
 const ComputationalSolversLabPanel = lazy(() => import('./ComputationalSolversLabPanel'))
 
 type ScanTab = 'builder' | 'cad' | 'skin' | 'neuro' | 'anova'
-type ScanStep = 0 | 1 | 2 | 3
 
-const SCAN_STEPS: readonly { readonly id: ScanStep; readonly label: string }[] = [
-  { id: 0, label: 'Center Face' },
-  { id: 1, label: 'Turn Left' },
-  { id: 2, label: 'Turn Right' },
-  { id: 3, label: 'Full Body 360°' },
+/** What the app holds for one measurement, and the published reference it is read against (if one exists). */
+interface MetricRow {
+  readonly label: string
+  readonly value: number | undefined
+  readonly unit: string
+  readonly digits: number
+  readonly reference: string
+  readonly flag?: (v: number) => string | null
+}
+
+// References are the commonly cited adult bands; where no single reference exists the row says so.
+const METRIC_ROWS = (v: ReturnType<typeof readUnifiedLocalVitals>): readonly MetricRow[] => [
+  { label: 'Height', value: v.heightCm, unit: 'cm', digits: 0, reference: '—' },
+  { label: 'Weight', value: v.weightKg, unit: 'kg', digits: 1, reference: '—' },
+  {
+    label: 'BMI (from height & weight)',
+    value: v.heightCm && v.weightKg ? v.weightKg / (v.heightCm / 100) ** 2 : undefined,
+    unit: 'kg/m²', digits: 1,
+    reference: 'WHO 18.5–24.9 (Asia-Pacific 18.5–22.9)',
+    flag: (x) => (x < 18.5 ? 'Underweight (WHO)' : x >= 30 ? 'Obese (WHO)' : x >= 25 ? 'Overweight (WHO)' : x >= 23 ? 'Overweight by Asia-Pacific cut-off' : null),
+  },
+  { label: 'Body fat', value: v.bodyFatPct, unit: '%', digits: 1, reference: 'No single reference — compare with your own trend' },
+  { label: 'Resting heart rate', value: v.restingHr ?? v.heartRate, unit: 'bpm', digits: 0, reference: 'Adults 60–100 (AHA)', flag: (x) => (x < 60 ? 'Below 60' : x > 100 ? 'Above 100' : null) },
+  { label: 'Blood pressure (systolic)', value: v.systolic, unit: 'mmHg', digits: 0, reference: 'Normal < 120 (ACC/AHA 2017)', flag: (x) => (x >= 130 ? 'Stage 1+ range' : x >= 120 ? 'Elevated range' : null) },
+  { label: 'Blood pressure (diastolic)', value: v.diastolic, unit: 'mmHg', digits: 0, reference: 'Normal < 80 (ACC/AHA 2017)', flag: (x) => (x >= 80 ? 'Stage 1+ range' : null) },
+  { label: 'SpO₂', value: v.spo2Pct, unit: '%', digits: 0, reference: 'Usually 95–100 at sea level', flag: (x) => (x < 95 ? 'Below 95' : null) },
+  { label: 'Respiratory rate', value: v.respRate, unit: '/min', digits: 0, reference: 'Adults at rest 12–20', flag: (x) => (x < 12 || x > 20 ? 'Outside 12–20' : null) },
+  { label: 'HRV', value: v.hrvMs, unit: 'ms', digits: 0, reference: 'Highly individual — compare with your own trend' },
+  { label: 'VO₂max', value: v.vo2max, unit: 'mL/kg/min', digits: 1, reference: 'Depends on age & sex — compare with your own trend' },
+  { label: 'Sleep (last night)', value: v.sleepH, unit: 'h', digits: 1, reference: 'Adults ≥ 7 h (AASM/SRS)', flag: (x) => (x < 7 ? 'Below 7 h' : null) },
+  { label: 'Steps (today)', value: v.steps, unit: 'steps', digits: 0, reference: '—' },
 ]
 
-const EEG_DEVICES: readonly { readonly id: EegDeviceVendor; readonly label: string }[] = [
-  { id: 'muse', label: 'Muse' },
-  { id: 'emotiv', label: 'Emotiv' },
-  { id: 'dreem', label: 'Dreem' },
-  { id: 'neurosity', label: 'Neurosity' },
-  { id: 'csv_edf_import', label: 'CSV / EDF' },
-]
+const fmt = (value: number, digits: number) => value.toLocaleString('en-US', { maximumFractionDigits: digits, minimumFractionDigits: 0 })
 
-function radarPolygon(vals: readonly number[], cx: number, cy: number, maxR: number): string {
-  return vals
-    .map((v, idx) => {
-      const angle = (idx / vals.length) * Math.PI * 2 - Math.PI / 2
-      const r = (Math.max(0, Math.min(100, v)) / 100) * maxR
-      return `${(cx + Math.cos(angle) * r).toFixed(1)},${(cy + Math.sin(angle) * r).toFixed(1)}`
-    })
-    .join(' ')
+function formatP(p: number): string {
+  return p < 0.001 ? 'p < 0.001' : `p = ${p.toFixed(3)}`
+}
+
+/** Plain image statistics of the centre crop. These describe the photo (and its lighting), not the skin's health. */
+interface SkinImageStats {
+  readonly brightness0100: number
+  readonly toneVariation0100: number
+  readonly redness: number
+  readonly pixels: number
+}
+
+function measureCentreCrop(source: CanvasImageSource, w: number, h: number): { stats: SkinImageStats; preview: string } | null {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 128
+  const ctx = c.getContext('2d'); if (!ctx || w <= 0 || h <= 0) return null
+  const side = Math.min(w, h)
+  ctx.drawImage(source, (w - side) / 2, (h - side) / 2, side, side, 0, 0, 128, 128)
+  const { data } = ctx.getImageData(32, 32, 64, 64)
+  const lums: number[] = []
+  let sumRedness = 0
+  for (let i = 0; i < data.length; i += 4) {
+    const r = data[i] / 255, g = data[i + 1] / 255, b = data[i + 2] / 255
+    lums.push(0.299 * r + 0.587 * g + 0.114 * b)
+    sumRedness += r - g
+  }
+  const n = lums.length
+  const mean = lums.reduce((a, v) => a + v, 0) / n
+  const sd = Math.sqrt(lums.reduce((a, v) => a + (v - mean) ** 2, 0) / n)
+  return {
+    stats: {
+      brightness0100: Math.round(mean * 100),
+      toneVariation0100: Math.round(sd * 1000) / 10,
+      redness: Math.round((sumRedness / n) * 1000) / 1000,
+      pixels: n,
+    },
+    preview: c.toDataURL('image/jpeg', 0.82),
+  }
 }
 
 export function DigitalTwinScanFlow({
@@ -66,150 +105,70 @@ export function DigitalTwinScanFlow({
   const account = store?.account ?? null
   const patient = store?.activePatient ?? null
   const vitals = useMemo(() => readUnifiedLocalVitals(account, { patient }), [account, patient])
+  const metricRows = useMemo(() => METRIC_ROWS(vitals), [vitals])
+  const recordedCount = metricRows.filter((r) => r.value !== undefined).length
 
   const [tab, setTab] = useState<ScanTab>(initialTab)
-  const [step, setStep] = useState<ScanStep>(0)
-  const [capturedSteps, setCapturedSteps] = useState<number[]>([])
-  const [cameraActive, setCameraActive] = useState(false)
-  const [cameraStatus, setCameraStatus] = useState('Ready')
-  const videoRef = useRef<HTMLVideoElement | null>(null)
-  const streamRef = useRef<MediaStream | null>(null)
 
-  // Builder / Archetype & honest data-provenance state
-  const [archetypeId, setArchetypeId] = useState<TargetArchetypeId>('longevity_lean')
-  const [compareTarget, setCompareTarget] = useState(true)
-  const [previewSimulation, setPreviewSimulation] = useState(false)
-
-  // CAD (3D parametric geometry) + CAE (real-world physiological validation) state
-  const [cadView, setCadView] = useState<'cad' | 'cae' | 'anatomy'>('cae')
-  const [cadHeightCm, setCadHeightCm] = useState<number>(() => vitals.heightCm ?? 173)
-  const [cadWeightKg, setCadWeightKg] = useState<number>(() => vitals.weightKg ?? 68)
-  const [cadBodyFatPct, setCadBodyFatPct] = useState<number>(() => vitals.bodyFatPct ?? 17)
+  // CAD (parametric geometry) + CAE (physiological response) — sliders start from the user's own numbers when present.
+  const [cadHeightCm, setCadHeightCm] = useState<number>(() => Math.round(vitals.heightCm ?? 170))
+  const [cadWeightKg, setCadWeightKg] = useState<number>(() => Math.round(vitals.weightKg ?? 65))
+  const [cadBodyFatPct, setCadBodyFatPct] = useState<number>(() => Math.round(vitals.bodyFatPct ?? 20))
   const [cadKyphosisDeg, setCadKyphosisDeg] = useState<number>(30)
   const [caeScenarioId, setCaeScenarioId] = useState<RealWorldCaeScenarioId>('baseline_rest')
   const [caeCondition, setCaeCondition] = useState<RealWorldCaeCondition>(() => REAL_WORLD_CAE_SCENARIOS[0].condition)
 
-  // Skin Digital Twin Camera & Optical ROI state (fail-closed until user captures)
-  const [skinFacing, setSkinFacing] = useState<'environment' | 'user'>('environment')
+  // Skin: nothing is shown until the user captures or picks a photo.
   const [skinCameraActive, setSkinCameraActive] = useState(false)
-  const [skinCameraStatus, setSkinCameraStatus] = useState('Camera idle — start camera or capture photo')
-  const [skinOptical, setSkinOptical] = useState<{
-    meanLuminance01: number; toneStdDev01: number; redGreenDelta: number
-    edgeEnergy01: number; pigmentContrast01: number; specularUniformity01: number
-  } | null>(null)
-  const [skinSourceKind, setSkinSourceKind] = useState<'none' | 'live_camera' | 'uploaded_photo' | 'calibration_fixture'>('none')
+  const [skinCameraStatus, setSkinCameraStatus] = useState('No photo yet')
+  const [skinStats, setSkinStats] = useState<SkinImageStats | null>(null)
+  const [skinSource, setSkinSource] = useState<string | null>(null)
   const [skinPreviewUrl, setSkinPreviewUrl] = useState<string | null>(null)
   const skinVideoRef = useRef<HTMLVideoElement | null>(null)
   const skinStreamRef = useRef<MediaStream | null>(null)
   const skinFileRef = useRef<HTMLInputElement | null>(null)
+  const cameraSupported = typeof navigator !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia)
 
-  // Neuro qEEG + OSA state (raw strings: blank never coerced to 0)
-  const [eegDevice, setEegDevice] = useState<EegDeviceVendor>('muse')
-  const [ahiInput, setAhiInput] = useState<string>('3.8')
-  const [spo2NadirInput, setSpo2NadirInput] = useState<string>('94')
+  // Brain: a band-power CSV the user exported. Sleep apnea: numbers copied from the user's own sleep-study report.
+  const [eegSummary, setEegSummary] = useState<EegCsvSummary | null>(null)
+  const [eegFileName, setEegFileName] = useState<string | null>(null)
+  const eegFileRef = useRef<HTMLInputElement | null>(null)
+  const [ahiInput, setAhiInput] = useState('')
+  const [odiInput, setOdiInput] = useState('')
+  const [spo2NadirInput, setSpo2NadirInput] = useState('')
 
-  // ANOVA mode
-  const [anovaMode, setAnovaMode] = useState<'longitudinal' | 'bilateral'>('longitudinal')
+  // ANOVA on values the user typed.
+  const [anovaText, setAnovaText] = useState('')
 
-  const profileKey = account?.email ? account.email.split('@')[0] : 'guest'
-  const mrn = patient?.mrn || 'LOCAL'
-
-  // Stop camera stream on unmount
-  useEffect(() => {
-    return () => {
-      streamRef.current?.getTracks().forEach((t) => t.stop())
-      streamRef.current = null
-      skinStreamRef.current?.getTracks().forEach((t) => t.stop())
-      skinStreamRef.current = null
-    }
+  useEffect(() => () => {
+    skinStreamRef.current?.getTracks().forEach((t) => t.stop())
+    skinStreamRef.current = null
   }, [])
 
-  const toggleCamera = async () => {
-    if (cameraActive) {
-      streamRef.current?.getTracks().forEach((t) => t.stop())
-      streamRef.current = null
-      setCameraActive(false)
-      setCameraStatus('Stopped')
-      return
-    }
-    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-      setCameraStatus('No camera · Manual capture active')
-      return
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false })
-      streamRef.current = stream
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream
-        await videoRef.current.play().catch(() => {})
-      }
-      setCameraActive(true)
-      setCameraStatus('Live')
-    } catch {
-      setCameraStatus('Permission denied · Calibration mode')
-    }
-  }
-
-  const captureStep = () => {
-    setCapturedSteps((prev) => (prev.includes(step) ? prev : [...prev, step]))
-    setStep((cur) => (cur < 3 ? ((cur + 1) as ScanStep) : 0))
-  }
-
-  const decodeOpticalRoi = (source: CanvasImageSource, w: number, h: number) => {
-    const c = document.createElement('canvas'); c.width = 128; c.height = 128
-    const ctx = c.getContext('2d'); if (!ctx || w <= 0 || h <= 0) return null
-    const side = Math.min(w, h)
-    ctx.drawImage(source, Math.max(0, (w - side) / 2), Math.max(0, (h - side) / 2), side, side, 0, 0, 128, 128)
-    const { data } = ctx.getImageData(32, 32, 64, 64)
-    let sumL = 0, sumRG = 0
-    const lums: number[] = []
-    for (let i = 0; i < data.length; i += 4) {
-      const r = data[i] / 255, g = data[i + 1] / 255, b = data[i + 2] / 255
-      const lum = 0.299 * r + 0.587 * g + 0.114 * b
-      lums.push(lum); sumL += lum; sumRG += r - g
-    }
-    const n = Math.max(1, lums.length), meanL = sumL / n
-    const stdL = Math.sqrt(lums.reduce((a, v) => a + (v - meanL) ** 2, 0) / n)
-    return {
-      sample: {
-        meanLuminance01: Math.max(0.18, Math.min(0.88, Number(meanL.toFixed(3)))),
-        toneStdDev01: Math.min(0.45, Number(stdL.toFixed(3))),
-        redGreenDelta: Math.max(-0.4, Math.min(0.4, Number((sumRG / n).toFixed(3)))),
-        edgeEnergy01: Math.min(0.95, Number((stdL * 2.4).toFixed(3))),
-        pigmentContrast01: Math.min(0.95, Number((stdL * 1.9).toFixed(3))),
-        specularUniformity01: Math.max(0.2, Math.min(0.95, Number((1 - stdL * 1.8).toFixed(3)))),
-      },
-      preview: c.toDataURL('image/jpeg', 0.82),
-    }
-  }
-
-  const toggleSkinCamera = async (facing: 'environment' | 'user' = skinFacing) => {
-    if (skinCameraActive && facing === skinFacing) {
-      skinStreamRef.current?.getTracks().forEach((t) => t.stop()); skinStreamRef.current = null
-      if (skinVideoRef.current) skinVideoRef.current.srcObject = null
-      setSkinCameraActive(false); setSkinCameraStatus('Camera stopped'); return
-    }
+  const stopSkinCamera = () => {
     skinStreamRef.current?.getTracks().forEach((t) => t.stop()); skinStreamRef.current = null
-    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-      setSkinCameraStatus('Live camera unavailable — use Take / Upload Skin Photo below'); return
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing } }, audio: false })
-      skinStreamRef.current = stream; setSkinFacing(facing); setSkinCameraActive(true)
-      setSkinCameraStatus(`Live (${facing === 'environment' ? 'Rear macro' : 'Front'}) — align skin & capture`)
-      requestAnimationFrame(() => { if (skinVideoRef.current) { skinVideoRef.current.srcObject = stream; void skinVideoRef.current.play().catch(() => {}) } })
-    } catch { setSkinCameraActive(false); setSkinCameraStatus('Permission denied — use Take / Upload Skin Photo') }
+    if (skinVideoRef.current) skinVideoRef.current.srcObject = null
+    setSkinCameraActive(false)
   }
 
-  const sampleSkinFrame = () => {
+  const toggleSkinCamera = async () => {
+    if (skinCameraActive) { stopSkinCamera(); setSkinCameraStatus('Camera stopped'); return }
+    if (!cameraSupported) { setSkinCameraStatus('This browser has no camera access — choose a photo instead'); return }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false })
+      skinStreamRef.current = stream; setSkinCameraActive(true)
+      setSkinCameraStatus('Camera on — hold the skin area inside the circle, in even daylight')
+      requestAnimationFrame(() => { if (skinVideoRef.current) { skinVideoRef.current.srcObject = stream; void skinVideoRef.current.play().catch(() => {}) } })
+    } catch { setSkinCameraActive(false); setSkinCameraStatus('Camera permission was refused — choose a photo instead') }
+  }
+
+  const captureSkinFrame = () => {
     const v = skinVideoRef.current
-    if (!v || !skinCameraActive || v.videoWidth <= 0 || v.videoHeight <= 0) {
-      setSkinCameraStatus('Start skin camera first or upload a skin photo'); return
-    }
-    const res = decodeOpticalRoi(v, v.videoWidth, v.videoHeight)
-    if (!res) { setSkinCameraStatus('Unable to sample video frame'); return }
-    setSkinOptical(res.sample); setSkinPreviewUrl(res.preview); setSkinSourceKind('live_camera')
-    setSkinCameraStatus('Captured from live camera ROI (on-device only)')
+    if (!v || !skinCameraActive || v.videoWidth <= 0) { setSkinCameraStatus('Turn the camera on first'); return }
+    const res = measureCentreCrop(v, v.videoWidth, v.videoHeight)
+    if (!res) { setSkinCameraStatus('Could not read the camera frame'); return }
+    setSkinStats(res.stats); setSkinPreviewUrl(res.preview); setSkinSource('Camera frame')
+    stopSkinCamera(); setSkinCameraStatus('Frame measured on this device; nothing was uploaded')
   }
 
   const onSkinPhotoSelected = (e: ChangeEvent<HTMLInputElement>) => {
@@ -217,12 +176,17 @@ export function DigitalTwinScanFlow({
     const url = URL.createObjectURL(file); const img = new Image()
     img.onload = () => {
       try {
-        const res = decodeOpticalRoi(img, img.naturalWidth, img.naturalHeight)
-        if (res) { setSkinOptical(res.sample); setSkinPreviewUrl(res.preview); setSkinSourceKind('uploaded_photo'); setSkinCameraStatus(`Analyzed on-device photo: ${file.name}`) }
+        const res = measureCentreCrop(img, img.naturalWidth, img.naturalHeight)
+        if (res) { setSkinStats(res.stats); setSkinPreviewUrl(res.preview); setSkinSource(`Photo: ${file.name}`); setSkinCameraStatus('Photo measured on this device; nothing was uploaded') }
       } finally { URL.revokeObjectURL(url) }
     }
-    img.onerror = () => { URL.revokeObjectURL(url); setSkinCameraStatus('Unsupported image format') }
+    img.onerror = () => { URL.revokeObjectURL(url); setSkinCameraStatus('That file is not an image this browser can open') }
     img.src = url
+  }
+
+  const onEegFileSelected = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]; e.target.value = ''; if (!file) return
+    void file.text().then((text) => { setEegFileName(file.name); setEegSummary(summarizeEegBandCsv(text)) })
   }
 
   const applyCaeScenario = (id: RealWorldCaeScenarioId) => {
@@ -230,91 +194,40 @@ export function DigitalTwinScanFlow({
     if (p) { setCaeScenarioId(id); setCaeCondition({ ...p.condition }) }
   }
 
-  const signalConnectivity = useMemo(() => {
-    const hasVo2 = typeof vitals.vo2max === 'number' && Number.isFinite(vitals.vo2max)
-    const hasRec = (typeof vitals.hrvMs === 'number' && Number.isFinite(vitals.hrvMs)) || (typeof vitals.sleepH === 'number' && Number.isFinite(vitals.sleepH)) || (typeof (vitals.restingHr ?? vitals.heartRate) === 'number' && Number.isFinite(vitals.restingHr ?? vitals.heartRate))
-    const hasStr = (typeof vitals.bodyFatPct === 'number' && Number.isFinite(vitals.bodyFatPct)) || (typeof vitals.weightKg === 'number' && Number.isFinite(vitals.weightKg) && typeof vitals.heightCm === 'number' && Number.isFinite(vitals.heightCm))
-    const count = [hasVo2, hasRec, hasStr].filter(Boolean).length
-    return { ovr: count >= 2, vo2: hasVo2, rec: hasRec, str: hasStr, cog: false, bio: false, connectedCount: count, totalSignals: 5 }
-  }, [vitals])
-
-  const persona = useMemo(() => evaluateGtaCharacterPersonification({
-    profileKey, mrn, heightCm: vitals.heightCm ?? cadHeightCm, weightKg: vitals.weightKg ?? cadWeightKg,
-    bodyFatPct: vitals.bodyFatPct, restingHrBpm: vitals.restingHr ?? vitals.heartRate, hrvMs: vitals.hrvMs,
-    vo2max: vitals.vo2max, dailySteps: vitals.steps, sleepHours: vitals.sleepH,
-  }), [profileKey, mrn, vitals, cadHeightCm, cadWeightKg])
-
-  const archetype = useMemo(() => evaluateArchetypeComparison({
-    vo2max: vitals.vo2max ?? null, hrvMs: vitals.hrvMs ?? null, sleepHours: vitals.sleepH ?? null,
-    restingHrBpm: vitals.restingHr ?? vitals.heartRate ?? null, bodyFatPct: vitals.bodyFatPct ?? null,
-    cognitiveScore0100: null, biologicalAgeDeltaYears: null,
-  }, archetypeId), [vitals, archetypeId])
-
   const cad = useMemo(() => buildParametricAnatomicalCad({
     heightCm: cadHeightCm, weightKg: cadWeightKg, bodyFatPct: cadBodyFatPct, thoracicKyphosisDeg: cadKyphosisDeg,
   }), [cadHeightCm, cadWeightKg, cadBodyFatPct, cadKyphosisDeg])
 
+  const restingSbp = vitals.systolic
+  const restingHr = vitals.restingHr ?? vitals.heartRate
   const realCae = useMemo(() => cad.ok ? evaluateRealWorldPhysiologyCae({
-    cad, restingSystolicMmHg: vitals.systolic ?? 118, restingHrBpm: vitals.restingHr ?? vitals.heartRate ?? 62, condition: caeCondition,
-  }) : null, [cad, vitals.systolic, vitals.restingHr, vitals.heartRate, caeCondition])
+    cad, restingSystolicMmHg: restingSbp ?? 120, restingHrBpm: restingHr ?? 70, condition: caeCondition,
+  }) : null, [cad, restingSbp, restingHr, caeCondition])
   const cae = realCae?.biomechanics ?? null
 
-  const skin = useMemo(() => (skinOptical ? evaluateOpticalSkinScan({ chronologicalAgeYears: 32, ...skinOptical }) : null), [skinOptical])
-
-  const qEeg = useMemo(
-    () =>
-      evaluateQeegBrainScan({
-        chronologicalAgeYears: 32,
-        device: eegDevice,
-        bands:
-          eegDevice === 'dreem'
-            ? { delta: 24, theta: 22, alpha: 30, beta: 18, gamma: 6 }
-            : { delta: 10, theta: 14, alpha: 34, beta: 32, gamma: 10 },
-        reactionTimeMs: 226,
-        signalQuality01: 0.92,
-      }),
-    [eegDevice],
-  )
-
   const osa = useMemo(() => {
-    const ahiTrim = ahiInput.trim()
-    const spo2Trim = spo2NadirInput.trim()
-    if (!ahiTrim || !spo2Trim) return null
-    const parsedAhi = Number(ahiTrim)
-    const parsedSpo2 = Number(spo2Trim)
-    if (!Number.isFinite(parsedAhi) || !Number.isFinite(parsedSpo2)) return null
+    const ahi = Number(ahiInput.trim())
+    const spo2 = Number(spo2NadirInput.trim())
+    if (!ahiInput.trim() || !spo2NadirInput.trim() || !Number.isFinite(ahi) || !Number.isFinite(spo2)) return null
+    const odi = odiInput.trim() ? Number(odiInput.trim()) : null
     return evaluateOsaSleepMonitor({
-      ahiEventsPerHour: parsedAhi,
-      odiEventsPerHour: Number((parsedAhi * 0.85).toFixed(1)),
-      spo2NadirPct: parsedSpo2,
+      ahiEventsPerHour: ahi,
+      odiEventsPerHour: odi !== null && Number.isFinite(odi) ? odi : null,
+      spo2NadirPct: spo2,
       studySource: 'hsat',
     })
-  }, [ahiInput, spo2NadirInput])
+  }, [ahiInput, odiInput, spo2NadirInput])
 
-  const anova = useMemo(() => {
-    if (anovaMode === 'bilateral') {
-      return computeOneWayAnova(
-        [
-          { label: 'Left Side', values: [76, 78, 77, 79] },
-          { label: 'Right Side', values: [77, 78, 76, 79] },
-        ],
-        { mode: 'bilateral' },
-      )
-    }
-    return computeRepeatedMeasuresAnova(
-      ['Baseline', 'Month 1', 'Month 3'],
-      [
-        [66, 72, 79],
-        [64, 71, 78],
-        [68, 74, 81],
-        [65, 72, 80],
-      ],
-    )
-  }, [anovaMode])
+  const anovaInput = useMemo(() => parseAnovaGroupsText(anovaText), [anovaText])
+  const anova = useMemo(() => (anovaInput.groups.length > 0 ? computeOneWayAnova(anovaInput.groups) : null), [anovaInput])
 
   const exportCadJson = () => {
     if (!cad.ok) return
-    const content = JSON.stringify({ cad, cae }, null, 2)
+    const content = JSON.stringify({
+      inputs: { heightCm: cadHeightCm, weightKg: cadWeightKg, bodyFatPct: cadBodyFatPct, kyphosisDeg: cadKyphosisDeg, condition: caeCondition },
+      restingInputs: { systolicMmHg: restingSbp ?? null, heartRateBpm: restingHr ?? null },
+      cad, cae: realCae,
+    }, null, 2)
     triggerSafeBrowserDownload({
       format: 'json',
       filename: sanitizeExportFilename('panaceamed-cad-cae', new Date().toISOString(), 'json'),
@@ -326,377 +239,131 @@ export function DigitalTwinScanFlow({
     })
   }
 
-  const radarLabels = ['OVR', 'VO2', 'REC', 'STR', 'COG', 'BIO'] as const
-  const currentVals = ATTRIBUTE_PROVENANCE_META.map((m) => (signalConnectivity[m.code] || previewSimulation ? archetype.current[m.code] : 0))
-  const targetVals = [
-    archetype.target.ovr,
-    archetype.target.vo2,
-    archetype.target.rec,
-    archetype.target.str,
-    archetype.target.cog,
-    archetype.target.bio,
-  ]
+  const fromProfile = (has: boolean) => (has ? 'from your data' : 'not recorded — set by slider')
+  const sliderRow = (label: string, value: number, unit: string, min: number, max: number, step: number, set: (n: number) => void, note?: string) => (
+    <label className="block">
+      <span className="flex justify-between gap-2"><span>{label}{note && <span className="ml-1 font-normal text-slate-500 dark:text-slate-400">· {note}</span>}</span><span className="font-mono">{value} {unit}</span></span>
+      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => set(Number(e.target.value))} className="w-full accent-emerald-700" />
+    </label>
+  )
 
   return (
-    <section aria-label="Digital Twin Scan and Analysis Studio" className="pmd-surface-card p-5 text-slate-900 dark:text-white sm:p-6">
-      {/* Adaptive Header + Tab Rail */}
+    <section aria-label="Digital Twin Studio" className="pmd-surface-card p-5 text-slate-900 dark:text-white sm:p-6">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-black/10 pb-3.5 dark:border-white/10">
         <div className="flex items-center gap-2.5">
           <h2 className="text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">Digital Twin Studio</h2>
-          <span className="rounded-full border border-emerald-600/25 bg-emerald-50 px-2.5 py-0.5 font-mono text-[11px] font-bold text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-500/15 dark:text-emerald-200">
-            {signalConnectivity.ovr ? `OVR ${archetype.current.ovr}` : `${signalConnectivity.connectedCount}/${signalConnectivity.totalSignals} synced`}
+          <span className="rounded-full border border-black/10 bg-white px-2.5 py-0.5 font-mono text-[11px] font-bold text-slate-700 dark:border-white/15 dark:bg-white/[.05] dark:text-slate-200">
+            {recordedCount}/{metricRows.length} measurements recorded
           </span>
         </div>
-
         <div className="flex items-center gap-2">
-          <Link
-            to="/body-exposure"
-            className="pmd-btn-secondary inline-flex min-h-[38px] items-center rounded-full px-3.5 text-xs font-bold no-underline"
-          >
-            Open 3D →
-          </Link>
-          <InfoDisclosure title="Digital Twin Epistemic Notice" badge={archetype.truthClass}>
-            <p>{archetype.epistemicNotice}</p>
-            <p className="text-[11px] text-amber-700 dark:text-amber-300">Technical output. Not clinician-reviewed or clinically validated.</p>
-          </InfoDisclosure>
+          <Link to="/body-exposure" className="pmd-btn-secondary inline-flex min-h-[38px] items-center rounded-full px-3.5 text-xs font-bold no-underline">Open 3D →</Link>
           {headerBadge}
         </div>
       </header>
 
-      {/* 5 Tabs as Apple Segmented Control */}
-      <div
-        role="tablist"
-        aria-label="Scan modules"
-        className="pmd-surface-grouped no-scrollbar mt-4 flex gap-1 overflow-x-auto p-1"
-      >
-        {(
-          [
-            { id: 'builder', label: 'Scan & Build' },
-            { id: 'cad', label: 'CAD / CAE' },
-            { id: 'skin', label: 'Skin' },
-            { id: 'neuro', label: 'Brain & OSA' },
-            { id: 'anova', label: 'ANOVA' },
-          ] as const
-        ).map((t) => {
-          const active = tab === t.id
-          return (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              data-pmd-native="true"
-              aria-selected={active}
-              onClick={() => setTab(t.id)}
-              className={`min-h-[40px] shrink-0 whitespace-nowrap rounded-xl px-4 text-xs font-bold transition sm:flex-1 ${
-                active
-                  ? 'bg-white text-slate-900 shadow-xs dark:bg-neutral-800 dark:text-white'
-                  : 'bg-transparent text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white'
-              }`}
-            >
-              {t.label}
-            </button>
-          )
-        })}
+      <div role="tablist" aria-label="Twin studio modules" className="pmd-surface-grouped no-scrollbar mt-4 flex gap-1 overflow-x-auto p-1">
+        {([
+          { id: 'builder', label: 'My data' },
+          { id: 'cad', label: 'CAD / CAE' },
+          { id: 'skin', label: 'Skin photo' },
+          { id: 'neuro', label: 'EEG & apnea' },
+          { id: 'anova', label: 'Compare periods' },
+        ] as const).map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            data-pmd-native="true"
+            aria-selected={tab === t.id}
+            onClick={() => setTab(t.id)}
+            className={`min-h-[40px] shrink-0 whitespace-nowrap rounded-xl px-4 text-xs font-bold transition sm:flex-1 ${tab === t.id ? 'bg-white text-slate-900 shadow-xs dark:bg-neutral-800 dark:text-white' : 'bg-transparent text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white'}`}
+          >
+            {t.label}
+          </button>
+        ))}
       </div>
 
-      {/* TAB 1: SCAN & ARCHETYPE BUILDER */}
+      {/* TAB 1: WHAT THE TWIN ACTUALLY KNOWS */}
       {tab === 'builder' && (
-        <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
-          {/* Guided Camera Viewfinder */}
-          <div className="pmd-surface-grouped flex flex-col justify-between p-4 lg:col-span-5">
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-700 dark:text-cyan-300">
-                  {SCAN_STEPS[step].label}
-                </span>
-                <span className="font-mono text-[11px] font-semibold text-slate-500 dark:text-slate-300">
-                  {capturedSteps.length}/4 · {cameraStatus}
-                </span>
-              </div>
-
-              {/* Step Indicator */}
-              <div className="mt-2.5 grid grid-cols-4 gap-1.5">
-                {SCAN_STEPS.map((s) => {
-                  const selected = step === s.id
-                  const done = capturedSteps.includes(s.id)
-                  return (
-                    <button
-                      key={s.id}
-                      type="button"
-                      data-pmd-native="true"
-                      onClick={() => setStep(s.id)}
-                      className={`min-h-[38px] rounded-lg border px-1.5 font-mono text-[10px] font-bold transition ${
-                        selected
-                          ? 'border-emerald-600/50 bg-white text-slate-900 shadow-xs dark:border-cyan-400 dark:bg-cyan-500/20 dark:text-white'
-                          : done
-                            ? 'border-emerald-500/40 bg-emerald-50 text-emerald-800 dark:border-emerald-400/50 dark:bg-emerald-500/15 dark:text-emerald-200'
-                            : 'border-black/10 bg-white/60 text-slate-600 hover:bg-white dark:border-white/10 dark:bg-white/[.04] dark:text-slate-300'
-                      }`}
-                    >
-                      {s.label}
-                    </button>
-                  )
-                })}
-              </div>
-
-              {/* Camera Viewfinder Stage (intentionally dark for optical reticle legibility) */}
-              <div className="relative mt-3 flex h-60 items-center justify-center overflow-hidden rounded-2xl border border-black/15 bg-slate-950 dark:border-cyan-400/25 dark:bg-black">
-                <video ref={videoRef} muted playsInline className={`h-full w-full object-cover ${cameraActive ? 'block' : 'hidden'}`} />
-                {!cameraActive && (
-                  <svg viewBox="0 0 180 140" className="h-44 w-52" role="img" aria-label={`Scan reticle: ${SCAN_STEPS[step].label}`}>
-                    <ellipse cx="90" cy="68" rx={step === 3 ? 28 : 34} ry={step === 3 ? 52 : 46} fill="none" stroke="#22d3ee" strokeWidth="1.5" strokeDasharray="5 5" />
-                    <path d="M40 24 L26 24 L26 38 M140 24 L154 24 L154 38 M40 116 L26 116 L26 102 M140 116 L154 116 L154 102" fill="none" stroke="#10b981" strokeWidth="2" />
-                    <text x="90" y="72" textAnchor="middle" fill="#cbd5e1" fontSize="10" fontFamily="monospace">
-                      {SCAN_STEPS[step].label.toUpperCase()}
-                    </text>
-                  </svg>
-                )}
-              </div>
-            </div>
-
-            <div className="mt-3 space-y-3">
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  data-pmd-native="true"
-                  onClick={() => void toggleCamera()}
-                  className="pmd-btn-secondary min-h-[44px] rounded-xl text-xs font-bold"
-                >
-                  {cameraActive ? 'Stop Camera' : 'Start Camera'}
-                </button>
-                <button
-                  type="button"
-                  data-pmd-native="true"
-                  onClick={captureStep}
-                  style={{ backgroundColor: '#047857', color: '#ffffff' }}
-                  className="min-h-[44px] rounded-xl text-xs font-bold transition hover:opacity-95 active:scale-[.98]"
-                >
-                  Capture {SCAN_STEPS[step].label}
-                </button>
-              </div>
-
-              {/* 4-Core HUD */}
-              {persona.ok && (
-                <div className="grid grid-cols-4 gap-2 text-center">
-                  {[
-                    { label: 'Health', val: persona.cores.healthCore, color: 'text-emerald-700 dark:text-emerald-300' },
-                    { label: 'Stamina', val: persona.cores.staminaCore, color: 'text-sky-700 dark:text-cyan-300' },
-                    { label: 'Focus', val: persona.cores.focusCore, color: 'text-amber-700 dark:text-amber-300' },
-                    { label: 'Recovery', val: persona.cores.recoveryReserve, color: 'text-slate-900 dark:text-white' },
-                  ].map((c) => (
-                    <div key={c.label} className="rounded-xl border border-black/10 bg-white py-2.5 dark:border-white/10 dark:bg-white/[.04]">
-                      <div className={`font-mono text-base font-black ${c.color}`}>{c.val}</div>
-                      <div className="font-mono text-[9px] font-bold uppercase text-slate-500 dark:text-slate-300">{c.label}</div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+        <div className="mt-4 space-y-3">
+          <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+            Built only from your saved profile, vitals, body-composition entries and imported health files; a dash means nothing is recorded.
+          </p>
+          <ul className="divide-y divide-black/5 rounded-2xl border border-black/10 dark:divide-white/10 dark:border-white/10">
+            {metricRows.map((row) => {
+              const note = row.value !== undefined && row.flag ? row.flag(row.value) : null
+              return (
+                <li key={row.label} className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 px-3 py-2.5 text-xs sm:grid-cols-[minmax(0,1.2fr)_8rem_minmax(0,1.6fr)_9rem]">
+                  <span className="font-semibold">{row.label}</span>
+                  <span className="text-right font-mono font-bold sm:text-left">{row.value !== undefined ? `${fmt(row.value, row.digits)} ${row.unit}` : <span className="text-slate-400">—</span>}</span>
+                  <span className="text-[11px] text-slate-600 dark:text-slate-300">{row.reference}</span>
+                  <span className={`text-right text-[11px] font-semibold sm:text-left ${note ? 'text-amber-800 dark:text-amber-300' : 'text-slate-400'}`}>{row.value === undefined ? 'Not recorded' : note ?? 'Within reference'}</span>
+                </li>
+              )
+            })}
+          </ul>
+          <div className="flex flex-wrap gap-2">
+            <Link to="/sync" className="pmd-btn-secondary inline-flex min-h-[44px] items-center rounded-xl px-3.5 text-xs font-bold no-underline">Import health data →</Link>
+            <Link to="/health-data" className="pmd-btn-secondary inline-flex min-h-[44px] items-center rounded-xl px-3.5 text-xs font-bold no-underline">Enter measurements →</Link>
           </div>
-
-          {/* Target Archetype Card + 6-Attribute Radar */}
-          <div className="pmd-surface-grouped flex flex-col justify-between p-4 lg:col-span-7">
-            <div>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <div className="font-mono text-[10px] font-bold uppercase tracking-[0.12em] text-amber-700 dark:text-amber-300">
-                    Target Archetype
-                  </div>
-                  <div className="text-base font-extrabold text-slate-900 dark:text-white">{archetype.archetype.label}</div>
-                </div>
-                <button
-                  type="button"
-                  data-pmd-native="true"
-                  aria-pressed={compareTarget}
-                  onClick={() => setCompareTarget((v) => !v)}
-                  className={`min-h-[38px] rounded-full border px-3.5 font-mono text-[10px] font-bold uppercase transition ${
-                    compareTarget
-                      ? 'border-emerald-600/40 bg-emerald-50 text-emerald-800 dark:border-amber-400/50 dark:bg-amber-500/20 dark:text-amber-200'
-                      : 'border-black/10 bg-white text-slate-700 hover:bg-slate-100 dark:border-white/15 dark:bg-white/[.05] dark:text-slate-300'
-                  }`}
-                >
-                  {compareTarget ? 'Now vs. Target: ON' : 'Compare Now vs. Target'}
-                </button>
-              </div>
-
-              {/* Single-row horizontal Archetype Selector Chips */}
-              <div className="no-scrollbar mt-3 flex flex-nowrap gap-1.5 overflow-x-auto pb-1">
-                {TARGET_ARCHETYPES.map((a) => {
-                  const active = a.id === archetypeId
-                  return (
-                    <button
-                      key={a.id}
-                      type="button"
-                      data-pmd-native="true"
-                      aria-pressed={active}
-                      onClick={() => setArchetypeId(a.id)}
-                      style={active ? { backgroundColor: '#047857', color: '#ffffff', borderColor: '#047857' } : undefined}
-                      className={`min-h-[36px] shrink-0 whitespace-nowrap rounded-full border px-3 text-[11px] font-bold transition ${
-                        active
-                          ? 'shadow-xs'
-                          : 'border-black/10 bg-white text-slate-700 hover:border-black/20 dark:border-white/10 dark:bg-white/[.04] dark:text-slate-300 dark:hover:border-white/25'
-                      }`}
-                    >
-                      {a.label}
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-
-            {/* 6-Attribute Radar + Rating Grid */}
-            <div className="mt-4 grid grid-cols-1 items-center gap-4 sm:grid-cols-[220px_1fr]">
-              <svg viewBox="0 0 180 180" className="mx-auto h-52 w-52 text-slate-600 dark:text-slate-300" role="img" aria-label="6-Attribute FIFA Archetype Radar">
-                {[30, 52, 74].map((r) => (
-                  <polygon key={r} points={radarPolygon([100, 100, 100, 100, 100, 100], 90, 90, r)} fill="none" stroke="rgba(100,116,139,0.28)" strokeWidth="1" />
-                ))}
-                {compareTarget && (
-                  <polygon
-                    points={radarPolygon(targetVals, 90, 90, 74)}
-                    fill="rgba(245,158,11,0.16)"
-                    stroke="#d97706"
-                    strokeWidth="1.6"
-                    strokeDasharray="4 3"
-                  />
-                )}
-                <polygon
-                  points={radarPolygon(currentVals, 90, 90, 74)}
-                  fill="rgba(0,168,87,0.20)"
-                  stroke="#047857"
-                  strokeWidth="2"
-                />
-                {radarLabels.map((lbl, idx) => {
-                  const angle = (idx / radarLabels.length) * Math.PI * 2 - Math.PI / 2
-                  const lx = 90 + Math.cos(angle) * 84
-                  const ly = 90 + Math.sin(angle) * 84 + 3
-                  return (
-                    <text key={lbl} x={lx} y={ly} textAnchor="middle" fill="currentColor" fontSize="9" fontWeight="700" fontFamily="monospace">
-                      {lbl}
-                    </text>
-                  )
-                })}
-              </svg>
-
-              <div className="space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                  <span className="text-slate-600 dark:text-slate-300">
-                    {signalConnectivity.connectedCount === 0 ? 'Apple Health / wearable not synced yet — unlinked indicators stay "—".' : `${signalConnectivity.connectedCount}/${signalConnectivity.totalSignals} signal sources synced.`}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <button type="button" data-pmd-native="true" aria-pressed={previewSimulation} onClick={() => setPreviewSimulation((v) => !v)} className="min-h-[36px] rounded-full border border-black/15 px-2.5 font-mono text-[10px] font-bold text-slate-700 dark:border-white/15 dark:text-slate-200">
-                      {previewSimulation ? 'Demo: ON' : 'Preview Demo'}
-                    </button>
-                    <Link to="/sync" className="font-bold text-emerald-800 underline dark:text-emerald-300">Sync Apple Health →</Link>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  {ATTRIBUTE_PROVENANCE_META.map((meta) => {
-                    const ok = signalConnectivity[meta.code]
-                    const show = ok || previewSimulation
-                    return (
-                      <div key={meta.code} className="rounded-xl border border-black/10 bg-white p-2.5 dark:border-white/10 dark:bg-white/[.04]">
-                        <div className="flex items-center justify-between gap-1 font-mono text-[10px] font-bold text-slate-700 dark:text-slate-200">
-                          <span>{meta.code.toUpperCase()}</span>
-                          <span className="text-[9px] text-slate-500 dark:text-slate-400">{ok ? 'Synced' : previewSimulation ? 'Demo' : 'Unlinked'}</span>
-                        </div>
-                        <div className="text-[10px] font-semibold text-slate-800 dark:text-slate-100">{meta.title}</div>
-                        <div className="mt-0.5 flex items-baseline justify-between">
-                          <span className="font-mono text-lg font-black text-slate-900 dark:text-white">{show ? archetype.current[meta.code] : '—'}</span>
-                          {compareTarget && <span className="font-mono text-[10px] font-bold text-amber-800 dark:text-amber-300">→{archetype.target[meta.code]}</span>}
-                        </div>
-                        <div className="mt-0.5 text-[9px] leading-tight text-slate-500 dark:text-slate-400">{meta.requiredSource}</div>
-                      </div>
-                    )
-                  })}
-                </div>
-              </div>
-            </div>
-          </div>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">A reference band is a population guide, not a diagnosis. Discuss any flagged value with a clinician.</p>
         </div>
       )}
 
-      {/* TAB 2: PARAMETRIC 3D ANATOMY CAD + REAL-WORLD PHYSIOLOGICAL CAE */}
+      {/* TAB 2: PARAMETRIC CAD + PHYSIOLOGICAL CAE */}
       {tab === 'cad' && cad.ok && cae && realCae && (
         <div className="mt-4 space-y-4">
+          <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+            <strong>CAD</strong> sizes a body model from height, weight, body fat and spine curve. <strong>CAE</strong> runs that body through a condition
+            (exercise, fever, heat, dehydration, stress) using standard physiology equations and shows the expected response. Results are model estimates, not measurements.
+          </p>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="pmd-surface-grouped inline-flex gap-1 p-1" role="group" aria-label="CAD CAE view mode">
-              {([{ id: 'cad', label: 'CAD Geometry' }, { id: 'cae', label: 'CAE Stress Lab' }, { id: 'anatomy', label: 'Coupled' }] as const).map((m) => (
-                <button key={m.id} type="button" data-pmd-native="true" aria-pressed={cadView === m.id} onClick={() => setCadView(m.id)} className={`min-h-[44px] rounded-xl px-3.5 text-xs font-bold transition ${cadView === m.id ? 'bg-white text-slate-900 shadow-xs dark:bg-neutral-800 dark:text-white' : 'bg-transparent text-slate-700 dark:text-slate-300'}`}>{m.label}</button>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Conditions">
+              {REAL_WORLD_CAE_SCENARIOS.map((preset) => (
+                <button key={preset.id} type="button" data-pmd-native="true" aria-pressed={caeScenarioId === preset.id} onClick={() => applyCaeScenario(preset.id)} className={`min-h-[44px] rounded-full border px-3 text-xs font-bold transition ${caeScenarioId === preset.id ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-black/10 bg-white text-slate-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200'}`}>{preset.shortLabel}</button>
               ))}
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <button type="button" data-pmd-native="true" onClick={exportCadJson} className="pmd-btn-secondary min-h-[44px] rounded-full px-3.5 font-mono text-[11px] font-bold">Export CAD/CAE JSON</button>
-              <InfoDisclosure title="CAD vs CAE Equations" badge={realCae.truthClass}>
-                <p><strong>CAD:</strong> 3D parametric anatomy geometry. <strong>CAE:</strong> validates physiological response to activity, illness/fever, heat, fluid deficit, and stress.</p>
+            <div className="flex items-center gap-2">
+              <button type="button" data-pmd-native="true" onClick={exportCadJson} className="pmd-btn-secondary min-h-[44px] rounded-full px-3.5 font-mono text-[11px] font-bold">Export JSON</button>
+              <InfoDisclosure title="Equations used" badge="model estimate">
                 <p className="font-mono text-[10px] text-emerald-800 dark:text-cyan-200">{realCae.equationsUsed.join(' · ')}</p>
               </InfoDisclosure>
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Real-world CAE scenarios">
-            {REAL_WORLD_CAE_SCENARIOS.map((preset) => (
-              <button key={preset.id} type="button" data-pmd-native="true" aria-pressed={caeScenarioId === preset.id} onClick={() => applyCaeScenario(preset.id)} className={`min-h-[44px] rounded-full border px-3 text-xs font-bold transition ${caeScenarioId === preset.id ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-black/10 bg-white text-slate-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200'}`}>{preset.shortLabel}</button>
-            ))}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="pmd-surface-grouped p-3.5"><div className="font-mono text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300">Heart rate · cardiac output</div><div className="mt-1 font-mono text-xl font-black text-rose-700 dark:text-rose-300">{realCae.predictedHrBpm} bpm</div><div className="font-mono text-[10px] text-slate-600 dark:text-slate-300">CO {realCae.cardiacOutputLMin} L/min · SBP {realCae.predictedSbpMmHg} mmHg</div></div>
+            <div className="pmd-surface-grouped p-3.5"><div className="font-mono text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300">Knee load · foot pressure</div><div className="mt-1 font-mono text-xl font-black text-amber-800 dark:text-amber-300">{cae.jointCompressiveLoad.kneeCompressionBw}× body weight</div><div className="font-mono text-[10px] text-slate-600 dark:text-slate-300">Peak plantar {cae.plantarTripodStress.peakStressKpa} kPa</div></div>
+            <div className="pmd-surface-grouped p-3.5"><div className="font-mono text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300">Fluid balance</div><div className="mt-1 font-mono text-xl font-black text-sky-800 dark:text-cyan-300">{realCae.sweatLossLPerHr} L/h sweat</div><div className="font-mono text-[10px] text-slate-600 dark:text-slate-300">Plasma volume {realCae.plasmaVolumeChangePct}% · wall shear {cae.vascularWallShearPa} Pa</div></div>
           </div>
+          <p className="text-[11px] font-semibold text-amber-800 dark:text-amber-300">First system to reach its limit in this model: {realCae.limitingSystem.replaceAll('_', ' ')}</p>
 
-          <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
-            <div className="dark flex flex-col items-center justify-between rounded-2xl border border-cyan-400/25 bg-[#070c14] p-4 text-white lg:col-span-4">
-              <div className="flex w-full items-center justify-between font-mono text-[10px]">
-                <span className="font-bold uppercase text-cyan-300">{cadView.toUpperCase()} TWIN</span>
-                <span className="rounded-full bg-white/10 px-2 py-0.5 font-bold uppercase text-amber-200">{realCae.safetyStatus.replaceAll('_', ' ')}</span>
-              </div>
-              <svg viewBox="0 0 180 220" className="my-2 h-52 w-40" role="img" aria-label={`Interactive Biomedical ${cadView.toUpperCase()} model`}>
-                <g fill={cadView === 'anatomy' ? 'rgba(16,185,129,0.16)' : 'rgba(34,211,238,0.06)'} stroke={cadView === 'cae' ? '#f59e0b' : cadView === 'cad' ? '#22d3ee' : '#34d399'} strokeWidth="1.8">
-                  <circle cx={90 + Math.round((cadKyphosisDeg - 28) * 0.35)} cy="28" r="14" />
-                  <path d={`M${90 - Math.round(16 + (cad.anthropometry.bmi - 18) * 0.6)} 50 L${90 + Math.round(16 + (cad.anthropometry.bmi - 18) * 0.6)} 50 L104 118 L76 118 Z`} />
-                  <path d="M78 118 L70 206 M102 118 L110 206 M72 52 L44 118 M108 52 L136 118" />
-                </g>
-                {cadView !== 'cad' && (
-                  <>
-                    <circle cx="95" cy="74" r={Math.max(5, Math.min(13, 5 + realCae.cardiacStrainPct / 12))} fill="rgba(244,63,94,0.45)" stroke="#fb7185" />
-                    <circle cx="76" cy="164" r={Math.max(4, Math.min(11, 3 + cae.jointCompressiveLoad.kneeCompressionBw))} fill="rgba(245,158,11,0.45)" stroke="#fbbf24" />
-                    <circle cx="104" cy="164" r={Math.max(4, Math.min(11, 3 + cae.jointCompressiveLoad.kneeCompressionBw))} fill="rgba(245,158,11,0.45)" stroke="#fbbf24" />
-                  </>
-                )}
-              </svg>
-              <div className="w-full space-y-1.5 text-center font-mono text-[10px] text-slate-200">
-                <div>Scale ({cad.zAnatomyScaleVector.x}, {cad.zAnatomyScaleVector.y}, {cad.zAnatomyScaleVector.z}) · BMI {cad.anthropometry.bmi}</div>
-                <div className="text-amber-300">Limiting: {realCae.limitingSystem.replaceAll('_', ' ')} (simulated)</div>
-                <Link to="/body-exposure" className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-emerald-700 px-3 text-xs font-bold text-white no-underline">Open Full 3D Anatomy →</Link>
-              </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="pmd-surface-grouped space-y-2 p-3.5 text-[11px] font-semibold">
+              <div className="font-mono text-[10px] font-extrabold uppercase text-emerald-800 dark:text-cyan-300">CAD · body geometry</div>
+              {sliderRow('Height', cadHeightCm, 'cm', 140, 210, 1, setCadHeightCm, fromProfile(vitals.heightCm !== undefined))}
+              {sliderRow('Weight', cadWeightKg, 'kg', 40, 140, 1, setCadWeightKg, fromProfile(vitals.weightKg !== undefined))}
+              {sliderRow('Body fat', cadBodyFatPct, '%', 6, 45, 1, setCadBodyFatPct, fromProfile(vitals.bodyFatPct !== undefined))}
+              {sliderRow('Thoracic kyphosis', cadKyphosisDeg, '°', 18, 55, 1, setCadKyphosisDeg, 'not measured by the app')}
+              <p className="font-normal text-slate-500 dark:text-slate-400">
+                Resting inputs: SBP {restingSbp !== undefined ? `${restingSbp} mmHg (your data)` : '120 mmHg (assumed — not recorded)'} · HR {restingHr !== undefined ? `${restingHr} bpm (your data)` : '70 bpm (assumed — not recorded)'}
+              </p>
             </div>
-
-            <div className="flex flex-col justify-between gap-3 lg:col-span-8">
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                <div className="pmd-surface-grouped p-3.5"><div className="font-mono text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300">HR / Cardiac Output</div><div className="mt-1 font-mono text-xl font-black text-rose-700 dark:text-rose-300">{realCae.predictedHrBpm} bpm</div><div className="font-mono text-[10px] text-slate-600 dark:text-slate-300">CO {realCae.cardiacOutputLMin} L/m · SBP {realCae.predictedSbpMmHg}</div></div>
-                <div className="pmd-surface-grouped p-3.5"><div className="font-mono text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300">Knee / Lumbar</div><div className="mt-1 font-mono text-xl font-black text-amber-800 dark:text-amber-300">{cae.jointCompressiveLoad.kneeCompressionBw}× BW</div><div className="font-mono text-[10px] text-slate-600 dark:text-slate-300">Plantar {cae.plantarTripodStress.peakStressKpa} kPa</div></div>
-                <div className="pmd-surface-grouped p-3.5"><div className="font-mono text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300">Fluid / Wall Shear</div><div className="mt-1 font-mono text-xl font-black text-sky-800 dark:text-cyan-300">{cae.vascularWallShearPa} Pa</div><div className="font-mono text-[10px] text-slate-600 dark:text-slate-300">Sweat {realCae.sweatLossLPerHr} L/h · PV {realCae.plasmaVolumeChangePct}%</div></div>
-              </div>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="pmd-surface-grouped space-y-2 p-3.5 text-[11px] font-semibold">
-                  <div className="font-mono text-[10px] font-extrabold uppercase text-emerald-800 dark:text-cyan-300">CAD · 3D Geometry</div>
-                  <label className="block"><span className="flex justify-between"><span>Height</span><span className="font-mono">{cadHeightCm} cm</span></span><input type="range" min={140} max={210} value={cadHeightCm} onChange={(e) => setCadHeightCm(Number(e.target.value))} className="w-full accent-emerald-700" /></label>
-                  <label className="block"><span className="flex justify-between"><span>Weight</span><span className="font-mono">{cadWeightKg} kg</span></span><input type="range" min={40} max={140} value={cadWeightKg} onChange={(e) => setCadWeightKg(Number(e.target.value))} className="w-full accent-emerald-700" /></label>
-                  <label className="block"><span className="flex justify-between"><span>Body Fat %</span><span className="font-mono">{cadBodyFatPct}%</span></span><input type="range" min={6} max={45} value={cadBodyFatPct} onChange={(e) => setCadBodyFatPct(Number(e.target.value))} className="w-full accent-emerald-700" /></label>
-                  <label className="block"><span className="flex justify-between"><span>Kyphosis</span><span className="font-mono">{cadKyphosisDeg}°</span></span><input type="range" min={18} max={55} value={cadKyphosisDeg} onChange={(e) => setCadKyphosisDeg(Number(e.target.value))} className="w-full accent-emerald-700" /></label>
-                </div>
-                <div className="pmd-surface-grouped space-y-2 p-3.5 text-[11px] font-semibold">
-                  <div className="font-mono text-[10px] font-extrabold uppercase text-amber-800 dark:text-amber-300">CAE · Activity, Illness, Heat, Fluid, Stress</div>
-                  <label className="block"><span className="flex justify-between"><span>Activity</span><span className="font-mono">{caeCondition.activityMet.toFixed(1)} MET</span></span><input type="range" min={1} max={12} step={0.2} value={caeCondition.activityMet} onChange={(e) => { const met = Number(e.target.value); setCaeCondition((c) => ({ ...c, activityMet: met, gaitSpeedMps: Number((0.8 + (met - 1) * 0.34).toFixed(1)) })) }} className="w-full accent-amber-700" /></label>
-                  <label className="block"><span className="flex justify-between"><span>Illness / Temp</span><span className="font-mono">{caeCondition.coreTempC.toFixed(1)} °C</span></span><input type="range" min={36.2} max={40.4} step={0.1} value={caeCondition.coreTempC} onChange={(e) => setCaeCondition((c) => ({ ...c, coreTempC: Number(e.target.value) }))} className="w-full accent-rose-700" /></label>
-                  <label className="block"><span className="flex justify-between"><span>Ambient Heat</span><span className="font-mono">{caeCondition.ambientTempC} °C</span></span><input type="range" min={15} max={45} value={caeCondition.ambientTempC} onChange={(e) => setCaeCondition((c) => ({ ...c, ambientTempC: Number(e.target.value) }))} className="w-full accent-orange-700" /></label>
-                  <label className="block"><span className="flex justify-between"><span>Fluid Deficit</span><span className="font-mono">{caeCondition.fluidDeficitPct.toFixed(1)}%</span></span><input type="range" min={0} max={5.5} step={0.1} value={caeCondition.fluidDeficitPct} onChange={(e) => setCaeCondition((c) => ({ ...c, fluidDeficitPct: Number(e.target.value) }))} className="w-full accent-sky-700" /></label>
-                  <label className="block"><span className="flex justify-between"><span>Stress</span><span className="font-mono">{caeCondition.stressIndex0100}/100</span></span><input type="range" min={0} max={100} step={2} value={caeCondition.stressIndex0100} onChange={(e) => setCaeCondition((c) => ({ ...c, stressIndex0100: Number(e.target.value) }))} className="w-full accent-purple-700" /></label>
-                </div>
-              </div>
+            <div className="pmd-surface-grouped space-y-2 p-3.5 text-[11px] font-semibold">
+              <div className="font-mono text-[10px] font-extrabold uppercase text-amber-800 dark:text-amber-300">CAE · condition</div>
+              <label className="block"><span className="flex justify-between"><span>Activity</span><span className="font-mono">{caeCondition.activityMet.toFixed(1)} MET</span></span><input type="range" min={1} max={12} step={0.2} value={caeCondition.activityMet} onChange={(e) => { const met = Number(e.target.value); setCaeCondition((c) => ({ ...c, activityMet: met, gaitSpeedMps: Number((0.8 + (met - 1) * 0.34).toFixed(1)) })) }} className="w-full accent-amber-700" /></label>
+              <label className="block"><span className="flex justify-between"><span>Core temperature (fever)</span><span className="font-mono">{caeCondition.coreTempC.toFixed(1)} °C</span></span><input type="range" min={36.2} max={40.4} step={0.1} value={caeCondition.coreTempC} onChange={(e) => setCaeCondition((c) => ({ ...c, coreTempC: Number(e.target.value) }))} className="w-full accent-rose-700" /></label>
+              <label className="block"><span className="flex justify-between"><span>Air temperature</span><span className="font-mono">{caeCondition.ambientTempC} °C</span></span><input type="range" min={15} max={45} value={caeCondition.ambientTempC} onChange={(e) => setCaeCondition((c) => ({ ...c, ambientTempC: Number(e.target.value) }))} className="w-full accent-orange-700" /></label>
+              <label className="block"><span className="flex justify-between"><span>Fluid deficit</span><span className="font-mono">{caeCondition.fluidDeficitPct.toFixed(1)}% body weight</span></span><input type="range" min={0} max={5.5} step={0.1} value={caeCondition.fluidDeficitPct} onChange={(e) => setCaeCondition((c) => ({ ...c, fluidDeficitPct: Number(e.target.value) }))} className="w-full accent-sky-700" /></label>
+              <label className="block"><span className="flex justify-between"><span>Psychological stress</span><span className="font-mono">{caeCondition.stressIndex0100}/100</span></span><input type="range" min={0} max={100} step={2} value={caeCondition.stressIndex0100} onChange={(e) => setCaeCondition((c) => ({ ...c, stressIndex0100: Number(e.target.value) }))} className="w-full accent-purple-700" /></label>
             </div>
           </div>
-          <details className="pmd-surface-grouped p-3 lg:col-span-12">
-            <summary className="min-h-[44px] cursor-pointer text-xs font-extrabold text-emerald-800 dark:text-emerald-300">
-              Open Verified Numerical Solvers Lab (FEA K u = f · 1D Vessel CFD · Neural HH RK4 · Robotics SIL)
-            </summary>
+          <Link to="/body-exposure" className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-emerald-700 px-4 text-xs font-bold text-white no-underline">See the anatomy in 3D →</Link>
+          <details className="pmd-surface-grouped p-3">
+            <summary className="min-h-[44px] cursor-pointer text-xs font-extrabold text-emerald-800 dark:text-emerald-300">Numerical solvers (FEA, 1D vessel flow, Hodgkin–Huxley neuron)</summary>
             <div className="mt-3">
-              <Suspense fallback={<p className="text-xs text-slate-500">Loading numerical solvers…</p>}>
+              <Suspense fallback={<p className="text-xs text-slate-500">Loading solvers…</p>}>
                 <ComputationalSolversLabPanel />
               </Suspense>
             </div>
@@ -704,247 +371,121 @@ export function DigitalTwinScanFlow({
         </div>
       )}
 
-      {/* TAB 3: SKIN DIGITAL TWIN — LIVE CAMERA & ON-DEVICE PHOTO ANALYZER */}
+      {/* TAB 3: SKIN PHOTO — measured only from a photo the user provides */}
       {tab === 'skin' && (
         <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
           <div className="pmd-surface-grouped space-y-3 p-4 lg:col-span-5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-mono text-[11px] font-extrabold uppercase text-emerald-800 dark:text-cyan-300">Live Skin Camera</span>
-              <button type="button" data-pmd-native="true" onClick={() => void toggleSkinCamera(skinFacing === 'environment' ? 'user' : 'environment')} className="min-h-[44px] rounded-full border border-black/15 px-3 font-mono text-[10px] font-bold text-slate-800 dark:border-white/15 dark:text-slate-200">
-                Lens: {skinFacing === 'environment' ? 'Rear' : 'Front'} ⇄
-              </button>
-            </div>
             <div className="relative flex h-52 items-center justify-center overflow-hidden rounded-2xl border border-black/15 bg-slate-950">
               <video ref={skinVideoRef} muted playsInline className={`h-full w-full object-cover ${skinCameraActive ? 'block' : 'hidden'}`} />
-              {!skinCameraActive && skinPreviewUrl && <img src={skinPreviewUrl} alt="Captured skin ROI preview" className="h-full w-full object-cover" />}
-              {!skinCameraActive && !skinPreviewUrl && <p className="px-4 text-center text-xs text-slate-300">Start camera or take a macro skin photo. Processed 100% on-device.</p>}
+              {!skinCameraActive && skinPreviewUrl && <img src={skinPreviewUrl} alt="Measured area of your photo" className="h-full w-full object-cover" />}
+              {!skinCameraActive && !skinPreviewUrl && <p className="px-4 text-center text-xs text-slate-300">No photo yet. Nothing is measured until you take or choose one.</p>}
               <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center"><div className="h-24 w-24 rounded-full border-2 border-dashed border-emerald-400/85" /></div>
             </div>
             <p className="font-mono text-[11px] text-slate-700 dark:text-slate-300" role="status">{skinCameraStatus}</p>
             <div className="grid grid-cols-2 gap-2">
-              <button type="button" data-pmd-native="true" onClick={() => void toggleSkinCamera(skinFacing)} className="pmd-btn-secondary min-h-[44px] rounded-xl text-xs font-bold">{skinCameraActive ? 'Stop Skin Camera' : 'Start Skin Camera'}</button>
-              <button type="button" data-pmd-native="true" onClick={sampleSkinFrame} className="min-h-[44px] rounded-xl bg-emerald-700 text-xs font-bold text-white">Capture &amp; Analyze ROI</button>
+              <input ref={skinFileRef} type="file" accept="image/*" capture="environment" onChange={onSkinPhotoSelected} className="sr-only" aria-label="Take or choose a skin photo" />
+              <button type="button" data-pmd-native="true" onClick={() => skinFileRef.current?.click()} className="min-h-[44px] rounded-xl bg-emerald-700 text-xs font-bold text-white">Take / choose photo</button>
+              {cameraSupported && (
+                skinCameraActive
+                  ? <button type="button" data-pmd-native="true" onClick={captureSkinFrame} className="pmd-btn-secondary min-h-[44px] rounded-xl text-xs font-bold">Measure this frame</button>
+                  : <button type="button" data-pmd-native="true" onClick={() => void toggleSkinCamera()} className="pmd-btn-secondary min-h-[44px] rounded-xl text-xs font-bold">Use live camera</button>
+              )}
             </div>
-            <div className="flex flex-wrap gap-2">
-              <input ref={skinFileRef} type="file" accept="image/*" capture="environment" onChange={onSkinPhotoSelected} className="sr-only" aria-label="Take or upload skin photo" />
-              <button type="button" data-pmd-native="true" onClick={() => skinFileRef.current?.click()} className="pmd-btn-secondary min-h-[44px] flex-1 rounded-xl px-3 text-xs font-bold">Take / Upload Skin Photo</button>
-              <button type="button" data-pmd-native="true" onClick={() => { setSkinOptical({ meanLuminance01: 0.56, toneStdDev01: 0.085, redGreenDelta: 0.055, edgeEnergy01: 0.21, pigmentContrast01: 0.17, specularUniformity01: 0.76 }); setSkinPreviewUrl(null); setSkinSourceKind('calibration_fixture'); setSkinCameraStatus('Calibration demo fixture loaded (NOT your skin)') }} className="min-h-[44px] rounded-xl border border-black/15 px-3 font-mono text-[10px] font-bold text-slate-700 dark:border-white/15 dark:text-slate-200">Demo Fixture</button>
-            </div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">The photo stays on this device and is not saved after you leave the page.</p>
           </div>
 
-          <div className="flex flex-col justify-between gap-3 lg:col-span-7">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-mono text-xs font-bold text-slate-800 dark:text-slate-100">
-                {skinSourceKind === 'live_camera' ? 'Source: Live Camera ROI (On-Device)' : skinSourceKind === 'uploaded_photo' ? 'Source: Uploaded Photo (On-Device)' : skinSourceKind === 'calibration_fixture' ? 'Source: Demo Fixture (Not Your Skin)' : 'No skin image captured yet — blank until capture'}
-              </span>
-              <InfoDisclosure title="Optical Skin Boundary" badge={skin?.ok ? skin.truthClass : 'awaiting_capture'}>
-                <p>{skin?.ok ? skin.epistemicNotice : 'Optical ROI analysis requires a camera frame or photo. Cosmetic/educational only; never diagnoses skin cancer.'}</p>
-              </InfoDisclosure>
+          <div className="flex flex-col gap-3 lg:col-span-7">
+            <div className="font-mono text-xs font-bold text-slate-800 dark:text-slate-100">{skinSource ? `Source: ${skinSource}` : 'Source: none'}</div>
+            <div className="grid grid-cols-3 gap-3">
+              <div className="pmd-surface-grouped p-4"><div className="font-mono text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300">Brightness</div><div className="mt-1 font-mono text-2xl font-black">{skinStats ? skinStats.brightness0100 : '—'}</div><div className="text-[10px] text-slate-500">0 black – 100 white</div></div>
+              <div className="pmd-surface-grouped p-4"><div className="font-mono text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300">Tone variation</div><div className="mt-1 font-mono text-2xl font-black text-sky-800 dark:text-cyan-300">{skinStats ? skinStats.toneVariation0100 : '—'}</div><div className="text-[10px] text-slate-500">SD of brightness, ×100</div></div>
+              <div className="pmd-surface-grouped p-4"><div className="font-mono text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300">Red – green</div><div className="mt-1 font-mono text-2xl font-black text-rose-700 dark:text-rose-300">{skinStats ? skinStats.redness : '—'}</div><div className="text-[10px] text-slate-500">mean R − G, −1 to 1</div></div>
             </div>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="pmd-surface-grouped p-4"><div className="font-mono text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300">Tone</div><div className="mt-1 font-mono text-2xl font-black">{skin?.ok ? skin.scores.toneUniformity : '—'}</div></div>
-              <div className="pmd-surface-grouped p-4"><div className="font-mono text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300">Texture</div><div className="mt-1 font-mono text-2xl font-black text-sky-800 dark:text-cyan-300">{skin?.ok ? skin.scores.textureSmoothness : '—'}</div></div>
-              <div className="pmd-surface-grouped p-4"><div className="font-mono text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300">Barrier</div><div className="mt-1 font-mono text-2xl font-black text-emerald-800 dark:text-emerald-300">{skin?.ok ? skin.scores.barrierHydration : '—'}</div></div>
-              <div className="pmd-surface-grouped p-4"><div className="font-mono text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300">Skin Age</div><div className="mt-1 font-mono text-2xl font-black text-amber-800 dark:text-amber-300">{skin?.ok ? `${skin.scores.estimatedOpticalSkinAgeYears}y` : '—'}</div></div>
-            </div>
-            <div className="pmd-surface-grouped p-4 font-mono text-xs text-slate-700 dark:text-slate-300">
-              Erythema: <strong>{skin?.ok ? `${skin.scores.erythemaProxy}/100` : '—'}</strong> · Pigment clarity: <strong>{skin?.ok ? `${skin.scores.pigmentClarity}/100` : '—'}</strong> · RGB pixels stay 100% on-device.
+            <div className="pmd-surface-grouped space-y-1.5 p-4 text-[11px] leading-relaxed text-slate-700 dark:text-slate-300">
+              <p><strong>What this is:</strong> plain colour statistics of the {skinStats ? `${skinStats.pixels.toLocaleString('en-US')}-pixel` : ''} area inside the circle. They change with lighting, camera and distance, so compare photos only when taken the same way.</p>
+              <p><strong>What this is not:</strong> it does not estimate skin age, hydration or barrier function, and it cannot judge moles or lesions. A changing mole needs a doctor.</p>
             </div>
           </div>
         </div>
       )}
 
-      {/* TAB 4: AI BRAIN (qEEG) & OSA SLEEP APNEA MONITOR */}
-      {tab === 'neuro' && qEeg.ok && (
-        <div className="mt-4 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="pmd-surface-grouped no-scrollbar inline-flex max-w-full gap-1 overflow-x-auto p-1">
-              {EEG_DEVICES.map((d) => {
-                const active = eegDevice === d.id
-                return (
-                  <button
-                    key={d.id}
-                    type="button"
-                    data-pmd-native="true"
-                    aria-pressed={active}
-                    onClick={() => setEegDevice(d.id)}
-                    style={active ? { backgroundColor: '#047857', color: '#ffffff' } : undefined}
-                    className={`min-h-[36px] shrink-0 whitespace-nowrap rounded-lg px-3 font-mono text-[11px] font-bold transition ${
-                      active
-                        ? 'shadow-xs'
-                        : 'bg-transparent text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white'
-                    }`}
-                  >
-                    {d.label}
-                  </button>
-                )
-              })}
-            </div>
-
-            <InfoDisclosure
-              title="qEEG & OSA Clinical Details"
-              badge={osa?.ok && osa.clinicianReferralRequired ? 'Referral' : qEeg.truthClass}
-            >
-              <p>
-                Peer Percentile: <strong>{qEeg.peerPercentile}th</strong> · Cognitive Delta:{' '}
-                <strong>{qEeg.cognitiveDeltaYears > 0 ? `+${qEeg.cognitiveDeltaYears}` : qEeg.cognitiveDeltaYears} yrs</strong>
-              </p>
-              <p className="font-mono text-[10px] text-emerald-700 dark:text-cyan-200">
-                θ/β {qEeg.ratios.thetaToBeta} · α/θ {qEeg.ratios.alphaToTheta} · SpO2 Nadir {osa?.ok ? `${osa.spo2NadirPct}%` : '—'} · ODI {osa?.ok ? (osa.odiEventsPerHour ?? '—') : '—'}/hr
-              </p>
-              {osa?.ok && (
-                <p className={osa.clinicianReferralRequired ? 'font-semibold text-rose-600 dark:text-rose-300' : 'text-slate-700 dark:text-slate-200'}>
-                  {osa.referralGuidance}
-                </p>
-              )}
-              <p className="text-[10px] text-slate-500 dark:text-slate-300">{qEeg.epistemicNotice}</p>
-            </InfoDisclosure>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:col-span-8">
-              <div className="pmd-surface-grouped p-4">
-                <div className="font-mono text-[10px] font-bold uppercase text-slate-500 dark:text-slate-300">Brain Age</div>
-                <div className="mt-1 font-mono text-2xl font-black text-sky-700 dark:text-cyan-300">{qEeg.cognitiveAgeYears}y</div>
-                <div className="mt-0.5 font-mono text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-                  {qEeg.peerPercentile}th pct · {qEeg.cognitiveDeltaYears}y
-                </div>
-              </div>
-              <div className="pmd-surface-grouped p-4">
-                <div className="font-mono text-[10px] font-bold uppercase text-slate-500 dark:text-slate-300">Focus Band</div>
-                <div className="mt-1 font-mono text-2xl font-black uppercase text-slate-900 dark:text-white">{qEeg.dominantBand}</div>
-                <div className="mt-0.5 font-mono text-[11px] text-slate-600 dark:text-slate-300">Index {qEeg.focusIndex}/100</div>
-              </div>
-              <div className="pmd-surface-grouped p-4">
-                <div className="font-mono text-[10px] font-bold uppercase text-slate-500 dark:text-slate-300">OSA / AHI</div>
-                <div className={`mt-1 font-mono text-2xl font-black ${osa?.ok && osa.clinicianReferralRequired ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-700 dark:text-emerald-300'}`}>
-                  {osa?.ok ? `${osa.ahiEventsPerHour} · ${osa.severity}` : '— · Unobserved'}
-                </div>
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <label className="font-mono text-[10px] font-bold text-slate-600 dark:text-slate-200">
-                    AHI
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={ahiInput}
-                      onChange={(e) => setAhiInput(e.target.value)}
-                      placeholder="—"
-                      className="ml-1 w-14 rounded-lg border border-black/15 bg-white px-1.5 py-1 text-xs font-bold text-slate-900 dark:border-white/15 dark:bg-black dark:text-white"
-                    />
-                  </label>
-                  <label className="font-mono text-[10px] font-bold text-slate-600 dark:text-slate-200">
-                    SpO2
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      value={spo2NadirInput}
-                      onChange={(e) => setSpo2NadirInput(e.target.value)}
-                      placeholder="—"
-                      className="ml-1 w-14 rounded-lg border border-black/15 bg-white px-1.5 py-1 text-xs font-bold text-slate-900 dark:border-white/15 dark:bg-black dark:text-white"
-                    />
-                  </label>
-                </div>
-              </div>
-            </div>
-
-            <div className="pmd-surface-grouped space-y-2 p-4 lg:col-span-4">
-              <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Signal Ratios & Guidance
-              </div>
-              <div className="flex flex-wrap gap-3 font-mono text-xs text-slate-700 dark:text-slate-200">
-                <span>θ/β <strong>{qEeg.ratios.thetaToBeta}</strong></span>
-                <span>α/θ <strong>{qEeg.ratios.alphaToTheta}</strong></span>
-                <span>ODI <strong>{osa?.ok ? (osa.odiEventsPerHour ?? '—') : '—'}/hr</strong></span>
-              </div>
-              {osa?.ok && (
-                <p className={`text-[11px] leading-relaxed ${osa.clinicianReferralRequired ? 'font-semibold text-rose-700 dark:text-rose-300' : 'text-slate-600 dark:text-slate-300'}`}>
-                  {osa.referralGuidance}
-                </p>
-              )}
-              <p className="border-t border-black/8 pt-2 text-[11px] leading-relaxed text-slate-500 dark:border-white/10 dark:text-slate-400">
-                {qEeg.epistemicNotice}
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* TAB 5: FULL-BODY STATISTICAL ANOVA */}
-      {tab === 'anova' && (
-        <div className="mt-4 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span
-                className={`rounded-full border px-3 py-1 font-mono text-xs font-bold ${
-                  anova.verdict === 'Significant Improvement'
-                    ? 'border-emerald-600/35 bg-emerald-50 text-emerald-800 dark:border-emerald-400/50 dark:bg-emerald-500/15 dark:text-emerald-200'
-                    : anova.verdict === 'Asymmetry Alert'
-                      ? 'border-rose-500/35 bg-rose-50 text-rose-800 dark:border-rose-400/50 dark:bg-rose-500/15 dark:text-rose-200'
-                      : 'border-black/10 bg-slate-100 text-slate-700 dark:border-white/15 dark:bg-white/[.04] dark:text-slate-200'
-                }`}
-              >
-                ANOVA {anova.table ? `p=${anova.table.pValue}` : 'n<3'} · {anova.verdict}
-              </span>
-              <button
-                type="button"
-                data-pmd-native="true"
-                onClick={() => setAnovaMode((m) => (m === 'longitudinal' ? 'bilateral' : 'longitudinal'))}
-                className="pmd-btn-secondary min-h-[38px] rounded-full px-3.5 font-mono text-[11px] font-bold"
-              >
-                {anovaMode === 'longitudinal' ? 'Longitudinal' : 'Bilateral L/R'}
-              </button>
-            </div>
-
-            <InfoDisclosure title="Full ANOVA Table" badge={anova.table ? `η²=${anova.table.etaSquared}` : 'fail-closed'}>
-              {anova.table ? (
-                <div className="space-y-1 font-mono text-[10px] text-slate-700 dark:text-slate-200">
-                  <div>SSB: {anova.table.ssBetween} · SSW: {anova.table.ssWithin}</div>
-                  <div>MSB: {anova.table.msBetween} · MSW: {anova.table.msWithin}</div>
-                  <div>F({anova.table.df1}, {anova.table.df2}) = {anova.table.fStatistic} · p = {anova.table.pValue} · η² = {anova.table.etaSquared}</div>
-                </div>
-              ) : (
-                <p>Insufficient samples (fail-closed).</p>
-              )}
-              <p className="text-[10px] text-slate-500 dark:text-slate-300">{anova.epistemicNotice}</p>
-            </InfoDisclosure>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:col-span-8">
-              {anova.groups.map((g) => (
-                <div key={g.label} className="pmd-surface-grouped p-4">
-                  <div className="flex items-center justify-between font-mono text-xs">
-                    <span className="font-bold text-slate-900 dark:text-white">{g.label}</span>
-                    <span className="font-bold text-emerald-700 dark:text-cyan-300">{g.mean} ± {g.sd}</span>
+      {/* TAB 4: EEG FILE + SLEEP-APNEA REPORT */}
+      {tab === 'neuro' && (
+        <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div className="pmd-surface-grouped space-y-3 p-4">
+            <div className="font-mono text-[11px] font-extrabold uppercase text-emerald-800 dark:text-cyan-300">EEG band power</div>
+            <Prosa kelas="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">The app does not connect to a headset. Export a CSV from your headset app (for Muse: Mind Monitor; Emotiv, Neurosity and OpenBCI can also export band power) and open it here. Columns named Delta, Theta, Alpha, Beta and Gamma are read.</Prosa>
+            <input ref={eegFileRef} type="file" accept=".csv,text/csv,text/plain" onChange={onEegFileSelected} className="sr-only" aria-label="Open EEG CSV file" />
+            <button type="button" data-pmd-native="true" onClick={() => eegFileRef.current?.click()} className="min-h-[44px] w-full rounded-xl bg-emerald-700 text-xs font-bold text-white">Open EEG CSV</button>
+            {!eegSummary && <p className="text-xs text-slate-500 dark:text-slate-400">No EEG file opened — nothing to show.</p>}
+            {eegSummary && !eegSummary.ok && <p role="alert" className="text-xs font-semibold text-rose-700 dark:text-rose-300">{eegFileName}: {eegSummary.error}</p>}
+            {eegSummary?.ok && (
+              <div className="space-y-2">
+                <div className="font-mono text-[10px] text-slate-500 dark:text-slate-400">{eegFileName} · {eegSummary.rows.toLocaleString('en-US')} rows · {eegSummary.scale === 'log10_mind_monitor' ? 'Mind Monitor log10 power, converted to linear' : 'read as linear power'}</div>
+                {EEG_BANDS.map((b) => (
+                  <div key={b} className="text-xs">
+                    <div className="flex justify-between font-mono"><span className="font-bold capitalize">{b} <span className="font-normal text-slate-500">{EEG_BAND_HZ[b]}</span></span><span className="font-bold">{eegSummary.relativePct[b]}%</span></div>
+                    <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10"><div className="h-full rounded-full bg-emerald-700 dark:bg-emerald-400" style={{ width: `${eegSummary.relativePct[b]}%` }} /></div>
                   </div>
-                  <div className="mt-2.5 h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
-                    <div
-                      className="h-full rounded-full bg-emerald-700 dark:bg-emerald-400"
-                      style={{ width: `${Math.min(100, Math.max(8, g.mean))}%` }}
-                    />
-                  </div>
-                </div>
+                ))}
+                <div className="font-mono text-xs">θ/β {eegSummary.thetaBetaRatio} · α/θ {eegSummary.alphaThetaRatio}</div>
+                <Prosa kelas="text-[11px] text-slate-500 dark:text-slate-400">Share of total power across the recording. Consumer headsets are noisy and these ratios are not diagnostic; they are useful for comparing your own sessions recorded the same way.</Prosa>
+              </div>
+            )}
+          </div>
+
+          <div className="pmd-surface-grouped space-y-3 p-4">
+            <div className="font-mono text-[11px] font-extrabold uppercase text-emerald-800 dark:text-cyan-300">Sleep apnea (from your sleep-study report)</div>
+            <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">Copy the numbers from a polysomnography (PSG) or home sleep test report. Watches and rings do not measure AHI.</p>
+            <div className="grid grid-cols-3 gap-2">
+              {([
+                { label: 'AHI (events/h)', value: ahiInput, set: setAhiInput },
+                { label: 'ODI (events/h, optional)', value: odiInput, set: setOdiInput },
+                { label: 'Lowest SpO₂ (%)', value: spo2NadirInput, set: setSpo2NadirInput },
+              ]).map((f) => (
+                <label key={f.label} className="font-mono text-[10px] font-bold text-slate-600 dark:text-slate-200">
+                  {f.label}
+                  <input type="text" inputMode="decimal" value={f.value} onChange={(e) => f.set(e.target.value)} className="mt-1 min-h-[44px] w-full rounded-lg border border-black/15 bg-white px-2 text-sm font-bold text-slate-900 dark:border-white/15 dark:bg-black dark:text-white" />
+                </label>
               ))}
             </div>
-
-            <div className="pmd-surface-grouped space-y-2 p-4 lg:col-span-4">
-              <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Variance Summary
+            {!osa && <p className="text-xs text-slate-500 dark:text-slate-400">Enter AHI and lowest SpO₂ to see the severity band.</p>}
+            {osa && !osa.ok && <p role="alert" className="text-xs font-semibold text-rose-700 dark:text-rose-300">{osa.error}</p>}
+            {osa?.ok && (
+              <div className="space-y-1.5">
+                <div className={`font-mono text-2xl font-black ${osa.clinicianReferralRequired ? 'text-rose-700 dark:text-rose-300' : 'text-emerald-700 dark:text-emerald-300'}`}>AHI {osa.ahiEventsPerHour} · {osa.severity}</div>
+                <p className="text-[11px] text-slate-600 dark:text-slate-300">AASM bands: normal &lt; 5, mild 5–14, moderate 15–29, severe ≥ 30 events per hour.</p>
+                <p className={`text-[11px] leading-relaxed ${osa.clinicianReferralRequired ? 'font-semibold text-rose-700 dark:text-rose-300' : 'text-slate-600 dark:text-slate-300'}`}>{osa.referralGuidance}</p>
               </div>
-              {anova.table ? (
-                <div className="space-y-1 font-mono text-xs text-slate-700 dark:text-slate-200">
-                  <div>F({anova.table.df1}, {anova.table.df2}) = <strong>{anova.table.fStatistic}</strong> · η² = <strong>{anova.table.etaSquared}</strong></div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                    SSB {anova.table.ssBetween} · SSW {anova.table.ssWithin} · MSB {anova.table.msBetween} · MSW {anova.table.msWithin}
-                  </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 5: COMPARE PERIODS — one-way ANOVA on values the user enters */}
+      {tab === 'anova' && (
+        <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div className="pmd-surface-grouped space-y-2 p-4">
+            <label htmlFor="anova-input" className="font-mono text-[11px] font-extrabold uppercase text-emerald-800 dark:text-cyan-300">Your readings, one period per line</label>
+            <Prosa kelas="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">Use the same measurement in every line, e.g. morning resting heart rate per month. At least two periods and three readings in total.</Prosa>
+            <textarea id="anova-input" value={anovaText} onChange={(e) => setAnovaText(e.target.value)} rows={6} placeholder={'January: 66, 64, 65, 67\nFebruary: 63, 62, 64\nMarch: 60, 61, 59, 62'} className="w-full rounded-xl border border-black/15 bg-white p-3 font-mono text-xs text-slate-900 dark:border-white/15 dark:bg-black dark:text-white" />
+            {anovaInput.rejectedLines.length > 0 && <p role="alert" className="text-[11px] font-semibold text-rose-700 dark:text-rose-300">Not read (use “Label: 1, 2, 3”): {anovaInput.rejectedLines.join(' · ')}</p>}
+          </div>
+          <div className="pmd-surface-grouped space-y-3 p-4">
+            {!anova && <p className="text-xs text-slate-500 dark:text-slate-400">Nothing entered yet — no statistics are shown.</p>}
+            {anova && !anova.table && <p className="text-xs text-slate-600 dark:text-slate-300">Need at least two periods and three readings in total.</p>}
+            {anova?.table && (
+              <>
+                <div className="font-mono text-sm font-black">{anova.table.pValue < 0.05 ? 'The period means differ' : 'No clear difference between periods'} · {formatP(anova.table.pValue)}</div>
+                <div className="space-y-2">
+                  {anova.groups.map((g) => (
+                    <div key={g.label} className="flex justify-between font-mono text-xs"><span className="font-bold">{g.label}</span><span>{g.mean} ± {g.sd} (n = {g.n})</span></div>
+                  ))}
                 </div>
-              ) : (
-                <div className="text-xs text-slate-500 dark:text-slate-400">Insufficient samples (fail-closed).</div>
-              )}
-              <p className="border-t border-black/8 pt-2 text-[11px] leading-relaxed text-slate-500 dark:border-white/10 dark:text-slate-400">
-                {anova.epistemicNotice}
-              </p>
-            </div>
+                <div className="font-mono text-[11px] text-slate-600 dark:text-slate-300">F({anova.table.df1}, {anova.table.df2}) = {anova.table.fStatistic} · η² = {anova.table.etaSquared}</div>
+                <Prosa kelas="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">One-way ANOVA treats every reading as independent. Daily readings from one person are not fully independent, so read this as a rough guide; whether higher or lower is better depends on the measurement.</Prosa>
+              </>
+            )}
           </div>
         </div>
       )}
