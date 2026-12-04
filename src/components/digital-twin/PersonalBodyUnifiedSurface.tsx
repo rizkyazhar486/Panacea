@@ -204,7 +204,7 @@ function PermukaanTubuh({
                 onClick={() => setScanOpen(true)}
                 className="pmd-btn-secondary min-h-[36px] shrink-0 rounded-full px-3.5 text-xs font-bold"
               >
-                Scan
+                Avatar Scan
               </button>
             ) : null}
 
@@ -264,7 +264,7 @@ function PermukaanTubuh({
 
       {/* compact diletakkan di kolom sempit (mis. 340px di UnifiedBodyWorkspace): dua kolom dipilih dari LEBAR KOTAKNYA
           (container query), bukan lebar layar — breakpoint viewport menyisakan ~78px untuk kolom kedua di 1440px. */}
-      <div className={`dark grid min-w-0 gap-0 bg-[#050708] text-white ${compact ? '@[44rem]:grid-cols-[minmax(260px,.72fr)_minmax(0,1.28fr)]' : 'lg:grid-cols-[minmax(320px,.78fr)_minmax(0,1.22fr)] lg:items-start'}`}>
+      <div className={`dark grid min-w-0 gap-0 bg-[#050708] text-white ${compact ? '@[44rem]:grid-cols-[minmax(320px,.95fr)_minmax(0,1.05fr)]' : 'lg:grid-cols-[minmax(340px,.9fr)_minmax(0,1.1fr)] lg:items-start'}`}>
         <div
           ref={avatarRef}
           className={`min-w-0 border-b border-white/10 ${

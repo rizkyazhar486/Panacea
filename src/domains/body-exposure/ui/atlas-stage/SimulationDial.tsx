@@ -7,6 +7,7 @@ import type { BodyMotionResult } from '../../engine/body-motion/bodyMotion.ts'
 import { MOTION_SCENARIOS, planScenarioMotion } from '../../engine/body-motion/bodyMotion.ts'
 import type { EnvironmentExposomeInput } from '../../engine/environmentPhysiologyCoupling.ts'
 import { TONE, TOUCH, glass } from './stageTokens'
+import { SearchableSelect } from '../../../../components/ui/SearchableSelect'
 
 export interface SimulationDialProps {
   scenario: string
@@ -70,14 +71,27 @@ export function SimulationDial({
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
         <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase', color: TONE.sim }}>Simulated</span>
-        <select
+        {/* Daftar skenario panjang: cari dengan mengetik, bukan menggulir dropdown OS. */}
+        <SearchableSelect
           aria-label="Simulation scenario"
           value={scenario}
-          onChange={(e) => onScenario(e.target.value)}
-          style={{ minHeight: TOUCH, maxWidth: compact ? 150 : 200, background: TONE.panelSolid, color: TONE.text, border: `1px solid ${TONE.lineStrong}`, borderRadius: 10, padding: '0 8px', fontSize: 13, fontWeight: 700 }}
-        >
-          {MOTION_SCENARIOS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
-        </select>
+          onValueChange={onScenario}
+          options={MOTION_SCENARIOS.map((s) => ({ value: s.key, label: s.label }))}
+          searchPlaceholder="Search a scenario…"
+          emptyText="No scenario matches."
+          data-sim-scenario-select="true"
+          className="rounded-[10px] px-2"
+          style={{
+            minHeight: TOUCH,
+            width: compact ? 150 : 200,
+            maxWidth: '100%',
+            background: TONE.panelSolid,
+            color: TONE.text,
+            border: `1px solid ${TONE.lineStrong}`,
+            fontSize: 13,
+            fontWeight: 700,
+          }}
+        />
       </div>
 
       {result.ok ? (

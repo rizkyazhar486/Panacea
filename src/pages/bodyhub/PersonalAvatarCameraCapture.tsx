@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { IconCheck, IconInfo, IconVideo } from '../../components/icons'
+import { FloatingIconPopover } from '../../components/ui/FloatingIconPopover'
 import {
   PERSONAL_AVATAR_CAPTURE_VIEWS,
   PERSONAL_AVATAR_TRUTH_BOUNDARY,
@@ -45,6 +46,8 @@ export default function PersonalAvatarCameraCapture({
   const [message, setMessage] = useState('One RGB camera · guided multi-view scan')
   const [error, setError] = useState('')
   const [showCadTwin, setShowCadTwin] = useState(false)
+  const [showNotice, setShowNotice] = useState(false)
+  const noticeBtnRef = useRef<HTMLButtonElement>(null)
 
   function stopCamera() {
     streamRef.current?.getTracks().forEach((track) => track.stop())
@@ -185,15 +188,15 @@ export default function PersonalAvatarCameraCapture({
         </header>
       )}
 
-      <div className={embedded ? 'grid gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(300px,.8fr)] lg:items-start' : 'grid gap-4 p-4 sm:p-5 lg:grid-cols-[minmax(0,1.18fr)_minmax(300px,.82fr)] lg:items-start'}>
+      <div className={embedded ? 'grid gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(300px,.8fr)] lg:items-stretch' : 'grid gap-4 p-4 sm:p-5 lg:grid-cols-[minmax(0,1.18fr)_minmax(300px,.82fr)] lg:items-stretch'}>
         {/* Left: Guided Camera Viewfinder (Apple Face ID–style intro before capture) */}
-        <div className="dark relative overflow-hidden rounded-2xl border border-black/10 bg-[#0b1016] text-white dark:border-white/12">
+        <div className="dark relative overflow-hidden rounded-2xl border border-black/10 bg-[#0b1016] text-white dark:border-white/12 lg:h-full lg:min-h-[368px]">
           <video
             ref={videoRef}
             autoPlay
             muted
             playsInline
-            className="h-[320px] w-full scale-x-[-1] object-cover sm:h-[368px]"
+            className="h-[320px] w-full scale-x-[-1] object-cover sm:h-[368px] lg:absolute lg:inset-0 lg:h-full"
             aria-label="Personal avatar camera preview"
           />
 
@@ -297,39 +300,56 @@ export default function PersonalAvatarCameraCapture({
             </div>
           ) : null}
 
-          <details className="group rounded-xl border border-black/10 bg-slate-50/80 px-3.5 py-2.5 dark:border-white/12 dark:bg-white/[0.03]">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
-              <span className="inline-flex items-center gap-1.5">
-                <IconInfo size={14} className="text-slate-500 dark:text-slate-400" />
-                Privacy &amp; Medical Notice
-              </span>
-              <span aria-hidden="true" className="text-[10px] text-slate-400 transition-transform group-open:rotate-180">▾</span>
-            </summary>
-            <div className="mt-2 space-y-1.5 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+          <button
+            ref={noticeBtnRef}
+            type="button"
+            data-pmd-native="true"
+            aria-expanded={showNotice}
+            onClick={() => setShowNotice((v) => !v)}
+            className="flex min-h-[42px] w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-black/10 bg-slate-50/80 px-3.5 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-white/12 dark:bg-white/[0.03] dark:text-slate-200 dark:hover:bg-white/[0.07]"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <IconInfo size={14} className="text-slate-500 dark:text-slate-400" />
+              Privacy &amp; Medical Notice
+            </span>
+            <span aria-hidden="true" className="text-[11px] font-semibold text-slate-400">ⓘ</span>
+          </button>
+
+          <FloatingIconPopover
+            open={showNotice}
+            onClose={() => setShowNotice(false)}
+            anchorRef={noticeBtnRef}
+            title="Privacy & Medical Notice"
+            badge="Truth boundary"
+            align="right"
+            desktopWidth={360}
+            role="note"
+          >
+            <div className="space-y-1.5 text-xs leading-relaxed text-slate-700 dark:text-slate-300">
               <p className="m-0">
                 Camera capture is live; rigged mesh reconstruction requires a verified reconstruction adapter before it may be called complete.
               </p>
               <p className="m-0">{PERSONAL_AVATAR_TRUTH_BOUNDARY}</p>
             </div>
-          </details>
-
-          <details
-            className="group rounded-xl border border-black/10 bg-slate-50/80 px-3.5 py-2.5 dark:border-white/12 dark:bg-white/[0.03]"
-            onToggle={(e) => setShowCadTwin(e.currentTarget.open)}
-          >
-            <summary className="flex min-h-[28px] cursor-pointer list-none items-center justify-between text-xs font-semibold text-slate-800 dark:text-slate-100">
-              <span>3D CAD/CAE Twin Preview</span>
-              <span aria-hidden="true" className="text-slate-400">{showCadTwin ? '−' : '+'}</span>
-            </summary>
-            {showCadTwin ? (
-              <div className="pt-2.5">
-                <Suspense fallback={<div className="p-3 text-xs text-slate-500 dark:text-slate-300">Loading 3D CAD/CAE twin…</div>}>
-                  <Img2ThreeJsTwinViewport capturedFrameCount={frames.length} />
-                </Suspense>
-              </div>
-            ) : null}
-          </details>
+          </FloatingIconPopover>
         </div>
+
+        <details
+          className="group rounded-xl border border-black/10 bg-slate-50/80 px-3.5 py-2.5 dark:border-white/12 dark:bg-white/[0.03] lg:col-span-2"
+          onToggle={(e) => setShowCadTwin(e.currentTarget.open)}
+        >
+          <summary className="flex min-h-[28px] cursor-pointer list-none items-center justify-between text-xs font-semibold text-slate-800 dark:text-slate-100">
+            <span>3D CAD/CAE Twin Preview</span>
+            <span aria-hidden="true" className="text-slate-400">{showCadTwin ? '−' : '+'}</span>
+          </summary>
+          {showCadTwin ? (
+            <div className="pt-2.5">
+              <Suspense fallback={<div className="p-3 text-xs text-slate-500 dark:text-slate-300">Loading 3D CAD/CAE twin…</div>}>
+                <Img2ThreeJsTwinViewport capturedFrameCount={frames.length} />
+              </Suspense>
+            </div>
+          ) : null}
+        </details>
       </div>
     </section>
   )

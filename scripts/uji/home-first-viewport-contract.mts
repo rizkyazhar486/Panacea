@@ -64,8 +64,12 @@ assert.deepEqual(homeOrder, [...homeOrder].sort((a, b) => a - b),
   'Home hierarchy drifted: health status → universal actions → daily tools must precede discovery')
 assert.equal((essentialTools.match(/\{ to: '/g) ?? []).length, 3,
   'Daily tools must stay bounded to exactly three one-tap utilities')
-assert.match(healthBrief, /aria-label="Today health instruments"/,
+// Nama aksesibelnya kini diteruskan ke <InstrumentPanel> bersama; DOM-nya tetap
+// aria-label="Today health instruments". Stringnya tetap wajib, hanya ejaan propnya yang boleh berbeda.
+assert.match(healthBrief, /aria-?[Ll]abel="Today health instruments"/,
   'Home lost the concise health-status anchor')
+assert.match(healthBrief, /data-panacea-instrument-strip/,
+  'Home lost the instrument-strip marker that identifies its health anchor')
 
 assert.match(workspace, /<HomeLiveWidgetRail \/>/,
   'Home lost the compact live-health rail required for dense progressive instrumentation')

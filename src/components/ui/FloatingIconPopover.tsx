@@ -83,7 +83,7 @@ export function FloatingIconPopover({
     <div
       data-pmd-unclamped="true"
       data-pmd-liquid="off"
-      className="fixed inset-0 z-[110]"
+      className="fixed inset-0 z-[260]"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose()
       }}
@@ -107,8 +107,8 @@ export function FloatingIconPopover({
         }
         className={
           coords.isMobile
-            ? 'fixed inset-x-3 bottom-[max(84px,calc(env(safe-area-inset-bottom)+72px))] z-[111] rounded-2xl border border-black/10 bg-white/96 p-4 text-left text-slate-900 shadow-2xl backdrop-blur-xl dark:border-white/15 dark:bg-[#0d1117]/96 dark:text-slate-100'
-            : 'fixed z-[111] rounded-2xl border border-black/10 bg-white/96 p-3.5 text-left text-slate-900 shadow-2xl backdrop-blur-xl dark:border-white/15 dark:bg-[#0d1117]/96 dark:text-slate-100'
+            ? 'fixed inset-x-3 bottom-[max(84px,calc(env(safe-area-inset-bottom)+72px))] z-[261] rounded-2xl border border-black/10 bg-white/96 p-4 text-left text-slate-900 shadow-2xl backdrop-blur-xl dark:border-white/15 dark:bg-[#0d1117]/96 dark:text-slate-100'
+            : 'fixed z-[261] rounded-2xl border border-black/10 bg-white/96 p-3.5 text-left text-slate-900 shadow-2xl backdrop-blur-xl dark:border-white/15 dark:bg-[#0d1117]/96 dark:text-slate-100'
         }
         onClick={(e) => e.stopPropagation()}
       >

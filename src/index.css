@@ -3264,3 +3264,19 @@ html:not(.dark) body button[data-cta="primary"] {
 html:not(.dark) [data-for-you-root] details.border-white\/10 {
   border-color: var(--separator);
 }
+
+.pmd-health-profile-page > .sticky {
+  position: static;
+}
+
+@media (min-width: 768px) {
+  .pmd-health-profile-page .pmd-fold-dock > div:has(> .fold) {
+    flex: 1 1 180px;
+    min-width: 0;
+    order: 2;
+  }
+  .pmd-health-profile-page .pmd-fold-dock > div:has(> .fold[open]) {
+    flex: 1 0 100%;
+    order: 1;
+  }
+}

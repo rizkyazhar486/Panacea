@@ -12,11 +12,11 @@ import { POSITION_SHORT } from '../../domains/personal-health/engine/glance/insi
 import { localDayOf, weekGlance } from '../../domains/personal-health/engine/glance/weekGlance.ts'
 import { MicroTrend } from '../../domains/personal-health/ui/glance/MicroTrend.tsx'
 import { useDarkClass } from '../../domains/personal-health/ui/glance/useDarkClass.ts'
+import { InstrumentPanel, type InstrumentReading } from '../../shared/ui/InstrumentPanel.tsx'
 
 // The chart, the window's numbers and every day as a table load only when a tile is opened.
 const MetricInsightSheet = lazy(() => import('../../domains/personal-health/ui/glance/MetricInsightSheet.tsx'))
 
-const tileButton: CSSProperties = { font: 'inherit', textAlign: 'left', cursor: 'pointer', width: '100%' }
 const chipStyle: CSSProperties = { display: 'block', marginTop: 5, fontSize: 10, fontWeight: 750, letterSpacing: '.01em', opacity: 0.72, whiteSpace: 'nowrap' }
 
 function num(value: number | undefined, digits = 0) {
@@ -24,14 +24,7 @@ function num(value: number | undefined, digits = 0) {
   return digits ? value.toFixed(digits) : Math.round(value).toLocaleString()
 }
 
-type Instrument = {
-  key: string
-  metric: GlanceMetricId
-  label: string
-  value: string
-  unit?: string
-  icon: typeof IconRun
-}
+type Instrument = InstrumentReading & { metric: GlanceMetricId }
 
 function ConnectionStatusGlyph({ online }: { online: boolean }) {
   return (
@@ -110,10 +103,10 @@ export function HomeHealthBrief() {
   )
 
   const instruments: Instrument[] = [
-    { key: 'steps', metric: 'steps', label: 'Steps', value: num(steps), icon: IconRun },
-    { key: 'sleep', metric: 'sleepH', label: 'Sleep', value: num(sleep, 1), unit: 'h', icon: IconMoon },
-    { key: 'heart', metric: 'restingHr', label: 'Rest HR', value: num(restingHr), unit: 'bpm', icon: IconHeart },
-    { key: 'vo2', metric: 'vo2max', label: 'VO₂max', value: num(vo2max, 1), icon: IconRun },
+    { key: 'steps', metric: 'steps', label: 'Steps', value: num(steps), icon: <IconRun size={13} /> },
+    { key: 'sleep', metric: 'sleepH', label: 'Sleep', value: num(sleep, 1), unit: 'h', icon: <IconMoon size={13} /> },
+    { key: 'heart', metric: 'restingHr', label: 'Rest HR', value: num(restingHr), unit: 'bpm', icon: <IconHeart size={13} /> },
+    { key: 'vo2', metric: 'vo2max', label: 'VO₂max', value: num(vo2max, 1), icon: <IconRun size={13} /> },
   ]
 
   // Recorded daily history per signal (oldest first), re-read whenever health data changes.
@@ -144,17 +137,17 @@ export function HomeHealthBrief() {
   const availableCount = instruments.filter((instrument) => instrument.value !== '—').length
 
   return (
-    <section
-      data-panacea-instrument-strip
-      className="panacea-instrument-strip flex flex-1 flex-col justify-between"
-      aria-label="Today health instruments"
-    >
-      <div className="panacea-instrument-head">
-        <div className="flex items-center gap-2">
+    <InstrumentPanel
+      markers={{ 'data-panacea-instrument-strip': '' }}
+      ariaLabel="Today health instruments"
+      eyebrow={
+        <>
           <span className="panacea-instrument-date">{date}</span>
           <BatasKlaimKesehatan permukaan="wellness.home-brief" className="inline-block" />
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        </>
+      }
+      headAction={
+        <>
           <button
             type="button"
             onClick={() => void handleQuickWearable()}
@@ -175,110 +168,72 @@ export function HomeHealthBrief() {
               whiteSpace: 'nowrap',
             }}
           >
-            {bleBusy ? 'Connecting…' : '⚡ Connect'}
+            {bleBusy ? 'Connecting\u2026' : '\u26a1 Connect'}
           </button>
           <Link
             to="/health-data"
             className="panacea-instrument-status"
             data-online={online ? 'true' : 'false'}
             aria-label={`${online ? 'Online' : 'Offline'}. Open connected health data. Current source: ${source}`}
-            title={`${online ? 'Online' : 'Offline'} · ${source}`}
+            title={`${online ? 'Online' : 'Offline'} \u00b7 ${source}`}
           >
             <ConnectionStatusGlyph online={online} />
           </Link>
-        </div>
-      </div>
-      {bleNote && (
-        <div style={{ fontSize: 11, fontWeight: 600, color: '#00BF63', marginTop: 4 }}>{bleNote}</div>
-      )}
-
-      <div className="panacea-instrument-rail flex-1">
-        <button
-          type="button"
-          onClick={(event) => openSheet(primary.metric, event.currentTarget)}
-          className="panacea-signal-ring h-full"
-          style={tileButton}
-          aria-label={`${describe(primary)} ${availableCount} of ${instruments.length} health signals currently available.`}
-        >
-          <svg viewBox="0 0 120 120" aria-hidden="true">
-            <circle className="panacea-signal-ring-track" cx="60" cy="60" r="48" />
-            {instruments.map((instrument, index) => (
-              <circle
-                key={instrument.key}
-                className="panacea-signal-segment"
-                data-signal={instrument.key}
-                data-available={instrument.value !== '—' ? 'true' : 'false'}
-                cx="60"
-                cy="60"
-                r="48"
-                pathLength="100"
-                strokeDasharray="18 82"
-                strokeDashoffset={-(index * 25)}
-              />
-            ))}
-          </svg>
-          <span className="panacea-signal-ring-copy">
-            <span className="panacea-signal-ring-kicker">{primary.label}</span>
-            <span className="panacea-signal-ring-value">{primary.value}</span>
-            <span className="panacea-signal-ring-meta">{availableCount}/{instruments.length} signals</span>
-            {glance.steps?.position && <span style={{ ...chipStyle, marginTop: 3 }}>{POSITION_SHORT[glance.steps.position]}</span>}
+        </>
+      }
+      notice={bleNote ? <div style={{ fontSize: 11, fontWeight: 600, color: '#00BF63', marginTop: 4 }}>{bleNote}</div> : undefined}
+      primary={primary}
+      secondary={instruments.slice(1)}
+      ringMeta={`${availableCount}/${instruments.length} signals`}
+      ringExtra={glance.steps?.position ? <span style={{ ...chipStyle, marginTop: 3 }}>{POSITION_SHORT[glance.steps.position]}</span> : undefined}
+      ringTrend={
+        glance.steps?.stats ? (
+          <span aria-hidden="true" style={{ position: 'absolute', left: 14, right: 14, bottom: 12 }}>
+            <MicroTrend metric={glance.steps.metric} points={glance.steps.points} dark={dark} height={22} />
           </span>
-          {glance.steps?.stats && (
-            <span aria-hidden="true" style={{ position: 'absolute', left: 14, right: 14, bottom: 12 }}>
-              <MicroTrend metric={glance.steps.metric} points={glance.steps.points} dark={dark} height={22} />
-            </span>
-          )}
-        </button>
-
-        <div className="panacea-instrument-grid h-full">
-          {instruments.slice(1).map((instrument) => {
-            const { key, metric, label, value, unit, icon: Icon } = instrument
-            const week = glance[metric]
-            const spec = glanceMetric(metric)
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={(event) => openSheet(metric, event.currentTarget)}
-                className="panacea-instrument-mini h-full"
-                style={tileButton}
-                aria-label={describe(instrument)}
-              >
-                <span className="panacea-instrument-mini-main" style={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
-                  <span className="panacea-instrument-mini-label"><Icon size={13} />{label}</span>
-                  <span className="panacea-instrument-mini-value">
-                    <span>{value}</span>
-                    {unit ? <span className="panacea-instrument-unit">{unit}</span> : null}
-                  </span>
-                  {week && spec && week.stats && (
-                    <span aria-hidden="true" style={{ display: 'block', marginTop: 7 }}>
-                      <MicroTrend metric={spec} points={week.points} dark={dark} />
-                    </span>
-                  )}
-                  {week?.position && <span aria-hidden="true" style={chipStyle}>{POSITION_SHORT[week.position]}</span>}
-                </span>
-              </button>
-            )
-          })}
-
-          <Link to="/harian" className="panacea-instrument-checkin h-full" aria-label="Log today">
-            <IconPlus size={17} />
-            <span>Log</span>
-          </Link>
-        </div>
-      </div>
-      {open && (
-        <Suspense fallback={null}>
-          <MetricInsightSheet
-            metricId={open}
-            series={series[open]}
-            today={today}
-            onClose={closeSheet}
-            boundary={<BatasKlaimKesehatan permukaan="wellness.home-brief" />}
-          />
-        </Suspense>
-      )}
-    </section>
+        ) : undefined
+      }
+      readingExtra={(reading) => {
+        const metric = (reading as Instrument).metric
+        const week = glance[metric]
+        const spec = glanceMetric(metric)
+        return (
+          <>
+            {week && spec && week.stats && (
+              <span aria-hidden="true" style={{ display: 'block', marginTop: 7 }}>
+                <MicroTrend metric={spec} points={week.points} dark={dark} />
+              </span>
+            )}
+            {week?.position && <span aria-hidden="true" style={chipStyle}>{POSITION_SHORT[week.position]}</span>}
+          </>
+        )
+      }}
+      onOpenReading={(reading, origin) => openSheet((reading as Instrument).metric, origin)}
+      describeReading={(reading) =>
+        reading.key === primary.key
+          ? `${describe(reading as Instrument)} ${availableCount} of ${instruments.length} health signals currently available.`
+          : describe(reading as Instrument)
+      }
+      trailing={
+        <Link to="/harian" className="panacea-instrument-checkin h-full" aria-label="Log today">
+          <IconPlus size={17} />
+          <span>Log</span>
+        </Link>
+      }
+      footer={
+        open ? (
+          <Suspense fallback={null}>
+            <MetricInsightSheet
+              metricId={open}
+              series={series[open]}
+              today={today}
+              onClose={closeSheet}
+              boundary={<BatasKlaimKesehatan permukaan="wellness.home-brief" />}
+            />
+          </Suspense>
+        ) : undefined
+      }
+    />
   )
 }
 
