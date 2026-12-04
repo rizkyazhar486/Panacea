@@ -126,7 +126,7 @@ const cloneMatrix = (): SystemProvenanceRecord[] => structuredClone(matrix) as S
   assert.notEqual(noRefBadge, systemCardSource)
   assert.ok(auditSystemCardProvenanceUi(noRefBadge).some((p) => p.includes('truthClass: reference')))
 
-  const withLokal = systemCardSource.replace('Reference physiology:', 'Mode lokal:')
+  const withLokal = systemCardSource.replace('not your data', 'Mode lokal:')
   assert.notEqual(withLokal, systemCardSource)
   assert.ok(auditSystemCardProvenanceUi(withLokal).some((p) => p.includes('forbidden')))
 }

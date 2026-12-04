@@ -79,30 +79,10 @@ export function SystemCard({ view, simulations, labels, onBack, onSystem, onSimu
     <article aria-labelledby={titleId} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <button type="button" onClick={onBack} className="as-focus as-hover as-fade" style={{ ...subtleButton, alignSelf: 'flex-start' }}>← All body systems</button>
 
-      <header style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <h4 id={titleId} tabIndex={-1} style={{ margin: 0, fontSize: 20, lineHeight: 1.2, fontWeight: 800, color: TONE.text, outline: 'none' }}>{view.label}</h4>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-          <Tag color={view.fidelity === 'contextual' ? TONE.faint : TONE.ref}>{FIDELITY_LABEL[view.fidelity]}</Tag>
-          <Tag color={TONE.liveText}>truthClass: reference</Tag>
-          {simulations.length > 0 && <Tag color={TONE.sim}>truthClass: simulated</Tag>}
-        </div>
-      </header>
-
-      {view.fidelity === 'contextual' && <Note color={TONE.ref}>{view.bridgeNote}</Note>}
-
-      {view.domains.map((domain) => (
-        <Section key={domain.id} title={view.domains.length > 1 || view.fidelity === 'contextual' ? domain.label : 'What it does'}>
-          <p style={{ ...paragraph, margin: 0, color: TONE.text }}>{domain.role}</p>
-          <div style={{ padding: '10px 12px', borderRadius: 12, background: 'rgba(0, 0, 0, 0.35)', border: `1px solid ${TONE.line}` }}>
-            <div style={{ ...eyebrow, color: TONE.faint }}>Teaching relation</div>
-            <div style={{ marginTop: 4, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 13, lineHeight: 1.5, color: TONE.text, overflowWrap: 'anywhere' }}>{domain.equation}</div>
-            <div style={{ marginTop: 4, fontSize: 11.5, lineHeight: 1.45, color: TONE.faint }}>{domain.equationNote}</div>
-          </div>
-        </Section>
-      ))}
+      <h4 id={titleId} tabIndex={-1} style={{ margin: 0, fontSize: 20, lineHeight: 1.2, fontWeight: 800, color: TONE.text, outline: 'none' }}>{view.label}</h4>
 
       {simulations.length > 0 && (
-        <Section title="Simulate on this stage" color={TONE.sim}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {simulations.map((simulation, index) => (
             <button
               key={simulation.id}
@@ -111,10 +91,27 @@ export function SystemCard({ view, simulations, labels, onBack, onSystem, onSimu
               className="as-focus as-hover as-fade"
               style={index === 0 ? primaryButton : { ...subtleButton, width: '100%' }}
             >
-              {simulation.label}
+              <span aria-hidden>▶ </span>{simulation.label}
             </button>
           ))}
-        </Section>
+          <div style={{ fontSize: 11, color: TONE.sim }}>truthClass: simulated</div>
+        </div>
+      )}
+
+      {view.loops.length > 0 && (
+        <div role="list" aria-label="Coupling loops" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {view.loops.map((loop) => (
+            <div key={loop.id} role="listitem" aria-label={`${loop.label}: ${loop.path.join(' to ')}`} title={loop.teachingPoint}
+              style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4 }}>
+              {loop.path.map((node, index) => (
+                <span key={`${loop.id}-${node}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                  {index > 0 && <span aria-hidden style={{ color: TONE.ref, fontWeight: 800 }}>→</span>}
+                  <span style={{ padding: '4px 10px', borderRadius: 999, border: `1px solid ${TONE.ref}`, color: TONE.text, fontSize: 12, fontWeight: 700 }}>{node}</span>
+                </span>
+              ))}
+            </div>
+          ))}
+        </div>
       )}
 
       {view.couplings.length > 0 && (
@@ -172,24 +169,20 @@ export function SystemCard({ view, simulations, labels, onBack, onSystem, onSimu
         </Section>
       )}
 
-      {view.loops.length > 0 && (
-        <details style={disclosure}>
-          <summary className="as-focus" style={summaryRow}>Coupling loops · {view.loops.length}</summary>
-          <ul style={{ listStyle: 'none', margin: 0, padding: '0 12px 12px', display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {view.loops.map((loop) => (
-              <li key={loop.id}>
-                <div style={{ fontSize: 13, fontWeight: 800, color: TONE.text }}>{loop.label}</div>
-                <div style={{ marginTop: 2, fontSize: 12, fontWeight: 700, color: TONE.ref }}>{loop.path.join(' → ')}</div>
-                <div style={{ marginTop: 2, fontSize: 12, lineHeight: 1.45, color: TONE.dim }}>{loop.teachingPoint}</div>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
+      <details style={disclosure}>
+        <summary className="as-focus" style={summaryRow}>How it works</summary>
+        <div style={{ padding: '0 12px 12px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {view.domains.map((domain) => (
+            <div key={domain.id}>
+              <div style={{ fontSize: 13, fontWeight: 800, color: TONE.text }}>{domain.label}</div>
+              <div style={{ marginTop: 2, fontSize: 12, lineHeight: 1.45, color: TONE.dim }}>{domain.role}</div>
+              <div style={{ marginTop: 4, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 12, color: TONE.text, overflowWrap: 'anywhere' }}>{domain.equation}</div>
+            </div>
+          ))}
+        </div>
+      </details>
 
-      <Note color={TONE.ref}>
-        <b>Reference physiology:</b> generic, from the cited sources. Not a measurement of a person, a diagnosis or treatment guidance.
-      </Note>
+      <div style={{ fontSize: 11, color: TONE.faint }}>truthClass: reference · not your data</div>
     </article>
   )
 }

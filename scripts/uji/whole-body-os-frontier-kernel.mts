@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { buildCockpitReadout } from '../../src/domains/personal-health/engine/bodyCockpitReadout.ts'
 import {
   buildSystemBoard,
@@ -112,10 +112,10 @@ for (const file of [
   assert.doesNotMatch(txt, /<video[^>]*autoPlay/s, `${file} must not force autoPlay looping videos`)
 }
 const analyzer = readFileSync('src/app/BodyAnalyzerPage.tsx', 'utf8')
-assert.match(analyzer, /BodyAnalysisCommandDeck/)
+// Body analysis runs inside the Body superpage stage itself, not behind a text deck of links to other pages.
+assert.doesNotMatch(analyzer, /BodyAnalysisCommandDeck/)
+assert.match(analyzer, /<BodyExposureAtlasHome /)
 assert.doesNotMatch(analyzer, /omniscience/i)
-assert.ok(analyzer.indexOf('<BodyExposureAtlasHome') < analyzer.indexOf('<BodyAnalysisCommandDeck'), '3D body renders before any workspace chrome')
-const deck = readFileSync('src/components/bodyhub/BodyAnalysisCommandDeck.tsx', 'utf8')
-assert.doesNotMatch(deck, /Bio-GDB|GtaCharacterPersonaCard|computeZeroQueueNosocomialRisk/, 'Body deck carries no telemetry text panels or hard-coded exposure figures')
+assert.equal(existsSync('src/components/bodyhub/BodyAnalysisCommandDeck.tsx'), false, 'the text deck stays deleted, not parked')
 
 console.log('whole-body-os-frontier-kernel: OK')

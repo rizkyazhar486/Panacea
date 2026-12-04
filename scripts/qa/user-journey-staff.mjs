@@ -87,10 +87,13 @@ try {
       await page.getByPlaceholder('nama@email.com').waitFor({ timeout: 30000 })
     }
     const logout = async (page) => {
-      await page.evaluate(() => window.scrollTo(0, 0))
+      // Instant, not smooth: a smooth scroll to the top is still travelling when the click starts (see user-journey-e2e.mjs).
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
       const direct = page.getByRole('button', { name: 'Log out', exact: true })
       if (await direct.first().isVisible().catch(() => false)) { await direct.first().click(); return }
-      await page.getByRole('button', { name: 'Menu akun dan keluar' }).click()
+      const account = page.getByRole('button', { name: 'Menu akun dan keluar' })
+      await account.waitFor({ state: 'visible' })
+      await account.click()
       await page.getByRole('button', { name: 'Log out' }).click()
     }
     const masuk = (page) => page.getByRole('button', { name: /^Masuk( \/ Daftar Gratis)?$/ }).first()

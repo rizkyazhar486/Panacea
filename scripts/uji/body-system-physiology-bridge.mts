@@ -15,8 +15,8 @@ assert.equal(BODY_SYSTEM_PHYSIOLOGY_BRIDGE.length, BODY_SYSTEM_SOURCE_WAVE.lengt
 assert.equal(new Set(BODY_SYSTEM_PHYSIOLOGY_BRIDGE.map((item) => item.atlasSystemId)).size, BODY_SYSTEM_SOURCE_WAVE.length, 'bridge atlas ids must be unique')
 assert.deepEqual(
   [...new Set(BODY_SYSTEM_PHYSIOLOGY_BRIDGE.map((item) => item.fidelity))].sort(),
-  ['compound', 'contextual', 'direct'],
-  'bridge fidelity vocabulary must remain explicit and bounded',
+  ['compound', 'direct'],
+  'every organ system owns its physiology: no atlas system is left as context only',
 )
 
 for (const bridge of BODY_SYSTEM_PHYSIOLOGY_BRIDGE) {
@@ -39,15 +39,15 @@ for (const atlasSystem of BODY_SYSTEM_SOURCE_WAVE) {
 assert.deepEqual(getBodySystemPhysiologyBridge('urinary').physiologySystemIds, ['renal'])
 assert.deepEqual(getBodySystemPhysiologyBridge('lymphatic-immune').physiologySystemIds, ['immune-lymphatic'])
 assert.deepEqual(getBodySystemPhysiologyBridge('integumentary-surface').physiologySystemIds, ['integumentary'])
-assert.equal(getBodySystemPhysiologyBridge('sensory-ent').fidelity, 'contextual', 'sensory/ENT must not be misrepresented as a direct one-to-one physiology domain')
+assert.deepEqual(getBodySystemPhysiologyBridge('sensory-ent').physiologySystemIds, ['sensory-ent', 'nervous'], 'sensory/ENT leads with its own special-senses domain, then the neural processing it feeds')
 assert.deepEqual(
-  BODY_SYSTEM_PHYSIOLOGY_BRIDGE.filter((item) => item.fidelity === 'contextual').map((item) => item.atlasSystemId),
-  ['sensory-ent'],
-  'sensory/ENT is the only intentionally contextual mapping in this wave',
+  [...physiologyIds].filter((id) => !BODY_SYSTEM_PHYSIOLOGY_BRIDGE.some((item) => item.physiologySystemIds.includes(id))),
+  [],
+  'every physiology domain is reachable from an atlas system',
 )
 assert.deepEqual(
   BODY_SYSTEM_PHYSIOLOGY_BRIDGE.filter((item) => item.fidelity === 'compound').map((item) => item.atlasSystemId).sort(),
-  ['digestive', 'reproductive'],
+  ['digestive', 'reproductive', 'sensory-ent'],
   'compound mappings must remain limited to systems that intentionally span two physiology domains',
 )
 assert.ok(getBodySystemPhysiologyBridge('digestive').physiologySystemIds.includes('hepatic-metabolic'), 'digestive bridge must preserve hepatometabolic coupling')

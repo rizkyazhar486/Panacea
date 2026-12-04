@@ -14,9 +14,6 @@ import type { BodySystemId } from '../domains/body-exposure/data/bodySystems'
 import { PusatTubuh } from '../pages/PusatTubuh'
 import { WhenOpened } from '../shared/ui/WhenOpened'
 
-const BodyAnalysisCommandDeck = lazy(() =>
-  import('../components/bodyhub/BodyAnalysisCommandDeck.tsx').then((m) => ({ default: m.BodyAnalysisCommandDeck })),
-)
 const BodyExposureLocalHub = lazy(() =>
   import('../domains/body-exposure/ui/BodyExposureLocalHub.tsx').then((m) => ({ default: m.BodyExposureLocalHub })),
 )
@@ -42,9 +39,6 @@ export default function BodyAnalyzerPage() {
           <Link to="/body-exposure" className="inline-flex min-h-[44px] items-center px-2 text-[12px] font-bold text-emerald-700 hover:underline dark:text-emerald-300">Open full-screen atlas →</Link>
         </div>
       </div>
-      <Suspense fallback={null}>
-        <BodyAnalysisCommandDeck focusSystem={system} />
-      </Suspense>
       <YourSystemsBoard selected={system} onSelect={selectSystem} />
       <PusatTubuh tanpaTubuh />
       <details id="body-exposure-local-hub-fold" className="rounded-xl border border-neutral-200 px-3 py-2 dark:border-white/10">
