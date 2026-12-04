@@ -25,6 +25,10 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - name: Engineering constitution trace and instructions
+        run: |
+          node scripts/qa/constitution-trace.mjs
+          node --test scripts/qa/constitution-trace.test.mjs
       - run: npm ci
       - name: Unsupported claim guard (WP-1)
         run: node scripts/qa/claim-guard.mjs

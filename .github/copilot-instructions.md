@@ -1,6 +1,9 @@
 # Panaceamed AI contribution instructions
 
-> **Standar proyek terbaru (arsitektur, git flow branch+PR, unit test ketat):** ikuti [`CLAUDE.md`](../CLAUDE.md). Jika bertentangan dengan dokumen ini, `CLAUDE.md` menang.
+Read the [canonical engineering instructions](../AGENTS.md) and their task-specific requirements before making a change. Preserve the repository governance order for conflicts.
+
+
+
 
 The canonical repository instructions are in `/AGENTS.md`.
 Before material changes, follow its authority order and read the Product Maturity OS and living governance registries it references.
