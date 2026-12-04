@@ -15,6 +15,7 @@ import { SearchableSelect } from '../components/ui/SearchableSelect'
 import { BodyExposureAtlasHome } from '../domains/body-exposure/ui/BodyExposureAtlasHome.tsx'
 import type { AtlasCameraCommand, AtlasViewerProps } from '../domains/body-exposure/engine/atlas-stage/viewerContract.ts'
 import type { LatestLab } from '../domains/body-exposure/engine/scale/scaleViewerContract.ts'
+import type { BodySystemId } from '../domains/body-exposure/data/bodySystems'
 
 const BodyExposureLocalHub = lazy(() =>
   import('../domains/body-exposure/ui/BodyExposureLocalHub.tsx').then((m) => ({ default: m.BodyExposureLocalHub })),
@@ -55,8 +56,11 @@ export function sendCamera(command: AtlasCameraCommand) {
   window.dispatchEvent(new CustomEvent('panacea:body3d-camera', { detail: command }))
 }
 
-/** The living whole-body stage on its own: BODY (/fitness-hub) opens on it, so the body is visible without a click. */
-export function BodyAtlasStage() {
+/**
+ * The living whole-body stage on its own, with the scale ladder below the body: BODY (/fitness-hub) and Your Body
+ * (/tubuh) both open on it, so every route shows the same body down to the same molecules.
+ */
+export function BodyAtlasStage({ focusSystem = null }: { focusSystem?: BodySystemId | null }) {
   // Lab entries come from the one canonical longitudinal state (labLongitudinalBridge names them `lab.<id>`).
   const state = useOptionalLongitudinalState()?.state ?? null
   const latestLab = useCallback<LatestLab>((labId) => {
@@ -64,7 +68,7 @@ export function BodyAtlasStage() {
     if (!latest || typeof latest.value !== 'number') return null
     return { value: latest.value, unit: latest.unit, recordedAt: latest.recordedAt, reviewed: latest.review.state === 'accepted' }
   }, [state])
-  return <BodyExposureAtlasHome Viewer={AtlasViewer} sendCamera={sendCamera} ScaleViewer={ScaleViewer} latestLab={latestLab} ScenarioPicker={SearchableSelect} />
+  return <BodyExposureAtlasHome Viewer={AtlasViewer} sendCamera={sendCamera} ScaleViewer={ScaleViewer} latestLab={latestLab} focusSystem={focusSystem} ScenarioPicker={SearchableSelect} />
 }
 
 export default function BodyExposureAtlasRoute() {

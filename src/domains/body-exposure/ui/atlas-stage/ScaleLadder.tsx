@@ -102,8 +102,8 @@ export function ScaleSource({ specimen, atomStyle, latestLab }: { specimen: Scal
       {specimen.kind === 'atoms' && (
         <p style={{ ...paragraph, fontSize: 12 }}>
           {atomStyle === 'element'
-            ? 'Each sphere is one atom at its van der Waals radius, in the standard CPK colours: carbon grey, nitrogen blue, oxygen red, sulfur yellow, iron orange.'
-            : 'Each sphere is one atom, drawn small so the chain shows; colour marks the protein or DNA chain it belongs to.'}
+            ? 'Ball-and-stick: each ball is one atom in the standard CPK colours (carbon grey, nitrogen blue, oxygen red, sulfur yellow, phosphorus and iron orange); each stick is a covalent bond, from residue chemistry inside amino acids and from interatomic distance elsewhere.'
+            : 'Space-filling: each sphere is one atom at its full van der Waals radius, coloured by the protein or DNA chain it belongs to; bound groups such as haem keep their element colours. Darker atoms sit deeper inside the structure: a shading cue, not a measurement.'}
         </p>
       )}
       <InTheClinic specimenId={specimen.id} latestLab={latestLab} />

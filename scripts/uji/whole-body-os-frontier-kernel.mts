@@ -114,7 +114,8 @@ for (const file of [
 const analyzer = readFileSync('src/app/BodyAnalyzerPage.tsx', 'utf8')
 // Body analysis runs inside the Body superpage stage itself, not behind a text deck of links to other pages.
 assert.doesNotMatch(analyzer, /BodyAnalysisCommandDeck/)
-assert.match(analyzer, /<BodyExposureAtlasHome /)
+// The same stage as /body-exposure and /fitness-hub, scale ladder included, never a second copy of it.
+assert.match(analyzer, /<BodyAtlasStage focusSystem=\{system\} \/>/)
 assert.doesNotMatch(analyzer, /omniscience/i)
 assert.equal(existsSync('src/components/bodyhub/BodyAnalysisCommandDeck.tsx'), false, 'the text deck stays deleted, not parked')
 
