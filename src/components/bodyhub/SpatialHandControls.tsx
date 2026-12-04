@@ -199,7 +199,8 @@ export default function SpatialHandControls({ onCommand, particles, onParticles,
       {/* Collapsing keeps the camera and preview mounted so gestures run with the body unobstructed; Stop stays visible. */}
       <div hidden={!open} className="pointer-events-auto mt-1 min-h-0 max-h-[26rem] space-y-2 overflow-auto rounded-lg border border-white/20 bg-black/95 p-2">
         <p>Optional camera gestures. No headset. This is a visual reference, not a clinical measurement or surgical control.</p>
-        <button type="button" className="min-h-11 w-full rounded border border-white/30 px-2" onClick={() => cameraActive ? stop() : void start()}>{cameraActive ? 'Stop camera' : 'Start camera'}</button>
+        {/* Start only: the band above owns the one Stop control. */}
+        {!cameraActive && <button type="button" className="min-h-11 w-full rounded border border-white/30 px-2" onClick={() => void start()}>Start camera</button>}
         <video ref={videoRef} muted playsInline className={status === 'live' ? 'w-full rounded [transform:scaleX(-1)]' : 'hidden'} aria-label="Local mirrored camera preview" />
         <p role="status" aria-live="polite">{message}</p>
         <label className="block">Atlas appearance
