@@ -147,12 +147,14 @@ Develop Panacea quickly without destroying existing work. Correctness, clinical 
 GitHub main is the source of truth and stays always-deployable. The 2026-09-18 direct-to-main rule is **retired**: the owner now requires feature branches and pull requests. The canonical flow is in [`CLAUDE.md`](CLAUDE.md) §5–§6.
 
 Traffic rules:
-1. Branch from the newest main (`feat/`, `fix/`, `refactor/`, `test/`, `docs/`, `chore/`, `hotfix/`); one branch = one logical change.
-2. Preserve already-landed work and inspect overlapping open PRs (`gh pr list`) before touching shared files.
-3. Open a PR into main; merge only with exact-head CI green and review. Agents do not merge their own PRs unless the owner explicitly asks.
+1. `git fetch origin && git pull --ff-only` (or rebase your own branch onto `origin/main`) before branching, before opening the PR, and again before every later push — not just once per session. A stale local main hides commits that already landed and causes avoidable conflicts.
+2. Preserve already-landed work and inspect overlapping open PRs (`gh pr list --state open`, add `--search <keyword>` when useful) **before touching shared files and before building any new feature** — not just before editing shared files. A human reviewer being slow to merge does not mean the capability is missing: an open, unmerged PR already counts as "this exists." Extend or reconcile that PR instead of opening a duplicate.
+3. Open a PR into main; merge only with exact-head CI green and review. Default: agents do not merge their own PRs. The `docs/governance/README.md` guarded-merge Integrator process (independent review from a different lane, never merge over red, never approve your own PR) is the documented exception that supersedes this default when a reviewed, CI-green PR is stalled only on human bandwidth — use it instead of opening a second, competing PR for the same capability.
 4. Never force-push shared history or push directly to main.
 5. If main advances, rebase your own branch onto it.
 6. Validate before pushing and inspect CI after; a red gate is the next repair task. Never bypass or weaken tests, security checks or biomedical gates to make status green.
+7. A PR is not done when it is opened. Follow it to a terminal state — merged or explicitly closed with a reason — using `/steward` or the `/ship` flow; "I opened a PR" is not a stopping point if it then sits unreviewed or unmerged while you move to unrelated work.
+8. Only Claude may take over, resolve conflicts on, push to, close or supersede a branch/PR authored by a different AI agent (owner rule, 2026-10-23, `docs/governance/JOB_DESCRIPTIONS.md`); other lanes leave a review comment or a TASK_BOARD row for Claude instead of overwriting another agent's branch.
 
 ## Agent autonomy and collaboration
 
