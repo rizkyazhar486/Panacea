@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { nextSnap, sheetHeight, snapAfterDrag, type SheetSnap } from '../../engine/atlas-stage/sheetSnap'
 import type { AtlasPlateMode } from '../../engine/atlas-stage/stageLayers'
+import { useReportAtlasStageInView } from '../../../../lib/interaction/atlasStageInView'
 import { STAGE_CSS, STAGE_ROOT_CLASS, TONE, eyebrow, glass, rootFrame, stageGlow, subtleButton } from './stageTokens'
 
 /** Height of the phone sheet when only its header shows (px). */
@@ -42,8 +43,10 @@ export interface WideStageProps extends StageSlots {
 }
 
 export function WideStage({ plate, depth, viewer, search, rail, regionChips, referenceChip, tabs, inspectorHeader, inspectorBody, simulation, scaleControl, title, caption, cameraButtons, panelOpen, onTogglePanel }: WideStageProps) {
+  const sectionRef = useRef<HTMLElement | null>(null)
+  useReportAtlasStageInView(sectionRef)
   return (
-    <section data-atlas-stage="v2" data-atlas-projection="wide" data-atlas-plate={plate} data-atlas-depth={depth} data-pmd-body-exposure="true" data-pmd-unclamped="true" data-pmd-liquid="off" aria-label="Body Exposure 3D atlas" style={{ color: TONE.text }}>
+    <section data-atlas-stage="v2" ref={sectionRef} data-atlas-projection="wide" data-atlas-plate={plate} data-atlas-depth={depth} data-pmd-body-exposure="true" data-pmd-unclamped="true" data-pmd-liquid="off" aria-label="Body Exposure 3D atlas" style={{ color: TONE.text }}>
       <style>{STAGE_CSS}</style>
       <div className={STAGE_ROOT_CLASS}>
         <div style={{ ...rootFrame, height: 'clamp(560px, calc(100dvh - 210px), 760px)', minHeight: 560, display: 'grid', gridTemplateRows: 'auto minmax(0, 1fr)' }}>
@@ -163,6 +166,8 @@ export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, re
     </button>
   )
   const stageRef = useRef<HTMLDivElement | null>(null)
+  // The floating Assistive Touch button would sit on the stage's own controls; it steps aside while the stage shows.
+  useReportAtlasStageInView(stageRef)
   const [stageHeight, setStageHeight] = useState(640)
   const drag = useRef<{ startY: number; from: SheetSnap; moved: number } | null>(null)
 

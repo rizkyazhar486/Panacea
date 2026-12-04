@@ -190,8 +190,10 @@ export default function SpatialHandControls({ onCommand, particles, onParticles,
       <span className={`absolute block h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 ${pointer.pinched ? 'border-cyan-200 bg-cyan-300/50' : 'border-white/80 bg-transparent'}`}
         style={{ left: `${pointer.x * 100}%`, top: `${pointer.y * 100}%` }} />
     </div>}
-    {/* Centred in the band between the stage toolbar and the bottom controls, so it never covers either; the band itself lets drags through. */}
-    <div className="pointer-events-none absolute bottom-14 right-2 top-14 z-20 flex max-w-[min(14rem,70%)] flex-col items-end justify-center text-xs text-white" data-spatial-hand-controls="v1">
+    {/* Centred in the band between the stage toolbar and the bottom controls, so it never covers either; the band itself lets drags through.
+        Below 1024px the pill would sit on the body itself; camera gestures are a large-screen aid, so it shows there only,
+        except while the camera runs, when Stop must stay reachable. */}
+    <div className={`pointer-events-none absolute bottom-14 right-2 top-14 z-20 flex max-w-[min(14rem,70%)] flex-col items-end justify-center text-xs text-white${cameraActive ? '' : ' max-lg:hidden'}`} data-spatial-hand-controls="v1">
       <div className="pointer-events-auto flex gap-1">
         {cameraActive && <button type="button" className="min-h-11 rounded-lg border border-red-300/50 bg-black/85 px-3 font-semibold" onClick={stop}>Stop camera</button>}
         <button type="button" aria-expanded={open} className="min-h-11 rounded-lg border border-cyan-300/40 bg-black/85 px-3 font-semibold" onClick={() => setOpen(!open)}>Spatial{status === 'live' ? ' · camera on' : ''}</button>
