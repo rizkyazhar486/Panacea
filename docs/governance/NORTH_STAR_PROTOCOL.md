@@ -58,6 +58,23 @@ Every organ system, and **its physiology above all**, is equally important. Each
 - **End-to-end model:** Acquire → Understand → Analyze → Design/Simulate → Test & Validate → Deliver → Monitor & Improve.
 - **Domain expansions (PLANNED):** space and extreme medicine, global collaboration, advanced therapeutics, medical engineering, neuro and BCI, Hospital OS.
 
+## 3c. Master Architecture Blueprint (owner images, 2026-12-04): what it adds
+
+The blueprint locks the shell to **four superpages only**: HOME (command centre), BODY (3D/4D spatial human), CLINICAL (unified medical OS, all knowledge and creation modules above nest here as split panes and drawers) and FOR YOU (isolated personal space). Everything in §3 that is not one of the four lives beneath one of them; nothing else is a top-level destination.
+
+| Rule | Meaning in code |
+|---|---|
+| Cross-cutting floating OS layer | Eden AI chat, universal search, notifications and auth/RBAC overlay all four superpages. **No separate `/chat` route**: a standalone chat or search page is a gap to close, not a destination to add to. |
+| Hard PHI firewall | No AI-EMR data, diagnosis or PHI reaches FOR YOU, its community or its coaching. Records, EMR and clinical tools always resolve to CLINICAL. |
+| Hybrid AI and PHI redaction gateway | Frontier LLMs and a serverless MedGemma sit behind one gateway that redacts PHI first. No raw PHI leaves it. |
+| Twin provenance | Every twin value is labelled Reference, Measured or Simulated, and is never presented as another class. |
+| UI/UX law | Dominant canvas (75–90 %), collapsible inspector drawer, one AssistiveTouch dock. Reuse > Create, zero card soup, zero dead buttons. |
+| Mandatory MD gate | Draft → Reviewed → Signed. Nothing clinical is auto-signed. |
+| Contributor–verifier loop | Contributor → expert verifier → audited publish (MedSciHub, PaperClinis, MedEd). |
+| Closed-loop dataflow | Ingest → canonical state → AI reason and simulate → MD gate → deliver and FHIR sync → 4D twin and learning. |
+
+Blueprint roadmap, in build order: **P1** shell lock and UX cleanup · **P2** 3D/8K body and atlases · **P3** AI-EMR and MedSciHub · **P4** MedEd and MD wedge · **P5** Hospital OS, Facility Architect and SATUSEHAT · **P6** frontier R&D (4D twin, BCI, robotic surgery sim, drug discovery, SEA expansion). Work on a later phase does not start while an earlier one has open gaps that block it.
+
 ## 4. Wearable data flow (the spine every feature hangs on)
 
 ```

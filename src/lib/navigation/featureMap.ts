@@ -3,8 +3,8 @@ import { routePathOnly } from '../productSpaces'
 import { FITUR_DARI_HUB } from '../katalogFitur'
 
 /**
- * Feature map & full-catalog visual widget engine over Panacea's seven
- * canonical category pages (src/lib/superPages.ts).
+ * Feature map & full-catalog visual widget engine over Panacea's four
+ * superpages (src/lib/superPages.ts).
  *
  * Interaction law (owner directive, 2026-11-20):
  * - at most six primary choices on any one radial orbit slice;
@@ -22,7 +22,7 @@ export const FEATURE_MAP_LIMIT = 6
 export const FEATURE_MAP_LABEL_MAX_WORDS = 3
 export const FEATURE_MAP_CUE_MAX_WORDS = 6
 
-export const FEATURE_MAP_HOME_HUB: SuperPageId = 'for-you'
+export const FEATURE_MAP_HOME_HUB: SuperPageId = 'home'
 
 export type FeatureMapNode = {
   id: string
@@ -106,68 +106,64 @@ export const FEATURE_MAP_BLOCKED_ROUTES: ReadonlySet<string> = new Set([
 ])
 
 export const FEATURE_MAP: Readonly<Record<SuperPageId, readonly FeatureMapNode[]>> = {
-  human: [
-    { id: 'body-explorer', label: 'Body', cue: '3D anatomy layers', to: '/body-explorer' },
-    { id: 'organ-vitality', label: 'Organs', cue: 'Organ by organ', to: '/organ-vitality' },
-    { id: 'radiology', label: 'Imaging', cue: 'Radiology planes', to: '/radiology' },
-    { id: 'electrophysiology', label: 'Heart signals', cue: 'ECG and rhythm', to: '/electrophysiology' },
-    { id: 'genome-lab', label: 'Genome', cue: 'Genes and variants', to: '/genome-lab' },
-    { id: 'rppg-heart-rate', label: 'Camera pulse', cue: 'Pulse from camera', to: '/rppg-heart-rate' },
+  home: [
+    { id: 'overview', label: 'Overview', cue: 'Your day at a glance', to: '/ikhtisar' },
+    { id: 'daily', label: 'Daily', cue: 'Notes and check-ins', to: '/harian' },
+    { id: 'notifications', label: 'Alerts', cue: 'Notifications', to: '/notifikasi' },
+    { id: 'search', label: 'Search', cue: 'Find any feature', to: '/search' },
+    { id: 'assessment', label: 'Check-in', cue: 'Initial assessment', to: '/assessment' },
+    { id: 'settings', label: 'Settings', cue: 'Account and privacy', to: '/settings' },
   ],
-  health: [
-    { id: 'fitness-hub', label: 'Your Body', cue: 'Daily body status', to: '/fitness-hub' },
-    { id: 'training', label: 'Training', cue: 'Plan and log', to: '/latihan' },
-    { id: 'recovery', label: 'Recovery', cue: 'Sleep and strain', to: '/recovery' },
-    { id: 'readiness', label: 'Readiness', cue: 'Ready to train', to: '/readiness' },
-    { id: 'longevity', label: 'Longevity', cue: 'Healthy aging', to: '/longevity' },
-    { id: 'wellness', label: 'Wellness', cue: 'Mind and habits', to: '/wellness-hub' },
+  body: [
+    { id: 'your-body', label: 'Your Body', cue: 'Body by system', to: '/tubuh' },
+    { id: 'body-exposure', label: 'Atlas', cue: '3D whole body', to: '/body-exposure' },
+    { id: 'scan', label: 'Scan', cue: 'Guided body scan', to: '/scan' },
+    { id: 'organ-vitality', label: 'Organs', cue: 'Organ by organ', to: '/organ-vitality' },
+    { id: 'health-simulator', label: 'Simulator', cue: 'What-if models', to: '/health-simulator' },
+    { id: 'bio-simulators', label: 'Bio models', cue: 'Physiology models', to: '/bio-simulators' },
   ],
   clinical: [
     { id: 'clinical-hub', label: 'Care', cue: 'Your care hub', to: '/clinical-hub' },
-    { id: 'ask', label: 'Ask', cue: 'AI draft answers', to: '/chatbot' },
-    { id: 'emergency', label: 'Emergency', cue: 'Urgent help', to: '/emergency' },
-    { id: 'hospitals', label: 'Hospitals', cue: 'Find a facility', to: '/hospitals' },
-    { id: 'medicines', label: 'Medicines', cue: 'Reminders', to: '/med-reminders' },
-    { id: 'pharmacy', label: 'Pharmacy', cue: 'Find medicines', to: '/pharmacy' },
-  ],
-  explore: [
-    { id: 'med-study', label: 'Study', cue: 'Medical learning', to: '/med-study' },
-    { id: 'clinical-scores', label: 'Scores', cue: 'Clinical scores', to: '/clinical-scores' },
-    { id: 'calculators', label: 'Calculators', cue: 'Clinical math', to: '/clinical-calculators' },
-    { id: 'osce', label: 'OSCE', cue: 'Exam stations', to: '/osce-ukmppd' },
-    { id: 'knowledge', label: 'Knowledge', cue: 'Linked concepts', to: '/knowledge-bridge' },
-    { id: 'lab-decoder', label: 'Lab decoder', cue: 'Read lab terms', to: '/lab-decoder' },
-  ],
-  simulate: [
-    { id: 'body-exposure', label: 'Body Exposure', cue: '3D whole body', to: '/body-exposure' },
-    { id: 'health-simulator', label: 'Simulator', cue: 'What-if models', to: '/health-simulator' },
-    { id: 'bio-simulators', label: 'Bio models', cue: 'Physiology models', to: '/bio-simulators' },
-    { id: 'data-lab', label: 'Data lab', cue: 'Explore your data', to: '/data-lab' },
-    { id: 'scan', label: 'Scan', cue: 'Guided body scan', to: '/scan' },
-    { id: 'frontier', label: 'Frontier', cue: 'Research models', to: '/frontier-health' },
-  ],
-  records: [
-    { id: 'health-data', label: 'Health data', cue: 'Timeline and import', to: '/health-data' },
     { id: 'emr', label: 'Record', cue: 'Medical record', to: '/emr' },
-    { id: 'logs', label: 'Logs', cue: 'Daily notes', to: '/logs' },
+    { id: 'med-study', label: 'Study', cue: 'Medical learning', to: '/med-study' },
+    { id: 'calculators', label: 'Calculators', cue: 'Clinical math', to: '/clinical-calculators' },
+    { id: 'hospitals', label: 'Hospitals', cue: 'Find a facility', to: '/hospitals' },
+    { id: 'emergency', label: 'Emergency', cue: 'Urgent help', to: '/emergency' },
   ],
   'for-you': [
-    { id: 'profile', label: 'Profile', cue: 'You and goals', to: '/profile' },
+    { id: 'training', label: 'Training', cue: 'Plan and log', to: '/latihan' },
+    { id: 'recovery', label: 'Recovery', cue: 'Sleep and strain', to: '/recovery' },
+    { id: 'devices', label: 'Devices', cue: 'Wearables and sync', to: '/sync' },
+    { id: 'longevity', label: 'Longevity', cue: 'Healthy aging', to: '/longevity' },
     { id: 'community', label: 'Community', cue: 'People and clubs', to: '/community' },
-    { id: 'messages', label: 'Messages', cue: 'Conversations', to: '/messages' },
-    { id: 'notifications', label: 'Alerts', cue: 'Notifications', to: '/notifikasi' },
-    { id: 'clubs', label: 'Clubs', cue: 'Shared journeys', to: '/clubs' },
-    { id: 'settings', label: 'Settings', cue: 'Account and privacy', to: '/settings' },
+    { id: 'profile', label: 'Profile', cue: 'You and goals', to: '/profile' },
   ],
 }
 
-const EXTRA_SOCIAL_AND_LIFE_ROUTES: ReadonlyArray<{ to: string; nama: string; apa: string; kw: string; grup: string }> = [
+/**
+ * Routes outside the hub catalog that must stay reachable from the map:
+ * social and life surfaces, plus former orbit features that no longer fit
+ * a six-choice orbit. Each still resolves to its superpage.
+ */
+const EXTRA_CATALOG_ROUTES: ReadonlyArray<{ to: string; nama: string; apa: string; kw: string; grup: string }> = [
   { to: '/feed', nama: 'Social Feed', apa: 'Community updates and posts', kw: 'social feed community posts', grup: 'For You' },
   { to: '/social', nama: 'Social Hub', apa: 'Friends and circles', kw: 'social hub friends people', grup: 'For You' },
   { to: '/dek-connect', nama: 'Connect Deck', apa: 'Healthy lifestyle match deck', kw: 'connect match deck social', grup: 'For You' },
   { to: '/marketplace', nama: 'Marketplace', apa: 'Health programs and modules', kw: 'marketplace store modules', grup: 'For You' },
   { to: '/my-materials', nama: 'My Materials', apa: 'Saved study and care items', kw: 'materials saved library', grup: 'For You' },
   { to: '/atur-fitur', nama: 'Customize', apa: 'Pin and arrange widgets', kw: 'customize widgets layout', grup: 'For You' },
+  { to: '/body-explorer', nama: 'Body Explorer', apa: '3D anatomy layers', kw: 'body anatomy layers', grup: 'Body' },
+  { to: '/electrophysiology', nama: 'Heart Signals', apa: 'ECG and rhythm', kw: 'ecg rhythm heart', grup: 'Body' },
+  { to: '/frontier-health', nama: 'Frontier', apa: 'Research models', kw: 'frontier research models', grup: 'Body' },
+  { to: '/med-reminders', nama: 'Medicines', apa: 'Medication reminders', kw: 'medicine reminders pill', grup: 'Clinical' },
+  { to: '/pharmacy', nama: 'Pharmacy', apa: 'Find medicines', kw: 'pharmacy medicines', grup: 'Clinical' },
+  { to: '/clinical-scores', nama: 'Clinical Scores', apa: 'Scores and risk tools', kw: 'clinical scores risk', grup: 'Clinical' },
+  { to: '/osce-ukmppd', nama: 'OSCE', apa: 'Exam stations', kw: 'osce exam stations', grup: 'Clinical' },
+  { to: '/knowledge-bridge', nama: 'Knowledge', apa: 'Linked concepts', kw: 'knowledge linked concepts', grup: 'Clinical' },
+  { to: '/wellness-hub', nama: 'Wellness', apa: 'Mind and habits', kw: 'wellness mind habits', grup: 'For You' },
+  { to: '/messages', nama: 'Messages', apa: 'Conversations', kw: 'messages conversations', grup: 'For You' },
+  { to: '/clubs', nama: 'Clubs', apa: 'Shared journeys', kw: 'clubs community journeys', grup: 'For You' },
+  { to: '/logs', nama: 'Logs', apa: 'Daily notes', kw: 'logs daily notes', grup: 'Home' },
 ]
 
 const FORBIDDEN_COPY = /\b(lokal|local|compliant|compliance|certified|tersertifikasi|kepatuhan|hipaa|fda|approved|validated|terverifikasi)\b/gi
@@ -230,12 +226,9 @@ export function inferFeatureVisual(to: string, label: string, kw = ''): {
 
 function buildAllFeatureWidgets(): Readonly<Record<SuperPageId, readonly FeatureVisualWidget[]>> {
   const buckets: Record<SuperPageId, FeatureVisualWidget[]> = {
-    human: [],
-    health: [],
+    home: [],
+    body: [],
     clinical: [],
-    explore: [],
-    simulate: [],
-    records: [],
     'for-you': [],
   }
   const seenRoutes = new Set<string>()
@@ -259,8 +252,8 @@ function buildAllFeatureWidgets(): Readonly<Record<SuperPageId, readonly Feature
     }
   }
 
-  // 2. Append all remaining safe capabilities from FITUR_DARI_HUB + extra social routes.
-  for (const item of [...FITUR_DARI_HUB, ...EXTRA_SOCIAL_AND_LIFE_ROUTES]) {
+  // 2. Append all remaining safe capabilities from FITUR_DARI_HUB + the extra catalog routes.
+  for (const item of [...FITUR_DARI_HUB, ...EXTRA_CATALOG_ROUTES]) {
     const path = routePathOnly(item.to)
     if (!path || path === '/' || FEATURE_MAP_BLOCKED_ROUTES.has(path) || seenRoutes.has(path)) continue
     seenRoutes.add(path)
@@ -312,7 +305,7 @@ export function featureOrbitPage(
   return list.slice(safePage * size, (safePage + 1) * size)
 }
 
-/** The six worlds shown in the orbit when the map is entered from `hub`. */
+/** The superpages shown in the orbit when the map is entered from `hub`. */
 export function featureMapWorlds(hub: SuperPageId = FEATURE_MAP_HOME_HUB): SuperPageDefinition[] {
   return SUPER_PAGES.filter((page) => page.id !== hub)
 }

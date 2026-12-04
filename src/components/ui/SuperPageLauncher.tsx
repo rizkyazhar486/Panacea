@@ -2,9 +2,8 @@ import { lazy, Suspense, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   IconActivity,
-  IconBook,
-  IconEMR,
   IconHeart,
+  IconHome,
   IconSparkle,
   IconStethoscope,
   IconUser,
@@ -15,29 +14,26 @@ import { AdaptiveDialog } from '../../shared/adaptive/AdaptiveDialog'
 const FeatureMapOrbit = lazy(() => import('./FeatureMapOrbit'))
 
 const ICONS = {
-  human: IconActivity,
-  health: IconHeart,
+  home: IconHome,
+  body: IconActivity,
   clinical: IconStethoscope,
-  explore: IconBook,
-  simulate: IconSparkle,
-  records: IconEMR,
   'for-you': IconUser,
 } satisfies Record<SuperPageId, typeof IconHeart>
 
+// Home is where this launcher lives, so it offers the other three superpages.
+const DESTINATIONS = SUPER_PAGES.filter((space) => space.id !== 'home')
+
 function CategoryGrid() {
   return (
-    <div className="grid grid-cols-1 items-stretch gap-2 sm:grid-cols-12">
-      {SUPER_PAGES.map((space, index) => {
+    <div className="grid grid-cols-1 items-stretch gap-2 sm:grid-cols-3">
+      {DESTINATIONS.map((space) => {
         const Icon = ICONS[space.id]
-        // 4 top cards (3 cols each) + 3 bottom cards (4 cols each) for a tight 2-row zero-scroll cockpit fit.
-        const colSpanClass = index < 4 ? 'sm:col-span-3' : 'sm:col-span-4'
-
         return (
           <Link
             key={space.id}
             to={space.to}
             title={`${space.label} — ${space.cue}`}
-            className={`group flex h-full min-h-[46px] items-center gap-2.5 rounded-xl border px-3 py-2 transition-all duration-150 hover:-translate-y-0.5 hover:border-emerald-500/40 active:scale-[0.99] ${colSpanClass}`}
+            className="group flex h-full min-h-[46px] items-center gap-2.5 rounded-xl border px-3 py-2 transition-all duration-150 hover:-translate-y-0.5 hover:border-emerald-500/40 active:scale-[0.99]"
             data-superpage={space.id}
             data-human-state-source={space.stateSource}
             aria-label={'Open ' + space.label}
@@ -86,17 +82,12 @@ export function SuperPageLauncher() {
     <section
       className="pmd-superpage-launcher pmd-surface-card p-3 sm:p-3.5"
       style={{ borderRadius: '20px' }}
-      aria-label="Panacea category pages"
+      aria-label="Panacea superpages"
       data-pmd-unclamped="true"
       data-pmd-liquid="off"
     >
       <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          <span className="pmd-type-eyebrow">Spaces</span>
-          <strong className="pmd-type-title text-[13px] font-semibold">
-            Seven connected lenses
-          </strong>
-        </div>
+        <span className="pmd-type-eyebrow">Spaces</span>
 
         <button
           type="button"
@@ -121,7 +112,7 @@ export function SuperPageLauncher() {
           isOpen={mapOpen}
           onClose={() => setMapOpen(false)}
           title="Orbit Map"
-          subtitle="Seven connected lenses of one canonical human state"
+          subtitle="Every feature, grouped by superpage"
           maxWidth="4xl"
           footer={(
             <button

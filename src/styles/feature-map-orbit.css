@@ -172,7 +172,13 @@
   animation-delay: calc(var(--pmd-node-i, 0) * 42ms);
 }
 
-.pmd-feature-map__node[data-world-accent='health'] {
+.pmd-feature-map__node[data-world-accent='home'] {
+  --pmd-accent-ring: rgba(103, 232, 249, .62);
+  --pmd-accent-fill: rgba(6, 182, 212, .26);
+  --pmd-accent-ink: #cffafe;
+}
+
+.pmd-feature-map__node[data-world-accent='body'] {
   --pmd-accent-ring: rgba(110, 231, 183, .62);
   --pmd-accent-fill: rgba(16, 185, 129, .28);
   --pmd-accent-ink: #a7f3d0;
@@ -182,24 +188,6 @@
   --pmd-accent-ring: rgba(253, 164, 175, .64);
   --pmd-accent-fill: rgba(244, 63, 94, .26);
   --pmd-accent-ink: #fecdd3;
-}
-
-.pmd-feature-map__node[data-world-accent='explore'] {
-  --pmd-accent-ring: rgba(196, 181, 253, .64);
-  --pmd-accent-fill: rgba(139, 92, 246, .28);
-  --pmd-accent-ink: #ede9fe;
-}
-
-.pmd-feature-map__node[data-world-accent='simulate'] {
-  --pmd-accent-ring: rgba(252, 211, 77, .64);
-  --pmd-accent-fill: rgba(245, 158, 11, .28);
-  --pmd-accent-ink: #fef3c7;
-}
-
-.pmd-feature-map__node[data-world-accent='records'] {
-  --pmd-accent-ring: rgba(125, 211, 252, .62);
-  --pmd-accent-fill: rgba(14, 165, 233, .28);
-  --pmd-accent-ink: #e0f2fe;
 }
 
 .pmd-feature-map__node[data-world-accent='for-you'] {

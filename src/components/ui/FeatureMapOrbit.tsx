@@ -38,7 +38,7 @@ type IconComponent = ComponentType<{ size?: number }>
 export type FeatureMapOrbitProps = { icons: Readonly<Record<SuperPageId, IconComponent>>; hub?: SuperPageId }
 
 const WORLD_COLORS: Readonly<Record<SuperPageId, string>> = {
-  human: '#22d3ee', health: '#34d399', clinical: '#fb7185', explore: '#a78bfa', simulate: '#fbbf24', records: '#60a5fa', 'for-you': '#f472b6',
+  home: '#22d3ee', body: '#34d399', clinical: '#fb7185', 'for-you': '#f472b6',
 }
 
 const SOCIAL_HUB_WIDGETS: ReadonlyArray<{ to: string; short: string; color: string; glyph: FeatureGlyphId }> = [

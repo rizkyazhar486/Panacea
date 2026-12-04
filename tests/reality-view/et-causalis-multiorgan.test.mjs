@@ -20,7 +20,7 @@ import {
   computeReceptorOccupancy,
   simulateFirstOrderPharmacokinetics,
 } from '../../src/engines/reality-view/multiscaleRealityGraph.ts'
-import { FEATURE_MAP } from '../../src/lib/navigation/featureMap.ts'
+import { ALL_FEATURE_WIDGETS } from '../../src/lib/navigation/featureMap.ts'
 import { SUPER_PAGES } from '../../src/lib/superPages.ts'
 import { QUIET_MODE_MAX_BYTES } from '../../src/components/reality-view/performanceTierManager.ts'
 
@@ -165,7 +165,8 @@ test('all 22 demographic cohorts resolve to real existing disk GLBs <= 1.8 MiB Q
 test('all 33 canonical Z-Anatomy meshes resolve full 8-scale vertical chain & verified SuperPage links', () => {
   const validPaths = new Set([
     ...SUPER_PAGES.map((p) => p.to.split('?')[0]),
-    ...Object.values(FEATURE_MAP).flat().map((n) => n.to.split('?')[0]),
+    // The whole feature catalog: links may point past the six orbit choices of a superpage.
+    ...ALL_FEATURE_WIDGETS.map((n) => n.to.split('?')[0]),
   ])
 
   assert.ok(MESH_TO_ONTOLOGY_MAP.size >= 33)
