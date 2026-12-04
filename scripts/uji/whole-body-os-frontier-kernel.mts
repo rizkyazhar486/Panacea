@@ -114,5 +114,8 @@ for (const file of [
 const analyzer = readFileSync('src/app/BodyAnalyzerPage.tsx', 'utf8')
 assert.match(analyzer, /BodyAnalysisCommandDeck/)
 assert.doesNotMatch(analyzer, /omniscience/i)
+assert.ok(analyzer.indexOf('<BodyExposureAtlasHome') < analyzer.indexOf('<BodyAnalysisCommandDeck'), '3D body renders before any workspace chrome')
+const deck = readFileSync('src/components/bodyhub/BodyAnalysisCommandDeck.tsx', 'utf8')
+assert.doesNotMatch(deck, /Bio-GDB|GtaCharacterPersonaCard|computeZeroQueueNosocomialRisk/, 'Body deck carries no telemetry text panels or hard-coded exposure figures')
 
 console.log('whole-body-os-frontier-kernel: OK')

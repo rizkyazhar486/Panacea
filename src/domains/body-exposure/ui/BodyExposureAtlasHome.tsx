@@ -243,7 +243,14 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
   const pickRoute = useMemo(() => (selectedStructure ? routePick(selectedStructure) : null), [selectedStructure])
   const pickedSystems = pickRoute?.systems ?? []
   const openSystem = useCallback((id: BodySystemId | null) => { setSystemFocus(id); setPhysiologyView('systems') }, [])
-  useEffect(() => { if (focusSystem) { setStage('physiology'); openSystem(focusSystem) } }, [focusSystem, openSystem])
+  useEffect(() => {
+    if (!focusSystem) return
+    setStage('physiology')
+    openSystem(focusSystem)
+    // Eye, ear, nose and throat sit in the head: land the camera there instead of on the whole body.
+    // Peel the skin so the eye, ear and pharynx models (mounted only below the shell) are visible.
+    if (focusSystem === 'sensory-ent') { changeDepth(1); frameRegion('head-neck') }
+  }, [focusSystem, openSystem, frameRegion, changeDepth])
   // A system card's "Simulate" hands its tab to the deck through the same context a structure pick uses.
   const simulate = useCallback((simulation: StageSimulation) => {
     setCouplingContext((current) => ({ ...(current ?? { physiology: simulation.deck, clinical: clinicalTool }), physiology: simulation.deck, softTissueTab: simulation.softTissueTab, wholeBodySystem: simulation.wholeBodySystem }))
