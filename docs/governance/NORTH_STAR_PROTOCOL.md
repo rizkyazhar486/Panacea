@@ -2,7 +2,7 @@
 
 Audience: any AI model working on Panaceamed (Claude, Gemini, Kimi, ChatGPT/Codex, DeepSeek, Qwen, or any later model). Read it after [AGENT_ENTRYPOINT.md](AGENT_ENTRYPOINT.md) and before you pick a task.
 
-Sources: the owner's master mind map (image) and its interactive version [PANACEA_MINDMAP.html](PANACEA_MINDMAP.html). Both describe the **target**. They are not a report of what already works. Every status below is a claim until a test or a screenshot on the current `main` SHA proves it.
+Sources: the owner's master mind maps (images, 2026-12-04) and their interactive HTML version, transcribed into this file. They describe the **target**. They are not a report of what already works. Every status below is a claim until a test or a screenshot on the current `main` SHA proves it.
 
 ## 1. One sentence
 
@@ -32,6 +32,31 @@ Sources: the owner's master mind map (image) and its interactive version [PANACE
 | E. Operations / Admin | facility and ops modules | Scheduling, queue, beds, OR, verification, claims, quality | Aggregates, never raw personal data without a role |
 
 Supporting routes: `/scan` (capture and twin), `/sync` (wearable and health import or export), `/med-study` (education). Note: `/body` is Body Composition, **not** the Body superpage.
+
+Knowledge and creation superpages (target). A route is listed only where `src/main.tsx` has one today:
+
+| Superpage | Existing route | Job |
+|---|---|---|
+| F. MedSciHub | inside D. Clinical and C. Body | Medical science knowledge base, 4 pillars |
+| G. PaperClinis | none yet | Clinical papers and evidence appraisal |
+| H. Calculator | `/calculator-hub`, `/clinical-calculators` | Clinical scores and formulas, each with its source |
+| I. Soal & Assessments | none yet | Question banks, exams, competency checks |
+| J. Edukasi | `/education`, `/med-study` | Learning paths for patients, students and clinicians |
+| K. Innovator · L. Invent · M. Discovery | none yet | Idea → prototype → research pipeline |
+
+**Contributor and verifier flow** (F, G, I, J, M): Contributor → Reviewer/Verifier → Scientific validation → Publication / index / knowledge base → Reputation and incentives. Unverified content is labeled as such and is never shown as clinical guidance.
+
+## 3a. Organ systems are first-class
+
+Every organ system, and **its physiology above all**, is equally important. Each atlas system (cardiovascular, nervous, respiratory, digestive, urinary, endocrine, reproductive, lymphatic-immune, musculoskeletal, sensory/ENT, integumentary) must map to its own physiology domain, with sourced mechanisms and coupling loops. Never leave a system as "context only". Physiology shows mechanisms and teaching relationships, not patient predictions.
+
+## 3b. Architecture, depth and roadmap (target frame)
+
+- **Layers:** L1 Infrastructure · L2 Integration (APIs, HL7 FHIR, SATUSEHAT) · L3 Data & Knowledge · L4 Domain services · L5 Intelligence (the engines in §6) · L6 Application (the superpages).
+- **Depth of any feature:** D0 Foundation · D1 Visualization · D2 Digitalization · D3 Intelligence · D4 Simulation · D5 Execution · D6 Outcomes. Say which depth a PR reaches; do not skip a level.
+- **Roadmap:** P1 Foundation (0–6 months) · P2 Expansion (6–12) · P3 Innovation (12–24) · P4 Translational (24–36) · P5 Ecosystem (>36).
+- **End-to-end model:** Acquire → Understand → Analyze → Design/Simulate → Test & Validate → Deliver → Monitor & Improve.
+- **Domain expansions (PLANNED):** space and extreme medicine, global collaboration, advanced therapeutics, medical engineering, neuro and BCI, Hospital OS.
 
 ## 4. Wearable data flow (the spine every feature hangs on)
 
