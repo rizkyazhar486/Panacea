@@ -29,6 +29,7 @@ export function AtlasViewer({ layers, dissect, senses, highlighted, focusKeyword
   const keywords = useMemo(() => [...focusKeywords], [focusKeywords])
   return (
     <Body3D
+      spatialInteraction
       layers={mounted}
       highlighted={exact}
       focusKeywords={keywords}

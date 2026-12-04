@@ -97,6 +97,10 @@ jobs:
           # lock, so the retry fails at once with "Could not get lock" (observed on #2704).
           "$PW_PREFIX/node_modules/.bin/playwright" install --with-deps chromium
 
+      - name: Spatial atlas rendering and camera lifecycle
+        timeout-minutes: 5
+        run: node scripts/qa/spatial-hand-lifecycle.mjs
+
       - name: Start frontend preview
         run: |
           nohup setsid npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/panacea-vite-preview.log 2>&1 &

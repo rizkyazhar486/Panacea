@@ -1,4 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import type { SpatialCommand } from './SpatialHandControls'
+import { applyAtlasRepresentation, type AtlasRepresentation } from './atlasRepresentation'
+import { makeAtlasParticles } from './atlasParticles'
+
+const SpatialHandControls = lazy(() => import('./SpatialHandControls'))
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
@@ -150,7 +155,7 @@ function isDescendantOf(obj: THREE.Object3D, ancestor: THREE.Object3D): boolean 
  * diseksi, atau teks bantu sumber yang disembunyikan.
  */
 function kandidatPilih(obj: THREE.Object3D): PickCandidate {
-  let visible = true
+  let visible = obj.layers.isEnabled(0)
   for (let p: THREE.Object3D | null = obj; p; p = p.parent) {
     if (!p.visible) { visible = false; break }
   }
@@ -321,6 +326,8 @@ interface Props {
   bodyMotion?: BodyMotionPlan | null
   /** The device could not keep up with the simulation light even at its slowest pace, so the light was stopped. */
   onBodyMotionStall?: () => void
+  /** Opt-in visual camera interaction on reference anatomy only. */
+  spatialInteraction?: boolean
 }
 
 function latarGradasi(atas: number, bawah: number): THREE.Texture {
@@ -420,8 +427,16 @@ export function Body3D({
   homeFrame,
   bodyMotion = null,
   onBodyMotionStall,
+  spatialInteraction = false,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
+  const spatialCommandRef = useRef<(command: SpatialCommand) => void>(() => undefined)
+  const [spatialUnfold, setSpatialUnfold] = useState<number | null>(null)
+  const displayedUnfold = spatialInteraction && renderMode === 'anatomy' ? spatialUnfold ?? unfold : unfold
+  const [representation, setRepresentation] = useState<AtlasRepresentation>('surface')
+  const [particleSpread, setParticleSpread] = useState<number | null>(null)
+  const particlesRef = useRef<ReturnType<typeof makeAtlasParticles>>(null)
+  const particlesEnabled = spatialInteraction && renderMode === 'anatomy' && particleSpread !== null
   const homeFrameRef = useRef(homeFrame)
   homeFrameRef.current = homeFrame
   const flyToRef = useRef<(pose: CameraPose, limits: { minDistance: number; maxDistance: number }) => void>(() => undefined)
@@ -705,6 +720,9 @@ export function Body3D({
       downPos = null
       if (moved > 6) return
       toPointer(e)
+      pickAtPointer()
+    }
+    const pickAtPointer = () => {
       raycaster.setFromCamera(pointer, camera)
       const hits = raycaster.intersectObjects(mountedGroups(), true)
       // Yang dipilih adalah benda terdekat yang BENAR-BENAR terlihat: lapisan yang dipudarkan diseksi dan
@@ -726,6 +744,34 @@ export function Body3D({
         publishAnatomySourceSelection(rawName, sourceLayer?.file)
         onPickRef.current(rawName, humanizeStructureName(rawName), sourceLayer?.key)
       }
+    }
+    spatialCommandRef.current = (command) => {
+      if (document.hidden || !inViewport || contextLifecycle.isLost()) return
+      if (command.kind === 'spread' || command.kind === 'unfold') {
+        if (!Number.isFinite(command.amount)) return
+        const amount = Math.max(0, Math.min(1, command.amount))
+        if (command.kind === 'unfold') setSpatialUnfold(amount)
+        else setParticleSpread(amount)
+        return
+      }
+      if (command.kind === 'pick') {
+        if (![command.x,command.y].every(n => Number.isFinite(n) && n >= 0 && n <= 1)) return
+        pointer.set(command.x*2-1,1-command.y*2)
+        pickAtPointer(); return
+      }
+      penerbangan = null
+      const relative = camera.position.clone().sub(controls.target)
+      const spherical = new THREE.Spherical().setFromVector3(relative)
+      if (command.kind === 'orbit') {
+        if (![command.x,command.y].every(n => Number.isFinite(n) && Math.abs(n) <= 0.06)) return
+        spherical.theta -= command.x * 4
+        spherical.phi = Math.max(0.08, Math.min(Math.PI-0.08,spherical.phi + command.y*4))
+      } else if (command.kind === 'zoom') {
+        if (!Number.isFinite(command.factor) || command.factor < 0.94 || command.factor > 1.06) return
+        spherical.radius = Math.max(controls.minDistance,Math.min(controls.maxDistance,spherical.radius*command.factor))
+      }
+      camera.position.copy(new THREE.Vector3().setFromSpherical(spherical).add(controls.target))
+      controls.update(); requestRender()
     }
     renderer.domElement.addEventListener('pointerdown', onPointerDown)
     renderer.domElement.addEventListener('pointerup', onPointerUp)
@@ -816,6 +862,7 @@ export function Body3D({
     requestRender()
 
     return () => {
+      spatialCommandRef.current = () => undefined
       requestRenderRef.current = () => undefined
       flyToRef.current = () => undefined
       penerbangan = null
@@ -1111,6 +1158,21 @@ export function Body3D({
     requestRenderRef.current()
   }, [renderMode, ctWindow, slicePlane, slicePos, loadingLayers])
 
+  const activeRepresentation = spatialInteraction && renderMode === 'anatomy' ? representation : 'surface'
+  useEffect(() => {
+    if (!spatialInteraction) return
+    const materials = new Set<THREE.Material>()
+    for (const group of mountedGroups()) {
+      for (const owned of group.userData.body3dOwnedMaterials ?? []) materials.add(owned)
+    }
+    // Selected mesh clones retain their selection highlight and camera pose.
+    for (const [mesh, entry] of highlightedMeshesRef.current) {
+      if (materials.has(entry.baseMaterial)) materials.add(mesh.material as THREE.Material)
+    }
+    for (const material of materials) applyAtlasRepresentation(material, activeRepresentation)
+    requestRenderRef.current()
+  }, [activeRepresentation, spatialInteraction, renderMode, loadingLayers, senseReady])
+
   // Membuka tubuh dan kedalaman diseksi. Opacity X-ray tidak boleh ditimpa:
   // dissection mengalikan opacity dasar modalitas dan menjaga depthWrite=false.
   useEffect(() => {
@@ -1139,7 +1201,7 @@ export function Body3D({
           const g = geserBuka(
             { x: pd.x, y: pd.y, z: pd.z },
             { x: pusat.x, y: pusat.y, z: pusat.z },
-            unfold,
+            displayedUnfold,
             dalam,
           )
           obj.position.set(asal.x + g.x, asal.y + g.y, asal.z + g.z)
@@ -1167,7 +1229,7 @@ export function Body3D({
       })
     }
     requestRenderRef.current()
-  }, [unfold, dissect, layers, loadingLayers, renderMode])
+  }, [displayedUnfold, dissect, layers, loadingLayers, renderMode, activeRepresentation, senseReady])
 
   // Rencana gerak berganti (skenario, jeda): satu bingkai cukup untuk memulai atau memadamkan cahaya; selama
   // rencana aktif, renderFrame meminta bingkai berikutnya sendiri.
@@ -1244,6 +1306,27 @@ export function Body3D({
     requestRenderRef.current()
   }, [highlighted, focusKeywords, loadingLayers, renderMode, senseReady])
 
+  // Derived particles share the scene, camera, source geometry, and render scheduler.
+  useEffect(() => {
+    const scene = sceneRef.current
+    if (!particlesEnabled || !scene) return
+    const points = makeAtlasParticles(mountedGroups(), obj => firstPickableIndex([kandidatPilih(obj)]) === 0)
+    if (!points) return
+    particlesRef.current = points
+    scene.add(points)
+    requestRenderRef.current()
+    return () => {
+      scene.remove(points); points.geometry.dispose(); points.material.dispose()
+      if (particlesRef.current === points) particlesRef.current = null
+      requestRenderRef.current()
+    }
+  }, [particlesEnabled, layers, loadingLayers, senseReady, displayedUnfold, dissect, highlighted, focusKeywords])
+  useEffect(() => {
+    if (!particlesRef.current || particleSpread === null) return
+    particlesRef.current.scale.setScalar(1 + particleSpread * 0.7)
+    requestRenderRef.current()
+  }, [particleSpread, particlesEnabled, layers, loadingLayers, senseReady, displayedUnfold, dissect, highlighted, focusKeywords])
+
   const isLoading = loadingLayers.size > 0
   // Initial anatomy load may cover the empty viewer, but once at least one
   // real layer is already rendered, later layer downloads stay compact so the
@@ -1253,6 +1336,7 @@ export function Body3D({
   return (
     <div className={stageClassName ?? 'relative -mx-5 -mt-5 mb-3 h-[68vh] max-h-[820px] min-h-[480px] overflow-hidden rounded-t-2xl bg-gradient-to-b from-neutral-900 to-neutral-950'}>
       <div ref={containerRef} className="h-full w-full touch-none" />
+      {spatialInteraction && !fatal && renderMode === 'anatomy' && <Suspense fallback={null}><SpatialHandControls onCommand={command => spatialCommandRef.current(command)} particles={particleSpread} onParticles={setParticleSpread} representation={representation} onRepresentation={setRepresentation} unfold={displayedUnfold} onUnfold={setSpatialUnfold} /></Suspense>}
       {fatal && (
         <div className="absolute inset-0 flex items-center justify-center p-5">
           <p className="text-center text-xs leading-relaxed text-neutral-300">{fatal}</p>
