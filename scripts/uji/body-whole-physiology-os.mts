@@ -7,8 +7,8 @@ import {
   simulateSyntheticHomeostasis,
 } from '../../src/lib/wholeBodyPhysiologyOS.ts'
 
-assert.equal(WHOLE_BODY_PHYSIOLOGY_SYSTEMS.length, 11, 'whole-body physiology OS must cover 11 major systems')
-assert.equal(new Set(WHOLE_BODY_PHYSIOLOGY_SYSTEMS.map((system) => system.id)).size, 11, 'system ids must be unique')
+assert.equal(WHOLE_BODY_PHYSIOLOGY_SYSTEMS.length, 12, 'whole-body physiology OS must cover 12 domains, special senses included')
+assert.equal(new Set(WHOLE_BODY_PHYSIOLOGY_SYSTEMS.map((system) => system.id)).size, 12, 'system ids must be unique')
 assert.ok(WHOLE_BODY_COUPLING_LOOPS.length >= 8, 'whole-body physiology OS needs multisystem coupling loops')
 
 for (const system of WHOLE_BODY_PHYSIOLOGY_SYSTEMS) {
@@ -45,4 +45,4 @@ assert.match(WHOLE_BODY_PHYSIOLOGY_BOUNDARY, /Educational systems physiology onl
 assert.match(WHOLE_BODY_PHYSIOLOGY_BOUNDARY, /not measurements/)
 assert.match(WHOLE_BODY_PHYSIOLOGY_BOUNDARY, /patient-specific physiology/)
 
-console.log('body whole-body physiology OS: 11 systems, coupling loops, synthetic guardrails, and reachability contract validated')
+console.log('body whole-body physiology OS: 12 systems, coupling loops, synthetic guardrails, and reachability contract validated')

@@ -225,7 +225,8 @@ gagal('sistem-indeks-sebelas-tombol-bernama', () => {
   assert.equal(indeks.ok, true)
   if (!indeks.ok) return
   for (const row of indeks.rows) assert.ok(k.includes(`>${m.evidenceLine(row)}</span>`), `${row.id}: baris bukti dari rencana`)
-  assert.ok(k.includes('>Context only · 2 sourced mechanisms</span>'), 'jembatan kontekstual dinyatakan, mekanismenya sendiri tetap dihitung')
+  // Setiap sistem organ kini punya fisiologinya sendiri: tidak ada baris "Context only" di katalog nyata.
+  assert.ok(!k.includes('Context only'), 'tidak ada sistem yang hanya konteks')
 })
 gagal('sistem-baris-bukti-setiap-cabang', () => {
   const baris = (fidelity: string, mechanismCount: number, gapCount: number) => m.evidenceLine({ fidelity, mechanismCount, gapCount })

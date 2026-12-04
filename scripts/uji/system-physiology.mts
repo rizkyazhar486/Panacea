@@ -246,7 +246,8 @@ gagal('kopling_dari_os_lewat_jembatan_dalam_urutan_atlas', () => {
   const digestif = tampilan('digestive')
   assert.deepEqual(digestif.domains.map((d) => d.id), ['digestive', 'hepatic-metabolic'])
   assert.ok(!digestif.couplings.some((c) => c.id === 'digestive'))
-  for (const id of SISTEM) assert.ok(!tampilan(id).couplings.some((c) => c.id === 'sensory-ent'), `${id}: jembatan kontekstual tidak pernah mewakili domain`)
+  // Indra/THT kini domain sendiri: saraf (kendali eferen pupil, lensa, koklea) berkopling ke sana.
+  assert.ok(tampilan('nervous').couplings.some((c) => c.id === 'sensory-ent'))
 })
 gagal('loop_hanya_yang_melewati_domain_sistem', () => {
   // OS: hanya loop volume-tekanan dan asam-basa yang melewati domain renal.
@@ -272,16 +273,17 @@ gagal('kopling_tidak_pernah_lewat_jembatan_kontekstual', () => {
   assert.equal(plan.ok, true)
   if (plan.ok) assert.deepEqual(plan.view.couplings.map((x) => x.id), ['respiratory'])
 })
-gagal('jembatan_kontekstual_tidak_mengklaim_kopling', () => {
+gagal('indra_tht_punya_fisiologi_sendiri', () => {
   const indra = tampilan('sensory-ent')
-  assert.equal(indra.fidelity, 'contextual')
-  assert.deepEqual([indra.couplings, indra.loops], [[], []])
-  // Mekanismenya hanya miliknya sendiri (bersumber untuk sistem indra), tidak diwarisi dari domain saraf yang dijembatani.
+  assert.equal(indra.fidelity, 'compound')
+  assert.deepEqual(indra.domains.map((d) => d.id), ['sensory-ent', 'nervous'])
+  // Loop miliknya sendiri: refleks pandang-keseimbangan dan jalur napas-menelan.
+  for (const id of ['gaze-balance', 'airway-swallow']) assert.ok(indra.loops.some((l) => l.id === id), id)
+  assert.ok(!indra.couplings.some((c) => c.id === 'sensory-ent'), 'tanpa dirinya sendiri')
+  // Mekanismenya hanya miliknya sendiri (bersumber untuk sistem indra), tidak diwarisi dari domain saraf.
   assert.deepEqual(indra.mechanisms.map((m) => m.id), ['retinal-phototransduction', 'inner-ear-hair-cell-mechanotransduction'])
   for (const m of indra.mechanisms) assert.ok(m.systems.includes('sensory-ent'), `${m.id} milik sistem indra`)
   assert.ok(!indra.mechanisms.some((m) => m.id === 'arterial-baroreflex' || m.id === 'cerebral-perfusion-pressure'), 'mekanisme saraf tidak ikut lewat jembatan')
-  const saraf = tampilan('nervous')
-  assert.ok(saraf.couplings.length > 0 && saraf.loops.length > 0, 'berpasangan: domain yang sama lewat jembatan langsung punya kopling')
 })
 gagal('mekanisme_bersama_muncul_di_kedua_sistem', () => {
   const baro = (id: BodySystemId) => tampilan(id).mechanisms.find((m) => m.id === 'arterial-baroreflex')
