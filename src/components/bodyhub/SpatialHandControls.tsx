@@ -21,6 +21,9 @@ export default function SpatialHandControls({ onCommand, particles, onParticles,
   const [status, setStatus] = useState<'off' | 'loading' | 'live' | 'error'>('off')
   const [message, setMessage] = useState('')
   const [mode, setMode] = useState<Mode>('orbit')
+  // Where the tracked fingertip points on the stage, in the same 0–1 frame a pick uses, so a pinch is never blind.
+  const [pointer, setPointer] = useState<{ x: number; y: number; pinched: boolean } | null>(null)
+  const cameraActive = status === 'live' || status === 'loading'
   const videoRef = useRef<HTMLVideoElement>(null)
   const cancelRef = useRef<() => void>(() => undefined)
   const current = useRef({ onCommand, mode, particlesEnabled: particles !== null })
@@ -31,6 +34,7 @@ export default function SpatialHandControls({ onCommand, particles, onParticles,
     cancelRef.current = () => undefined
     setStatus('off')
     setMessage('')
+    setPointer(null)
   }
   useEffect(() => {
     const hidden = () => {
@@ -78,6 +82,7 @@ export default function SpatialHandControls({ onCommand, particles, onParticles,
       if (video.srcObject === stream) video.srcObject = null
       model?.close()
       model = null
+      setPointer(null)
     }
     cancelRef.current = cancel
     setStatus('loading')
@@ -119,7 +124,7 @@ export default function SpatialHandControls({ onCommand, particles, onParticles,
       let lastVideo = -1
       let lastFrameAt = performance.now()
       let lastHand = ''
-      const reset = () => { last = null; pinched = false; armed = false; stable = 0; lastSpread = null }
+      const reset = () => { last = null; pinched = false; armed = false; stable = 0; lastSpread = null; setPointer(null) }
       const loop = () => {
         if (cancelled) return
         try {
@@ -161,6 +166,7 @@ export default function SpatialHandControls({ onCommand, particles, onParticles,
               }
               pinched = next
               last = hand
+              setPointer(action === 'select' || action === 'orbit' ? { x: hand.x, y: hand.y, pinched: next } : null)
             } else reset()
           }
           timer = setTimeout(loop, 66)
@@ -179,11 +185,21 @@ export default function SpatialHandControls({ onCommand, particles, onParticles,
   }
 
   return (
-    <div className="absolute right-2 top-2 z-20 max-w-[min(15rem,80%)] text-xs text-white" data-spatial-hand-controls="v1">
-      <button type="button" aria-expanded={open} className="min-h-11 rounded-lg border border-cyan-300/40 bg-black/85 px-3 font-semibold" onClick={() => { if (open) stop(); setOpen(!open) }}>Spatial{status === 'live' ? ' · camera on' : ''}</button>
-      {open && <div className="mt-1 max-h-[55vh] space-y-2 overflow-auto rounded-lg border border-white/20 bg-black/95 p-2">
+    <>
+    {pointer && <div aria-hidden="true" data-spatial-pointer className="pointer-events-none absolute inset-0 z-10">
+      <span className={`absolute block h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 ${pointer.pinched ? 'border-cyan-200 bg-cyan-300/50' : 'border-white/80 bg-transparent'}`}
+        style={{ left: `${pointer.x * 100}%`, top: `${pointer.y * 100}%` }} />
+    </div>}
+    {/* Centred in the band between the stage toolbar and the bottom controls, so it never covers either; the band itself lets drags through. */}
+    <div className="pointer-events-none absolute bottom-14 right-2 top-14 z-20 flex max-w-[min(14rem,70%)] flex-col items-end justify-center text-xs text-white" data-spatial-hand-controls="v1">
+      <div className="pointer-events-auto flex gap-1">
+        {cameraActive && <button type="button" className="min-h-11 rounded-lg border border-red-300/50 bg-black/85 px-3 font-semibold" onClick={stop}>Stop camera</button>}
+        <button type="button" aria-expanded={open} className="min-h-11 rounded-lg border border-cyan-300/40 bg-black/85 px-3 font-semibold" onClick={() => setOpen(!open)}>Spatial{status === 'live' ? ' · camera on' : ''}</button>
+      </div>
+      {/* Collapsing keeps the camera and preview mounted so gestures run with the body unobstructed; Stop stays visible. */}
+      <div hidden={!open} className="pointer-events-auto mt-1 min-h-0 max-h-[26rem] space-y-2 overflow-auto rounded-lg border border-white/20 bg-black/95 p-2">
         <p>Optional camera gestures. No headset. This is a visual reference, not a clinical measurement or surgical control.</p>
-        <button type="button" className="min-h-11 w-full rounded border border-white/30 px-2" onClick={() => status === 'live' || status === 'loading' ? stop() : void start()}>{status === 'live' || status === 'loading' ? 'Stop camera' : 'Start camera'}</button>
+        <button type="button" className="min-h-11 w-full rounded border border-white/30 px-2" onClick={() => cameraActive ? stop() : void start()}>{cameraActive ? 'Stop camera' : 'Start camera'}</button>
         <video ref={videoRef} muted playsInline className={status === 'live' ? 'w-full rounded [transform:scaleX(-1)]' : 'hidden'} aria-label="Local mirrored camera preview" />
         <p role="status" aria-live="polite">{message}</p>
         <label className="block">Atlas appearance
@@ -210,7 +226,8 @@ export default function SpatialHandControls({ onCommand, particles, onParticles,
           <input aria-label="Particle spread" type="range" min={0} max={1} step={0.01} value={particles} className="block w-full" onChange={e => onParticles(Number(e.target.value))} />
         </label>}
         <p className="text-neutral-300">Particles are sampled from visible reference geometry; spread is illustrative, not tissue deformation or CFD.</p>
-      </div>}
+      </div>
     </div>
+    </>
   )
 }

@@ -1090,8 +1090,7 @@ function AutoSyncCard() {
         </div>
         {conn === 'down' && (
           <p className="mt-2 text-[11px] leading-relaxed text-rose-600 dark:text-rose-400">
-            The server is not responding. While that lasts, no data from the iPhone can arrive —
-            check the deployment status before hunting through settings in the app.
+            Server down, so iPhone data cannot arrive; check the deployment before app settings.
           </p>
         )}
         {conn === 'up' && lastSync === null && (

@@ -571,7 +571,7 @@ export function BodyExposureLocalHub({
                     color: TONE.liveText,
                   }}
                 >
-                  {vitality.actionLabel} \u2192
+                  {vitality.actionLabel} →
                 </a>
               </div>
             }
