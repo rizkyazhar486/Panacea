@@ -8,7 +8,15 @@ import { api, backendEnabled } from '../../lib/api'
 import { Portal } from '../../components/Portal'
 import { PersonalBodyUnifiedSurface } from '../../components/PersonalBodyUnifiedSurface'
 import { SurfaceGuide } from '../../components/SurfaceGuide'
-import { initialsOf, sanitizeDisplayName, sanitizeUsername } from '../../domains/identity/profileEdit'
+import {
+  initialsOf,
+  sanitizeDisplayName,
+  sanitizeUsername,
+  validateAvatarUrl,
+  validateProfileTextField,
+  validateSexSelection,
+  validateWebsiteLink,
+} from '../../domains/identity/profileEdit'
 import type { ProfileEdit } from '../../lib/types'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 import { buildNeonOutboxEvent } from '../../domains/character/index.ts'
@@ -101,6 +109,8 @@ export function Profile() {
   return <ProfileIsi account={account} />
 }
 
+type EditFieldKey = 'name' | 'username' | 'avatar' | 'sex' | 'profession' | 'location' | 'bio' | 'link'
+
 function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useStore>['account']> }) {
   const { state, activePatient, setActivePatient, addPatient, updateProfile, logout } = useStore()
   const doLogout = () => {
@@ -115,7 +125,8 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
   const [shareNote, setShareNote] = useState('')
   const [draft, setDraft] = useState<ProfileEdit>({})
   const [busy, setBusy] = useState(false)
-  const [fieldErrors, setFieldErrors] = useState<{ name?: string; username?: string }>({})
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<EditFieldKey, string>>>({})
+  const [touchedFields, setTouchedFields] = useState<Partial<Record<EditFieldKey, boolean>>>({})
   const savingRef = useRef(false)
   const [familyOpen, setFamilyOpen] = useState(false)
   const [famName, setFamName] = useState('')
@@ -147,20 +158,87 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
       avatar: profile.avatar,
     })
     setFieldErrors({})
+    setTouchedFields({})
     setEditing(true)
   }
 
+  const editValidation = useMemo(
+    () => ({
+      name: sanitizeDisplayName(draft.name),
+      username: sanitizeUsername(draft.username),
+      avatar: validateAvatarUrl(draft.avatar),
+      sex: validateSexSelection(draft.sex),
+      profession: validateProfileTextField(draft.profession, 'Clinical Title / Profession', 2, 80),
+      location: validateProfileTextField(draft.location, 'Location', 2, 80),
+      bio: validateProfileTextField(draft.bio, 'Bio', 5, 240),
+      link: validateWebsiteLink(draft.link),
+    }),
+    [draft],
+  )
+  const isEditFormValid = useMemo(
+    () => Object.values(editValidation).every((res) => res.ok),
+    [editValidation],
+  )
+  const visibleErrorFor = (key: EditFieldKey, raw?: string): string | undefined => {
+    if (fieldErrors[key]) return fieldErrors[key]
+    const res = editValidation[key]
+    if (res.ok) return undefined
+    if (touchedFields[key] || Boolean(raw && raw.trim().length > 0)) return res.reason
+    return undefined
+  }
+  const touchField = (key: EditFieldKey) =>
+    setTouchedFields((prev) => (prev[key] ? prev : { ...prev, [key]: true }))
+
   const saveProfile = () => {
     if (savingRef.current) return
+    if (busy) return
     const name = sanitizeDisplayName(draft.name)
     const username = sanitizeUsername(draft.username)
     if (!name.ok || !username.ok) {
       setFieldErrors({ name: name.ok ? undefined : name.reason, username: username.ok ? undefined : username.reason })
+      setTouchedFields((prev) => ({ ...prev, name: true, username: true }))
+      return
+    }
+    const avatar = validateAvatarUrl(draft.avatar)
+    const sex = validateSexSelection(draft.sex)
+    const profession = validateProfileTextField(draft.profession, 'Clinical Title / Profession', 2, 80)
+    const location = validateProfileTextField(draft.location, 'Location', 2, 80)
+    const bio = validateProfileTextField(draft.bio, 'Bio', 5, 240)
+    const link = validateWebsiteLink(draft.link)
+    if (!avatar.ok || !sex.ok || !profession.ok || !location.ok || !bio.ok || !link.ok) {
+      setTouchedFields({
+        name: true,
+        username: true,
+        avatar: true,
+        sex: true,
+        profession: true,
+        location: true,
+        bio: true,
+        link: true,
+      })
+      setFieldErrors({
+        avatar: avatar.ok ? undefined : avatar.reason,
+        sex: sex.ok ? undefined : sex.reason,
+        profession: profession.ok ? undefined : profession.reason,
+        location: location.ok ? undefined : location.reason,
+        bio: bio.ok ? undefined : bio.reason,
+        link: link.ok ? undefined : link.reason,
+      })
       return
     }
     savingRef.current = true
     setFieldErrors({})
-    const cleaned: ProfileEdit = { ...draft, name: name.value, username: username.value }
+    const cleaned: ProfileEdit = {
+      ...draft,
+      name: name.value,
+      username: username.value,
+      avatar: avatar.value || undefined,
+      sex: sex.value as 'L' | 'P' | '-',
+      profession: profession.value,
+      location: location.value,
+      bio: bio.value,
+      link: link.value,
+    }
     updateProfile(email, cleaned)
     try {
       const ev = buildNeonOutboxEvent({
@@ -331,7 +409,7 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
           </section>
         </div>
       ) : (
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-5">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:grid-rows-[auto_1fr] lg:items-start lg:gap-5">
         <div className="min-w-0 space-y-4 lg:col-span-5 lg:col-start-1 lg:row-start-1">
           {/* Adaptive Profile Identity Card */}
           <section aria-label="Profile identity" className="pmd-surface-card p-5 text-slate-900 dark:text-white sm:p-6">
@@ -340,7 +418,8 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
                 type="button"
                 data-pmd-native="true"
                 onClick={openEdit}
-                className="relative h-20 w-20 shrink-0 cursor-pointer rounded-full border-0 bg-white p-[3px] ring-2 ring-emerald-500/40 dark:bg-neutral-900 sm:h-24 sm:w-24"
+                style={{ overflow: 'visible' }}
+                className="relative h-20 w-20 shrink-0 cursor-pointer overflow-visible rounded-full border-0 bg-white p-[3px] ring-2 ring-emerald-500/40 dark:bg-neutral-900 sm:h-24 sm:w-24"
                 aria-label="Change profile photo"
               >
                 <span className="block h-full w-full overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
@@ -350,9 +429,9 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
                 </span>
                 <span
                   aria-hidden="true"
-                  className="absolute -bottom-0.5 -right-0.5 grid h-7 w-7 place-items-center rounded-full border border-black/15 bg-white text-[11px] font-bold text-slate-800 shadow-xs dark:border-white/20 dark:bg-neutral-800 dark:text-white"
+                  className="absolute bottom-0 right-0 z-10 grid h-7 w-7 place-items-center rounded-full border border-black/15 bg-white text-slate-800 shadow-md dark:border-white/25 dark:bg-neutral-800 dark:text-white"
                 >
-                  ✎
+                  <AvatarCameraIcon />
                 </span>
               </button>
 
@@ -464,18 +543,6 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
               <span aria-hidden className="text-sm font-semibold text-slate-400 dark:text-slate-500">›</span>
             </Link>
 
-            <Link
-              to="/sync"
-              data-pmd-native="true"
-              className="flex min-h-[54px] items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-black/[0.025] dark:hover:bg-white/[0.03]"
-            >
-              <div className="min-w-0">
-                <div className="text-[14px] font-semibold text-slate-900 dark:text-white">Wearable &amp; Sync</div>
-                <div className="truncate text-[12px] text-slate-500 dark:text-slate-400">Pair watch, ring or Auto Export feed</div>
-              </div>
-              <span aria-hidden className="text-sm font-semibold text-slate-400 dark:text-slate-500">›</span>
-            </Link>
-
             <button
               type="button"
               data-pmd-native="true"
@@ -530,7 +597,7 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
         isOpen={familyOpen}
         onClose={() => setFamilyOpen(false)}
         title="Family Profiles"
-        subtitle={`${state.patients.length} active profiles`}
+        subtitle={`${state.patients.length} active ${state.patients.length === 1 ? 'profile' : 'profiles'}`}
         maxWidth="lg"
       >
         <div className="space-y-4">
@@ -561,13 +628,13 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
             onSubmit={(e) => {
               e.preventDefault()
               const cleanName = famName.trim()
-              if (cleanName.length < 2) return
+              if (cleanName.length < 2 || !famDob) return
               const newId = uid()
               addPatient({
                 id: newId,
                 name: cleanName,
                 sex: famSex,
-                dob: famDob || '1990-01-01',
+                dob: famDob,
                 mrn: `FAM-${newId.slice(-6).toUpperCase()}`,
                 heightCm: 0,
                 weightKg: 0,
@@ -580,34 +647,81 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
               setFamDob('')
               setFamAllergies('')
             }}
-            className="grid gap-2.5 border-t border-black/10 pt-3 sm:grid-cols-2 dark:border-white/10"
+            className="grid grid-cols-1 gap-3 border-t border-black/10 pt-3.5 sm:grid-cols-2 dark:border-white/10"
           >
-            <div className="text-xs font-bold text-slate-700 sm:col-span-2 dark:text-slate-200">+ Add Family Profile</div>
-            <input
-              value={famName}
-              onChange={(e) => setFamName(e.target.value)}
-              placeholder="Nama lengkap anggota keluarga"
-              required
-              className="min-h-[44px] rounded-xl border border-black/10 bg-slate-50 px-3 text-xs text-slate-900 outline-none dark:border-white/15 dark:bg-white/[.04] dark:text-white"
-            />
-            <div className="flex gap-2">
-              <SearchableSelect value={famSex} onChange={(e) => setFamSex(e.target.value as 'L' | 'P')} aria-label="Jenis kelamin anggota keluarga" className="min-h-[44px] rounded-xl border border-black/10 bg-slate-50 px-2 text-xs text-slate-900 dark:border-white/15 dark:bg-neutral-900 dark:text-white">
-                <option value="L">{tr('Male')}</option>
-                <option value="P">{tr('Female')}</option>
-              </SearchableSelect>
-              <input value={famDob} onChange={(e) => setFamDob(e.target.value)} type="date" aria-label="Tanggal lahir" className="min-h-[44px] flex-1 rounded-xl border border-black/10 bg-slate-50 px-2 text-xs text-slate-900 dark:border-white/15 dark:bg-white/[.04] dark:text-white" />
+            <div className="text-xs font-bold text-slate-800 sm:col-span-2 dark:text-slate-100">+ Add Family Profile</div>
+            <label className="block space-y-1 sm:col-span-2">
+              <span className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                Full name <span aria-hidden className="text-rose-500">*</span>
+              </span>
+              <input
+                value={famName}
+                onChange={(e) => setFamName(e.target.value)}
+                placeholder="Nama lengkap anggota keluarga"
+                required
+                className="min-h-[44px] w-full rounded-xl border border-black/10 bg-slate-50 px-3 text-xs text-slate-900 outline-none focus:border-emerald-600 dark:border-white/15 dark:bg-white/[.04] dark:text-white"
+              />
+            </label>
+            <div className="space-y-1">
+              <span className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">Sex</span>
+              <div
+                role="radiogroup"
+                aria-label="Jenis kelamin anggota keluarga"
+                className="grid min-h-[44px] grid-cols-2 rounded-xl border border-black/10 bg-slate-100 p-1 dark:border-white/15 dark:bg-white/[.06]"
+              >
+                {([
+                  { value: 'L', label: tr('Male') },
+                  { value: 'P', label: tr('Female') },
+                ] as const).map((opt) => {
+                  const selected = famSex === opt.value
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      data-pmd-native="true"
+                      onClick={() => setFamSex(opt.value)}
+                      className={`min-h-[34px] cursor-pointer rounded-lg text-xs font-bold transition ${
+                        selected
+                          ? 'bg-white text-slate-900 shadow-xs dark:bg-neutral-800 dark:text-white'
+                          : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  )
+                })}
+              </div>
             </div>
-            <input
-              value={famAllergies}
-              onChange={(e) => setFamAllergies(e.target.value)}
-              placeholder={tr('Recorded allergies (optional, comma-separated)')}
-              className="min-h-[44px] rounded-xl border border-black/10 bg-slate-50 px-3 text-xs text-slate-900 outline-none sm:col-span-2 dark:border-white/15 dark:bg-white/[.04] dark:text-white"
-            />
+            <label className="block space-y-1">
+              <span className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                Date of birth <span aria-hidden className="text-rose-500">*</span>
+              </span>
+              <input
+                value={famDob}
+                onChange={(e) => setFamDob(e.target.value)}
+                type="date"
+                required
+                aria-label="Tanggal lahir"
+                className="min-h-[44px] w-full rounded-xl border border-black/10 bg-slate-50 px-3 text-xs text-slate-900 outline-none focus:border-emerald-600 dark:border-white/15 dark:bg-white/[.04] dark:text-white"
+              />
+            </label>
+            <label className="block space-y-1 sm:col-span-2">
+              <span className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300">Allergies (optional)</span>
+              <input
+                value={famAllergies}
+                onChange={(e) => setFamAllergies(e.target.value)}
+                placeholder={tr('Recorded allergies (optional, comma-separated)')}
+                className="min-h-[44px] w-full rounded-xl border border-black/10 bg-slate-50 px-3 text-xs text-slate-900 outline-none focus:border-emerald-600 dark:border-white/15 dark:bg-white/[.04] dark:text-white"
+              />
+            </label>
             <button
               type="submit"
               data-pmd-native="true"
+              disabled={famName.trim().length < 2 || !famDob}
               style={{ backgroundColor: '#047857', color: '#ffffff' }}
-              className="min-h-[44px] rounded-xl px-4 text-xs font-bold sm:col-span-2"
+              className="min-h-[44px] cursor-pointer rounded-xl px-4 text-xs font-bold transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-45 sm:col-span-2"
             >
               {tr('Save profile')}
             </button>
@@ -615,19 +729,19 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
         </div>
       </AdaptiveDialog>
 
-      {/* Modal Digital Twin HUD (dibuka dalam dialog lebar kontras gelap agar rapi dan tidak meledak 3 layar) */}
+      {/* Modal Digital Twin HUD (full studio dark-unified 2-column bento agar rapi dan zero-scroll di desktop) */}
       <AdaptiveDialog
         isOpen={hudOpen}
         onClose={() => setHudOpen(false)}
         title="Digital Twin HUD"
         subtitle="Simulated morph calibration, 360° layers & check-in pass"
-        maxWidth="4xl"
+        maxWidth="full"
+        darkSurface
+        contentClassName="flex-1 overflow-y-auto p-3 sm:p-3.5"
       >
-        <div className="dark rounded-2xl bg-[#070b11] p-3 text-white sm:p-4">
-          <Suspense fallback={<p role="status" className="py-4 text-center text-xs text-slate-300">Loading Character HUD…</p>}>
-            <GtaCharacterPersonaCard />
-          </Suspense>
-        </div>
+        <Suspense fallback={<p role="status" className="py-4 text-center text-xs text-slate-300">Loading Character HUD…</p>}>
+          <GtaCharacterPersonaCard />
+        </Suspense>
       </AdaptiveDialog>
 
       {/* Edit modal — portaled to <body> so it can't get trapped behind the
@@ -643,11 +757,13 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
 
             {/* Photo */}
             <div className="mb-4 flex flex-col items-center gap-2">
-              <button type="button" data-pmd-native="true" onClick={() => fileRef.current?.click()} disabled={busy} className="relative h-24 w-24 rounded-full bg-transparent p-0" aria-label="Upload photo">
+              <button type="button" data-pmd-native="true" onClick={() => fileRef.current?.click()} disabled={busy} style={{ overflow: 'visible' }} className="relative h-24 w-24 cursor-pointer overflow-visible rounded-full bg-transparent p-0" aria-label="Upload photo">
                 {draft.avatar
                   ? <img src={draft.avatar} alt="" className="h-24 w-24 rounded-full object-cover" />
                   : <span className="grid h-24 w-24 place-items-center rounded-full text-2xl font-black" style={{ backgroundColor: '#047857', color: '#ffffff' }}>{account.name.slice(0, 2).toUpperCase()}</span>}
-                <span className="absolute bottom-0 right-0 grid h-7 w-7 place-items-center rounded-full border-2 border-white bg-white text-xs text-slate-800 shadow-xs dark:border-neutral-900 dark:bg-neutral-800 dark:text-white">📷</span>
+                <span aria-hidden="true" className="absolute bottom-0 right-0 z-10 grid h-7 w-7 place-items-center rounded-full border border-black/15 bg-white text-slate-800 shadow-md dark:border-white/25 dark:bg-neutral-800 dark:text-white">
+                  <AvatarCameraIcon />
+                </span>
               </button>
               <span className="text-[11px] text-slate-500 dark:text-slate-400">{busy ? 'Uploading…' : 'Tap to change photo'}</span>
               <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => pickAvatar(e.target.files?.[0])} />
@@ -655,48 +771,155 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
 
             <div className="space-y-3">
               <label className="block">
-                <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Full Name</span>
-                <input value={draft.name ?? ''} onChange={(e) => { setDraft((d) => ({ ...d, name: e.target.value })); setFieldErrors((x) => ({ ...x, name: undefined })) }} placeholder="Your name" maxLength={80} autoComplete="name" aria-invalid={Boolean(fieldErrors.name)} className="mt-1 w-full rounded-xl border border-black/15 bg-transparent px-3 py-2 text-sm outline-none focus:border-emerald-600 dark:border-white/15" />
-                {fieldErrors.name && <span role="alert" className="mt-1 block text-[11px] font-semibold text-red-600">{fieldErrors.name}</span>}
+                <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                  Full Name <span aria-hidden className="text-rose-500">*</span>
+                </span>
+                <input
+                  value={draft.name ?? ''}
+                  onChange={(e) => { setDraft((d) => ({ ...d, name: e.target.value })); setFieldErrors((x) => ({ ...x, name: undefined })); touchField('name') }}
+                  onBlur={() => touchField('name')}
+                  placeholder="Your name"
+                  maxLength={80}
+                  autoComplete="name"
+                  required
+                  aria-invalid={Boolean(visibleErrorFor('name', draft.name))}
+                  className={`mt-1 w-full rounded-xl border bg-transparent px-3 py-2 text-sm outline-none ${visibleErrorFor('name', draft.name) ? 'border-rose-500 focus:border-rose-600' : 'border-black/15 focus:border-emerald-600 dark:border-white/15'}`}
+                />
+                {visibleErrorFor('name', draft.name) && <span role="alert" className="mt-1 block text-[11px] font-semibold text-rose-600">{visibleErrorFor('name', draft.name)}</span>}
               </label>
+
               <label className="block">
-                <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Username</span>
-                <input value={draft.username ?? ''} onChange={(e) => { setDraft((d) => ({ ...d, username: e.target.value })); setFieldErrors((x) => ({ ...x, username: undefined })) }} placeholder="username" maxLength={31} autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-invalid={Boolean(fieldErrors.username)} className="mt-1 w-full rounded-xl border border-black/15 bg-transparent px-3 py-2 text-sm outline-none focus:border-emerald-600 dark:border-white/15" />
-                {fieldErrors.username && <span role="alert" className="mt-1 block text-[11px] font-semibold text-red-600">{fieldErrors.username}</span>}
+                <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                  Username <span aria-hidden className="text-rose-500">*</span>
+                </span>
+                <input
+                  value={draft.username ?? ''}
+                  onChange={(e) => { setDraft((d) => ({ ...d, username: e.target.value })); setFieldErrors((x) => ({ ...x, username: undefined })); touchField('username') }}
+                  onBlur={() => touchField('username')}
+                  placeholder="username (letters, numbers, . or _)"
+                  maxLength={31}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  required
+                  aria-invalid={Boolean(visibleErrorFor('username', draft.username))}
+                  className={`mt-1 w-full rounded-xl border bg-transparent px-3 py-2 text-sm outline-none ${visibleErrorFor('username', draft.username) ? 'border-rose-500 focus:border-rose-600' : 'border-black/15 focus:border-emerald-600 dark:border-white/15'}`}
+                />
+                {visibleErrorFor('username', draft.username) && <span role="alert" className="mt-1 block text-[11px] font-semibold text-rose-600">{visibleErrorFor('username', draft.username)}</span>}
               </label>
+
               <label className="block">
                 <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Avatar Photo URL (optional)</span>
-                <input value={draft.avatar?.startsWith('data:') ? '' : (draft.avatar ?? '')} onChange={(e) => setDraft((d) => ({ ...d, avatar: e.target.value }))} placeholder="https://… or tap photo above to upload" className="mt-1 w-full rounded-xl border border-black/15 bg-transparent px-3 py-2 text-sm outline-none focus:border-emerald-600 dark:border-white/15" />
+                <input
+                  type="url"
+                  value={draft.avatar?.startsWith('data:') ? '' : (draft.avatar ?? '')}
+                  onChange={(e) => { setDraft((d) => ({ ...d, avatar: e.target.value })); setFieldErrors((x) => ({ ...x, avatar: undefined })); touchField('avatar') }}
+                  onBlur={() => touchField('avatar')}
+                  placeholder="https://… or tap photo above to upload"
+                  aria-invalid={Boolean(visibleErrorFor('avatar', draft.avatar?.startsWith('data:') ? '' : draft.avatar))}
+                  className={`mt-1 w-full rounded-xl border bg-transparent px-3 py-2 text-sm outline-none ${visibleErrorFor('avatar', draft.avatar?.startsWith('data:') ? '' : draft.avatar) ? 'border-rose-500 focus:border-rose-600' : 'border-black/15 focus:border-emerald-600 dark:border-white/15'}`}
+                />
+                {visibleErrorFor('avatar', draft.avatar?.startsWith('data:') ? '' : draft.avatar) && <span role="alert" className="mt-1 block text-[11px] font-semibold text-rose-600">{visibleErrorFor('avatar', draft.avatar?.startsWith('data:') ? '' : draft.avatar)}</span>}
               </label>
-              <label className="block">
-                <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Sex</span>
-                <div className="mt-1 flex gap-2">
+
+              <div className="block">
+                <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                  Sex <span aria-hidden className="text-rose-500">*</span>
+                </span>
+                <div className="mt-1 flex gap-2" role="radiogroup" aria-label="Sex">
                   {(['L', 'P', '-'] as const).map((s) => (
-                    <button key={s} type="button" data-pmd-native="true" onClick={() => setDraft((d) => ({ ...d, sex: s }))}
+                    <button key={s} type="button" role="radio" aria-checked={draft.sex === s} data-pmd-native="true" onClick={() => { setDraft((d) => ({ ...d, sex: s })); setFieldErrors((x) => ({ ...x, sex: undefined })); touchField('sex') }}
                       style={draft.sex === s ? { backgroundColor: '#047857', color: '#ffffff' } : undefined}
-                      className={`flex-1 rounded-xl py-2 text-xs font-bold ${draft.sex === s ? '' : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300'}`}>{SEX_LABEL[s]}</button>
+                      className={`flex-1 cursor-pointer rounded-xl py-2 text-xs font-bold ${draft.sex === s ? '' : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300'}`}>{SEX_LABEL[s]}</button>
                   ))}
                 </div>
-              </label>
+                {visibleErrorFor('sex', draft.sex) && <span role="alert" className="mt-1 block text-[11px] font-semibold text-rose-600">{visibleErrorFor('sex', draft.sex)}</span>}
+              </div>
+
               <label className="block">
-                <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Clinical Title / Profession</span>
-                <input value={draft.profession ?? ''} onChange={(e) => setDraft((d) => ({ ...d, profession: e.target.value }))} placeholder="Doctor · Digital Twin & Longevity" className="mt-1 w-full rounded-xl border border-black/15 bg-transparent px-3 py-2 text-sm outline-none focus:border-emerald-600 dark:border-white/15" />
+                <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                  Clinical Title / Profession <span aria-hidden className="text-rose-500">*</span>
+                </span>
+                <input
+                  value={draft.profession ?? ''}
+                  onChange={(e) => { setDraft((d) => ({ ...d, profession: e.target.value })); setFieldErrors((x) => ({ ...x, profession: undefined })); touchField('profession') }}
+                  onBlur={() => touchField('profession')}
+                  placeholder="Doctor · Digital Twin & Longevity"
+                  maxLength={80}
+                  required
+                  aria-invalid={Boolean(visibleErrorFor('profession', draft.profession))}
+                  className={`mt-1 w-full rounded-xl border bg-transparent px-3 py-2 text-sm outline-none ${visibleErrorFor('profession', draft.profession) ? 'border-rose-500 focus:border-rose-600' : 'border-black/15 focus:border-emerald-600 dark:border-white/15'}`}
+                />
+                {visibleErrorFor('profession', draft.profession) && <span role="alert" className="mt-1 block text-[11px] font-semibold text-rose-600">{visibleErrorFor('profession', draft.profession)}</span>}
               </label>
+
               <label className="block">
-                <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Location</span>
-                <input value={draft.location ?? ''} onChange={(e) => setDraft((d) => ({ ...d, location: e.target.value }))} placeholder="e.g. Jakarta" className="mt-1 w-full rounded-xl border border-black/15 bg-transparent px-3 py-2 text-sm outline-none focus:border-emerald-600 dark:border-white/15" />
+                <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                  Location <span aria-hidden className="text-rose-500">*</span>
+                </span>
+                <input
+                  value={draft.location ?? ''}
+                  onChange={(e) => { setDraft((d) => ({ ...d, location: e.target.value })); setFieldErrors((x) => ({ ...x, location: undefined })); touchField('location') }}
+                  onBlur={() => touchField('location')}
+                  placeholder="e.g. Jakarta"
+                  maxLength={80}
+                  required
+                  aria-invalid={Boolean(visibleErrorFor('location', draft.location))}
+                  className={`mt-1 w-full rounded-xl border bg-transparent px-3 py-2 text-sm outline-none ${visibleErrorFor('location', draft.location) ? 'border-rose-500 focus:border-rose-600' : 'border-black/15 focus:border-emerald-600 dark:border-white/15'}`}
+                />
+                {visibleErrorFor('location', draft.location) && <span role="alert" className="mt-1 block text-[11px] font-semibold text-rose-600">{visibleErrorFor('location', draft.location)}</span>}
               </label>
+
               <label className="block">
-                <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Bio</span>
-                <textarea value={draft.bio ?? ''} onChange={(e) => setDraft((d) => ({ ...d, bio: e.target.value }))} placeholder="Tell us about yourself…" className="mt-1 min-h-[64px] w-full rounded-xl border border-black/15 bg-transparent px-3 py-2 text-sm outline-none focus:border-emerald-600 dark:border-white/15" />
+                <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                  Bio <span aria-hidden className="text-rose-500">*</span>
+                </span>
+                <textarea
+                  value={draft.bio ?? ''}
+                  onChange={(e) => { setDraft((d) => ({ ...d, bio: e.target.value })); setFieldErrors((x) => ({ ...x, bio: undefined })); touchField('bio') }}
+                  onBlur={() => touchField('bio')}
+                  placeholder="Tell us about yourself…"
+                  maxLength={240}
+                  required
+                  aria-invalid={Boolean(visibleErrorFor('bio', draft.bio))}
+                  className={`mt-1 min-h-[64px] w-full rounded-xl border bg-transparent px-3 py-2 text-sm outline-none ${visibleErrorFor('bio', draft.bio) ? 'border-rose-500 focus:border-rose-600' : 'border-black/15 focus:border-emerald-600 dark:border-white/15'}`}
+                />
+                {visibleErrorFor('bio', draft.bio) && <span role="alert" className="mt-1 block text-[11px] font-semibold text-rose-600">{visibleErrorFor('bio', draft.bio)}</span>}
               </label>
+
               <label className="block">
-                <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Website / Citation Link</span>
-                <input value={draft.link ?? ''} onChange={(e) => setDraft((d) => ({ ...d, link: e.target.value }))} placeholder="panaceamed.id" className="mt-1 w-full rounded-xl border border-black/15 bg-transparent px-3 py-2 text-sm outline-none focus:border-emerald-600 dark:border-white/15" />
+                <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                  Website / Citation Link <span aria-hidden className="text-rose-500">*</span>
+                </span>
+                <input
+                  type="url"
+                  value={draft.link ?? ''}
+                  onChange={(e) => { setDraft((d) => ({ ...d, link: e.target.value })); setFieldErrors((x) => ({ ...x, link: undefined })); touchField('link') }}
+                  onBlur={() => touchField('link')}
+                  placeholder="https://panaceamed.id"
+                  required
+                  aria-invalid={Boolean(visibleErrorFor('link', draft.link))}
+                  className={`mt-1 w-full rounded-xl border bg-transparent px-3 py-2 text-sm outline-none ${visibleErrorFor('link', draft.link) ? 'border-rose-500 focus:border-rose-600' : 'border-black/15 focus:border-emerald-600 dark:border-white/15'}`}
+                />
+                {visibleErrorFor('link', draft.link) && <span role="alert" className="mt-1 block text-[11px] font-semibold text-rose-600">{visibleErrorFor('link', draft.link)}</span>}
               </label>
             </div>
 
-            <button type="button" data-pmd-native="true" onClick={saveProfile} style={{ backgroundColor: '#047857', color: '#ffffff' }} className="mt-5 w-full rounded-2xl py-3 text-base font-bold">Save Profile</button>
+            {!isEditFormValid && (
+              <p className="mt-4 text-center text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                Complete all required fields (<span className="text-rose-500">*</span>) with valid values to enable Save.
+              </p>
+            )}
+            <button
+              type="button"
+              data-pmd-native="true"
+              onClick={saveProfile}
+              disabled={!isEditFormValid || busy}
+              style={{ backgroundColor: '#047857', color: '#ffffff' }}
+              className="mt-3 w-full cursor-pointer rounded-2xl py-3 text-base font-bold transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              {busy ? 'Uploading photo…' : 'Save Profile'}
+            </button>
           </div>
         </div>
         </Portal>
@@ -708,6 +931,15 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
         </Suspense>
       )}
     </div>
+  )
+}
+
+function AvatarCameraIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+      <circle cx="12" cy="13" r="4" />
+    </svg>
   )
 }
 

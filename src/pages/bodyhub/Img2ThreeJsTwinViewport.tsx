@@ -396,11 +396,11 @@ export default function Img2ThreeJsTwinViewport({ capturedFrameCount = 0 }: Img2
               <input type="file" accept="image/*" onChange={handleLocalReferencePhoto} className="sr-only" />
             </label>
             {(['female', 'male'] as const).map((s) => (
-              <button key={s} type="button" onClick={() => setSex(s)} aria-pressed={sex === s} className={`min-h-9 rounded-xl border px-2.5 font-black uppercase ${sex === s ? 'border-cyan-300 bg-cyan-500/25 text-white' : 'border-white/15 text-slate-300'}`}>
+              <button key={s} type="button" data-pmd-native="true" onClick={() => setSex(s)} aria-pressed={sex === s} className={`min-h-9 cursor-pointer rounded-xl border px-2.5 font-black uppercase transition ${sex === s ? 'border-cyan-300 bg-cyan-500/25 text-white' : 'border-white/15 bg-white/[0.06] text-slate-200 hover:bg-white/[0.12]'}`}>
                 {s}
               </button>
             ))}
-            <button type="button" onClick={exportCadJson} className="min-h-[44px] rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-3 font-black text-emerald-100 hover:bg-emerald-500/25">
+            <button type="button" data-pmd-native="true" onClick={exportCadJson} className="min-h-[44px] cursor-pointer rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-3 font-black text-emerald-100 transition hover:bg-emerald-500/25">
               Export CAD JSON
             </button>
           </div>
@@ -418,12 +418,12 @@ export default function Img2ThreeJsTwinViewport({ capturedFrameCount = 0 }: Img2
 
           <div className="flex flex-wrap items-center gap-1 font-mono text-xs">
             {(['neutral', 'gait', 'squat'] as const).map((pm) => (
-              <button key={pm} type="button" onClick={() => setPostureMode(pm)} aria-pressed={postureMode === pm} className={`min-h-[44px] rounded-lg border px-2.5 font-bold uppercase ${postureMode === pm ? 'border-amber-300 bg-amber-500/20 text-amber-100' : 'border-white/10 text-slate-400'}`}>
+              <button key={pm} type="button" data-pmd-native="true" onClick={() => setPostureMode(pm)} aria-pressed={postureMode === pm} className={`min-h-[44px] cursor-pointer rounded-lg border px-2.5 font-bold uppercase transition ${postureMode === pm ? 'border-amber-300 bg-amber-500/20 text-amber-100' : 'border-white/15 bg-white/[0.06] text-slate-300 hover:bg-white/[0.12]'}`}>
                 CAE: {pm}
               </button>
             ))}
             {(['none', 'axial', 'sagittal'] as const).map((ax) => (
-              <button key={ax} type="button" onClick={() => setClipAxis(ax)} aria-pressed={clipAxis === ax} className={`min-h-[44px] rounded-lg border px-2.5 font-bold uppercase ${clipAxis === ax ? 'border-violet-300 bg-violet-500/20 text-violet-100' : 'border-white/10 text-slate-400'}`}>
+              <button key={ax} type="button" data-pmd-native="true" onClick={() => setClipAxis(ax)} aria-pressed={clipAxis === ax} className={`min-h-[44px] cursor-pointer rounded-lg border px-2.5 font-bold uppercase transition ${clipAxis === ax ? 'border-violet-300 bg-violet-500/20 text-violet-100' : 'border-white/15 bg-white/[0.06] text-slate-300 hover:bg-white/[0.12]'}`}>
                 CAD Slice: {ax}
               </button>
             ))}
