@@ -73,7 +73,7 @@ assert.ok(realRoutes.length >= 200, `router inventory unexpectedly small (${real
 assert.deepEqual(auditFeatureMap(FEATURE_MAP, { routes: realRoutes }), [])
 
 const worlds = featureMapWorlds()
-assert.equal(worlds.length, 6, 'orbit on Home must expose exactly 6 worlds (<=6 primary choices)')
+assert.deepEqual(worlds.map((world) => world.id), ['body', 'clinical', 'for-you'], 'orbit on Home offers the other three superpages')
 assert.equal(Object.keys(FEATURE_MAP).length, SUPER_PAGES.length, 'every canonical super-page must be mapped')
 for (const page of SUPER_PAGES) {
   const nodes = featureMapNodes(page.id)
@@ -88,6 +88,11 @@ for (const page of SUPER_PAGES) {
 }
 
 assert.ok(ALL_FEATURE_WIDGETS.length >= 150, `expected >= 150 visual feature widgets, got ${ALL_FEATURE_WIDGETS.length}`)
+// Former orbit features that no longer fit a six-choice orbit stay reachable through the catalog.
+const catalogRoutes = new Set(ALL_FEATURE_WIDGETS.map((widget) => widget.to.split('?')[0]))
+for (const route of ['/body-explorer', '/electrophysiology', '/frontier-health', '/med-reminders', '/pharmacy', '/clinical-scores', '/osce-ukmppd', '/knowledge-bridge', '/wellness-hub', '/messages', '/clubs', '/logs']) {
+  assert.ok(catalogRoutes.has(route), `${route} dropped out of the feature catalog`)
+}
 for (const widget of ALL_FEATURE_WIDGETS) {
   const path = widget.to.split('?')[0]
   assert.ok(realRouteSet.has(path), `widget route ${path} missing from main.tsx`)
@@ -125,28 +130,28 @@ const cloneMap = (): Record<SuperPageId, FeatureMapNode[]> =>
 // Exact word-count boundaries: 3-word label + 6-word cue pass; 4-word label + 7-word cue fail.
 {
   const atLimit = cloneMap()
-  atLimit.records[0] = { id: 'health-data', label: 'One Two Three', cue: 'One two three four five six', to: '/health-data' }
+  atLimit.body[0] = { id: 'health-data', label: 'One Two Three', cue: 'One two three four five six', to: '/health-data' }
   assert.deepEqual(auditFeatureMap(atLimit, { routes: realRoutes }), [])
 
   const overLabel = cloneMap()
-  overLabel.records[0] = { id: 'health-data', label: 'One Two Three Four', cue: 'Short cue', to: '/health-data' }
+  overLabel.body[0] = { id: 'health-data', label: 'One Two Three Four', cue: 'Short cue', to: '/health-data' }
   assert.ok(auditFeatureMap(overLabel, { routes: realRoutes }).some((p) => p.includes('label over 3 words')))
 
   const overCue = cloneMap()
-  overCue.records[0] = { id: 'health-data', label: 'Data', cue: 'One two three four five six seven', to: '/health-data' }
+  overCue.body[0] = { id: 'health-data', label: 'Data', cue: 'One two three four five six seven', to: '/health-data' }
   assert.ok(auditFeatureMap(overCue, { routes: realRoutes }).some((p) => p.includes('cue over 6 words')))
 }
 
 // ── 3. NEGATIVE (PAIRED): every rule must reject its exact violation by name.
 {
   const sevenNodes = cloneMap()
-  sevenNodes.human.push({ id: 'extra', label: 'Extra', cue: 'Too many', to: '/gene-info' })
+  sevenNodes.body.push({ id: 'extra', label: 'Extra', cue: 'Too many', to: '/gene-info' })
   assert.ok(auditFeatureMap(sevenNodes, { routes: realRoutes }).some((p) => p.includes('7 choices > 6')))
 
   for (const blocked of ['/visit-os', '/poli', '/owner', '/doctor-review']) {
     assert.ok(FEATURE_MAP_BLOCKED_ROUTES.has(blocked))
     const withBlocked = cloneMap()
-    withBlocked.simulate[0] = { id: 'blocked-test', label: 'Blocked', cue: 'Should fail', to: blocked }
+    withBlocked.body[0] = { id: 'blocked-test', label: 'Blocked', cue: 'Should fail', to: blocked }
     assert.ok(
       auditFeatureMap(withBlocked, { routes: [...realRoutes, blocked] }).some((p) => p.includes('blocked')),
       `blocked route ${blocked} slipped through`,
@@ -154,20 +159,21 @@ const cloneMap = (): Record<SuperPageId, FeatureMapNode[]> =>
   }
 
   const invented = cloneMap()
-  invented.records[0] = { id: 'ghost', label: 'Ghost', cue: 'Missing route', to: '/new-top-page' }
+  invented.clinical[0] = { id: 'ghost', label: 'Ghost', cue: 'Missing route', to: '/new-top-page' }
   assert.ok(auditFeatureMap(invented, { routes: realRoutes }).some((p) => p.includes('does not exist in the router')))
 
+  // The For You firewall: a medical record never sits under For You.
   const wrongCat = cloneMap()
-  wrongCat.human[0] = { id: 'misplaced', label: 'Record', cue: 'Wrong group', to: '/emr' }
-  assert.ok(auditFeatureMap(wrongCat, { routes: realRoutes }).some((p) => p.includes('resolves to records')))
+  wrongCat['for-you'][0] = { id: 'misplaced', label: 'Record', cue: 'Wrong group', to: '/emr' }
+  assert.ok(auditFeatureMap(wrongCat, { routes: realRoutes }).some((p) => p.includes('resolves to clinical')))
 
   const duplicate = cloneMap()
-  duplicate.records.push({ id: 'dup', label: 'Body', cue: 'Dup route', to: '/body-explorer' })
+  duplicate.clinical.push({ id: 'dup', label: 'Atlas', cue: 'Dup route', to: '/body-exposure' })
   assert.ok(auditFeatureMap(duplicate, { routes: realRoutes }).some((p) => p.includes('already mapped')))
 
   for (const word of ['Mode lokal', 'HIPAA ready', 'Certified medical']) {
     const badCopy = cloneMap()
-    badCopy.records[0] = { id: 'health-data', label: 'Data', cue: word, to: '/health-data' }
+    badCopy.body[0] = { id: 'health-data', label: 'Data', cue: word, to: '/health-data' }
     assert.ok(
       auditFeatureMap(badCopy, { routes: realRoutes }).some((p) => p.includes('forbidden copy')),
       `forbidden copy "${word}" slipped through`,
@@ -219,4 +225,4 @@ for (const bridgeRoute of ['/fitness-hub', '/clinical-hub', '/?t=for-you', '/bod
 }
 assert.ok(orbitSource.includes('radialWedgePath('), 'FeatureMapOrbit missing concentric segmented radial action wheel wedges')
 
-console.log(`feature-map-game-hub: 7 canonical worlds, ${ALL_FEATURE_WIDGETS.length} visual widgets, ${realRoutes.length} real routes verified, mobile gap ${mobileGap.toFixed(1)}px, positive+negative+boundary+sabotage PASS`)
+console.log(`feature-map-game-hub: 4 superpages, ${ALL_FEATURE_WIDGETS.length} visual widgets, ${realRoutes.length} real routes verified, mobile gap ${mobileGap.toFixed(1)}px, positive+negative+boundary+sabotage PASS`)

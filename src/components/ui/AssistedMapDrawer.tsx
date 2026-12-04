@@ -1,14 +1,11 @@
-import { IconActivity, IconBook, IconEMR, IconHeart, IconSparkle, IconStethoscope, IconUser } from '../icons'
+import { IconActivity, IconHeart, IconHome, IconStethoscope, IconUser } from '../icons'
 import type { SuperPageId } from '../../lib/superPages'
 import FeatureMapOrbit from './FeatureMapOrbit'
 
 const ASSISTED_MAP_ICONS = {
-  human: IconActivity,
-  health: IconHeart,
+  home: IconHome,
+  body: IconActivity,
   clinical: IconStethoscope,
-  explore: IconBook,
-  simulate: IconSparkle,
-  records: IconEMR,
   'for-you': IconUser,
 } satisfies Record<SuperPageId, typeof IconHeart>
 

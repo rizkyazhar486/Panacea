@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { OneShape } from '../OneShape'
 import { hitungScrollAgarTerlihat } from '../../lib/railViewport'
+import { isSpatialSurface } from '../../lib/superPages'
 import '../../styles/superpage-cohesion-v1.css'
 
 // Four destinations: Home, Body, Clinical, For You. "Your Body" and "Open 3D" were two doors to the same
@@ -54,9 +55,12 @@ export function PanaceaZoneNav() {
     if (Math.abs(next - rail.scrollLeft) > 1) rail.scrollLeft = next
   }, [location.pathname, location.search])
 
+  // The shell already shows the four superpages; only a phone on a full-screen 3D surface loses its bottom bar.
+  if (!isSpatialSurface(pathname, location.search)) return null
+
   return (
     <nav
-      className="relative mx-auto flex min-h-[52px] w-full items-center justify-center rounded-[20px] border border-black/[.06] bg-slate-900/[.055] p-1.5 backdrop-blur-xl dark:border-white/[.08] dark:bg-[#01040a]/90 dark:shadow-[0_12px_36px_rgba(0,0,0,.22)] sm:mx-0 sm:min-h-[56px] sm:w-auto sm:max-w-fit"
+      className="relative mx-auto flex min-h-[52px] w-full md:hidden items-center justify-center rounded-[20px] border border-black/[.06] bg-slate-900/[.055] p-1.5 backdrop-blur-xl dark:border-white/[.08] dark:bg-[#01040a]/90 dark:shadow-[0_12px_36px_rgba(0,0,0,.22)] sm:mx-0 sm:min-h-[56px] sm:w-auto sm:max-w-fit"
       aria-label="Panacea super pages"
     >
       <div

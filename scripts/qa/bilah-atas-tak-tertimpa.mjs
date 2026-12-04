@@ -131,7 +131,7 @@ try {
     scrollWidth: node.scrollWidth,
     clientWidth: node.clientWidth,
   }))
-  if (!/^Health\s*›\s*Move\s*›\s*Training$/i.test(infoHierarki.text)) {
+  if (!/^For You\s*›\s*Move\s*›\s*Training$/i.test(infoHierarki.text)) {
     throw new Error(`hierarki mobile salah: "${infoHierarki.text}"`)
   }
   if (infoHierarki.scrollWidth > infoHierarki.clientWidth + 1) {
@@ -146,7 +146,7 @@ try {
 
   console.log(
     `Bilah atas lulus: spanduk harian tampil dan TIDAK menimpa bilah, ${nama.length} tombol navigasi ` +
-    'benar-benar teratas di titiknya, hierarki Health › Move › Training terbaca utuh, lebar halaman 390px, nol galat halaman.',
+    'benar-benar teratas di titiknya, hierarki For You › Move › Training terbaca utuh, lebar halaman 390px, nol galat halaman.',
   )
 } catch (e) {
   gagal = e

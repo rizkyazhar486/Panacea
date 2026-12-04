@@ -1,20 +1,16 @@
 import { getProductSpace, productSpaceForRoute, routePathOnly, type ProductSpaceId } from './productSpaces'
 
 /**
- * Category pages are the product-level surfaces of Panacea.
+ * The four superpages of Panacea: HOME, BODY, CLINICAL, FOR YOU.
  *
- * A page is a semantic category/lens over the same canonical human state,
- * never a feature-owned state store. Individual routes remain alive beneath
- * these categories and stay searchable.
+ * A superpage is a lens over the same canonical human state, never a
+ * feature-owned state store. Every route stays alive beneath exactly one
+ * superpage and stays searchable; nothing else is a top-level destination.
+ *
+ * FOR YOU is firewalled from CLINICAL: records, EMR and clinical tools always
+ * resolve to CLINICAL, never to FOR YOU.
  */
-export type SuperPageId =
-  | 'human'
-  | 'health'
-  | 'clinical'
-  | 'explore'
-  | 'simulate'
-  | 'records'
-  | 'for-you'
+export type SuperPageId = 'home' | 'body' | 'clinical' | 'for-you'
 
 export type SuperPageDefinition = {
   id: SuperPageId
@@ -23,122 +19,93 @@ export type SuperPageDefinition = {
   to: string
   cue: string
   stateSource: 'canonical-human-state'
-  lens: 'human' | 'health' | 'clinical' | 'knowledge' | 'simulation' | 'records' | 'personal'
 }
 
 export const SUPER_PAGES: readonly SuperPageDefinition[] = [
   {
-    id: 'human',
-    label: 'Human',
-    shortLabel: 'Human',
-    to: '/body-explorer',
-    cue: 'Anatomy · physiology · imaging',
+    id: 'home',
+    label: 'Home',
+    shortLabel: 'Home',
+    to: '/',
+    cue: 'Today · search · alerts',
     stateSource: 'canonical-human-state',
-    lens: 'human',
   },
   {
-    id: 'health',
-    label: 'Health',
-    shortLabel: 'Health',
-    to: '/fitness-hub',
-    cue: 'Prevention · performance · recovery',
+    id: 'body',
+    label: 'Body',
+    shortLabel: 'Body',
+    to: '/tubuh',
+    cue: 'Anatomy · physiology · simulation',
     stateSource: 'canonical-human-state',
-    lens: 'health',
   },
   {
     id: 'clinical',
     label: 'Clinical',
     shortLabel: 'Clinical',
     to: '/clinical-hub',
-    cue: 'Care · reasoning · treatment',
+    cue: 'Care · records · learning',
     stateSource: 'canonical-human-state',
-    lens: 'clinical',
-  },
-  {
-    id: 'explore',
-    label: 'Explore',
-    shortLabel: 'Explore',
-    to: '/med-study',
-    cue: 'Knowledge · evidence · education',
-    stateSource: 'canonical-human-state',
-    lens: 'knowledge',
-  },
-  {
-    id: 'simulate',
-    label: 'Simulate',
-    shortLabel: 'Sim',
-    to: '/health-simulator',
-    cue: 'What-if · procedures · models',
-    stateSource: 'canonical-human-state',
-    lens: 'simulation',
-  },
-  {
-    id: 'records',
-    label: 'Records',
-    shortLabel: 'Records',
-    to: '/health-data',
-    cue: 'Timeline · devices · medical record',
-    stateSource: 'canonical-human-state',
-    lens: 'records',
   },
   {
     id: 'for-you',
     label: 'For You',
     shortLabel: 'For You',
     to: '/?t=for-you',
-    cue: 'Life · people · account',
+    cue: 'Training · devices · community',
     stateSource: 'canonical-human-state',
-    lens: 'personal',
   },
 ] as const
 
 const SPACE_TO_SUPERPAGE: Readonly<Record<ProductSpaceId, SuperPageId>> = {
-  today: 'health',
-  body: 'human',
-  move: 'health',
-  learn: 'explore',
+  today: 'home',
+  body: 'body',
+  move: 'for-you',
+  learn: 'clinical',
   care: 'clinical',
-  discover: 'simulate',
+  discover: 'body',
   community: 'for-you',
-  system: 'for-you',
+  system: 'home',
 }
 
 /**
- * Cross-cutting records are intentionally promoted out of their feature space.
- * They are the longitudinal evidence/timeline lens on the same human, not a
- * separate clinical reality.
+ * Routes whose superpage differs from their legacy product space. Each one
+ * names where the route actually lives under the four-superpage law.
  */
-const RECORD_ROUTES = new Set([
-  '/health-data',
-  '/emr',
-  '/logs',
-])
-
-/**
- * Longevity/wellness routes are health-state interpretation and prevention,
- * even though the legacy product-space taxonomy classified them as discovery.
- */
-const HEALTH_DISCOVERY_ROUTES = new Set([
-  '/wellness-hub',
-  '/longevity',
-  '/longevity-science',
-  '/longevity-game-center',
-  '/biological-age',
-  '/aesthetic',
-])
-
-const PERSONAL_ROUTES = new Set([
-  '/profile',
-  '/notifications',
-  '/notifikasi',
+const ROUTE_OVERRIDES: ReadonlyMap<string, SuperPageId> = new Map([
+  // The body itself and the person's own body data.
+  ['/tubuh', 'body'],
+  // The body workspace: atlas, twin and the movement tabs that act on the same body.
+  ['/fitness-hub', 'body'],
+  ['/scan', 'body'],
+  ['/body-exposure', 'body'],
+  ['/health-data', 'body'],
+  // Records, CDSS and the contributor -> verifier loop are clinical.
+  ['/emr', 'clinical'],
+  ['/architecture', 'clinical'],
+  ['/marketplace', 'clinical'],
+  ['/my-materials', 'clinical'],
+  // Wearables, lifestyle, longevity and people are For You.
+  ['/sync', 'for-you'],
+  ['/profile', 'for-you'],
+  ['/reality-check', 'for-you'],
+  ['/wellness-hub', 'for-you'],
+  ['/longevity', 'for-you'],
+  ['/longevity-science', 'for-you'],
+  ['/longevity-curriculum', 'for-you'],
+  ['/longevity-game-center', 'for-you'],
+  ['/biological-age', 'for-you'],
+  ['/aesthetic', 'for-you'],
+  ['/store', 'for-you'],
+  ['/vault', 'for-you'],
+  ['/dek-connect', 'for-you'],
+  ['/verifikasi-connect', 'for-you'],
+  ['/tinjau-connect', 'for-you'],
+  // Daily notes are part of today.
+  ['/logs', 'home'],
 ])
 
 export function superPageForRoute(to: string, group = ''): SuperPageId {
-  const path = routePathOnly(to)
-  if (RECORD_ROUTES.has(path)) return 'records'
-  if (HEALTH_DISCOVERY_ROUTES.has(path)) return 'health'
-  if (PERSONAL_ROUTES.has(path)) return 'for-you'
-  return SPACE_TO_SUPERPAGE[productSpaceForRoute(to, group)]
+  return ROUTE_OVERRIDES.get(routePathOnly(to)) ?? SPACE_TO_SUPERPAGE[productSpaceForRoute(to, group)]
 }
 
 export function getSuperPage(id: SuperPageId): SuperPageDefinition {
@@ -147,6 +114,15 @@ export function getSuperPage(id: SuperPageId): SuperPageDefinition {
 
 export function superPageEntryForRoute(to: string, group = ''): string {
   return getSuperPage(superPageForRoute(to, group)).to
+}
+
+/**
+ * Full-screen 3D surfaces give the body the whole phone screen, so the shell hides its bottom bar there.
+ * Everywhere else the shell already shows the four superpages (header on wide screens, bottom bar on phones).
+ */
+export function isSpatialSurface(pathname: string, search: string): boolean {
+  if (pathname.startsWith('/body-explorer')) return true
+  return pathname === '/fitness-hub' && new URLSearchParams(search).get('view') === 'body-exposure'
 }
 
 export type CategoryPageContext = {
@@ -158,12 +134,10 @@ export type CategoryPageContext = {
 }
 
 /**
- * Integration contract for every category page.
+ * Integration contract for every superpage.
  *
- * All category pages project the same canonical human state. Changing category
+ * All superpages project the same canonical human state. Changing superpage
  * changes the lens and task context, not the person/state being represented.
- * The connected category IDs are deliberately explicit so future contextual
- * navigation can reuse this contract rather than inventing page-local bridges.
  */
 export function categoryPageContextForRoute(to: string, group = ''): CategoryPageContext {
   const category = getSuperPage(superPageForRoute(to, group))
@@ -179,28 +153,22 @@ export function categoryPageContextForRoute(to: string, group = ''): CategoryPag
 }
 
 /**
- * Category page that must be marked active in the command drawer.
- *
- * Home is an entry surface, not a category. Only explicit ?t=for-you makes
- * For You active on '/'. Every child route resolves to exactly one category.
+ * The superpage marked active in the primary navigation. Every location has
+ * exactly one; '/' is Home unless the For You tab (?t=for-you) is open.
  */
-export function activeSuperPageForLocation(
-  pathname: string,
-  search = '',
-  group = '',
-): SuperPageId | null {
-  const path = routePathOnly(pathname)
-  if (path === '/') {
-    return new URLSearchParams(search).get('t') === 'for-you' ? 'for-you' : null
+export function activeSuperPageForLocation(pathname: string, search = '', group = ''): SuperPageId {
+  if (routePathOnly(pathname) === '/') {
+    return new URLSearchParams(search).get('t') === 'for-you' ? 'for-you' : 'home'
   }
   return superPageForRoute(pathname, group)
 }
 
 /**
- * One compact location line: Category page -> product space -> feature view.
+ * One compact location line: superpage -> product space -> feature view,
+ * e.g. For You -> Move -> Training.
  *
- * This preserves deep feature routes without presenting each feature as a
- * first-class page. Example: Health -> Move -> Training.
+ * The product space is shown only when it belongs to the same superpage, so
+ * an overridden route never reads as living in two places (Body -> Today).
  */
 export function navigationHierarchyForRoute(
   to: string,
@@ -209,9 +177,10 @@ export function navigationHierarchyForRoute(
   options: { compactSuperPage?: boolean } = {},
 ): string[] {
   const context = categoryPageContextForRoute(to, group)
+  const spaceBelongsHere = SPACE_TO_SUPERPAGE[context.productSpace.id] === context.category.id
   const labels = [
     options.compactSuperPage ? context.category.shortLabel : context.category.label,
-    context.productSpace.shortLabel,
+    spaceBelongsHere ? context.productSpace.shortLabel : '',
     pageTitle.trim(),
   ]
   const seen = new Set<string>()

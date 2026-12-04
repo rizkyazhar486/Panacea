@@ -18,10 +18,10 @@ const routes = [...main.matchAll(/<Route\s+path="([^"]+)"/g)]
   .map((match) => match[1])
   .filter((route) => route !== '*')
 
-const categoryIds = ['human', 'health', 'clinical', 'explore', 'simulate', 'records', 'for-you'] as const
+const categoryIds = ['home', 'body', 'clinical', 'for-you'] as const
 const categoryIdSet = new Set<string>(categoryIds)
 
-chk('exactly seven category pages define the primary product model', SUPER_PAGES.length === categoryIds.length)
+chk('exactly four superpages define the primary product model', SUPER_PAGES.length === categoryIds.length)
 chk(
   'stable category-page identities exist',
   categoryIds.every((id) => SUPER_PAGES.some((space) => space.id === id)),

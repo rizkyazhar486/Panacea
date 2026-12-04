@@ -67,7 +67,7 @@ import { NAV_UNTUK_PENGATURAN } from '../../data/navPengaturan'
 import { ambilTersembunyi, saring, langgananFitur } from '../../lib/fiturTersembunyi'
 import { autoIsiDariPerangkat } from '../../lib/autoIsi'
 import { useCommandBar } from '../useCommandBar'
-import { SUPER_PAGES, activeSuperPageForLocation, navigationHierarchyForRoute } from '../../lib/superPages'
+import { SUPER_PAGES, activeSuperPageForLocation, isSpatialSurface, navigationHierarchyForRoute, type SuperPageId } from '../../lib/superPages'
 import { judulRute } from '../../lib/judulRute'
 import '../../styles/command-bar.css'
 import '../../styles/superpage-convergence.css'
@@ -326,12 +326,13 @@ const riskLabel: Record<string, string> = {
   immunocompromised: 'Immunocompromised',
 }
 
-const PRIMARY_DESTINATIONS = [
-  { to: '/', label: 'Home', end: true, Icon: IconHome },
-  { to: '/scan', label: 'Scan', end: false, Icon: IconActivity },
-  { to: '/sync', label: 'Sync', end: false, Icon: IconChartUp },
-  { to: '/profile', label: 'Profile', end: false, Icon: IconUser },
-] as const
+// The four superpages are the only primary destinations, on every screen size.
+const SUPERPAGE_ICONS = {
+  home: IconHome,
+  body: IconActivity,
+  clinical: IconStethoscope,
+  'for-you': IconUser,
+} satisfies Record<SuperPageId, typeof IconHome>
 
 export function Shell({ children }: { children: ReactNode }) {
   useBahasa() // menggambar ulang saat bahasanya berganti
@@ -634,7 +635,6 @@ export function Shell({ children }: { children: ReactNode }) {
   const judul = judulHalaman
   const ruteAktif = ruteNavAktif
   const superPageAktif = activeSuperPageForLocation(loc.pathname, loc.search, ruteAktif?.group ?? '')
-  const homeAktif = loc.pathname === '/' && superPageAktif === null
   const judulBilah = loc.pathname === '/'
     ? judul
     : navigationHierarchyForRoute(loc.pathname, ruteAktif?.group ?? '', judul).join(' › ')
@@ -656,8 +656,7 @@ export function Shell({ children }: { children: ReactNode }) {
     items.filter((n) => !['/', '/settings', '/legal', '/architecture'].includes(n.to)),
   ).slice(0, 8)
   const onHome = loc.pathname === '/'
-  const bodyExposureView = loc.pathname === '/fitness-hub' && new URLSearchParams(loc.search).get('view') === 'body-exposure'
-  const spatialSurface = loc.pathname.startsWith('/body-explorer') || bodyExposureView
+  const spatialSurface = isSpatialSurface(loc.pathname, loc.search)
 
   return (
     <div
@@ -729,37 +728,30 @@ export function Shell({ children }: { children: ReactNode }) {
             </h1>
           </div>
 
-          {/* 4 Clean Primary Speed Destinations: Home | Scan | Sync | Profile */}
+          {/* The four superpages: Home | Body | Clinical | For You */}
           <nav aria-label="Primary destinations" className="hidden items-center gap-1 md:flex">
-            {PRIMARY_DESTINATIONS.map((dest) => (
-              <NavLink
-                key={dest.to}
-                to={dest.to}
-                end={dest.end}
-                className={({ isActive }) =>
-                  `inline-flex min-h-[40px] items-center rounded-full px-3 text-xs font-bold transition ${
-                    isActive
+            {SUPER_PAGES.map((page) => {
+              const active = superPageAktif === page.id
+              return (
+                <Link
+                  key={page.id}
+                  to={page.to}
+                  aria-current={active ? 'page' : undefined}
+                  data-superpage-active={active ? 'true' : 'false'}
+                  className={`inline-flex min-h-[40px] items-center rounded-full px-3 text-xs font-bold transition ${
+                    active
                       ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200'
                       : 'text-neutral-700 hover:bg-black/5 hover:text-ink dark:text-slate-200 dark:hover:bg-white/10 dark:hover:text-white'
-                  }`
-                }
-              >
-                {dest.label}
-              </NavLink>
-            ))}
+                  }`}
+                >
+                  {page.label}
+                </Link>
+              )
+            })}
           </nav>
 
           {spacesOpen && (
             <div className="pmd-command-spaces" aria-label="Panacea spaces">
-              <Link
-                to="/"
-                className="pmd-command-space-link"
-                aria-current={homeAktif ? 'page' : undefined}
-                data-superpage-active={homeAktif ? 'true' : 'false'}
-                onClick={() => setSpacesOpen(false)}
-              >
-                <span>Home</span><span aria-hidden>⌂</span>
-              </Link>
               {SUPER_PAGES.map((space) => {
                 const active = superPageAktif === space.id
                 return (
@@ -776,6 +768,9 @@ export function Shell({ children }: { children: ReactNode }) {
                 )
               })}
               <div className="my-1 h-px bg-black/5 dark:bg-white/10" aria-hidden />
+              <NavLink to="/profile" className="pmd-command-space-link" onClick={() => setSpacesOpen(false)}>
+                <span>Profile</span><IconUser size={15} />
+              </NavLink>
               <NavLink to="/settings" className="pmd-command-space-link">
                 <span>Settings</span><IconSettings size={15} />
               </NavLink>
@@ -1194,7 +1189,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </Suspense>
       )}
 
-      {/* Global Mobile Bottom Navbar (< 768px): cermin langsung dari 4 tujuan utama Desktop (Home · Scan · Sync · Profile) */}
+      {/* Global Mobile Bottom Navbar (< 768px): cermin langsung dari 4 superpage Desktop (Home · Body · Clinical · For You) */}
       {typeof document !== 'undefined' &&
         !spatialSurface &&
         !spacesOpen &&
@@ -1208,32 +1203,37 @@ export function Shell({ children }: { children: ReactNode }) {
               boxShadow: '0 10px 28px rgba(15, 23, 42, 0.14)',
             }}
           >
-            {PRIMARY_DESTINATIONS.map(({ to, label, end, Icon }) => (
-              <NavLink
-                key={`mobile-nav-${to}`}
-                to={to}
-                end={end}
-                data-pmd-native="true"
-                className="flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-[18px] px-1 py-1 text-[10px] font-semibold transition-colors focus:outline-none"
-                style={({ isActive }) =>
-                  isActive
-                    ? {
-                        backgroundColor: 'var(--surface-primary)',
-                        color: 'var(--accent-brand)',
-                        border: '1px solid var(--separator)',
-                        boxShadow: '0 1px 3px rgba(0, 0, 0, 0.08)',
-                      }
-                    : {
-                        backgroundColor: 'transparent',
-                        color: 'var(--text-secondary)',
-                        border: '1px solid transparent',
-                      }
-                }
-              >
-                <Icon size={17} />
-                <span className="truncate">{label}</span>
-              </NavLink>
-            ))}
+            {SUPER_PAGES.map((page) => {
+              const Icon = SUPERPAGE_ICONS[page.id]
+              const active = superPageAktif === page.id
+              return (
+                <Link
+                  key={`mobile-nav-${page.id}`}
+                  to={page.to}
+                  aria-current={active ? 'page' : undefined}
+                  data-superpage-active={active ? 'true' : 'false'}
+                  data-pmd-native="true"
+                  className="flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-[18px] px-1 py-1 text-[10px] font-semibold transition-colors focus:outline-none"
+                  style={
+                    active
+                      ? {
+                          backgroundColor: 'var(--surface-primary)',
+                          color: 'var(--accent-brand)',
+                          border: '1px solid var(--separator)',
+                          boxShadow: '0 1px 3px rgba(0, 0, 0, 0.08)',
+                        }
+                      : {
+                          backgroundColor: 'transparent',
+                          color: 'var(--text-secondary)',
+                          border: '1px solid transparent',
+                        }
+                  }
+                >
+                  <Icon size={17} />
+                  <span className="truncate">{page.shortLabel}</span>
+                </Link>
+              )
+            })}
           </nav>,
           document.body,
         )}

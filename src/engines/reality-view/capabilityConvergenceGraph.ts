@@ -9,7 +9,7 @@ import {
 } from '../../lib/alphaGenomeAtlas.ts'
 import { ORGANEL, type Organel } from '../../lib/cellBio.ts'
 import { DRUG_TARGETS, type DrugTarget } from '../../lib/drugTargets.ts'
-import { FEATURE_MAP, type FeatureMapNode } from '../../lib/navigation/featureMap.ts'
+import { ALL_FEATURE_WIDGETS, type FeatureVisualWidget } from '../../lib/navigation/featureMap.ts'
 import { SUPER_PAGES, type SuperPageDefinition, type SuperPageId } from '../../lib/superPages.ts'
 import type { AnatomicalSystemId } from '../../types/realityView.ts'
 import {
@@ -257,9 +257,8 @@ const SYSTEM_GENE_KEYWORDS: Readonly<Record<AnatomicalSystemId, readonly string[
   reproductive: ['breast', 'ovary', 'reproductive'],
 }
 
-const FEATURE_NODE_INDEX = new Map<string, { readonly categoryId: SuperPageId; readonly node: FeatureMapNode }>(
-  SUPER_PAGES.flatMap((page) => FEATURE_MAP[page.id].map((node) => [node.id, { categoryId: page.id, node }] as const)),
-)
+// The whole feature catalog, not only the six orbit choices per superpage.
+const FEATURE_NODE_INDEX = new Map<string, FeatureVisualWidget>(ALL_FEATURE_WIDGETS.map((widget) => [widget.id, widget]))
 
 const SUPER_PAGE_BY_ID = new Map<SuperPageId, SuperPageDefinition>(SUPER_PAGES.map((p) => [p.id, p]))
 
@@ -271,8 +270,8 @@ const FEATURE_LINK_IDS_BY_SYSTEM: Readonly<Record<AnatomicalSystemId, readonly s
   gastrointestinal: ['lab-decoder', 'organ-vitality', 'emr', 'health-simulator', 'body-exposure'],
   renal: ['calculators', 'clinical-scores', 'lab-decoder', 'organ-vitality', 'health-data'],
   endocrine: ['longevity', 'health-simulator', 'bio-simulators', 'lab-decoder', 'health-data'],
-  immune_lymphatic: ['body-exposure', 'med-study', 'knowledge', 'clinical-hub', 'health-data'],
-  integumentary: ['body-exposure', 'wellness', 'scan', 'clinical-hub', 'profile'],
+  immune_lymphatic: ['body-exposure', 'med-study', 'knowledge-bridge', 'clinical-hub', 'health-data'],
+  integumentary: ['body-exposure', 'wellness-hub', 'scan', 'clinical-hub', 'profile'],
   reproductive: ['body-exposure', 'genome-lab', 'clinical-hub', 'emr', 'med-study'],
 }
 
@@ -282,14 +281,14 @@ export function resolveSystemSuperPageLinks(systemId: AnatomicalSystemId): reado
   for (const id of ids) {
     const hit = FEATURE_NODE_INDEX.get(id)
     if (!hit) continue
-    const cat = SUPER_PAGE_BY_ID.get(hit.categoryId)
+    const cat = SUPER_PAGE_BY_ID.get(hit.category)
     links.push(Object.freeze({
-      id: hit.node.id,
-      categoryId: hit.categoryId,
-      categoryLabel: cat?.shortLabel ?? hit.categoryId,
-      label: hit.node.label,
-      cue: hit.node.cue,
-      to: hit.node.to,
+      id: hit.id,
+      categoryId: hit.category,
+      categoryLabel: cat?.shortLabel ?? hit.category,
+      label: hit.label,
+      cue: hit.cue,
+      to: hit.to,
     }))
   }
   return Object.freeze(links)
