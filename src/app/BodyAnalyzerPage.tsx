@@ -14,9 +14,6 @@ import type { BodySystemId } from '../domains/body-exposure/data/bodySystems'
 import { PusatTubuh } from '../pages/PusatTubuh'
 import { WhenOpened } from '../shared/ui/WhenOpened'
 
-const BodyAnalysisCommandDeck = lazy(() =>
-  import('../components/bodyhub/BodyAnalysisCommandDeck.tsx').then((m) => ({ default: m.BodyAnalysisCommandDeck })),
-)
 const BodyExposureLocalHub = lazy(() =>
   import('../domains/body-exposure/ui/BodyExposureLocalHub.tsx').then((m) => ({ default: m.BodyExposureLocalHub })),
 )
@@ -36,9 +33,6 @@ export default function BodyAnalyzerPage() {
   return (
     <div className="mx-auto w-full max-w-[1280px] space-y-4">
       <h1 className="sr-only">Your Body: body analyzer</h1>
-      <Suspense fallback={null}>
-        <BodyAnalysisCommandDeck focusSystem={system} />
-      </Suspense>
       <div ref={stageRef} className="scroll-mt-16">
         <BodyExposureAtlasHome Viewer={AtlasViewer} sendCamera={sendCamera} focusSystem={system} ScenarioPicker={SearchableSelect} />
         <div className="mt-1 text-right">

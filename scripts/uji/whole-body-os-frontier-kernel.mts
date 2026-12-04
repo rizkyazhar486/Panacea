@@ -112,7 +112,9 @@ for (const file of [
   assert.doesNotMatch(txt, /<video[^>]*autoPlay/s, `${file} must not force autoPlay looping videos`)
 }
 const analyzer = readFileSync('src/app/BodyAnalyzerPage.tsx', 'utf8')
-assert.match(analyzer, /BodyAnalysisCommandDeck/)
+// Body analysis runs inside the Body superpage stage itself, not behind a text deck of links to other pages.
+assert.doesNotMatch(analyzer, /BodyAnalysisCommandDeck/)
+assert.match(analyzer, /<BodyExposureAtlasHome /)
 assert.doesNotMatch(analyzer, /omniscience/i)
 
 console.log('whole-body-os-frontier-kernel: OK')
