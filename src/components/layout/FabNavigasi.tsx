@@ -7,6 +7,7 @@ import { KATALOG_AKSI, SLOT_PER_HALAMAN } from '../../lib/aksiFab'
 import { PemilihAksiFab } from '../PemilihAksiFab'
 import { SlidableRail, type SlidableRailHandle } from '../SlidableRail'
 import { toggleTheme } from '../../lib/theme'
+import { useAtlasStageInView } from '../../lib/interaction/atlasStageInView'
 import { classifyReleasedGesture, DEFAULT_GESTURE_THRESHOLDS } from '../../lib/interaction/gesture'
 import {
   ASSISTIVE_PREFS_EVENT,
@@ -150,6 +151,9 @@ export function FabNavigasi({ onCari, onKembali, tersembunyi = false }: {
   // lembar inspektur dan tab tahapnya di ponsel (terukur di 390x844), jadi ikut disembunyikan di sana.
   const sembunyikanDiBodyExposure = lokasi.pathname === '/body-exposure'
     || (lokasi.pathname === '/fitness-hub' && new URLSearchParams(lokasi.search).get('view') === 'body-exposure')
+  // Halaman lain yang memuat panggung atlas (mis. /tubuh: atlas di atas, angka di bawah): di ponsel tombol hanya
+  // menyingkir selama panggungnya terlihat, supaya tidak menutupi chip lapisan; di bawahnya ia kembali.
+  const atlasTerlihat = useAtlasStageInView()
 
   const [prefs, setPrefs] = useState<AssistivePreferences>(loadAssistivePreferences)
   const [pos, setPos] = useState<AssistivePosition>(() => {
@@ -445,6 +449,7 @@ export function FabNavigasi({ onCari, onKembali, tersembunyi = false }: {
 
   if (sembunyikanDiBodyExplorer) return null
   if (sembunyikanDiBodyExposure) return null
+  if (atlasTerlihat && window.innerWidth < 1024) return null
 
   return (
     <>
