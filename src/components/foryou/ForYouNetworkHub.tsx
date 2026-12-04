@@ -96,6 +96,7 @@ export function ForYouNetworkHub() {
   const [jobLocation, setJobLocation] = useState('')
   const [workMode, setWorkMode] = useState<WorkMode>('any')
   const [channel, setChannel] = useState<(typeof CHANNELS)[number]['id']>('general')
+  const [channelRoomOpen, setChannelRoomOpen] = useState(false)
 
   useEffect(() => {
     setTasks(safeTasks())
@@ -355,15 +356,15 @@ export function ForYouNetworkHub() {
         </div>
       </div>
 
-      <div className="mt-6 border-t border-black/10 pt-4 dark:border-white/10">
+      <div className="mt-5 border-t border-black/10 pt-4 dark:border-white/10">
         <div className="text-[10px] font-bold uppercase tracking-[.14em] text-slate-500 dark:text-slate-400">Channels</div>
         <div className="mt-1 text-sm font-bold text-slate-900 dark:text-white">Slack-like group discussion inside For You</div>
-        <div className="no-scrollbar mt-3 flex gap-2 overflow-x-auto">
+        <div className="no-scrollbar mt-2.5 flex gap-2 overflow-x-auto">
           {CHANNELS.map((item) => (
             <button
               key={item.id}
               type="button"
-              onClick={() => setChannel(item.id)}
+              onClick={() => { setChannel(item.id); setChannelRoomOpen(true) }}
               title={item.copy}
               data-pmd-native="true"
               style={channel === item.id ? { backgroundColor: '#00a857', color: '#ffffff', borderColor: '#00a857' } : undefined}
@@ -377,18 +378,30 @@ export function ForYouNetworkHub() {
             </button>
           ))}
         </div>
-        <div className="mt-3">
-          {account ? (
-            <ConsultChat
-              room={`community-${channel}`}
-              name={account.name}
-              title={CHANNELS.find((item) => item.id === channel)?.label ?? '# channel'}
-              compact
-            />
-          ) : (
-            <div className="pmd-surface-grouped py-6 text-center text-xs text-slate-600 dark:text-slate-300">Sign in to join live group discussion.</div>
-          )}
-        </div>
+        <details
+          open={channelRoomOpen}
+          onToggle={(event) => setChannelRoomOpen(event.currentTarget.open)}
+          className="mt-3 rounded-xl border border-black/10 bg-slate-50/70 px-3.5 py-2.5 dark:border-white/12 dark:bg-white/[.03]"
+        >
+          <summary className="flex min-h-[32px] cursor-pointer list-none items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-100">
+            <span>{CHANNELS.find((item) => item.id === channel)?.label ?? '# channel'} · Live room</span>
+            <span aria-hidden="true" className="text-slate-400">{channelRoomOpen ? '−' : '+'}</span>
+          </summary>
+          {channelRoomOpen ? (
+            <div className="pt-3">
+              {account ? (
+                <ConsultChat
+                  room={`community-${channel}`}
+                  name={account.name}
+                  title={CHANNELS.find((item) => item.id === channel)?.label ?? '# channel'}
+                  compact
+                />
+              ) : (
+                <div className="pmd-surface-grouped py-4 text-center text-xs text-slate-600 dark:text-slate-300">Sign in to join live group discussion.</div>
+              )}
+            </div>
+          ) : null}
+        </details>
         <Prosa kelas="mt-2 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
           Public community channels are for social/work discussion. Do not post private medical records, identifiers or confidential patient information.
         </Prosa>

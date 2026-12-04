@@ -19,7 +19,7 @@ interface WeatherData {
   days: DayForecast[]
 }
 
-type LocStatus = 'idle' | 'locating' | 'denied' | 'ok'
+type LocStatus = 'idle' | 'locating' | 'denied' | 'ok' | 'ask'
 
 function weatherEmoji(code: number): string {
   if (code === 0) return '☀️'
@@ -93,7 +93,26 @@ export function WeatherWidget() {
     )
   }
 
-  useEffect(() => { requestLocation() }, [])
+  // Tidak meminta izin lokasi begitu widget ini tampil di layar: pengguna
+  // belum menyentuh apa pun, jadi pop-up izin asli peramban yang muncul tanpa
+  // diminta hanya terasa seperti diintai. Kalau izin sudah pernah diberikan
+  // sebelumnya, Permissions API membaca itu TANPA memunculkan pop-up, jadi
+  // pengguna lama tetap langsung melihat cuacanya. Kalau belum (atau peramban
+  // tidak mendukung Permissions API), tunggu sentuhan pertama sebelum bertanya.
+  useEffect(() => {
+    let batal = false
+    const permissionsApi = (navigator as { permissions?: { query: (d: { name: string }) => Promise<{ state: string; onchange: (() => void) | null }> } }).permissions
+    if (!permissionsApi) { setStatus('ask'); return }
+    permissionsApi.query({ name: 'geolocation' })
+      .then((izin) => {
+        if (batal) return
+        if (izin.state === 'granted') requestLocation()
+        else setStatus('ask')
+      })
+      .catch(() => { if (!batal) setStatus('ask') })
+    return () => { batal = true }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const weekDays = data?.days.slice(0, 7) ?? []
   const monthDays = data?.days ?? []
@@ -101,12 +120,13 @@ export function WeatherWidget() {
   return (
     <>
       <button
-        onClick={() => (status === 'denied' ? requestLocation() : setOpen(true))}
-        aria-label="Weather based on your location"
-        className="flex shrink-0 items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-3 py-2 text-xs font-bold text-neutral-600 shadow-sm transition active:scale-95 dark:border-white/10 dark:bg-white/5 dark:text-neutral-200"
+        onClick={() => (status === 'denied' || status === 'ask' ? requestLocation() : setOpen(true))}
+        aria-label={status === 'ask' ? 'Show local weather (uses your location)' : 'Weather based on your location'}
+        className="flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-3 py-2 text-xs font-bold text-neutral-600 shadow-sm transition active:scale-95 dark:border-white/10 dark:bg-white/5 dark:text-neutral-200"
       >
         {status === 'locating' && <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-neutral-300 border-t-brand" />}
         {status === 'denied' && <span>📍❓</span>}
+        {status === 'ask' && <span>📍 Weather</span>}
         {status === 'ok' && data && (
           <>
             <span className="text-base leading-none">{weatherEmoji(data.currentCode)}</span>

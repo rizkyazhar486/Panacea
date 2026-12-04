@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Prosa } from '../../components/Prosa'
-import { Card, SectionTitle, Field, inputClass, Badge, Button, SearchableSelect } from '../../components/ui'
+import { inputClass, Badge, SearchableSelect } from '../../components/ui'
 import { IconHeart, IconShield, IconActivity } from '../../components/icons'
 import { uid } from '../../lib/store'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
@@ -85,16 +84,29 @@ export function FamilyHealth() {
   const [members, setMembers] = useState<Member[]>(load)
   const [relativeId, setRelativeId] = useState('mother')
   const [conds, setConds] = useState<string[]>([])
-  const [ageDx, setAgeDx] = useState<number | ''>('')
+  const [ageInput, setAgeInput] = useState('')
+
+  const parsedAge = useMemo(() => {
+    const trimmed = ageInput.trim()
+    if (!trimmed) return { valid: true, value: undefined as number | undefined, error: '' }
+    const num = Number(trimmed)
+    if (!Number.isFinite(num) || !Number.isInteger(num) || num < 0 || num > 120) {
+      return { valid: false, value: undefined as number | undefined, error: 'Enter a whole age between 0 and 120.' }
+    }
+    return { valid: true, value: num, error: '' }
+  }, [ageInput])
+
+  const canAdd = conds.length > 0 && parsedAge.valid
 
   function persist(next: Member[]) {
     setMembers(next)
     try { localStorage.setItem(KEY, JSON.stringify(next)) } catch { /* ignore */ }
   }
   function addMember() {
-    if (!conds.length) return
-    persist([...members, { id: uid(), relativeId, conditions: conds, ageDx: ageDx === '' ? undefined : Number(ageDx) }])
-    setConds([]); setAgeDx('')
+    if (!canAdd) return
+    persist([...members, { id: uid(), relativeId, conditions: conds, ageDx: parsedAge.value }])
+    setConds([])
+    setAgeInput('')
   }
   function removeMember(id: string) { persist(members.filter((m) => m.id !== id)) }
   function toggleCond(id: string) { setConds((c) => c.includes(id) ? c.filter((x) => x !== id) : [...c, id]) }
@@ -104,79 +116,226 @@ export function FamilyHealth() {
   const condLabel = (id: string) => CONDITIONS.find((c) => c.id === id)?.label ?? id
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5 pb-24">
-      <Card className="!p-5">
-        <SectionTitle icon={<IconHeart size={20} />} title="Family Health History" subtitle="Heuristic early-screening flags from relatives — not a clinically validated Panacea decision. Private & stored on your device." />
-        <BatasKlaimKesehatan permukaan="screening.family-history" />
-        <Prosa kelas="mt-2 text-sm leading-relaxed text-neutral-600 dark:text-neutral-300">Add each family member along with the major conditions they've had. Transparent local rules flag possible earlier screening topics — closer kinship and younger onset weigh more. Discuss any flag with a clinician; this is not genetic counselling or a diagnosis.</Prosa>
-      </Card>
-
-      {/* Add relative */}
-      <Card className="!p-5">
-        <SectionTitle icon={<IconActivity size={20} />} title="Add a relative" />
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          <Field label="Relative">
-            <SearchableSelect className={inputClass} value={relativeId} onChange={(e) => setRelativeId(e.target.value)}>
-              {RELATIVES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
-            </SearchableSelect>
-          </Field>
-          <Field label="Age at diagnosis (optional)">
-            <input className={inputClass} type="number" value={ageDx} onChange={(e) => setAgeDx(e.target.value === '' ? '' : +e.target.value)} placeholder="e.g. 52" />
-          </Field>
-        </div>
-        <div className="mt-3">
-          <div className="text-[11px] font-bold uppercase tracking-wide text-neutral-500">Conditions</div>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {CONDITIONS.map((c) => (
-              <button key={c.id} onClick={() => toggleCond(c.id)}
-                className={'rounded-full px-3 py-1.5 text-xs font-bold transition ' + (conds.includes(c.id) ? 'bg-brand text-white' : 'bg-neutral-100 text-neutral-500 dark:bg-white/5 dark:text-neutral-300')}>
-                {c.label}
-              </button>
-            ))}
+    <div data-pmd-unclamped="true" className="mx-auto w-full max-w-6xl space-y-5 pb-20 text-slate-900 dark:text-white">
+      <header className="pmd-surface-card p-5 sm:p-6">
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex min-w-0 items-start gap-3.5">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+              <IconHeart size={20} />
+            </span>
+            <div className="min-w-0">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">
+                Preventive Screening · Device-Local
+              </div>
+              <h1 className="mt-0.5 text-lg font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-xl">
+                Family Health History
+              </h1>
+              <p data-pmd-unclamped="true" className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                Add relatives and major conditions stored privately on this device. Closer kinship and younger onset weigh more — discuss any screening flag with a clinician; this tool is not genetic counselling or a diagnosis.
+              </p>
+            </div>
           </div>
+          <BatasKlaimKesehatan permukaan="screening.family-history" className="shrink-0" />
         </div>
-        <Button onClick={addMember} className="mt-4" >+ Add to family tree</Button>
-      </Card>
+      </header>
 
-      {/* Family list */}
-      {members.length > 0 && (
-        <Card className="!p-5">
-          <SectionTitle icon={<IconHeart size={20} />} title="Your family tree" />
-          <div className="mt-3 space-y-2">
-            {members.map((m) => (
-              <div key={m.id} className="flex items-start justify-between gap-3 rounded-xl border border-neutral-100 p-3 dark:border-white/10">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
+        <section aria-label="Add a relative" className="pmd-surface-card p-5 lg:col-span-5">
+          <div className="flex items-center gap-2.5">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-700 dark:bg-white/[0.08] dark:text-slate-200">
+              <IconActivity size={16} />
+            </span>
+            <div>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">Add a relative</h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Select relationship and at least 1 condition.</p>
+            </div>
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="fh-relative" className="block text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                Relative
+              </label>
+              <SearchableSelect
+                id="fh-relative"
+                className={`${inputClass} mt-1`}
+                value={relativeId}
+                onChange={(e) => setRelativeId(e.target.value)}
+              >
+                {RELATIVES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
+              </SearchableSelect>
+            </div>
+
+            <div>
+              <label htmlFor="fh-age-dx" className="block text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                Age at diagnosis (optional)
+              </label>
+              <input
+                id="fh-age-dx"
+                className={`${inputClass} mt-1 ${!parsedAge.valid ? 'border-rose-500 focus:border-rose-500' : ''}`}
+                type="number"
+                min={0}
+                max={120}
+                inputMode="numeric"
+                value={ageInput}
+                onChange={(e) => setAgeInput(e.target.value)}
+                placeholder="e.g. 52"
+                aria-invalid={!parsedAge.valid}
+              />
+              {!parsedAge.valid && (
+                <p role="alert" className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                  {parsedAge.error}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="mt-4">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                Conditions *
+              </span>
+              <span className="text-[11px] font-semibold tabular-nums text-slate-500 dark:text-slate-400">
+                {conds.length} selected
+              </span>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {CONDITIONS.map((c) => {
+                const selected = conds.includes(c.id)
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    data-pmd-native="true"
+                    aria-pressed={selected}
+                    onClick={() => toggleCond(c.id)}
+                    className={`min-h-[36px] cursor-pointer rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                      selected
+                        ? 'border-emerald-700 bg-emerald-700 text-white shadow-2xs dark:border-emerald-500 dark:bg-emerald-600'
+                        : 'border-black/10 bg-slate-100 text-slate-700 hover:bg-slate-200/80 dark:border-white/12 dark:bg-white/[0.06] dark:text-slate-200 dark:hover:bg-white/[0.1]'
+                    }`}
+                  >
+                    {c.label}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            data-pmd-native="true"
+            disabled={!canAdd}
+            onClick={addMember}
+            className="mt-5 flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-xl bg-emerald-700 px-4 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-800 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            + Add to family tree
+          </button>
+          {conds.length === 0 && (
+            <p className="mt-2 text-center text-[11px] text-slate-500 dark:text-slate-400">
+              Select at least 1 condition to add this relative.
+            </p>
+          )}
+        </section>
+
+        <div className="space-y-5 lg:col-span-7">
+          <section aria-label="Screening flags for you" className="pmd-surface-card p-5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-700 dark:bg-white/[0.08] dark:text-slate-200">
+                  <IconShield size={16} />
+                </span>
                 <div>
-                  <div className="text-sm font-bold text-ink dark:text-ink">{relLabel(m.relativeId)}{m.ageDx ? ` · dx at ${m.ageDx}` : ''}</div>
-                  <div className="mt-0.5 text-[12px] text-neutral-500 dark:text-neutral-500">{m.conditions.map(condLabel).join(', ')}</div>
+                  <h2 className="text-base font-bold text-slate-900 dark:text-white">Screening flags for you</h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Heuristic early-screening prompts to discuss with your clinician.
+                  </p>
                 </div>
-                <button onClick={() => removeMember(m.id)} className="shrink-0 text-xs font-bold text-rose-500">Remove</button>
               </div>
-            ))}
-          </div>
-        </Card>
-      )}
+              <span className="shrink-0 rounded-full border border-black/10 bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-slate-700 dark:border-white/12 dark:bg-white/[0.08] dark:text-slate-200">
+                {flags.length} flag{flags.length === 1 ? '' : 's'}
+              </span>
+            </div>
 
-      {/* Risk flags */}
-      {flags.length > 0 && (
-        <Card className="!p-5">
-          <SectionTitle icon={<IconShield size={20} />} title="Screening flags for you" subtitle="Based on your family history — discuss timing with your doctor" />
-          <div className="mt-3 space-y-2">
-            {flags.map((f, i) => (
-              <div key={i} className={'rounded-xl border p-3 ' + (f.level === 'high' ? 'border-rose-200 bg-rose-50 dark:border-rose-500/30 dark:bg-rose-500/10' : 'border-amber-200 bg-amber-50 dark:border-amber-500/30 dark:bg-amber-500/10')}>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-bold text-ink dark:text-ink">{f.condition}</span>
-                  <Badge tone={f.level === 'high' ? 'critical' : 'low'}>{f.level === 'high' ? 'Higher risk' : 'Elevated'}</Badge>
+            <div className="mt-4">
+              {flags.length === 0 ? (
+                <div className="pmd-surface-grouped rounded-xl p-6 text-center text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                  No screening flags yet. Add affected relatives on the left to review tailored screening topics with your doctor.
                 </div>
-                <div className="mt-1 text-[12px] text-neutral-600 dark:text-neutral-300">{f.reason}</div>
-                <div className="mt-1 text-[12px] font-semibold text-brand-dark">🔎 Screen: {f.screen}</div>
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
+              ) : (
+                <div className="space-y-2.5">
+                  {flags.map((f) => (
+                    <div
+                      key={f.condition}
+                      className={`rounded-xl border p-3.5 ${
+                        f.level === 'high'
+                          ? 'border-rose-200 bg-rose-50/75 dark:border-rose-500/30 dark:bg-rose-500/10'
+                          : 'border-amber-200 bg-amber-50/75 dark:border-amber-500/30 dark:bg-amber-500/10'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-bold text-slate-900 dark:text-white">{f.condition}</span>
+                        <Badge tone={f.level === 'high' ? 'critical' : 'low'}>
+                          {f.level === 'high' ? 'Higher risk' : 'Elevated'}
+                        </Badge>
+                      </div>
+                      <div className="mt-1 text-xs text-slate-600 dark:text-slate-300">{f.reason}</div>
+                      <div className="mt-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+                        Discuss with doctor: {f.screen}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
 
-      <div className="rounded-2xl border border-neutral-100 bg-white p-4 text-center text-[11px] leading-relaxed text-neutral-500 dark:border-white/10 dark:bg-white/5">
-        Educational early-warning tool using standard family-history risk principles — not a genetic test or diagnosis. Share this history with your doctor, who can set the right screening schedule for you. Data stays on your device.
+          <section aria-label="Your family tree" className="pmd-surface-card p-5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-700 dark:bg-white/[0.08] dark:text-slate-200">
+                  <IconHeart size={16} />
+                </span>
+                <h2 className="text-base font-bold text-slate-900 dark:text-white">Your family tree</h2>
+              </div>
+              <span className="shrink-0 rounded-full border border-black/10 bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-slate-700 dark:border-white/12 dark:bg-white/[0.08] dark:text-slate-200">
+                {members.length} saved
+              </span>
+            </div>
+
+            <div className="mt-4">
+              {members.length === 0 ? (
+                <div className="pmd-surface-grouped rounded-xl p-5 text-center text-xs text-slate-500 dark:text-slate-400">
+                  No relatives added yet. Entries stay stored locally on this device.
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {members.map((m) => (
+                    <div key={m.id} className="flex items-start justify-between gap-3 rounded-xl border border-black/10 bg-slate-50/70 p-3.5 dark:border-white/12 dark:bg-white/[0.04]">
+                      <div className="min-w-0">
+                        <div className="text-sm font-bold text-slate-900 dark:text-white">
+                          {relLabel(m.relativeId)}
+                          {m.ageDx != null ? ` · diagnosed at ${m.ageDx}` : ''}
+                        </div>
+                        <div className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                          {m.conditions.map(condLabel).join(', ')}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        data-pmd-native="true"
+                        onClick={() => removeMember(m.id)}
+                        className="shrink-0 cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-semibold text-rose-600 transition hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/15"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+        </div>
       </div>
     </div>
   )

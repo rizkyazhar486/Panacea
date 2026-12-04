@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useJam } from '../../lib/useJam'
 import { Card } from '../ui'
 import { Portal } from '../Portal'
-import { WIDGETS, ambilWidget, alihkanWidget, simpanWidget, widgetBawaan } from '../../lib/homeWidgets'
+import { WIDGETS, ambilWidget, alihkanWidget, simpanWidget, widgetBawaan, kelompokkanPintasan } from '../../lib/homeWidgets'
 import { getWorkouts } from '../../lib/workoutStore'
 import { hrMaxPerkiraan } from '../../lib/workoutImport'
 import { getDemo, getDemoTersimpan } from '../../lib/profile'
@@ -141,17 +141,32 @@ export function WidgetBeranda() {
   const pintasan = WIDGETS.filter(
     (w) => punya(w.id) && !['pelatih', 'targetLatihan', 'kebugaran', 'usahaTerbaik', 'grafikOlahraga'].includes(w.id),
   )
+  const kelompokPintasan = useMemo(() => kelompokkanPintasan(pintasan), [pintasan])
+
   if (pintasan.length) {
     kartu.push(
       <Card key="pintasan">
-        <div className="text-[10px] font-black uppercase tracking-wide text-slate-500">Shortcuts</div>
-        <div className="mt-2 grid grid-cols-2 gap-2">
-          {pintasan.map((w) => (
-            <Link key={w.id} to={w.ke}
-              className="flex items-center gap-2 rounded-xl bg-white/5 px-3 py-2 transition hover:bg-white/10">
-              <span className="text-base">{w.emoji}</span>
-              <span className="truncate text-[12px] font-bold text-white">{w.label}</span>
-            </Link>
+        <div className="flex items-center justify-between gap-3">
+          <div className="text-[10px] font-black uppercase tracking-wide text-slate-500">Shortcuts</div>
+          <button onClick={() => setBuka(true)}
+            className="shrink-0 text-[11px] font-bold text-slate-400 transition hover:text-white">
+            Edit
+          </button>
+        </div>
+        <div className="mt-2 space-y-3">
+          {kelompokPintasan.map((kel) => (
+            <div key={kel.kategori}>
+              <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-600">{kel.kategori}</div>
+              <div className="grid grid-cols-2 gap-2">
+                {kel.items.map((w) => (
+                  <Link key={w.id} to={w.ke}
+                    className="flex min-h-[44px] items-center gap-2 rounded-xl bg-white/5 px-3 py-2.5 transition hover:bg-white/10">
+                    <span className="shrink-0 text-base">{w.emoji}</span>
+                    <span className="truncate text-[12px] font-bold text-white">{w.label}</span>
+                  </Link>
+                ))}
+              </div>
+            </div>
           ))}
         </div>
       </Card>,
@@ -162,10 +177,15 @@ export function WidgetBeranda() {
     <div className="space-y-3">
       {kartu}
 
-      <button onClick={() => setBuka(true)}
-        className="w-full rounded-2xl border border-dashed border-white/15 py-2.5 text-[12px] font-bold text-slate-400 transition hover:border-white/30 hover:text-white">
-        ⚙︎ Atur kartu beranda
-      </button>
+      {/* Saat kartu Shortcuts tampil, tautan "Edit" di headernya sudah jadi
+          jalan masuk ke pengaturan — tombol ini hanya tampil bila tidak ada,
+          supaya tidak ada dua pintu ke tempat yang sama. */}
+      {!pintasan.length && (
+        <button onClick={() => setBuka(true)}
+          className="flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-2xl text-[12px] font-bold text-slate-500 transition hover:text-white">
+          ⚙︎ Customize home cards
+        </button>
+      )}
 
       {/* Lewat Portal, dan bukan sekadar z-index tinggi: kartu ini dirender di
           dalam feed, yang berada dalam konteks penumpukan tersendiri, sehingga

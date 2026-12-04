@@ -4,125 +4,154 @@ import { useSearchParams } from 'react-router-dom'
 import { ConsultChat } from '../../components/ConsultChat'
 import { backendEnabled } from '../../lib/api'
 import { IconSend, IconX } from '../../components/icons'
-
-const THREADS_KEY = 'panacea_dm_threads_v1'
-
-interface Thread { id: string; peer: string } // peer = display name / room code shared between two users
-
-function loadThreads(): Thread[] {
-  try { return JSON.parse(localStorage.getItem(THREADS_KEY) || '[]') } catch { return [] }
-}
-function saveThreads(t: Thread[]) {
-  try { localStorage.setItem(THREADS_KEY, JSON.stringify(t)) } catch { /* ignore */ }
-}
-
-// Build a stable DM room shared by both participants: sort the two identities so
-// A→B and B→A resolve to the same room.
-function dmRoom(a: string, b: string): string {
-  const key = (s: string) => s.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
-  return 'dm-' + [key(a), key(b)].sort().join('--')
-}
+import { AdaptiveSplitView } from '../../shared/adaptive/AdaptiveSplitView'
+import { dmRoom, loadThreads, removeThread, saveThreads, upsertThread, type DmThread } from '../../domains/messaging'
 
 // Direct messages between users — realtime text + video over the same WebSocket
 // rooms used for consultations. Two people open a chat using the SAME room code
 // (e.g. each other's name/handle) and connect instantly.
+//
+// Dual-projection (DOCS/product/design-system/APPLE_ECOSYSTEM_UI_UX_STANDARD.md §5):
+// one shared AdaptiveSplitView gives mobile its drill-down list→chat navigation and
+// desktop a Mail.app-style dual pane (list left, chat right) from the same data.
 export function Messages() {
   const { account } = useStore()
   const [params] = useSearchParams()
-  const [threads, setThreads] = useState<Thread[]>(loadThreads)
-  const [open, setOpen] = useState<Thread | null>(null)
+  const [threads, setThreads] = useState<readonly DmThread[]>(() => loadThreads())
+  const [open, setOpen] = useState<DmThread | null>(null)
   const [draft, setDraft] = useState('')
 
   useEffect(() => {
     const peer = params.get('peer')?.trim()
     if (!peer || !account) return
-    const existing = loadThreads().find((thread) => thread.peer.toLowerCase() === peer.toLowerCase())
-    const thread = existing ?? { id: Math.random().toString(36).slice(2), peer }
-    if (!existing) {
-      const next = [thread, ...loadThreads()]
-      setThreads(next)
-      saveThreads(next)
-    }
-    setOpen(thread)
+    const result = upsertThread(loadThreads(), peer)
+    if (!result.ok) return
+    if (result.created) { setThreads(result.threads); saveThreads(result.threads) }
+    setOpen(result.thread)
   }, [params, account])
 
   if (!account) return null
   const me = account.name
 
   const start = () => {
-    const peer = draft.trim()
-    if (!peer) return
-    const existing = threads.find((t) => t.peer.toLowerCase() === peer.toLowerCase())
-    const thread = existing ?? { id: Math.random().toString(36).slice(2), peer }
-    if (!existing) { const next = [thread, ...threads]; setThreads(next); saveThreads(next) }
+    const result = upsertThread(threads, draft)
+    if (!result.ok) return
+    if (result.created) { setThreads(result.threads); saveThreads(result.threads) }
     setDraft('')
-    setOpen(thread)
+    setOpen(result.thread)
   }
   const remove = (id: string) => {
-    const next = threads.filter((t) => t.id !== id)
+    const next = removeThread(threads, id)
     setThreads(next); saveThreads(next)
     if (open?.id === id) setOpen(null)
   }
 
   return (
-    <div className="mx-auto w-full max-w-xl">
-      <div className="mb-4 flex items-center gap-3">
-        <span className="grid h-11 w-11 place-items-center rounded-2xl bg-brand-50 text-2xl">💬</span>
+    <div className="mx-auto w-full max-w-5xl">
+      <div className="mb-4 flex items-center gap-3 px-1">
+        <span
+          className="grid h-11 w-11 place-items-center rounded-2xl text-2xl"
+          style={{ backgroundColor: 'var(--accent-brand-soft)' }}
+          aria-hidden="true"
+        >
+          💬
+        </span>
         <div>
-          <h1 className="text-lg font-black text-ink">Messages</h1>
-          <p className="text-xs text-neutral-500">Send messages & video calls between users</p>
+          <h1 className="pmd-type-title text-lg font-black">Messages</h1>
+          <p className="pmd-type-body text-xs">Send messages &amp; video calls between users</p>
         </div>
       </div>
 
       {!backendEnabled && (
-        <div className="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-[11px] text-amber-700">
+        <div className="pmd-surface-grouped mb-3 mx-1 px-3 py-2 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
           Realtime messaging is active when the server is connected. Without a server, conversations only appear on this device.
         </div>
       )}
 
       {/* Start a conversation */}
-      <div className="mb-4 flex items-center gap-2">
+      <div className="mb-4 flex items-center gap-2 px-1">
         <input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && start()}
           placeholder="Friend's name/code to start chat…"
-          className="flex-1 rounded-xl border border-neutral-200 px-3 py-2.5 text-sm outline-none focus:border-brand"
+          data-pmd-native="true"
+          className="pmd-surface-card flex-1 px-3 py-2.5 text-sm outline-none"
+          style={{ borderRadius: 'var(--radius-inner)' }}
         />
-        <button onClick={start} disabled={!draft.trim()} aria-label="Start conversation"
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink disabled:opacity-40"
-          style={{ background: 'linear-gradient(135deg, #00BF63, #00A857)' }}>
+        <button
+          type="button"
+          onClick={start}
+          disabled={!draft.trim()}
+          aria-label="Start conversation"
+          data-pmd-native="true"
+          className="pmd-btn-primary grid h-11 w-11 shrink-0 place-items-center rounded-full disabled:opacity-40"
+        >
           <IconSend size={18} />
         </button>
       </div>
 
-      {/* Open conversation */}
-      {open ? (
-        <div className="space-y-2">
-          <button onClick={() => setOpen(null)} className="text-xs font-bold text-brand-dark">← All messages</button>
-          <ConsultChat room={dmRoom(me, open.peer)} name={me} title={`💬 ${open.peer}`} />
-          <p className="text-center text-[10px] text-neutral-500">Ask your friend to open a chat with the code/name <b>{me}</b> to connect to the same room.</p>
-        </div>
-      ) : threads.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-neutral-200 p-8 text-center text-xs text-neutral-500">
+      {threads.length === 0 ? (
+        <div
+          className="mx-1 rounded-[var(--radius-card)] border border-dashed p-8 text-center text-xs"
+          style={{ borderColor: 'var(--separator-strong)', color: 'var(--text-tertiary)' }}
+        >
           No conversations yet. Enter a friend's name/code above to get started.
         </div>
       ) : (
-        <div className="space-y-2">
-          {threads.map((t) => (
-            <div key={t.id} className="flex items-center gap-3 rounded-2xl bg-white px-3 py-3 shadow-sm ring-1 ring-black/5">
-              <button onClick={() => setOpen(t)} className="flex flex-1 items-center gap-3 text-left">
-                <span className="grid h-10 w-10 place-items-center rounded-full bg-brand-50 text-sm font-bold text-brand-dark">
-                  {t.peer.slice(0, 2).toUpperCase()}
-                </span>
-                <span className="flex-1 truncate text-sm font-semibold text-ink">{t.peer}</span>
-              </button>
-              <button onClick={() => remove(t.id)} aria-label="Delete conversation" className="grid h-8 w-8 place-items-center rounded-full text-neutral-300 hover:bg-neutral-100 hover:text-red-600">
-                <IconX size={16} />
-              </button>
+        <AdaptiveSplitView<DmThread>
+          items={threads as DmThread[]}
+          selectedItem={open}
+          onSelectItem={setOpen}
+          keyExtractor={(t) => t.id}
+          masterTitle="Conversations"
+          masterWidth="w-72 lg:w-80"
+          renderMasterItem={(t) => (
+            <div className="flex items-center gap-3 px-3 py-2.5">
+              <span
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-bold"
+                style={{ backgroundColor: 'var(--accent-brand-soft)', color: 'var(--accent-brand-ink)' }}
+                aria-hidden="true"
+              >
+                {t.peer.slice(0, 2).toUpperCase()}
+              </span>
+              <span className="pmd-type-body flex-1 truncate text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+                {t.peer}
+              </span>
             </div>
-          ))}
-        </div>
+          )}
+          renderEmptyDetail={() => (
+            <div className="flex h-full flex-col items-center justify-center gap-1 text-center">
+              <span className="text-2xl" aria-hidden="true">💬</span>
+              <p className="pmd-type-body text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+                Pick a conversation
+              </p>
+              <p className="pmd-type-body text-xs">Select someone on the left to open the chat.</p>
+            </div>
+          )}
+          renderDetail={(t) => (
+            <div className="flex h-full flex-col gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="pmd-type-title text-base font-bold">💬 {t.peer}</h2>
+                <button
+                  type="button"
+                  onClick={() => remove(t.id)}
+                  data-pmd-native="true"
+                  className="pmd-btn-secondary inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold"
+                >
+                  <IconX size={14} />
+                  Delete conversation
+                </button>
+              </div>
+              <div className="min-h-0 flex-1">
+                <ConsultChat room={dmRoom(me, t.peer)} name={me} title={`💬 ${t.peer}`} />
+              </div>
+              <p className="pmd-type-body text-center text-[10px]">
+                Ask your friend to open a chat with the code/name <b>{me}</b> to connect to the same room.
+              </p>
+            </div>
+          )}
+        />
       )}
     </div>
   )
