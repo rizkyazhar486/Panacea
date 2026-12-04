@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { buildCockpitReadout } from '../../src/domains/personal-health/engine/bodyCockpitReadout.ts'
 import {
   buildSystemBoard,
@@ -116,5 +116,6 @@ const analyzer = readFileSync('src/app/BodyAnalyzerPage.tsx', 'utf8')
 assert.doesNotMatch(analyzer, /BodyAnalysisCommandDeck/)
 assert.match(analyzer, /<BodyExposureAtlasHome /)
 assert.doesNotMatch(analyzer, /omniscience/i)
+assert.equal(existsSync('src/components/bodyhub/BodyAnalysisCommandDeck.tsx'), false, 'the text deck stays deleted, not parked')
 
 console.log('whole-body-os-frontier-kernel: OK')

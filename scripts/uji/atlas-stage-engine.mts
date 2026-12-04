@@ -77,10 +77,10 @@ gagal('semua-disembunyikan-rencana-kosong-tetap-sah', () => {
 // ── organ indera kepala: tampil di setiap kedalaman begitu kulit tidak lagi buram, tidak pernah di balik kulit ──
 gagal('organ-indera-ikut-panggung-di-balik-kulit-tidak', () => {
   for (const mode of ['focus', 'peeled'] as const) {
-    assert.equal(rencana(planStageLayers({ depth: 0, mode })).senses, false, `${mode}/0: kulit buram menutup mata`)
+    assert.equal(rencana(planStageLayers({ depth: 0, mode })).senses, true, `${mode}/0: celah kelopak terbuka, bola mata harus ada`)
     for (let d = 1; d <= 6; d += 1) assert.equal(rencana(planStageLayers({ depth: d, mode })).senses, true, `${mode}/${d}: orbita tidak boleh kosong`)
   }
-  assert.equal(rencana(planStageLayers({ depth: 3, mode: 'peeled', overrides: { surface: true } })).senses, false)
+  assert.equal(rencana(planStageLayers({ depth: 3, mode: 'peeled', overrides: { surface: true } })).senses, true, 'kulit di atas: bola mata tetap di orbita')
   assert.equal(rencana(planStageLayers({ depth: 6, mode: 'focus', overrides: { skeletal: false, surface: false } })).senses, false, 'panggung kosong tetap kosong')
 })
 // berpasangan: hanya penimpaan kulit yang berbeda

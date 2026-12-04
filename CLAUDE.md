@@ -1,5 +1,7 @@
 # Panaceamed.id — Standar Proyek untuk AI Agent (v2)
 
+> **North Star (owner, 2026-12-04), for every AI model:** read [`docs/governance/NORTH_STAR_PROTOCOL.md`](docs/governance/NORTH_STAR_PROTOCOL.md) before picking work. It defines the superpages, the wearable → longitudinal state → body system → superpage data spine, the 10-step workflow and the zero-fabrication rules that every feature must serve.
+
 > **Governance v2 (read first):** work selection, acceptance, verification, stabilization and roles are defined in
 > [`docs/governance/README.md`](docs/governance/README.md) and machine-checked by `node scripts/qa/acceptance-v2.mjs`.
 > Where process text below conflicts with it, `docs/governance/` wins. Product doctrine and safety rules below are unchanged.
