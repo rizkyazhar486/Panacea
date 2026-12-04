@@ -1,15 +1,17 @@
 // One control and one number for the whole-body simulation on the atlas stage: pick a state, see the body light up,
 // read the cardiac output. Everything shown is computed by lib/bodySim; nothing here is a measurement of the viewer.
 
-import { useState } from 'react'
+import { useState, type ComponentType } from 'react'
 import type { SimInput, SimOutput } from '../../../../lib/bodySim.ts'
 import type { BodyMotionResult } from '../../engine/body-motion/bodyMotion.ts'
 import { MOTION_SCENARIOS, planScenarioMotion } from '../../engine/body-motion/bodyMotion.ts'
 import type { EnvironmentExposomeInput } from '../../engine/environmentPhysiologyCoupling.ts'
 import { TONE, TOUCH, glass } from './stageTokens'
-import { SearchableSelect } from '../../../../components/ui/SearchableSelect'
+import { NativeSelect, type ScenarioPickerProps } from './NativeSelect'
 
 export interface SimulationDialProps {
+  /** Scenario picker supplied by the composition root; a plain select when absent. */
+  ScenarioPicker?: ComponentType<ScenarioPickerProps>
   scenario: string
   onScenario: (key: string) => void
   running: boolean
@@ -42,6 +44,7 @@ const systemMetrics = [
 export function SimulationDial({
   scenario, onScenario, running, stalled = false, onToggle, result, compact, insideHidden, onSeeInside,
   liveInput, liveOutput, isCustomModified = false, onChangeInput, onResetInput, environment, onChangeEnvironment,
+  ScenarioPicker = NativeSelect,
 }: SimulationDialProps) {
   // Hiding folds the card to one chip; the simulation keeps running so the lit body on the stage does not change.
   // On phones, start with a compact summary chip.
@@ -72,7 +75,7 @@ export function SimulationDial({
       <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
         <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase', color: TONE.sim }}>Simulated</span>
         {/* Daftar skenario panjang: cari dengan mengetik, bukan menggulir dropdown OS. */}
-        <SearchableSelect
+        <ScenarioPicker
           aria-label="Simulation scenario"
           value={scenario}
           onValueChange={onScenario}

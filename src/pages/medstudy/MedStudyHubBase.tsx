@@ -31,6 +31,7 @@ const SECTIONS: { id: Section; label: string; emoji: string }[] = [
   { id: 'timeline', label: 'Exam Plan', emoji: '📅' },
 ]
 
+const CardiacCycle3D = lazy(() => import('../../components/CardiacCycle3D'))
 const GoldenJourneyWorkbench = lazy(() => import('../../domains/medstudyhub/ui/GoldenJourneyWorkbench.tsx').then((m) => ({ default: m.GoldenJourneyWorkbench })))
 const MedSciHubVaultWorkspace = lazy(() => import('../../components/medscihub/MedSciHubVaultWorkspace'))
 const PrometheusArenaView = lazy(() => import('../../domains/prometheus-learning/ui/PrometheusArenaView.tsx').then((m) => ({ default: m.PrometheusArenaView })))
@@ -91,7 +92,7 @@ export function MedStudyHub() {
 
       <Suspense fallback={<SectionFallback />}>
         {section === 'invictus-hub' && <MedSciHubVaultWorkspace />}
-        {section === 'golden-journey' && <GoldenJourneyWorkbench />}
+        {section === 'golden-journey' && <GoldenJourneyWorkbench anatomyViewport={<CardiacCycle3D tinggi={240} />} />}
         {section === 'prometheus' && <PrometheusArenaView />}
         {section === 'case-bank' && <OsceCaseBankSection />}
         {section === 'station-sim' && <StationSimulatorSection />}
