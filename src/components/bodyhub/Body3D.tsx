@@ -381,6 +381,27 @@ function shadeTissue(material: THREE.Material): THREE.Material {
   return fisik
 }
 
+/** Cosmetic nodes of the Z-Anatomy surface file; the regions of the skin are everything else. */
+const SKIN_DRESSING = /^(Hairs of head|Pubic hairs|Eyelashes|Hairs of eyebrow|Take a picture)/
+/** One matte, neutral skin tone for the whole surface, as on a plaster surface-anatomy model. */
+const SKIN_PLATE = new THREE.Color(0xb3ada5)
+
+function plateSkin(mesh: THREE.Mesh) {
+  for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+    if (!(material instanceof THREE.MeshStandardMaterial) || material.name === 'Flat_Nail') continue
+    material.color.copy(SKIN_PLATE)
+    material.vertexColors = false
+    material.roughness = 0.9
+    material.metalness = 0
+    // The tissue sheen is a warm skin glow; on the plate it would tint the neutral tone back to peach.
+    if (material instanceof THREE.MeshPhysicalMaterial) {
+      material.sheen = 0
+      material.clearcoat = 0
+    }
+    material.needsUpdate = true
+  }
+}
+
 function cloneLayerMaterials(root: THREE.Group) {
   // Object3D.clone(true) tetap berbagi material dengan modelCache. Dissection
   // mengubah opacity/depthWrite, jadi setiap viewer perlu material lokal tanpa
@@ -941,8 +962,16 @@ export function Body3D({
                 obj.visible = false
                 return
               }
+              // Skin is shown as a surface-anatomy plate: the regions only. Hair, lashes and brows are cosmetic
+              // dressing that made the reference body read as a game avatar, so they stay out of the scene.
+              if (def.key === 'surface' && SKIN_DRESSING.test(name)) {
+                obj.visible = false
+                return
+              }
               sourceNodeNames.push(name)
             })
+            // The skin meshes sit under the named region nodes without names of their own, so the plate is a pass of its own.
+            if (def.key === 'surface') clone.traverse((obj) => { if (obj instanceof THREE.Mesh) plateSkin(obj) })
             publishAnatomySourceNodes(def.file, sourceNodeNames)
             groupsRef.current[def.key] = clone
             runtimeRootLifecycle.publish(def.file, clone)
