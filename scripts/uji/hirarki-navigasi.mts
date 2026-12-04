@@ -67,6 +67,8 @@ const activeCases = [
   ['/latihan', '', 'Fitness', 'for-you'],
   ['/body-explorer', '', 'Health', 'body'],
   ['/tubuh', '', '', 'body'],
+  ['/fitness-hub', '', 'Fitness', 'body'],
+  ['/fitness-hub', '?view=body-exposure', '', 'body'],
   ['/clinical-hub', '', 'Clinical & AI', 'clinical'],
   ['/emr', '', '', 'clinical'],
   ['/med-study', '', 'Learn & Look Up', 'clinical'],
@@ -99,6 +101,7 @@ assert.equal(SUPER_PAGES.every((page) => page.stateSource === 'canonical-human-s
 const representativeRoutes = [
   ['/tubuh', 'body'],
   ['/body-explorer', 'body'],
+  ['/fitness-hub', 'body'],
   ['/latihan', 'for-you'],
   ['/clinical-hub', 'clinical'],
   ['/med-study', 'clinical'],

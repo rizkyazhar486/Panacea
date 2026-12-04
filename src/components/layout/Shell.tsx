@@ -67,7 +67,7 @@ import { NAV_UNTUK_PENGATURAN } from '../../data/navPengaturan'
 import { ambilTersembunyi, saring, langgananFitur } from '../../lib/fiturTersembunyi'
 import { autoIsiDariPerangkat } from '../../lib/autoIsi'
 import { useCommandBar } from '../useCommandBar'
-import { SUPER_PAGES, activeSuperPageForLocation, navigationHierarchyForRoute, type SuperPageId } from '../../lib/superPages'
+import { SUPER_PAGES, activeSuperPageForLocation, isSpatialSurface, navigationHierarchyForRoute, type SuperPageId } from '../../lib/superPages'
 import { judulRute } from '../../lib/judulRute'
 import '../../styles/command-bar.css'
 import '../../styles/superpage-convergence.css'
@@ -656,8 +656,7 @@ export function Shell({ children }: { children: ReactNode }) {
     items.filter((n) => !['/', '/settings', '/legal', '/architecture'].includes(n.to)),
   ).slice(0, 8)
   const onHome = loc.pathname === '/'
-  const bodyExposureView = loc.pathname === '/fitness-hub' && new URLSearchParams(loc.search).get('view') === 'body-exposure'
-  const spatialSurface = loc.pathname.startsWith('/body-explorer') || bodyExposureView
+  const spatialSurface = isSpatialSurface(loc.pathname, loc.search)
 
   return (
     <div

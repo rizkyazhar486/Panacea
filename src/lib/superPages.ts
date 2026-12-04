@@ -74,6 +74,8 @@ const SPACE_TO_SUPERPAGE: Readonly<Record<ProductSpaceId, SuperPageId>> = {
 const ROUTE_OVERRIDES: ReadonlyMap<string, SuperPageId> = new Map([
   // The body itself and the person's own body data.
   ['/tubuh', 'body'],
+  // The body workspace: atlas, twin and the movement tabs that act on the same body.
+  ['/fitness-hub', 'body'],
   ['/scan', 'body'],
   ['/body-exposure', 'body'],
   ['/health-data', 'body'],
@@ -112,6 +114,15 @@ export function getSuperPage(id: SuperPageId): SuperPageDefinition {
 
 export function superPageEntryForRoute(to: string, group = ''): string {
   return getSuperPage(superPageForRoute(to, group)).to
+}
+
+/**
+ * Full-screen 3D surfaces give the body the whole phone screen, so the shell hides its bottom bar there.
+ * Everywhere else the shell already shows the four superpages (header on wide screens, bottom bar on phones).
+ */
+export function isSpatialSurface(pathname: string, search: string): boolean {
+  if (pathname.startsWith('/body-explorer')) return true
+  return pathname === '/fitness-hub' && new URLSearchParams(search).get('view') === 'body-exposure'
 }
 
 export type CategoryPageContext = {
