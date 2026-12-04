@@ -8,10 +8,11 @@
 
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { STAGE_ROOT_CLASS, TONE, TOUCH, eyebrow, glass, primaryButton, subtleButton } from './atlas-stage/stageTokens'
+import { InstrumentPanel } from '../../../shared/ui/InstrumentPanel.tsx'
 import {
   TWENTY_FIVE_WEARABLE_CATALOG,
   WEARABLE_CATEGORY_LABEL,
-  buildVitalityBioScrollCards,
+  buildVitalitySummary,
   deriveTokenizedEmvPass,
   encodeCode128Pattern,
   encodeQrMatrix21,
@@ -115,6 +116,104 @@ function Code128Svg({ value }: { readonly value: string }) {
   )
 }
 
+/**
+ * Aksi sekunder yang jarang dipakai (export, cetak) disembunyikan di balik satu tombol,
+ * supaya hanya ada satu aksi utama yang terlihat per layar (CLAUDE.md §9).
+ */
+function OverflowMenu({
+  items,
+}: {
+  readonly items: readonly { readonly key: string; readonly label: string; readonly title?: string; readonly onSelect: () => void }[]
+}) {
+  const [open, setOpen] = useState(false)
+  const boxRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false) }
+    const onDown = (event: MouseEvent) => {
+      if (!boxRef.current?.contains(event.target as Node)) setOpen(false)
+    }
+    document.addEventListener('keydown', onKey)
+    document.addEventListener('mousedown', onDown)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('mousedown', onDown)
+    }
+  }, [open])
+
+  return (
+    <div ref={boxRef} style={{ position: 'relative' }}>
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label="More actions"
+        data-testid="hub-overflow-toggle"
+        onClick={() => setOpen((value) => !value)}
+        className="as-focus as-fade"
+        style={{
+          ...subtleButton,
+          minHeight: TOUCH,
+          minWidth: TOUCH,
+          padding: '0 10px',
+          borderRadius: 12,
+          fontSize: 16,
+          fontWeight: 800,
+          borderColor: TONE.lineStrong,
+          color: TONE.text,
+        }}
+      >
+        ⋯
+      </button>
+      {open && (
+        <div
+          role="menu"
+          data-testid="hub-overflow-menu"
+          style={{
+            ...glass,
+            position: 'absolute',
+            top: 'calc(100% + 6px)',
+            right: 0,
+            zIndex: 20,
+            minWidth: 210,
+            padding: 6,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 4,
+            background: TONE.panelSolid,
+          }}
+        >
+          {items.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              role="menuitem"
+              title={item.title}
+              onClick={() => { setOpen(false); item.onSelect() }}
+              className="as-focus as-fade"
+              style={{
+                minHeight: TOUCH,
+                padding: '0 12px',
+                borderRadius: 10,
+                border: '1px solid transparent',
+                background: 'transparent',
+                color: TONE.text,
+                fontSize: 12,
+                fontWeight: 700,
+                textAlign: 'left',
+                cursor: 'pointer',
+              }}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function BodyExposureLocalHub({
   initialTab = 'vitality',
   compact = false,
@@ -130,6 +229,8 @@ export function BodyExposureLocalHub({
 
   const [tab, setTab] = useState<HubTab>(initialTab)
   const [category, setCategory] = useState<FilterCategory>('all')
+  const [showBluetoothPanel, setShowBluetoothPanel] = useState(false)
+  const [showCatalog, setShowCatalog] = useState(false)
   const [emvMode, setEmvMode] = useState<EmvPassMode>('wristband')
   const [epochMs, setEpochMs] = useState<number>(() => Date.now())
   const [subtleHex, setSubtleHex] = useState<string | null>(null)
@@ -143,8 +244,6 @@ export function BodyExposureLocalHub({
   const [bleQuick, setBleQuick] = useState<QuickConnectState | null>(null)
   const [connectedDevices, setConnectedDevices] = useState<ConnectedDeviceRecord[]>([])
   const [recoveryNotice, setRecoveryNotice] = useState('')
-  const [activeCardIdx, setActiveCardIdx] = useState(0)
-  const scrollerRef = useRef<HTMLDivElement | null>(null)
 
   const [scannerActive, setScannerActive] = useState(false)
   const [scannerStatus, setScannerStatus] = useState<'idle' | 'requesting' | 'active' | 'denied' | 'unsupported'>('idle')
@@ -302,9 +401,9 @@ export function BodyExposureLocalHub({
     [account?.id, account?.name, account?.role, patient?.name, patient?.mrn, patient?.allergies, patient?.chronicConditions, epochMs, subtleHex],
   )
 
-  const vitalityCards = useMemo(
-    () => buildVitalityBioScrollCards({ wearableSnapshot, emvPass, longitudinal }),
-    [wearableSnapshot, emvPass, longitudinal],
+  const vitality = useMemo(
+    () => buildVitalitySummary({ wearableSnapshot, longitudinal }),
+    [wearableSnapshot, longitudinal],
   )
 
   const filteredDevices = useMemo(
@@ -316,13 +415,6 @@ export function BodyExposureLocalHub({
 
   const saveBluetoothReading = (patch: WearableSavePatch) => {
     setVitals(mergeVitals(patch))
-  }
-
-  const stepVitalityCard = (delta: number) => {
-    const nextIdx = Math.max(0, Math.min(vitalityCards.length - 1, activeCardIdx + delta))
-    setActiveCardIdx(nextIdx)
-    const child = scrollerRef.current?.children.item(nextIdx) as HTMLElement | null
-    child?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', inline: 'start', block: 'nearest' })
   }
 
   const toneBadgeColor = (tone: 'live' | 'warn' | 'muted') =>
@@ -394,7 +486,7 @@ export function BodyExposureLocalHub({
             })}
           </div>
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             <button
               type="button"
               onClick={() => void triggerQuickWearableConnect(setBleQuick)}
@@ -403,52 +495,34 @@ export function BodyExposureLocalHub({
               style={{
                 ...primaryButton,
                 minHeight: TOUCH,
-                padding: '0 12px',
-                borderRadius: 10,
-                fontSize: 11,
+                padding: '0 14px',
+                borderRadius: 12,
+                fontSize: 12,
                 fontWeight: 800,
               }}
             >
               {bleQuick?.status === 'connecting'
-                ? '⌛ Connecting BLE…'
+                ? '\u231b Connecting\u2026'
                 : bleQuick?.status === 'connected'
-                ? `● ${bleQuick.bpm ? `${bleQuick.bpm} bpm Live` : 'Wearable Connected'}`
-                : '⚡ 1-Click Auto-Connect Wearable'}
+                ? `\u25cf ${bleQuick.bpm ? `${bleQuick.bpm} bpm Live` : 'Wearable Connected'}`
+                : '\u26a1 Connect'}
             </button>
-            <button
-              type="button"
-              onClick={handleExportFhir}
-              title={tr('Download data in the HL7 FHIR R4 SATUSEHAT standard format')}
-              style={{
-                ...subtleButton,
-                minHeight: TOUCH,
-                padding: '0 12px',
-                borderRadius: 10,
-                fontSize: 11,
-                fontWeight: 700,
-                borderColor: TONE.lineStrong,
-                color: TONE.liveText,
-              }}
-            >
-              📥 {tr('Export FHIR R4')}
-            </button>
-            <button
-              type="button"
-              onClick={() => printClinicalReport()}
-              title={tr('Print the card or clinical report as a PDF')}
-              style={{
-                ...subtleButton,
-                minHeight: TOUCH,
-                padding: '0 12px',
-                borderRadius: 10,
-                fontSize: 11,
-                fontWeight: 700,
-                borderColor: TONE.lineStrong,
-                color: TONE.text,
-              }}
-            >
-              🖨️ Cetak PDF
-            </button>
+            <OverflowMenu
+              items={[
+                {
+                  key: 'fhir',
+                  label: `\ud83d\udce5 ${tr('Export FHIR R4')}`,
+                  title: tr('Download data in the HL7 FHIR R4 SATUSEHAT standard format'),
+                  onSelect: handleExportFhir,
+                },
+                {
+                  key: 'pdf',
+                  label: '\ud83d\udda8\ufe0f Cetak PDF',
+                  title: tr('Print the card or clinical report as a PDF'),
+                  onSelect: () => printClinicalReport(),
+                },
+              ]}
+            />
           </div>
           {bleQuick && (
             <div style={{ width: '100%', fontSize: 11, fontWeight: 700, color: bleQuick.status === 'connected' ? TONE.liveText : TONE.dim }}>
@@ -459,80 +533,33 @@ export function BodyExposureLocalHub({
       </div>
 
       {tab === 'vitality' && (
-        <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <span style={{ fontSize: 12, fontWeight: 700, color: TONE.liveText }}>
-              Vitals · Card {activeCardIdx + 1} of {vitalityCards.length}
-            </span>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button
-                type="button"
-                aria-label="Previous vitality card"
-                disabled={activeCardIdx <= 0}
-                onClick={() => stepVitalityCard(-1)}
-                className="as-focus as-fade"
-                style={{ ...subtleButton, minHeight: TOUCH, opacity: activeCardIdx <= 0 ? 0.5 : 1 }}
+        <div style={{ marginTop: 14 }}>
+          <InstrumentPanel
+            markers={{ 'data-testid': 'vitality-instrument-panel' }}
+            ariaLabel="Recorded vitals beside this body view"
+            style={{ borderBlock: 'none', paddingBlock: 0 }}
+            eyebrow={
+              <span style={{ ...eyebrow, color: toneBadgeColor(vitality.statusTone) }}>{vitality.badge}</span>
+            }
+            primary={vitality.primary}
+            secondary={vitality.secondary}
+            ringMeta={`${vitality.availableCount}/${vitality.totalCount} signals`}
+            trailing={
+              <a
+                href={vitality.depthHref}
+                className="panacea-instrument-checkin h-full"
+                title={vitality.depthLabel}
+                aria-label={vitality.depthLabel}
               >
-                ← Prev
-              </button>
-              <button
-                type="button"
-                aria-label="Next vitality card"
-                disabled={activeCardIdx >= vitalityCards.length - 1}
-                onClick={() => stepVitalityCard(1)}
-                className="as-focus as-fade"
-                style={{ ...subtleButton, minHeight: TOUCH, opacity: activeCardIdx >= vitalityCards.length - 1 ? 0.5 : 1 }}
-              >
-                Next →
-              </button>
-            </div>
-          </div>
-
-          <div
-            ref={scrollerRef}
-            data-testid="vitality-bio-scroll-strip"
-            style={{
-              display: 'grid',
-              gridAutoFlow: 'column',
-              gridAutoColumns: 'minmax(270px, 1fr)',
-              gap: 12,
-              overflowX: 'auto',
-              scrollSnapType: 'x mandatory',
-              paddingBottom: 6,
-            }}
-          >
-            {vitalityCards.map((card, idx) => (
-              <article
-                key={card.id}
-                onMouseEnter={() => setActiveCardIdx(idx)}
-                style={{
-                  ...glass,
-                  scrollSnapAlign: 'start',
-                  padding: 14,
-                  border: `1px solid ${idx === activeCardIdx ? TONE.live : TONE.line}`,
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  gap: 10,
-                }}
-              >
-                <div>
-                  <div style={{ ...eyebrow, color: toneBadgeColor(card.statusTone) }}>{card.badge}</div>
-                  <h4 style={{ margin: '6px 0 0', fontSize: 15, fontWeight: 800, color: TONE.text }}>{card.title}</h4>
-                  <p style={{ margin: '6px 0 0', fontSize: 12, lineHeight: 1.45, color: TONE.dim }}>{card.summary}</p>
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
-                  {card.metrics.map((m) => (
-                    <div key={m.label} style={{ borderRadius: 10, border: `1px solid ${TONE.line}`, background: 'rgba(255,255,255,0.025)', padding: '7px 9px' }}>
-                      <div style={{ fontSize: 10, fontWeight: 700, color: TONE.faint }}>{m.label}</div>
-                      <div style={{ marginTop: 2, fontSize: 13, fontWeight: 800, fontVariantNumeric: 'tabular-nums', color: TONE.text }}>{m.value}</div>
-                    </div>
-                  ))}
-                </div>
-
+                <span>Longevity</span>
+              </a>
+            }
+            footer={
+              <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <p style={{ margin: 0, fontSize: 12, lineHeight: 1.45, color: TONE.dim }}>{vitality.summary}</p>
                 <a
-                  href={card.actionHref}
+                  href={vitality.actionHref}
+                  data-testid="vitality-primary-action"
                   style={{
                     ...subtleButton,
                     minHeight: TOUCH,
@@ -544,11 +571,11 @@ export function BodyExposureLocalHub({
                     color: TONE.liveText,
                   }}
                 >
-                  {card.actionLabel} →
+                  {vitality.actionLabel} \u2192
                 </a>
-              </article>
-            ))}
-          </div>
+              </div>
+            }
+          />
         </div>
       )}
 
@@ -557,13 +584,69 @@ export function BodyExposureLocalHub({
           <div style={{ ...glass, padding: 14 }} data-testid="connected-devices-vault">
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
               <div>
-                <div style={{ ...eyebrow, color: TONE.liveText }}>What Has Connected &amp; Recovered Devices ({connectedDevices.length})</div>
+                <div style={{ ...eyebrow, color: TONE.liveText }}>Connected Wearables ({connectedDevices.length})</div>
                 <div style={{ marginTop: 3, fontSize: 12, color: TONE.dim }}>
-                  Paired Bluetooth straps, smartwatches, and synced device exports remembered for this account.
+                  Pair watches, rings, or import Apple Health/WHOOP/Garmin files in Device Sync Hub.
                 </div>
               </div>
+              <a
+                href="#/sync"
+                style={{
+                  ...primaryButton,
+                  minHeight: TOUCH,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  textDecoration: 'none',
+                  padding: '0 14px',
+                }}
+              >
+                Open Device Sync Hub →
+              </a>
+            </div>
+            {recoveryNotice && (
+              <div style={{ marginTop: 8, fontSize: 11, fontWeight: 700, color: TONE.liveText }}>{recoveryNotice}</div>
+            )}
+            {connectedDevices.length > 0 ? (
+              <div style={{ marginTop: 10, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 8 }}>
+                {connectedDevices.map((dev) => (
+                  <div key={dev.id} style={{ borderRadius: 12, border: `1px solid ${TONE.live}`, background: 'rgba(0, 191, 99, 0.08)', padding: '9px 11px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, fontSize: 10, fontWeight: 800, color: TONE.liveText }}>
+                      <span>{dev.transport.toUpperCase()}</span>
+                      <span>{dev.batteryPercent != null ? `${dev.batteryPercent}%` : dev.pairedInBrowser ? 'PAIRED' : 'SYNCED'}</span>
+                    </div>
+                    <div style={{ marginTop: 3, fontSize: 13, fontWeight: 800, color: TONE.text }}>{dev.name}</div>
+                    <div style={{ marginTop: 2, fontSize: 11, color: TONE.dim }}>
+                      Last sync: {dev.lastConnectedAt.slice(0, 16).replace('T', ' ')}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div style={{ marginTop: 8, fontSize: 12, color: TONE.faint }}>
+                No paired wearable or sync device recorded yet.
+              </div>
+            )}
+
+            <div style={{ marginTop: 12, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               <button
                 type="button"
+                data-pmd-native="true"
+                onClick={() => setShowBluetoothPanel((v) => !v)}
+                style={{ ...subtleButton, minHeight: TOUCH, fontSize: 11, fontWeight: 700, borderColor: showBluetoothPanel ? TONE.live : TONE.lineStrong, color: showBluetoothPanel ? TONE.liveText : TONE.text }}
+              >
+                {showBluetoothPanel ? 'Hide Bluetooth HR' : 'Direct Bluetooth HR'}
+              </button>
+              <button
+                type="button"
+                data-pmd-native="true"
+                onClick={() => setShowCatalog((v) => !v)}
+                style={{ ...subtleButton, minHeight: TOUCH, fontSize: 11, fontWeight: 700, borderColor: showCatalog ? TONE.live : TONE.lineStrong, color: showCatalog ? TONE.liveText : TONE.text }}
+              >
+                {showCatalog ? 'Hide Supported Catalog' : `Browse ${wearableSnapshot.totalCatalogDevices} Supported Devices`}
+              </button>
+              <button
+                type="button"
+                data-pmd-native="true"
                 onClick={() => {
                   const res = recoverSameUserVitalsIntoScope(account, {
                     patient,
@@ -581,115 +664,98 @@ export function BodyExposureLocalHub({
                     `Recovered ${res.mergedFieldsCount} metric(s), ${res.historyDaysRecovered} history day(s), ${res.workoutsRecovered} workout(s), ${res.devicesDiscovered} device(s).`,
                   )
                 }}
-                style={{ ...subtleButton, minHeight: TOUCH, fontSize: 11, fontWeight: 700, borderColor: TONE.lineStrong, color: TONE.liveText }}
+                style={{ ...subtleButton, minHeight: TOUCH, fontSize: 11, fontWeight: 700, borderColor: TONE.lineStrong, color: TONE.dim }}
               >
-                ♻️ Recover Device Data &amp; Logs
+                Recover Device Logs
               </button>
             </div>
-            {recoveryNotice && (
-              <div style={{ marginTop: 8, fontSize: 11, fontWeight: 700, color: TONE.liveText }}>{recoveryNotice}</div>
-            )}
-            {connectedDevices.length > 0 ? (
-              <div style={{ marginTop: 10, display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 8 }}>
-                {connectedDevices.map((dev) => (
-                  <div key={dev.id} style={{ borderRadius: 12, border: `1px solid ${TONE.live}`, background: 'rgba(0, 191, 99, 0.08)', padding: '9px 11px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, fontSize: 10, fontWeight: 800, color: TONE.liveText }}>
-                      <span>{dev.transport.toUpperCase()}</span>
-                      <span>{dev.batteryPercent != null ? `🔋 ${dev.batteryPercent}%` : dev.pairedInBrowser ? 'PAIRED' : 'SYNCED'}</span>
+          </div>
+
+          {showBluetoothPanel && (
+            <div style={{ ...glass, padding: 14 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                <div>
+                  <div style={{ ...eyebrow, color: TONE.liveText }}>Direct Web Bluetooth GATT Connection</div>
+                  <div style={{ marginTop: 4, fontSize: 13, fontWeight: 700, color: TONE.text }}>
+                    Connect your Bluetooth chest strap, smart watch, or screenless band (0x180D Heart Rate / RR HRV)
+                  </div>
+                </div>
+                <a href="#/sync" style={{ ...subtleButton, minHeight: TOUCH, display: 'inline-flex', alignItems: 'center', textDecoration: 'none', color: TONE.liveText }}>
+                  Device Sync Hub →
+                </a>
+              </div>
+              <div style={{ marginTop: 12 }}>
+                <Suspense fallback={<div style={{ fontSize: 12, color: TONE.dim }}>Loading Bluetooth receiver…</div>}>
+                  <BluetoothWearablePanel onSave={saveBluetoothReading} previousRmssd={previousRmssd} />
+                </Suspense>
+              </div>
+            </div>
+          )}
+
+          {showCatalog && (
+            <>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: TONE.dim }}>
+                  Supported Catalog: <strong style={{ color: TONE.liveText }}>{wearableSnapshot.devicesWithData}</strong> of{' '}
+                  <strong>{wearableSnapshot.totalCatalogDevices}</strong> device profiles have live/recorded channels ({wearableSnapshot.recordedSignalsCount} metrics)
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }} role="group" aria-label="Filter wearable category">
+                  {(['all', 'watch_strap', 'ring_audio', 'patch_biosensor', 'clinical_monitor', 'home_iot'] as const).map((cat) => {
+                    const active = category === cat
+                    const label = cat === 'all' ? `All (${TWENTY_FIVE_WEARABLE_CATALOG.length})` : WEARABLE_CATEGORY_LABEL[cat]
+                    return (
+                      <button
+                        key={cat}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setCategory(cat)}
+                        className="as-focus as-fade"
+                        style={{
+                          minHeight: TOUCH,
+                          padding: '0 12px',
+                          borderRadius: 10,
+                          border: `1px solid ${active ? TONE.live : TONE.line}`,
+                          background: active ? TONE.active : TONE.raised,
+                          color: active ? TONE.onActive : TONE.dim,
+                          fontSize: 11,
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {label}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <div data-testid="wearables-catalog-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(235px, 1fr))', gap: 10 }}>
+                {filteredDevices.map((entry) => (
+                  <div key={entry.device.id} style={{ ...glass, padding: 12, border: `1px solid ${entry.hasRecordedSignal ? TONE.live : TONE.line}`, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                      <span style={{ fontSize: 10, fontWeight: 800, color: TONE.faint }}>#{String(entry.device.slot).padStart(2, '0')} · {entry.device.transport}</span>
+                      <span style={{ fontSize: 10, fontWeight: 800, color: entry.hasRecordedSignal ? TONE.liveText : TONE.dim }}>
+                        {entry.hasRecordedSignal ? 'SIGNAL ACTIVE' : 'AWAITING SYNC'}
+                      </span>
                     </div>
-                    <div style={{ marginTop: 3, fontSize: 13, fontWeight: 800, color: TONE.text }}>{dev.name}</div>
-                    <div style={{ marginTop: 2, fontSize: 11, color: TONE.dim }}>
-                      Last sync: {dev.lastConnectedAt.slice(0, 16).replace('T', ' ')}
-                    </div>
+                    <div style={{ fontSize: 13, fontWeight: 800, color: TONE.text }}>{entry.device.name}</div>
+                    <div style={{ fontSize: 11, lineHeight: 1.4, color: TONE.dim }}>{entry.device.summary}</div>
+                    {entry.recordedPairs.length > 0 ? (
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 2 }}>
+                        {entry.recordedPairs.map((pair) => (
+                          <span key={pair.key} style={{ fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 999, background: 'rgba(0, 191, 99, 0.14)', border: `1px solid ${TONE.live}`, color: TONE.liveText, fontVariantNumeric: 'tabular-nums' }}>
+                            {pair.label}: {pair.value}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <div style={{ fontSize: 11, color: TONE.faint }}>Feeds: {entry.device.metricKeys.join(', ')} (not recorded yet)</div>
+                    )}
                   </div>
                 ))}
               </div>
-            ) : (
-              <div style={{ marginTop: 8, fontSize: 12, color: TONE.faint }}>
-                No paired wearable or sync device recorded yet. Tap &quot;1-Click Auto-Connect Wearable&quot; or connect below.
-              </div>
-            )}
-          </div>
-
-          <div style={{ ...glass, padding: 14 }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-              <div>
-                <div style={{ ...eyebrow, color: TONE.liveText }}>Direct Web Bluetooth GATT Connection</div>
-                <div style={{ marginTop: 4, fontSize: 13, fontWeight: 700, color: TONE.text }}>
-                  Connect your Bluetooth chest strap, smart watch, or screenless band (0x180D Heart Rate / RR HRV)
-                </div>
-              </div>
-              <a href="#/fitness-hub?view=health-data" style={{ ...subtleButton, minHeight: TOUCH, display: 'inline-flex', alignItems: 'center', textDecoration: 'none', color: TONE.liveText }}>
-                Health Sync &amp; Import →
-              </a>
-            </div>
-            <div style={{ marginTop: 12 }}>
-              <Suspense fallback={<div style={{ fontSize: 12, color: TONE.dim }}>Loading Bluetooth receiver…</div>}>
-                <BluetoothWearablePanel onSave={saveBluetoothReading} previousRmssd={previousRmssd} />
-              </Suspense>
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: TONE.dim }}>
-              Supported Catalog: <strong style={{ color: TONE.liveText }}>{wearableSnapshot.devicesWithData}</strong> of{' '}
-              <strong>{wearableSnapshot.totalCatalogDevices}</strong> device profiles have live/recorded channels ({wearableSnapshot.recordedSignalsCount} metrics)
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }} role="group" aria-label="Filter wearable category">
-              {(['all', 'watch_strap', 'ring_audio', 'patch_biosensor', 'clinical_monitor', 'home_iot'] as const).map((cat) => {
-                const active = category === cat
-                const label = cat === 'all' ? `All (${TWENTY_FIVE_WEARABLE_CATALOG.length})` : WEARABLE_CATEGORY_LABEL[cat]
-                return (
-                  <button
-                    key={cat}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setCategory(cat)}
-                    className="as-focus as-fade"
-                    style={{
-                      minHeight: TOUCH,
-                      padding: '0 12px',
-                      borderRadius: 10,
-                      border: `1px solid ${active ? TONE.live : TONE.line}`,
-                      background: active ? TONE.active : TONE.raised,
-                      color: active ? TONE.onActive : TONE.dim,
-                      fontSize: 11,
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {label}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-
-          <div data-testid="wearables-catalog-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(235px, 1fr))', gap: 10 }}>
-            {filteredDevices.map((entry) => (
-              <div key={entry.device.id} style={{ ...glass, padding: 12, border: `1px solid ${entry.hasRecordedSignal ? TONE.live : TONE.line}`, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
-                  <span style={{ fontSize: 10, fontWeight: 800, color: TONE.faint }}>#{String(entry.device.slot).padStart(2, '0')} · {entry.device.transport}</span>
-                  <span style={{ fontSize: 10, fontWeight: 800, color: entry.hasRecordedSignal ? TONE.liveText : TONE.dim }}>
-                    {entry.hasRecordedSignal ? 'SIGNAL ACTIVE' : 'AWAITING SYNC'}
-                  </span>
-                </div>
-                <div style={{ fontSize: 13, fontWeight: 800, color: TONE.text }}>{entry.device.name}</div>
-                <div style={{ fontSize: 11, lineHeight: 1.4, color: TONE.dim }}>{entry.device.summary}</div>
-                {entry.recordedPairs.length > 0 ? (
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 2 }}>
-                    {entry.recordedPairs.map((pair) => (
-                      <span key={pair.key} style={{ fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 999, background: 'rgba(0, 191, 99, 0.14)', border: `1px solid ${TONE.live}`, color: TONE.liveText, fontVariantNumeric: 'tabular-nums' }}>
-                        {pair.label}: {pair.value}
-                      </span>
-                    ))}
-                  </div>
-                ) : (
-                  <div style={{ fontSize: 11, color: TONE.faint }}>Feeds: {entry.device.metricKeys.join(', ')} (not recorded yet)</div>
-                )}
-              </div>
-            ))}
-          </div>
+            </>
+          )}
         </div>
       )}
 
