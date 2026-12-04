@@ -36,15 +36,15 @@ export default function BodyAnalyzerPage() {
   return (
     <div className="mx-auto w-full max-w-[1280px] space-y-4">
       <h1 className="sr-only">Your Body: body analyzer</h1>
-      <Suspense fallback={null}>
-        <BodyAnalysisCommandDeck focusSystem={system} />
-      </Suspense>
       <div ref={stageRef} className="scroll-mt-16">
         <BodyExposureAtlasHome Viewer={AtlasViewer} sendCamera={sendCamera} focusSystem={system} ScenarioPicker={SearchableSelect} />
         <div className="mt-1 text-right">
           <Link to="/body-exposure" className="inline-flex min-h-[44px] items-center px-2 text-[12px] font-bold text-emerald-700 hover:underline dark:text-emerald-300">Open full-screen atlas →</Link>
         </div>
       </div>
+      <Suspense fallback={null}>
+        <BodyAnalysisCommandDeck focusSystem={system} />
+      </Suspense>
       <YourSystemsBoard selected={system} onSelect={selectSystem} />
       <PusatTubuh tanpaTubuh />
       <details id="body-exposure-local-hub-fold" className="rounded-xl border border-neutral-200 px-3 py-2 dark:border-white/10">

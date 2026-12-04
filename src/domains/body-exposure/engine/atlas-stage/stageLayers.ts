@@ -129,7 +129,8 @@ export function planStageLayers(request: StageLayerRequest): StageLayerPlan {
       ghost: [],
       occluded: wanted.filter((layer) => layer !== ATLAS_SHELL_LAYER),
       dissect: 0,
-      senses: false,
+      // The skin shell is open at the palpebral fissures; without the globes the face reads as empty sockets.
+      senses: true,
     }
   }
 
