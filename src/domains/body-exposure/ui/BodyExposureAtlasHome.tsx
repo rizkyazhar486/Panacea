@@ -28,7 +28,7 @@ import { DepthRail } from './atlas-stage/DepthRail'
 import { PhoneStage, WideStage, type StageSlots } from './atlas-stage/StageFrame'
 import { CameraButton, CouplingBadge, DepthBadge, Note, ReferenceChip, RegionChips, ResetGlyph, Segmented, StageTabs, type SegmentOption } from './atlas-stage/StagePieces'
 import { StageSearch, type StageSearchHit } from './atlas-stage/StageSearch'
-import { SimulationDial } from './atlas-stage/SimulationDial'
+import { SimulationDial, type SimulationDialProps } from './atlas-stage/SimulationDial'
 import { NORMAL, SKENARIO, simulate as solveBodySim, type SimInput } from '../../../lib/bodySim'
 import { planBodyMotion } from '../engine/body-motion/bodyMotion'
 import { applyEnvironmentToPhysiology, DEFAULT_ENVIRONMENT, type EnvironmentExposomeInput } from '../engine/environmentPhysiologyCoupling'
@@ -67,6 +67,8 @@ interface BodyExposureAtlasHomeProps {
   latestLab?: LatestLab
   /** When it changes to a system, the stage opens that system's physiology card; null leaves the stage as it is. */
   focusSystem?: BodySystemId | null
+  /** Searchable scenario picker from the composition root; the dial falls back to a plain select. */
+  ScenarioPicker?: SimulationDialProps['ScenarioPicker']
 }
 
 const STAGES: readonly { id: AtlasStage; label: string; short: string }[] = [
@@ -102,7 +104,7 @@ const layerSpec = (id: AtlasLayerId | null) => ATLAS_LAYERS.find((layer) => laye
 
 export { decksFor, type StructureCouplingContext }
 
-export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestLab, focusSystem = null }: BodyExposureAtlasHomeProps) {
+export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestLab, focusSystem = null, ScenarioPicker }: BodyExposureAtlasHomeProps) {
   const { isDesktop } = useAdaptive()
   const [stage, setStage] = useState<AtlasStage>(focusSystem ? 'physiology' : 'anatomy')
   const [depth, setDepth] = useState(0)
@@ -392,6 +394,7 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
     referenceChip: <ReferenceChip tight={!isDesktop} />,
     simulation: (
       <SimulationDial
+        ScenarioPicker={ScenarioPicker}
         scenario={simScenario} onScenario={handleSelectScenario} running={simRunning} stalled={simStalled} onToggle={() => { setSimStalled(false); setSimRunning((r) => !r) }}
         result={simResult} compact={!isDesktop}
         insideHidden={!layers.has('cardiovascular') && !layers.has('visceral')}

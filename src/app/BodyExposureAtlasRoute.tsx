@@ -11,6 +11,7 @@ import { Body3D, CT_WINDOWS, MOTION_OFF, type AnatomyLayer } from '../components
 import { ScaleViewer } from '../components/bodyhub/ScaleViewer'
 // The stage component is React (.tsx); the domain index stays importable from plain Node, so it is reached here
 // directly, as src/app may (only domain-to-domain imports must go through an index).
+import { SearchableSelect } from '../components/ui/SearchableSelect'
 import { BodyExposureAtlasHome } from '../domains/body-exposure/ui/BodyExposureAtlasHome.tsx'
 import type { AtlasCameraCommand, AtlasViewerProps } from '../domains/body-exposure/engine/atlas-stage/viewerContract.ts'
 import type { LatestLab } from '../domains/body-exposure/engine/scale/scaleViewerContract.ts'
@@ -62,7 +63,7 @@ export function BodyAtlasStage() {
     if (!latest || typeof latest.value !== 'number') return null
     return { value: latest.value, unit: latest.unit, recordedAt: latest.recordedAt, reviewed: latest.review.state === 'accepted' }
   }, [state])
-  return <BodyExposureAtlasHome Viewer={AtlasViewer} sendCamera={sendCamera} ScaleViewer={ScaleViewer} latestLab={latestLab} />
+  return <BodyExposureAtlasHome Viewer={AtlasViewer} sendCamera={sendCamera} ScaleViewer={ScaleViewer} latestLab={latestLab} ScenarioPicker={SearchableSelect} />
 }
 
 export default function BodyExposureAtlasRoute() {

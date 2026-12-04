@@ -141,7 +141,7 @@ gagal('gaya-tanpa-important-dan-gerak-opt-in', () => {
 })
 gagal('akar-komposisi-menyambung-penampil-bersama', () => {
   const rute = readFileSync('src/app/BodyExposureAtlasRoute.tsx', 'utf8')
-  assert.match(rute, /from '\.\.\/components\/bodyhub\/Body3D'/); assert.match(rute, /<BodyExposureAtlasHome Viewer=\{AtlasViewer\} sendCamera=\{sendCamera\} ScaleViewer=\{ScaleViewer\} latestLab=\{latestLab\} \/>/)
+  assert.match(rute, /from '\.\.\/components\/bodyhub\/Body3D'/); assert.match(rute, /<BodyExposureAtlasHome Viewer=\{AtlasViewer\} sendCamera=\{sendCamera\} ScaleViewer=\{ScaleViewer\} latestLab=\{latestLab\} ScenarioPicker=\{SearchableSelect\} \/>/)
   assert.match(rute, /from '\.\.\/components\/bodyhub\/ScaleViewer'/)
   assert.match(rute, /homeFrame=\{homeFrame\}/); assert.match(rute, /'panacea:body3d-camera'/)
   assert.match(readFileSync('src/main.tsx', 'utf8'), /const BodyExposureAtlasHome = lazy\(\(\) => import\('\.\/app\/BodyExposureAtlasRoute'\)\)/)

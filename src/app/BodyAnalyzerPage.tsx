@@ -6,6 +6,7 @@
 import { lazy, Suspense, useCallback, useRef } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AtlasViewer, sendCamera } from './BodyExposureAtlasRoute'
+import { SearchableSelect } from '../components/ui/SearchableSelect'
 import { BodyExposureAtlasHome } from '../domains/body-exposure/ui/BodyExposureAtlasHome.tsx'
 import { YourSystemsBoard } from '../domains/body-exposure/ui/YourSystemsBoard.tsx'
 import { parseSystemParam } from '../domains/body-exposure/engine/systemBoard.ts'
@@ -39,7 +40,7 @@ export default function BodyAnalyzerPage() {
         <BodyAnalysisCommandDeck focusSystem={system} />
       </Suspense>
       <div ref={stageRef} className="scroll-mt-16">
-        <BodyExposureAtlasHome Viewer={AtlasViewer} sendCamera={sendCamera} focusSystem={system} />
+        <BodyExposureAtlasHome Viewer={AtlasViewer} sendCamera={sendCamera} focusSystem={system} ScenarioPicker={SearchableSelect} />
         <div className="mt-1 text-right">
           <Link to="/body-exposure" className="inline-flex min-h-[44px] items-center px-2 text-[12px] font-bold text-emerald-700 hover:underline dark:text-emerald-300">Open full-screen atlas →</Link>
         </div>
