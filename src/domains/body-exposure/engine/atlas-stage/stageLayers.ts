@@ -99,6 +99,15 @@ export function layerAtDepth(depth: number): AtlasLayerId | null {
   return ATLAS_DEPTH_ORDER.find((layer) => KEDALAMAN[layer] === depth) ?? null
 }
 
+/**
+ * The plate a stage follows while the person has not picked one. Every screen opens on 'focus': at the opening
+ * muscle depth a peeled body would also download vessels, nerves, lymph and organs (about 24 MB) only to keep them
+ * mostly behind the muscle. Once the person moves the depth, a wide stage follows the peeled body.
+ */
+export function followedPlate(wide: boolean, depthMoved: boolean): AtlasPlateMode {
+  return wide && depthMoved ? 'peeled' : 'focus'
+}
+
 /** Whether a plate shows a layer before any personal override. */
 export function plateShows(layer: AtlasLayerId, depth: number, mode: AtlasPlateMode): boolean {
   if (mode === 'peeled') return KEDALAMAN[layer] >= depth

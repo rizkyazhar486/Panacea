@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { KEDALAMAN, keburaman } from '../../src/lib/dissection.ts'
 import {
   ATLAS_DEPTH_ORDER, ATLAS_FRAME_LAYER, ATLAS_GHOST_FROM_DEPTH, ATLAS_MAX_DEPTH, ATLAS_SHELL_LAYER,
-  formatLayerSize, isAtlasDepth, layerAtDepth, planStageLayers, plateShows, type AtlasLayerId, type StageLayerPlan,
+  followedPlate, formatLayerSize, isAtlasDepth, layerAtDepth, planStageLayers, plateShows, type AtlasLayerId, type StageLayerPlan,
 } from '../../src/domains/body-exposure/engine/atlas-stage/stageLayers.ts'
 import { describeStructure } from '../../src/domains/body-exposure/engine/atlas-stage/structureInfo.ts'
 import { ATLAS_BODY_EXTENT, ATLAS_REGIONS, regionContains, regionFrame, regionFrameById } from '../../src/domains/body-exposure/engine/atlas-stage/regionFraming.ts'
@@ -61,6 +61,13 @@ gagal('fokus-kedalaman-1', () => { const p = rencana(planStageLayers({ depth: 1,
 gagal('fokus-kedalaman-2', () => { const p = rencana(planStageLayers({ depth: 2, mode: 'focus' })); assert.deepEqual(p.solid, ['cardiovascular', 'skeletal']); assert.deepEqual(p.mount, ['surface', 'cardiovascular', 'skeletal']); assert.equal(p.dissect, 2) })
 gagal('fokus-kedalaman-5', () => { const p = rencana(planStageLayers({ depth: 5, mode: 'focus' })); assert.deepEqual(p.solid, ['visceral', 'skeletal']); assert.equal(p.focus, 'visceral') })
 gagal('fokus-kedalaman-6-rangka-saja', () => { const p = rencana(planStageLayers({ depth: 6, mode: 'focus' })); assert.deepEqual(p.solid, ['skeletal']); assert.deepEqual(p.mount, ['surface', 'skeletal']) })
+// Pelat pembuka di setiap layar adalah fokus; layar lebar baru mengupas setelah kedalaman digeser.
+gagal('pelat-pembuka-ringan-di-setiap-layar', () => {
+  assert.equal(followedPlate(true, false), 'focus'); assert.equal(followedPlate(false, false), 'focus')
+  assert.equal(followedPlate(true, true), 'peeled'); assert.equal(followedPlate(false, true), 'focus')
+  const pembuka = planStageLayers({ depth: KEDALAMAN.muscular, mode: followedPlate(true, false) })
+  assert.ok(pembuka.ok); assert.deepEqual(pembuka.ok ? pembuka.mount : null, ['muscular', 'skeletal'])
+})
 gagal('pelat-fokus-tidak-menyertakan-rangka-di-kulit', () => { assert.equal(plateShows('skeletal', 0, 'focus'), false); assert.equal(plateShows('skeletal', 1, 'focus'), true); assert.equal(plateShows('nervous', 2, 'focus'), false); assert.equal(plateShows('nervous', 2, 'peeled'), true) })
 
 // ── penimpaan pribadi ──
