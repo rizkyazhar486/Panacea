@@ -1,0 +1,220 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react'
+import { jendelakanMpr, type VolumeMpr } from '../../lib/dicomMpr'
+import type { KursorVoksel } from '../../lib/sinkronMpr3d'
+import {
+  balikanRuang, buatRuangPasien, diagonalMm, indeksKePasien, langkahTerkecilMm, pasienKeVoksel, pusatVolume, sisiTerpanjangMm,
+} from '../../lib/pencitraan/ruangPasien'
+import { bidangDariPose, jepitPose, proyeksiKeBidang, type BidangDasar, type PoseIris } from '../../lib/pencitraan/bidangIris'
+import { irisMiring, jarakPadaIris, pikselKePasien, type ModeSlab } from '../../lib/pencitraan/irisMiring'
+
+// Irisan miring 6-DoF: setiap piksel dihitung dari voksel Float32 asli pada
+// koordinat bidang saat ini (trilinear), bukan dari tekstur 8-bit atau gambar
+// jadi. Ketuk = pindahkan kursor bersama (MPR + penanda 3D); seret = geser
+// bingkai; panah atas/bawah = dorong bidang sepanjang normalnya.
+
+export interface SlabIris { mode: ModeSlab; tebalMm: number }
+
+const DASAR: { id: BidangDasar; label: string }[] = [
+  { id: 'aksial', label: 'Axial' }, { id: 'koronal', label: 'Coronal' }, { id: 'sagital', label: 'Sagittal' },
+]
+const SLAB: { id: ModeSlab; label: string }[] = [
+  { id: 'tunggal', label: 'Thin' }, { id: 'mip', label: 'MIP' }, { id: 'minip', label: 'MinIP' }, { id: 'rata', label: 'Mean' },
+]
+const SKALA_MM = [5, 10, 20, 50, 100, 200]
+
+interface Props {
+  volume: VolumeMpr
+  pusat: number
+  lebar: number
+  terbalik: boolean
+  pose: PoseIris
+  onPose: (p: PoseIris) => void
+  slab: SlabIris
+  onSlab: (s: SlabIris) => void
+  kursor: KursorVoksel
+  onKursor: (k: KursorVoksel) => void
+  ukur: boolean
+}
+
+export function IrisMiringViewer({ volume, pusat, lebar, terbalik, pose, onPose, slab, onSlab, kursor, onKursor, ukur }: Props) {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const seret = useRef<{ x: number; y: number; geser: PoseIris['geserMm']; gerak: boolean } | null>(null)
+  const [zoom, setZoom] = useState(1)
+  const [titik, setTitik] = useState<[number, number][]>([])
+
+  const ruang = useMemo(() => buatRuangPasien(volume), [volume])
+  const inv = useMemo(() => balikanRuang(ruang), [ruang])
+  const setengahDiagonal = useMemo(() => diagonalMm(ruang) / 2, [ruang])
+  const langkahMm = useMemo(() => langkahTerkecilMm(ruang), [ruang])
+  const bidang = useMemo(() => bidangDariPose(pose, pusatVolume(ruang)), [pose, ruang])
+  const fovMm = useMemo(() => sisiTerpanjangMm(ruang), [ruang]) / zoom
+  const tebal = slab.mode === 'tunggal' ? 0 : slab.tebalMm
+  const hasil = useMemo(
+    () => irisMiring(volume, ruang, bidang, { piksel: tebal > 0 ? 224 : 320, fovMm, slab: tebal > 0 ? { mode: slab.mode, tebalMm: tebal } : undefined }),
+    [volume, ruang, bidang, fovMm, slab.mode, tebal],
+  )
+
+  useEffect(() => { setTitik([]) }, [ukur, pose, zoom])
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    const context = canvas?.getContext('2d')
+    if (!canvas || !context) return
+    canvas.width = hasil.lebar
+    canvas.height = hasil.tinggi
+    const abu = jendelakanMpr(hasil.nilai, pusat, lebar, terbalik)
+    const gambar = context.createImageData(hasil.lebar, hasil.tinggi)
+    for (let i = 0; i < abu.length; i++) {
+      const o = i * 4
+      // Di luar volume: tidak ada data — diberi warna latar yang berbeda, bukan hitam (yang berarti udara/nilai rendah).
+      const kosong = Number.isNaN(hasil.nilai[i])
+      gambar.data[o] = kosong ? 22 : abu[i]
+      gambar.data[o + 1] = kosong ? 30 : abu[i]
+      gambar.data[o + 2] = kosong ? 40 : abu[i]
+      gambar.data[o + 3] = 255
+    }
+    context.putImageData(gambar, 0, 0)
+  }, [hasil, pusat, lebar, terbalik])
+
+  const ubahPose = (p: Partial<PoseIris>) => onPose(jepitPose({ ...pose, ...p }, setengahDiagonal))
+  const dorong = (mm: number) => ubahPose({ geserMm: [pose.geserMm[0], pose.geserMm[1], pose.geserMm[2] + mm] })
+
+  const kePiksel = (e: ReactPointerEvent<HTMLCanvasElement>): [number, number] => {
+    const rect = e.currentTarget.getBoundingClientRect()
+    return [((e.clientX - rect.left) / rect.width) * hasil.lebar - 0.5, ((e.clientY - rect.top) / rect.height) * hasil.tinggi - 0.5]
+  }
+  const turun = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId)
+    seret.current = { x: e.clientX, y: e.clientY, geser: pose.geserMm, gerak: false }
+  }
+  const gerak = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    const s = seret.current
+    if (!s || ukur) return
+    const dx = e.clientX - s.x, dy = e.clientY - s.y
+    if (!s.gerak && Math.hypot(dx, dy) < 5) return
+    s.gerak = true
+    const mmPerPx = fovMm / e.currentTarget.getBoundingClientRect().width
+    // Gambar mengikuti jari: pusat bingkai bergeser berlawanan arah seretan.
+    ubahPose({ geserMm: [s.geser[0] - dx * mmPerPx, s.geser[1] - dy * mmPerPx, s.geser[2]] })
+  }
+  const naik = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    const s = seret.current
+    seret.current = null
+    if (s?.gerak) return
+    const [x, y] = kePiksel(e)
+    if (ukur) { setTitik((t) => (t.length >= 2 ? [[x, y]] : [...t, [x, y]])); return }
+    if (!inv) return
+    const v = pasienKeVoksel(ruang, inv, pikselKePasien(bidang, hasil, x, y))
+    if (v) onKursor(v)
+  }
+  const tombol = (e: ReactKeyboardEvent<HTMLCanvasElement>) => {
+    const langkah = e.shiftKey ? 10 : Math.max(0.5, langkahMm)
+    if (e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); dorong(langkah) }
+    if (e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); dorong(-langkah) }
+  }
+
+  // Kursor bersama tampil hanya bila voksel itu memang terletak pada bidang ini (dalam satu voksel / setengah slab).
+  const proyeksiKursor = proyeksiKeBidang(bidang, indeksKePasien(ruang, kursor.x, kursor.y, kursor.z))
+  const kursorDiBidang = Math.abs(proyeksiKursor.d) <= Math.max(langkahMm, tebal / 2)
+  const kePersen = (mm: number) => 50 + (mm / fovMm) * 100
+  const skalaMm = SKALA_MM.find((m) => m >= fovMm * 0.18) ?? SKALA_MM[SKALA_MM.length - 1]
+  const jarakUkur = titik.length === 2 ? jarakPadaIris(ruang, hasil, titik[0], titik[1]) : null
+  const gelinciran = ruang.geserIrisDerajat > 0.5
+
+  function teksStatus(): string {
+    if (ukur) {
+      if (titik.length < 2) return 'Measure: tap two points on this slice.'
+      if (jarakUkur == null) return 'Distance withheld: pixel or slice spacing was not recorded in these files, so a millimetre figure would be invented.'
+      return `Distance ${jarakUkur.toFixed(1)} mm in the slice plane.`
+    }
+    const kosong = hasil.cakupan < 1 ? `${Math.round((1 - hasil.cakupan) * 100)}% of this view lies outside the scanned volume (blue-grey, no data). ` : ''
+    return `${kosong}Values are trilinearly interpolated between voxels; nothing outside the scan is filled in.`
+  }
+
+  return (
+    <section className="overflow-hidden rounded-2xl border border-white/10 bg-black/70" data-oblique-slice>
+      <div className="flex flex-wrap items-center gap-2 border-b border-white/10 px-3 py-2.5">
+        <div className="min-w-0 flex-1">
+          <div className="text-xs font-black text-white">Oblique slice</div>
+          <div className="text-[10px] text-white/45">Resampled from the loaded voxels at this plane · {hasil.mmPerPiksel.toFixed(2)} mm/px</div>
+        </div>
+        <div className="grid w-full grid-cols-3 gap-1 sm:w-auto">
+          {DASAR.map((d) => (
+            <button key={d.id} type="button" aria-pressed={pose.dasar === d.id}
+              onClick={() => onPose({ dasar: d.id, sudut: [0, 0, 0], geserMm: [0, 0, 0] })}
+              className={`min-h-9 rounded-lg border px-0.5 text-[10px] font-black ${pose.dasar === d.id ? 'border-cyan-300/50 bg-cyan-400/15 text-cyan-100' : 'border-white/10 text-white/60'}`}>{d.label}</button>
+          ))}
+        </div>
+      </div>
+
+      <div className="relative mx-auto aspect-square w-full max-w-[520px] bg-[#16202a]">
+        <canvas ref={canvasRef} tabIndex={0} onPointerDown={turun} onPointerMove={gerak} onPointerUp={naik} onPointerCancel={() => { seret.current = null }} onKeyDown={tombol}
+          aria-label="Oblique slice. Tap to move the shared cursor, drag to pan, arrow keys to push the plane along its normal."
+          className="h-full w-full touch-none select-none outline-none [image-rendering:pixelated] focus-visible:ring-2 focus-visible:ring-cyan-300/60" />
+        {hasil.tepi.atas && (
+          <>
+            <span className="pointer-events-none absolute left-1/2 top-1 -translate-x-1/2 text-[11px] font-black text-amber-200/90">{hasil.tepi.atas}</span>
+            <span className="pointer-events-none absolute bottom-1 left-1/2 -translate-x-1/2 text-[11px] font-black text-amber-200/90">{hasil.tepi.bawah}</span>
+            <span className="pointer-events-none absolute left-1.5 top-1/2 -translate-y-1/2 text-[11px] font-black text-amber-200/90">{hasil.tepi.kiri}</span>
+            <span className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-[11px] font-black text-amber-200/90">{hasil.tepi.kanan}</span>
+          </>
+        )}
+        {kursorDiBidang && !ukur && (
+          <span className="pointer-events-none absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-cyan-300"
+            style={{ left: `${kePersen(proyeksiKursor.s)}%`, top: `${kePersen(proyeksiKursor.t)}%` }} />
+        )}
+        {titik.map(([x, y], i) => (
+          <span key={i} className="pointer-events-none absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-300"
+            style={{ left: `${((x + 0.5) / hasil.lebar) * 100}%`, top: `${((y + 0.5) / hasil.tinggi) * 100}%` }} />
+        ))}
+        {ruang.mmSah && (
+          <>
+            <div className="pointer-events-none absolute bottom-6 right-3 h-1 bg-white/80" style={{ width: `${(skalaMm / fovMm) * 100}%` }} />
+            <div className="pointer-events-none absolute bottom-1.5 right-3 text-[10px] font-bold text-white/80">{skalaMm} mm</div>
+          </>
+        )}
+      </div>
+
+      <div className="grid gap-1 px-3 py-2.5">
+        {([
+          ['Tilt', 0, 90], ['Spin', 1, 90], ['Roll', 2, 180],
+        ] as const).map(([label, i, batas]) => (
+          <label key={label} className="block">
+            <span className="flex justify-between text-[11px] font-bold text-white"><span>{label}</span><span className="tabular-nums text-white/55">{pose.sudut[i].toFixed(0)}°</span></span>
+            <input type="range" min={-batas} max={batas} step={1} value={pose.sudut[i]} aria-label={`Slice ${label.toLowerCase()} in degrees`}
+              onChange={(e) => { const s = [...pose.sudut] as PoseIris['sudut']; s[i] = Number(e.target.value); ubahPose({ sudut: s }) }}
+              className="h-9 w-full accent-cyan-400" />
+          </label>
+        ))}
+        <label className="block">
+          <span className="flex justify-between text-[11px] font-bold text-white"><span>Push along normal</span><span className="tabular-nums text-white/55">{pose.geserMm[2].toFixed(1)} mm</span></span>
+          <input type="range" min={-setengahDiagonal} max={setengahDiagonal} step={Math.max(0.1, langkahMm / 2)} value={pose.geserMm[2]} aria-label="Push slice along its normal in millimetres"
+            onChange={(e) => ubahPose({ geserMm: [pose.geserMm[0], pose.geserMm[1], Number(e.target.value)] })} className="h-9 w-full accent-cyan-400" />
+        </label>
+        <div className="grid grid-cols-4 gap-1 pt-1" role="group" aria-label="Slab projection">
+          {SLAB.map((m) => (
+            <button key={m.id} type="button" aria-pressed={slab.mode === m.id} onClick={() => onSlab({ ...slab, mode: m.id })}
+              className={`min-h-9 rounded-lg border px-0.5 text-[10px] font-black ${slab.mode === m.id ? 'border-cyan-300/50 bg-cyan-400/15 text-cyan-100' : 'border-white/10 text-white/60'}`}>{m.label}</button>
+          ))}
+        </div>
+        <div className="grid grid-cols-2 gap-1">
+          <button type="button" onClick={() => setZoom((z) => (z >= 4 ? 1 : z * 2))} className="min-h-9 rounded-lg border border-white/10 px-1 text-[10px] font-black text-white/70">Zoom ×{zoom}</button>
+          <button type="button" onClick={() => { onPose({ dasar: pose.dasar, sudut: [0, 0, 0], geserMm: [0, 0, 0] }); setZoom(1) }} className="min-h-9 rounded-lg border border-white/10 px-1 text-[10px] font-black text-white/70">Reset plane</button>
+        </div>
+        {slab.mode !== 'tunggal' && (
+          <label className="block">
+            <span className="flex justify-between text-[11px] font-bold text-white"><span>Slab thickness</span><span className="tabular-nums text-white/55">{slab.tebalMm.toFixed(0)} mm · {hasil.sampelPerPiksel} samples/px</span></span>
+            <input type="range" min={1} max={40} step={1} value={slab.tebalMm} aria-label="Slab thickness in millimetres"
+              onChange={(e) => onSlab({ ...slab, tebalMm: Number(e.target.value) })} className="h-9 w-full accent-cyan-400" />
+          </label>
+        )}
+        <p className="text-[10.5px] leading-snug text-white/55" role="status">
+          {teksStatus()}
+        </p>
+        {ruang.orientasi === 'lokal' && <p className="text-[10.5px] font-bold text-amber-200/90">No patient position/orientation in these files: left/right cannot be labelled, so edge letters are withheld.</p>}
+        {gelinciran && <p className="text-[10.5px] font-bold text-amber-200/90">Slices are sheared {ruang.geserIrisDerajat.toFixed(1)}° from the plane normal (gantry tilt); this view keeps the recorded positions instead of straightening them.</p>}
+      </div>
+    </section>
+  )
+}
