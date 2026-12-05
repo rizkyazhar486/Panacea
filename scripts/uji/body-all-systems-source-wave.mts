@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import {
   BODY_SYSTEM_SOURCE_WAVE,
   bodySystemSourceCoverage,
+  resolveBodySystemSourceWave,
 } from '../../src/lib/bodySystemSourceWave.ts'
 
 const ids = BODY_SYSTEM_SOURCE_WAVE.map((system) => system.id)
@@ -49,6 +50,18 @@ for (const coverage of bodySystemSourceCoverage()) {
   assert.ok(coverage.represented <= coverage.total)
   assert.ok(coverage.total > 0)
 }
+
+// Every target resolves to shipped meshes except the female organs the male reference body does not contain.
+const KNOWN_SOURCE_GAPS = ['reproductive/uterus', 'reproductive/ovary', 'reproductive/vagina']
+const wave = resolveBodySystemSourceWave()
+const unresolved = wave.flatMap((system) =>
+  system.targets.filter((target) => !target.available).map((target) => `${system.id}/${target.id}`))
+assert.deepEqual(unresolved, KNOWN_SOURCE_GAPS)
+const resolved = (systemId: string, targetId: string) =>
+  wave.find((s) => s.id === systemId)!.targets.find((t) => t.id === targetId)!.names
+assert.ok(resolved('endocrine', 'pituitary').includes('Adenohypophysis'))
+assert.ok(resolved('nervous', 'brain').includes('Corpus callosum'))
+assert.ok(resolved('nervous', 'cerebellum').some((name) => /vermis/i.test(name)))
 
 // The full-body source contract must keep the superficial envelope, the eye,
 // and male reproductive anatomy connected to the same compatible source body.

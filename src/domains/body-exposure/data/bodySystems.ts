@@ -53,13 +53,14 @@ export const BODY_SYSTEM_SOURCE_WAVE: readonly BodySystemSourceDefinition[] = [
     { id: 'limb-vessels', label: 'Limb vessels', file: 'cardiovascular.glb', hints: ['subclavian', 'brachial', 'iliac', 'femoral'] },
   ] },
   { id: 'nervous', label: 'Nervous', targets: [
-    { id: 'brain', label: 'Brain', file: 'nervous.glb', hints: ['brain'] },
+    // No mesh is literally named "brain"; the source splits it into gyri, sulci and connecting tracts.
+    { id: 'brain', label: 'Brain', file: 'nervous.glb', hints: ['corpus callosum', 'fornix', 'commissure', 'septum pellucidum', 'sulcus', 'cuneus', 'precuneus', 'pole'] },
     { id: 'cerebral-cortex', label: 'Cerebral cortex', file: 'nervous.glb', hints: ['gyrus', 'insula', 'cingulate'] },
     { id: 'limbic', label: 'Hippocampus / amygdala', file: 'nervous.glb', hints: ['hippocamp', 'amygdal'] },
-    { id: 'basal-ganglia', label: 'Basal ganglia', file: 'nervous.glb', hints: ['caudate', 'lentiform', 'red nucleus'] },
+    { id: 'basal-ganglia', label: 'Basal ganglia', file: 'nervous.glb', hints: ['caudate', 'lentiform', 'putamen', 'globus pallidus', 'red nucleus'] },
     { id: 'diencephalon', label: 'Thalamus / hypothalamus', file: 'nervous.glb', hints: ['thalamus', 'thalami', 'hypothalamus'] },
     { id: 'brainstem', label: 'Brainstem', file: 'nervous.glb', hints: ['midbrain', 'pons', 'medulla oblongata'] },
-    { id: 'cerebellum', label: 'Cerebellum', file: 'nervous.glb', hints: ['cerebellum', 'cerebellar peduncle'] },
+    { id: 'cerebellum', label: 'Cerebellum', file: 'nervous.glb', hints: ['cerebellum', 'cerebellar peduncle', 'vermis', 'quadrangular lobule', 'semilunar lobule', 'biventral lobule', 'gracile lobule', 'central lobule'] },
     { id: 'ventricles', label: 'Ventricles / CSF', file: 'nervous.glb', hints: ['ventricle', 'choroid plexus', 'aqueduct'] },
     { id: 'spinal-cord', label: 'Spinal cord', file: 'nervous.glb', hints: ['spinal cord', 'spinal ganglion'] },
     // The source names cranial nerves by numeral, e.g. "Vagus nerve (X)".
@@ -99,7 +100,7 @@ export const BODY_SYSTEM_SOURCE_WAVE: readonly BodySystemSourceDefinition[] = [
     { id: 'thyroid', label: 'Thyroid', file: 'visceral.glb', hints: ['thyroid'] },
     { id: 'parathyroid', label: 'Parathyroid', file: 'visceral.glb', hints: ['parathyroid'] },
     { id: 'adrenal', label: 'Adrenal glands', file: 'visceral.glb', hints: ['adrenal', 'suprarenal'] },
-    { id: 'pituitary', label: 'Pituitary', file: 'visceral.glb', hints: ['hypophysis', 'pituitary'] },
+    { id: 'pituitary', label: 'Pituitary', file: 'visceral.glb', hints: ['adenohypophysis', 'neurohypophysis', 'pituitary'] },
     { id: 'pineal', label: 'Pineal gland', file: 'visceral.glb', hints: ['pineal'] },
     { id: 'pancreas', label: 'Pancreas', file: 'visceral.glb', hints: ['pancreas'] },
   ] },
