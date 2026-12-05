@@ -35,6 +35,11 @@ export const TIGA_KE_SATU: Readonly<Record<string, string>> = {
   LEU: 'L', LYS: 'K', MET: 'M', PHE: 'F', PRO: 'P', SER: 'S', THR: 'T', TRP: 'W', TYR: 'Y', VAL: 'V',
 }
 
+const NUKLEOTIDA = new Set(['DA', 'DC', 'DG', 'DT', 'DU', 'A', 'C', 'G', 'U'])
+
+/** Asam amino standar atau nukleotida DNA/RNA; selainnya gugus terikat (haem, ion, gula, ligan, ATP). */
+export const residuStandar = (nama: string) => nama in TIGA_KE_SATU || NUKLEOTIDA.has(nama)
+
 const kol = (b: string, a: number, z: number) => b.slice(a - 1, z).trim()
 
 export function parsePdb(teks: string): Struktur {

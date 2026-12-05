@@ -12,7 +12,10 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { ORGANELLE_STYLE } from '../../domains/body-exposure/engine/scale/scaleLadder.ts'
+import { ikatanKovalen, keterbenaman } from '../../lib/molekul/ikatan.ts'
+import { residuStandar } from '../../lib/molekul/struktur.ts'
 import {
   ABILITIES, abilityForKey, declaredUnit, describeAtom, explodeOffset, formatDistance, formatSize, groupResidues, partName,
   residueKey, toggleSpecimenPointerTool, type AbilityId, type AtomRecord, type LengthUnit, type SpecimenPointerTool,
@@ -26,6 +29,18 @@ interface ElementFile { elements: Record<string, { cpk: string; radiusPm: number
 const CHAIN_COLOURS = ['#4e9bd6', '#e8743b', '#56b881', '#c86bc4', '#e6c34a', '#7fd0e0', '#d65a5a', '#9a8be0']
 /** Atoms the element file does not list fall back to this grey and a carbon-sized radius. */
 const FALLBACK = { cpk: '#b0b0b0', radiusPm: 170 }
+/** Ball-and-stick at the atom level: each ball is this share of the van der Waals radius; sticks are this thick (Å). */
+const BALL = 0.26
+const STICK = 0.15
+/**
+ * How far a fully buried atom darkens, read from how many atoms surround it (a depth cue like ambient occlusion,
+ * not a measurement). Strong for the space-filling molecule, where it carries the shape; light for ball-and-stick.
+ */
+const BURIED_FILLED = 0.6
+const BURIED_STICKS = 0.3
+/** Above this many atoms the spheres use a coarser mesh, so a phone keeps turning a whole protein smoothly. */
+const FINE_SPHERE_LIMIT = 2500
+const UP = new THREE.Vector3(0, 1, 0)
 const LIVE = '#00d48a'
 /** How far parts travel when pulled apart, as a share of their distance from the centre. */
 const EXPLODE_MESH = 0.55
@@ -66,22 +81,45 @@ interface Specimen {
   layout(state: { hidden: ReadonlySet<string>; isolate: string | null; explode: number; moved: ReadonlyMap<string, THREE.Vector3> }): void
 }
 
+/**
+ * The molecule level is space-filling: every atom at its full van der Waals radius, coloured by chain, with bound
+ * groups that are not protein or DNA (haem, phosphate, sugars, ATP) in their element colours. The atom level is
+ * ball-and-stick in element colours, a stick for every covalent bond in the deposited structure.
+ */
 function buildAtoms(molecule: MoleculeFile, table: ElementFile, atomStyle: ScaleViewerProps['atomStyle']): Specimen {
   const count = molecule.element.length
-  const material = new THREE.MeshStandardMaterial({ roughness: 0.42, metalness: 0.05 })
-  const mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 18, 12), material, count)
+  const sticks = atomStyle === 'element'
+  const buried = keterbenaman(molecule.xyz)
+  const identity = molecule.atomName && molecule.resSeq
+    ? { residue: molecule.residue, atomName: molecule.atomName, chain: molecule.chain, resSeq: molecule.resSeq }
+    : undefined
+  const bonds = sticks ? ikatanKovalen(molecule.element, molecule.xyz, identity) : new Uint32Array(0)
+  const material = new THREE.MeshStandardMaterial({ roughness: sticks ? 0.32 : 0.55, metalness: 0 })
+  const mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, count > FINE_SPHERE_LIMIT ? 2 : 3), material, count)
+  // One half-stick per bond end, each in the colour of the atom it leaves from.
+  const stickMaterial = new THREE.MeshStandardMaterial({ roughness: 0.32, metalness: 0 })
+  const stickMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 12, 1, true), stickMaterial, bonds.length)
+  const root = new THREE.Group().add(mesh, stickMesh)
   const chains = [...new Set(molecule.chain)]
   const radius = new Float32Array(count)
   const base = new Float32Array(count * 3)
   const colour = new THREE.Color()
   for (let i = 0; i < count; i++) {
     const info = table.elements[molecule.element[i]] ?? FALLBACK
-    // ångström: van der Waals radius in full for the atom level, a third of it so bonds read at the molecule level.
-    radius[i] = ((info.radiusPm ?? FALLBACK.radiusPm) / 100) * (atomStyle === 'element' ? 1 : 0.34)
-    colour.set(atomStyle === 'element' ? info.cpk : CHAIN_COLOURS[chains.indexOf(molecule.chain[i]) % CHAIN_COLOURS.length]).convertSRGBToLinear()
+    radius[i] = ((info.radiusPm ?? FALLBACK.radiusPm) / 100) * (sticks ? BALL : 1)
+    const byElement = sticks || !residuStandar(molecule.residue[i])
+    // Color.set already reads a hex as sRGB into the linear working space; converting again doubled the saturation.
+    colour.set(byElement ? info.cpk : CHAIN_COLOURS[chains.indexOf(molecule.chain[i]) % CHAIN_COLOURS.length])
+    colour.multiplyScalar(1 - (sticks ? BURIED_STICKS : BURIED_FILLED) * buried[i])
     colour.toArray(base, i * 3)
     mesh.setColorAt(i, colour)
   }
+  const paintSticks = () => {
+    if (!mesh.instanceColor) return
+    for (let k = 0; k < bonds.length; k++) { colour.fromArray(mesh.instanceColor.array, bonds[k] * 3); stickMesh.setColorAt(k, colour) }
+    if (stickMesh.instanceColor) stickMesh.instanceColor.needsUpdate = true
+  }
+  paintSticks()
   const residues = groupResidues(molecule)
   const centreOfAtoms = (indices: readonly number[]) => {
     const c = new THREE.Vector3()
@@ -92,6 +130,10 @@ function buildAtoms(molecule: MoleculeFile, table: ElementFile, atomStyle: Scale
   const chainCentre = new Map(chains.map((ch) => [ch, centreOfAtoms([...molecule.chain].flatMap((c, i) => (c === ch ? [i] : []))).toArray()]))
   const chainOffset = new Map(chains.map((ch) => [ch, [0, 0, 0] as [number, number, number]]))
   const matrix = new THREE.Matrix4()
+  const placed = new Float32Array(count * 3)
+  const shown = new Uint8Array(count)
+  const [start, end, along, size] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]
+  const turn = new THREE.Quaternion()
   const keyOf = Array.from({ length: count }, (_, i) => residueKey(molecule, i))
   let moved: ReadonlyMap<string, THREE.Vector3> = new Map()
 
@@ -113,13 +155,29 @@ function buildAtoms(molecule: MoleculeFile, table: ElementFile, atomStyle: Scale
       const [dx, dy, dz] = chainOffset.get(ch)!
       const r = isolatedChain && ch !== isolatedChain ? 0 : radius[i]
       const hand = moved.get(keyOf[i])
-      matrix.makeScale(r, r, r).setPosition(
-        molecule.xyz[i * 3] + dx + (hand?.x ?? 0), molecule.xyz[i * 3 + 1] + dy + (hand?.y ?? 0), molecule.xyz[i * 3 + 2] + dz + (hand?.z ?? 0),
-      )
+      placed[i * 3] = molecule.xyz[i * 3] + dx + (hand?.x ?? 0)
+      placed[i * 3 + 1] = molecule.xyz[i * 3 + 1] + dy + (hand?.y ?? 0)
+      placed[i * 3 + 2] = molecule.xyz[i * 3 + 2] + dz + (hand?.z ?? 0)
+      shown[i] = r > 0 ? 1 : 0
+      matrix.makeScale(r, r, r).setPosition(placed[i * 3], placed[i * 3 + 1], placed[i * 3 + 2])
       mesh.setMatrixAt(i, matrix)
     }
     mesh.instanceMatrix.needsUpdate = true
     mesh.computeBoundingSphere()
+    // Each half-stick runs from its atom to the middle of the bond, so it follows the atoms wherever they are moved.
+    for (let k = 0; k < bonds.length; k++) {
+      const from = bonds[k], to = bonds[k ^ 1] // the other end of the same bond pair
+      start.fromArray(placed, from * 3)
+      end.fromArray(placed, to * 3).add(start).multiplyScalar(0.5)
+      along.subVectors(end, start)
+      const length = along.length()
+      const thick = shown[from] && shown[to] && length > 0 ? STICK : 0
+      turn.setFromUnitVectors(UP, along.normalize())
+      matrix.compose(start.lerp(end, 0.5), turn, size.set(thick, length, thick))
+      stickMesh.setMatrixAt(k, matrix)
+    }
+    stickMesh.instanceMatrix.needsUpdate = true
+    stickMesh.computeBoundingSphere()
   }
   layout({ hidden: new Set(), isolate: null, explode: 0, moved })
 
@@ -130,8 +188,8 @@ function buildAtoms(molecule: MoleculeFile, table: ElementFile, atomStyle: Scale
   }
 
   return {
-    root: mesh,
-    materials: [material],
+    root,
+    materials: [material, stickMaterial],
     unit: 'Å',
     pickAt(raycaster, keep) {
       const i = atomAt(raycaster, keep)
@@ -164,9 +222,23 @@ function buildAtoms(molecule: MoleculeFile, table: ElementFile, atomStyle: Scale
         for (const i of residues.get(key) ?? []) { colour.fromArray(base, i * 3).lerp(white, amount); mesh.setColorAt(i, colour) }
       }
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+      paintSticks()
     },
     layout,
   }
+}
+
+/**
+ * A see-through part (the plasma membrane, the ER, everything stepped back behind a selection) turns opaque where it
+ * is seen edge-on, the way a membrane reads in a micrograph: a crisp outline with the inside visible through it.
+ */
+function membraneEdge(shader: { fragmentShader: string }) {
+  shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+    if (diffuseColor.a < 0.999) {
+      float edgeOn = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition)));
+      diffuseColor.a = mix(diffuseColor.a, 0.85, pow(edgeOn, 3.0));
+    }
+    #include <opaque_fragment>`)
 }
 
 function buildMesh(scene: THREE.Group, unit: LengthUnit | null): Specimen {
@@ -179,10 +251,14 @@ function buildMesh(scene: THREE.Group, unit: LengthUnit | null): Specimen {
     const cls = String(node.userData.class ?? '')
     const style = ORGANELLE_STYLE[cls] ?? { color: '#bbbbbb', opacity: 1 }
     if (!node.geometry.getAttribute('normal')) node.geometry.computeVertexNormals()
-    const material = new THREE.MeshStandardMaterial({
-      color: style.color, roughness: 0.55, metalness: 0, side: THREE.DoubleSide,
+    // Soft tissue under a studio light: a faint sheen and a thin wet coat, never plastic.
+    const material = new THREE.MeshPhysicalMaterial({
+      color: style.color, roughness: 0.5, metalness: 0, side: THREE.DoubleSide,
+      sheen: 0.4, sheenRoughness: 0.6, sheenColor: new THREE.Color(style.color).lerp(new THREE.Color(1, 1, 1), 0.5),
+      clearcoat: 0.12, clearcoatRoughness: 0.45,
       transparent: style.opacity < 1, opacity: style.opacity, depthWrite: style.opacity >= 1,
     })
+    material.onBeforeCompile = membraneEdge
     node.material = material
     node.userData.scaleClass = cls
     materials.push(material)
@@ -300,14 +376,25 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
     renderer.outputColorSpace = THREE.SRGBColorSpace
+    // Neutral tone mapping keeps the CPK and chain colours true while the highlights roll off softly.
+    renderer.toneMapping = THREE.NeutralToneMapping
+    renderer.toneMappingExposure = 1.05
     renderer.localClippingEnabled = true
     renderer.domElement.style.display = 'block'
     renderer.domElement.style.touchAction = 'none'
     renderer.domElement.style.cursor = 'grab'
     host.appendChild(renderer.domElement)
     const scene = new THREE.Scene()
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x334455, 1.6))
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.8)
+    // A procedural studio room gives every surface soft image-based light and reflections, with no file to download.
+    const pmrem = new THREE.PMREMGenerator(renderer)
+    const room = new RoomEnvironment()
+    const studio = pmrem.fromScene(room, 0.04).texture
+    room.dispose()
+    pmrem.dispose()
+    scene.environment = studio
+    scene.environmentIntensity = 0.8
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x2a3440, 0.6))
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.7)
     scene.add(keyLight)
     const camera = new THREE.PerspectiveCamera(40, 1, 0.01, 10000)
     const controls = new OrbitControls(camera, renderer.domElement)
@@ -741,6 +828,7 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
           for (const m of [node.material].flat()) m.dispose()
         }
       })
+      studio.dispose()
       renderer.dispose()
       renderer.domElement.remove()
       relayout.current = null
@@ -842,8 +930,8 @@ const GLYPH: Record<AbilityId, string> = { isolate: '◎', slice: '⟋', explode
 const HUD_CSS = `
 .sv-tip{position:absolute;pointer-events:none;max-width:260px;padding:8px 10px;border-radius:10px;font-size:12px;
   background:rgba(8,14,22,.92);border:1px solid rgba(255,255,255,.14);box-shadow:0 10px 24px rgba(0,0,0,.45);z-index:3}
-.sv-bar{position:absolute;left:10px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px;z-index:2}
-.sv-ability{position:relative;width:52px;height:52px;border-radius:14px;cursor:pointer;display:grid;place-items:center;
+.sv-bar{position:absolute;left:10px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px;z-index:2}
+.sv-ability{position:relative;width:48px;height:48px;border-radius:14px;cursor:pointer;display:grid;place-items:center;
   background:linear-gradient(180deg,rgba(32,42,56,.92),rgba(12,18,26,.92));border:1px solid rgba(255,255,255,.16);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 6px 16px rgba(0,0,0,.4);color:#dfe9f5;overflow:hidden;
   transition:transform .12s ease,border-color .15s ease,box-shadow .15s ease}
@@ -880,5 +968,8 @@ const HUD_CSS = `
 .sv-map.sv-cast{border-color:${LIVE};box-shadow:0 0 0 1px ${LIVE},0 0 16px rgba(0,212,138,.45)}
 .sv-map-label{position:absolute;left:6px;top:4px;font-size:9px;font-weight:900;letter-spacing:.12em;color:#9fb3c8;pointer-events:none}
 @keyframes sv-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+/* A phone stage is short: the rail starts under the level picker, and on the shortest the map gives way so no tool sits under it. */
+@media (max-width:600px){.sv-bar{top:64px;transform:none}}
+@media (max-width:600px) and (max-height:760px){.sv-map{display:none}.sv-slice{left:74px}}
 @media (prefers-reduced-motion: reduce){.sv-ability,.sv-frame{transition:none;animation:none}.sv-ability.sv-cast::after{animation:none}}
 `

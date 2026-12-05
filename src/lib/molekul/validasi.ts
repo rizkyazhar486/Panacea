@@ -9,6 +9,7 @@
 //   dengan atom H; di sini atom berat saja, sehingga lebih longgar — didokumentasikan).
 import { atomDari, TIGA_KE_SATU, urutanSatuHuruf, type Atom, type Rantai, type Struktur } from './struktur.ts'
 import { dihedral, jarak, sudut, volumeBertanda, type V3 } from './geometri.ts'
+import { ikatanKovalen } from './ikatan.ts'
 
 export const ENGH_HUBER_1991 = {
   ikatan: { 'N-CA': [1.458, 0.019], 'CA-C': [1.525, 0.021], 'C-O': [1.231, 0.02], 'C-N': [1.329, 0.014] },
@@ -84,20 +85,14 @@ export function phiPsi(r: Rantai) {
   })
 }
 
-// Jaringan ikatan kovalen dari jarak (≤1,9 Å; ≤2,1 Å bila melibatkan S).
+// Jaringan ikatan kovalen dari jarak — aturan jarak yang sama dengan penampil atom (ikatan.ts), tanpa templat residu.
 function grafKovalen(atom: Atom[]) {
   const tetangga = atom.map(() => [] as number[])
-  const sel = new Map<string, number[]>()
-  const kunci = (a: Atom) => `${Math.floor(a.x / 2.2)},${Math.floor(a.y / 2.2)},${Math.floor(a.z / 2.2)}`
-  atom.forEach((a, i) => sel.set(kunci(a), [...(sel.get(kunci(a)) ?? []), i]))
-  atom.forEach((a, i) => {
-    const [cx, cy, cz] = kunci(a).split(',').map(Number)
-    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) for (const j of sel.get(`${cx + dx},${cy + dy},${cz + dz}`) ?? []) {
-      if (j <= i) continue
-      const batas = a.elemen === 'S' || atom[j].elemen === 'S' ? 2.1 : 1.9
-      if (jarak(p(a), p(atom[j])) <= batas) { tetangga[i].push(j); tetangga[j].push(i) }
-    }
-  })
+  const pasangan = ikatanKovalen(atom.map((a) => a.elemen), atom.flatMap((a) => [a.x, a.y, a.z]))
+  for (let k = 0; k < pasangan.length; k += 2) {
+    tetangga[pasangan[k]].push(pasangan[k + 1])
+    tetangga[pasangan[k + 1]].push(pasangan[k])
+  }
   return tetangga
 }
 
