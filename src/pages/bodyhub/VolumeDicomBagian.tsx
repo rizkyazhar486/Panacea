@@ -1,5 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { PlaneViewer } from '../../components/PlaneViewerMpr'
+import { IrisMiringViewer, type SlabIris } from '../../components/digital-twin/IrisMiringViewer'
+import { POSE_AWAL, type PoseIris } from '../../lib/pencitraan/bidangIris'
 import { skalaBidang } from '../../lib/ukurMpr'
 import { kursorKeKotak, type KursorVoksel } from '../../lib/sinkronMpr3d'
 import { lapisanAwalCt, lapisanAwalRelatif, type LapisanVolume } from '../../lib/lapisanVolume'
@@ -76,6 +78,8 @@ export function VolumeDicomBagian() {
   const [kursor, setKursor] = useState<KursorVoksel>({ x: 0, y: 0, z: 0 })
   const [jendela, setJendela] = useState({ pusat: 40, lebar: 400 })
   const [ukur, setUkur] = useState(false)
+  const [pose, setPose] = useState<PoseIris>(POSE_AWAL)
+  const [slab, setSlab] = useState<SlabIris>({ mode: 'tunggal', tebalMm: 10 })
   const [pesanResep, setPesanResep] = useState<{ nada: 'ok' | 'peringatan'; teks: string } | null>(null)
   const resepRef = useRef<HTMLInputElement | null>(null)
   const masukanRef = useRef<HTMLInputElement | null>(null)
@@ -166,6 +170,7 @@ export function VolumeDicomBagian() {
     setBawah(jendela.bawah + (jendela.atas - jendela.bawah) * 0.35)
     setAtas(jendela.atas)
     setPotong([1, 1, 1])
+    setPose(POSE_AWAL)
     setKursor({ x: Math.floor(volume.volume.kolom / 2), y: Math.floor(volume.volume.baris / 2), z: Math.floor(volume.volume.kedalaman / 2) })
     setJendela(citra[0].modalitas === 'CT' ? { pusat: 40, lebar: 400 } : { pusat: (jendela.bawah + jendela.atas) / 2, lebar: Math.max(1, jendela.atas - jendela.bawah) })
     // Lapisan awal: kelas HU bersumber untuk CT; pecahan jendela tanpa nama jaringan untuk MRI.
@@ -301,6 +306,8 @@ export function VolumeDicomBagian() {
                     pusat={jendela.pusat} lebar={jendela.lebar} terbalik={keadaan.volume.terbalik} crossX={kursor.y} crossY={kursor.z} showCrosshair
                     onPick={(y, z) => setKursor((k) => ({ ...k, y, z }))} ukur={ukur} skala={skalaBidang(keadaan.volume, 'cross-column')} />
                 </div>
+                <IrisMiringViewer volume={keadaan.volume} pusat={jendela.pusat} lebar={jendela.lebar} terbalik={keadaan.volume.terbalik}
+                  pose={pose} onPose={setPose} slab={slab} onSlab={setSlab} kursor={kursor} onKursor={setKursor} ukur={ukur} />
               </div>
               <p className="mt-1.5 text-[10px] text-white/45">Tap any plane to move the shared cursor; the cyan marker in 3D is the same voxel.</p>
             </div>
