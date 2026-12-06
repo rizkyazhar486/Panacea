@@ -3,7 +3,17 @@ import { PlaneViewer } from '../../components/PlaneViewerMpr'
 import { IrisMiringViewer, type SlabIris } from '../../components/digital-twin/IrisMiringViewer'
 import { POSE_AWAL, bidangPotongDariPose, type PoseIris } from '../../lib/pencitraan/bidangIris'
 import { buatRuangPasien, diagonalMm, indeksKePasien } from '../../lib/pencitraan/ruangPasien'
-import { bacaNifti4D, gunzipInBrowser, isGzipBuffer } from '../../lib/pencitraan/bacaNifti'
+import { bacaNifti4D, gunzipInBrowser, isGzipBuffer, type SumberKoordinatNifti } from '../../lib/pencitraan/bacaNifti'
+import {
+  SCHEMA_SESI_VOLUMETRIK,
+  hapusSesiVolumetrik,
+  kunciVolumeDariSha,
+  muatSesiVolumetrik,
+  simpanSesiVolumetrik,
+  type PengukuranIrisan,
+  type SesiVolumetrikTersimpan,
+  type StorageLike,
+} from '../../lib/pencitraan/sesiIrisan'
 import { ambilMaskerIrisanMpr, catatSegmentasi, eksporStlDariMasker, hexKeRgb, RIWAYAT_SEGMENTASI_AWAL, tumbuhWilayah3D, ulangiSegmentasi, urungkanSegmentasi, type RiwayatSegmentasi } from '../../lib/pencitraan/segmentasiVolume'
 import { deteksiPerangkatSpasial, petakanSumbuSpaceMouse, SPACEMOUSE_DEFAULT_CONFIG, type SpaceMouseConfig } from '../../lib/pencitraan/spatialDevices'
 import { publishSpatialImagingFinding } from '../../domains/body-exposure/engine/bodyDigitalTwinEmrBus'
@@ -29,11 +39,22 @@ import {
   validatePacsEndpointUrl,
 } from '../../domains/clinical-operations'
 
+type SumberKoordinatStudi = 'dicom_lps' | SumberKoordinatNifti
+
+function safeLocalStorage(): StorageLike | null {
+  if (typeof window === 'undefined') return null
+  try {
+    return window.localStorage
+  } catch {
+    return null
+  }
+}
+
 type Keadaan =
   | { tahap: 'kosong' }
   | { tahap: 'membaca'; jumlah: number }
   | { tahap: 'gagal'; alasan: string }
-  | { tahap: 'siap'; tekstur: VolumeTekstur; volume: VolumeMpr; bingkaiWaktu?: readonly VolumeMpr[]; selangWaktuDetik?: number | null; jumlah: number; modalitas: string; ditolak: string[]; sha256: string[]; seriesUid?: string }
+  | { tahap: 'siap'; tekstur: VolumeTekstur; volume: VolumeMpr; bingkaiWaktu?: readonly VolumeMpr[]; selangWaktuDetik?: number | null; jumlah: number; modalitas: string; ditolak: string[]; sha256: string[]; seriesUid?: string; sumberKoordinat?: SumberKoordinatStudi }
 
 function GeserHu({ label, nilai, min, maks, onUbah }: {
   label: string; nilai: number; min: number; maks: number; onUbah: (n: number) => void
@@ -89,6 +110,9 @@ export function VolumeDicomBagian() {
   const [ukur, setUkur] = useState(false)
   const [pose, setPose] = useState<PoseIris>(POSE_AWAL)
   const [slab, setSlab] = useState<SlabIris>({ mode: 'tunggal', tebalMm: 10 })
+  const [irisTampil, setIrisTampil] = useState(true)
+  const [pengukuran, setPengukuran] = useState<PengukuranIrisan[]>([])
+  const [pesanSesi, setPesanSesi] = useState<string | null>(null)
   const [pesanResep, setPesanResep] = useState<{ nada: 'ok' | 'peringatan'; teks: string } | null>(null)
   const resepRef = useRef<HTMLInputElement | null>(null)
   const masukanRef = useRef<HTMLInputElement | null>(null)
@@ -152,6 +176,23 @@ export function VolumeDicomBagian() {
     setPotong((lama) => lama.map((v, i) => i === sumbu ? nilai : v) as PotongVolume)
   }
 
+  const terapkanSesi = useCallback((sesi: SesiVolumetrikTersimpan, vol: VolumeMpr, totalWaktu: number) => {
+    setMode(sesi.mode)
+    setPose(sesi.pose)
+    setSlab(sesi.slab)
+    setPotongPose(sesi.potongPose)
+    setIrisTampil(sesi.irisTampil)
+    setKursor({
+      x: Math.max(0, Math.min(vol.kolom - 1, sesi.kursor.x)),
+      y: Math.max(0, Math.min(vol.baris - 1, sesi.kursor.y)),
+      z: Math.max(0, Math.min(vol.kedalaman - 1, sesi.kursor.z)),
+    })
+    setJendela(sesi.jendela)
+    setWaktuIdx(Math.max(0, Math.min(Math.max(0, totalWaktu - 1), sesi.waktuIdx)))
+    setPengukuran([...sesi.pengukuran])
+    setPesanSesi(`Restored saved Slice-AR session (${sesi.pengukuran.length} measurement(s), ${sesi.pose.dasar} plane).`)
+  }, [])
+
   const muat = useCallback(async (berkas: FileList | null) => {
     if (!berkas || berkas.length === 0) return
     setKeadaan({ tahap: 'membaca', jumlah: berkas.length })
@@ -172,19 +213,30 @@ export function VolumeDicomBagian() {
         setBawah(jendelaNii.bawah + (jendelaNii.atas - jendelaNii.bawah) * 0.35)
         setAtas(jendelaNii.atas)
         setPotong([1, 1, 1])
-        setPose(POSE_AWAL)
-        setPotongPose({ aktif: false, balik: false })
         setSegRiwayat(RIWAYAT_SEGMENTASI_AWAL)
         setSegPesan(null)
-        setWaktuIdx(0)
         setPutar4d(false)
-        setKursor({ x: Math.floor(vol0.kolom / 2), y: Math.floor(vol0.baris / 2), z: Math.floor(vol0.kedalaman / 2) })
-        setJendela({ pusat: (jendelaNii.bawah + jendelaNii.atas) / 2, lebar: Math.max(1, jendelaNii.atas - jendelaNii.bawah) })
         setLapisan(lapisanAwalRelatif(jendelaNii))
+        const sidik = [sidikHex]
+        const tersimpan = muatSesiVolumetrik(safeLocalStorage(), sidik)
+        if (tersimpan) {
+          terapkanSesi(tersimpan, vol0, parsed.bingkaiWaktu.length)
+        } else {
+          setMode('volume')
+          setPose(POSE_AWAL)
+          setPotongPose({ aktif: false, balik: false })
+          setIrisTampil(true)
+          setWaktuIdx(0)
+          setKursor({ x: Math.floor(vol0.kolom / 2), y: Math.floor(vol0.baris / 2), z: Math.floor(vol0.kedalaman / 2) })
+          setJendela({ pusat: (jendelaNii.bawah + jendelaNii.atas) / 2, lebar: Math.max(1, jendelaNii.atas - jendelaNii.bawah) })
+          setPengukuran([])
+          setPesanSesi(null)
+        }
         setKeadaan({
           tahap: 'siap', tekstur: teksturNii.tekstur, volume: vol0,
           bingkaiWaktu: parsed.bingkaiWaktu, selangWaktuDetik: parsed.selangWaktuDetik,
-          jumlah: vol0.kedalaman, modalitas: vol0.irisan[0]?.modalitas ?? 'MR', ditolak: [], sha256: [sidikHex],
+          jumlah: vol0.kedalaman, modalitas: vol0.irisan[0]?.modalitas ?? 'MR', ditolak: [], sha256: sidik,
+          sumberKoordinat: parsed.sumberKoordinat,
         })
         setPesanResep(null)
       } catch (err: unknown) {
@@ -228,18 +280,32 @@ export function VolumeDicomBagian() {
     setBawah(jendela.bawah + (jendela.atas - jendela.bawah) * 0.35)
     setAtas(jendela.atas)
     setPotong([1, 1, 1])
-    setPose(POSE_AWAL)
-    setPotongPose({ aktif: false, balik: false })
-    setKursor({ x: Math.floor(volume.volume.kolom / 2), y: Math.floor(volume.volume.baris / 2), z: Math.floor(volume.volume.kedalaman / 2) })
-    setJendela(citra[0].modalitas === 'CT' ? { pusat: 40, lebar: 400 } : { pusat: (jendela.bawah + jendela.atas) / 2, lebar: Math.max(1, jendela.atas - jendela.bawah) })
+    setSegRiwayat(RIWAYAT_SEGMENTASI_AWAL)
+    setSegPesan(null)
+    setWaktuIdx(0)
+    setPutar4d(false)
     // Lapisan awal: kelas HU bersumber untuk CT; pecahan jendela tanpa nama jaringan untuk MRI.
     setLapisan(citra[0].modalitas === 'CT' ? lapisanAwalCt() : lapisanAwalRelatif(jendela))
+    const tersimpan = muatSesiVolumetrik(safeLocalStorage(), sidik)
+    if (tersimpan) {
+      terapkanSesi(tersimpan, volume.volume, 1)
+    } else {
+      setMode('volume')
+      setPose(POSE_AWAL)
+      setPotongPose({ aktif: false, balik: false })
+      setIrisTampil(true)
+      setKursor({ x: Math.floor(volume.volume.kolom / 2), y: Math.floor(volume.volume.baris / 2), z: Math.floor(volume.volume.kedalaman / 2) })
+      setJendela(citra[0].modalitas === 'CT' ? { pusat: 40, lebar: 400 } : { pusat: (jendela.bawah + jendela.atas) / 2, lebar: Math.max(1, jendela.atas - jendela.bawah) })
+      setPengukuran([])
+      setPesanSesi(null)
+    }
     setKeadaan({
       tahap: 'siap', tekstur: tekstur.tekstur, volume: volume.volume, jumlah: citra.length,
       modalitas: citra[0].modalitas, ditolak, sha256: sidik, seriesUid: citra[0].seriesInstanceUid,
+      sumberKoordinat: 'dicom_lps',
     })
     setPesanResep(null)
-  }, [])
+  }, [terapkanSesi])
 
   const siap = keadaan.tahap === 'siap' ? keadaan : null
   const volumeAktif = useMemo(() => {
@@ -249,6 +315,14 @@ export function VolumeDicomBagian() {
     }
     return siap.volume
   }, [siap, waktuIdx])
+  const teksturAktif = useMemo(() => {
+    if (!siap) return null
+    if (siap.bingkaiWaktu && siap.bingkaiWaktu.length > 1 && volumeAktif && waktuIdx > 0) {
+      const frameTex = susunVolumeTekstur(volumeAktif, siap.tekstur.jendela)
+      if (frameTex.ok) return frameTex.tekstur
+    }
+    return siap.tekstur
+  }, [siap, volumeAktif, waktuIdx])
   const ruangPasien = useMemo(() => (volumeAktif ? buatRuangPasien(volumeAktif) : null), [volumeAktif])
   const segRgb = useMemo(() => hexKeRgb(segWarna), [segWarna])
   const segMaskAktif = segTampil && segRiwayat.aktif ? segRiwayat.aktif.mask : undefined
@@ -388,7 +462,21 @@ export function VolumeDicomBagian() {
           </div>
           <p className="mb-2.5 text-[11px] leading-relaxed text-neutral-600 dark:text-neutral-300">{MODE_RENDER.find((m) => m.id === mode)?.catatan}</p>
 
-          <VolumeDicom3D tekstur={keadaan.tekstur} mode={mode} pajanan={pajanan} ambangBawah={bawah} ambangAtas={atas} kepekatan={kepekatan} potong={potong} lapisan={lapisan} halus={halus} bidang={bidang} bidangKotak={bidangKotakPose} penanda={kursorKeKotak(kursor, keadaan.volume)} />
+          <VolumeDicom3D
+            tekstur={teksturAktif ?? keadaan.tekstur}
+            mode={mode}
+            pajanan={pajanan}
+            ambangBawah={bawah}
+            ambangAtas={atas}
+            kepekatan={kepekatan}
+            potong={potong}
+            lapisan={lapisan}
+            halus={halus}
+            bidang={bidang}
+            bidangKotak={bidangKotakPose}
+            irisJendela={{ pusat: jendela.pusat, lebar: jendela.lebar, terbalik: keadaan.volume.terbalik, tampil: irisTampil }}
+            penanda={kursorKeKotak(kursor, keadaan.volume)}
+          />
 
           {bidangMpr && (
             <div className="dark mt-2.5 rounded-2xl border border-white/10 bg-[#07090b] p-2 text-white" data-mpr-sync>
@@ -431,7 +519,11 @@ export function VolumeDicomBagian() {
                     onPick={(y, z) => setKursor((k) => ({ ...k, y, z }))} ukur={ukur} skala={skalaBidang(volumeAktif ?? keadaan.volume, 'cross-column')} maskOverlay={bidangMpr.maskSagital} maskRgb={segRgb} maskOpacity={segOpasitas} />
                 </div>
                 <IrisMiringViewer volume={volumeAktif ?? keadaan.volume} pusat={jendela.pusat} lebar={jendela.lebar} terbalik={keadaan.volume.terbalik}
-                  pose={pose} onPose={setPose} slab={slab} onSlab={setSlab} kursor={kursor} onKursor={setKursor} ukur={ukur} mask3d={segMaskAktif} maskRgb={segRgb} maskOpacity={segOpasitas} />
+                  pose={pose} onPose={setPose} slab={slab} onSlab={setSlab} kursor={kursor} onKursor={setKursor} ukur={ukur} mask3d={segMaskAktif} maskRgb={segRgb} maskOpacity={segOpasitas}
+                  pengukuran={pengukuran}
+                  onSimpanPengukuran={(m) => setPengukuran((xs) => [m, ...xs].slice(0, 24))}
+                  onFokusPengukuran={(m) => { setPose(m.pose); setSlab(m.slab) }}
+                  onHapusPengukuran={(id) => setPengukuran((xs) => xs.filter((x) => x.id !== id))} />
               </div>
               <p className="mt-1.5 text-[10px] text-white/45">Tap any plane to move the shared cursor; the cyan marker in 3D is the same voxel.</p>
             </div>
@@ -444,7 +536,7 @@ export function VolumeDicomBagian() {
                 const t = keadaan.tekstur
                 const resep = buatResep(
                   { jumlahBerkas: keadaan.sha256.length, sha256: keadaan.sha256, modalitas: keadaan.modalitas, voxel: [t.lebar, t.tinggi, t.dalam], fisikMm: t.fisikMm },
-                  { mode, ambangBawah: bawah, ambangAtas: atas, kepekatan, pajanan, potong, halus, lapisan, bidang, ...(potongPose.aktif ? { poseIris: pose, potongPose } : {}) },
+                  { mode, ambangBawah: bawah, ambangAtas: atas, kepekatan, pajanan, potong, halus, lapisan, bidang, poseIris: pose, potongPose, slab, kursor, jendela, irisTampil, ...(pengukuran.length > 0 ? { pengukuran } : {}) },
                   new Date(),
                 )
                 const url = URL.createObjectURL(new Blob([JSON.stringify(resep, null, 2)], { type: 'application/json' }))
@@ -453,6 +545,48 @@ export function VolumeDicomBagian() {
                 setPesanResep({ nada: 'ok', teks: `Recipe saved: ${resep.data.jumlahBerkas} file fingerprints and every render setting. No pixels or patient tags are included.` })
               }}>Save recipe</button>
             <button type="button" className="min-h-11 rounded-lg border border-neutral-300/70 px-3 text-[11px] font-black dark:border-white/15" onClick={() => resepRef.current?.click()}>Load recipe</button>
+            <button
+              type="button"
+              data-save-slice-session
+              onClick={() => {
+                const ok = simpanSesiVolumetrik(safeLocalStorage(), {
+                  schema: SCHEMA_SESI_VOLUMETRIK,
+                  volumeKey: kunciVolumeDariSha(keadaan.sha256),
+                  jumlahBerkas: keadaan.sha256.length,
+                  modalitas: keadaan.modalitas,
+                  coordinateFrame: ruangPasien?.orientasi === 'dicom' ? 'dicom_lps' : 'voxel_local',
+                  pose,
+                  slab,
+                  potongPose,
+                  irisTampil,
+                  kursor,
+                  jendela,
+                  mode,
+                  waktuIdx,
+                  pengukuran,
+                  disimpanPada: new Date().toISOString(),
+                })
+                setPesanSesi(ok
+                  ? `Saved Slice-AR session (${pengukuran.length} measurement(s)) locally by SHA-256 fingerprint — survives page reload.`
+                  : 'Browser storage blocked: Slice-AR session could not be persisted.')
+              }}
+              className="min-h-11 rounded-lg border border-emerald-600/40 bg-emerald-600/10 px-3 text-[11px] font-black text-emerald-900 dark:border-emerald-400/35 dark:text-emerald-200"
+            >
+              Save session
+            </button>
+            {pesanSesi && (
+              <button
+                type="button"
+                data-clear-slice-session
+                onClick={() => {
+                  hapusSesiVolumetrik(safeLocalStorage(), keadaan.sha256)
+                  setPesanSesi(null)
+                }}
+                className="min-h-11 rounded-lg border border-neutral-300/70 px-3 text-[11px] font-bold dark:border-white/15"
+              >
+                Clear saved session
+              </button>
+            )}
             <input ref={resepRef} type="file" accept="application/json,.json" className="sr-only" aria-label="Render recipe to load"
               onChange={async (e) => {
                 const f = e.target.files?.[0]; e.target.value = ''
@@ -464,6 +598,11 @@ export function VolumeDicomBagian() {
                   setPajanan(p.pajanan); setPotong(p.potong); setHalus(p.halus); setBidang(p.bidang ?? BIDANG_AWAL); if (p.lapisan.length) setLapisan(p.lapisan)
                   setPose(p.poseIris ?? POSE_AWAL)
                   setPotongPose(p.potongPose ?? { aktif: false, balik: false })
+                  if (p.slab) setSlab(p.slab)
+                  if (p.kursor) setKursor(p.kursor)
+                  if (p.jendela) setJendela(p.jendela)
+                  if (typeof p.irisTampil === 'boolean') setIrisTampil(p.irisTampil)
+                  if (p.pengukuran) setPengukuran(p.pengukuran)
                   const c = cocokkanResep(r, { sha256: keadaan.sha256, seriesUid: keadaan.seriesUid })
                   setPesanResep(c.status === 'identik'
                     ? { nada: 'ok', teks: 'Same files, same renderer version: this view reproduces the recipe.' }
@@ -473,6 +612,7 @@ export function VolumeDicomBagian() {
                 }
               }} />
           </div>
+          {pesanSesi && <p role="status" data-slice-session-status className="mt-1 text-[11px] leading-snug text-emerald-700 dark:text-emerald-300">{pesanSesi}</p>}
           {pesanResep && <p role="status" data-recipe-status={pesanResep.nada} className={`mt-1 text-[11px] leading-snug ${pesanResep.nada === 'ok' ? 'text-emerald-700 dark:text-emerald-300' : 'font-bold text-amber-700 dark:text-amber-300'}`}>{pesanResep.teks}</p>}
           <p className="mt-0.5 text-[10px] text-neutral-500">{BATAS_RESEP}</p>
 
@@ -499,20 +639,40 @@ export function VolumeDicomBagian() {
               Cut 3D at 6-DoF oblique slice (patient space)
             </label>
             {potongPose.aktif && (
-              <div className="mb-1.5 flex flex-wrap items-center gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-2 text-[10.5px]" data-patient-space-status>
-                <span className="font-mono font-bold text-emerald-800 dark:text-emerald-200">
-                  {ruangPasien?.orientasi === 'dicom' ? 'DICOM LPS mm' : 'Local voxel mm'}
-                  {ruangPasien && ruangPasien.geserIrisDerajat > 0.5 ? ` · Gantry ${ruangPasien.geserIrisDerajat.toFixed(1)}°` : ''}
-                  {` · ${pose.dasar} [${pose.sudut.map((s) => `${Math.round(s)}°`).join(', ')}] · ${pose.geserMm[2].toFixed(1)} mm`}
-                </span>
-                <button
-                  type="button"
-                  aria-pressed={potongPose.balik}
-                  onClick={() => setPotongPose((p) => ({ ...p, balik: !p.balik }))}
-                  className="ml-auto min-h-11 rounded-lg border border-emerald-600/35 bg-white/80 px-3 text-[11px] font-black text-emerald-900 dark:border-emerald-300/30 dark:bg-emerald-950/60 dark:text-emerald-100"
-                >
-                  Flip cut side
-                </button>
+              <div className="mb-1.5 space-y-1.5 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-2 text-[10.5px]" data-patient-space-status>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-mono font-bold text-emerald-800 dark:text-emerald-200">
+                    {keadaan.sumberKoordinat === 'nifti_sform_ras_to_lps'
+                      ? 'NIfTI sform RAS→LPS'
+                      : keadaan.sumberKoordinat === 'nifti_qform_ras_to_lps'
+                        ? 'NIfTI qform RAS→LPS'
+                        : keadaan.sumberKoordinat === 'nifti_voxel_local'
+                          ? 'NIfTI voxel local'
+                          : ruangPasien?.orientasi === 'dicom'
+                            ? 'DICOM LPS mm'
+                            : 'Local voxel mm'}
+                    {ruangPasien && ruangPasien.geserIrisDerajat > 0.5 ? ` · Gantry ${ruangPasien.geserIrisDerajat.toFixed(1)}°` : ''}
+                    {` · ${pose.dasar} [${pose.sudut.map((s) => `${Math.round(s)}°`).join(', ')}] · ${pose.geserMm[2].toFixed(1)} mm`}
+                  </span>
+                  <button
+                    type="button"
+                    aria-pressed={potongPose.balik}
+                    onClick={() => setPotongPose((p) => ({ ...p, balik: !p.balik }))}
+                    className="ml-auto min-h-11 rounded-lg border border-emerald-600/35 bg-white/80 px-3 text-[11px] font-black text-emerald-900 dark:border-emerald-300/30 dark:bg-emerald-950/60 dark:text-emerald-100"
+                  >
+                    Flip cut side
+                  </button>
+                </div>
+                <label className="flex min-h-11 items-center gap-2 text-[11px] font-bold text-emerald-950 dark:text-emerald-100">
+                  <input
+                    type="checkbox"
+                    checked={irisTampil}
+                    onChange={(e) => setIrisTampil(e.target.checked)}
+                    aria-label="Show live cross-section on 3D cut face"
+                    className="h-5 w-5"
+                  />
+                  Show live cross-section on 3D cut face
+                </label>
               </div>
             )}
             <label className="mt-1 flex min-h-11 items-center gap-2 text-[11px] font-bold text-ink dark:text-white" data-oblique-plane>
@@ -631,7 +791,7 @@ export function VolumeDicomBagian() {
                 <button
                   type="button"
                   onClick={() => {
-                    const res = tumbuhWilayah3D(keadaan.volume, kursor, { bawah, atas, labelNama: segLabel })
+                    const res = tumbuhWilayah3D(volumeAktif ?? keadaan.volume, kursor, { bawah, atas, labelNama: segLabel })
                     if (!res.ok) { setSegPesan(res.alasan); return }
                     setSegRiwayat((r) => catatSegmentasi(r, res))
                     setSegPesan(`Segmented ${res.jumlahVoksel.toLocaleString()} voxels${res.terpotongBatas ? ' (capped)' : ''}.`)

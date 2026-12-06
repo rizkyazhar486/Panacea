@@ -48,6 +48,10 @@ uniform float uHalus;
 uniform int uBidangAktif;
 uniform vec3 uBidangNormal;
 uniform float uBidangJarak;
+uniform int uIrisTampil;
+uniform float uIrisBawah;
+uniform float uIrisAtas;
+uniform int uIrisTerbalik;
 uniform int uPenandaAktif;
 uniform vec3 uPenanda;
 uniform float uPenandaR;
@@ -100,6 +104,33 @@ void main() {
     float bq = dot(oc, arah);
     float cq = dot(oc, oc) - uPenandaR * uPenandaR;
     if (bq * bq - cq >= 0.0 && -bq > 0.0) { color = vec4(0.25, 0.9, 1.0, 1.0); return; }
+  }
+
+  // Slice-AR cut-face compositing: ketika kamera melihat ke bidang potong aktif
+  // dari sisi terbuang, sampel tekstur volume 3D langsung pada perpotongan sinar-bidang
+  // dengan window/level aktif agar irisan melintang menempel tepat pada anatomi 3D.
+  if (uBidangAktif == 1 && uIrisTampil == 1 && uMode != 3) {
+    float dStart = dot(p, uBidangNormal) - uBidangJarak;
+    float denom = dot(arah, uBidangNormal);
+    if (dStart > 0.0 && denom < -1e-6) {
+      float tCut = (uBidangJarak - dot(vOrigin, uBidangNormal)) / denom;
+      if (tCut >= t.x && tCut <= t.y) {
+        vec3 pCut = vOrigin + arah * tCut;
+        if (diKotakPotong(pCut)) {
+          vec3 edgeDist = min(pCut - uPotongMin, uPotongMaks - pCut);
+          float minEdge = min(min(edgeDist.x, edgeDist.y), edgeDist.z);
+          if (minEdge < 0.012) {
+            color = vec4(0.18, 0.85, 0.96, 1.0);
+            return;
+          }
+          float vCut = ambil(pCut);
+          float g = clamp((vCut - uIrisBawah) / max(1e-4, uIrisAtas - uIrisBawah), 0.0, 1.0);
+          if (uIrisTerbalik == 1) g = 1.0 - g;
+          color = vec4(vec3(g), 1.0);
+          return;
+        }
+      }
+    }
   }
 
   if (uMode == 3) {
@@ -228,9 +259,29 @@ export interface VolumeDicom3DProps {
   bidang?: BidangMiring
   /** Patient-space-projected cut plane in box coordinates [-0.5, 0.5]^3. */
   bidangKotak?: { aktif: boolean; normal: readonly [number, number, number]; jarak: number }
+  /** Optional live windowed grayscale cross-section rendered on the active 3D oblique cut face. */
+  irisJendela?: { pusat: number; lebar: number; terbalik?: boolean; tampil: boolean }
   /** MPR cursor in box space [-0.5, 0.5]^3 (see sinkronMpr3d.ts); null hides it. */
   penanda?: [number, number, number] | null
   onGagal?: (alasan: string) => void
+}
+
+function setelIrisCutFace(
+  m: THREE.ShaderMaterial,
+  irisJendela: VolumeDicom3DProps['irisJendela'],
+  tekstur: VolumeTekstur,
+) {
+  if (!irisJendela?.tampil) {
+    m.uniforms.uIrisTampil.value = 0
+    return
+  }
+  const setengah = Math.max(0.5, irisJendela.lebar / 2)
+  const bawah = ambangKeTekstur(irisJendela.pusat - setengah, tekstur.jendela)
+  const atas = ambangKeTekstur(irisJendela.pusat + setengah, tekstur.jendela)
+  m.uniforms.uIrisTampil.value = 1
+  m.uniforms.uIrisBawah.value = bawah
+  m.uniforms.uIrisAtas.value = Math.max(bawah + 1e-4, atas)
+  m.uniforms.uIrisTerbalik.value = irisJendela.terbalik ? 1 : 0
 }
 
 function setelBidang(m: THREE.ShaderMaterial, b: BidangMiring, bidangKotak?: VolumeDicom3DProps['bidangKotak']) {
@@ -257,11 +308,23 @@ function setelLapisan(m: THREE.ShaderMaterial, lapisan: readonly LapisanVolume[]
 
 export function VolumeDicom3D({
   tekstur, mode, ambangBawah, ambangAtas, kepekatan, pajanan,
-  potong = [1, 1, 1], lapisan = [], halus = 1.5, bidang = BIDANG_AWAL, bidangKotak, penanda = null, onGagal,
+  potong = [1, 1, 1], lapisan = [], halus = 1.5, bidang = BIDANG_AWAL, bidangKotak, irisJendela, penanda = null, onGagal,
 }: VolumeDicom3DProps) {
   const wadahRef = useRef<HTMLDivElement | null>(null)
   const materialRef = useRef<THREE.ShaderMaterial | null>(null)
+  const data3dRef = useRef<THREE.Data3DTexture | null>(null)
   const [gagal, setGagal] = useState<string | null>(null)
+  const dimensiKey = `${tekstur.lebar}x${tekstur.tinggi}x${tekstur.dalam}:${tekstur.fisikMm.join(',')}`
+
+  useEffect(() => {
+    const tex = data3dRef.current
+    const m = materialRef.current
+    if (!tex || !m) return
+    ;(tex.image as { data: Uint8Array }).data = tekstur.data
+    tex.needsUpdate = true
+    m.uniforms.uJendelaBawah.value = tekstur.jendela.bawah
+    m.uniforms.uJendelaRentang.value = tekstur.jendela.atas - tekstur.jendela.bawah
+  }, [tekstur])
 
   useEffect(() => {
     const m = materialRef.current
@@ -273,6 +336,7 @@ export function VolumeDicom3D({
     m.uniforms.uPajanan.value = pajanan
     setelLapisan(m, lapisan, tekstur, halus)
     setelBidang(m, bidang, bidangKotak)
+    setelIrisCutFace(m, irisJendela, tekstur)
     m.uniforms.uPotongMaks.value.set(
       Math.max(0.01, Math.min(1, potong[0])) - 0.5,
       Math.max(0.01, Math.min(1, potong[1])) - 0.5,
@@ -280,7 +344,7 @@ export function VolumeDicom3D({
     )
     m.uniforms.uPenandaAktif.value = penanda ? 1 : 0
     if (penanda) (m.uniforms.uPenanda.value as THREE.Vector3).set(penanda[0], penanda[1], penanda[2])
-  }, [ambangBawah, ambangAtas, kepekatan, mode, pajanan, potong, tekstur, lapisan, halus, bidang, bidangKotak?.aktif, bidangKotak?.normal[0], bidangKotak?.normal[1], bidangKotak?.normal[2], bidangKotak?.jarak, penanda?.[0], penanda?.[1], penanda?.[2]])
+  }, [ambangBawah, ambangAtas, kepekatan, mode, pajanan, potong, tekstur, lapisan, halus, bidang, bidangKotak?.aktif, bidangKotak?.normal[0], bidangKotak?.normal[1], bidangKotak?.normal[2], bidangKotak?.jarak, irisJendela?.tampil, irisJendela?.pusat, irisJendela?.lebar, irisJendela?.terbalik, penanda?.[0], penanda?.[1], penanda?.[2]])
 
   useEffect(() => {
     const wadah = wadahRef.current
@@ -322,6 +386,7 @@ export function VolumeDicom3D({
     data3d.magFilter = THREE.LinearFilter
     data3d.unpackAlignment = 1
     data3d.needsUpdate = true
+    data3dRef.current = data3d
 
     const material = new THREE.ShaderMaterial({
       glslVersion: THREE.GLSL3,
@@ -347,6 +412,10 @@ export function VolumeDicom3D({
         uBidangAktif: { value: 0 },
         uBidangNormal: { value: new THREE.Vector3(0, 0, 1) },
         uBidangJarak: { value: 0 },
+        uIrisTampil: { value: 0 },
+        uIrisBawah: { value: 0 },
+        uIrisAtas: { value: 1 },
+        uIrisTerbalik: { value: 0 },
         uPenandaAktif: { value: penanda ? 1 : 0 },
         uPenanda: { value: new THREE.Vector3(...(penanda ?? [0, 0, 0])) },
         uPenandaR: { value: 0.018 },
@@ -360,6 +429,7 @@ export function VolumeDicom3D({
     materialRef.current = material
     setelLapisan(material, lapisan, tekstur, halus)
     setelBidang(material, bidang, bidangKotak)
+    setelIrisCutFace(material, irisJendela, tekstur)
 
     const skala = skalaKotak(tekstur.fisikMm)
     const geometry = new THREE.BoxGeometry(skala[0], skala[1], skala[2])
@@ -404,10 +474,11 @@ export function VolumeDicom3D({
       data3d.dispose()
       renderer.dispose()
       if (renderer.domElement.parentNode === wadah) wadah.removeChild(renderer.domElement)
+      data3dRef.current = null
       materialRef.current = null
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tekstur])
+  }, [dimensiKey])
 
   if (gagal) {
     return (

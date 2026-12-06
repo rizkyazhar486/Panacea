@@ -134,6 +134,12 @@ export function diagonalMm(r: RuangPasien): number {
   return panjang(tambah(tambah(kali(r.langkahI, ni), kali(r.langkahJ, nj)), kali(r.langkahK, nk)))
 }
 
+/** Konversi koordinat atau vektor arah dari NIfTI RAS (+X Kanan, +Y Anterior, +Z Superior) ke DICOM LPS (+X Kiri, +Y Posterior, +Z Superior). */
+export const rasKeLps = (v: V3): V3 => [-v[0], -v[1], v[2]]
+
+/** Konversi balik dari DICOM LPS ke NIfTI RAS (involusi diagonal (-1, -1, +1)). */
+export const lpsKeRas = (v: V3): V3 => [-v[0], -v[1], v[2]]
+
 const HURUF: [string, string][] = [['L', 'R'], ['P', 'A'], ['S', 'I']]
 
 /**
