@@ -7,7 +7,7 @@ import {
 import { StructureViewer3D, type StructureStats } from './structure/StructureViewer3D';
 import type { ColourScheme } from './structure/cartoon';
 import { buildAlphaGenomeCrossScaleChain, validateAlphaGenomeVariantInput, type AlphaGenomeAssembly } from '../../domains/scientific-foundation-models';
-import { runAlphaGenomePrediction, type BrokerApiOutcome } from '../../lib/scientificFoundationModelsClient';
+import { runAlphaGenomePrediction, type BrokerApiOutcome } from '../../shared/api/scientificFoundationModelsClient';
 
 // Every 3D view here is a deposited or predicted structure fetched by
 // scripts/bangun/ambil-struktur-3d.mjs (AlphaFold DB, RCSB PDB); nothing is a

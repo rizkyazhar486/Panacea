@@ -1,8 +1,8 @@
 // Typed frontend client for PanaceaMed's fail-closed Scientific Foundation Model Broker.
 // Imported ONLY by lazy Body/Clinical panels so shared boot bundles stay at 0 extra bytes.
 // Never fabricates mock inference outputs when the server returns HTTP 401/403/503.
-import { API_BASE, backendEnabled } from './api'
-import type { ModelReadinessState } from '../domains/scientific-foundation-models'
+import { API_BASE, backendEnabled } from '../../lib/api'
+import type { ModelReadinessState } from '../../domains/scientific-foundation-models'
 
 export interface ProviderStatusEntry {
   readonly modelId: string

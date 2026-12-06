@@ -15,7 +15,7 @@ import {
   type BrokerApiOutcome,
   type SavedResearchBookmark,
   type ScientificModelsStatusPayload,
-} from '../../lib/scientificFoundationModelsClient'
+} from '../../shared/api/scientificFoundationModelsClient'
 
 const CRISPR_EXON_PRESETS: ReadonlyArray<{ id: string; label: string; gene: string; seq: string }> = [
   {

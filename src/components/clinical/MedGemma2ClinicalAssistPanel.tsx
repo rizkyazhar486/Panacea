@@ -13,7 +13,7 @@ import {
   type BrokerApiOutcome,
   type MedGemmaAuditResponse,
   type ScientificModelsStatusPayload,
-} from '../../lib/scientificFoundationModelsClient'
+} from '../../shared/api/scientificFoundationModelsClient'
 
 interface Props {
   record: EMRRecord
