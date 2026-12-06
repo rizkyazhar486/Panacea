@@ -141,11 +141,21 @@ export function extractEmrPatientToBodyTwin(
 }
 // ── Spatial Reality / Volumetric Imaging Finding Handoff (Body -> AI-EMR) ───
 
+export interface SpatialImagingClinicalReview {
+  readonly reviewedAt: string
+  readonly reviewerUserId?: string
+  readonly reviewerName: string
+  readonly verdict: 'verified' | 'amended' | 'rejected'
+  readonly clinicianNote: string
+}
+
 export interface SpatialImagingClinicalFinding {
   readonly id: string
+  readonly patientId?: string
+  readonly persistedOnServer?: boolean
   readonly createdAt: string
   readonly origin: 'body-spatial-volume-engine'
-  readonly clinicallyReviewed: false
+  readonly clinicallyReviewed: boolean
   readonly requiresClinicianVerification: true
   readonly modality: string
   readonly seriesUid: string | null
@@ -160,6 +170,7 @@ export interface SpatialImagingClinicalFinding {
   readonly crossSectionalAreaMm2: number | null
   readonly surfaceAreaMm2: number | null
   readonly meanIntensity: number
+  readonly review?: SpatialImagingClinicalReview
 }
 
 type SpatialFindingListener = (findings: readonly SpatialImagingClinicalFinding[]) => void
