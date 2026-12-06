@@ -1,11 +1,11 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PlaneViewer } from '../../components/PlaneViewerMpr'
 import { IrisMiringViewer, type SlabIris } from '../../components/digital-twin/IrisMiringViewer'
 import { POSE_AWAL, bidangPotongDariPose, type PoseIris } from '../../lib/pencitraan/bidangIris'
-import { buatRuangPasien, indeksKePasien } from '../../lib/pencitraan/ruangPasien'
-import { bacaNifti, gunzipInBrowser, isGzipBuffer } from '../../lib/pencitraan/bacaNifti'
-import { catatSegmentasi, RIWAYAT_SEGMENTASI_AWAL, tumbuhWilayah3D, ulangiSegmentasi, urungkanSegmentasi, type RiwayatSegmentasi } from '../../lib/pencitraan/segmentasiVolume'
-import { deteksiPerangkatSpasial, SPACEMOUSE_DEFAULT_CONFIG, type SpaceMouseConfig } from '../../lib/pencitraan/spatialDevices'
+import { buatRuangPasien, diagonalMm, indeksKePasien } from '../../lib/pencitraan/ruangPasien'
+import { bacaNifti4D, gunzipInBrowser, isGzipBuffer } from '../../lib/pencitraan/bacaNifti'
+import { ambilMaskerIrisanMpr, catatSegmentasi, eksporStlDariMasker, hexKeRgb, RIWAYAT_SEGMENTASI_AWAL, tumbuhWilayah3D, ulangiSegmentasi, urungkanSegmentasi, type RiwayatSegmentasi } from '../../lib/pencitraan/segmentasiVolume'
+import { deteksiPerangkatSpasial, petakanSumbuSpaceMouse, SPACEMOUSE_DEFAULT_CONFIG, type SpaceMouseConfig } from '../../lib/pencitraan/spatialDevices'
 import { publishSpatialImagingFinding } from '../../domains/body-exposure/engine/bodyDigitalTwinEmrBus'
 import { skalaBidang } from '../../lib/ukurMpr'
 import { kursorKeKotak, type KursorVoksel } from '../../lib/sinkronMpr3d'
@@ -31,7 +31,7 @@ type Keadaan =
   | { tahap: 'kosong' }
   | { tahap: 'membaca'; jumlah: number }
   | { tahap: 'gagal'; alasan: string }
-  | { tahap: 'siap'; tekstur: VolumeTekstur; volume: VolumeMpr; jumlah: number; modalitas: string; ditolak: string[]; sha256: string[]; seriesUid?: string }
+  | { tahap: 'siap'; tekstur: VolumeTekstur; volume: VolumeMpr; bingkaiWaktu?: readonly VolumeMpr[]; selangWaktuDetik?: number | null; jumlah: number; modalitas: string; ditolak: string[]; sha256: string[]; seriesUid?: string }
 
 function GeserHu({ label, nilai, min, maks, onUbah }: {
   label: string; nilai: number; min: number; maks: number; onUbah: (n: number) => void
@@ -99,6 +99,13 @@ export function VolumeDicomBagian() {
   const [segLabel, setSegLabel] = useState('Target structure')
   const [segPesan, setSegPesan] = useState<string | null>(null)
   const [spaceCfg, setSpaceCfg] = useState<SpaceMouseConfig>(SPACEMOUSE_DEFAULT_CONFIG)
+  const [segWarna, setSegWarna] = useState('#06b6d4')
+  const [segTampil, setSegTampil] = useState(true)
+  const [segOpasitas, setSegOpasitas] = useState(0.45)
+  const [waktuIdx, setWaktuIdx] = useState(0)
+  const [putar4d, setPutar4d] = useState(false)
+  const [pollingGamepad, setPollingGamepad] = useState(false)
+  const [namaGamepad, setNamaGamepad] = useState<string | null>(null)
   const perangkatSpasial = useMemo(() => deteksiPerangkatSpasial(), [])
 
   const handlePacsQuery = async () => {
@@ -153,10 +160,11 @@ export function VolumeDicomBagian() {
         const rawBuf = await niftiFile.arrayBuffer()
         const sidikHex = await sha256Hex(rawBuf)
         const inflated = isGzipBuffer(rawBuf) ? await gunzipInBrowser(rawBuf) : rawBuf
-        const parsed = bacaNifti(inflated, { namaBerkas: niftiFile.name })
+        const parsed = bacaNifti4D(inflated, { namaBerkas: niftiFile.name })
         if (!parsed.ok) { setKeadaan({ tahap: 'gagal', alasan: parsed.alasan }); return }
-        const jendelaNii = jendelaAwalVolume(parsed.volume)
-        const teksturNii = susunVolumeTekstur(parsed.volume, jendelaNii)
+        const vol0 = parsed.bingkaiWaktu[0]
+        const jendelaNii = jendelaAwalVolume(vol0)
+        const teksturNii = susunVolumeTekstur(vol0, jendelaNii)
         if (!teksturNii.ok) { setKeadaan({ tahap: 'gagal', alasan: teksturNii.alasan }); return }
         setBawah(jendelaNii.bawah + (jendelaNii.atas - jendelaNii.bawah) * 0.35)
         setAtas(jendelaNii.atas)
@@ -165,12 +173,15 @@ export function VolumeDicomBagian() {
         setPotongPose({ aktif: false, balik: false })
         setSegRiwayat(RIWAYAT_SEGMENTASI_AWAL)
         setSegPesan(null)
-        setKursor({ x: Math.floor(parsed.volume.kolom / 2), y: Math.floor(parsed.volume.baris / 2), z: Math.floor(parsed.volume.kedalaman / 2) })
+        setWaktuIdx(0)
+        setPutar4d(false)
+        setKursor({ x: Math.floor(vol0.kolom / 2), y: Math.floor(vol0.baris / 2), z: Math.floor(vol0.kedalaman / 2) })
         setJendela({ pusat: (jendelaNii.bawah + jendelaNii.atas) / 2, lebar: Math.max(1, jendelaNii.atas - jendelaNii.bawah) })
         setLapisan(lapisanAwalRelatif(jendelaNii))
         setKeadaan({
-          tahap: 'siap', tekstur: teksturNii.tekstur, volume: parsed.volume, jumlah: parsed.volume.kedalaman,
-          modalitas: parsed.volume.irisan[0]?.modalitas ?? 'MR', ditolak: [], sha256: [sidikHex],
+          tahap: 'siap', tekstur: teksturNii.tekstur, volume: vol0,
+          bingkaiWaktu: parsed.bingkaiWaktu, selangWaktuDetik: parsed.selangWaktuDetik,
+          jumlah: vol0.kedalaman, modalitas: vol0.irisan[0]?.modalitas ?? 'MR', ditolak: [], sha256: [sidikHex],
         })
         setPesanResep(null)
       } catch (err: unknown) {
@@ -228,17 +239,65 @@ export function VolumeDicomBagian() {
   }, [])
 
   const siap = keadaan.tahap === 'siap' ? keadaan : null
-  const ruangPasien = useMemo(() => (siap ? buatRuangPasien(siap.volume) : null), [siap])
+  const volumeAktif = useMemo(() => {
+    if (!siap) return null
+    if (siap.bingkaiWaktu && siap.bingkaiWaktu.length > 1) {
+      return siap.bingkaiWaktu[Math.max(0, Math.min(siap.bingkaiWaktu.length - 1, waktuIdx))]
+    }
+    return siap.volume
+  }, [siap, waktuIdx])
+  const ruangPasien = useMemo(() => (volumeAktif ? buatRuangPasien(volumeAktif) : null), [volumeAktif])
+  const segRgb = useMemo(() => hexKeRgb(segWarna), [segWarna])
+  const segMaskAktif = segTampil && segRiwayat.aktif ? segRiwayat.aktif.mask : undefined
+
+  useEffect(() => {
+    const total = siap?.bingkaiWaktu?.length ?? 0
+    if (!putar4d || total < 2) return
+    const ms = Math.max(120, Math.min(1000, Math.round((siap?.selangWaktuDetik ?? 0.25) * 1000)))
+    const id = window.setInterval(() => setWaktuIdx((t) => (t + 1) % total), ms)
+    return () => window.clearInterval(id)
+  }, [putar4d, siap])
+
+  useEffect(() => {
+    if (!pollingGamepad || !ruangPasien || typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
+      setNamaGamepad(null)
+      return
+    }
+    const halfDiag = diagonalMm(ruangPasien) / 2
+    let raf = 0
+    const step = () => {
+      const pads = Array.from(navigator.getGamepads()).filter((g): g is Gamepad => Boolean(g && g.connected))
+      if (pads.length > 0) {
+        const pad = pads[0]
+        setNamaGamepad(pad.id)
+        const ax = pad.axes
+        const vec: [number, number, number, number, number, number] = [
+          ax[0] ?? 0, ax[1] ?? 0, ax[2] ?? 0, ax[3] ?? 0, ax[4] ?? 0, ax[5] ?? 0,
+        ]
+        if (vec.some((v) => Math.abs(v) > spaceCfg.deadZone)) {
+          setPose((prev) => petakanSumbuSpaceMouse(prev, vec, spaceCfg, halfDiag))
+        }
+      } else {
+        setNamaGamepad(null)
+      }
+      raf = requestAnimationFrame(step)
+    }
+    raf = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(raf)
+  }, [pollingGamepad, ruangPasien, spaceCfg])
   const bidangKotakPose = useMemo(
     () => (ruangPasien && potongPose.aktif ? bidangPotongDariPose(ruangPasien, pose, potongPose.balik) : undefined),
     [ruangPasien, pose, potongPose],
   )
-  const bidangMpr = useMemo(() => siap ? {
-    aksial: ambilIrisanMpr(siap.volume, 'source', kursor),
-    koronal: ambilIrisanMpr(siap.volume, 'cross-row', kursor),
-    sagital: ambilIrisanMpr(siap.volume, 'cross-column', kursor),
-    label: labelBidangMpr(siap.volume.irisan[0]?.deskripsiSeri, siap.volume.orientasiPasien),
-  } : null, [siap, kursor])
+  const bidangMpr = useMemo(() => volumeAktif ? {
+    aksial: ambilIrisanMpr(volumeAktif, 'source', kursor),
+    koronal: ambilIrisanMpr(volumeAktif, 'cross-row', kursor),
+    sagital: ambilIrisanMpr(volumeAktif, 'cross-column', kursor),
+    maskAksial: segMaskAktif ? ambilMaskerIrisanMpr(segMaskAktif, volumeAktif, 'source', kursor) : undefined,
+    maskKoronal: segMaskAktif ? ambilMaskerIrisanMpr(segMaskAktif, volumeAktif, 'cross-row', kursor) : undefined,
+    maskSagital: segMaskAktif ? ambilMaskerIrisanMpr(segMaskAktif, volumeAktif, 'cross-column', kursor) : undefined,
+    label: labelBidangMpr(volumeAktif.irisan[0]?.deskripsiSeri, volumeAktif.orientasiPasien),
+  } : null, [volumeAktif, kursor, segMaskAktif])
 
   return (
     <div className="rounded-2xl border border-neutral-200/70 bg-white/70 p-3.5 dark:border-white/10 dark:bg-white/[.03]">
@@ -330,6 +389,18 @@ export function VolumeDicomBagian() {
 
           {bidangMpr && (
             <div className="dark mt-2.5 rounded-2xl border border-white/10 bg-[#07090b] p-2 text-white" data-mpr-sync>
+              {keadaan.bingkaiWaktu && keadaan.bingkaiWaktu.length > 1 && (
+                <div className="mb-2 flex flex-wrap items-center gap-2 rounded-xl border border-cyan-400/25 bg-cyan-500/10 px-2.5 py-1.5 text-[11px]" data-4d-cine-timeline>
+                  <button type="button" aria-pressed={putar4d} onClick={() => setPutar4d((v) => !v)} className="min-h-9 rounded-lg bg-cyan-600 px-3 text-[10px] font-black text-white">
+                    {putar4d ? 'Pause 4D' : 'Play 4D'}
+                  </button>
+                  <span className="font-mono text-[10.5px] font-bold text-cyan-100">
+                    Frame {waktuIdx + 1}/{keadaan.bingkaiWaktu.length}{keadaan.selangWaktuDetik ? ` · dt=${keadaan.selangWaktuDetik.toFixed(2)}s` : ''}
+                  </span>
+                  <input type="range" min={0} max={keadaan.bingkaiWaktu.length - 1} step={1} value={waktuIdx} aria-label="4D temporal frame"
+                    onChange={(e) => setWaktuIdx(Number(e.target.value))} className="min-w-[120px] flex-1 accent-cyan-400" />
+                </div>
+              )}
               <div className="mb-2 flex flex-wrap items-center gap-1.5">
                 <span className="text-[10px] font-black uppercase tracking-[.12em] text-white/50">Synchronized planes</span>
                 <button type="button" aria-pressed={ukur} onClick={() => setUkur((v) => !v)}
@@ -347,17 +418,17 @@ export function VolumeDicomBagian() {
               <div className="grid gap-2">
                 <PlaneViewer title={bidangMpr.label.source} subtitle={`Slice ${kursor.z + 1}/${keadaan.volume.kedalaman}`} plane={bidangMpr.aksial}
                   pusat={jendela.pusat} lebar={jendela.lebar} terbalik={keadaan.volume.terbalik} crossX={kursor.x} crossY={kursor.y} showCrosshair
-                  onPick={(x, y) => setKursor((k) => ({ ...k, x, y }))} ukur={ukur} skala={skalaBidang(keadaan.volume, 'source')} />
+                  onPick={(x, y) => setKursor((k) => ({ ...k, x, y }))} ukur={ukur} skala={skalaBidang(volumeAktif ?? keadaan.volume, 'source')} maskOverlay={bidangMpr.maskAksial} maskRgb={segRgb} maskOpacity={segOpasitas} />
                 <div className="grid grid-cols-2 gap-2">
                   <PlaneViewer title={bidangMpr.label['cross-row']} subtitle="Reformatted" plane={bidangMpr.koronal}
                     pusat={jendela.pusat} lebar={jendela.lebar} terbalik={keadaan.volume.terbalik} crossX={kursor.x} crossY={kursor.z} showCrosshair
-                    onPick={(x, z) => setKursor((k) => ({ ...k, x, z }))} ukur={ukur} skala={skalaBidang(keadaan.volume, 'cross-row')} />
+                    onPick={(x, z) => setKursor((k) => ({ ...k, x, z }))} ukur={ukur} skala={skalaBidang(volumeAktif ?? keadaan.volume, 'cross-row')} maskOverlay={bidangMpr.maskKoronal} maskRgb={segRgb} maskOpacity={segOpasitas} />
                   <PlaneViewer title={bidangMpr.label['cross-column']} subtitle="Reformatted" plane={bidangMpr.sagital}
                     pusat={jendela.pusat} lebar={jendela.lebar} terbalik={keadaan.volume.terbalik} crossX={kursor.y} crossY={kursor.z} showCrosshair
-                    onPick={(y, z) => setKursor((k) => ({ ...k, y, z }))} ukur={ukur} skala={skalaBidang(keadaan.volume, 'cross-column')} />
+                    onPick={(y, z) => setKursor((k) => ({ ...k, y, z }))} ukur={ukur} skala={skalaBidang(volumeAktif ?? keadaan.volume, 'cross-column')} maskOverlay={bidangMpr.maskSagital} maskRgb={segRgb} maskOpacity={segOpasitas} />
                 </div>
-                <IrisMiringViewer volume={keadaan.volume} pusat={jendela.pusat} lebar={jendela.lebar} terbalik={keadaan.volume.terbalik}
-                  pose={pose} onPose={setPose} slab={slab} onSlab={setSlab} kursor={kursor} onKursor={setKursor} ukur={ukur} />
+                <IrisMiringViewer volume={volumeAktif ?? keadaan.volume} pusat={jendela.pusat} lebar={jendela.lebar} terbalik={keadaan.volume.terbalik}
+                  pose={pose} onPose={setPose} slab={slab} onSlab={setSlab} kursor={kursor} onKursor={setKursor} ukur={ukur} mask3d={segMaskAktif} maskRgb={segRgb} maskOpacity={segOpasitas} />
               </div>
               <p className="mt-1.5 text-[10px] text-white/45">Tap any plane to move the shared cursor; the cyan marker in 3D is the same voxel.</p>
             </div>
@@ -543,7 +614,7 @@ export function VolumeDicomBagian() {
             </summary>
             <div className="mt-2 space-y-2 text-[11px]">
               <p className="text-neutral-600 dark:text-neutral-300">
-                Seeds 6-connected 3D region growing at the active crosshair ({kursor.x}, {kursor.y}, {kursor.z}) using the current [{Math.round(bawah)}, {Math.round(atas)}] intensity bounds. Computed directly from Float32 voxels.
+                Seeds 6-connected 3D region growing directly from Float32 voxels at crosshair ({kursor.x}, {kursor.y}, {kursor.z}) within [{Math.round(bawah)}, {Math.round(atas)}].
               </p>
               <div className="flex flex-wrap items-center gap-2">
                 <input
@@ -624,6 +695,31 @@ export function VolumeDicomBagian() {
                     >
                       Save Spatial Finding to AI-EMR
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const stl = eksporStlDariMasker(segRiwayat.aktif!, volumeAktif ?? keadaan.volume)
+                        const url = URL.createObjectURL(new Blob([stl.stlText], { type: 'model/stl' }))
+                        const a = document.createElement('a')
+                        a.href = url
+                        a.download = `panacea-segment-${segRiwayat.aktif!.labelNama.replace(/[^a-z0-9_-]/gi, '_').toLowerCase() || 'mesh'}.stl`
+                        a.click()
+                        setTimeout(() => URL.revokeObjectURL(url), 1000)
+                        setSegPesan(`Exported STL surface mesh: ${stl.jumlahSegitiga.toLocaleString()} triangles${stl.terpotongSegitiga ? ' (capped)' : ''}.`)
+                      }}
+                      className="min-h-11 rounded-lg border border-emerald-500/40 bg-emerald-950/60 px-3 text-xs font-black text-emerald-200"
+                    >
+                      Export Surface STL (mm)
+                    </button>
+                    <label className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-neutral-300/70 px-2.5 text-xs font-bold dark:border-white/15">
+                      <input type="checkbox" checked={segTampil} onChange={(e) => setSegTampil(e.target.checked)} aria-label="Show segmentation overlay" />
+                      <span>Overlay</span>
+                      <input type="color" value={segWarna} onChange={(e) => setSegWarna(e.target.value)} aria-label="Segmentation overlay colour" className="h-6 w-7 border-0 bg-transparent p-0" />
+                    </label>
+                    <label className="inline-flex min-h-11 items-center gap-1.5 text-xs">
+                      <span>Opacity {Math.round(segOpasitas * 100)}%</span>
+                      <input type="range" min={0.1} max={0.9} step={0.05} value={segOpasitas} onChange={(e) => setSegOpasitas(Number(e.target.value))} aria-label="Segmentation overlay opacity" className="w-20 accent-cyan-400" />
+                    </label>
                     <a href="#/emr" className="inline-flex min-h-11 items-center rounded-lg border border-neutral-300/70 px-3 text-xs font-bold dark:border-white/15">
                       Review in AI-EMR ↗
                     </a>
@@ -649,6 +745,9 @@ export function VolumeDicomBagian() {
                 </button>
                 <button type="button" aria-pressed={spaceCfg.lockRotation} onClick={() => setSpaceCfg((c) => ({ ...c, lockRotation: !c.lockRotation }))} className="min-h-11 rounded-lg border border-neutral-300/70 px-3 text-xs font-bold dark:border-white/15">
                   Rotation lock: {spaceCfg.lockRotation ? 'ON' : 'OFF'}
+                </button>
+                <button type="button" aria-pressed={pollingGamepad} onClick={() => setPollingGamepad((v) => !v)} className="min-h-11 rounded-lg border border-cyan-500/40 bg-neutral-950 px-3 text-xs font-black text-cyan-200">
+                  {pollingGamepad ? (namaGamepad ? `Live Controller: ${namaGamepad.slice(0, 24)}` : 'Polling Gamepad (none detected)') : 'Enable Live 6-Axis Controller'}
                 </button>
               </div>
               <p className="text-[10.5px] text-neutral-500">{perangkatSpasial.note}</p>
