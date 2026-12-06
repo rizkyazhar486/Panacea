@@ -118,7 +118,7 @@ try {
 
   const auditRes = await srv.call('GET', '/api/audit', owner.token)
   assert.equal(auditRes.status, 200)
-  const actions = new Set((auditRes.body.audit as Array<{ action: string }>).map((e) => e.action))
+  const actions = new Set((auditRes.body.entries as Array<{ action: string }>).map((e) => e.action))
   assert.ok(actions.has('clinical.spatial_finding.create'))
   assert.ok(actions.has('clinical.spatial_finding.read'))
   assert.ok(actions.has('clinical.spatial_finding.review'))
