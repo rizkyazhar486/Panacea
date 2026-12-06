@@ -38,7 +38,7 @@ export const TIGA_KE_SATU: Readonly<Record<string, string>> = {
 const NUKLEOTIDA: Readonly<Record<string, string>> = { DA: 'A', DC: 'C', DG: 'G', DT: 'T', DU: 'U', A: 'A', C: 'C', G: 'G', U: 'U' }
 
 /** Asam amino standar atau nukleotida DNA/RNA; selainnya gugus terikat (haem, ion, gula, ligan, ATP). */
-export const residuStandar = (nama: string) => Object.hasOwn(TIGA_KE_SATU, nama) || Object.hasOwn(NUKLEOTIDA, nama)
+export const residuStandar = (nama: string) => Object.prototype.hasOwnProperty.call(TIGA_KE_SATU, nama) || Object.prototype.hasOwnProperty.call(NUKLEOTIDA, nama)
 
 const kol = (b: string, a: number, z: number) => b.slice(a - 1, z).trim()
 
