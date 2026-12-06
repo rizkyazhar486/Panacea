@@ -126,6 +126,7 @@ export default function SpatialHandControls({ onCommand, particles, onParticles,
       let lastMode = current.current.mode
       let lastVideo = -1
       let lastFrameAt = performance.now()
+      let lastProgressAt = lastFrameAt
       let lastHand = ''
       const reset = () => { last = null; pinched = false; armed = false; stable = 0; lastSpread = null; setPointer(null) }
       const loop = () => {
@@ -134,7 +135,6 @@ export default function SpatialHandControls({ onCommand, particles, onParticles,
           if (!stream?.getVideoTracks().some(track => track.readyState === 'live')) throw Error('Camera stopped')
           const now = performance.now()
           if (now - lastFrameAt > 350) reset()
-          if (now - lastFrameAt > 2500) throw Error('Camera frames stalled')
           if (video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0 && video.currentTime !== lastVideo) {
             const elapsedMs = now - lastFrameAt
             lastFrameAt = now
@@ -142,6 +142,14 @@ export default function SpatialHandControls({ onCommand, particles, onParticles,
             const { mode: action, onCommand: send } = current.current
             if (action !== lastMode) { reset(); lastMode = action }
             const result = detector.detectForVideo(video, now)
+            lastProgressAt = performance.now()
+            // A slow inference can finish after its frame has become stale.
+            // Drop that gesture while giving the camera time to deliver another frame.
+            if (lastProgressAt - now > 350) {
+              reset()
+              timer = setTimeout(loop, 66)
+              return
+            }
             const hands = result.landmarks.map(points => readHand(points, video.videoWidth / video.videoHeight))
             const identity = result.handedness[0]?.[0]?.categoryName ?? ''
             if (hands.length === 1 && identity !== lastHand) reset()
@@ -171,6 +179,8 @@ export default function SpatialHandControls({ onCommand, particles, onParticles,
               last = hand
               setPointer(action === 'select' || action === 'orbit' ? { x: hand.x, y: hand.y, pinched: next } : null)
             } else reset()
+          } else if (now - lastProgressAt > 2500) {
+            throw Error('Camera frames stalled')
           }
           timer = setTimeout(loop, 66)
         } catch {

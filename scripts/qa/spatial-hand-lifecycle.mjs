@@ -13,7 +13,11 @@ const server = await createServer({ configFile: false, logLevel: 'error', esbuil
     load(id) {
       if (id === '\0qa-hand-detector') return `export const HandLandmarker = { async createFromOptions() {
         window.qa.opened++
-        return { detectForVideo() { window.qa.frames++; return { landmarks: [], handedness: [] } },
+        return { detectForVideo() {
+          window.qa.frames++;
+          if (window.qa.frames === 1) window.qa.advanceClock?.(2600);
+          return { landmarks: [], handedness: [] }
+        },
           close() { window.qa.closed++ } }
       }}`
     },
@@ -37,6 +41,11 @@ try {
     await page.addInitScript(() => {
       const acquire = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
       const qa = window.qa = { requests: 0, opened: 0, closed: 0, frames: 0, tracks: [], acquire: 'deny' }
+      // Model time can exceed the stall threshold during warmup. Simulate it without blocking Chromium.
+      const now = performance.now.bind(performance)
+      let delta = 0
+      Object.defineProperty(performance, 'now', { value: () => now() + delta })
+      qa.advanceClock = elapsed => { delta += elapsed }
       navigator.mediaDevices.getUserMedia = async constraints => {
         qa.requests++
         if (qa.acquire === 'deny') throw new DOMException('denied', 'NotAllowedError')
@@ -68,7 +77,7 @@ try {
     await page.waitForFunction(() => qa.tracks.length === 1 && qa.tracks[0].readyState === 'ended')
     await start(first)
     await first.getByText(/Camera active · local processing/).waitFor({ timeout: 60000 })
-    if (!realDetector) await page.waitForFunction(() => qa.frames > 0)
+    if (!realDetector) await page.waitForFunction(() => qa.frames > 1)
     await start(second)
     assert.equal(await page.evaluate(() => qa.requests), 3)
     await page.evaluate(() => qa.tracks.at(-1).dispatchEvent(new Event('mute')))

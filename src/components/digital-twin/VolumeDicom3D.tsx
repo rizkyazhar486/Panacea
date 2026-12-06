@@ -226,12 +226,20 @@ export interface VolumeDicom3DProps {
   halus?: number
   /** Freely oriented cut plane (tilt/rotate/slide). */
   bidang?: BidangMiring
+  /** Patient-space-projected cut plane in box coordinates [-0.5, 0.5]^3. */
+  bidangKotak?: { aktif: boolean; normal: readonly [number, number, number]; jarak: number }
   /** MPR cursor in box space [-0.5, 0.5]^3 (see sinkronMpr3d.ts); null hides it. */
   penanda?: [number, number, number] | null
   onGagal?: (alasan: string) => void
 }
 
-function setelBidang(m: THREE.ShaderMaterial, b: BidangMiring) {
+function setelBidang(m: THREE.ShaderMaterial, b: BidangMiring, bidangKotak?: VolumeDicom3DProps['bidangKotak']) {
+  if (bidangKotak?.aktif) {
+    m.uniforms.uBidangAktif.value = 1
+    ;(m.uniforms.uBidangNormal.value as THREE.Vector3).set(bidangKotak.normal[0], bidangKotak.normal[1], bidangKotak.normal[2])
+    m.uniforms.uBidangJarak.value = bidangKotak.jarak
+    return
+  }
   const n = normalBidang(b)
   m.uniforms.uBidangAktif.value = b.aktif ? 1 : 0
   ;(m.uniforms.uBidangNormal.value as THREE.Vector3).set(n[0], n[1], n[2])
@@ -249,7 +257,7 @@ function setelLapisan(m: THREE.ShaderMaterial, lapisan: readonly LapisanVolume[]
 
 export function VolumeDicom3D({
   tekstur, mode, ambangBawah, ambangAtas, kepekatan, pajanan,
-  potong = [1, 1, 1], lapisan = [], halus = 1.5, bidang = BIDANG_AWAL, penanda = null, onGagal,
+  potong = [1, 1, 1], lapisan = [], halus = 1.5, bidang = BIDANG_AWAL, bidangKotak, penanda = null, onGagal,
 }: VolumeDicom3DProps) {
   const wadahRef = useRef<HTMLDivElement | null>(null)
   const materialRef = useRef<THREE.ShaderMaterial | null>(null)
@@ -264,7 +272,7 @@ export function VolumeDicom3D({
     m.uniforms.uMode.value = NOMOR_MODE[mode]
     m.uniforms.uPajanan.value = pajanan
     setelLapisan(m, lapisan, tekstur, halus)
-    setelBidang(m, bidang)
+    setelBidang(m, bidang, bidangKotak)
     m.uniforms.uPotongMaks.value.set(
       Math.max(0.01, Math.min(1, potong[0])) - 0.5,
       Math.max(0.01, Math.min(1, potong[1])) - 0.5,
@@ -272,7 +280,7 @@ export function VolumeDicom3D({
     )
     m.uniforms.uPenandaAktif.value = penanda ? 1 : 0
     if (penanda) (m.uniforms.uPenanda.value as THREE.Vector3).set(penanda[0], penanda[1], penanda[2])
-  }, [ambangBawah, ambangAtas, kepekatan, mode, pajanan, potong, tekstur, lapisan, halus, bidang, penanda?.[0], penanda?.[1], penanda?.[2]])
+  }, [ambangBawah, ambangAtas, kepekatan, mode, pajanan, potong, tekstur, lapisan, halus, bidang, bidangKotak?.aktif, bidangKotak?.normal[0], bidangKotak?.normal[1], bidangKotak?.normal[2], bidangKotak?.jarak, penanda?.[0], penanda?.[1], penanda?.[2]])
 
   useEffect(() => {
     const wadah = wadahRef.current
@@ -351,7 +359,7 @@ export function VolumeDicom3D({
     })
     materialRef.current = material
     setelLapisan(material, lapisan, tekstur, halus)
-    setelBidang(material, bidang)
+    setelBidang(material, bidang, bidangKotak)
 
     const skala = skalaKotak(tekstur.fisikMm)
     const geometry = new THREE.BoxGeometry(skala[0], skala[1], skala[2])
