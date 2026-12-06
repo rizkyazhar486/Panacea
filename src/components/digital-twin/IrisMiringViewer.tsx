@@ -8,6 +8,7 @@ import {
 import { bidangDariPose, jepitPose, proyeksiKeBidang, type BidangDasar, type PoseIris } from '../../lib/pencitraan/bidangIris'
 import { irisMiring, jarakPadaIris, pikselKePasien, type ModeSlab } from '../../lib/pencitraan/irisMiring'
 import { sampelMaskerIrisMiring } from '../../lib/pencitraan/segmentasiVolume'
+import { buatPengukuranIrisan, type PengukuranIrisan } from '../../lib/pencitraan/sesiIrisan'
 
 // Irisan miring 6-DoF: setiap piksel dihitung dari voksel Float32 asli pada
 // koordinat bidang saat ini (trilinear), bukan dari tekstur 8-bit atau gambar
@@ -39,13 +40,23 @@ interface Props {
   mask3d?: Uint8Array
   maskRgb?: readonly [number, number, number]
   maskOpacity?: number
+  pengukuran?: readonly PengukuranIrisan[]
+  onSimpanPengukuran?: (m: PengukuranIrisan) => void
+  onFokusPengukuran?: (m: PengukuranIrisan) => void
+  onHapusPengukuran?: (id: string) => void
 }
 
-export function IrisMiringViewer({ volume, pusat, lebar, terbalik, pose, onPose, slab, onSlab, kursor, onKursor, ukur, mask3d, maskRgb = [6, 182, 212], maskOpacity = 0.45 }: Props) {
+export function IrisMiringViewer({
+  volume, pusat, lebar, terbalik, pose, onPose, slab, onSlab, kursor, onKursor, ukur,
+  mask3d, maskRgb = [6, 182, 212], maskOpacity = 0.45,
+  pengukuran, onSimpanPengukuran, onFokusPengukuran, onHapusPengukuran,
+}: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const seret = useRef<{ x: number; y: number; geser: PoseIris['geserMm']; gerak: boolean } | null>(null)
   const [zoom, setZoom] = useState(1)
   const [titik, setTitik] = useState<[number, number][]>([])
+  const [labelUkur, setLabelUkur] = useState('')
+  const [galatUkur, setGalatUkur] = useState<string | null>(null)
 
   const ruang = useMemo(() => buatRuangPasien(volume), [volume])
   const inv = useMemo(() => balikanRuang(ruang), [ruang])
@@ -59,7 +70,7 @@ export function IrisMiringViewer({ volume, pusat, lebar, terbalik, pose, onPose,
     [volume, ruang, bidang, fovMm, slab.mode, tebal],
   )
 
-  useEffect(() => { setTitik([]) }, [ukur, pose, zoom])
+  useEffect(() => { setTitik([]); setGalatUkur(null) }, [ukur, pose, zoom])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -176,10 +187,41 @@ export function IrisMiringViewer({ volume, pusat, lebar, terbalik, pose, onPose,
           <span className="pointer-events-none absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-cyan-300"
             style={{ left: `${kePersen(proyeksiKursor.s)}%`, top: `${kePersen(proyeksiKursor.t)}%` }} />
         )}
+        {titik.length === 2 && (
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
+            <line
+              x1={((titik[0][0] + 0.5) / hasil.lebar) * 100}
+              y1={((titik[0][1] + 0.5) / hasil.tinggi) * 100}
+              x2={((titik[1][0] + 0.5) / hasil.lebar) * 100}
+              y2={((titik[1][1] + 0.5) / hasil.tinggi) * 100}
+              stroke="#fcd34d"
+              strokeWidth="0.7"
+              strokeDasharray="1.8 1.2"
+            />
+          </svg>
+        )}
+        {(pengukuran ?? []).map((m) => {
+          const pA = proyeksiKeBidang(bidang, m.titikAMm)
+          const pB = proyeksiKeBidang(bidang, m.titikBMm)
+          const tol = Math.max(langkahMm, tebal / 2)
+          if (Math.abs(pA.d) > tol || Math.abs(pB.d) > tol) return null
+          return (
+            <svg key={m.id} viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
+              <line x1={kePersen(pA.s)} y1={kePersen(pA.t)} x2={kePersen(pB.s)} y2={kePersen(pB.t)} stroke="#34d399" strokeWidth="0.65" />
+              <circle cx={kePersen(pA.s)} cy={kePersen(pA.t)} r="1.2" fill="#34d399" />
+              <circle cx={kePersen(pB.s)} cy={kePersen(pB.t)} r="1.2" fill="#34d399" />
+            </svg>
+          )
+        })}
         {titik.map(([x, y], i) => (
           <span key={i} className="pointer-events-none absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-300"
             style={{ left: `${((x + 0.5) / hasil.lebar) * 100}%`, top: `${((y + 0.5) / hasil.tinggi) * 100}%` }} />
         ))}
+        {jarakUkur != null && (
+          <div className="pointer-events-none absolute left-2 top-2 rounded-md bg-black/80 px-2 py-0.5 text-[11px] font-black text-amber-200 tabular-nums">
+            {jarakUkur.toFixed(1)} mm
+          </div>
+        )}
         {ruang.mmSah && (
           <>
             <div className="pointer-events-none absolute bottom-6 right-3 h-1 bg-white/80" style={{ width: `${(skalaMm / fovMm) * 100}%` }} />
@@ -224,6 +266,74 @@ export function IrisMiringViewer({ volume, pusat, lebar, terbalik, pose, onPose,
         <p className="text-[10.5px] leading-snug text-white/55" role="status">
           {teksStatus()}
         </p>
+        {ukur && titik.length === 2 && jarakUkur != null && onSimpanPengukuran && (
+          <div className="mt-1 flex flex-wrap items-center gap-1.5" data-measure-save-bar>
+            <input
+              type="text"
+              value={labelUkur}
+              onChange={(e) => setLabelUkur(e.target.value)}
+              aria-label="Measurement label"
+              placeholder="Label (e.g. Aortic root)"
+              className="min-h-11 min-w-[140px] flex-1 rounded-lg border border-white/15 bg-black/50 px-2.5 text-xs text-white placeholder:text-white/40"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                const res = buatPengukuranIrisan(ruang, bidang, hasil, titik[0], titik[1], pose, slab, {
+                  id: `meas-${Date.now()}`,
+                  label: labelUkur,
+                  createdAt: new Date().toISOString(),
+                })
+                if (!res.ok) { setGalatUkur(res.alasan); return }
+                setGalatUkur(null)
+                onSimpanPengukuran(res.pengukuran)
+                setTitik([])
+                setLabelUkur('')
+              }}
+              className="min-h-11 rounded-lg bg-emerald-600 px-3 text-xs font-black text-white"
+            >
+              Save measurement
+            </button>
+          </div>
+        )}
+        {galatUkur && <p className="text-[10.5px] font-bold text-amber-200">{galatUkur}</p>}
+        {pengukuran && pengukuran.length > 0 && (
+          <div className="mt-1 space-y-1 rounded-xl border border-white/10 bg-white/[.03] p-2" data-saved-measurements>
+            <div className="text-[10px] font-black uppercase tracking-[.1em] text-white/60">
+              Saved measurements ({pengukuran.length})
+            </div>
+            {pengukuran.map((m) => (
+              <div key={m.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-white/10 px-2 py-1.5 text-[11px]">
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-bold text-white">
+                    {m.label} · <span className="text-emerald-300 tabular-nums">{m.jarakMm.toFixed(1)} mm</span>
+                  </div>
+                  <div className="font-mono text-[9.5px] text-white/50">
+                    {m.coordinateFrame === 'dicom_lps' ? 'DICOM LPS' : 'Local mm'} · {m.pose.dasar} [{m.pose.sudut.map((n) => Math.round(n)).join('°,')}°]
+                  </div>
+                </div>
+                {onFokusPengukuran && (
+                  <button
+                    type="button"
+                    onClick={() => onFokusPengukuran(m)}
+                    className="min-h-11 rounded-lg border border-white/15 px-2.5 text-[10px] font-bold text-white/85"
+                  >
+                    Focus plane
+                  </button>
+                )}
+                {onHapusPengukuran && (
+                  <button
+                    type="button"
+                    onClick={() => onHapusPengukuran(m.id)}
+                    className="min-h-11 rounded-lg border border-white/15 px-2.5 text-[10px] font-bold text-rose-200"
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
         {ruang.orientasi === 'lokal' && <p className="text-[10.5px] font-bold text-amber-200/90">No patient position/orientation in these files: left/right cannot be labelled, so edge letters are withheld.</p>}
         {gelinciran && <p className="text-[10.5px] font-bold text-amber-200/90">Slices are sheared {ruang.geserIrisDerajat.toFixed(1)}° from the plane normal (gantry tilt); this view keeps the recorded positions instead of straightening them.</p>}
       </div>
