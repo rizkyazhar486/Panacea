@@ -163,8 +163,6 @@ export default function CellGemmaCrisprAllergyPanel() {
     )
   }
 
-  const cgProvider = brokerStatus?.ok ? brokerStatus.data.providers.cellgemma : null
-
   return (
     <div className="space-y-3 rounded-2xl border border-cyan-500/25 bg-slate-950 p-3.5 text-slate-100" data-cellgemma-crispr-panel>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -201,7 +199,7 @@ export default function CellGemmaCrisprAllergyPanel() {
             <div>
               <span className="font-bold text-cyan-200">Runtime Status: </span>
               <span className="font-mono font-black text-amber-300">
-                {cgProvider ? cgProvider.status : brokerStatus ? `${brokerStatus.status} (${brokerStatus.error})` : 'Checking…'}
+                {brokerStatus?.ok ? brokerStatus.data.providers.cellgemma.status : brokerStatus ? `${brokerStatus.status} (${brokerStatus.error})` : 'Checking…'}
               </span>
               <span className="ml-2 text-slate-400">· License: Apache 2.0 · Research only</span>
             </div>
