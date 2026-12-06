@@ -204,7 +204,8 @@ if (lin.ok) {
 const urlBody = buatTautanBodySliceAr('spf_12345_abc')
 assert.equal(urlBody, '/body-explorer?tab=pencitraan-volumetrik&findingId=spf_12345_abc')
 assert.equal(bacaFindingIdDariQuery(urlBody.split('?')[1]!), 'spf_12345_abc')
-assert.equal(buatTautanBodySliceAr('john.doe@hospital.org'), '/body-explorer?tab=pencitraan-volumetrik')
+assert.equal(buatTautanBodySliceAr('not_opaque_id@example.test'), '/body-explorer?tab=pencitraan-volumetrik')
+assert.equal(buatTautanBodySliceAr('patient name with spaces'), '/body-explorer?tab=pencitraan-volumetrik')
 assert.equal(buatTautanKembaliEmr('spf_12345_abc'), '/emr?findingId=spf_12345_abc')
 
 const mem = new Map<string, string>()
