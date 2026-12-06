@@ -11,7 +11,7 @@
 //
 // Putaran terjadi di sekitar pusat volume; geser n mendorong bidang menembus
 // volume; geser u/v hanya menggeser bingkai pandang di dalam bidang yang sama.
-import { kali, satuan, silang, tambah, titik, type V3 } from './ruangPasien'
+import { indeksKePasien, kali, kurang, pusatVolume, satuan, silang, tambah, titik, type RuangPasien, type V3 } from './ruangPasien'
 
 export type BidangDasar = 'aksial' | 'koronal' | 'sagital'
 
@@ -88,6 +88,51 @@ export function jepitPose(p: PoseIris, setengahDiagonalMm: number): PoseIris {
     sudut: [j(p.sudut[0], 90), j(p.sudut[1], 90), j(p.sudut[2], 180)],
     geserMm: [j(p.geserMm[0], setengahDiagonalMm), j(p.geserMm[1], setengahDiagonalMm), j(p.geserMm[2], setengahDiagonalMm)],
   }
+}
+
+/** Bidang potong di ruang kotak ternormalisasi [-0.5, 0.5]^3 — siap untuk shader VolumeDicom3D. */
+export interface BidangPotongKotak {
+  aktif: boolean
+  normal: V3
+  jarak: number
+}
+
+/** Titik di ruang kotak 3D [-0.5, 0.5]^3 → posisi mm ruang pasien (identik dengan sinkronMpr3d). */
+export function titikKotakKePasien(r: RuangPasien, p: V3): V3 {
+  return indeksKePasien(
+    r,
+    (p[0] + 0.5) * r.dim[0] - 0.5,
+    (p[1] + 0.5) * r.dim[1] - 0.5,
+    (p[2] + 0.5) * r.dim[2] - 0.5,
+  )
+}
+
+/**
+ * Proyeksi bidang potong ruang pasien (anisotropik, IOP DICOM, dan gantry miring)
+ * ke ruang kotak tekstur [-0.5, 0.5]^3 sehingga dot(p, normal) <= jarak ekuivalen
+ * secara aljabar dengan (X(p) - b.pusat) · b.n <= 0 (atau >= 0 bila balik=true).
+ */
+export function bidangPotongDariBidang(r: RuangPasien, b: BidangIris, balik = false): BidangPotongKotak {
+  const pusatVol = pusatVolume(r)
+  const mx = r.dim[0] * titik(r.langkahI, b.n)
+  const my = r.dim[1] * titik(r.langkahJ, b.n)
+  const mz = r.dim[2] * titik(r.langkahK, b.n)
+  const len = Math.hypot(mx, my, mz)
+  if (!Number.isFinite(len) || !(len > 1e-12)) {
+    return { aktif: false, normal: [0, 0, 1], jarak: 0 }
+  }
+  const s = balik ? -1 : 1
+  const normal: V3 = [(s * mx) / len, (s * my) / len, (s * mz) / len]
+  const jarak = (s * titik(kurang(b.pusat, pusatVol), b.n)) / len
+  if (!Number.isFinite(jarak)) {
+    return { aktif: false, normal: [0, 0, 1], jarak: 0 }
+  }
+  return { aktif: true, normal, jarak }
+}
+
+/** Turunkan bidang potong ruang kotak 3D langsung dari pose irisan miring 6-DoF. */
+export function bidangPotongDariPose(r: RuangPasien, pose: PoseIris, balik = false): BidangPotongKotak {
+  return bidangPotongDariBidang(r, bidangDariPose(pose, pusatVolume(r)), balik)
 }
 
 /** Pose dari resep JSON: hanya bentuk yang sah yang diterima, selainnya null. */
