@@ -3,18 +3,18 @@ import { Link } from 'react-router-dom'
 import { PanaceaZoneNav } from '../../components/PanaceaZoneNav'
 import { SuperPageCapabilityRail } from '../../components/SuperPageCapabilityRail'
 import { SurfaceDepthNavigator } from '../../components/SurfaceDepthNavigator'
-import { ClinicalPatientContext } from '../../components/ClinicalPatientContext'
-import { LabPasienUntukDokter } from '../../components/LabPasienUntukDokter'
-import { StudiValidasiKlinis } from '../../components/StudiValidasiKlinis'
 import { useStore } from '../../lib/store'
 import { PersonalBodyUnifiedSurface } from '../../components/PersonalBodyUnifiedSurface'
 import { SurfaceGuide } from '../../components/SurfaceGuide'
-import { MentalHealthClinicalResearchLab } from '../../components/MentalHealthClinicalResearchLab'
 import { Fold } from '../../shared/ui/Fold'
 import { WhenOpened } from '../../shared/ui/WhenOpened'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 import { readUnifiedLocalVitals } from '../../domains/identity/localRecovery'
 
+const ClinicalPatientContext = lazy(() => import('../../components/ClinicalPatientContext').then((m) => ({ default: m.ClinicalPatientContext })))
+const LabPasienUntukDokter = lazy(() => import('../../components/LabPasienUntukDokter').then((m) => ({ default: m.LabPasienUntukDokter })))
+const StudiValidasiKlinis = lazy(() => import('../../components/StudiValidasiKlinis').then((m) => ({ default: m.StudiValidasiKlinis })))
+const MentalHealthClinicalResearchLab = lazy(() => import('../../components/MentalHealthClinicalResearchLab').then((m) => ({ default: m.MentalHealthClinicalResearchLab })))
 const ClinicalInteropSection = lazy(() => import('./ClinicalInteropSection'))
 const ClinicalToClaimShieldWorkbench = lazy(() => import('../../components/clinical/ClinicalToClaimShieldWorkbench'))
 const ClinicalMedSciStudyStudio = lazy(() => import('../../components/clinical/ClinicalMedSciStudyStudio'))
@@ -332,7 +332,11 @@ export function ClinicalHub() {
         </Fold>
 
         <Fold label="Research">
-        <MentalHealthClinicalResearchLab />
+        <WhenOpened>
+          <Suspense fallback={<div className="py-3 text-xs text-white/50">Loading research lab…</div>}>
+            <MentalHealthClinicalResearchLab />
+          </Suspense>
+        </WhenOpened>
         </Fold>
 
         <Fold label="MedSciHub & StudyClub" subtitle="732 SKDI · INN Drugs · StudyClub Quiz · BODY Bridge">
@@ -344,15 +348,21 @@ export function ClinicalHub() {
         </Fold>
 
         <Fold label="Patient">
-        <ClinicalPatientContext />
+        <WhenOpened>
+          <Suspense fallback={<div className="py-3 text-xs text-white/50">Loading patient context…</div>}>
+            <ClinicalPatientContext />
+          </Suspense>
+        </WhenOpened>
         </Fold>
 
         <Fold label="Depth">
         <SurfaceDepthNavigator surface="clinical" routes={CLINICAL_DEPTH_ROUTES} />
         </Fold>
 
-        {account?.role === 'dokter' && <LabPasienUntukDokter />}
-        {(account?.role === 'dokter' || account?.isOwner) && <StudiValidasiKlinis pemimpin={!!account?.isOwner} />}
+        <Suspense fallback={null}>
+          {account?.role === 'dokter' && <LabPasienUntukDokter />}
+          {(account?.role === 'dokter' || account?.isOwner) && <StudiValidasiKlinis pemimpin={!!account?.isOwner} />}
+        </Suspense>
 
         {/* Tubuh ditaruh SETELAH aksi klinis. Permukaan tubuh setinggi ~4.400px
             pada 390px; di atas, ia mendorong "Ask Panacea", aksi utama dan
