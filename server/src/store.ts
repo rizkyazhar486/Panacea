@@ -2014,6 +2014,61 @@ export function saveOrchestrationSnapshot(snapshot: Record<string, unknown>): vo
   save()
 }
 
+export interface ServerSpatialPoseIris {
+  dasar: 'aksial' | 'koronal' | 'sagital'
+  sudut: [number, number, number]
+  geserMm: [number, number, number]
+}
+
+export interface ServerSpatialSlab {
+  mode: 'tunggal' | 'mip' | 'minip' | 'rata'
+  tebalMm: number
+}
+
+export interface ServerSpatialMeasurementRecord {
+  id: string
+  kind: 'linear' | 'orthogonal_diameter' | 'angle' | 'polyline' | 'polygon_area' | 'segmented_volume' | 'structure_distance'
+  label: string
+  controlPointsMm: [number, number, number][]
+  value: number
+  unit: 'mm' | 'deg' | 'mm2' | 'cm3'
+  secondaryValues?: Record<string, unknown>
+  precisionDigits: number
+  calibrationStatus: 'calibrated_mm' | 'uncalibrated'
+  coordinateFrame: 'dicom_lps' | 'voxel_local'
+  processingMethod: string
+  sourceVolumeKey: string | null
+  pose: ServerSpatialPoseIris | null
+  slab: ServerSpatialSlab | null
+  authorId?: string | null
+  authorName?: string | null
+  createdAt: string
+  revision: number
+  clinicallyReviewed: false
+}
+
+export interface ServerSpatialAnnotationRecord {
+  id: string
+  label: string
+  note: string
+  patientCoordMm: [number, number, number]
+  voxelCoord: [number, number, number]
+  coordinateFrame: 'dicom_lps' | 'voxel_local'
+  authorId?: string | null
+  authorName?: string | null
+  createdAt: string
+  clinicallyReviewed: false
+}
+
+export interface ServerSpatialRevisionEntry {
+  version: number
+  updatedAt: string
+  authorUserId: string
+  authorName: string
+  authorRole: string
+  summary: string
+}
+
 export interface ServerSpatialFindingReview {
   reviewedAt: string
   reviewerUserId: string
@@ -2021,16 +2076,28 @@ export interface ServerSpatialFindingReview {
   reviewerEmail: string
   verdict: 'verified' | 'amended' | 'rejected'
   clinicianNote: string
+  clinicalValidationPhase?: 'C6_DEFERRED'
 }
 
 export interface ServerSpatialFindingRecord {
   id: string
   patientId: string
+  version?: number
+  idempotencyKey?: string | null
+  encounterId?: string | null
+  studyUid?: string | null
+  frameOfReferenceUid?: string | null
+  volumeKey?: string | null
+  anatomicalEntity?: string | null
+  poseIris?: ServerSpatialPoseIris | null
+  slab?: ServerSpatialSlab | null
+  waktuIdx?: number
   createdAt: string
+  updatedAt?: string
   createdByUserId: string
   createdByRole: string
   origin: 'body-spatial-volume-engine'
-  clinicallyReviewed: boolean
+  clinicallyReviewed: false
   requiresClinicianVerification: true
   modality: string
   seriesUid: string | null
@@ -2045,16 +2112,42 @@ export interface ServerSpatialFindingRecord {
   crossSectionalAreaMm2: number | null
   surfaceAreaMm2: number | null
   meanIntensity: number
+  measurements?: ServerSpatialMeasurementRecord[]
+  annotations?: ServerSpatialAnnotationRecord[]
+  revisionHistory?: ServerSpatialRevisionEntry[]
   review?: ServerSpatialFindingReview
 }
 
 const MAX_SPATIAL_FINDINGS_PER_PATIENT = 50
+const MAX_SPATIAL_REVISIONS = 25
+
+function normalizeSpatialRecord(r: ServerSpatialFindingRecord): ServerSpatialFindingRecord {
+  return {
+    ...r,
+    version: typeof r.version === 'number' && Number.isInteger(r.version) && r.version > 0 ? r.version : 1,
+    clinicallyReviewed: false,
+    requiresClinicianVerification: true,
+    measurements: Array.isArray(r.measurements) ? r.measurements : [],
+    annotations: Array.isArray(r.annotations) ? r.annotations : [],
+    revisionHistory: Array.isArray(r.revisionHistory) ? r.revisionHistory : [],
+  }
+}
 
 export function listSpatialFindings(patientId: string): ServerSpatialFindingRecord[] {
   if (!patientId || patientId in Object.prototype) return []
   const map = db.spatialFindings
   if (!map || !Object.prototype.hasOwnProperty.call(map, patientId)) return []
-  return [...(map[patientId] ?? [])]
+  return (map[patientId] ?? []).map(normalizeSpatialRecord)
+}
+
+export function findSpatialFindingByIdempotencyKey(
+  patientId: string,
+  idempotencyKey: string,
+): ServerSpatialFindingRecord | null {
+  if (!patientId || !idempotencyKey || patientId in Object.prototype || !db.spatialFindings) return null
+  if (!Object.prototype.hasOwnProperty.call(db.spatialFindings, patientId)) return null
+  const hit = (db.spatialFindings[patientId] ?? []).find((x) => x.idempotencyKey === idempotencyKey)
+  return hit ? normalizeSpatialRecord(hit) : null
 }
 
 export function addSpatialFinding(record: ServerSpatialFindingRecord): ServerSpatialFindingRecord {
@@ -2065,9 +2158,10 @@ export function addSpatialFinding(record: ServerSpatialFindingRecord): ServerSpa
   const prev = Object.prototype.hasOwnProperty.call(db.spatialFindings, record.patientId)
     ? (db.spatialFindings[record.patientId] ?? [])
     : []
-  db.spatialFindings[record.patientId] = [record, ...prev].slice(0, MAX_SPATIAL_FINDINGS_PER_PATIENT)
+  const stored = normalizeSpatialRecord(record)
+  db.spatialFindings[record.patientId] = [stored, ...prev].slice(0, MAX_SPATIAL_FINDINGS_PER_PATIENT)
   save()
-  return record
+  return stored
 }
 
 export function findSpatialFindingById(id: string): ServerSpatialFindingRecord | null {
@@ -2075,9 +2169,53 @@ export function findSpatialFindingById(id: string): ServerSpatialFindingRecord |
   for (const [pid, list] of Object.entries(db.spatialFindings)) {
     if (pid in Object.prototype || !Array.isArray(list)) continue
     const hit = list.find((item) => item.id === id)
-    if (hit) return hit
+    if (hit) return normalizeSpatialRecord(hit)
   }
   return null
+}
+
+export function updateSpatialFinding(
+  id: string,
+  expectedVersion: number | null,
+  applyPatch: (current: ServerSpatialFindingRecord) => Partial<ServerSpatialFindingRecord>,
+  revisionEntry: Omit<ServerSpatialRevisionEntry, 'version'>,
+):
+  | { ok: true; finding: ServerSpatialFindingRecord }
+  | { ok: false; reason: 'not_found' }
+  | { ok: false; reason: 'version_conflict'; current: ServerSpatialFindingRecord } {
+  if (!id || !db.spatialFindings) return { ok: false, reason: 'not_found' }
+  for (const [pid, list] of Object.entries(db.spatialFindings)) {
+    if (pid in Object.prototype || !Array.isArray(list)) continue
+    const idx = list.findIndex((item) => item.id === id)
+    if (idx === -1) continue
+    const current = normalizeSpatialRecord(list[idx]!)
+    const currentVersion = current.version ?? 1
+    if (expectedVersion !== null && expectedVersion !== currentVersion) {
+      return { ok: false, reason: 'version_conflict', current }
+    }
+    const nextVersion = currentVersion + 1
+    const updated: ServerSpatialFindingRecord = normalizeSpatialRecord({
+      ...current,
+      ...applyPatch(current),
+      id: current.id,
+      patientId: current.patientId,
+      createdAt: current.createdAt,
+      createdByUserId: current.createdByUserId,
+      createdByRole: current.createdByRole,
+      origin: 'body-spatial-volume-engine',
+      clinicallyReviewed: false,
+      requiresClinicianVerification: true,
+      version: nextVersion,
+      updatedAt: revisionEntry.updatedAt,
+      revisionHistory: [...(current.revisionHistory ?? []), { ...revisionEntry, version: nextVersion }].slice(-MAX_SPATIAL_REVISIONS),
+    })
+    const next = [...list]
+    next[idx] = updated
+    db.spatialFindings[pid] = next
+    save()
+    return { ok: true, finding: updated }
+  }
+  return { ok: false, reason: 'not_found' }
 }
 
 export function reviewSpatialFinding(
@@ -2089,11 +2227,13 @@ export function reviewSpatialFinding(
     if (pid in Object.prototype || !Array.isArray(list)) continue
     const idx = list.findIndex((item) => item.id === id)
     if (idx === -1) continue
-    const updated: ServerSpatialFindingRecord = {
-      ...list[idx]!,
-      clinicallyReviewed: review.verdict !== 'rejected',
-      review,
-    }
+    const current = normalizeSpatialRecord(list[idx]!)
+    // Owner Phase Policy: record clinician provenance without promoting clinicallyReviewed while C6 validation is deferred.
+    const updated: ServerSpatialFindingRecord = normalizeSpatialRecord({
+      ...current,
+      clinicallyReviewed: false,
+      review: { ...review, clinicalValidationPhase: 'C6_DEFERRED' },
+    })
     const next = [...list]
     next[idx] = updated
     db.spatialFindings[pid] = next
