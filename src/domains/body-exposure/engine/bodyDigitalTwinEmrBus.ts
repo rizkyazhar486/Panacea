@@ -139,3 +139,48 @@ export function extractEmrPatientToBodyTwin(
     suggestedSimPatch: patch,
   }
 }
+// ── Spatial Reality / Volumetric Imaging Finding Handoff (Body -> AI-EMR) ───
+
+export interface SpatialImagingClinicalFinding {
+  readonly id: string
+  readonly createdAt: string
+  readonly origin: 'body-spatial-volume-engine'
+  readonly clinicallyReviewed: false
+  readonly requiresClinicianVerification: true
+  readonly modality: string
+  readonly seriesUid: string | null
+  readonly volumeSha256Prefix: string | null
+  readonly coordinateFrame: 'dicom_lps' | 'voxel_local'
+  readonly voxelCoord: readonly [number, number, number]
+  readonly patientCoordMm: readonly [number, number, number]
+  readonly slicePlaneSummary: string
+  readonly labelNama: string
+  readonly voxelCount: number
+  readonly volumeCm3: number | null
+  readonly crossSectionalAreaMm2: number | null
+  readonly surfaceAreaMm2: number | null
+  readonly meanIntensity: number
+}
+
+type SpatialFindingListener = (findings: readonly SpatialImagingClinicalFinding[]) => void
+let spatialFindings: SpatialImagingClinicalFinding[] = []
+const spatialFindingListeners = new Set<SpatialFindingListener>()
+
+export function publishSpatialImagingFinding(finding: SpatialImagingClinicalFinding): void {
+  spatialFindings = [finding, ...spatialFindings].slice(0, 20)
+  for (const listener of spatialFindingListeners) listener(spatialFindings)
+}
+
+export function readSpatialImagingFindings(): readonly SpatialImagingClinicalFinding[] {
+  return spatialFindings
+}
+
+export function clearSpatialImagingFindings(): void {
+  spatialFindings = []
+  for (const listener of spatialFindingListeners) listener(spatialFindings)
+}
+
+export function subscribeSpatialImagingFindings(listener: SpatialFindingListener): () => void {
+  spatialFindingListeners.add(listener)
+  return () => { spatialFindingListeners.delete(listener) }
+}
