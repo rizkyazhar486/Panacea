@@ -1,6 +1,3 @@
-// Real HTTP integration & adversarial security tests for CellGemma, AlphaGenome 2 & MedGemma 2 broker.
-// Proves: 401 fail-closed unauthenticated, biosecurity & license gates, honest 503 when unconfigured (zero fake outputs),
-// MedGemma 2 clinician RBAC + PHI egress rejection + deterministic contradiction audit, and real HTTP transport against a local stub endpoint.
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { startIsolatedServer } from './support/isolatedServer.ts'
@@ -29,9 +26,9 @@ try {
   assert.equal(status.status, 200)
   assert.equal(status.body.fakeInferenceProhibited, true)
   assert.equal(status.body.providers.cellgemma.modelId, 'google/cellgemma-e4b')
-  assert.equal(status.body.providers.cellgemma.status, 'DISABLED_UNCONFIGURED_PROVIDER')
+  assert.equal(status.body.providers.cellgemma.status, 'UNCONFIGURED')
   assert.equal(status.body.providers.alphagenome.modelId, 'google-deepmind/alphagenome')
-  assert.equal(status.body.providers.alphagenome.status, 'DISABLED_UNCONFIGURED_PROVIDER')
+  assert.equal(status.body.providers.alphagenome.status, 'UNCONFIGURED')
   assert.equal(status.body.providers.medgemma2.modelId, 'google/medgemma-2-E4B-it')
   assert.equal(status.body.providers.medgemma2.clinicallyValidated, false)
 
@@ -79,8 +76,14 @@ try {
   })
   assert.equal(phiBlocked.status, 403)
   assert.equal(phiBlocked.body.error, 'clinical_egress_blocked')
+  assert.deepEqual(status.body.providers.medgemma2.acceptedInputModalities, [])
+  const imageRequest = await srv.call('POST', '/api/scientific-models/medgemma/assist', doc.token, {
+    workflow: 'clinical_document_extraction', modality: 'radiology', prompt: 'Extract a teaching-case result.',
+  })
+  assert.equal(imageRequest.status, 400)
+  assert.equal(imageRequest.body.error, 'unsupported_clinical_modality')
   const mgUnconf = await srv.call('POST', '/api/scientific-models/medgemma/assist', doc.token, {
-    workflow: 'clinical_document_extraction', modality: 'radiology', prompt: 'Extract structured chest radiograph impression draft.',
+    workflow: 'clinical_document_extraction', modality: 'text', prompt: 'Extract fields from a teaching case.',
   })
   assert.equal(mgUnconf.status, 503)
   assert.equal(mgUnconf.body.requiresClinicianSignOff, true)
@@ -99,33 +102,66 @@ try {
   await srv.stop()
 }
 
-// Phase 2: Real HTTP transport test with an explicit local mock inference endpoint (proves UnifiedScientificResult wiring)
-const mockUpstream = createServer((req, res) => {
+// A configured address, API key or commercial flag cannot confer entitlement or authorize egress.
+let upstreamRequests = 0
+const upstream = createServer((_req, res) => {
+  upstreamRequests++
   res.writeHead(200, { 'content-type': 'application/json' })
-  res.end(JSON.stringify({ rankedResidualDeg: [{ gene: 'IRF1', log2FoldChange: 2.15 }] }))
+  res.end(JSON.stringify({ invalidProviderPayload: true }))
 })
-await new Promise<void>((resolve) => mockUpstream.listen(0, '127.0.0.1', resolve))
-const upstreamPort = (mockUpstream.address() as { port: number }).port
-const prevCellUrl = process.env.CELLGEMMA_ENDPOINT_URL
-process.env.CELLGEMMA_ENDPOINT_URL = `http://127.0.0.1:${upstreamPort}/predict`
-const srvLive = await startIsolatedServer('sci-models-live', 'owner@example.test')
+await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve))
+const url = `http://127.0.0.1:${(upstream.address() as { port: number }).port}/predict`
+const env = {
+  CELLGEMMA_ENDPOINT_URL: url,
+  ALPHAGENOME_ENDPOINT_URL: url,
+  ALPHAGENOME_API_KEY: 'test-only',
+  ALPHAGENOME_COMMERCIAL_AUTHORIZED: 'true',
+  MEDGEMMA2_ENDPOINT_URL: url,
+  MEDGEMMA2_API_KEY: 'test-only',
+}
+const original = Object.fromEntries(Object.keys(env).map(key => [key, process.env[key]]))
+Object.assign(process.env, env)
 try {
-  const loginRes = await srvLive.call('POST', '/api/auth/dev-login', undefined, { email: 'r@example.test', role: 'dokter', name: 'Researcher' })
-  const token = loginRes.body.token as string
-  const liveResp = await srvLive.call('POST', '/api/scientific-models/cellgemma/perturb', token, {
-    species: 'Homo sapiens', cellType: 'CD4+ T cell', tissueContext: 'PBMC', perturbationType: 'cytokine', perturbationLabel: 'IFN-gamma', baselineGenes: ['STAT1', 'IRF1'],
-  })
-  assert.equal(liveResp.status, 200)
-  assert.equal(liveResp.body.biologicalScale, 'CELLULAR_RESPONSE')
-  assert.equal(liveResp.body.modelIdentityAndVersion, 'google/cellgemma-e4b')
-  assert.equal(liveResp.body.dataProvenance, 'real_foundation_model_inference')
-  assert.equal(liveResp.body.researchVsClinicalClassification, 'RESEARCH_ONLY')
-  assert.equal(liveResp.body.resultValue.rankedResidualDeg[0].gene, 'IRF1')
+  const srvConfigured = await startIsolatedServer('sci-models-unverified', 'owner@example.test')
+  try {
+    const owner = await srvConfigured.call('POST', '/api/auth/dev-login', undefined, { email: 'owner@example.test', role: 'owner', name: 'Owner' })
+    const doc = await srvConfigured.call('POST', '/api/auth/dev-login', undefined, { email: 'clinician@example.test', role: 'dokter', name: 'Clinician' })
+    assert.equal((await srvConfigured.call('POST', `/api/doctors/${doc.body.user.id}/verify`, owner.body.token, { status: 'verified' })).status, 200)
+    const token = doc.body.token as string
+    const status = await srvConfigured.call('GET', '/api/scientific-models/status', token)
+    const keys = ['cellgemma', 'alphagenome', 'medgemma2']
+    for (const key of keys) {
+      assert.equal(status.body.providers[key].configured, true)
+      assert.equal(status.body.providers[key].status, 'CONFIGURED_NOT_VERIFIED')
+    }
+    assert.equal(status.body.providers.alphagenome.commercialAuthorized, false)
+    const interval = { assembly: 'GRCh38', chromosome: 'chr1', startBp: 10, endBp: 10, referenceAllele: 'C', alternateAllele: 'T' }
+    const cases = [
+      ['cellgemma/perturb', { species: 'human', cellType: 'teaching reference', tissueContext: 'reference tissue', perturbationLabel: 'teaching case', baselineGenes: ['TP53'] }],
+      ['alphagenome/predict', interval],
+      ['medgemma/assist', { workflow: 'clinical_document_extraction', prompt: 'Extract fields from a teaching case.' }],
+    ] as const
+    for (const [route, payload] of cases) {
+      const response = await srvConfigured.call('POST', '/api/scientific-models/' + route, token, payload)
+      assert.equal(response.status, 503)
+      assert.equal(response.body.error, 'provider_adapter_not_verified')
+      assert.equal(response.body.dataProvenance, undefined)
+      assert.equal(response.body.resultValue, undefined)
+    }
+    for (const [intendedPurpose, expected] of [['commercial_cloud_authorized', 403], ['anything', 400]] as const) {
+      const response = await srvConfigured.call('POST', '/api/scientific-models/alphagenome/predict', token, { ...interval, intendedPurpose })
+      assert.equal(response.status, expected)
+    }
+    assert.equal(upstreamRequests, 0)
+  } finally {
+    await srvConfigured.stop()
+  }
 } finally {
-  await srvLive.stop()
-  mockUpstream.close()
-  if (prevCellUrl === undefined) delete process.env.CELLGEMMA_ENDPOINT_URL
-  else process.env.CELLGEMMA_ENDPOINT_URL = prevCellUrl
+  await new Promise<void>((resolve, reject) => upstream.close(error => error ? reject(error) : resolve()))
+  for (const [key, value] of Object.entries(original)) {
+    if (value === undefined) delete process.env[key]
+    else process.env[key] = value
+  }
 }
 
-console.log('scientificFoundationModels.uji: ALL CellGemma, AlphaGenome 2 & MedGemma 2 broker, RBAC, biosecurity, license & HTTP transport tests PASSED')
+console.log('scientificFoundationModels.uji: authentication, draft policy and configured-provider egress denial passed')
