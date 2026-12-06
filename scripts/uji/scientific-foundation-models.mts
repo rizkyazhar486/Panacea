@@ -8,7 +8,7 @@ import {
   selectMedGemma2Variant,
   auditMedGemmaDraftOutput,
   computeEngineeringMaturityScore,
-} from '../../src/domains/evidence-synthesis/index.ts'
+} from '../../src/domains/scientific-foundation-models/index.ts'
 
 // 1. Official pinned model registry checks
 assert.equal(OFFICIAL_FOUNDATION_MODELS.cellgemma_e4b.officialModelId, 'google/cellgemma-e4b')

@@ -21,6 +21,7 @@ try {
   assert.equal((await srv.call('POST', '/api/scientific-models/medgemma/assist', undefined, {})).status, 401)
   assert.equal((await srv.call('POST', '/api/scientific-models/medgemma/audit-draft', undefined, {})).status, 401)
 
+  const owner = await login('owner@example.test', 'owner')
   const pat = await login('research-patient@example.test', 'pasien')
   const doc = await login('clinician-doc@example.test', 'dokter')
 
@@ -62,10 +63,16 @@ try {
   assert.equal(agUnconf.status, 503)
   assert.equal(agUnconf.body.fakeInferenceRefused, true)
 
-  // MedGemma 2 clinician RBAC + PHI egress rejection + honest 503 + deterministic contradiction audit
+  // MedGemma 2 clinician RBAC: patient AND unverified dokter are rejected until owner verifies STR
   assert.equal((await srv.call('POST', '/api/scientific-models/medgemma/assist', pat.token, {
     workflow: 'clinical_document_extraction', prompt: 'Summarize dyspnea note.',
   })).status, 403)
+  assert.equal((await srv.call('POST', '/api/scientific-models/medgemma/assist', doc.token, {
+    workflow: 'clinical_document_extraction', prompt: 'Unverified clinician must fail closed.',
+  })).status, 403)
+  assert.equal((await srv.call('POST', `/api/doctors/${doc.user.id}/verify`, owner.token, { status: 'verified' })).status, 200)
+
+  // Verified dokter hits PHI egress block (403), honest 503 when unconfigured, and deterministic contradiction audit (200)
   const phiBlocked = await srv.call('POST', '/api/scientific-models/medgemma/assist', doc.token, {
     workflow: 'clinical_document_extraction',
     prompt: `Extract vitals for patient NIK: ${['3174', '0112', '0390', '0004'].join('')}`,
