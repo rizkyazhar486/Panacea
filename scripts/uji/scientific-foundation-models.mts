@@ -76,6 +76,9 @@ assert.equal(classifyHgncGeneSymbol('123bad').status, 'invalid_syntax')
     assembly: 'GRCh38', chromosome: 'chr17', startBp: 7668421, endBp: 7668421, referenceAllele: 'C', alternateAllele: 'T', intendedPurpose: 'unknown_purpose',
   }).ok, false)
   assert.equal(validateAlphaGenomeVariantInput({
+    assembly: 'mm10', species: 'Homo sapiens', chromosome: 'chr1', startBp: 100, endBp: 100, referenceAllele: 'A', alternateAllele: 'G', intendedPurpose: 'non_commercial_research',
+  }).ok, false, 'mm10 incompatible with Homo sapiens')
+  assert.equal(validateAlphaGenomeVariantInput({
     assembly: 'mm10', chromosome: 'chr20', startBp: 100, endBp: 100, referenceAllele: 'A', alternateAllele: 'G', intendedPurpose: 'non_commercial_research',
   }).ok, false, 'mm10 has no chr20')
   assert.equal(validateAlphaGenomeVariantInput({
