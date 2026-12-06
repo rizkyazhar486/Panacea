@@ -1,8 +1,40 @@
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { startIsolatedServer } from './support/isolatedServer.ts'
+import { isApprovedHttpsProviderUrl, validateStrictProviderResponse } from '../src/modules/scientificModels/foundationModelBroker.js'
 
-// Phase 1: Unconfigured production-safe mode (must NEVER fake inference!)
+// Unit verification of approved TLS egress allowlist & strict response validator
+assert.equal(isApprovedHttpsProviderUrl('http://127.0.0.1:8080/predict'), false)
+assert.equal(isApprovedHttpsProviderUrl('https://169.254.169.254/latest'), false)
+assert.equal(isApprovedHttpsProviderUrl('https://us-central1-aiplatform.googleapis.com/v1/predict'), true)
+assert.equal(
+  validateStrictProviderResponse({
+    providerKey: 'alphagenome',
+    expectedModelId: 'google-deepmind/alphagenome',
+    requestId: 'r1',
+    rawByteLength: 200,
+    isLocalStub: true,
+    payload: {
+      modelId: 'google-deepmind/alphagenome', modelRevision: 'v2.0', resultId: 'ag-1', requestId: 'r1',
+      modality: 'variant_effect_avi', scientificUnits: 'AVI_zscore', executionTimestampIso: '2026-12-06T09:00:00.000Z',
+      aviScore: 1.25, tracks: [{ trackId: 'rna_seq', value: 0.42, unit: 'log2_cpm' }],
+    },
+  }).ok,
+  true,
+)
+assert.equal(
+  validateStrictProviderResponse({
+    providerKey: 'alphagenome',
+    expectedModelId: 'google-deepmind/alphagenome',
+    requestId: 'r1',
+    rawByteLength: 200,
+    isLocalStub: false,
+    payload: { modelId: 'google-deepmind/alphagenome', error: 'upstream_failed' },
+  }).ok,
+  false,
+)
+
+// Phase 1: Unconfigured production-safe mode (must NEVER fake inference, must enforce RBAC & PHI egress on ALL 3 models)
 const srv = await startIsolatedServer('sci-models', 'owner@example.test')
 try {
   const login = async (email: string, role: string) => {
@@ -22,68 +54,96 @@ try {
   const pat = await login('research-patient@example.test', 'pasien')
   const doc = await login('clinician-doc@example.test', 'dokter')
 
-  const status = await srv.call('GET', '/api/scientific-models/status', pat.token)
-  assert.equal(status.status, 200)
-  assert.equal(status.body.fakeInferenceProhibited, true)
-  assert.equal(status.body.providers.cellgemma.modelId, 'google/cellgemma-e4b')
-  assert.equal(status.body.providers.cellgemma.status, 'UNCONFIGURED')
-  assert.equal(status.body.providers.alphagenome.modelId, 'google-deepmind/alphagenome')
-  assert.equal(status.body.providers.alphagenome.status, 'UNCONFIGURED')
-  assert.equal(status.body.providers.medgemma2.modelId, 'google/medgemma-2-E4B-it')
-  assert.equal(status.body.providers.medgemma2.clinicallyValidated, false)
+  // Patient caller status shows researchAccessGranted=false and is blocked with 403 across ALL model endpoints
+  const patStatus = await srv.call('GET', '/api/scientific-models/status', pat.token)
+  assert.equal(patStatus.status, 200)
+  assert.equal(patStatus.body.fakeInferenceProhibited, true)
+  assert.equal(patStatus.body.callerEntitlement.researchAccessGranted, false)
+  assert.equal(patStatus.body.callerEntitlement.clinicalAssistGranted, false)
+  assert.equal(patStatus.body.providers.cellgemma.status, 'UNCONFIGURED')
+  assert.equal(patStatus.body.providers.alphagenome.status, 'UNCONFIGURED')
+  assert.equal(patStatus.body.providers.medgemma2.clinicallyValidated, false)
+  assert.equal(patStatus.body.providers.medgemma2.modalityGates.radiology.softwareSupported, false)
 
-  // CellGemma validation + biosecurity guard + honest 503 when unconfigured
   assert.equal((await srv.call('POST', '/api/scientific-models/cellgemma/perturb', pat.token, {
+    species: 'Homo sapiens', cellType: 'CD4+ T cell', tissueContext: 'PBMC', perturbationLabel: 'IFN-gamma', baselineGenes: ['TP53'],
+  })).status, 403)
+  assert.equal((await srv.call('POST', '/api/scientific-models/alphagenome/predict', pat.token, {
+    assembly: 'GRCh38', chromosome: 'chr17', startBp: 7668421, endBp: 7668421, referenceAllele: 'C', alternateAllele: 'T', intendedPurpose: 'non_commercial_research',
+  })).status, 403)
+  assert.equal((await srv.call('POST', '/api/scientific-models/medgemma/assist', pat.token, {
+    workflow: 'clinical_document_extraction', prompt: 'Summarize lab findings.',
+  })).status, 403)
+
+  // Unverified self-registered dokter is ALSO rejected until Owner verifies STR
+  assert.equal((await srv.call('POST', '/api/scientific-models/medgemma/assist', doc.token, {
+    workflow: 'clinical_document_extraction', prompt: 'Summarize lab findings.',
+  })).status, 403)
+  assert.equal((await srv.call('POST', `/api/doctors/${doc.body.user.id}/verify`, owner.token, { status: 'verified' })).status, 200)
+
+  // CellGemma: species guard, deprecated HGNC block, PHI egress block, biosecurity block & honest 503
+  assert.equal((await srv.call('POST', '/api/scientific-models/cellgemma/perturb', doc.token, {
     species: 'Mus musculus', cellType: 'T cell', tissueContext: 'blood', perturbationLabel: 'IL-2', baselineGenes: ['TP53'],
   })).status, 400)
-  const bioBlocked = await srv.call('POST', '/api/scientific-models/cellgemma/perturb', pat.token, {
+  const depBlocked = await srv.call('POST', '/api/scientific-models/cellgemma/perturb', doc.token, {
+    species: 'Homo sapiens', cellType: 'T cell', tissueContext: 'PBMC', perturbationLabel: 'IL-2', baselineGenes: ['MLL'],
+  })
+  assert.equal(depBlocked.status, 400)
+  assert.equal(depBlocked.body.error, 'deprecated_hgnc_symbol')
+  assert.equal(depBlocked.body.replacementSymbol, 'KMT2A')
+
+  const cgPhiBlocked = await srv.call('POST', '/api/scientific-models/cellgemma/perturb', doc.token, {
+    species: 'Homo sapiens', cellType: 'PBMC', tissueContext: 'NIK: 3171234567890001', perturbationLabel: 'IFN-gamma', baselineGenes: ['TP53'],
+  })
+  assert.equal(cgPhiBlocked.status, 403)
+  assert.equal(cgPhiBlocked.body.error, 'clinical_egress_blocked')
+
+  const bioBlocked = await srv.call('POST', '/api/scientific-models/cellgemma/perturb', doc.token, {
     species: 'Homo sapiens', cellType: 'epithelial', tissueContext: 'airway', perturbationLabel: 'gain-of-function enhance transmissibility', baselineGenes: ['ACE2'],
   })
   assert.equal(bioBlocked.status, 403)
   assert.equal(bioBlocked.body.error, 'biosecurity_policy_blocked')
-  const cgUnconf = await srv.call('POST', '/api/scientific-models/cellgemma/perturb', pat.token, {
-    species: 'Homo sapiens', cellType: 'CD4+ T cell', tissueContext: 'PBMC', perturbationType: 'cytokine', perturbationLabel: 'IFN-gamma', baselineGenes: ['STAT1', 'IRF1'],
+
+  const cgUnconf = await srv.call('POST', '/api/scientific-models/cellgemma/perturb', doc.token, {
+    species: 'Homo sapiens', cellType: 'CD4+ T cell', tissueContext: 'PBMC', perturbationType: 'cytokine', perturbationLabel: 'IFN-gamma', baselineGenes: ['P53', 'STAT1', 'IRF1'],
   })
   assert.equal(cgUnconf.status, 503)
   assert.equal(cgUnconf.body.fakeInferenceRefused, true)
+  assert.equal(cgUnconf.body.resolvedAliases[0].to, 'TP53')
 
-  // AlphaGenome 2 window > 1Mb rejected, clinical/ML training license blocked, valid unconfigured returns honest 503
-  assert.equal((await srv.call('POST', '/api/scientific-models/alphagenome/predict', pat.token, {
+  // AlphaGenome 2: PHI egress block, assembly chromosome mismatch, out-of-bounds coord, 1Mb cap, license block, honest 503
+  assert.equal((await srv.call('POST', '/api/scientific-models/alphagenome/predict', doc.token, {
+    assembly: 'GRCh38', chromosome: 'chr17', startBp: 7668421, endBp: 7668421, referenceAllele: 'C', alternateAllele: 'T', tissueOntologyId: 'MRN: RM-998877', intendedPurpose: 'non_commercial_research',
+  })).status, 403)
+  assert.equal((await srv.call('POST', '/api/scientific-models/alphagenome/predict', doc.token, {
+    assembly: 'mm10', chromosome: 'chr20', startBp: 100, endBp: 100, referenceAllele: 'A', alternateAllele: 'G', intendedPurpose: 'non_commercial_research',
+  })).status, 400)
+  assert.equal((await srv.call('POST', '/api/scientific-models/alphagenome/predict', doc.token, {
+    assembly: 'GRCh38', chromosome: 'chr17', startBp: 99_000_000, endBp: 99_000_000, referenceAllele: 'A', alternateAllele: 'G', intendedPurpose: 'non_commercial_research',
+  })).status, 400)
+  assert.equal((await srv.call('POST', '/api/scientific-models/alphagenome/predict', doc.token, {
     assembly: 'GRCh38', chromosome: 'chr17', startBp: 1, endBp: 1_500_000, referenceAllele: 'A', alternateAllele: 'G', intendedPurpose: 'non_commercial_research',
   })).status, 400)
-  assert.equal((await srv.call('POST', '/api/scientific-models/alphagenome/predict', pat.token, {
+  assert.equal((await srv.call('POST', '/api/scientific-models/alphagenome/predict', doc.token, {
     assembly: 'GRCh38', chromosome: 'chr17', startBp: 7668421, endBp: 7668421, referenceAllele: 'C', alternateAllele: 'T', intendedPurpose: 'clinical_decision_making',
   })).status, 403)
-  const agUnconf = await srv.call('POST', '/api/scientific-models/alphagenome/predict', pat.token, {
+  const agUnconf = await srv.call('POST', '/api/scientific-models/alphagenome/predict', doc.token, {
     assembly: 'GRCh38', chromosome: 'chr17', startBp: 7668421, endBp: 7668421, referenceAllele: 'C', alternateAllele: 'T', intendedPurpose: 'non_commercial_research',
   })
   assert.equal(agUnconf.status, 503)
   assert.equal(agUnconf.body.fakeInferenceRefused, true)
 
-  // MedGemma 2 clinician RBAC: patient AND unverified dokter are rejected until owner verifies STR
-  assert.equal((await srv.call('POST', '/api/scientific-models/medgemma/assist', pat.token, {
-    workflow: 'clinical_document_extraction', prompt: 'Summarize dyspnea note.',
-  })).status, 403)
+  // MedGemma 2: non-text modality rejected, PHI egress blocked, honest 503, deterministic audit catches contradictions
   assert.equal((await srv.call('POST', '/api/scientific-models/medgemma/assist', doc.token, {
-    workflow: 'clinical_document_extraction', prompt: 'Unverified clinician must fail closed.',
-  })).status, 403)
-  assert.equal((await srv.call('POST', `/api/doctors/${doc.user.id}/verify`, owner.token, { status: 'verified' })).status, 200)
-
-  // Verified dokter hits PHI egress block (403), honest 503 when unconfigured, and deterministic contradiction audit (200)
+    workflow: 'imaging', modality: 'radiology', prompt: 'Describe chest film.',
+  })).status, 400)
   const phiBlocked = await srv.call('POST', '/api/scientific-models/medgemma/assist', doc.token, {
-    workflow: 'clinical_document_extraction',
-    prompt: `Extract vitals for patient NIK: ${['3174', '0112', '0390', '0004'].join('')}`,
+    workflow: 'clinical_document_extraction', prompt: 'Patient NIK: 3171234567890001 MRN: RM-998877 needs discharge summary.',
   })
   assert.equal(phiBlocked.status, 403)
   assert.equal(phiBlocked.body.error, 'clinical_egress_blocked')
-  assert.deepEqual(status.body.providers.medgemma2.acceptedInputModalities, [])
-  const imageRequest = await srv.call('POST', '/api/scientific-models/medgemma/assist', doc.token, {
-    workflow: 'clinical_document_extraction', modality: 'radiology', prompt: 'Extract a teaching-case result.',
-  })
-  assert.equal(imageRequest.status, 400)
-  assert.equal(imageRequest.body.error, 'unsupported_clinical_modality')
   const mgUnconf = await srv.call('POST', '/api/scientific-models/medgemma/assist', doc.token, {
-    workflow: 'clinical_document_extraction', modality: 'text', prompt: 'Extract fields from a teaching case.',
+    workflow: 'clinical_document_extraction', prompt: 'Extract structured problem list from anonymized teaching note.',
   })
   assert.equal(mgUnconf.status, 503)
   assert.equal(mgUnconf.body.requiresClinicianSignOff, true)
@@ -102,7 +162,7 @@ try {
   await srv.stop()
 }
 
-// A configured address, API key or commercial flag cannot confer entitlement or authorize egress.
+// Phase 2: Configured address, API key or commercial flag cannot confer entitlement or authorize unverified egress
 let upstreamRequests = 0
 const upstream = createServer((_req, res) => {
   upstreamRequests++
@@ -129,10 +189,10 @@ try {
     assert.equal((await srvConfigured.call('POST', `/api/doctors/${doc.body.user.id}/verify`, owner.body.token, { status: 'verified' })).status, 200)
     const token = doc.body.token as string
     const status = await srvConfigured.call('GET', '/api/scientific-models/status', token)
-    const keys = ['cellgemma', 'alphagenome', 'medgemma2']
-    for (const key of keys) {
+    for (const key of ['cellgemma', 'alphagenome', 'medgemma2'] as const) {
       assert.equal(status.body.providers[key].configured, true)
       assert.equal(status.body.providers[key].status, 'CONFIGURED_NOT_VERIFIED')
+      assert.equal(status.body.providers[key].endpointTlsApproved, false, 'Loopback HTTP endpoint must be flagged endpointTlsApproved=false')
     }
     assert.equal(status.body.providers.alphagenome.commercialAuthorized, false)
     const interval = { assembly: 'GRCh38', chromosome: 'chr1', startBp: 10, endBp: 10, referenceAllele: 'C', alternateAllele: 'T' }
@@ -147,6 +207,7 @@ try {
       assert.equal(response.body.error, 'provider_adapter_not_verified')
       assert.equal(response.body.dataProvenance, undefined)
       assert.equal(response.body.resultValue, undefined)
+      assert.ok(typeof response.body.requestId === 'string' && response.body.requestId.length >= 8)
     }
     for (const [intendedPurpose, expected] of [['commercial_cloud_authorized', 403], ['anything', 400]] as const) {
       const response = await srvConfigured.call('POST', '/api/scientific-models/alphagenome/predict', token, { ...interval, intendedPurpose })
@@ -164,4 +225,4 @@ try {
   }
 }
 
-console.log('scientificFoundationModels.uji: authentication, draft policy and configured-provider egress denial passed')
+console.log('scientificFoundationModels.uji: ALL RBAC, PHI egress, HGNC/GRCh38 validation, TLS allowlist, strict response & unverified-provider denial tests PASSED')

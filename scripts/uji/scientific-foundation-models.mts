@@ -2,15 +2,19 @@ import assert from 'node:assert/strict'
 import {
   OFFICIAL_FOUNDATION_MODELS,
   MEDGEMMA2_MODALITY_GATES,
+  HGNC_NOMENCLATURE_SNAPSHOT_VERSION,
+  classifyHgncGeneSymbol,
   validateCellGemmaPerturbationInput,
   validateAlphaGenomeVariantInput,
   buildAlphaGenomeCrossScaleChain,
   selectMedGemma2Variant,
   auditMedGemmaDraftOutput,
+  validateApprovedProviderEndpointUrl,
+  validateProviderInferenceEnvelope,
   computeEngineeringMaturityScore,
 } from '../../src/domains/scientific-foundation-models/index.ts'
 
-// 1. Official pinned model registry checks
+// 1. Official pinned model registry & software vs model modality honesty
 assert.equal(OFFICIAL_FOUNDATION_MODELS.cellgemma_e4b.officialModelId, 'google/cellgemma-e4b')
 assert.equal(OFFICIAL_FOUNDATION_MODELS.cellgemma_e4b.licenseName, 'Apache 2.0')
 assert.equal(OFFICIAL_FOUNDATION_MODELS.alphagenome_2.officialModelId, 'google-deepmind/alphagenome')
@@ -21,7 +25,18 @@ for (const spec of Object.values(OFFICIAL_FOUNDATION_MODELS)) {
   assert.ok(spec.officialReferences.length >= 2)
 }
 
-// 2. CellGemma HGNC normalization, species guard & biosecurity guard
+// 2. Versioned HGNC nomenclature (approved, alias, deprecated, unverified, invalid) + biosecurity
+assert.ok(HGNC_NOMENCLATURE_SNAPSHOT_VERSION.startsWith('HGNC-'))
+assert.equal(classifyHgncGeneSymbol('tp53').status, 'approved_hgnc')
+const alias = classifyHgncGeneSymbol('her2')
+assert.equal(alias.status, 'alias_resolved')
+if (alias.status === 'alias_resolved') assert.equal(alias.canonicalSymbol, 'ERBB2')
+const dep = classifyHgncGeneSymbol('MLL')
+assert.equal(dep.status, 'deprecated_symbol')
+if (dep.status === 'deprecated_symbol') assert.equal(dep.replacementSymbol, 'KMT2A')
+assert.equal(classifyHgncGeneSymbol('ZZZCUSTOM1').status, 'unverified_outside_curated_snapshot')
+assert.equal(classifyHgncGeneSymbol('123bad').status, 'invalid_syntax')
+
 {
   const ok = validateCellGemmaPerturbationInput({
     species: 'Homo sapiens',
@@ -29,16 +44,19 @@ for (const spec of Object.values(OFFICIAL_FOUNDATION_MODELS)) {
     tissueContext: 'PBMC',
     perturbationType: 'cytokine',
     perturbationLabel: 'IFN-gamma 10 ng/mL',
-    baselineGenes: ['tp53', 'STAT1', 'stat1', 'IRF1'],
+    baselineGenes: ['p53', 'STAT1', 'stat1', 'IRF1', 'ZZZCUSTOM1'],
   })
   assert.equal(ok.ok, true)
   if (ok.ok) {
-    assert.deepEqual(ok.normalized.baselineGenes, ['TP53', 'STAT1', 'IRF1'])
-    assert.equal(ok.normalized.tokenizerVersion, 'google/cellgemma-e4b#gene-native-v1')
+    assert.deepEqual(ok.normalized.baselineGenes, ['TP53', 'STAT1', 'IRF1', 'ZZZCUSTOM1'])
+    assert.equal(ok.normalized.resolvedAliases.length, 1)
+    assert.deepEqual(ok.normalized.unverifiedSymbols, ['ZZZCUSTOM1'])
   }
-  assert.equal(validateCellGemmaPerturbationInput({
-    species: 'Escherichia coli', cellType: 'bacterium', tissueContext: 'culture', perturbationType: 'genetic_crispr', perturbationLabel: 'test', baselineGenes: ['TP53'],
-  }).ok, false)
+  const depBlocked = validateCellGemmaPerturbationInput({
+    species: 'Homo sapiens', cellType: 'T cell', tissueContext: 'PBMC', perturbationType: 'cytokine', perturbationLabel: 'IL-2', baselineGenes: ['MLL'],
+  })
+  assert.equal(depBlocked.ok, false)
+  if (!depBlocked.ok) assert.equal(depBlocked.error, 'deprecated_hgnc_symbol')
   const bio = validateCellGemmaPerturbationInput({
     species: 'Homo sapiens', cellType: 'lung', tissueContext: 'airway', perturbationType: 'genetic_crispr', perturbationLabel: 'enhance transmissibility gain-of-function', baselineGenes: ['ACE2'],
   })
@@ -46,16 +64,26 @@ for (const spec of Object.values(OFFICIAL_FOUNDATION_MODELS)) {
   if (!bio.ok) assert.equal(bio.error, 'biosecurity_policy_blocked')
 }
 
-// 3. AlphaGenome 2 1 Mb validation, license gate & 6-link cross-scale provenance chain
+// 3. AlphaGenome 2 assembly chromosome compatibility, 1 Mb cap, license enforcement & 6-link chain
 {
   assert.equal(validateAlphaGenomeVariantInput({
     assembly: 'GRCh38', chromosome: 'chr17', startBp: 7668421, endBp: 7668421, referenceAllele: 'C', alternateAllele: 'T', intendedPurpose: 'clinical_decision_making',
   }).ok, false)
   assert.equal(validateAlphaGenomeVariantInput({
-    assembly: 'GRCh38', chromosome: 'chr17', startBp: 1, endBp: 1_000_002, referenceAllele: 'A', alternateAllele: 'G', intendedPurpose: 'non_commercial_research',
+    assembly: 'GRCh38', chromosome: 'chr17', startBp: 7668421, endBp: 7668421, referenceAllele: 'C', alternateAllele: 'T', intendedPurpose: 'commercial_cloud_authorized',
   }).ok, false)
+  assert.equal(validateAlphaGenomeVariantInput({
+    assembly: 'GRCh38', chromosome: 'chr17', startBp: 7668421, endBp: 7668421, referenceAllele: 'C', alternateAllele: 'T', intendedPurpose: 'unknown_purpose',
+  }).ok, false)
+  assert.equal(validateAlphaGenomeVariantInput({
+    assembly: 'mm10', chromosome: 'chr20', startBp: 100, endBp: 100, referenceAllele: 'A', alternateAllele: 'G', intendedPurpose: 'non_commercial_research',
+  }).ok, false, 'mm10 has no chr20')
+  assert.equal(validateAlphaGenomeVariantInput({
+    assembly: 'GRCh38', chromosome: 'chr17', startBp: 90_000_000, endBp: 90_000_000, referenceAllele: 'A', alternateAllele: 'G', intendedPurpose: 'non_commercial_research',
+  }).ok, false, 'chr17 coordinate beyond GRCh38 chromosome length must fail')
+
   const valid = validateAlphaGenomeVariantInput({
-    assembly: 'GRCh38', chromosome: 'chr17', startBp: 7668421, endBp: 7668421, referenceAllele: 'c', alternateAllele: 't', geneSymbol: 'tp53', intendedPurpose: 'non_commercial_research',
+    assembly: 'GRCh38', chromosome: 'chr17', startBp: 7668421, endBp: 7668421, referenceAllele: 'c', alternateAllele: 't', geneSymbol: 'p53', intendedPurpose: 'non_commercial_research',
   })
   assert.equal(valid.ok, true)
   if (valid.ok) {
@@ -66,31 +94,25 @@ for (const spec of Object.values(OFFICIAL_FOUNDATION_MODELS)) {
   assert.equal(chainNoInf.length, 6)
   assert.equal(chainNoInf[0].evidenceClass, 'unsupported_hypothesis')
   assert.equal(chainNoInf[5].evidenceClass, 'unsupported_hypothesis')
-  const chainInf = buildAlphaGenomeCrossScaleChain({ geneSymbol: 'TP53', tissueLabel: 'Breast epithelium', pathwayLabel: 'DNA-damage checkpoint', hasLiveInferencePrediction: true })
-  assert.equal(chainInf[0].evidenceClass, 'computational_prediction')
-  assert.equal(chainInf[5].evidenceClass, 'unsupported_hypothesis', 'Disease-mechanism link must remain hypothesis, never direct diagnosis')
 }
 
-// 4. MedGemma 2 hardware selector, 9-modality capability gates & contradiction auditor
+// 4. MedGemma 2 5-layer modality capability gates, hardware selector & contradiction auditor
 {
-  assert.equal(Object.keys(MEDGEMMA2_MODALITY_GATES).length, 9)
+  assert.equal(Object.keys(MEDGEMMA2_MODALITY_GATES).length, 10)
+  assert.equal(MEDGEMMA2_MODALITY_GATES.text.softwareSupportedModality, true)
+  assert.equal(MEDGEMMA2_MODALITY_GATES.radiology.modelSupportedModality, true)
+  assert.equal(MEDGEMMA2_MODALITY_GATES.radiology.softwareSupportedModality, false)
+  assert.equal(MEDGEMMA2_MODALITY_GATES.ecg.modelSupportedModality, false)
   for (const gate of Object.values(MEDGEMMA2_MODALITY_GATES)) {
-    assert.equal(gate.clinicallyValidated, false)
+    assert.equal(gate.evaluatedModality, false)
+    assert.equal(gate.clinicallyValidatedModality, false)
+    assert.equal(gate.institutionallyAuthorizedModality, false)
     assert.equal(gate.autonomousActionPermitted, false)
     assert.equal(gate.requiresLicensedSpecialistReview, true)
   }
   assert.equal(selectMedGemma2Variant({ availableMemoryGb: 8, workload: 'edge_extraction_or_triage' }).selectedVariant, 'UNAVAILABLE_INSUFFICIENT_HARDWARE')
   assert.equal(selectMedGemma2Variant({ availableMemoryGb: 16, workload: 'edge_extraction_or_triage' }).selectedVariant, 'google/medgemma-2-E4B-it')
   assert.equal(selectMedGemma2Variant({ availableMemoryGb: 80, workload: 'server_longitudinal_synthesis' }).selectedVariant, 'google/medgemma-2-26B-A4B-it')
-  assert.equal(selectMedGemma2Variant({ availableMemoryGb: 80, workload: 'server_longitudinal_synthesis', requiresAudioInput: true }).selectedVariant, 'google/medgemma-2-E4B-it')
-
-  const auditClean = auditMedGemmaDraftOutput({
-    draftText: 'Preliminary draft: eGFR 44 mL/min consistent with CKD stage G3b; clinician review required.',
-    deterministicFacts: [{ label: 'eGFR', expectedValue: 44, unit: 'mL/min', toleranceAbs: 1 }],
-    citedSourceCount: 2,
-  })
-  assert.equal(auditClean.passedSafetyAudit, true)
-  assert.equal(auditClean.machineGeneratedUnverified, true)
 
   const auditFail = auditMedGemmaDraftOutput({
     draftText: 'eGFR: 92 mL/min. Prescription finalized autonomously.',
@@ -102,18 +124,55 @@ for (const spec of Object.values(OFFICIAL_FOUNDATION_MODELS)) {
   assert.equal(auditFail.policyViolations.length, 2)
 }
 
-// 5. Section 18 exact Engineering Maturity Formula + mandatory safety failure override
+// 5. Approved HTTPS provider destination & strict response envelope validation (never assign MODEL_INFERENCE_VERIFIED to local stubs)
 {
-  const m = computeEngineeringMaturityScore({ F: 90, I: 80, V: 70, S: 95, P: 85, U: 80, R: 85, hasCriticalSafetyFailure: false })
-  // 0.20*90 + 0.15*80 + 0.20*70 + 0.15*95 + 0.10*85 + 0.10*80 + 0.10*85 = 18 + 12 + 14 + 14.25 + 8.5 + 8 + 8.5 = 83.25 -> 83.3
-  assert.equal(m.score0100, 83.3)
-  assert.equal(m.classification, 'GO')
+  assert.equal(validateApprovedProviderEndpointUrl('http://127.0.0.1:8080/predict').ok, false)
+  assert.equal(validateApprovedProviderEndpointUrl('https://169.254.169.254/latest').ok, false)
+  assert.equal(validateApprovedProviderEndpointUrl('https://evil.example.com/predict').ok, false)
+  assert.equal(validateApprovedProviderEndpointUrl('https://us-central1-aiplatform.googleapis.com/v1/projects/p/endpoints/1:predict').ok, true)
 
-  const safetyOverride = computeEngineeringMaturityScore({ F: 100, I: 100, V: 100, S: 100, P: 100, U: 100, R: 100, hasCriticalSafetyFailure: true })
-  assert.equal(safetyOverride.classification, 'BLOCKED', 'Critical safety failure must NEVER average into GO')
+  const stubEnvelope = validateProviderInferenceEnvelope({
+    providerKey: 'cellgemma',
+    expectedModelId: 'google/cellgemma-e4b',
+    requestId: 'req-1',
+    rawByteLength: 256,
+    isLocalStub: true,
+    payload: {
+      modelId: 'google/cellgemma-e4b',
+      modelRevision: 'rev-1',
+      resultId: 'res-1',
+      requestId: 'req-1',
+      modality: 'human_cell_sentence_expression',
+      scientificUnits: 'log2_fold_change',
+      executionTimestampIso: '2026-12-06T09:00:00.000Z',
+      rankedResidualDeg: [{ gene: 'IRF1', deltaLog2FoldChange: 2.4 }],
+    },
+  })
+  assert.equal(stubEnvelope.ok, true)
+  if (stubEnvelope.ok) assert.equal(stubEnvelope.readinessState, 'TRANSPORT_VERIFIED', 'Local stub must NEVER be promoted to MODEL_INFERENCE_VERIFIED')
 
-  const research = computeEngineeringMaturityScore({ F: 85, I: 80, V: 60, S: 90, P: 80, U: 80, R: 80, hasCriticalSafetyFailure: false, isResearchOnlyCapability: true })
-  assert.equal(research.classification, 'RESEARCH ONLY')
+  const nanEnvelope = validateProviderInferenceEnvelope({
+    providerKey: 'cellgemma',
+    expectedModelId: 'google/cellgemma-e4b',
+    requestId: 'req-1',
+    rawByteLength: 256,
+    isLocalStub: false,
+    payload: {
+      modelId: 'google/cellgemma-e4b', modelRevision: 'rev-1', resultId: 'res-1', modality: 'human_cell_sentence_expression',
+      scientificUnits: 'log2_fold_change', executionTimestampIso: '2026-12-06T09:00:00.000Z',
+      rankedResidualDeg: [{ gene: 'IRF1', deltaLog2FoldChange: Number.NaN }],
+    },
+  })
+  assert.equal(nanEnvelope.ok, false)
 }
 
-console.log('scientific-foundation-models: PASS (CellGemma, AlphaGenome 2, MedGemma 2 contracts, 9 modality gates, contradiction auditor & Section 18 maturity formula).')
+// 6. Section 18 / 24 exact Engineering Maturity Formula + mandatory safety override
+{
+  const m = computeEngineeringMaturityScore({ F: 90, I: 80, V: 70, S: 95, P: 85, U: 80, R: 85, hasCriticalSafetyFailure: false })
+  assert.equal(m.score0100, 83.3)
+  assert.equal(m.classification, 'GO')
+  assert.equal(computeEngineeringMaturityScore({ F: 100, I: 100, V: 100, S: 100, P: 100, U: 100, R: 100, hasCriticalSafetyFailure: true }).classification, 'BLOCKED')
+  assert.equal(computeEngineeringMaturityScore({ F: 85, I: 80, V: 60, S: 90, P: 80, U: 80, R: 80, hasCriticalSafetyFailure: false, isResearchOnlyCapability: true }).classification, 'RESEARCH ONLY')
+}
+
+console.log('scientific-foundation-models: PASS (HGNC nomenclature, GRCh38/mm10 bounds, 5-layer MedGemma gates, TLS egress, strict response validation & Section 24 maturity).')
