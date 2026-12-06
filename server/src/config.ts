@@ -53,6 +53,19 @@ export const config = {
     clientId: process.env.WHO_ICD_CLIENT_ID || '',
     clientSecret: process.env.WHO_ICD_CLIENT_SECRET || '',
   },
+  // Official foundation-model runtime boundaries (CellGemma, AlphaGenome 2, MedGemma 2).
+  // Empty URLs/keys fail closed (HTTP 503 provider_not_configured) — never simulated inference.
+  scientificModels: {
+    cellgemmaUrl: (process.env.CELLGEMMA_ENDPOINT_URL || '').replace(/\/+$/, ''),
+    cellgemmaToken: process.env.CELLGEMMA_API_TOKEN || '',
+    alphagenomeUrl: (process.env.ALPHAGENOME_ENDPOINT_URL || '').replace(/\/+$/, ''),
+    alphagenomeApiKey: process.env.ALPHAGENOME_API_KEY || '',
+    alphagenomeCommercialAuthorized: process.env.ALPHAGENOME_COMMERCIAL_AUTHORIZED === 'true',
+    medgemmaUrl: (process.env.MEDGEMMA2_ENDPOINT_URL || '').replace(/\/+$/, ''),
+    medgemmaApiKey: process.env.MEDGEMMA2_API_KEY || '',
+    medgemmaVariant: (process.env.MEDGEMMA2_VARIANT === '26b_moe' ? '26b_moe' : 'e4b') as 'e4b' | '26b_moe',
+    timeoutMs: Math.max(5_000, Math.min(120_000, Number(process.env.SCIENTIFIC_MODELS_TIMEOUT_MS) || 30_000)),
+  },
 }
 
 // Feature is "live" only when its credentials are present; otherwise mock mode.
