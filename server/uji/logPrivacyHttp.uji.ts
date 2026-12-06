@@ -235,6 +235,7 @@ try {
     ['doctor', 'GET /api/clinical/records/:patientId'], ['doctor', 'GET /api/clinical/record-history/:patientId'],
     ['doctor', 'POST /api/clinical/education', (t) => ({ patientId: mk(t), sheet: { title: mk(`${t}s`) } })], ['doctor', 'POST /api/clinical/vital', (t) => ({ patientId: mk(t), vital: { note: mk(`${t}v`) } })],
     ['doctor', 'POST /api/clinical/supportive', (t) => ({ patientId: mk(t), result: { note: mk(`${t}r`) } })], ['doctor', 'POST /api/clinical/patient', (t) => ({ patient: { id: mk(t), name: mk(`${t}p`), mrn: mk(`${t}m`) } })],
+    ['doctor', 'GET /api/clinical/spatial-findings/:patientId'], ['doctor', 'POST /api/clinical/spatial-findings', (t) => ({ patientId: mk(t), modality: 'CT', coordinateFrame: 'dicom_lps', voxelCoord: [1, 1, 1], patientCoordMm: [1, 2, 3], slicePlaneSummary: mk(`${t}s`), labelNama: mk(`${t}l`), voxelCount: 8, meanIntensity: 50 })], ['doctor', 'PATCH /api/clinical/spatial-findings/:id/review', (t) => ({ verdict: 'verified', clinicianNote: mk(`${t}n`) })],
     ['doctor', 'POST /api/referrals', (t) => ({ patientId: patientId, kind: 'lab', reason: mk(t), toFacility: mk(`${t}f`) })], ['doctor', 'GET /api/referrals'], ['doctor', 'GET /api/referrals/:id'],
     ['doctor', 'POST /api/referrals/:id/advance', (t) => ({ to: 'accepted', returnNote: mk(t), closeReason: mk(`${t}c`) })],
     ['alice', 'GET /api/care/plans'], ['alice', 'POST /api/care/reports', (t) => ({ planId: mk(t), answers: [{ question: 'q', answer: mk(`${t}a`) }], note: mk(`${t}n`) })],
