@@ -259,7 +259,7 @@ export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, re
                   <div style={{ marginTop: 2 }}>{referenceChip}</div>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-                  <div ref={setSpatialHost} data-atlas-spatial-dock style={{
+                  <div ref={setSpatialHost} data-atlas-spatial-dock={sheet === 'full' ? 'down' : 'up'} style={{
                     '--atlas-spatial-room': `${sheet === 'full' ? height - 140 : stageHeight - height - 55}px`,
                   } as CSSProperties} />
                   {peekAction}

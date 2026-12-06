@@ -131,7 +131,7 @@ export const STAGE_CSS = `
   width: min(14rem, calc(100vw - 2rem));
   max-height: min(26rem, var(--atlas-spatial-room));
 }
-[data-atlas-sheet="full"] [data-atlas-spatial-dock] [data-spatial-panel] {
+[data-atlas-spatial-dock="down"] [data-spatial-panel] {
   top: calc(100% + 8px);
   bottom: auto;
 }
