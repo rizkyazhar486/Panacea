@@ -2,7 +2,11 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import { PlaneViewer } from '../../components/PlaneViewerMpr'
 import { IrisMiringViewer, type SlabIris } from '../../components/digital-twin/IrisMiringViewer'
 import { POSE_AWAL, bidangPotongDariPose, type PoseIris } from '../../lib/pencitraan/bidangIris'
-import { buatRuangPasien } from '../../lib/pencitraan/ruangPasien'
+import { buatRuangPasien, indeksKePasien } from '../../lib/pencitraan/ruangPasien'
+import { bacaNifti, gunzipInBrowser, isGzipBuffer } from '../../lib/pencitraan/bacaNifti'
+import { catatSegmentasi, RIWAYAT_SEGMENTASI_AWAL, tumbuhWilayah3D, ulangiSegmentasi, urungkanSegmentasi, type RiwayatSegmentasi } from '../../lib/pencitraan/segmentasiVolume'
+import { deteksiPerangkatSpasial, SPACEMOUSE_DEFAULT_CONFIG, type SpaceMouseConfig } from '../../lib/pencitraan/spatialDevices'
+import { publishSpatialImagingFinding } from '../../domains/body-exposure/engine/bodyDigitalTwinEmrBus'
 import { skalaBidang } from '../../lib/ukurMpr'
 import { kursorKeKotak, type KursorVoksel } from '../../lib/sinkronMpr3d'
 import { lapisanAwalCt, lapisanAwalRelatif, type LapisanVolume } from '../../lib/lapisanVolume'
@@ -91,6 +95,11 @@ export function VolumeDicomBagian() {
   const [pacsStatus, setPacsStatus] = useState<string | null>(null)
   const [pacsLoading, setPacsLoading] = useState(false)
   const [pacsOpen, setPacsOpen] = useState(false)
+  const [segRiwayat, setSegRiwayat] = useState<RiwayatSegmentasi>(RIWAYAT_SEGMENTASI_AWAL)
+  const [segLabel, setSegLabel] = useState('Target structure')
+  const [segPesan, setSegPesan] = useState<string | null>(null)
+  const [spaceCfg, setSpaceCfg] = useState<SpaceMouseConfig>(SPACEMOUSE_DEFAULT_CONFIG)
+  const perangkatSpasial = useMemo(() => deteksiPerangkatSpasial(), [])
 
   const handlePacsQuery = async () => {
     if (!pacsUrl.trim() || !studyUid.trim()) {
@@ -137,10 +146,43 @@ export function VolumeDicomBagian() {
     if (!berkas || berkas.length === 0) return
     setKeadaan({ tahap: 'membaca', jumlah: berkas.length })
 
+    const berkasArray = Array.from(berkas)
+    const niftiFile = berkasArray.find((f) => /\.nii(\.gz)?$/i.test(f.name))
+    if (niftiFile) {
+      try {
+        const rawBuf = await niftiFile.arrayBuffer()
+        const sidikHex = await sha256Hex(rawBuf)
+        const inflated = isGzipBuffer(rawBuf) ? await gunzipInBrowser(rawBuf) : rawBuf
+        const parsed = bacaNifti(inflated, { namaBerkas: niftiFile.name })
+        if (!parsed.ok) { setKeadaan({ tahap: 'gagal', alasan: parsed.alasan }); return }
+        const jendelaNii = jendelaAwalVolume(parsed.volume)
+        const teksturNii = susunVolumeTekstur(parsed.volume, jendelaNii)
+        if (!teksturNii.ok) { setKeadaan({ tahap: 'gagal', alasan: teksturNii.alasan }); return }
+        setBawah(jendelaNii.bawah + (jendelaNii.atas - jendelaNii.bawah) * 0.35)
+        setAtas(jendelaNii.atas)
+        setPotong([1, 1, 1])
+        setPose(POSE_AWAL)
+        setPotongPose({ aktif: false, balik: false })
+        setSegRiwayat(RIWAYAT_SEGMENTASI_AWAL)
+        setSegPesan(null)
+        setKursor({ x: Math.floor(parsed.volume.kolom / 2), y: Math.floor(parsed.volume.baris / 2), z: Math.floor(parsed.volume.kedalaman / 2) })
+        setJendela({ pusat: (jendelaNii.bawah + jendelaNii.atas) / 2, lebar: Math.max(1, jendelaNii.atas - jendelaNii.bawah) })
+        setLapisan(lapisanAwalRelatif(jendelaNii))
+        setKeadaan({
+          tahap: 'siap', tekstur: teksturNii.tekstur, volume: parsed.volume, jumlah: parsed.volume.kedalaman,
+          modalitas: parsed.volume.irisan[0]?.modalitas ?? 'MR', ditolak: [], sha256: [sidikHex],
+        })
+        setPesanResep(null)
+      } catch (err: unknown) {
+        setKeadaan({ tahap: 'gagal', alasan: err instanceof Error ? err.message : 'Failed to decode NIfTI volume.' })
+      }
+      return
+    }
+
     const citra: Citra[] = []
     const ditolak: string[] = []
     const sidik: string[] = []
-    for (const f of Array.from(berkas)) {
+    for (const f of berkasArray) {
       try {
         const buf = await f.arrayBuffer()
         const hasil = bacaDicom(buf)
@@ -206,7 +248,7 @@ export function VolumeDicomBagian() {
         Nothing is uploaded, and no anatomical model is loaded — what appears is the contents of those files and nothing else.
       </p>
 
-      <input ref={masukanRef} type="file" multiple accept=".dcm,application/dicom" onChange={(e) => void muat(e.target.files)} className="sr-only" aria-label="DICOM slices to render in 3D" />
+      <input ref={masukanRef} type="file" multiple accept=".dcm,.nii,.nii.gz,application/dicom" onChange={(e) => void muat(e.target.files)} className="sr-only" aria-label="DICOM slices to render in 3D" />
       <div className="mt-2.5 flex flex-col sm:flex-row gap-2">
         <button type="button" onClick={() => masukanRef.current?.click()} className="min-h-11 flex-1 rounded-xl bg-brand px-4 text-sm font-black text-white">
           Choose DICOM slices
@@ -494,6 +536,124 @@ export function VolumeDicomBagian() {
               <input type="range" min={0.02} max={0.5} step={0.01} value={kepekatan} onChange={(e) => setKepekatan(Number(e.target.value))} aria-label="Opacity per step" className="mt-1.5 h-11 w-full accent-brand" />
             </label>
           )}
+
+          <details className="mt-3 rounded-xl border border-neutral-200/70 bg-white/60 p-2.5 dark:border-white/10 dark:bg-white/[.03]" data-volume-segmentation-panel>
+            <summary className="min-h-11 cursor-pointer content-center text-[11px] font-black uppercase tracking-[.1em] text-ink dark:text-white">
+              3D Region-Growing Segmentation · Volume &amp; Clinical Finding Handoff
+            </summary>
+            <div className="mt-2 space-y-2 text-[11px]">
+              <p className="text-neutral-600 dark:text-neutral-300">
+                Seeds 6-connected 3D region growing at the active crosshair ({kursor.x}, {kursor.y}, {kursor.z}) using the current [{Math.round(bawah)}, {Math.round(atas)}] intensity bounds. Computed directly from Float32 voxels.
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  aria-label="Segmentation label"
+                  value={segLabel}
+                  onChange={(e) => setSegLabel(e.target.value)}
+                  placeholder="Structure label (e.g. Right ventricle, Nodule)"
+                  className="min-h-11 flex-1 rounded-lg border border-neutral-300/70 bg-transparent px-2.5 text-xs dark:border-white/15"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const res = tumbuhWilayah3D(keadaan.volume, kursor, { bawah, atas, labelNama: segLabel })
+                    if (!res.ok) { setSegPesan(res.alasan); return }
+                    setSegRiwayat((r) => catatSegmentasi(r, res))
+                    setSegPesan(`Segmented ${res.jumlahVoksel.toLocaleString()} voxels${res.terpotongBatas ? ' (capped)' : ''}.`)
+                  }}
+                  className="min-h-11 rounded-lg bg-brand px-3.5 text-xs font-black text-white"
+                >
+                  Grow from crosshair
+                </button>
+                <button
+                  type="button"
+                  disabled={segRiwayat.masaLalu.length === 0}
+                  onClick={() => setSegRiwayat((r) => urungkanSegmentasi(r))}
+                  className="min-h-11 rounded-lg border border-neutral-300/70 px-3 text-xs font-bold disabled:opacity-40 dark:border-white/15"
+                >
+                  Undo
+                </button>
+                <button
+                  type="button"
+                  disabled={segRiwayat.masaDepan.length === 0}
+                  onClick={() => setSegRiwayat((r) => ulangiSegmentasi(r))}
+                  className="min-h-11 rounded-lg border border-neutral-300/70 px-3 text-xs font-bold disabled:opacity-40 dark:border-white/15"
+                >
+                  Redo
+                </button>
+              </div>
+              {segPesan && <p className="font-mono text-[10.5px] text-amber-700 dark:text-amber-300">{segPesan}</p>}
+              {segRiwayat.aktif && (
+                <div className="space-y-2 rounded-xl border border-cyan-500/25 bg-cyan-500/[.06] p-2.5">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    <div><span className="block text-[9.5px] uppercase text-neutral-500">Voxels</span><b className="tabular-nums">{segRiwayat.aktif.jumlahVoksel.toLocaleString()}</b></div>
+                    <div><span className="block text-[9.5px] uppercase text-neutral-500">Volume (cm³ / mL)</span><b className="tabular-nums">{segRiwayat.aktif.volumeCm3 !== null ? segRiwayat.aktif.volumeCm3.toFixed(2) : 'Uncalibrated'}</b></div>
+                    <div><span className="block text-[9.5px] uppercase text-neutral-500">Seed Cross-Section</span><b className="tabular-nums">{segRiwayat.aktif.luasIrisanSeedMm2 !== null ? `${segRiwayat.aktif.luasIrisanSeedMm2.toFixed(1)} mm²` : 'Uncalibrated'}</b></div>
+                    <div><span className="block text-[9.5px] uppercase text-neutral-500">Surface Area</span><b className="tabular-nums">{segRiwayat.aktif.luasPermukaanMm2 !== null ? `${segRiwayat.aktif.luasPermukaanMm2.toFixed(1)} mm²` : 'Uncalibrated'}</b></div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const seg = segRiwayat.aktif!
+                        const ptMm = ruangPasien ? indeksKePasien(ruangPasien, seg.seed.x, seg.seed.y, seg.seed.z) : [0, 0, 0] as const
+                        publishSpatialImagingFinding({
+                          id: `spatial-${Date.now()}`,
+                          createdAt: new Date().toISOString(),
+                          origin: 'body-spatial-volume-engine',
+                          clinicallyReviewed: false,
+                          requiresClinicianVerification: true,
+                          modality: keadaan.modalitas,
+                          seriesUid: keadaan.seriesUid ?? null,
+                          volumeSha256Prefix: keadaan.sha256[0]?.slice(0, 16) ?? null,
+                          coordinateFrame: ruangPasien?.orientasi === 'dicom' ? 'dicom_lps' : 'voxel_local',
+                          voxelCoord: [seg.seed.x, seg.seed.y, seg.seed.z],
+                          patientCoordMm: [Number(ptMm[0].toFixed(1)), Number(ptMm[1].toFixed(1)), Number(ptMm[2].toFixed(1))],
+                          slicePlaneSummary: `${pose.dasar} tilt=[${pose.sudut.map((n) => Math.round(n)).join('°,')}°] shift=[${pose.geserMm.map((n) => Math.round(n)).join(',')} mm]`,
+                          labelNama: seg.labelNama,
+                          voxelCount: seg.jumlahVoksel,
+                          volumeCm3: seg.volumeCm3,
+                          crossSectionalAreaMm2: seg.luasIrisanSeedMm2,
+                          surfaceAreaMm2: seg.luasPermukaanMm2,
+                          meanIntensity: Number(seg.rataIntensitas.toFixed(1)),
+                        })
+                        setSegPesan('Saved unverified spatial finding to Body->EMR clinical handoff bus.')
+                      }}
+                      className="min-h-11 rounded-lg border border-cyan-500/40 bg-neutral-950 px-3 text-xs font-black text-cyan-200"
+                    >
+                      Save Spatial Finding to AI-EMR
+                    </button>
+                    <a href="#/emr" className="inline-flex min-h-11 items-center rounded-lg border border-neutral-300/70 px-3 text-xs font-bold dark:border-white/15">
+                      Review in AI-EMR ↗
+                    </a>
+                  </div>
+                </div>
+              )}
+            </div>
+          </details>
+
+          <details className="mt-2 rounded-xl border border-neutral-200/70 bg-white/60 p-2.5 dark:border-white/10 dark:bg-white/[.03]" data-spatial-devices-panel>
+            <summary className="min-h-11 cursor-pointer content-center text-[11px] font-black uppercase tracking-[.1em] text-ink dark:text-white">
+              Spatial Devices (Browser · SpaceMouse · ARKit · Illumetry IO)
+            </summary>
+            <div className="mt-2 space-y-2 text-[11px] text-neutral-600 dark:text-neutral-300">
+              <div className="grid gap-1.5 sm:grid-cols-3">
+                <div className="rounded-lg border border-neutral-200/70 p-2 dark:border-white/10"><span className="block text-[9.5px] uppercase text-neutral-500">WebHID / SpaceMouse</span><b>{perangkatSpasial.webHidSpaceMouse}</b></div>
+                <div className="rounded-lg border border-neutral-200/70 p-2 dark:border-white/10"><span className="block text-[9.5px] uppercase text-neutral-500">ARKit iPad Slice</span><b>{perangkatSpasial.arkitIpadSliceController}</b></div>
+                <div className="rounded-lg border border-neutral-200/70 p-2 dark:border-white/10"><span className="block text-[9.5px] uppercase text-neutral-500">Illumetry IO Stereo</span><b>{perangkatSpasial.illumetryIoCompanion}</b></div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" aria-pressed={spaceCfg.lockTranslation} onClick={() => setSpaceCfg((c) => ({ ...c, lockTranslation: !c.lockTranslation }))} className="min-h-11 rounded-lg border border-neutral-300/70 px-3 text-xs font-bold dark:border-white/15">
+                  Translation lock: {spaceCfg.lockTranslation ? 'ON' : 'OFF'}
+                </button>
+                <button type="button" aria-pressed={spaceCfg.lockRotation} onClick={() => setSpaceCfg((c) => ({ ...c, lockRotation: !c.lockRotation }))} className="min-h-11 rounded-lg border border-neutral-300/70 px-3 text-xs font-bold dark:border-white/15">
+                  Rotation lock: {spaceCfg.lockRotation ? 'ON' : 'OFF'}
+                </button>
+              </div>
+              <p className="text-[10.5px] text-neutral-500">{perangkatSpasial.note}</p>
+            </div>
+          </details>
 
           <ul className="mt-2.5 space-y-1 text-[11px] leading-relaxed text-neutral-600 dark:text-neutral-300">
             <li>· {keadaan.jumlah} slices · {keadaan.tekstur.lebar}×{keadaan.tekstur.tinggi}×{keadaan.tekstur.dalam} voxels{keadaan.tekstur.susut.some((s) => s > 1) && ` (every ${keadaan.tekstur.susut.join('/')}ᵗʰ voxel kept, to stay under ${BATAS_VOLUME.SISI_MAKS} per axis)`}</li>
