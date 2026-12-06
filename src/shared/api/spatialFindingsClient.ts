@@ -1,5 +1,6 @@
 // Lazy typed client for server-persisted Body -> AI-EMR 3D spatial findings.
 // Placed in src/shared/api/ (outside flat src/lib/) with 0 B shared boot impact.
+// Fails closed on malformed/missing numeric server fields rather than coercing missing values to zero.
 import { API_BASE, backendEnabled } from '../../lib/api'
 import type { SpatialImagingClinicalFinding } from '../../domains/body-exposure/engine/bodyDigitalTwinEmrBus'
 
@@ -56,10 +57,33 @@ async function callSpatialApi<T>(
   }
 }
 
-function normalizeServerFinding(raw: Record<string, unknown>): SpatialImagingClinicalFinding {
+function parseFiniteTriple(raw: unknown): [number, number, number] | null {
+  if (!Array.isArray(raw) || raw.length !== 3) return null
+  const [a, b, c] = raw
+  if (
+    typeof a !== 'number' || !Number.isFinite(a) ||
+    typeof b !== 'number' || !Number.isFinite(b) ||
+    typeof c !== 'number' || !Number.isFinite(c)
+  ) return null
+  return [a, b, c]
+}
+
+function normalizeServerFinding(raw: Record<string, unknown>): SpatialImagingClinicalFinding | null {
+  const id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : null
+  const voxelCoord = parseFiniteTriple(raw.voxelCoord)
+  const patientCoordMm = parseFiniteTriple(raw.patientCoordMm)
+  const voxelCount = typeof raw.voxelCount === 'number' && Number.isFinite(raw.voxelCount) && raw.voxelCount > 0
+    ? raw.voxelCount
+    : null
+  const meanIntensity = typeof raw.meanIntensity === 'number' && Number.isFinite(raw.meanIntensity)
+    ? raw.meanIntensity
+    : null
+  if (!id || !voxelCoord || !patientCoordMm || voxelCount === null || meanIntensity === null) {
+    return null
+  }
   const rev = raw.review && typeof raw.review === 'object' ? (raw.review as Record<string, unknown>) : undefined
   return {
-    id: String(raw.id ?? ''),
+    id,
     patientId: typeof raw.patientId === 'string' ? raw.patientId : undefined,
     persistedOnServer: true,
     createdAt: String(raw.createdAt ?? new Date().toISOString()),
@@ -70,15 +94,15 @@ function normalizeServerFinding(raw: Record<string, unknown>): SpatialImagingCli
     seriesUid: typeof raw.seriesUid === 'string' ? raw.seriesUid : null,
     volumeSha256Prefix: typeof raw.volumeSha256Prefix === 'string' ? raw.volumeSha256Prefix : null,
     coordinateFrame: raw.coordinateFrame === 'dicom_lps' ? 'dicom_lps' : 'voxel_local',
-    voxelCoord: (Array.isArray(raw.voxelCoord) ? raw.voxelCoord.slice(0, 3).map(Number) : [0, 0, 0]) as [number, number, number],
-    patientCoordMm: (Array.isArray(raw.patientCoordMm) ? raw.patientCoordMm.slice(0, 3).map(Number) : [0, 0, 0]) as [number, number, number],
+    voxelCoord,
+    patientCoordMm,
     slicePlaneSummary: String(raw.slicePlaneSummary ?? ''),
     labelNama: String(raw.labelNama ?? ''),
-    voxelCount: Number(raw.voxelCount ?? 0),
-    volumeCm3: typeof raw.volumeCm3 === 'number' ? raw.volumeCm3 : null,
-    crossSectionalAreaMm2: typeof raw.crossSectionalAreaMm2 === 'number' ? raw.crossSectionalAreaMm2 : null,
-    surfaceAreaMm2: typeof raw.surfaceAreaMm2 === 'number' ? raw.surfaceAreaMm2 : null,
-    meanIntensity: Number(raw.meanIntensity ?? 0),
+    voxelCount,
+    volumeCm3: typeof raw.volumeCm3 === 'number' && Number.isFinite(raw.volumeCm3) ? raw.volumeCm3 : null,
+    crossSectionalAreaMm2: typeof raw.crossSectionalAreaMm2 === 'number' && Number.isFinite(raw.crossSectionalAreaMm2) ? raw.crossSectionalAreaMm2 : null,
+    surfaceAreaMm2: typeof raw.surfaceAreaMm2 === 'number' && Number.isFinite(raw.surfaceAreaMm2) ? raw.surfaceAreaMm2 : null,
+    meanIntensity,
     review: rev ? {
       reviewedAt: String(rev.reviewedAt ?? ''),
       reviewerUserId: typeof rev.reviewerUserId === 'string' ? rev.reviewerUserId : undefined,
@@ -101,7 +125,9 @@ export async function saveSpatialFindingToServer(
     signal,
   )
   if (!res.ok) return res
-  return { ok: true, status: res.status, data: normalizeServerFinding(res.data.finding) }
+  const parsed = normalizeServerFinding(res.data.finding)
+  if (!parsed) return { ok: false, status: res.status, error: 'malformed_server_finding' }
+  return { ok: true, status: res.status, data: parsed }
 }
 
 export async function fetchSpatialFindingsFromServer(
@@ -115,7 +141,11 @@ export async function fetchSpatialFindingsFromServer(
     signal,
   )
   if (!res.ok) return res
-  const list = Array.isArray(res.data.findings) ? res.data.findings.map(normalizeServerFinding) : []
+  const list = Array.isArray(res.data.findings)
+    ? res.data.findings
+        .map((item) => (item && typeof item === 'object' ? normalizeServerFinding(item) : null))
+        .filter((x): x is SpatialImagingClinicalFinding => x !== null)
+    : []
   return { ok: true, status: res.status, data: list }
 }
 
@@ -132,5 +162,7 @@ export async function reviewSpatialFindingOnServer(
     signal,
   )
   if (!res.ok) return res
-  return { ok: true, status: res.status, data: normalizeServerFinding(res.data.finding) }
+  const parsed = normalizeServerFinding(res.data.finding)
+  if (!parsed) return { ok: false, status: res.status, error: 'malformed_server_finding' }
+  return { ok: true, status: res.status, data: parsed }
 }
