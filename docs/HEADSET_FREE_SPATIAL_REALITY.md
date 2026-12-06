@@ -36,3 +36,10 @@ The reference atlas offers anatomical surface, transparent cyan and wireframe in
 | Other branches | #3090 contains a separate spatial command surface. #3087 contains a CAE studio. #3022 supplied the merged shared-viewer path. #1706 was closed unmerged. | This integration uses the existing Body viewport. Geometry appearance and hand input produce visual commands only. |
 
 Use `node scripts/uji/spatial-gesture-math.mts` and `node scripts/qa/spatial-hand-lifecycle.mjs` after installing the repository and browser dependencies. The default smoke uses a fake camera and a deterministic detector. The real-detector variant requires access to the pinned model. A camera-free render check follows the lifecycle cases. Production GO also requires the exact merged build marker, the actual deployed journey and appropriate device-specific evidence. The 30-minute memory, thermal and gesture latency targets remain open.
+
+
+## Phone atlas inspector
+
+The phone atlas exposes Spatial from the existing inspector header. Appearance and exploded view work with camera permission unset. The camera-live indicator and Stop control remain available when the Spatial panel is collapsed.
+
+The Chromium regression suite uses the real phone stage and skeletal GLB with software WebGL. At 320 and 390 CSS px, it verifies one canvas, Spatial alongside Focus, reachable scale and reset controls, and release of one synthetic camera track per viewport. Physical-device optics and production deployment require separate evidence.
