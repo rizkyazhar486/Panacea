@@ -21,11 +21,14 @@ export interface PlaneProps {
   /** Measure mode: two taps set A and B; distance in mm from this plane's own spacing. */
   ukur?: boolean
   skala?: SkalaBidang
+  maskOverlay?: Uint8Array
+  maskRgb?: readonly [number, number, number]
+  maskOpacity?: number
 }
 
 export function PlaneViewer({
   title, subtitle, plane, pusat, lebar, terbalik,
-  crossX, crossY, showCrosshair, primary, onPick, ukur = false, skala,
+  crossX, crossY, showCrosshair, primary, onPick, ukur = false, skala, maskOverlay, maskRgb = [6, 182, 212], maskOpacity = 0.45,
 }: PlaneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [titik, setTitik] = useState<TitikBidang[]>([])
@@ -42,15 +45,25 @@ export function PlaneViewer({
 
     const gray = jendelakanMpr(plane.nilai, pusat, lebar, terbalik)
     const image = context.createImageData(plane.kolom, plane.baris)
+    const hasMask = Boolean(maskOverlay && maskOverlay.length === gray.length && maskOpacity > 0)
+    const a = hasMask ? Math.max(0, Math.min(1, maskOpacity)) : 0
+    const invA = 1 - a
     for (let i = 0; i < gray.length; i++) {
       const offset = i * 4
-      image.data[offset] = gray[i]
-      image.data[offset + 1] = gray[i]
-      image.data[offset + 2] = gray[i]
+      const g = gray[i]
+      if (hasMask && maskOverlay![i]) {
+        image.data[offset] = Math.round(g * invA + maskRgb[0] * a)
+        image.data[offset + 1] = Math.round(g * invA + maskRgb[1] * a)
+        image.data[offset + 2] = Math.round(g * invA + maskRgb[2] * a)
+      } else {
+        image.data[offset] = g
+        image.data[offset + 1] = g
+        image.data[offset + 2] = g
+      }
       image.data[offset + 3] = 255
     }
     context.putImageData(image, 0, 0)
-  }, [plane, pusat, lebar, terbalik])
+  }, [plane, pusat, lebar, terbalik, maskOverlay, maskRgb, maskOpacity])
 
   const pick = (event: ReactPointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current

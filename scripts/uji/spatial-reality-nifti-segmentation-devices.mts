@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict'
-import { bacaNifti } from '../../src/lib/pencitraan/bacaNifti.ts'
+import { bacaNifti, bacaNifti4D } from '../../src/lib/pencitraan/bacaNifti.ts'
+import { buatRuangPasien, pusatVolume } from '../../src/lib/pencitraan/ruangPasien.ts'
+import { bidangDariPose } from '../../src/lib/pencitraan/bidangIris.ts'
 import {
   tumbuhWilayah3D,
   RIWAYAT_SEGMENTASI_AWAL,
   catatSegmentasi,
   urungkanSegmentasi,
   ulangiSegmentasi,
+  ambilMaskerIrisanMpr,
+  sampelMaskerIrisMiring,
+  eksporStlDariMasker,
 } from '../../src/lib/pencitraan/segmentasiVolume.ts'
 import {
   deteksiPerangkatSpasial,
@@ -170,5 +175,56 @@ publishSpatialImagingFinding({
 assert.equal(readSpatialImagingFindings().length, 1)
 assert.equal(readSpatialImagingFindings()[0].requiresClinicianVerification, true)
 clearSpatialImagingFindings()
+
+// 5. 2D MPR mask extraction, 6-DoF oblique mask resampling & watertight STL surface export on 5x5x5 cube phantom
+{
+  const mAx = ambilMaskerIrisanMpr(seg.mask, decoded.volume, 'source', { x: 10, y: 10, z: 10 })
+  const mCor = ambilMaskerIrisanMpr(seg.mask, decoded.volume, 'cross-row', { x: 10, y: 10, z: 10 })
+  const mSag = ambilMaskerIrisanMpr(seg.mask, decoded.volume, 'cross-column', { x: 10, y: 10, z: 10 })
+  assert.equal(mAx.reduce((a, b) => a + b, 0), 25)
+  assert.equal(mCor.reduce((a, b) => a + b, 0), 25)
+  assert.equal(mSag.reduce((a, b) => a + b, 0), 25)
+
+  const ruang = buatRuangPasien(decoded.volume)
+  const bObl = bidangDariPose({ dasar: 'aksial', sudut: [25, -15, 0], geserMm: [0, 0, 0] }, pusatVolume(ruang))
+  const mObl = sampelMaskerIrisMiring(seg.mask, decoded.volume, ruang, bObl, { lebar: 64, tinggi: 64, mmPerPiksel: 0.75 })
+  assert.ok(mObl.reduce((a, b) => a + b, 0) > 50, 'Oblique 6-DoF slice through cube center must intersect segmented labelmap')
+
+  // 5x5x5 voxel cube has 6 faces * 25 unit squares * 2 triangles = EXACTLY 300 triangles!
+  const stl = eksporStlDariMasker(seg, decoded.volume)
+  assert.equal(stl.jumlahSegitiga, 300)
+  assert.equal(stl.terpotongSegitiga, false)
+  assert.equal(stl.mmSah, true)
+  assert.ok(stl.stlText.startsWith('solid Cube_Phantom') && stl.stlText.endsWith('endsolid Cube_Phantom'))
+}
+
+// 6. 4D time-resolved NIfTI-1 V(x,y,z,t) phantom (6x6x6 x 4 frames, dt=0.25s)
+{
+  const nx = 6, ny = 6, nz = 6, nt = 4, off0 = 352
+  const buf4d = new ArrayBuffer(off0 + nx * ny * nz * nt * 2)
+  const dv = new DataView(buf4d)
+  dv.setInt32(0, 348, true)
+  dv.setInt16(40, 4, true)
+  dv.setInt16(42, nx, true); dv.setInt16(44, ny, true); dv.setInt16(46, nz, true); dv.setInt16(48, nt, true)
+  dv.setInt16(70, 4, true)
+  dv.setFloat32(80, 1.5, true); dv.setFloat32(84, 1.5, true); dv.setFloat32(88, 1.5, true); dv.setFloat32(92, 0.25, true)
+  dv.setFloat32(108, off0, true); dv.setFloat32(112, 1.0, true); dv.setFloat32(116, 0, true)
+  dv.setUint8(344, 'n'.charCodeAt(0)); dv.setUint8(345, '+'.charCodeAt(0)); dv.setUint8(346, '1'.charCodeAt(0))
+  let ptr = off0
+  for (let t = 0; t < nt; t++) {
+    for (let i = 0; i < nx * ny * nz; i++) {
+      dv.setInt16(ptr, (t + 1) * 100, true)
+      ptr += 2
+    }
+  }
+  const res4d = bacaNifti4D(buf4d, { namaBerkas: 'cardiac_cine.nii' })
+  assert.equal(res4d.ok, true)
+  if (res4d.ok) {
+    assert.equal(res4d.jumlahWaktu, 4)
+    assert.equal(res4d.selangWaktuDetik, 0.25)
+    assert.equal(res4d.bingkaiWaktu[0].maksimum, 100)
+    assert.equal(res4d.bingkaiWaktu[3].maksimum, 400)
+  }
+}
 
 console.log('spatial-reality-nifti-segmentation-devices: PASS (NIfTI-1 phantom, 3D region-grow exact volume/area, SpaceMouse/ARKit/Illumetry protocol & EMR handoff).')

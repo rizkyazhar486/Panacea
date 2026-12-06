@@ -7,6 +7,7 @@ import {
 } from '../../lib/pencitraan/ruangPasien'
 import { bidangDariPose, jepitPose, proyeksiKeBidang, type BidangDasar, type PoseIris } from '../../lib/pencitraan/bidangIris'
 import { irisMiring, jarakPadaIris, pikselKePasien, type ModeSlab } from '../../lib/pencitraan/irisMiring'
+import { sampelMaskerIrisMiring } from '../../lib/pencitraan/segmentasiVolume'
 
 // Irisan miring 6-DoF: setiap piksel dihitung dari voksel Float32 asli pada
 // koordinat bidang saat ini (trilinear), bukan dari tekstur 8-bit atau gambar
@@ -35,9 +36,12 @@ interface Props {
   kursor: KursorVoksel
   onKursor: (k: KursorVoksel) => void
   ukur: boolean
+  mask3d?: Uint8Array
+  maskRgb?: readonly [number, number, number]
+  maskOpacity?: number
 }
 
-export function IrisMiringViewer({ volume, pusat, lebar, terbalik, pose, onPose, slab, onSlab, kursor, onKursor, ukur }: Props) {
+export function IrisMiringViewer({ volume, pusat, lebar, terbalik, pose, onPose, slab, onSlab, kursor, onKursor, ukur, mask3d, maskRgb = [6, 182, 212], maskOpacity = 0.45 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const seret = useRef<{ x: number; y: number; geser: PoseIris['geserMm']; gerak: boolean } | null>(null)
   const [zoom, setZoom] = useState(1)
@@ -64,18 +68,26 @@ export function IrisMiringViewer({ volume, pusat, lebar, terbalik, pose, onPose,
     canvas.width = hasil.lebar
     canvas.height = hasil.tinggi
     const abu = jendelakanMpr(hasil.nilai, pusat, lebar, terbalik)
+    const overlay = mask3d && maskOpacity > 0 ? sampelMaskerIrisMiring(mask3d, volume, ruang, bidang, hasil) : null
+    const a = overlay ? Math.max(0, Math.min(1, maskOpacity)) : 0
+    const invA = 1 - a
     const gambar = context.createImageData(hasil.lebar, hasil.tinggi)
     for (let i = 0; i < abu.length; i++) {
       const o = i * 4
-      // Di luar volume: tidak ada data — diberi warna latar yang berbeda, bukan hitam (yang berarti udara/nilai rendah).
       const kosong = Number.isNaN(hasil.nilai[i])
-      gambar.data[o] = kosong ? 22 : abu[i]
-      gambar.data[o + 1] = kosong ? 30 : abu[i]
-      gambar.data[o + 2] = kosong ? 40 : abu[i]
+      if (kosong) {
+        gambar.data[o] = 22; gambar.data[o + 1] = 30; gambar.data[o + 2] = 40
+      } else if (overlay && overlay[i]) {
+        gambar.data[o] = Math.round(abu[i] * invA + maskRgb[0] * a)
+        gambar.data[o + 1] = Math.round(abu[i] * invA + maskRgb[1] * a)
+        gambar.data[o + 2] = Math.round(abu[i] * invA + maskRgb[2] * a)
+      } else {
+        gambar.data[o] = abu[i]; gambar.data[o + 1] = abu[i]; gambar.data[o + 2] = abu[i]
+      }
       gambar.data[o + 3] = 255
     }
     context.putImageData(gambar, 0, 0)
-  }, [hasil, pusat, lebar, terbalik])
+  }, [hasil, pusat, lebar, terbalik, mask3d, maskRgb, maskOpacity, volume, ruang, bidang])
 
   const ubahPose = (p: Partial<PoseIris>) => onPose(jepitPose({ ...pose, ...p }, setengahDiagonal))
   const dorong = (mm: number) => ubahPose({ geserMm: [pose.geserMm[0], pose.geserMm[1], pose.geserMm[2] + mm] })
