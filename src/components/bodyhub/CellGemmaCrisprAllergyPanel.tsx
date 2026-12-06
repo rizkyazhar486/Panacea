@@ -76,7 +76,7 @@ const IGE_ALLERGY_CASCADE: ReadonlyArray<{
     title: 'Published Anti-IgE Therapy vs Preclinical Investigational Targets',
     genes: ['IGHE', 'FCER1A', 'IL4R'],
     evidenceClass: 'unsupported_hypothesis',
-    detail: 'Omalizumab binds free IgE Cε3 to prevent FcεRI docking (established mechanism). AI-assisted preclinical antibody/small-molecule candidates (e.g. Divergence Labs) remain research hypotheses, not proven human therapies.',
+    detail: 'Omalizumab blocks IgE–FcεRI docking (established), whereas AI-assisted preclinical candidates (e.g. Divergence Labs) remain unvalidated research hypotheses.',
   },
 ]
 
@@ -423,7 +423,7 @@ export default function CellGemmaCrisprAllergyPanel() {
             </div>
           )}
           <p className="text-[10.5px] text-amber-200/85">
-            Educational sgRNA pre-screen only (local sequence seed check). Whole-genome human off-target indexing and wet-lab validation are mandatory before any bench experiment.
+            Educational sgRNA pre-screen only; whole-genome off-target indexing and wet-lab validation remain required.
           </p>
         </div>
       )}
