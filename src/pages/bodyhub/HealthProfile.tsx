@@ -628,7 +628,7 @@ export function HealthProfile() {
               <div className="space-y-4">
                 <div className="pmd-surface-grouped flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
                   <span>Daily wearable pairing, file import &amp; auto-export are centralized in Device Sync Hub.</span>
-                  <Link to="/sync" data-pmd-native="true" className="font-bold text-emerald-700 hover:underline dark:text-emerald-300">
+                  <Link to="/sync" data-pmd-native="true" className="inline-flex min-h-[44px] items-center font-bold text-emerald-700 hover:underline dark:text-emerald-300">
                     Go to Sync Hub →
                   </Link>
                 </div>
