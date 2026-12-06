@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Fold } from '../../shared/ui/Fold'
 import { Prosa } from '../../components/Prosa'
 import { KolomAngka } from '../../components/KolomAngka'
@@ -23,6 +23,7 @@ import {
 // Persists locally so it works offline.
 // ─────────────────────────────────────────────────────────────────────────────
 
+const AntropometriPostur3D = lazy(() => import('../../components/digital-twin/AntropometriPostur3D'))
 const KEY = 'pm_bodycomp_v1'
 // Keadaan awal: isian tersimpan, lalu (hanya bila belum pernah tersimpan) profil bersama. Kolom yang tidak
 // diisi siapa pun tetap kosong; angka bawaan hanya menjaga rumus terdefinisi.
@@ -185,6 +186,7 @@ export function BodyComposition() {
   const [baruDisimpan, setBaruDisimpan] = useState<string | null>(null)
   const [useInBodyBfm, setUseInBodyBfm] = useState(false)
   const [quickOpen, setQuickOpen] = useState(false)
+  const [studio3dOpen, setStudio3dOpen] = useState(false)
   // Hanya isian nyata yang disimpan; sebelum ada satu pun isian, tidak ada yang ditulis (halaman lain membaca kunci ini).
   useEffect(() => {
     try { if (masukan.diisi.size > 0 || localStorage.getItem(KEY) != null) localStorage.setItem(KEY, JSON.stringify(serialisasi(masukan))) } catch { /* ignore */ }
@@ -443,6 +445,41 @@ export function BodyComposition() {
               </div>
             </Card>
           </div>
+        )}
+      </div>
+
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-cyan-500/30 bg-neutral-950 px-4 py-3 text-white">
+          <div>
+            <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-cyan-300">
+              Visbody-Class Parametric 3D Scanner · Static Spinal Load
+            </div>
+            <div className="text-sm font-bold">3D Anthropometric Morph &amp; Posture Biomechanics Studio</div>
+          </div>
+          <button
+            type="button"
+            data-body-3d-anthropometry-toggle="true"
+            aria-expanded={studio3dOpen}
+            onClick={() => setStudio3dOpen((v) => !v)}
+            className="min-h-11 rounded-xl border border-cyan-400/50 bg-cyan-500/15 px-3.5 text-xs font-extrabold text-cyan-200 hover:bg-cyan-500/25"
+          >
+            {studio3dOpen ? 'Hide 3D Morph Studio' : 'Open 3D Morph & Posture Lab'}
+          </button>
+        </div>
+        {studio3dOpen && (
+          <Suspense fallback={<div className="rounded-2xl border border-cyan-500/20 bg-neutral-950 p-6 text-center font-mono text-xs text-cyan-200">Loading 3D Anthropometric Morph Studio…</div>}>
+            <AntropometriPostur3D
+              sex={b.g}
+              heightCm={b.h}
+              weightKg={b.w}
+              ageYears={b.age}
+              waistCm={b.waist}
+              hipCm={b.hip}
+              neckCm={b.neck}
+              bodyFatPct={b.bfm > 0 ? d.pbf : null}
+              skeletalMuscleKg={d.smm}
+            />
+          </Suspense>
         )}
       </div>
 
