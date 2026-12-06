@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { ikatanKovalen, keterbenaman } from '../../src/lib/molekul/ikatan.ts'
-import { residuStandar } from '../../src/lib/molekul/struktur.ts'
+import { keFasta, parsePdb, residuStandar } from '../../src/lib/molekul/struktur.ts'
 
 // Batang yang digambar penampil atom harus sesuai kimia yang sudah diketahui dari struktur endapan itu sendiri:
 // disulfida insulin, koordinasi besi haem, gugus fosfat DNA. Aturan jarak yang salah gagal di sini, bukan di layar.
@@ -70,5 +70,18 @@ assert.ok(terbenam < terbuka * 0.7, `terbenam ${terbenam.toFixed(1)} Å vs terbu
 assert.equal(residuStandar('HEM'), false)
 assert.equal(residuStandar('DA'), true)
 assert.equal(residuStandar('VAL'), true)
+
+// Koordinat wwPDB kolom 31–54 harus tersedia. Angka nol yang ditulis sah.
+const satuAtom = 'ATOM      1  P    DA A   1       0.000  -0.500   1.250  1.00 20.00           P'
+assert.deepEqual(parsePdb(satuAtom).rantai[0].residu[0].atom.map(({ x, y, z }) => [x, y, z]), [[0, -0.5, 1.25]])
+for (const kolom of [30, 38, 46]) {
+  const hilang = satuAtom.slice(0, kolom) + ' '.repeat(8) + satuAtom.slice(kolom + 8)
+  assert.throws(() => parsePdb(hilang), /missing or non-numeric coordinate/)
+}
+assert.throws(() => parsePdb(satuAtom.slice(0, 54).slice(0, -8)), /missing or non-numeric coordinate/)
+for (const [residu, urutan] of [['DA DC DG DT', 'ACGT'], ['A C G U', 'ACGU'], ['ALA GLY TRP VAL', 'AGWV']]) {
+  const seqres = 'SEQRES   1 A    4  ' + residu
+  assert.equal(keFasta(parsePdb(seqres + '\n' + satuAtom), 'A').trim().split('\n').at(-1), urutan)
+}
 
 console.log(`molekul-ikatan-atlas: insulin 3 S–S, 4 Fe haem → N saja, fosfat DNA 4 O, ${ikatanPerAtom.toFixed(2)} ikatan/atom, keterbenaman terbenam ${terbenam.toFixed(1)} Å < terbuka ${terbuka.toFixed(1)} Å`)

@@ -35,10 +35,10 @@ export const TIGA_KE_SATU: Readonly<Record<string, string>> = {
   LEU: 'L', LYS: 'K', MET: 'M', PHE: 'F', PRO: 'P', SER: 'S', THR: 'T', TRP: 'W', TYR: 'Y', VAL: 'V',
 }
 
-const NUKLEOTIDA = new Set(['DA', 'DC', 'DG', 'DT', 'DU', 'A', 'C', 'G', 'U'])
+const NUKLEOTIDA: Readonly<Record<string, string>> = { DA: 'A', DC: 'C', DG: 'G', DT: 'T', DU: 'U', A: 'A', C: 'C', G: 'G', U: 'U' }
 
 /** Asam amino standar atau nukleotida DNA/RNA; selainnya gugus terikat (haem, ion, gula, ligan, ATP). */
-export const residuStandar = (nama: string) => nama in TIGA_KE_SATU || NUKLEOTIDA.has(nama)
+export const residuStandar = (nama: string) => Object.hasOwn(TIGA_KE_SATU, nama) || Object.hasOwn(NUKLEOTIDA, nama)
 
 const kol = (b: string, a: number, z: number) => b.slice(a - 1, z).trim()
 
@@ -61,12 +61,16 @@ export function parsePdb(teks: string): Struktur {
     else if (rec === 'SHEET ') s.lembar.push({ rantai: kol(b, 22, 22), mulai: Number(kol(b, 23, 26)), akhir: Number(kol(b, 34, 37)) })
     else if (rec === 'ENDMDL') modelSelesai = true
     else if ((rec === 'ATOM  ' || rec === 'HETATM') && !modelSelesai) {
+      const koordinat = [kol(b, 31, 38), kol(b, 39, 46), kol(b, 47, 54)]
+      if (koordinat.some((nilai) => nilai === '' || !Number.isFinite(Number(nilai)))) {
+        throw new Error(`missing or non-numeric coordinate at atom ${kol(b, 7, 11)}`)
+      }
+      const [x, y, z] = koordinat.map(Number)
       const a: Atom = {
         serial: Number(kol(b, 7, 11)), nama: kol(b, 13, 16), altLoc: kol(b, 17, 17), resNama: kol(b, 18, 20), rantai: kol(b, 22, 22),
-        resSeq: Number(kol(b, 23, 26)), iCode: kol(b, 27, 27), x: Number(kol(b, 31, 38)), y: Number(kol(b, 39, 46)), z: Number(kol(b, 47, 54)),
+        resSeq: Number(kol(b, 23, 26)), iCode: kol(b, 27, 27), x, y, z,
         occupancy: Number(kol(b, 55, 60) || '1'), bFactor: Number(kol(b, 61, 66) || '0'), elemen: kol(b, 77, 78) || kol(b, 13, 16).replace(/[^A-Z]/g, '').slice(0, 1), het: rec === 'HETATM',
       }
-      if (![a.x, a.y, a.z].every(Number.isFinite)) throw new Error(`non-numeric coordinate at atom ${a.serial}`)
       // Lokasi alternatif: hanya konformer pertama (kosong atau 'A') dipertahankan.
       if (a.altLoc && a.altLoc !== 'A') continue
       if (a.het) { s.hetatm.push(a); continue }
@@ -93,7 +97,7 @@ export const atomDari = (r: Residu, nama: string) => r.atom.find((a) => a.nama =
 
 export function urutanSatuHuruf(r: Rantai, sumber: 'atom' | 'seqres' = 'atom'): string {
   const kode = sumber === 'seqres' ? r.seqres : r.residu.map((x) => x.nama)
-  return kode.map((k) => TIGA_KE_SATU[k] ?? 'X').join('')
+  return kode.map((k) => residuStandar(k) ? (TIGA_KE_SATU[k] ?? NUKLEOTIDA[k]) : 'X').join('')
 }
 
 export function keFasta(s: Struktur, idRantai: string): string {
