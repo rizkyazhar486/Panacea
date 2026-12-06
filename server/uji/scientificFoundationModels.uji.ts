@@ -79,7 +79,7 @@ try {
   assert.equal((await srv.call('POST', '/api/scientific-models/medgemma/assist', doc.token, {
     workflow: 'clinical_document_extraction', prompt: 'Summarize lab findings.',
   })).status, 403)
-  assert.equal((await srv.call('POST', `/api/doctors/${doc.body.user.id}/verify`, owner.token, { status: 'verified' })).status, 200)
+  assert.equal((await srv.call('POST', `/api/doctors/${doc.user.id}/verify`, owner.token, { status: 'verified' })).status, 200)
 
   // CellGemma: species guard, deprecated HGNC block, PHI egress block, biosecurity block & honest 503
   assert.equal((await srv.call('POST', '/api/scientific-models/cellgemma/perturb', doc.token, {
