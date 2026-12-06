@@ -26,8 +26,9 @@ import { SearchableSelect } from '../../components/ui/SearchableSelect'
 // ─────────────────────────────────────────────────────────────────────────────
 
 const CellularImmunology3DViewport = lazy(() => import('./CellularImmunology3DViewport'))
+const CellGemmaCrisprAllergyPanel = lazy(() => import('../../components/bodyhub/CellGemmaCrisprAllergyPanel'))
 
-type Tab = 'atlas-sel' | 'sel' | 'glikolisis' | 'tca' | 'rantai' | 'neraca' | 'mitokondria' | 'quantum-binder'
+type Tab = 'atlas-sel' | 'sel' | 'glikolisis' | 'tca' | 'rantai' | 'neraca' | 'mitokondria' | 'quantum-binder' | 'cellgemma-crispr'
 
 const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'atlas-sel', label: '3D Cells · Blood · Antibody · Cytokines' },
@@ -38,6 +39,7 @@ const TABS: Array<{ id: Tab; label: string }> = [
   { id: 'neraca', label: 'ATP balance' },
   { id: 'mitokondria', label: 'Mitophagy & Dynamics' },
   { id: 'quantum-binder', label: 'Quantum AMR Binder' },
+  { id: 'cellgemma-crispr', label: 'CellGemma · CRISPR · IgE' },
 ]
 
 export function CellLab() {
@@ -120,6 +122,12 @@ export function CellLab() {
           </button>
         ))}
       </div>
+
+      {tab === 'cellgemma-crispr' && (
+        <Suspense fallback={<div className="rounded-2xl border border-white/10 bg-slate-950 p-6 font-mono text-xs text-slate-300">Loading CellGemma, CRISPR-Cas9 &amp; IgE Research Console…</div>}>
+          <CellGemmaCrisprAllergyPanel />
+        </Suspense>
+      )}
 
       {tab === 'atlas-sel' && (
         <Suspense fallback={<div className="grid place-items-center rounded-2xl border border-white/10 bg-slate-950 p-6 font-mono text-xs text-slate-300" style={{ height: 300 }}>Loading 3D Blood, Immune, Antibody &amp; Cytokine Studio…</div>}>

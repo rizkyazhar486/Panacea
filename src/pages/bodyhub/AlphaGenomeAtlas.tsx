@@ -6,6 +6,8 @@ import {
 } from '../../lib/alphaGenomeAtlas';
 import { StructureViewer3D, type StructureStats } from './structure/StructureViewer3D';
 import type { ColourScheme } from './structure/cartoon';
+import { buildAlphaGenomeCrossScaleChain, validateAlphaGenomeVariantInput, type AlphaGenomeAssembly } from '../../domains/scientific-foundation-models';
+import { runAlphaGenomePrediction, type BrokerApiOutcome } from '../../lib/scientificFoundationModelsClient';
 
 // Every 3D view here is a deposited or predicted structure fetched by
 // scripts/bangun/ambil-struktur-3d.mjs (AlphaFold DB, RCSB PDB); nothing is a
@@ -78,6 +80,12 @@ export default function AlphaGenomeAtlas() {
   const [schemePref, setSchemePref] = useState<ColourScheme>('plddt');
   const [spinning, setSpinning] = useState(true);
   const [stats, setStats] = useState<StructureStats | null>(null);
+  const [agAssembly, setAgAssembly] = useState<AlphaGenomeAssembly>('GRCh38');
+  const [agStartBp, setAgStartBp] = useState(7668421);
+  const [agRefAllele, setAgRefAllele] = useState('C');
+  const [agAltAllele, setAgAltAllele] = useState('T');
+  const [agBusy, setAgBusy] = useState(false);
+  const [agOutcome, setAgOutcome] = useState<BrokerApiOutcome<Record<string, unknown>> | null>(null);
   const manifest = useManifest();
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -237,6 +245,138 @@ export default function AlphaGenomeAtlas() {
           <p className="rounded-xl border border-amber-500/25 bg-amber-500/5 p-2.5 text-[11px] text-amber-100">{selected.clinicalBoundary}</p>
         </div>
       </div>
+
+      <details className="rounded-2xl border border-violet-400/25 bg-violet-950/20 px-3.5 py-2.5" data-alphagenome2-inspector>
+        <summary className="min-h-11 cursor-pointer content-center text-[12px] font-black text-violet-200">
+          AlphaGenome 2 · 1 Mb Variant &amp; 6-Link Cross-Scale Provenance Inspector ({selected.symbol} · chr{selected.chromosome})
+        </summary>
+        {(() => {
+          const chr = `chr${selected.chromosome}`;
+          const validation = validateAlphaGenomeVariantInput({
+            assembly: agAssembly,
+            chromosome: chr,
+            startBp: agStartBp,
+            endBp: agStartBp,
+            referenceAllele: agRefAllele,
+            alternateAllele: agAltAllele,
+            geneSymbol: selected.symbol,
+            intendedPurpose: 'non_commercial_research',
+          });
+          const chain = buildAlphaGenomeCrossScaleChain({
+            geneSymbol: selected.symbol,
+            tissueLabel: selected.bodySystems[0] ?? 'Reference tissue',
+            pathwayLabel: selected.pathwayExamples[0] ?? 'Curated biological pathway',
+            hasLiveInferencePrediction: Boolean(agOutcome?.ok),
+          });
+          return (
+            <div className="mt-2.5 space-y-3 text-xs text-slate-200">
+              <div className="grid gap-2 sm:grid-cols-4">
+                <label className="block">
+                  <span className="text-[10px] font-bold text-slate-400">Assembly</span>
+                  <select
+                    value={agAssembly}
+                    onChange={(e) => setAgAssembly(e.target.value as AlphaGenomeAssembly)}
+                    className="mt-1 min-h-11 w-full rounded-xl border border-white/15 bg-slate-900 px-2.5 text-xs text-white"
+                  >
+                    <option value="GRCh38">GRCh38 (Human)</option>
+                    <option value="mm10">mm10 (Mouse)</option>
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="text-[10px] font-bold text-slate-400">Coordinate ({chr}, 1-based bp)</span>
+                  <input
+                    type="number"
+                    min={1}
+                    value={agStartBp}
+                    onChange={(e) => {
+                      const n = Number(e.target.value);
+                      if (Number.isFinite(n) && n >= 1) setAgStartBp(Math.floor(n));
+                    }}
+                    className="mt-1 min-h-11 w-full rounded-xl border border-white/15 bg-slate-900 px-2.5 font-mono text-xs text-white"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-[10px] font-bold text-slate-400">Ref Allele</span>
+                  <input
+                    type="text"
+                    value={agRefAllele}
+                    onChange={(e) => setAgRefAllele(e.target.value.toUpperCase())}
+                    className="mt-1 min-h-11 w-full rounded-xl border border-white/15 bg-slate-900 px-2.5 font-mono text-xs text-white"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-[10px] font-bold text-slate-400">Alt Allele</span>
+                  <input
+                    type="text"
+                    value={agAltAllele}
+                    onChange={(e) => setAgAltAllele(e.target.value.toUpperCase())}
+                    className="mt-1 min-h-11 w-full rounded-xl border border-white/15 bg-slate-900 px-2.5 font-mono text-xs text-white"
+                  />
+                </label>
+              </div>
+
+              {!validation.ok && (
+                <p className="rounded-xl border border-rose-400/40 bg-rose-950/60 p-2 text-rose-200" role="alert">
+                  {validation.error}: {validation.reason}
+                </p>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={!validation.ok || agBusy}
+                  onClick={async () => {
+                    if (!validation.ok) return;
+                    setAgBusy(true);
+                    setAgOutcome(null);
+                    const res = await runAlphaGenomePrediction({
+                      assembly: validation.normalized.assembly,
+                      chromosome: validation.normalized.chromosome,
+                      startBp: validation.normalized.startBp,
+                      endBp: validation.normalized.endBp,
+                      referenceAllele: validation.normalized.referenceAllele,
+                      alternateAllele: validation.normalized.alternateAllele,
+                      geneSymbol: validation.normalized.geneSymbol ?? undefined,
+                      intendedPurpose: 'non_commercial_research',
+                    });
+                    setAgBusy(false);
+                    setAgOutcome(res);
+                  }}
+                  className="min-h-11 rounded-xl bg-violet-600 px-4 text-xs font-black text-white disabled:opacity-45"
+                >
+                  {agBusy ? 'Querying AlphaGenome Broker…' : 'Run AlphaGenome 2 Prediction (Research Only)'}
+                </button>
+                <span className="text-[10.5px] text-amber-200/85">
+                  Non-commercial research scope only; AVI scores are not clinical diagnoses or ACMG pathogenicity calls.
+                </span>
+              </div>
+
+              {agOutcome && (
+                <div className="rounded-xl border border-amber-400/35 bg-amber-950/40 p-2.5 text-[11px] text-amber-100">
+                  {agOutcome.ok ? (
+                    <pre className="max-h-40 overflow-auto font-mono">{JSON.stringify(agOutcome.data, null, 2)}</pre>
+                  ) : (
+                    <span><b>HTTP {agOutcome.status} ({agOutcome.error}):</b> {agOutcome.reason}</span>
+                  )}
+                </div>
+              )}
+
+              <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+                {chain.map((link) => (
+                  <div key={`${link.fromScale}-${link.toScale}`} className="rounded-xl border border-white/10 bg-black/35 p-2.5">
+                    <div className="flex items-center justify-between gap-1 font-mono text-[9.5px] text-violet-300">
+                      <span>{link.fromScale} → {link.toScale}</span>
+                      <span className="rounded bg-white/10 px-1.5 py-0.5 text-amber-200">{link.evidenceClass}</span>
+                    </div>
+                    <p className="mt-1 text-[11px] font-bold text-white">{link.relationLabel}</p>
+                    <p className="mt-0.5 text-[10px] text-slate-400">{link.justificationOrLimitation}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
+      </details>
 
       <details className="rounded-2xl border border-white/[.06] bg-white/[.02] px-3 py-2">
         <summary className="min-h-11 cursor-pointer content-center text-[12px] font-black text-white/70">Sources and boundary</summary>

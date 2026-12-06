@@ -12,6 +12,7 @@ import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 const AutonomousFlow = lazy(() => import('../emr/AutonomousFlow'))
 const CodeMaxDoctorSdkConsole = lazy(() => import('../../components/clinical/CodeMaxDoctorSdkConsole'))
 const LongitudinalCareBriefPanel = lazy(() => import('../emr/LongitudinalCareBriefPanel'))
+const MedGemma2ClinicalAssistPanel = lazy(() => import('../../components/clinical/MedGemma2ClinicalAssistPanel'))
 import { IconEMR, IconCheck, IconSparkle, IconShield, IconBook } from '../../components/icons'
 import { BodyDiagram, type SystemFinding } from '../../components/BodyDiagram'
 import { ClinicalBodyTwin } from '../../components/ClinicalBodyTwin'
@@ -24,7 +25,7 @@ import { api, backendEnabled } from '../../lib/api'
 import { searchICD, matchICD, icd11, type ICDCode } from '../../lib/icd'
 import { evaluateVitals, overallStatus, STATUS_COLOR, STATUS_LABEL } from '../../lib/chronic'
 import { projectEmrToBodyClinicalBridge } from '../../lib/bodyClinicalBridge'
-import { clearBodyToEmrHandoff, formatBodyHandoffForEmrDraft, readBodyToEmrHandoff, subscribeBodyToEmrHandoff, type BodyTwinClinicalHandoff } from '../../domains/body-exposure/engine/bodyDigitalTwinEmrBus'
+import { clearBodyToEmrHandoff, formatBodyHandoffForEmrDraft, readBodyToEmrHandoff, subscribeBodyToEmrHandoff, type BodyTwinClinicalHandoff, clearSpatialImagingFindings, readSpatialImagingFindings, subscribeSpatialImagingFindings, type SpatialImagingClinicalFinding } from '../../domains/body-exposure/engine/bodyDigitalTwinEmrBus'
 import { KunjunganEmr } from '../../components/KunjunganEmr'
 import { statusSistemFisik } from '../../lib/bodyClinicalFindings'
 import { statusTinjauRekam } from '../../lib/statusTandaTangan'
@@ -166,6 +167,9 @@ export function EMR() {
   const [encounterError, setEncounterError] = useState('')
   const [showCodeMaxSdk, setShowCodeMaxSdk] = useState(false)
   const [showCareBrief, setShowCareBrief] = useState(false)
+  const [showMedGemma2, setShowMedGemma2] = useState(false)
+  const [spatialFindings, setSpatialFindings] = useState<readonly SpatialImagingClinicalFinding[]>(() => readSpatialImagingFindings())
+  useEffect(() => subscribeSpatialImagingFindings(setSpatialFindings), [])
   const [bodyTwinHandoff, setBodyTwinHandoff] = useState<BodyTwinClinicalHandoff | null>(() => readBodyToEmrHandoff())
   useEffect(() => subscribeBodyToEmrHandoff(setBodyTwinHandoff), [])
 
@@ -383,6 +387,55 @@ export function EMR() {
         </Card>
       )}
 
+      {spatialFindings.length > 0 && (
+        <Card>
+          <div data-emr-spatial-imaging-findings="v1" className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-bold uppercase tracking-wide text-violet-800">
+                3D Spatial Volume Findings Received from Body ({spatialFindings.length} unverified)
+              </div>
+              <button
+                type="button"
+                onClick={() => clearSpatialImagingFindings()}
+                className="min-h-11 rounded-xl border border-neutral-300 px-3 text-xs font-semibold text-neutral-700"
+              >
+                Clear All
+              </button>
+            </div>
+            {spatialFindings.slice(0, 3).map((sf) => (
+              <div key={sf.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-neutral-200 p-2.5 text-xs">
+                <div>
+                  <b>{sf.labelNama}</b> · {sf.modality} · {sf.voxelCount.toLocaleString()} voxels
+                  {sf.volumeCm3 !== null ? ` · ${sf.volumeCm3.toFixed(2)} cm³` : ' · spacing uncalibrated'}
+                  {sf.crossSectionalAreaMm2 !== null ? ` · slice area ${sf.crossSectionalAreaMm2.toFixed(1)} mm²` : ''}
+                  <div className="font-mono text-[10.5px] text-neutral-500">
+                    {sf.coordinateFrame} ({sf.patientCoordMm.join(', ')} mm) · {sf.slicePlaneSummary} · SHA {sf.volumeSha256Prefix ?? 'n/a'}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={historicalReadOnly}
+                  onClick={() => {
+                    const note = `[Spatial Volume Finding — clinician verification required] ${sf.labelNama} (${sf.modality}, ${sf.coordinateFrame} ${sf.patientCoordMm.join(',')} mm, voxels=${sf.voxelCount}, vol=${sf.volumeCm3 !== null ? `${sf.volumeCm3.toFixed(2)} cm3` : 'uncalibrated'}, plane=${sf.slicePlaneSummary}, sha=${sf.volumeSha256Prefix ?? 'n/a'}).`
+                    patch((r) => ({
+                      ...r,
+                      aiExamDraft: {
+                        vitalsNote: r.aiExamDraft?.vitalsNote ?? '',
+                        perSystem: [r.aiExamDraft?.perSystem, note].filter(Boolean).join('\n'),
+                      },
+                      updatedAt: new Date().toISOString(),
+                    }))
+                  }}
+                  className="min-h-11 rounded-xl bg-neutral-950 px-3 text-xs font-bold text-white disabled:opacity-45"
+                >
+                  Insert into AI Exam Draft
+                </button>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
       {/* CodeMax Doctor AI-EMR Environment Ecosystem SDK Console + Inline 3D Body Twin Bridge */}
       <div className="print:hidden">
         <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -405,6 +458,15 @@ export function EMR() {
           >
             <span>{showCareBrief ? 'Hide' : 'Open'} Longitudinal Care &amp; Family Brief</span>
           </button>
+          <button
+            type="button"
+            onClick={() => setShowMedGemma2((v) => !v)}
+            aria-expanded={showMedGemma2}
+            data-emr-medgemma2-toggle
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-violet-500/40 bg-neutral-950 px-3.5 font-mono text-[11px] font-black text-violet-200 transition hover:border-violet-400"
+          >
+            <span>{showMedGemma2 ? 'Hide' : 'Open'} MedGemma 2 Clinical Assist &amp; Auditor</span>
+          </button>
           <a
             href="#/fitness-hub?view=body-exposure&domain=pathophysiology"
             className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-neutral-950 px-3.5 font-mono text-xs font-black text-emerald-200 transition hover:border-emerald-400"
@@ -412,6 +474,23 @@ export function EMR() {
             <span>3D Body Twin &amp; 732 Diseases ↗</span>
           </a>
         </div>
+        {showMedGemma2 && (
+          <Suspense fallback={<Card><p className="text-sm text-neutral-500">Loading MedGemma 2 Clinical Assist…</p></Card>}>
+            <MedGemma2ClinicalAssistPanel
+              record={draft}
+              vitals={state.vitals[activePatient.id] ?? []}
+              clinicianVerified={Boolean(canEditExam || acc?.isOwner)}
+              onAcceptDraft={historicalReadOnly ? undefined : (note) => patch((r) => ({
+                ...r,
+                aiExamDraft: {
+                  vitalsNote: r.aiExamDraft?.vitalsNote ?? '',
+                  perSystem: [r.aiExamDraft?.perSystem, note].filter(Boolean).join('\n'),
+                },
+                updatedAt: new Date().toISOString(),
+              }))}
+            />
+          </Suspense>
+        )}
         {showCareBrief && (
           <Suspense fallback={<Card><p className="text-sm text-neutral-500">Loading Longitudinal Care Brief…</p></Card>}>
             <LongitudinalCareBriefPanel
