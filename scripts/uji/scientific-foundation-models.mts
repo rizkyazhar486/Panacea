@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import {
   OFFICIAL_FOUNDATION_MODELS,
   MEDGEMMA2_MODALITY_GATES,
@@ -176,6 +177,31 @@ assert.equal(classifyHgncGeneSymbol('123bad').status, 'invalid_syntax')
   assert.equal(m.classification, 'GO')
   assert.equal(computeEngineeringMaturityScore({ F: 100, I: 100, V: 100, S: 100, P: 100, U: 100, R: 100, hasCriticalSafetyFailure: true }).classification, 'BLOCKED')
   assert.equal(computeEngineeringMaturityScore({ F: 85, I: 80, V: 60, S: 90, P: 80, U: 80, R: 80, hasCriticalSafetyFailure: false, isResearchOnlyCapability: true }).classification, 'RESEARCH ONLY')
+}
+
+
+// 7. Live frontend integration & governance inventory synchronization checks
+{
+  const cellLab = readFileSync('src/pages/bodyhub/CellLab.tsx', 'utf8')
+  assert.ok(cellLab.includes('CellGemmaCrisprAllergyPanel'), 'CellLab must lazily mount CellGemma/CRISPR/IgE panel')
+  const cgPanel = readFileSync('src/components/bodyhub/CellGemmaCrisprAllergyPanel.tsx', 'utf8')
+  assert.ok(cgPanel.includes('runCellGemmaPerturbation') && cgPanel.includes('rancangPanduan') && cgPanel.includes('IGE_ALLERGY_CASCADE'))
+  assert.doesNotMatch(cgPanel, /bg-\[#00a857\]/)
+
+  const agAtlas = readFileSync('src/pages/bodyhub/AlphaGenomeAtlas.tsx', 'utf8')
+  assert.ok(agAtlas.includes('runAlphaGenomePrediction') && agAtlas.includes('buildAlphaGenomeCrossScaleChain'))
+
+  const emr = readFileSync('src/pages/clinical/EMR.tsx', 'utf8')
+  assert.ok(emr.includes('MedGemma2ClinicalAssistPanel') && emr.includes('subscribeSpatialImagingFindings'))
+
+  const mgPanel = readFileSync('src/components/clinical/MedGemma2ClinicalAssistPanel.tsx', 'utf8')
+  assert.ok(mgPanel.includes('runMedGemmaAssist') && mgPanel.includes('runMedGemmaDraftAudit') && mgPanel.includes('MEDGEMMA2_MODALITY_GATES'))
+  assert.doesNotMatch(mgPanel, /bg-\[#00a857\]/)
+
+  const inv = JSON.parse(readFileSync('governance/SCIENTIFIC_CAPABILITY_INVENTORY.json', 'utf8'))
+  assert.equal(inv.capabilities.length, 26, 'Canonical 26-category capability inventory length invariant must be preserved')
+  assert.equal(inv.foundationModels.models.length, 3)
+  assert.equal(inv.foundationModels.models[2].clinicallyValidated, false)
 }
 
 console.log('scientific-foundation-models: PASS (HGNC nomenclature, GRCh38/mm10 bounds, 5-layer MedGemma gates, TLS egress, strict response validation & Section 24 maturity).')
