@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { StatusSinkronKlinis } from '../../components/StatusSinkronKlinis'
 import { Prosa } from '../../components/Prosa'
 import { Link } from 'react-router-dom'
@@ -26,6 +26,7 @@ import { searchICD, matchICD, icd11, type ICDCode } from '../../lib/icd'
 import { evaluateVitals, overallStatus, STATUS_COLOR, STATUS_LABEL } from '../../lib/chronic'
 import { projectEmrToBodyClinicalBridge } from '../../lib/bodyClinicalBridge'
 import { clearBodyToEmrHandoff, formatBodyHandoffForEmrDraft, readBodyToEmrHandoff, subscribeBodyToEmrHandoff, type BodyTwinClinicalHandoff, clearSpatialImagingFindings, readSpatialImagingFindings, subscribeSpatialImagingFindings, type SpatialImagingClinicalFinding } from '../../domains/body-exposure/engine/bodyDigitalTwinEmrBus'
+import { fetchSpatialFindingsFromServer, reviewSpatialFindingOnServer } from '../../shared/api/spatialFindingsClient'
 import { KunjunganEmr } from '../../components/KunjunganEmr'
 import { statusSistemFisik } from '../../lib/bodyClinicalFindings'
 import { statusTinjauRekam } from '../../lib/statusTandaTangan'
@@ -168,8 +169,34 @@ export function EMR() {
   const [showCodeMaxSdk, setShowCodeMaxSdk] = useState(false)
   const [showCareBrief, setShowCareBrief] = useState(false)
   const [showMedGemma2, setShowMedGemma2] = useState(false)
-  const [spatialFindings, setSpatialFindings] = useState<readonly SpatialImagingClinicalFinding[]>(() => readSpatialImagingFindings())
-  useEffect(() => subscribeSpatialImagingFindings(setSpatialFindings), [])
+  const [sessionSpatialFindings, setSessionSpatialFindings] = useState<readonly SpatialImagingClinicalFinding[]>(() => readSpatialImagingFindings())
+  const [serverSpatialFindings, setServerSpatialFindings] = useState<readonly SpatialImagingClinicalFinding[]>([])
+  const [reviewingSpatialId, setReviewingSpatialId] = useState<string | null>(null)
+  const [spatialReviewNote, setSpatialReviewNote] = useState<string>('')
+  useEffect(() => subscribeSpatialImagingFindings(setSessionSpatialFindings), [])
+
+  useEffect(() => {
+    if (!backendEnabled || strBlocked || activePatient.id === 'none') {
+      setServerSpatialFindings([])
+      return
+    }
+    const ctrl = new AbortController()
+    void fetchSpatialFindingsFromServer(activePatient.id, ctrl.signal).then((res) => {
+      if (!ctrl.signal.aborted && res.ok) setServerSpatialFindings(res.data)
+    })
+    return () => ctrl.abort()
+  }, [activePatient.id, strBlocked])
+
+  const spatialFindings = useMemo(() => {
+    const byId = new Map<string, SpatialImagingClinicalFinding>()
+    for (const item of serverSpatialFindings) byId.set(item.id, item)
+    for (const item of sessionSpatialFindings) {
+      if (!item.patientId || item.patientId === activePatient.id) {
+        if (!byId.has(item.id)) byId.set(item.id, item)
+      }
+    }
+    return [...byId.values()]
+  }, [serverSpatialFindings, sessionSpatialFindings, activePatient.id])
   const [bodyTwinHandoff, setBodyTwinHandoff] = useState<BodyTwinClinicalHandoff | null>(() => readBodyToEmrHandoff())
   useEffect(() => subscribeBodyToEmrHandoff(setBodyTwinHandoff), [])
 
@@ -392,44 +419,94 @@ export function EMR() {
           <div data-emr-spatial-imaging-findings="v1" className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-xs font-bold uppercase tracking-wide text-violet-800">
-                3D Spatial Volume Findings Received from Body ({spatialFindings.length} unverified)
+                3D Spatial Volume Findings ({spatialFindings.length} total · {spatialFindings.filter((f) => !f.clinicallyReviewed).length} awaiting verification)
               </div>
-              <button
-                type="button"
-                onClick={() => clearSpatialImagingFindings()}
-                className="min-h-11 rounded-xl border border-neutral-300 px-3 text-xs font-semibold text-neutral-700"
-              >
-                Clear All
-              </button>
+              {sessionSpatialFindings.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => clearSpatialImagingFindings()}
+                  className="min-h-11 rounded-xl border border-neutral-300 px-3 text-xs font-semibold text-neutral-700"
+                >
+                  Clear Session Items
+                </button>
+              )}
             </div>
-            {spatialFindings.slice(0, 3).map((sf) => (
-              <div key={sf.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-neutral-200 p-2.5 text-xs">
-                <div>
-                  <b>{sf.labelNama}</b> · {sf.modality} · {sf.voxelCount.toLocaleString()} voxels
-                  {sf.volumeCm3 !== null ? ` · ${sf.volumeCm3.toFixed(2)} cm³` : ' · spacing uncalibrated'}
-                  {sf.crossSectionalAreaMm2 !== null ? ` · slice area ${sf.crossSectionalAreaMm2.toFixed(1)} mm²` : ''}
+            {spatialReviewNote && (
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 font-mono text-[11px] text-emerald-900">
+                {spatialReviewNote}
+              </div>
+            )}
+            {spatialFindings.slice(0, 5).map((sf) => (
+              <div key={sf.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-violet-200 bg-violet-50/50 px-3 py-2 text-xs">
+                <div className="space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <b>{sf.labelNama}</b>
+                    <span>· {sf.modality} · {sf.voxelCount.toLocaleString()} voxels</span>
+                    {sf.volumeCm3 !== null ? <span>· {sf.volumeCm3.toFixed(2)} cm³</span> : <span>· spacing uncalibrated</span>}
+                    {sf.crossSectionalAreaMm2 !== null ? <span>· slice area {sf.crossSectionalAreaMm2.toFixed(1)} mm²</span> : null}
+                    <span className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${sf.clinicallyReviewed ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}`}>
+                      {sf.clinicallyReviewed ? `Verified (${sf.review?.verdict ?? 'signed'})` : 'Unverified'}
+                    </span>
+                    <span className="rounded-full bg-neutral-200/80 px-2 py-0.5 font-mono text-[10px] text-neutral-700">
+                      {sf.persistedOnServer ? 'Server Persisted' : 'Session Only'}
+                    </span>
+                  </div>
                   <div className="font-mono text-[10.5px] text-neutral-500">
                     {sf.coordinateFrame} ({sf.patientCoordMm.join(', ')} mm) · {sf.slicePlaneSummary} · SHA {sf.volumeSha256Prefix ?? 'n/a'}
                   </div>
+                  {sf.review && (
+                    <div className="font-mono text-[10.5px] text-emerald-800">
+                      Signed by {sf.review.reviewerName} at {new Date(sf.review.reviewedAt).toLocaleString('en-US')}{sf.review.clinicianNote ? ` — ${sf.review.clinicianNote}` : ''}
+                    </div>
+                  )}
                 </div>
-                <button
-                  type="button"
-                  disabled={historicalReadOnly}
-                  onClick={() => {
-                    const note = `[Spatial Volume Finding — clinician verification required] ${sf.labelNama} (${sf.modality}, ${sf.coordinateFrame} ${sf.patientCoordMm.join(',')} mm, voxels=${sf.voxelCount}, vol=${sf.volumeCm3 !== null ? `${sf.volumeCm3.toFixed(2)} cm3` : 'uncalibrated'}, plane=${sf.slicePlaneSummary}, sha=${sf.volumeSha256Prefix ?? 'n/a'}).`
-                    patch((r) => ({
-                      ...r,
-                      aiExamDraft: {
-                        vitalsNote: r.aiExamDraft?.vitalsNote ?? '',
-                        perSystem: [r.aiExamDraft?.perSystem, note].filter(Boolean).join('\n'),
-                      },
-                      updatedAt: new Date().toISOString(),
-                    }))
-                  }}
-                  className="min-h-11 rounded-xl bg-neutral-950 px-3 text-xs font-bold text-white disabled:opacity-45"
-                >
-                  Insert into AI Exam Draft
-                </button>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {canEditExam && sf.persistedOnServer && !sf.clinicallyReviewed && (
+                    <button
+                      type="button"
+                      disabled={reviewingSpatialId === sf.id}
+                      onClick={() => {
+                        setReviewingSpatialId(sf.id)
+                        setSpatialReviewNote('')
+                        void reviewSpatialFindingOnServer(
+                          sf.id,
+                          'verified',
+                          `Clinically verified in AI-EMR for ${activePatient.name}.`,
+                        ).then((res) => {
+                          setReviewingSpatialId(null)
+                          if (res.ok) {
+                            setServerSpatialFindings((prev) => prev.map((x) => (x.id === res.data.id ? res.data : x)))
+                            setSpatialReviewNote(`Verified ${res.data.labelNama} (${res.data.id}) on server audit ledger.`)
+                          } else {
+                            setSpatialReviewNote(`Verification rejected (${res.error}).`)
+                          }
+                        })
+                      }}
+                      className="min-h-11 rounded-xl border border-emerald-700 bg-emerald-800 px-3 text-xs font-bold text-white disabled:opacity-45"
+                    >
+                      {reviewingSpatialId === sf.id ? 'Verifying…' : 'Verify Spatial Finding'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={historicalReadOnly}
+                    onClick={() => {
+                      const statusTag = sf.clinicallyReviewed ? `Clinically verified by ${sf.review?.reviewerName ?? 'doctor'}` : 'clinician verification required'
+                      const note = `[Spatial Volume Finding — ${statusTag}] ${sf.labelNama} (${sf.modality}, ${sf.coordinateFrame} ${sf.patientCoordMm.join(',')} mm, voxels=${sf.voxelCount}, vol=${sf.volumeCm3 !== null ? `${sf.volumeCm3.toFixed(2)} cm3` : 'uncalibrated'}, plane=${sf.slicePlaneSummary}, sha=${sf.volumeSha256Prefix ?? 'n/a'}).`
+                      patch((r) => ({
+                        ...r,
+                        aiExamDraft: {
+                          vitalsNote: r.aiExamDraft?.vitalsNote ?? '',
+                          perSystem: [r.aiExamDraft?.perSystem, note].filter(Boolean).join('\n'),
+                        },
+                        updatedAt: new Date().toISOString(),
+                      }))
+                    }}
+                    className="min-h-11 rounded-xl bg-neutral-950 px-3 text-xs font-bold text-white disabled:opacity-45"
+                  >
+                    Insert into AI Exam Draft
+                  </button>
+                </div>
               </div>
             ))}
           </div>

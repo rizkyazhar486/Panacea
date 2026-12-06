@@ -7,6 +7,8 @@ import { bacaNifti4D, gunzipInBrowser, isGzipBuffer } from '../../lib/pencitraan
 import { ambilMaskerIrisanMpr, catatSegmentasi, eksporStlDariMasker, hexKeRgb, RIWAYAT_SEGMENTASI_AWAL, tumbuhWilayah3D, ulangiSegmentasi, urungkanSegmentasi, type RiwayatSegmentasi } from '../../lib/pencitraan/segmentasiVolume'
 import { deteksiPerangkatSpasial, petakanSumbuSpaceMouse, SPACEMOUSE_DEFAULT_CONFIG, type SpaceMouseConfig } from '../../lib/pencitraan/spatialDevices'
 import { publishSpatialImagingFinding } from '../../domains/body-exposure/engine/bodyDigitalTwinEmrBus'
+import { useOptionalStore } from '../../lib/store'
+import { saveSpatialFindingToServer } from '../../shared/api/spatialFindingsClient'
 import { skalaBidang } from '../../lib/ukurMpr'
 import { kursorKeKotak, type KursorVoksel } from '../../lib/sinkronMpr3d'
 import { lapisanAwalCt, lapisanAwalRelatif, type LapisanVolume } from '../../lib/lapisanVolume'
@@ -69,6 +71,7 @@ function GeserPotong({ label, nilai, onUbah }: { label: string; nilai: number; o
 }
 
 export function VolumeDicomBagian() {
+  const optStore = useOptionalStore()
   const [keadaan, setKeadaan] = useState<Keadaan>({ tahap: 'kosong' })
   const [bawah, setBawah] = useState(0)
   const [atas, setAtas] = useState(1)
@@ -669,18 +672,21 @@ export function VolumeDicomBagian() {
                       onClick={() => {
                         const seg = segRiwayat.aktif!
                         const ptMm = ruangPasien ? indeksKePasien(ruangPasien, seg.seed.x, seg.seed.y, seg.seed.z) : [0, 0, 0] as const
-                        publishSpatialImagingFinding({
+                        const activePid = optStore?.activePatient?.id && optStore.activePatient.id !== 'none' ? optStore.activePatient.id : undefined
+                        const localFinding = {
                           id: `spatial-${Date.now()}`,
+                          patientId: activePid,
+                          persistedOnServer: false,
                           createdAt: new Date().toISOString(),
-                          origin: 'body-spatial-volume-engine',
+                          origin: 'body-spatial-volume-engine' as const,
                           clinicallyReviewed: false,
-                          requiresClinicianVerification: true,
+                          requiresClinicianVerification: true as const,
                           modality: keadaan.modalitas,
                           seriesUid: keadaan.seriesUid ?? null,
                           volumeSha256Prefix: keadaan.sha256[0]?.slice(0, 16) ?? null,
-                          coordinateFrame: ruangPasien?.orientasi === 'dicom' ? 'dicom_lps' : 'voxel_local',
-                          voxelCoord: [seg.seed.x, seg.seed.y, seg.seed.z],
-                          patientCoordMm: [Number(ptMm[0].toFixed(1)), Number(ptMm[1].toFixed(1)), Number(ptMm[2].toFixed(1))],
+                          coordinateFrame: (ruangPasien?.orientasi === 'dicom' ? 'dicom_lps' : 'voxel_local') as 'dicom_lps' | 'voxel_local',
+                          voxelCoord: [seg.seed.x, seg.seed.y, seg.seed.z] as const,
+                          patientCoordMm: [Number(ptMm[0].toFixed(1)), Number(ptMm[1].toFixed(1)), Number(ptMm[2].toFixed(1))] as const,
                           slicePlaneSummary: `${pose.dasar} tilt=[${pose.sudut.map((n) => Math.round(n)).join('°,')}°] shift=[${pose.geserMm.map((n) => Math.round(n)).join(',')} mm]`,
                           labelNama: seg.labelNama,
                           voxelCount: seg.jumlahVoksel,
@@ -688,8 +694,22 @@ export function VolumeDicomBagian() {
                           crossSectionalAreaMm2: seg.luasIrisanSeedMm2,
                           surfaceAreaMm2: seg.luasPermukaanMm2,
                           meanIntensity: Number(seg.rataIntensitas.toFixed(1)),
-                        })
-                        setSegPesan('Saved unverified spatial finding to Body->EMR clinical handoff bus.')
+                        }
+                        if (activePid) {
+                          setSegPesan('Saving unverified spatial finding to server clinical record…')
+                          void saveSpatialFindingToServer(activePid, localFinding).then((res) => {
+                            if (res.ok) {
+                              publishSpatialImagingFinding(res.data)
+                              setSegPesan(`Persisted unverified spatial finding (${res.data.id}) to patient clinical record; survives reload.`)
+                            } else {
+                              publishSpatialImagingFinding(localFinding)
+                              setSegPesan(`Saved to session Body->EMR bus only (server sync unavailable: ${res.error}).`)
+                            }
+                          })
+                        } else {
+                          publishSpatialImagingFinding(localFinding)
+                          setSegPesan('Saved unverified spatial finding to session Body->EMR handoff bus (select patient & sign in for server persistence).')
+                        }
                       }}
                       className="min-h-11 rounded-lg border border-cyan-500/40 bg-neutral-950 px-3 text-xs font-black text-cyan-200"
                     >

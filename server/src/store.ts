@@ -168,6 +168,7 @@ interface DB {
   visitMemberships?: Record<string, VisitMembership> // canonical Visit OS patient/clinician authorization registry
   facilityLayouts?: Record<string, import('./domains/facility-architect/facilityStore.js').ServerFacilityLayoutRecord>
   orchestration?: Record<string, unknown> // persistent transactional orchestration runtime state
+  spatialFindings?: Record<string, ServerSpatialFindingRecord[]> // persisted Body->EMR 3D volumetric spatial findings per patient
 }
 
 // A real patient/doctor-submitted price for a facility, optionally scoped to
@@ -2011,4 +2012,93 @@ export function getOrchestrationSnapshot(): Record<string, unknown> | undefined 
 export function saveOrchestrationSnapshot(snapshot: Record<string, unknown>): void {
   db.orchestration = snapshot
   save()
+}
+
+export interface ServerSpatialFindingReview {
+  reviewedAt: string
+  reviewerUserId: string
+  reviewerName: string
+  reviewerEmail: string
+  verdict: 'verified' | 'amended' | 'rejected'
+  clinicianNote: string
+}
+
+export interface ServerSpatialFindingRecord {
+  id: string
+  patientId: string
+  createdAt: string
+  createdByUserId: string
+  createdByRole: string
+  origin: 'body-spatial-volume-engine'
+  clinicallyReviewed: boolean
+  requiresClinicianVerification: true
+  modality: string
+  seriesUid: string | null
+  volumeSha256Prefix: string | null
+  coordinateFrame: 'dicom_lps' | 'voxel_local'
+  voxelCoord: [number, number, number]
+  patientCoordMm: [number, number, number]
+  slicePlaneSummary: string
+  labelNama: string
+  voxelCount: number
+  volumeCm3: number | null
+  crossSectionalAreaMm2: number | null
+  surfaceAreaMm2: number | null
+  meanIntensity: number
+  review?: ServerSpatialFindingReview
+}
+
+const MAX_SPATIAL_FINDINGS_PER_PATIENT = 50
+
+export function listSpatialFindings(patientId: string): ServerSpatialFindingRecord[] {
+  if (!patientId || patientId in Object.prototype) return []
+  const map = db.spatialFindings
+  if (!map || !Object.prototype.hasOwnProperty.call(map, patientId)) return []
+  return [...(map[patientId] ?? [])]
+}
+
+export function addSpatialFinding(record: ServerSpatialFindingRecord): ServerSpatialFindingRecord {
+  if (!record.patientId || record.patientId in Object.prototype) {
+    throw new Error('invalid_patient_id')
+  }
+  if (!db.spatialFindings) db.spatialFindings = {}
+  const prev = Object.prototype.hasOwnProperty.call(db.spatialFindings, record.patientId)
+    ? (db.spatialFindings[record.patientId] ?? [])
+    : []
+  db.spatialFindings[record.patientId] = [record, ...prev].slice(0, MAX_SPATIAL_FINDINGS_PER_PATIENT)
+  save()
+  return record
+}
+
+export function findSpatialFindingById(id: string): ServerSpatialFindingRecord | null {
+  if (!id || !db.spatialFindings) return null
+  for (const [pid, list] of Object.entries(db.spatialFindings)) {
+    if (pid in Object.prototype || !Array.isArray(list)) continue
+    const hit = list.find((item) => item.id === id)
+    if (hit) return hit
+  }
+  return null
+}
+
+export function reviewSpatialFinding(
+  id: string,
+  review: ServerSpatialFindingReview,
+): ServerSpatialFindingRecord | null {
+  if (!id || !db.spatialFindings) return null
+  for (const [pid, list] of Object.entries(db.spatialFindings)) {
+    if (pid in Object.prototype || !Array.isArray(list)) continue
+    const idx = list.findIndex((item) => item.id === id)
+    if (idx === -1) continue
+    const updated: ServerSpatialFindingRecord = {
+      ...list[idx]!,
+      clinicallyReviewed: review.verdict !== 'rejected',
+      review,
+    }
+    const next = [...list]
+    next[idx] = updated
+    db.spatialFindings[pid] = next
+    save()
+    return updated
+  }
+  return null
 }
