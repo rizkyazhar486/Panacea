@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { AtlasSpatialControlsHost } from '../../lib/interaction/atlasSpatialControlsHost'
 import wasmLoaderPath from '@mediapipe/tasks-vision/vision_wasm_internal.js?url'
 import wasmBinaryPath from '@mediapipe/tasks-vision/vision_wasm_internal.wasm?url'
 import { boundedOrbit, clamp, pinchActive, readHand, smoothPointer, spreadDistance, type HandSample } from './spatialGestureMath'
@@ -17,6 +19,7 @@ type Mode = 'orbit' | 'select' | 'particles' | 'unfold'
 type Props = { unfold: number; onUnfold: (amount: number) => void; representation: AtlasRepresentation; onRepresentation: (mode: AtlasRepresentation) => void; onCommand: (command: SpatialCommand) => void; particles: number | null; onParticles: (value: number | null) => void }
 
 export default function SpatialHandControls({ onCommand, particles, onParticles, representation, onRepresentation, unfold, onUnfold }: Props) {
+  const spatialHost = useContext(AtlasSpatialControlsHost)
   const [open, setOpen] = useState(false)
   const [status, setStatus] = useState<'off' | 'loading' | 'live' | 'error'>('off')
   const [message, setMessage] = useState('')
@@ -184,22 +187,22 @@ export default function SpatialHandControls({ onCommand, particles, onParticles,
     }
   }
 
-  return (
-    <>
-    {pointer && <div aria-hidden="true" data-spatial-pointer className="pointer-events-none absolute inset-0 z-10">
-      <span className={`absolute block h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 ${pointer.pinched ? 'border-cyan-200 bg-cyan-300/50' : 'border-white/80 bg-transparent'}`}
-        style={{ left: `${pointer.x * 100}%`, top: `${pointer.y * 100}%` }} />
-    </div>}
-    {/* Centred in the band between the stage toolbar and the bottom controls, so it never covers either; the band itself lets drags through.
-        Below 1024px the pill would sit on the body itself; camera gestures are a large-screen aid, so it shows there only,
-        except while the camera runs, when Stop must stay reachable. */}
-    <div className={`pointer-events-none absolute bottom-14 right-2 top-14 z-20 flex max-w-[min(14rem,70%)] flex-col items-end justify-center text-xs text-white${cameraActive ? '' : ' max-lg:hidden'}`} data-spatial-hand-controls="v1">
-      <div className="pointer-events-auto flex gap-1">
+  const controls = (
+    <div className={spatialHost
+      ? 'text-xs text-white'
+      : 'pointer-events-none absolute bottom-14 right-2 top-14 z-20 flex max-w-[min(14rem,70%)] flex-col items-end justify-center text-xs text-white'
+    } data-spatial-hand-controls="v1">
+      <div className="pointer-events-auto flex items-center gap-1">
+        {spatialHost && status === 'live' && (
+          <span role="status" title="Camera active" className="size-2 shrink-0 rounded-full bg-cyan-300">
+            <span className="sr-only">Camera active</span>
+          </span>
+        )}
         {cameraActive && <button type="button" className="min-h-11 rounded-lg border border-red-300/50 bg-black/85 px-3 font-semibold" onClick={stop}>Stop camera</button>}
-        <button type="button" aria-expanded={open} className="min-h-11 rounded-lg border border-cyan-300/40 bg-black/85 px-3 font-semibold" onClick={() => setOpen(!open)}>Spatial{status === 'live' ? ' · camera on' : ''}</button>
+        <button type="button" aria-expanded={open} className="min-h-11 rounded-lg border border-cyan-300/40 bg-black/85 px-3 font-semibold" onClick={() => setOpen(!open)}>Spatial{!spatialHost && status === 'live' ? ' · camera on' : ''}</button>
       </div>
       {/* Collapsing keeps the camera and preview mounted so gestures run with the body unobstructed; Stop stays visible. */}
-      <div hidden={!open} className="pointer-events-auto mt-1 min-h-0 max-h-[26rem] space-y-2 overflow-auto rounded-lg border border-white/20 bg-black/95 p-2">
+      <div hidden={!open} data-spatial-panel className="pointer-events-auto mt-1 min-h-0 max-h-[26rem] space-y-2 overflow-auto rounded-lg border border-white/20 bg-black/95 p-2">
         <p>Optional camera gestures. No headset. This is a visual reference, not a clinical measurement or surgical control.</p>
         {/* Start only: the band above owns the one Stop control. */}
         {!cameraActive && <button type="button" className="min-h-11 w-full rounded border border-white/30 px-2" onClick={() => void start()}>Start camera</button>}
@@ -231,6 +234,15 @@ export default function SpatialHandControls({ onCommand, particles, onParticles,
         <p className="text-neutral-300">Particles are sampled from visible reference geometry; spread is illustrative, not tissue deformation or CFD.</p>
       </div>
     </div>
+  )
+
+  return (
+    <>
+      {pointer && <div aria-hidden="true" data-spatial-pointer className="pointer-events-none absolute inset-0 z-10">
+        <span className={`absolute block h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 ${pointer.pinched ? 'border-cyan-200 bg-cyan-300/50' : 'border-white/80 bg-transparent'}`}
+          style={{ left: `${pointer.x * 100}%`, top: `${pointer.y * 100}%` }} />
+      </div>}
+      {spatialHost === undefined ? controls : spatialHost && createPortal(controls, spatialHost)}
     </>
   )
 }

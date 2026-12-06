@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
+import tailwindcss from '@tailwindcss/vite'
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || '@playwright/test')
 
 // Only the camera and detector are substituted in the deterministic lifecycle suite.
 const realDetector = process.env.SPATIAL_REAL_DETECTOR === '1'
 const server = await createServer({ configFile: false, logLevel: 'error', esbuild: { jsx: 'automatic' },
-  server: { host: '127.0.0.1', port: 0 }, optimizeDeps: { noDiscovery: true, include: ['react','react-dom/client','react/jsx-runtime','react/jsx-dev-runtime','three', ...(realDetector ? ['@mediapipe/tasks-vision'] : [])] },
-  plugins: [{
+  server: { host: '127.0.0.1', port: 0 }, optimizeDeps: { noDiscovery: true, include: ['react','react-dom','react-dom/client','react/jsx-runtime','react/jsx-dev-runtime','three', ...(realDetector ? ['@mediapipe/tasks-vision'] : [])] },
+  plugins: [tailwindcss(), {
     name: 'spatial-acceptance-fixture', enforce: 'pre',
     resolveId(id) { if (!realDetector && id === '@mediapipe/tasks-vision') return '\0qa-hand-detector' },
     load(id) {
@@ -19,7 +20,7 @@ const server = await createServer({ configFile: false, logLevel: 'error', esbuil
     configureServer(dev) {
       dev.middlewares.use('/spatial-test', (_req, res) => {
         res.setHeader('Content-Type','text/html')
-        res.end('<meta name="viewport" content="width=device-width"><style>.atlas-stage{position:relative;width:360px;height:420px}.h-full{height:100%}.w-full{width:100%}.atlas-stage .absolute{position:absolute}.right-2{right:8px}.top-2{top:8px}</style><div id="root"></div><script type="module" src="/scripts/qa/spatial-hand-fixture.tsx"></script>')
+        res.end('<meta name="viewport" content="width=device-width"><div id="root"></div><script type="module" src="/scripts/qa/spatial-hand-fixture.tsx"></script>')
       })
     },
   }],
@@ -90,6 +91,60 @@ try {
       requests:qa.requests, endedTracks:qa.tracks.filter(t => t.readyState === 'ended').length,
       syntheticDetectorFrames:isReal ? null : qa.frames,
     }), realDetector)}))
+    await page.close()
+  }
+  for (const width of [320, 390]) {
+    const page = await browser.newPage({ viewport: { width, height: 844 }, hasTouch: true, reducedMotion: 'reduce' })
+    const errors = []
+    page.on('pageerror', error => errors.push(error.message))
+    await page.addInitScript(() => {
+      window.qa = { opened: 0, frames: 0, closed: 0 }
+      window.cameraRequests = 0
+      const acquire = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
+      navigator.mediaDevices.getUserMedia = async constraints => {
+        window.cameraRequests++
+        const stream = await acquire(constraints)
+        window.cameraTrack = stream.getVideoTracks()[0]
+        return stream
+      }
+    })
+    await page.goto(server.resolvedUrls.local[0] + 'spatial-test?phone')
+    const spatial = page.getByRole('button', { name: 'Spatial', exact: true })
+    const panel = page.locator('[data-spatial-panel]')
+    const canvas = page.locator('canvas')
+    await canvas.waitFor()
+    assert.equal(await canvas.count(), 1)
+    await spatial.tap()
+    const panelBounds = await panel.boundingBox()
+    assert.ok(panelBounds && panelBounds.x >= 0 && panelBounds.x + panelBounds.width <= width, 'Spatial options fit beside the Focus action')
+    const focus = page.getByRole('button', { name: 'Focus', exact: true })
+    await focus.tap()
+    assert.equal(await focus.getAttribute('aria-pressed'), 'true')
+    const spatialBounds = await spatial.boundingBox()
+    assert.ok(spatialBounds && spatialBounds.height >= 44, 'Spatial has a 44 px touch target')
+    await page.getByLabel('Atlas appearance').selectOption('cyan')
+    await page.getByRole('slider', { name: 'Exploded view' }).press('End')
+    assert.equal(await page.getByRole('slider', { name: 'Exploded view' }).inputValue(), '1')
+    await page.getByRole('button', { name: 'More', exact: true }).tap()
+    await page.getByRole('button', { name: 'Scale', exact: true }).tap()
+    await page.getByRole('button', { name: 'Reset', exact: true }).tap()
+    assert.equal(await page.locator('output').textContent(), '1')
+    assert.equal(await page.evaluate(() => window.cameraRequests), 0)
+    for (const sheetAction of ['Open the inspector', 'Expand the inspector', 'Collapse the inspector']) {
+      await page.getByRole('button', { name: sheetAction }).press('Enter')
+      await page.getByLabel('Atlas appearance').selectOption('surface')
+    }
+    await page.getByRole('button', { name: 'Start camera' }).tap()
+    await page.getByText(/Camera active · local processing/).waitFor({ timeout: 60000 })
+    await spatial.tap()
+    assert.equal(await panel.isVisible(), false)
+    assert.equal(await page.getByTitle('Camera active', { exact: true }).isVisible(), true)
+    assert.equal(await page.evaluate(() => window.cameraTrack.readyState), 'live')
+    await page.getByRole('button', { name: 'Stop camera' }).tap()
+    assert.equal(await page.evaluate(() => window.cameraTrack.readyState), 'ended')
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width)
+    assert.deepEqual(errors, [])
+    console.log(JSON.stringify({ phoneWidth: width, canvases: 1, cameraRequests: 1, endedTracks: 1 }))
     await page.close()
   }
   const page = await browser.newPage({ viewport: {width:820,height:1180}, reducedMotion:'reduce' })

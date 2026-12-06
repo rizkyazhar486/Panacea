@@ -4,9 +4,10 @@
 // These shells arrange what they are given. They own only what is purely about layout: the sheet's drag
 // gesture and the measured height it snaps within.
 
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { nextSnap, sheetHeight, snapAfterDrag, type SheetSnap } from '../../engine/atlas-stage/sheetSnap'
 import type { AtlasPlateMode } from '../../engine/atlas-stage/stageLayers'
+import { AtlasSpatialControlsHost } from '../../../../lib/interaction/atlasSpatialControlsHost'
 import { useReportAtlasStageInView } from '../../../../lib/interaction/atlasStageInView'
 import { STAGE_CSS, STAGE_ROOT_CLASS, TONE, eyebrow, glass, rootFrame, stageGlow, subtleButton } from './stageTokens'
 
@@ -159,6 +160,7 @@ export interface PhoneStageProps extends StageSlots {
 export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, referenceChip, tabs, inspectorHeader, inspectorBody, simulation, scaleControl, resetButton, depthBadge, peekTitle, peekAction, sheet, onSheet, depthWords }: PhoneStageProps) {
   // Simple by default: the body, its name when tapped, and the depth words. Everything else waits behind "More".
   const [more, setMore] = useState(false)
+  const [spatialHost, setSpatialHost] = useState<HTMLDivElement | null>(null)
   const moreButton = (
     <button type="button" onClick={() => setMore((m) => !m)} aria-pressed={more} data-atlas-more className="as-focus as-fade"
       style={{ ...glass, minHeight: 44, borderRadius: 9999, padding: '0 16px', color: TONE.text, fontSize: 13, fontWeight: 800, cursor: 'pointer' }}>
@@ -205,7 +207,7 @@ export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, re
       <style>{STAGE_CSS}</style>
       <div className={STAGE_ROOT_CLASS}>
         <div ref={stageRef} style={{ ...rootFrame, height: 'clamp(540px, calc(100dvh - 160px), 720px)', minHeight: 540, position: 'relative', background: TONE.bg }}>
-          <div style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: canvasInset }}>{viewer}</div>
+          <div style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: canvasInset }}><AtlasSpatialControlsHost.Provider value={spatialHost}>{viewer}</AtlasSpatialControlsHost.Provider></div>
           {/* The HUD layer lies over the canvas; only its controls take pointer events, so taps and drags reach the body. */}
           <div style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: SHEET_PEEK, pointerEvents: 'none' }}>
             <div aria-hidden style={stageGlow} />
@@ -250,13 +252,18 @@ export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, re
             >
               <span aria-hidden style={{ width: 44, height: 5, borderRadius: 3, background: TONE.lineStrong }} />
             </button>
-            <div style={{ flex: 'none', padding: '0 14px 10px' }}>
+            <div style={{ position: 'relative', flex: 'none', padding: '0 14px 10px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, minHeight: 40 }}>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: 16, fontWeight: 800, color: TONE.text, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{peekTitle}</div>
                   <div style={{ marginTop: 2 }}>{referenceChip}</div>
                 </div>
-                {peekAction}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                  <div ref={setSpatialHost} data-atlas-spatial-dock style={{
+                    '--atlas-spatial-room': `${sheet === 'full' ? height - 140 : stageHeight - height - 55}px`,
+                  } as CSSProperties} />
+                  {peekAction}
+                </div>
               </div>
               <div style={{ marginTop: 8 }}>{more ? tabs : depthWords}</div>
             </div>
