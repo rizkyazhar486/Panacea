@@ -1,7 +1,8 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { PlaneViewer } from '../../components/PlaneViewerMpr'
 import { IrisMiringViewer, type SlabIris } from '../../components/digital-twin/IrisMiringViewer'
-import { POSE_AWAL, type PoseIris } from '../../lib/pencitraan/bidangIris'
+import { POSE_AWAL, bidangPotongDariPose, type PoseIris } from '../../lib/pencitraan/bidangIris'
+import { buatRuangPasien } from '../../lib/pencitraan/ruangPasien'
 import { skalaBidang } from '../../lib/ukurMpr'
 import { kursorKeKotak, type KursorVoksel } from '../../lib/sinkronMpr3d'
 import { lapisanAwalCt, lapisanAwalRelatif, type LapisanVolume } from '../../lib/lapisanVolume'
@@ -74,6 +75,7 @@ export function VolumeDicomBagian() {
   const [lapisan, setLapisan] = useState<LapisanVolume[]>([])
   const [halus, setHalus] = useState(1.5)
   const [bidang, setBidang] = useState<BidangMiring>(BIDANG_AWAL)
+  const [potongPose, setPotongPose] = useState<{ aktif: boolean; balik: boolean }>({ aktif: false, balik: false })
   // MPR sinkron: satu kursor voksel untuk tiga bidang DAN penanda 3D.
   const [kursor, setKursor] = useState<KursorVoksel>({ x: 0, y: 0, z: 0 })
   const [jendela, setJendela] = useState({ pusat: 40, lebar: 400 })
@@ -171,6 +173,7 @@ export function VolumeDicomBagian() {
     setAtas(jendela.atas)
     setPotong([1, 1, 1])
     setPose(POSE_AWAL)
+    setPotongPose({ aktif: false, balik: false })
     setKursor({ x: Math.floor(volume.volume.kolom / 2), y: Math.floor(volume.volume.baris / 2), z: Math.floor(volume.volume.kedalaman / 2) })
     setJendela(citra[0].modalitas === 'CT' ? { pusat: 40, lebar: 400 } : { pusat: (jendela.bawah + jendela.atas) / 2, lebar: Math.max(1, jendela.atas - jendela.bawah) })
     // Lapisan awal: kelas HU bersumber untuk CT; pecahan jendela tanpa nama jaringan untuk MRI.
@@ -183,6 +186,11 @@ export function VolumeDicomBagian() {
   }, [])
 
   const siap = keadaan.tahap === 'siap' ? keadaan : null
+  const ruangPasien = useMemo(() => (siap ? buatRuangPasien(siap.volume) : null), [siap])
+  const bidangKotakPose = useMemo(
+    () => (ruangPasien && potongPose.aktif ? bidangPotongDariPose(ruangPasien, pose, potongPose.balik) : undefined),
+    [ruangPasien, pose, potongPose],
+  )
   const bidangMpr = useMemo(() => siap ? {
     aksial: ambilIrisanMpr(siap.volume, 'source', kursor),
     koronal: ambilIrisanMpr(siap.volume, 'cross-row', kursor),
@@ -276,7 +284,7 @@ export function VolumeDicomBagian() {
           </div>
           <p className="mb-2.5 text-[11px] leading-relaxed text-neutral-600 dark:text-neutral-300">{MODE_RENDER.find((m) => m.id === mode)?.catatan}</p>
 
-          <VolumeDicom3D tekstur={keadaan.tekstur} mode={mode} pajanan={pajanan} ambangBawah={bawah} ambangAtas={atas} kepekatan={kepekatan} potong={potong} lapisan={lapisan} halus={halus} bidang={bidang} penanda={kursorKeKotak(kursor, keadaan.volume)} />
+          <VolumeDicom3D tekstur={keadaan.tekstur} mode={mode} pajanan={pajanan} ambangBawah={bawah} ambangAtas={atas} kepekatan={kepekatan} potong={potong} lapisan={lapisan} halus={halus} bidang={bidang} bidangKotak={bidangKotakPose} penanda={kursorKeKotak(kursor, keadaan.volume)} />
 
           {bidangMpr && (
             <div className="dark mt-2.5 rounded-2xl border border-white/10 bg-[#07090b] p-2 text-white" data-mpr-sync>
@@ -320,7 +328,7 @@ export function VolumeDicomBagian() {
                 const t = keadaan.tekstur
                 const resep = buatResep(
                   { jumlahBerkas: keadaan.sha256.length, sha256: keadaan.sha256, modalitas: keadaan.modalitas, voxel: [t.lebar, t.tinggi, t.dalam], fisikMm: t.fisikMm },
-                  { mode, ambangBawah: bawah, ambangAtas: atas, kepekatan, pajanan, potong, halus, lapisan, bidang },
+                  { mode, ambangBawah: bawah, ambangAtas: atas, kepekatan, pajanan, potong, halus, lapisan, bidang, ...(potongPose.aktif ? { poseIris: pose, potongPose } : {}) },
                   new Date(),
                 )
                 const url = URL.createObjectURL(new Blob([JSON.stringify(resep, null, 2)], { type: 'application/json' }))
@@ -338,6 +346,8 @@ export function VolumeDicomBagian() {
                   const p = r.parameter
                   setMode(p.mode); setBawah(p.ambangBawah); setAtas(p.ambangAtas); setKepekatan(p.kepekatan)
                   setPajanan(p.pajanan); setPotong(p.potong); setHalus(p.halus); setBidang(p.bidang ?? BIDANG_AWAL); if (p.lapisan.length) setLapisan(p.lapisan)
+                  setPose(p.poseIris ?? POSE_AWAL)
+                  setPotongPose(p.potongPose ?? { aktif: false, balik: false })
                   const c = cocokkanResep(r, { sha256: keadaan.sha256, seriesUid: keadaan.seriesUid })
                   setPesanResep(c.status === 'identik'
                     ? { nada: 'ok', teks: 'Same files, same renderer version: this view reproduces the recipe.' }
@@ -356,10 +366,51 @@ export function VolumeDicomBagian() {
                 <div className="text-[10px] font-black uppercase tracking-[.12em] text-neutral-500">3D clipping</div>
                 <p className="mt-0.5 text-[10.5px] leading-snug text-neutral-500 dark:text-neutral-400">Trim the loaded voxels along each axis to inspect internal spatial relationships. This is a crop, not segmentation.</p>
               </div>
-              <button type="button" onClick={() => setPotong([1, 1, 1])} className="min-h-11 shrink-0 rounded-lg border border-neutral-300/70 px-3 text-[11px] font-black dark:border-white/15">Reset</button>
+              <button type="button" onClick={() => { setPotong([1, 1, 1]); setPotongPose({ aktif: false, balik: false }); setBidang({ ...BIDANG_AWAL, aktif: false }) }} className="min-h-11 shrink-0 rounded-lg border border-neutral-300/70 px-3 text-[11px] font-black dark:border-white/15">Reset</button>
             </div>
-            <label className="mt-2 flex items-center gap-2 text-[11px] font-bold text-ink dark:text-white" data-oblique-plane>
-              <input type="checkbox" checked={bidang.aktif} onChange={(e) => setBidang({ ...bidang, aktif: e.target.checked })} aria-label="Oblique cut plane" className="h-5 w-5" />
+            <label className="mt-2 flex min-h-11 items-center gap-2 text-[11px] font-bold text-ink dark:text-white" data-patient-space-clip>
+              <input
+                type="checkbox"
+                checked={potongPose.aktif}
+                onChange={(e) => {
+                  const aktif = e.target.checked
+                  setPotongPose((p) => ({ ...p, aktif }))
+                  if (aktif) setBidang((b) => ({ ...b, aktif: false }))
+                }}
+                aria-label="Cut 3D at 6-DoF oblique slice (patient space)"
+                className="h-5 w-5"
+              />
+              Cut 3D at 6-DoF oblique slice (patient space)
+            </label>
+            {potongPose.aktif && (
+              <div className="mb-1.5 flex flex-wrap items-center gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-2 text-[10.5px]" data-patient-space-status>
+                <span className="font-mono font-bold text-emerald-800 dark:text-emerald-200">
+                  {ruangPasien?.orientasi === 'dicom' ? 'DICOM LPS mm' : 'Local voxel mm'}
+                  {ruangPasien && ruangPasien.geserIrisDerajat > 0.5 ? ` · Gantry ${ruangPasien.geserIrisDerajat.toFixed(1)}°` : ''}
+                  {` · ${pose.dasar} [${pose.sudut.map((s) => `${Math.round(s)}°`).join(', ')}] · ${pose.geserMm[2].toFixed(1)} mm`}
+                </span>
+                <button
+                  type="button"
+                  aria-pressed={potongPose.balik}
+                  onClick={() => setPotongPose((p) => ({ ...p, balik: !p.balik }))}
+                  className="ml-auto min-h-11 rounded-lg border border-emerald-600/35 bg-white/80 px-3 text-[11px] font-black text-emerald-900 dark:border-emerald-300/30 dark:bg-emerald-950/60 dark:text-emerald-100"
+                >
+                  Flip cut side
+                </button>
+              </div>
+            )}
+            <label className="mt-1 flex min-h-11 items-center gap-2 text-[11px] font-bold text-ink dark:text-white" data-oblique-plane>
+              <input
+                type="checkbox"
+                checked={bidang.aktif}
+                onChange={(e) => {
+                  const aktif = e.target.checked
+                  setBidang({ ...bidang, aktif })
+                  if (aktif) setPotongPose((p) => ({ ...p, aktif: false }))
+                }}
+                aria-label="Oblique cut plane"
+                className="h-5 w-5"
+              />
               Oblique cut plane — tilt, rotate and slide freely
             </label>
             {bidang.aktif && (

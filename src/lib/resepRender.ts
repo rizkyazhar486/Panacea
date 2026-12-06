@@ -11,6 +11,7 @@
 // pasien, sedangkan resep dimaksudkan untuk dibagikan. Sidik berkas sudah cukup.
 import type { LapisanVolume } from './lapisanVolume'
 import { BIDANG_AWAL, JARAK_MAKS, type BidangMiring } from './bidangPotong'
+import { poseDariJson, type PoseIris } from './pencitraan/bidangIris'
 
 export const FORMAT_RESEP = 'panacea-volume-recipe'
 export const VERSI_RESEP = 1
@@ -40,6 +41,10 @@ export interface ParameterResep {
   lapisan: LapisanVolume[]
   /** Bidang potong miring; resep lama tanpa bidang dimuat dengan bidang mati. */
   bidang?: BidangMiring
+  /** Pose irisan miring 6-DoF ruang pasien untuk pemotongan 3D (opsional). */
+  poseIris?: PoseIris
+  /** Status aktif & balik pemotongan 3D berdasarkan pose ruang pasien (opsional). */
+  potongPose?: { aktif: boolean; balik: boolean }
 }
 export interface ResepRender {
   format: typeof FORMAT_RESEP
@@ -86,6 +91,19 @@ export function bacaResep(json: unknown): ResepRender {
     nama: String(l?.nama ?? '').slice(0, 60), bawah: angka(l?.bawah, -1e6, 1e6), atas: angka(l?.atas, -1e6, 1e6),
     warna: /^#[0-9a-f]{6}$/i.test(l?.warna) ? l.warna : '#ffffff', opasitas: angka(l?.opasitas, 0, 1), aktif: l?.aktif === true,
   })) : []
+  let poseIris: PoseIris | undefined
+  if (p.poseIris !== undefined) {
+    const parsedPose = poseDariJson(p.poseIris)
+    if (!parsedPose) throw new Error('recipe oblique pose is malformed')
+    poseIris = parsedPose
+  }
+  let potongPose: { aktif: boolean; balik: boolean } | undefined
+  if (p.potongPose !== undefined) {
+    if (!p.potongPose || typeof p.potongPose !== 'object' || typeof p.potongPose.aktif !== 'boolean') {
+      throw new Error('recipe patient-space cut toggle is malformed')
+    }
+    potongPose = { aktif: p.potongPose.aktif, balik: p.potongPose.balik === true }
+  }
   return {
     format: FORMAT_RESEP, versi: VERSI_RESEP, renderer: String(r.renderer ?? ''), dibuat: String(r.dibuat ?? ''),
     data: {
@@ -101,6 +119,8 @@ export function bacaResep(json: unknown): ResepRender {
         aktif: p.bidang.aktif === true, kemiringanDerajat: angka(p.bidang.kemiringanDerajat, 0, 180),
         putaranDerajat: angka(p.bidang.putaranDerajat, 0, 360), posisi: angka(p.bidang.posisi, -JARAK_MAKS, JARAK_MAKS),
       },
+      ...(poseIris !== undefined ? { poseIris } : {}),
+      ...(potongPose !== undefined ? { potongPose } : {}),
     },
     batas: BATAS_RESEP,
   }
