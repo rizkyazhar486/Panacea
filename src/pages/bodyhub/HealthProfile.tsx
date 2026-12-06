@@ -8,8 +8,6 @@ import { subscribeDataUpdates } from '../../lib/dataSync'
 import { Fold, FoldGroup } from '../../shared/ui/Fold'
 import { Prosa } from '../../components/Prosa'
 import { KolomAngka } from '../../components/KolomAngka'
-import { simpanTeks } from '../../lib/unduh'
-import { bacaTeksBia, PERINTAH_BACA } from '../../lib/biaGambar'
 import { hariIni } from '../../lib/tanggal'
 import { Link } from 'react-router-dom'
 import { Field, inputClass, Button, Badge, SearchableSelect } from '../../components/ui'
@@ -23,12 +21,11 @@ import { healthWebhookUrl } from '../../domains/devices/engine/healthWebhookUrl'
 import { SyncSignIn } from './SyncSignIn'
 import { useStore } from '../../lib/store'
 import { mergeDemoStored } from '../../lib/profile'
-import { latestOfDays, parseHealthFile, parseHealthFileSeries, type DayHourGrids, type HourProfiles, type ImportResult } from '../../lib/healthImport'
+import type { DayHourGrids, HourProfiles, ImportResult } from '../../lib/healthImport'
 import { getVitals, mergeVitals, syncedToday } from '../../lib/healthVitals'
 import { readUnifiedLocalVitals, recoverSameUserVitalsIntoScope } from '../../domains/identity/localRecovery'
 import { foldsOpenForSession } from '../../shared/ui/foldsPreference'
 import { catatRiwayatHarian, deretMetrik } from '../../lib/riwayatVitals'
-import { parseWorkouts, parseHrNotifications } from '../../lib/workoutImport'
 import { mergeWorkouts, mergeHrNotifications } from '../../lib/workoutStore'
 import { diagnose, type SyncDiagnosis } from '../../lib/syncDiagnostics'
 import { generateInsights } from '../../lib/healthInsights'
@@ -324,6 +321,7 @@ export function HealthProfile() {
    */
   async function bacaGambarBia(file: File, current: () => boolean): Promise<ImportResult> {
     setNote('Reading image…')
+    const { bacaTeksBia, PERINTAH_BACA } = await import('../../lib/biaGambar')
     const teks = await readPersonalHealthImage(file, current, async (dataUrl) => {
       try {
         const r = await api.aiVision(dataUrl, PERINTAH_BACA)
@@ -349,6 +347,11 @@ export function HealthProfile() {
     }
     setNote('Reading file…'); setErr('')
     try {
+      const [{ latestOfDays, parseHealthFile, parseHealthFileSeries }, { parseWorkouts, parseHrNotifications }] = await Promise.all([
+        import('../../lib/healthImport'),
+        import('../../lib/workoutImport'),
+      ])
+      if (!current()) return
       // Gambar ditangani jalur tersendiri: aplikasi timbangan seperti Moving
       // Life sering tidak punya tombol ekspor sama sekali, jadi tangkapan layar
       // adalah SATU-SATUNYA bentuk data yang bisa dibawa keluar penggunanya.
@@ -428,7 +431,8 @@ export function HealthProfile() {
     }
   }
 
-  function download(name: string, text: string, type: string) {
+  async function download(name: string, text: string, type: string) {
+    const { simpanTeks } = await import('../../lib/unduh')
     void simpanTeks(text, name, type, 'Panaceamed.id')
   }
   function exportJson() {
