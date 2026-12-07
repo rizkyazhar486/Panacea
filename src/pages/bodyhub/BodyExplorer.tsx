@@ -1057,7 +1057,7 @@ export function BodyExplorer() {
         {/* Satu panel bertab menggantikan empat deret pilihan yang dulu
             ditumpuk sekaligus. Isinya sama persis, cuma tidak semuanya
             berteriak bersamaan. */}
-        <Fold label="Explore">
+        <Fold label="Explore" defaultOpen={Boolean(requestedFindingId || requestedTabParam === 'pencitraan-volumetrik')}>
         <div className="mt-4">
           {/* Tujuh tab tidak muat dibagi rata di layar 390px — dipaksa
               flex-1 membuat halamannya menggulir ke samping, dan itu terukur:
