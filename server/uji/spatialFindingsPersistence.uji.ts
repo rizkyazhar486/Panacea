@@ -172,6 +172,9 @@ try {
 
   // 9. Doctor review provenance preserves clinicallyReviewed: false (Owner Phase Policy C6 deferred)
   assert.equal((await srv.call('PATCH', `/api/clinical/spatial-findings/${docFindingId}/review`, patA.token, { verdict: 'verified' })).status, 403)
+  assert.equal((await srv.call('PATCH', `/api/clinical/spatial-findings/${docFindingId}/review`, patB.token, { verdict: 'verified' })).status, 403)
+  assert.equal((await srv.call('GET', `/api/clinical/spatial-findings/item/${selfFindingId}`, patB.token)).status, 403)
+  assert.equal((await srv.call('PATCH', `/api/clinical/spatial-findings/${selfFindingId}`, patB.token, { labelNama: 'Cross-patient tamper' })).status, 403)
   assert.equal((await srv.call('PATCH', `/api/clinical/spatial-findings/${docFindingId}/review`, owner.token, { verdict: 'verified' })).status, 403)
   assert.equal((await srv.call('PATCH', `/api/clinical/spatial-findings/${docFindingId}/review`, doc.token, { verdict: 'amended', clinicianNote: '' })).status, 400)
   assert.equal((await srv.call('PATCH', '/api/clinical/spatial-findings/spf_missing/review', doc.token, { verdict: 'verified' })).status, 404)

@@ -1044,6 +1044,7 @@ function AutoSyncCard() {
   // Rotating silently swaps the token and breaks the phone until the new link is
   // pasted over the old one. That consequence has to be on screen, not implied.
   const [baruDiputar, setBaruDiputar] = useState(false)
+  const [revoked, setRevoked] = useState(false)
 
   async function rotate() {
     if (!confirm(
@@ -1052,11 +1053,25 @@ function AutoSyncCard() {
       + 'no data from your iPhone will arrive.\n\n'
       + 'Do this if your link was ever sent to someone else, captured in a screenshot, or pasted somewhere public.'
     )) return
+    setRevoked(false)
     setBaruDiputar(false)
     setBusy(true)
     try {
       setToken(await api.rotateHealthWebhookToken())
       setBaruDiputar(true)
+    } finally { setBusy(false) }
+  }
+  async function revoke() {
+    if (!confirm(
+      'Revoke private sync link?\n\n'
+      + 'Your iPhone Health Auto Export webhook stops working immediately until you create a new link.'
+    )) return
+    setBaruDiputar(false)
+    setBusy(true)
+    try {
+      await api.revokeHealthWebhookToken()
+      setToken(null)
+      setRevoked(true)
     } finally { setBusy(false) }
   }
   async function copy() {
@@ -1134,22 +1149,42 @@ function AutoSyncCard() {
         </div>
       )}
 
+      {revoked && (
+        <div data-webhook-revoked="true" className="mt-3 rounded-xl border border-rose-300 bg-rose-50 p-3 dark:border-rose-500/30 dark:bg-rose-500/10">
+          <div className="text-[12px] font-black text-rose-800 dark:text-rose-200">Private sync link revoked</div>
+          <p className="mt-1 text-[11px] leading-relaxed text-rose-900 dark:text-rose-100/90">
+            Incoming iPhone webhook requests are now rejected until you explicitly generate a new sync link.
+          </p>
+        </div>
+      )}
+
       <Link to="/health-data/tutorial"
         className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-emerald-600/20 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800 transition hover:bg-emerald-100 dark:border-emerald-500/25 dark:bg-emerald-500/15 dark:text-emerald-200">
         <span>Open complete setup guide (8 steps, ~5 min)</span>
         <IconChevronRight size={16} className="shrink-0" />
       </Link>
 
-      <button
-        onClick={rotate}
-        disabled={busy || !token}
-        className="mt-3 w-full cursor-pointer rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-700 transition hover:bg-rose-100 disabled:opacity-50 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
-      >
-        {busy ? 'Working…' : 'Create a new link (if the old one leaked)'}
-      </button>
+      <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+        <button
+          type="button"
+          onClick={rotate}
+          disabled={busy || (!token && !revoked)}
+          className="min-h-11 flex-1 cursor-pointer rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-700 transition hover:bg-rose-100 disabled:opacity-50 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
+        >
+          {busy ? 'Working…' : revoked ? 'Create a new sync link' : 'Create a new link (if the old one leaked)'}
+        </button>
+        <button
+          type="button"
+          data-revoke-health-webhook
+          onClick={revoke}
+          disabled={busy || !token}
+          className="min-h-11 cursor-pointer rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-800 transition hover:bg-slate-50 disabled:opacity-45 dark:border-white/15 dark:bg-white/5 dark:text-white"
+        >
+          Revoke link
+        </button>
+      </div>
       <p className="mt-1 text-[10px] leading-relaxed text-slate-500 dark:text-slate-400">
-        The old link stops working immediately afterwards, and you must update the URL in the app
-        before data can arrive again.
+        Rotating or revoking disables the old link immediately and requires updating Health Auto Export before data arrives again.
       </p>
     </AppleCard>
   )

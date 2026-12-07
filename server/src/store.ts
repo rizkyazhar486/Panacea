@@ -1308,6 +1308,11 @@ export function clearHealthSeries(email: string) {
 // the "Health Auto Export" app reading Apple HealthKit) push data to
 // POST /api/health-webhook/:token without a session login. The token itself is
 // the credential, so it's random, revocable, and never guessable from the email.
+export function peekHealthWebhookToken(email: string): string | null {
+  if (!db.healthWebhookTokens) return null
+  const existing = Object.entries(db.healthWebhookTokens).find(([, e]) => e === email)
+  return existing ? existing[0] : null
+}
 export function getHealthWebhookToken(email: string): string {
   if (!db.healthWebhookTokens) db.healthWebhookTokens = {}
   const existing = Object.entries(db.healthWebhookTokens).find(([, e]) => e === email)
@@ -1321,6 +1326,18 @@ export function rotateHealthWebhookToken(email: string): string {
   db.healthWebhookTokens[token] = email
   save()
   return token
+}
+export function revokeHealthWebhookToken(email: string): boolean {
+  if (!db.healthWebhookTokens) return false
+  let removed = false
+  for (const [t, e] of Object.entries(db.healthWebhookTokens)) {
+    if (e === email) {
+      delete db.healthWebhookTokens[t]
+      removed = true
+    }
+  }
+  if (removed) save()
+  return removed
 }
 export function emailForWebhookToken(token: string): string | undefined {
   // The token comes straight from the URL of an unauthenticated route. Only an entry this server issued may match:

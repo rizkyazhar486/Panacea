@@ -433,6 +433,7 @@ export function DeviceQuickSyncCard({ headerBadge }: { readonly headerBadge?: Re
                 <button
                   type="button"
                   data-pmd-native="true"
+                  disabled={appleLoading}
                   onClick={() => {
                     setAppleLoading(true)
                     api.rotateHealthWebhookToken()
@@ -443,9 +444,28 @@ export function DeviceQuickSyncCard({ headerBadge }: { readonly headerBadge?: Re
                       .catch(() => setWebhookError('Could not rotate webhook token'))
                       .finally(() => setAppleLoading(false))
                   }}
-                  className="pmd-btn-secondary min-h-[40px] cursor-pointer rounded-xl px-3.5 font-mono text-[11px] font-bold"
+                  className="pmd-btn-secondary min-h-11 cursor-pointer rounded-xl px-3.5 font-mono text-[11px] font-bold disabled:opacity-50"
                 >
                   Rotate Link
+                </button>
+                <button
+                  type="button"
+                  data-pmd-native="true"
+                  data-revoke-health-webhook
+                  disabled={appleLoading}
+                  onClick={() => {
+                    setAppleLoading(true)
+                    api.revokeHealthWebhookToken()
+                      .then(() => {
+                        setWebhookUrl(null)
+                        setStatusMsg('Private sync link revoked — iPhone pushes are blocked until you generate a new link.')
+                      })
+                      .catch(() => setWebhookError('Could not revoke webhook token'))
+                      .finally(() => setAppleLoading(false))
+                  }}
+                  className="pmd-btn-secondary min-h-11 cursor-pointer rounded-xl px-3.5 font-mono text-[11px] font-bold text-rose-700 disabled:opacity-50 dark:text-rose-300"
+                >
+                  Revoke Link
                 </button>
               </div>
             </div>

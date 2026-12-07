@@ -348,6 +348,7 @@ export function mountOrchestrationRoutes(app: Express) {
     const r = ensureRt().workflow.transitionHandover(req.params.id, nextState, Date.now())
     if (!r.ok) return res.status(r.status).json({ error: r.error })
     persistRt()
+    addAudit(u, `orchestration.handover_${nextState}`, r.data.handoverId)
     return res.json({ handover: r.data })
   })
 
