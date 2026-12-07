@@ -56,7 +56,7 @@ assert.equal(tennisReport.quality.abstain, false)
 assert.equal(tennisReport.provenance.isActualLidar, false, 'Monocular RGB video must never be labeled LiDAR')
 assert.ok((tennisReport.rangeOfMotionDeg ?? 0) > 60)
 assert.ok(tennisReport.observations.length >= 1)
-assert.equal(Object.keys(SPORT_BIOMECHANICS_REGISTRY).length, 7)
+assert.equal(Object.keys(SPORT_BIOMECHANICS_REGISTRY).length, 9)
 
 // 4. AI Synthesis Neural Safety Gate fail-closed checks
 assert.equal(evaluateAuthorizedNeuralIntent({
