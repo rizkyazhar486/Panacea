@@ -159,7 +159,15 @@ export interface SpatialImagingMeasurementItem {
   readonly controlPointsMm: readonly (readonly [number, number, number])[]
   readonly value: number
   readonly unit: 'mm' | 'deg' | 'mm2' | 'cm3'
-  readonly secondaryValues?: Readonly<Record<string, unknown>>
+  readonly secondaryValues?: {
+    readonly minorDiameterMm?: number
+    readonly orthogonalityDeg?: number
+    readonly ellipticalAreaMm2?: number
+    readonly perimeterMm?: number
+    readonly surfaceAreaMm2?: number
+    readonly sliceAreaMm2?: number
+    readonly deltaLpsMm?: readonly [number, number, number]
+  }
   readonly precisionDigits: number
   readonly calibrationStatus: 'calibrated_mm' | 'uncalibrated'
   readonly coordinateFrame: 'dicom_lps' | 'voxel_local'

@@ -649,10 +649,10 @@ export function VolumeDicomBagian() {
                       label: anotasiLabel.trim(),
                       note: anotasiNote.trim(),
                       patientCoordMm: ptMm,
-                      voxelCoord: [kursor.x, kursor.y, kursor.z],
+                      voxelCoord: [kursor.x, kursor.y, kursor.z] as const,
                       coordinateFrame: ruangPasien?.orientasi === 'dicom' ? 'dicom_lps' : aktifTemuan.coordinateFrame,
                       createdAt: new Date().toISOString(),
-                      clinicallyReviewed: false,
+                      clinicallyReviewed: false as const,
                     },
                     ...prev,
                   ].slice(0, 32))
