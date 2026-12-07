@@ -117,12 +117,12 @@ if (nii.ok) {
   near(p0[1], 20, 1e-5, 'nifti.lps.y')
   near(p0[2], 5, 1e-5, 'nifti.lps.z')
   // Segmented anisotropic 4x4x2 cube volume = 32 * (0.5 * 0.5 * 2.5) mm^3 = 20.0 mm^3 = 0.02 cm^3
-  const seg = tumbuhWilayah3D(vol0, { x: 3, y: 3, z: 1 }, { toleransi: 50, batasVoksel: 200, labelNama: 'Cube' })
+  const seg = tumbuhWilayah3D(vol0, { x: 3, y: 3, z: 1 }, { bawah: 450, atas: 550, maksVoksel: 200, labelNama: 'Cube' })
   assert.equal(seg.ok, true)
   if (seg.ok) {
-    assert.equal(seg.hasil.jumlahVoksel, 32)
-    assert.ok(seg.hasil.volumeCm3 !== null)
-    near(seg.hasil.volumeCm3, 0.02, 1e-5, 'anisotropic.seg.volumeCm3')
+    assert.equal(seg.jumlahVoksel, 32)
+    assert.ok(seg.volumeCm3 !== null)
+    near(seg.volumeCm3, 0.02, 1e-5, 'anisotropic.seg.volumeCm3')
   }
 }
 
