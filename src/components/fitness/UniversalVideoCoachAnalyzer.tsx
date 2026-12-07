@@ -1,14 +1,29 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
+  analyzeDistalTrajectory,
   analyzeMovementSequence,
+  compareBiomechanicsSessions,
   jointAngleDeg,
   SPORT_BIOMECHANICS_REGISTRY,
+  type BiomechanicsSessionSnapshot,
   type PoseKeyframe,
   type SportBiomechanicsId,
   type Vec3,
 } from '../../domains/personal-health/engine/universalBiomechanicsEngine'
 
-const SPORT_IDS: readonly SportBiomechanicsId[] = ['running', 'tennis', 'padel', 'golf', 'cycling', 'strength', 'swimming']
+const SPORT_IDS: readonly SportBiomechanicsId[] = ['running', 'tennis', 'football', 'basketball', 'swimming', 'cycling', 'strength', 'padel', 'golf']
+const SESSION_HISTORY_KEY = 'panacea.sports.biomechanics.sessions.v1'
+
+function readSavedSessions(): BiomechanicsSessionSnapshot[] {
+  try {
+    const raw = window.localStorage.getItem(SESSION_HISTORY_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed.slice(0, 24) : []
+  } catch {
+    return []
+  }
+}
 
 type JointPinKey = 'a' | 'b' | 'c'
 
@@ -37,9 +52,10 @@ export function UniversalVideoCoachAnalyzer() {
   const [playbackRate, setPlaybackRate] = useState<0.25 | 0.5 | 1>(0.5)
   const [draftPins, setDraftPins] = useState<Partial<Record<JointPinKey, { x: number; y: number }>>>({})
   const [samples, setSamples] = useState<PinnedSample[]>([])
+  const [savedSessions, setSavedSessions] = useState<BiomechanicsSessionSnapshot[]>(() => readSavedSessions())
 
   const spec = SPORT_BIOMECHANICS_REGISTRY[sportId]
-  const isUpper = sportId === 'tennis' || sportId === 'padel' || sportId === 'golf' || sportId === 'swimming'
+  const isUpper = sportId === 'tennis' || sportId === 'padel' || sportId === 'golf' || sportId === 'swimming' || sportId === 'basketball'
   const pinNames = JOINT_LABELS[isUpper ? 'upper' : 'lower']
 
   useEffect(() => {
@@ -112,6 +128,46 @@ export function UniversalVideoCoachAnalyzer() {
     fps: videoMeta.fps,
     meanLandmarkVisibility01: samples.length >= 2 ? 0.92 : 0,
   }), [sportId, keyframes, videoMeta, samples.length])
+
+  const trajectory = useMemo(
+    () => analyzeDistalTrajectory(keyframes, isUpper ? 'upper' : 'lower'),
+    [keyframes, isUpper],
+  )
+
+  const currentSnapshot = useMemo<BiomechanicsSessionSnapshot | null>(() => {
+    if (report.quality.abstain || report.rangeOfMotionDeg === null || report.peakAngularVelocityDegPerSec === null || report.primaryJointAnglesDeg.length === 0) {
+      return null
+    }
+    const meanAngle = report.primaryJointAnglesDeg.reduce((a, b) => a + b, 0) / report.primaryJointAnglesDeg.length
+    return {
+      id: `bio_${sportId}_${samples.length}`,
+      sportId,
+      recordedAtIso: new Date().toISOString(),
+      rangeOfMotionDeg: report.rangeOfMotionDeg,
+      peakAngularVelocityDegPerSec: report.peakAngularVelocityDegPerSec,
+      meanPrimaryAngleDeg: Number(meanAngle.toFixed(2)),
+      straightness01: trajectory.straightness01,
+      sampleCount: samples.length,
+    }
+  }, [report, sportId, samples.length, trajectory.straightness01])
+
+  const priorSportSession = useMemo(
+    () => savedSessions.find((s) => s.sportId === sportId) ?? null,
+    [savedSessions, sportId],
+  )
+
+  const longitudinalDelta = useMemo(() => {
+    if (!priorSportSession || !currentSnapshot) return null
+    return compareBiomechanicsSessions(priorSportSession, currentSnapshot)
+  }, [priorSportSession, currentSnapshot])
+
+  const saveCurrentSession = () => {
+    if (!currentSnapshot) return
+    const entry: BiomechanicsSessionSnapshot = { ...currentSnapshot, id: `bio_${Date.now()}` }
+    const next = [entry, ...savedSessions].slice(0, 24)
+    setSavedSessions(next)
+    try { window.localStorage.setItem(SESSION_HISTORY_KEY, JSON.stringify(next)) } catch { /* ignore storage quota */ }
+  }
 
   const latestSample = samples[samples.length - 1]
   const latestAngle = latestSample
@@ -206,6 +262,15 @@ export function UniversalVideoCoachAnalyzer() {
                   className="absolute inset-0 h-full w-full cursor-crosshair"
                   aria-label="Tap 3 joint landmarks on video frame to measure joint angle"
                 >
+                  {trajectory.points.length >= 2 && (
+                    <polyline
+                      fill="none"
+                      stroke="#38bdf8"
+                      strokeWidth="0.006"
+                      strokeDasharray="0.015 0.01"
+                      points={trajectory.points.map((pt) => `${pt.x},${pt.y}`).join(' ')}
+                    />
+                  )}
                   {latestSample && (
                     <>
                       <line x1={latestSample.a.x} y1={latestSample.a.y} x2={latestSample.b.x} y2={latestSample.b.y} stroke="#22d3ee" strokeWidth="0.008" />
@@ -298,6 +363,35 @@ export function UniversalVideoCoachAnalyzer() {
                 <p className="mt-1 text-[10px] text-slate-400">{obs.confidenceNote}</p>
               </div>
             ))
+          )}
+
+          {trajectory.points.length >= 2 && (
+            <div data-sports-trajectory="v1" className="rounded-xl border border-cyan-400/25 bg-cyan-500/10 p-2.5 text-[11px] text-cyan-100">
+              <div className="font-bold">Distal Trajectory ({trajectory.landmark})</div>
+              <div className="mt-0.5 font-mono text-[10.5px]">
+                Efficiency {trajectory.straightness01 !== null ? `${Math.round(trajectory.straightness01 * 100)}%` : '—'} · Peak speed {trajectory.peakSpeedNormPerSec !== null ? `${trajectory.peakSpeedNormPerSec.toFixed(2)} norm/s` : '—'} · Path {trajectory.pathLengthNorm !== null ? trajectory.pathLengthNorm.toFixed(3) : '—'}
+              </div>
+            </div>
+          )}
+
+          {currentSnapshot && (
+            <div data-sports-longitudinal="v1" className="space-y-1.5 rounded-xl border border-white/10 bg-slate-900 p-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-slate-200">Longitudinal Session Tracking</span>
+                <button
+                  type="button"
+                  onClick={saveCurrentSession}
+                  className="min-h-11 rounded-lg border border-emerald-400/40 bg-emerald-500/15 px-2.5 text-[11px] font-bold text-emerald-200"
+                >
+                  Save Session
+                </button>
+              </div>
+              {longitudinalDelta && longitudinalDelta.ok && (
+                <div className="font-mono text-[10.5px] text-emerald-300">
+                  vs prior {sportId}: ROM {longitudinalDelta.deltaRomDeg >= 0 ? '+' : ''}{longitudinalDelta.deltaRomDeg}° · Peak ω {longitudinalDelta.deltaPeakOmegaDegPerSec >= 0 ? '+' : ''}{longitudinalDelta.deltaPeakOmegaDegPerSec}°/s
+                </div>
+              )}
+            </div>
           )}
 
           <div className="rounded-xl border border-white/10 bg-slate-900/70 p-2.5 text-[10.5px] text-slate-400">

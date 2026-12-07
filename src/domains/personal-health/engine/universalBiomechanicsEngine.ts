@@ -18,6 +18,8 @@ export type SportBiomechanicsId =
   | 'golf'
   | 'cycling'
   | 'swimming'
+  | 'football'
+  | 'basketball'
   | 'strength'
 
 export type SpatialAcquisitionMode =
@@ -158,6 +160,36 @@ export const SPORT_BIOMECHANICS_REGISTRY: Readonly<Record<SportBiomechanicsId, S
       minDeg: 95,
       maxDeg: 135,
       referenceNote: 'Above-water recovery observation only; underwater pull requires dedicated calibrated underwater optics.',
+    },
+  },
+  football: {
+    id: 'football',
+    label: 'Football / Soccer (Kick & Deceleration)',
+    maturityStatus: 'configurable_adapter',
+    cameraSetupGuidance: 'Record sagittal or 45° front-lateral view 5–6 m away at >= 60 fps capturing plant leg, kicking hip-knee-ankle arc and follow-through.',
+    phases: ['approach', 'plant_foot_strike', 'backswing_cocking', 'leg_acceleration', 'ball_contact', 'follow_through'],
+    observableKinematics: ['Kicking knee extension angle (deg)', 'Swing angular velocity ω (deg/s)', 'Ankle trajectory efficiency', 'Bilateral symmetry ASI (%)'],
+    requiresAdditionalSensors: ['Ball impact force (N)', 'ACL shear/valgus torque (3D motion capture + force plates)', 'Ball spin/velocity without calibrated scale'],
+    referenceRanges: {
+      primaryJointLabel: 'Kicking knee angle near contact',
+      minDeg: 135,
+      maxDeg: 170,
+      referenceNote: 'Progressive knee extension (135°–170° interior) into contact transfers momentum while protecting terminal hyperextension.',
+    },
+  },
+  basketball: {
+    id: 'basketball',
+    label: 'Basketball (Jump Shot & Release)',
+    maturityStatus: 'configurable_adapter',
+    cameraSetupGuidance: 'Record shooting-side sagittal view 4–5 m away at >= 60 fps showing shooting shoulder, elbow, wrist release and landing knees.',
+    phases: ['dip_load', 'set_point', 'upward_extension', 'wrist_release', 'follow_through', 'landing'],
+    observableKinematics: ['Shooting elbow extension at release (deg)', 'Release angular velocity ω (deg/s)', 'Wrist upward trajectory linearity'],
+    requiresAdditionalSensors: ['Vertical jump ground force (force plate)', 'Ball entry arc & backspin RPM (optical court calibration)'],
+    referenceRanges: {
+      primaryJointLabel: 'Shooting elbow angle at release',
+      minDeg: 145,
+      maxDeg: 175,
+      referenceNote: 'Consistent upward elbow extension (145°–175°) through release supports repeatable shot arc without lateral flare.',
     },
   },
   strength: {
@@ -363,7 +395,7 @@ export function analyzeMovementSequence(
     }
   }
 
-  const isUpperLimb = sportId === 'tennis' || sportId === 'padel' || sportId === 'golf' || sportId === 'swimming'
+  const isUpperLimb = sportId === 'tennis' || sportId === 'padel' || sportId === 'golf' || sportId === 'swimming' || sportId === 'basketball'
   const sorted = [...keyframes].sort((a, b) => a.timestampSec - b.timestampSec)
   const angles: number[] = []
   const validFrames: PoseKeyframe[] = []
@@ -519,5 +551,170 @@ export function evaluateAuthorizedNeuralIntent(candidate: MentalCommandCandidate
     command: candidate.command,
     reason: 'authorized_virtual_intent',
     physicalActuationPermitted: false,
+  }
+}
+
+
+// ── Shared Multimodal Distal Trajectory & Longitudinal Session Comparison ───
+
+export interface DistalTrajectoryPoint {
+  readonly x: number
+  readonly y: number
+  readonly timestampSec: number
+}
+
+export interface DistalTrajectorySummary {
+  readonly limb: 'upper' | 'lower'
+  readonly landmark: 'wrist' | 'ankle'
+  readonly points: readonly DistalTrajectoryPoint[]
+  readonly pathLengthNorm: number | null
+  readonly displacementNorm: number | null
+  readonly straightness01: number | null
+  readonly peakSpeedNormPerSec: number | null
+  readonly unit: 'normalized_image_units'
+}
+
+/**
+ * Computes exact 2D image-normalized trajectory path length, straight-line displacement,
+ * straightness efficiency ratio (displacement / pathLength in [0, 1]), and peak distal speed
+ * from ordered pose keyframes. Never fabricates physical meters without camera calibration.
+ */
+export function analyzeDistalTrajectory(
+  keyframes: readonly PoseKeyframe[],
+  limb: 'upper' | 'lower',
+): DistalTrajectorySummary {
+  const landmark = limb === 'upper' ? 'wrist' : 'ankle'
+  const sorted = [...keyframes]
+    .filter((kf) => Number.isFinite(kf.timestampSec))
+    .sort((a, b) => a.timestampSec - b.timestampSec)
+
+  const points: DistalTrajectoryPoint[] = []
+  for (const kf of sorted) {
+    const pt = limb === 'upper' ? kf.wrist : kf.ankle
+    if (Number.isFinite(pt.x) && Number.isFinite(pt.y)) {
+      points.push({
+        x: Number(pt.x.toFixed(4)),
+        y: Number(pt.y.toFixed(4)),
+        timestampSec: Number(kf.timestampSec.toFixed(3)),
+      })
+    }
+  }
+
+  if (points.length < 2) {
+    return {
+      limb,
+      landmark,
+      points,
+      pathLengthNorm: null,
+      displacementNorm: null,
+      straightness01: null,
+      peakSpeedNormPerSec: null,
+      unit: 'normalized_image_units',
+    }
+  }
+
+  let pathLen = 0
+  let peakSpeed: number | null = null
+  for (let i = 1; i < points.length; i++) {
+    const prev = points[i - 1]!
+    const curr = points[i]!
+    const seg = Math.hypot(curr.x - prev.x, curr.y - prev.y)
+    pathLen += seg
+    const dt = curr.timestampSec - prev.timestampSec
+    if (dt > 1e-4) {
+      const spd = seg / dt
+      if (peakSpeed === null || spd > peakSpeed) peakSpeed = spd
+    }
+  }
+
+  const first = points[0]!
+  const last = points[points.length - 1]!
+  const disp = Math.hypot(last.x - first.x, last.y - first.y)
+  const straightness = pathLen > 1e-6 ? Math.min(1, disp / pathLen) : null
+
+  return {
+    limb,
+    landmark,
+    points,
+    pathLengthNorm: Number(pathLen.toFixed(4)),
+    displacementNorm: Number(disp.toFixed(4)),
+    straightness01: straightness !== null ? Number(straightness.toFixed(3)) : null,
+    peakSpeedNormPerSec: peakSpeed !== null ? Number(peakSpeed.toFixed(3)) : null,
+    unit: 'normalized_image_units',
+  }
+}
+
+export interface BiomechanicsSessionSnapshot {
+  readonly id: string
+  readonly sportId: SportBiomechanicsId
+  readonly recordedAtIso: string
+  readonly rangeOfMotionDeg: number
+  readonly peakAngularVelocityDegPerSec: number
+  readonly meanPrimaryAngleDeg: number
+  readonly straightness01: number | null
+  readonly sampleCount: number
+}
+
+export type BiomechanicsLongitudinalComparison =
+  | {
+      readonly ok: true
+      readonly sportId: SportBiomechanicsId
+      readonly deltaRomDeg: number
+      readonly deltaPeakOmegaDegPerSec: number
+      readonly deltaMeanAngleDeg: number
+      readonly deltaStraightness01: number | null
+      readonly scope: 'nonclinical_coaching_comparison'
+      readonly clinicallyReviewed: false
+    }
+  | {
+      readonly ok: false
+      readonly reason: string
+      readonly clinicallyReviewed: false
+    }
+
+/**
+ * Compares two saved sports biomechanics snapshots longitudinally.
+ * Refuses fail-closed on cross-sport mismatch or non-finite values.
+ */
+export function compareBiomechanicsSessions(
+  prior: BiomechanicsSessionSnapshot,
+  current: BiomechanicsSessionSnapshot,
+): BiomechanicsLongitudinalComparison {
+  if (prior.sportId !== current.sportId) {
+    return {
+      ok: false,
+      reason: 'Cross-sport longitudinal comparison is blocked; compare sessions within the same sport adapter.',
+      clinicallyReviewed: false,
+    }
+  }
+  const nums = [
+    prior.rangeOfMotionDeg,
+    current.rangeOfMotionDeg,
+    prior.peakAngularVelocityDegPerSec,
+    current.peakAngularVelocityDegPerSec,
+    prior.meanPrimaryAngleDeg,
+    current.meanPrimaryAngleDeg,
+  ]
+  if (!nums.every((n) => Number.isFinite(n))) {
+    return {
+      ok: false,
+      reason: 'Biomechanics snapshots must contain finite measured angles and angular velocities.',
+      clinicallyReviewed: false,
+    }
+  }
+  const deltaStraightness01 =
+    prior.straightness01 !== null && current.straightness01 !== null && Number.isFinite(prior.straightness01) && Number.isFinite(current.straightness01)
+      ? Number((current.straightness01 - prior.straightness01).toFixed(3))
+      : null
+
+  return {
+    ok: true,
+    sportId: current.sportId,
+    deltaRomDeg: Number((current.rangeOfMotionDeg - prior.rangeOfMotionDeg).toFixed(2)),
+    deltaPeakOmegaDegPerSec: Number((Math.abs(current.peakAngularVelocityDegPerSec) - Math.abs(prior.peakAngularVelocityDegPerSec)).toFixed(2)),
+    deltaMeanAngleDeg: Number((current.meanPrimaryAngleDeg - prior.meanPrimaryAngleDeg).toFixed(2)),
+    deltaStraightness01,
+    scope: 'nonclinical_coaching_comparison',
+    clinicallyReviewed: false,
   }
 }
