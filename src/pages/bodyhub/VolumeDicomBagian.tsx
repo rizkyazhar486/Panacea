@@ -135,6 +135,7 @@ export function VolumeDicomBagian() {
   const [pengukuran, setPengukuran] = useState<PengukuranIrisan[]>([])
   const [pengukuranKalibrasi, setPengukuranKalibrasi] = useState<SpatialImagingMeasurementItem[]>([])
   const [anotasiSpasial, setAnotasiSpasial] = useState<SpatialImagingAnnotationItem[]>([])
+  const [viewpoints, setViewpoints] = useState<Array<{ id: string; label: string; pose: PoseIris; slab: SlabIris; kursor: KursorVoksel; potongPoseAktif: boolean; createdAt: string }>>([])
   const [anotasiLabel, setAnotasiLabel] = useState('')
   const [anotasiNote, setAnotasiNote] = useState('')
   const [aktifTemuan, setAktifTemuan] = useState<SpatialImagingClinicalFinding | null>(null)
@@ -203,6 +204,7 @@ export function VolumeDicomBagian() {
         setAktifTemuan(null)
         setPengukuranKalibrasi([])
         setAnotasiSpasial([])
+        setViewpoints([])
         setPesanKlinis('Cleared prior patient spatial context after patient switch.')
       }
       return
@@ -598,6 +600,42 @@ export function VolumeDicomBagian() {
                   Reload Server v{konflikTemuan.version ?? 1}
                 </button>
               )}
+              <button
+                type="button"
+                data-slice-ar-sync-3d-cut="true"
+                aria-pressed={potongPose.aktif}
+                onClick={() => {
+                  setPotongPose((p) => {
+                    const nextAktif = !p.aktif
+                    if (nextAktif) setBidang((b) => ({ ...b, aktif: false }))
+                    return { ...p, aktif: nextAktif }
+                  })
+                }}
+                className={`min-h-11 rounded-lg border px-2.5 text-xs font-bold ${potongPose.aktif ? 'border-emerald-400 bg-emerald-500/20 text-emerald-100' : 'border-white/20 bg-white/10 text-slate-200'}`}
+              >
+                {potongPose.aktif ? '3D Cut Synced' : 'Sync 3D Cut'}
+              </button>
+              <button
+                type="button"
+                data-slice-ar-bookmark-viewpoint="true"
+                onClick={() => {
+                  setViewpoints((prev) => [
+                    {
+                      id: `vp_${Date.now()}_${prev.length + 1}`,
+                      label: `VP ${prev.length + 1} (${pose.dasar} ${Math.round(pose.sudut[0])}°/${Math.round(pose.sudut[1])}°/${Math.round(pose.sudut[2])}° · ${pose.geserMm[2].toFixed(1)}mm)`,
+                      pose: { dasar: pose.dasar, sudut: [...pose.sudut] as [number, number, number], geserMm: [...pose.geserMm] as [number, number, number] },
+                      slab: { mode: slab.mode, tebalMm: slab.tebalMm },
+                      kursor: { x: kursor.x, y: kursor.y, z: kursor.z },
+                      potongPoseAktif: potongPose.aktif,
+                      createdAt: new Date().toISOString(),
+                    },
+                    ...prev,
+                  ].slice(0, 12))
+                }}
+                className="min-h-11 rounded-lg border border-white/20 bg-white/10 px-2.5 text-xs font-bold text-white"
+              >
+                + Bookmark Viewpoint
+              </button>
               <a
                 href={`#${buatTautanKembaliEmr(aktifTemuan?.id ?? konteksKlinis?.findingId ?? null)}`}
                 data-slice-ar-return-emr="true"
@@ -690,6 +728,26 @@ export function VolumeDicomBagian() {
                     Remove
                   </button>
                 </div>
+              ))}
+            </div>
+          )}
+          {viewpoints.length > 0 && (
+            <div data-slice-ar-viewpoints="v1" className="flex flex-wrap items-center gap-1.5 border-t border-white/10 pt-2 font-mono text-[10.5px]">
+              <span className="text-slate-400">Saved Viewpoints:</span>
+              {viewpoints.map((vp) => (
+                <button
+                  key={vp.id}
+                  type="button"
+                  onClick={() => {
+                    setPose({ dasar: vp.pose.dasar, sudut: [...vp.pose.sudut] as [number, number, number], geserMm: [...vp.pose.geserMm] as [number, number, number] })
+                    setSlab({ mode: vp.slab.mode, tebalMm: vp.slab.tebalMm })
+                    setKursor({ x: vp.kursor.x, y: vp.kursor.y, z: vp.kursor.z })
+                    setPotongPose((p) => ({ ...p, aktif: vp.potongPoseAktif }))
+                  }}
+                  className="min-h-11 rounded-lg border border-cyan-400/35 bg-cyan-500/10 px-2.5 text-cyan-100"
+                >
+                  {vp.label}
+                </button>
               ))}
             </div>
           )}

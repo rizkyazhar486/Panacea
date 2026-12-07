@@ -193,7 +193,12 @@ if (lin.ok) {
   const followUp = { ...lin.pengukuran, value: 16.25 }
   const sameStudyCmp = bandingkanPengukuranLongitudinal(lin.pengukuran, followUp)
   assert.equal(sameStudyCmp.ok, true)
-  if (sameStudyCmp.ok) { near(sameStudyCmp.delta, 3.25, 1e-6, 'long.delta'); near(sameStudyCmp.percentChange ?? -1, 25.0, 0.1, 'long.pct') }
+  if (sameStudyCmp.ok) {
+    near(sameStudyCmp.delta, 3.25, 1e-6, 'long.delta')
+    near(sameStudyCmp.percentChange ?? -1, 25.0, 0.1, 'long.pct')
+    assert.equal(sameStudyCmp.registrationStatus, 'same_study')
+    assert.equal(sameStudyCmp.clinicallyReviewed, false)
+  }
   const diffUnreg = bandingkanPengukuranLongitudinal(lin.pengukuran, { ...followUp, sourceVolumeKey: 'v1:1:other' })
   assert.equal(diffUnreg.ok, false)
   const diffReg = bandingkanPengukuranLongitudinal(lin.pengukuran, { ...followUp, sourceVolumeKey: 'v1:1:other' }, { registeredExternal: true })

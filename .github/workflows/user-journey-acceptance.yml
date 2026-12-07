@@ -8,6 +8,10 @@ on:
       - 'scripts/qa/user-journey-e2e.mjs'
       - 'scripts/qa/user-journey-staff.mjs'
       - 'scripts/qa/user-journey-resilience.mjs'
+      - 'scripts/qa/bidirectional-spatial-encounter-e2e.mjs'
+      - 'src/pages/clinical/EMR.tsx'
+      - 'src/pages/bodyhub/BodyExplorer.tsx'
+      - 'src/pages/bodyhub/VolumeDicomBagian.tsx'
       - 'scripts/qa/f1-critical-action-contract.test.mjs'
       - 'scripts/qa/f1-negative-evidence*'
       - 'src/pages/clinical/LabResultReview.tsx'
@@ -88,6 +92,8 @@ jobs:
               sleep 1
             done
           }
+          fresh_server spatial
+          QA_OUT="$RUNNER_TEMP/user-journey-spatial-evidence.json" QA_URL=http://localhost:5190/ node scripts/qa/bidirectional-spatial-encounter-e2e.mjs || rc=1
           fresh_server resilience
           QA_OUT="$RUNNER_TEMP/user-journey-resilience-evidence.json" QA_URL=http://localhost:5190/ node scripts/qa/user-journey-resilience.mjs || rc=1
           for mode in bocor overflow; do
@@ -140,6 +146,7 @@ jobs:
           path: |
             ${{ runner.temp }}/user-journey-evidence.json
             ${{ runner.temp }}/user-journey-staff-evidence.json
+            ${{ runner.temp }}/user-journey-spatial-evidence.json
             ${{ runner.temp }}/user-journey-resilience-evidence.json
             ${{ runner.temp }}/user-journey-resilience-negatif-bocor.json
             ${{ runner.temp }}/user-journey-resilience-negatif-overflow.json

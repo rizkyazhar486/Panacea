@@ -28,6 +28,7 @@ import { projectEmrToBodyClinicalBridge } from '../../lib/bodyClinicalBridge'
 import { clearBodyToEmrHandoff, formatBodyHandoffForEmrDraft, readBodyToEmrHandoff, subscribeBodyToEmrHandoff, type BodyTwinClinicalHandoff, clearSpatialImagingFindings, readSpatialImagingFindings, subscribeSpatialImagingFindings, type SpatialImagingClinicalFinding } from '../../domains/body-exposure/engine/bodyDigitalTwinEmrBus'
 import { fetchSpatialFindingsFromServer, reviewSpatialFindingOnServer } from '../../shared/api/spatialFindingsClient'
 import { buatTautanBodySliceAr, SCHEMA_KONTEKS_KLINIS_SPASIAL, simpanKonteksKlinisSpasial } from '../../lib/pencitraan/konteksKlinisSpasial'
+import { bandingkanPengukuranLongitudinal, type HasilBandingLongitudinal } from '../../lib/pencitraan/ukurSpasial3d'
 import { KunjunganEmr } from '../../components/KunjunganEmr'
 import { statusSistemFisik } from '../../lib/bodyClinicalFindings'
 import { statusTinjauRekam } from '../../lib/statusTandaTangan'
@@ -224,6 +225,73 @@ export function EMR() {
     }
     return [...byId.values()]
   }, [serverSpatialFindings, sessionSpatialFindings, activePatient.id])
+
+  const longitudinalSpatialComparisons = useMemo(() => {
+    const chronological = [...spatialFindings].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
+    const perKind = new Map<string, Array<{ findingLabel: string; studyTag: string; createdAt: string; item: NonNullable<SpatialImagingClinicalFinding['measurements']>[number]; volumeKey: string | null }>>()
+    for (const sf of chronological) {
+      const vKey = sf.volumeKey ?? sf.studyUid ?? sf.volumeSha256Prefix ?? null
+      const studyTag = sf.studyUid ?? sf.volumeKey ?? sf.volumeSha256Prefix ?? sf.id
+      for (const m of sf.measurements ?? []) {
+        const arr = perKind.get(m.kind) ?? []
+        arr.push({ findingLabel: sf.labelNama, studyTag, createdAt: sf.createdAt, item: m, volumeKey: m.sourceVolumeKey ?? vKey })
+        perKind.set(m.kind, arr)
+      }
+    }
+    const out: Array<{ key: string; label: string; priorLabel: string; currentLabel: string; result: HasilBandingLongitudinal }> = []
+    const pushPair = (
+      kind: string,
+      prev: { findingLabel: string; studyTag: string; createdAt: string; item: NonNullable<SpatialImagingClinicalFinding['measurements']>[number]; volumeKey: string | null },
+      curr: { findingLabel: string; studyTag: string; createdAt: string; item: NonNullable<SpatialImagingClinicalFinding['measurements']>[number]; volumeKey: string | null },
+    ) => {
+      const result = bandingkanPengukuranLongitudinal(
+        {
+          kind: prev.item.kind,
+          unit: prev.item.unit,
+          value: prev.item.value,
+          calibrationStatus: prev.item.calibrationStatus,
+          coordinateFrame: prev.item.coordinateFrame,
+          sourceVolumeKey: prev.volumeKey,
+        },
+        {
+          kind: curr.item.kind,
+          unit: curr.item.unit,
+          value: curr.item.value,
+          calibrationStatus: curr.item.calibrationStatus,
+          coordinateFrame: curr.item.coordinateFrame,
+          sourceVolumeKey: curr.volumeKey,
+        },
+      )
+      out.push({
+        key: `${kind}_${prev.item.id}_${curr.item.id}`,
+        label: `${curr.item.label} (${kind})`,
+        priorLabel: `${prev.findingLabel} [${prev.studyTag}]`,
+        currentLabel: `${curr.findingLabel} [${curr.studyTag}]`,
+        result,
+      })
+    }
+    for (const [kind, entries] of perKind.entries()) {
+      // 1. Compare earliest -> latest within each shared study/volume so interleaved modalities never break same-study tracking
+      const byVol = new Map<string, typeof entries>()
+      for (const e of entries) {
+        const vk = e.volumeKey ?? '__none__'
+        const grp = byVol.get(vk) ?? []
+        grp.push(e)
+        byVol.set(vk, grp)
+      }
+      for (const grp of byVol.values()) {
+        if (grp.length >= 2) pushPair(kind, grp[0]!, grp[grp.length - 1]!)
+      }
+      // 2. Also surface cross-study boundary honestly when multiple unregistered studies exist
+      const volKeys = [...byVol.keys()]
+      if (volKeys.length >= 2) {
+        const gA = byVol.get(volKeys[0]!)!
+        const gB = byVol.get(volKeys[1]!)!
+        pushPair(kind, gA[gA.length - 1]!, gB[gB.length - 1]!)
+      }
+    }
+    return out.slice(0, 6)
+  }, [spatialFindings])
   const [bodyTwinHandoff, setBodyTwinHandoff] = useState<BodyTwinClinicalHandoff | null>(() => readBodyToEmrHandoff())
   useEffect(() => subscribeBodyToEmrHandoff(setBodyTwinHandoff), [])
 
@@ -471,6 +539,27 @@ export function EMR() {
             {spatialReviewNote && (
               <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 font-mono text-[11px] text-emerald-900">
                 {spatialReviewNote}
+              </div>
+            )}
+            {longitudinalSpatialComparisons.length > 0 && (
+              <div data-emr-spatial-longitudinal="v1" className="space-y-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-[10.5px] text-slate-800">
+                <div className="font-bold uppercase tracking-wide text-slate-600">
+                  Longitudinal Spatial Comparison (Registered / Same-Study Only · C6 Deferred)
+                </div>
+                {longitudinalSpatialComparisons.map((cmp) => (
+                  <div key={cmp.key} data-emr-longitudinal-status={cmp.result.ok ? cmp.result.registrationStatus : 'unregistered_refused'} className="flex flex-wrap items-center justify-between gap-2 rounded bg-white px-2 py-1 border border-slate-200/80">
+                    <span><b>{cmp.label}</b>: {cmp.priorLabel} → {cmp.currentLabel}</span>
+                    {cmp.result.ok ? (
+                      <span className="font-bold text-emerald-800">
+                        {cmp.result.priorValue.toFixed(2)} → {cmp.result.currentValue.toFixed(2)} {cmp.result.unit} ({cmp.result.delta >= 0 ? '+' : ''}{cmp.result.delta.toFixed(2)} {cmp.result.unit}{cmp.result.percentChange !== null ? ` / ${cmp.result.percentChange >= 0 ? '+' : ''}${cmp.result.percentChange.toFixed(1)}%` : ''}) [{cmp.result.registrationStatus}]
+                      </span>
+                    ) : (
+                      <span className="font-bold text-amber-800">
+                        Shown separately (unregistered) — {cmp.result.alasan}
+                      </span>
+                    )}
+                  </div>
+                ))}
               </div>
             )}
             {spatialFindings.slice(0, 5).map((sf) => (

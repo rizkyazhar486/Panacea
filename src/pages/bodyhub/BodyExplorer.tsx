@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Card, SectionTitle } from '../../components/ui'
 import { Fold } from '../../shared/ui/Fold'
 import { foldsOpenForSession } from '../../shared/ui/foldsPreference'
+import { openFoldsAround } from '../../shared/ui/openFolds'
 import { IconActivity, IconSearch, IconStethoscope } from '../../components/icons'
 import { api, type OntologyTerm, type DrugLabelInfo, type AnatomyImage, type ImageKind } from '../../lib/api'
 import { explainBodyRegion, explainDrug } from '../../lib/ai'
@@ -653,14 +654,23 @@ export function BodyExplorer() {
     }
   }
 
+  const isSliceArDeepLink = Boolean(requestedFindingId || requestedTabParam === 'pencitraan-volumetrik')
   const laboratoriumTerbuka = useMemo(() => {
+    if (isSliceArDeepLink) return true
     if (typeof window === 'undefined') return false
     try {
       return foldsOpenForSession(window.location.hash, window.sessionStorage)
     } catch {
       return foldsOpenForSession(window.location.hash, null)
     }
-  }, [])
+  }, [isSliceArDeepLink])
+
+  useEffect(() => {
+    if (!isSliceArDeepLink || typeof document === 'undefined') return
+    const lab = document.getElementById('laboratorium-atlas') as HTMLDetailsElement | null
+    if (lab && !lab.open) lab.open = true
+    openFoldsAround(barisTab.current)
+  }, [isSliceArDeepLink, panelTab])
 
   return (
     <div data-pmd-body-exposure="true" data-pmd-unclamped="true" data-pmd-liquid="off" className="space-y-4">
