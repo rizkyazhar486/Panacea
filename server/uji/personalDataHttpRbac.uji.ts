@@ -24,7 +24,7 @@ try {
     'PUT /api/health-series/self-vitals', 'PUT /api/health-series/vo2max', 'PUT /api/health-series/diary',
     'GET /api/health-series/heart-rate', 'GET /api/health-series/sleep', 'DELETE /api/health-series',
     'GET /api/health-sync/diagnosis', 'GET /api/health-alerts/context',
-    'GET /api/health-profile/webhook-token', 'POST /api/health-profile/webhook-token/rotate',
+    'GET /api/health-profile/webhook-token', 'POST /api/health-profile/webhook-token/rotate', 'DELETE /api/health-profile/webhook-token',
     'GET /api/reminders', 'POST /api/reminders', 'PATCH /api/reminders/:id', 'DELETE /api/reminders/:id',
   ].sort()
   const registered = [...source.matchAll(/app\.(get|post|put|patch|delete)\('(\/api\/(?:settings|health-profile|health-series|health-sync|health-alerts|reminders)[^']*)'/g)].map(m => `${m[1]!.toUpperCase()} ${m[2]}`).sort()
