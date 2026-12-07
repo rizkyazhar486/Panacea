@@ -141,19 +141,76 @@ export function extractEmrPatientToBodyTwin(
 }
 // ── Spatial Reality / Volumetric Imaging Finding Handoff (Body -> AI-EMR) ───
 
+export interface SpatialImagingPoseSnapshot {
+  readonly dasar: 'aksial' | 'koronal' | 'sagital'
+  readonly sudut: readonly [number, number, number]
+  readonly geserMm: readonly [number, number, number]
+}
+
+export interface SpatialImagingSlabSnapshot {
+  readonly mode: 'tunggal' | 'mip' | 'minip' | 'rata'
+  readonly tebalMm: number
+}
+
+export interface SpatialImagingMeasurementItem {
+  readonly id: string
+  readonly kind: 'linear' | 'orthogonal_diameter' | 'angle' | 'polyline' | 'polygon_area' | 'segmented_volume' | 'structure_distance'
+  readonly label: string
+  readonly controlPointsMm: readonly (readonly [number, number, number])[]
+  readonly value: number
+  readonly unit: 'mm' | 'deg' | 'mm2' | 'cm3'
+  readonly secondaryValues?: Readonly<Record<string, unknown>>
+  readonly precisionDigits: number
+  readonly calibrationStatus: 'calibrated_mm' | 'uncalibrated'
+  readonly coordinateFrame: 'dicom_lps' | 'voxel_local'
+  readonly processingMethod: string
+  readonly sourceVolumeKey: string | null
+  readonly pose: SpatialImagingPoseSnapshot | null
+  readonly slab: SpatialImagingSlabSnapshot | null
+  readonly authorId?: string | null
+  readonly authorName?: string | null
+  readonly createdAt: string
+  readonly revision: number
+  readonly clinicallyReviewed: false
+}
+
+export interface SpatialImagingAnnotationItem {
+  readonly id: string
+  readonly label: string
+  readonly note: string
+  readonly patientCoordMm: readonly [number, number, number]
+  readonly voxelCoord: readonly [number, number, number]
+  readonly coordinateFrame: 'dicom_lps' | 'voxel_local'
+  readonly authorId?: string | null
+  readonly authorName?: string | null
+  readonly createdAt: string
+  readonly clinicallyReviewed: false
+}
+
 export interface SpatialImagingClinicalReview {
   readonly reviewedAt: string
   readonly reviewerUserId?: string
   readonly reviewerName: string
   readonly verdict: 'verified' | 'amended' | 'rejected'
   readonly clinicianNote: string
+  readonly clinicalValidationPhase?: 'C6_DEFERRED'
 }
 
 export interface SpatialImagingClinicalFinding {
   readonly id: string
   readonly patientId?: string
   readonly persistedOnServer?: boolean
+  readonly version?: number
+  readonly encounterId?: string | null
+  readonly studyUid?: string | null
+  readonly frameOfReferenceUid?: string | null
+  readonly volumeKey?: string | null
+  readonly anatomicalEntity?: string | null
+  readonly poseIris?: SpatialImagingPoseSnapshot | null
+  readonly slab?: SpatialImagingSlabSnapshot | null
+  readonly waktuIdx?: number
   readonly createdAt: string
+  readonly updatedAt?: string
   readonly origin: 'body-spatial-volume-engine'
   readonly clinicallyReviewed: boolean
   readonly requiresClinicianVerification: true
@@ -170,6 +227,8 @@ export interface SpatialImagingClinicalFinding {
   readonly crossSectionalAreaMm2: number | null
   readonly surfaceAreaMm2: number | null
   readonly meanIntensity: number
+  readonly measurements?: readonly SpatialImagingMeasurementItem[]
+  readonly annotations?: readonly SpatialImagingAnnotationItem[]
   readonly review?: SpatialImagingClinicalReview
 }
 

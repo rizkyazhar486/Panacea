@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { StatusSinkronKlinis } from '../../components/StatusSinkronKlinis'
 import { Prosa } from '../../components/Prosa'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useStore } from '../../lib/store'
 import { Card, SectionTitle, Badge, Button } from '../../components/ui'
 import { lazy, Suspense } from 'react'
@@ -27,6 +27,7 @@ import { evaluateVitals, overallStatus, STATUS_COLOR, STATUS_LABEL } from '../..
 import { projectEmrToBodyClinicalBridge } from '../../lib/bodyClinicalBridge'
 import { clearBodyToEmrHandoff, formatBodyHandoffForEmrDraft, readBodyToEmrHandoff, subscribeBodyToEmrHandoff, type BodyTwinClinicalHandoff, clearSpatialImagingFindings, readSpatialImagingFindings, subscribeSpatialImagingFindings, type SpatialImagingClinicalFinding } from '../../domains/body-exposure/engine/bodyDigitalTwinEmrBus'
 import { fetchSpatialFindingsFromServer, reviewSpatialFindingOnServer } from '../../shared/api/spatialFindingsClient'
+import { buatTautanBodySliceAr, SCHEMA_KONTEKS_KLINIS_SPASIAL, simpanKonteksKlinisSpasial } from '../../lib/pencitraan/konteksKlinisSpasial'
 import { KunjunganEmr } from '../../components/KunjunganEmr'
 import { statusSistemFisik } from '../../lib/bodyClinicalFindings'
 import { statusTinjauRekam } from '../../lib/statusTandaTangan'
@@ -172,7 +173,33 @@ export function EMR() {
   const [sessionSpatialFindings, setSessionSpatialFindings] = useState<readonly SpatialImagingClinicalFinding[]>(() => readSpatialImagingFindings())
   const [serverSpatialFindings, setServerSpatialFindings] = useState<readonly SpatialImagingClinicalFinding[]>([])
   const [reviewingSpatialId, setReviewingSpatialId] = useState<string | null>(null)
+  const navigate = useNavigate()
+  const [emrSearchParams] = useSearchParams()
+  const returnedFindingId = emrSearchParams.get('findingId')
   const [spatialReviewNote, setSpatialReviewNote] = useState<string>('')
+  const openFindingInBodySliceAr = (finding: SpatialImagingClinicalFinding | null) => {
+    try {
+      if (activePatient.id !== 'none') {
+        simpanKonteksKlinisSpasial(window.sessionStorage, {
+          schema: SCHEMA_KONTEKS_KLINIS_SPASIAL,
+          findingId: finding?.persistedOnServer ? finding.id : null,
+          patientId: activePatient.id,
+          encounterId: finding?.encounterId ?? draft?.id ?? null,
+          returnPath: '/emr',
+          modality: finding?.modality ?? null,
+          sourceVolumeKey: finding?.volumeKey ?? null,
+          studyUid: finding?.studyUid ?? null,
+          seriesUid: finding?.seriesUid ?? null,
+          frameOfReferenceUid: finding?.frameOfReferenceUid ?? null,
+          anatomicalEntity: finding?.anatomicalEntity ?? finding?.labelNama ?? null,
+          updatedAt: new Date().toISOString(),
+        })
+      }
+    } catch {
+      /* ignore storage restrictions */
+    }
+    navigate(buatTautanBodySliceAr(finding?.persistedOnServer ? finding.id : null))
+  }
   useEffect(() => subscribeSpatialImagingFindings(setSessionSpatialFindings), [])
 
   useEffect(() => {
@@ -185,7 +212,7 @@ export function EMR() {
       if (!ctrl.signal.aborted && res.ok) setServerSpatialFindings(res.data)
     })
     return () => ctrl.abort()
-  }, [activePatient.id, strBlocked])
+  }, [activePatient.id, strBlocked, returnedFindingId])
 
   const spatialFindings = useMemo(() => {
     const byId = new Map<string, SpatialImagingClinicalFinding>()
@@ -414,22 +441,32 @@ export function EMR() {
         </Card>
       )}
 
-      {spatialFindings.length > 0 && (
+      {activePatient.id !== 'none' && (
         <Card>
           <div data-emr-spatial-imaging-findings="v1" className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-xs font-bold uppercase tracking-wide text-violet-800">
-                3D Spatial Volume Findings ({spatialFindings.length} total · {spatialFindings.filter((f) => !f.clinicallyReviewed).length} awaiting verification)
+                3D Spatial Volume Findings ({spatialFindings.length} persisted/session · C6 validation deferred)
               </div>
-              {sessionSpatialFindings.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => clearSpatialImagingFindings()}
-                  className="min-h-11 rounded-xl border border-neutral-300 px-3 text-xs font-semibold text-neutral-700"
+                  data-emr-open-slice-ar="encounter"
+                  onClick={() => openFindingInBodySliceAr(null)}
+                  className="min-h-11 rounded-xl border border-cyan-700 bg-neutral-950 px-3 text-xs font-bold text-cyan-200"
                 >
-                  Clear Session Items
+                  Open Body Slice-AR →
                 </button>
-              )}
+                {sessionSpatialFindings.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => clearSpatialImagingFindings()}
+                    className="min-h-11 rounded-xl border border-neutral-300 px-3 text-xs font-semibold text-neutral-700"
+                  >
+                    Clear Session Items
+                  </button>
+                )}
+              </div>
             </div>
             {spatialReviewNote && (
               <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 font-mono text-[11px] text-emerald-900">
@@ -437,15 +474,20 @@ export function EMR() {
               </div>
             )}
             {spatialFindings.slice(0, 5).map((sf) => (
-              <div key={sf.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-violet-200 bg-violet-50/50 px-3 py-2 text-xs">
+              <div
+                key={sf.id}
+                data-emr-spatial-finding-id={sf.id}
+                className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${returnedFindingId === sf.id ? 'border-cyan-500 bg-cyan-50/70 ring-2 ring-cyan-400/40' : 'border-violet-200 bg-violet-50/50'}`}
+              >
                 <div className="space-y-0.5">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <b>{sf.labelNama}</b>
+                    <span className="rounded-full bg-neutral-900 px-1.5 py-0.5 font-mono text-[10px] text-white">v{sf.version ?? 1}</span>
                     <span>· {sf.modality} · {sf.voxelCount.toLocaleString()} voxels</span>
                     {sf.volumeCm3 !== null ? <span>· {sf.volumeCm3.toFixed(2)} cm³</span> : <span>· spacing uncalibrated</span>}
                     {sf.crossSectionalAreaMm2 !== null ? <span>· slice area {sf.crossSectionalAreaMm2.toFixed(1)} mm²</span> : null}
-                    <span className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${sf.clinicallyReviewed ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}`}>
-                      {sf.clinicallyReviewed ? `Verified (${sf.review?.verdict ?? 'signed'})` : 'Unverified'}
+                    <span className="rounded-full bg-amber-100 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-900">
+                      {sf.review ? `Clinician Provenance (${sf.review.verdict} · C6 Deferred)` : 'Unreviewed (C6 Deferred)'}
                     </span>
                     <span className="rounded-full bg-neutral-200/80 px-2 py-0.5 font-mono text-[10px] text-neutral-700">
                       {sf.persistedOnServer ? 'Server Persisted' : 'Session Only'}
@@ -454,14 +496,32 @@ export function EMR() {
                   <div className="font-mono text-[10.5px] text-neutral-500">
                     {sf.coordinateFrame} ({sf.patientCoordMm.join(', ')} mm) · {sf.slicePlaneSummary} · SHA {sf.volumeSha256Prefix ?? 'n/a'}
                   </div>
+                  {sf.measurements && sf.measurements.length > 0 && (
+                    <div className="font-mono text-[10.5px] text-violet-900">
+                      Calibrated measurements ({sf.measurements.length}): {sf.measurements.slice(0, 3).map((m) => `${m.label} ${m.value.toFixed(m.precisionDigits)} ${m.unit}`).join(' · ')}
+                    </div>
+                  )}
+                  {sf.annotations && sf.annotations.length > 0 && (
+                    <div className="font-mono text-[10.5px] text-neutral-700">
+                      Annotations ({sf.annotations.length}): {sf.annotations.slice(0, 2).map((a) => `${a.label}: ${a.note}`).join(' · ')}
+                    </div>
+                  )}
                   {sf.review && (
                     <div className="font-mono text-[10.5px] text-emerald-800">
-                      Signed by {sf.review.reviewerName} at {new Date(sf.review.reviewedAt).toLocaleString('en-US')}{sf.review.clinicianNote ? ` — ${sf.review.clinicianNote}` : ''}
+                      Clinician note by {sf.review.reviewerName} at {new Date(sf.review.reviewedAt).toLocaleString('en-US')}{sf.review.clinicianNote ? ` — ${sf.review.clinicianNote}` : ''}
                     </div>
                   )}
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  {canEditExam && sf.persistedOnServer && !sf.clinicallyReviewed && (
+                  <button
+                    type="button"
+                    data-emr-open-slice-ar={sf.id}
+                    onClick={() => openFindingInBodySliceAr(sf)}
+                    className="min-h-11 rounded-xl border border-cyan-700 bg-neutral-950 px-3 text-xs font-bold text-cyan-200"
+                  >
+                    Open in Body Slice-AR →
+                  </button>
+                  {canEditExam && sf.persistedOnServer && !sf.review && (
                     <button
                       type="button"
                       disabled={reviewingSpatialId === sf.id}
@@ -471,20 +531,20 @@ export function EMR() {
                         void reviewSpatialFindingOnServer(
                           sf.id,
                           'verified',
-                          `Clinically verified in AI-EMR for ${activePatient.name}.`,
+                          'Clinician authorship and spatial review provenance recorded (C6 clinical validation deferred).',
                         ).then((res) => {
                           setReviewingSpatialId(null)
                           if (res.ok) {
                             setServerSpatialFindings((prev) => prev.map((x) => (x.id === res.data.id ? res.data : x)))
-                            setSpatialReviewNote(`Verified ${res.data.labelNama} (${res.data.id}) on server audit ledger.`)
+                            setSpatialReviewNote(`Recorded clinician provenance for ${res.data.labelNama} (${res.data.id}; C6 validation deferred).`)
                           } else {
-                            setSpatialReviewNote(`Verification rejected (${res.error}).`)
+                            setSpatialReviewNote(`Provenance update rejected (${res.error}).`)
                           }
                         })
                       }}
                       className="min-h-11 rounded-xl border border-emerald-700 bg-emerald-800 px-3 text-xs font-bold text-white disabled:opacity-45"
                     >
-                      {reviewingSpatialId === sf.id ? 'Verifying…' : 'Verify Spatial Finding'}
+                      {reviewingSpatialId === sf.id ? 'Recording…' : 'Record Clinician Provenance'}
                     </button>
                   )}
                   <button

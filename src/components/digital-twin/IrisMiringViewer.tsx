@@ -9,6 +9,7 @@ import { bidangDariPose, jepitPose, proyeksiKeBidang, type BidangDasar, type Pos
 import { irisMiring, jarakPadaIris, pikselKePasien, type ModeSlab } from '../../lib/pencitraan/irisMiring'
 import { sampelMaskerIrisMiring } from '../../lib/pencitraan/segmentasiVolume'
 import { buatPengukuranIrisan, type PengukuranIrisan } from '../../lib/pencitraan/sesiIrisan'
+import { buatPengukuranDariPikselIrisan, type PengukuranSpasialKalibrasi } from '../../lib/pencitraan/ukurSpasial3d'
 
 // Irisan miring 6-DoF: setiap piksel dihitung dari voksel Float32 asli pada
 // koordinat bidang saat ini (trilinear), bukan dari tekstur 8-bit atau gambar
@@ -44,17 +45,29 @@ interface Props {
   onSimpanPengukuran?: (m: PengukuranIrisan) => void
   onFokusPengukuran?: (m: PengukuranIrisan) => void
   onHapusPengukuran?: (id: string) => void
+  onSimpanPengukuranKalibrasi?: (m: PengukuranSpasialKalibrasi) => void
+  sourceVolumeKey?: string | null
 }
+
+type ModeUkurOblique = 'linear' | 'angle' | 'orthogonal_diameter' | 'polyline' | 'polygon_area'
+const MODE_UKUR_OBLIQUE: ReadonlyArray<{ id: ModeUkurOblique; label: string; minPts: number; fixedPts?: number }> = [
+  { id: 'linear', label: 'Linear (2)', minPts: 2, fixedPts: 2 },
+  { id: 'angle', label: 'Angle (3)', minPts: 3, fixedPts: 3 },
+  { id: 'orthogonal_diameter', label: 'Ortho (4)', minPts: 4, fixedPts: 4 },
+  { id: 'polyline', label: 'Polyline (N)', minPts: 2 },
+  { id: 'polygon_area', label: 'Area (N)', minPts: 3 },
+]
 
 export function IrisMiringViewer({
   volume, pusat, lebar, terbalik, pose, onPose, slab, onSlab, kursor, onKursor, ukur,
   mask3d, maskRgb = [6, 182, 212], maskOpacity = 0.45,
-  pengukuran, onSimpanPengukuran, onFokusPengukuran, onHapusPengukuran,
+  pengukuran, onSimpanPengukuran, onFokusPengukuran, onHapusPengukuran, onSimpanPengukuranKalibrasi, sourceVolumeKey = null,
 }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const seret = useRef<{ x: number; y: number; geser: PoseIris['geserMm']; gerak: boolean } | null>(null)
   const [zoom, setZoom] = useState(1)
   const [titik, setTitik] = useState<[number, number][]>([])
+  const [modeUkur, setModeUkur] = useState<ModeUkurOblique>('linear')
   const [labelUkur, setLabelUkur] = useState('')
   const [galatUkur, setGalatUkur] = useState<string | null>(null)
 
@@ -70,7 +83,7 @@ export function IrisMiringViewer({
     [volume, ruang, bidang, fovMm, slab.mode, tebal],
   )
 
-  useEffect(() => { setTitik([]); setGalatUkur(null) }, [ukur, pose, zoom])
+  useEffect(() => { setTitik([]); setGalatUkur(null) }, [ukur, modeUkur, pose, zoom])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -126,7 +139,11 @@ export function IrisMiringViewer({
     seret.current = null
     if (s?.gerak) return
     const [x, y] = kePiksel(e)
-    if (ukur) { setTitik((t) => (t.length >= 2 ? [[x, y]] : [...t, [x, y]])); return }
+    if (ukur) {
+      const spec = MODE_UKUR_OBLIQUE.find((m) => m.id === modeUkur)!
+      setTitik((t) => (spec.fixedPts && t.length >= spec.fixedPts ? [[x, y]] : [...t, [x, y]]))
+      return
+    }
     if (!inv) return
     const v = pasienKeVoksel(ruang, inv, pikselKePasien(bidang, hasil, x, y))
     if (v) onKursor(v)
@@ -142,14 +159,30 @@ export function IrisMiringViewer({
   const kursorDiBidang = Math.abs(proyeksiKursor.d) <= Math.max(langkahMm, tebal / 2)
   const kePersen = (mm: number) => 50 + (mm / fovMm) * 100
   const skalaMm = SKALA_MM.find((m) => m >= fovMm * 0.18) ?? SKALA_MM[SKALA_MM.length - 1]
-  const jarakUkur = titik.length === 2 ? jarakPadaIris(ruang, hasil, titik[0], titik[1]) : null
+  const specUkur = MODE_UKUR_OBLIQUE.find((m) => m.id === modeUkur)!
+  const jarakUkur = modeUkur === 'linear' && titik.length === 2 ? jarakPadaIris(ruang, hasil, titik[0], titik[1]) : null
+  const pratinjauKalibrasi = useMemo(() => {
+    if (!ukur || titik.length < specUkur.minPts) return null
+    if (specUkur.fixedPts && titik.length !== specUkur.fixedPts) return null
+    return buatPengukuranDariPikselIrisan(modeUkur, ruang, bidang, hasil, titik, pose, slab, {
+      id: 'preview',
+      label: labelUkur || undefined,
+      createdAt: '',
+      sourceVolumeKey,
+    })
+  }, [ukur, titik, specUkur, modeUkur, ruang, bidang, hasil, pose, slab, labelUkur, sourceVolumeKey])
   const gelinciran = ruang.geserIrisDerajat > 0.5
 
   function teksStatus(): string {
     if (ukur) {
-      if (titik.length < 2) return 'Measure: tap two points on this slice.'
-      if (jarakUkur == null) return 'Distance withheld: pixel or slice spacing was not recorded in these files, so a millimetre figure would be invented.'
-      return `Distance ${jarakUkur.toFixed(1)} mm in the slice plane.`
+      if (!ruang.mmSah) return 'Calibrated measurement disabled: voxel spacing was not recorded in these files.'
+      if (titik.length < specUkur.minPts) return `Measure (${specUkur.label}): tap at least ${specUkur.minPts} calibrated points (${titik.length} placed).`
+      if (pratinjauKalibrasi && !pratinjauKalibrasi.ok) return pratinjauKalibrasi.alasan
+      if (pratinjauKalibrasi?.ok) {
+        const m = pratinjauKalibrasi.pengukuran
+        return `Calibrated ${m.kind}: ${m.value.toFixed(m.precisionDigits)} ${m.unit} in patient space.`
+      }
+      return 'Measure: place points on the oblique plane.'
     }
     const kosong = hasil.cakupan < 1 ? `${Math.round((1 - hasil.cakupan) * 100)}% of this view lies outside the scanned volume (blue-grey, no data). ` : ''
     return `${kosong}Values are trilinearly interpolated between voxels; nothing outside the scan is filled in.`
@@ -217,9 +250,29 @@ export function IrisMiringViewer({
           <span key={i} className="pointer-events-none absolute h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-300"
             style={{ left: `${((x + 0.5) / hasil.lebar) * 100}%`, top: `${((y + 0.5) / hasil.tinggi) * 100}%` }} />
         ))}
-        {jarakUkur != null && (
+        {titik.length >= 2 && (
+          <svg viewBox="0 0 100 100" className="pointer-events-none absolute inset-0 h-full w-full" aria-hidden>
+            {modeUkur === 'orthogonal_diameter' && titik.length === 4 ? (
+              <>
+                <line x1={((titik[0]![0] + 0.5) / hasil.lebar) * 100} y1={((titik[0]![1] + 0.5) / hasil.tinggi) * 100} x2={((titik[1]![0] + 0.5) / hasil.lebar) * 100} y2={((titik[1]![1] + 0.5) / hasil.tinggi) * 100} stroke="#fbbf24" strokeWidth="0.7" />
+                <line x1={((titik[2]![0] + 0.5) / hasil.lebar) * 100} y1={((titik[2]![1] + 0.5) / hasil.tinggi) * 100} x2={((titik[3]![0] + 0.5) / hasil.lebar) * 100} y2={((titik[3]![1] + 0.5) / hasil.tinggi) * 100} stroke="#38bdf8" strokeWidth="0.7" />
+              </>
+            ) : modeUkur === 'polygon_area' && titik.length >= 3 ? (
+              <polygon
+                points={titik.map(([x, y]) => `${((x + 0.5) / hasil.lebar) * 100},${((y + 0.5) / hasil.tinggi) * 100}`).join(' ')}
+                fill="rgba(251,191,36,0.16)" stroke="#fbbf24" strokeWidth="0.7"
+              />
+            ) : (
+              <polyline
+                points={titik.map(([x, y]) => `${((x + 0.5) / hasil.lebar) * 100},${((y + 0.5) / hasil.tinggi) * 100}`).join(' ')}
+                fill="none" stroke="#fbbf24" strokeWidth="0.7"
+              />
+            )}
+          </svg>
+        )}
+        {pratinjauKalibrasi?.ok && (
           <div className="pointer-events-none absolute left-2 top-2 rounded-md bg-black/80 px-2 py-0.5 text-[11px] font-black text-amber-200 tabular-nums">
-            {jarakUkur.toFixed(1)} mm
+            {pratinjauKalibrasi.pengukuran.value.toFixed(1)} {pratinjauKalibrasi.pengukuran.unit}
           </div>
         )}
         {ruang.mmSah && (
@@ -266,27 +319,54 @@ export function IrisMiringViewer({
         <p className="text-[10.5px] leading-snug text-white/55" role="status">
           {teksStatus()}
         </p>
-        {ukur && titik.length === 2 && jarakUkur != null && onSimpanPengukuran && (
+        {ukur && (
+          <div className="mt-1 flex flex-wrap items-center gap-1" data-measure-mode-bar>
+            {MODE_UKUR_OBLIQUE.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                aria-pressed={modeUkur === m.id}
+                onClick={() => setModeUkur(m.id)}
+                className={`min-h-9 rounded-lg border px-2 text-[10px] font-bold ${modeUkur === m.id ? 'border-amber-300/60 bg-amber-400/20 text-amber-100' : 'border-white/15 text-white/65'}`}
+              >
+                {m.label}
+              </button>
+            ))}
+            {titik.length > 0 && (
+              <button type="button" onClick={() => setTitik([])} className="min-h-9 rounded-lg border border-white/15 px-2 text-[10px] font-bold text-white/70">
+                Clear pts
+              </button>
+            )}
+          </div>
+        )}
+        {ukur && pratinjauKalibrasi?.ok && (onSimpanPengukuran || onSimpanPengukuranKalibrasi) && (
           <div className="mt-1 flex flex-wrap items-center gap-1.5" data-measure-save-bar>
             <input
               type="text"
               value={labelUkur}
               onChange={(e) => setLabelUkur(e.target.value)}
               aria-label="Measurement label"
-              placeholder="Label (e.g. Aortic root)"
+              placeholder="Label (e.g. RUL nodule diameter)"
               className="min-h-11 min-w-[140px] flex-1 rounded-lg border border-white/15 bg-black/50 px-2.5 text-xs text-white placeholder:text-white/40"
             />
             <button
               type="button"
               onClick={() => {
-                const res = buatPengukuranIrisan(ruang, bidang, hasil, titik[0], titik[1], pose, slab, {
-                  id: `meas-${Date.now()}`,
-                  label: labelUkur,
-                  createdAt: new Date().toISOString(),
+                const nowIso = new Date().toISOString()
+                const id = `meas_${Date.now()}`
+                const resCal = buatPengukuranDariPikselIrisan(modeUkur, ruang, bidang, hasil, titik, pose, slab, {
+                  id,
+                  label: labelUkur || undefined,
+                  createdAt: nowIso,
+                  sourceVolumeKey,
                 })
-                if (!res.ok) { setGalatUkur(res.alasan); return }
+                if (!resCal.ok) { setGalatUkur(resCal.alasan); return }
                 setGalatUkur(null)
-                onSimpanPengukuran(res.pengukuran)
+                onSimpanPengukuranKalibrasi?.(resCal.pengukuran)
+                if (modeUkur === 'linear' && titik.length === 2 && onSimpanPengukuran) {
+                  const resLin = buatPengukuranIrisan(ruang, bidang, hasil, titik[0]!, titik[1]!, pose, slab, { id, label: labelUkur, createdAt: nowIso })
+                  if (resLin.ok) onSimpanPengukuran(resLin.pengukuran)
+                }
                 setTitik([])
                 setLabelUkur('')
               }}

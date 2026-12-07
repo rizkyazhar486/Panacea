@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Card, SectionTitle } from '../../components/ui'
 import { Fold } from '../../shared/ui/Fold'
 import { foldsOpenForSession } from '../../shared/ui/foldsPreference'
@@ -19,7 +19,7 @@ import { jenisDariNamaStruktur } from '../../domains/body-exposure/engine/jenisS
 import { kunciMilikOrgan } from '../../domains/body-exposure/engine/faktaMilikOrgan'
 import { IconChevronRight } from '../../components/icons'
 import { lazy, Suspense } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 
 // Bagian berat dimuat saat dibuka saja — pengguna yang cuma memutar model 3D
@@ -320,7 +320,23 @@ export function BodyExplorer() {
   // NYATA yang ditampilkan di bawah kalau ada struktur yang sedang dipilih —
   // memilih "CT" lalu masih melihat foto anatomi berwarna akan membingungkan.
   const [renderMode, setRenderMode] = useState<RenderMode>('anatomy')
-  const [panelTab, setPanelTab] = useState<PanelTab>('layers')
+  const [searchParams] = useSearchParams()
+  const requestedTabParam = searchParams.get('tab')
+  const requestedFindingId = searchParams.get('findingId')
+  const initialTab: PanelTab =
+    requestedFindingId || requestedTabParam === 'pencitraan-volumetrik'
+      ? 'pencitraan-volumetrik'
+      : PANEL_TABS.some((t) => t.key === requestedTabParam)
+        ? (requestedTabParam as PanelTab)
+        : 'layers'
+  const [panelTab, setPanelTab] = useState<PanelTab>(initialTab)
+  useEffect(() => {
+    if (requestedFindingId || requestedTabParam === 'pencitraan-volumetrik') {
+      setPanelTab('pencitraan-volumetrik')
+    } else if (requestedTabParam && PANEL_TABS.some((t) => t.key === requestedTabParam)) {
+      setPanelTab(requestedTabParam as PanelTab)
+    }
+  }, [requestedTabParam, requestedFindingId])
   // Baris tab digulirkan, bukan disaring. Rujukan ini dipakai untuk melompat
   // ke kelompok; lihat komentar di bawah untuk alasannya.
   const barisTab = useRef<HTMLDivElement | null>(null)
