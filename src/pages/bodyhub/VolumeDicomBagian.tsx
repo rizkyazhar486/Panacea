@@ -135,7 +135,7 @@ export function VolumeDicomBagian() {
   const [pengukuran, setPengukuran] = useState<PengukuranIrisan[]>([])
   const [pengukuranKalibrasi, setPengukuranKalibrasi] = useState<SpatialImagingMeasurementItem[]>([])
   const [anotasiSpasial, setAnotasiSpasial] = useState<SpatialImagingAnnotationItem[]>([])
-  const [viewpoints, setViewpoints] = useState<Array<{ id: string; label: string; pose: PoseIris; slab: SlabIris; kursor: KursorMpr; potongPoseAktif: boolean; createdAt: string }>>([])
+  const [viewpoints, setViewpoints] = useState<Array<{ id: string; label: string; pose: PoseIris; slab: SlabIris; kursor: KursorVoksel; potongPoseAktif: boolean; createdAt: string }>>([])
   const [anotasiLabel, setAnotasiLabel] = useState('')
   const [anotasiNote, setAnotasiNote] = useState('')
   const [aktifTemuan, setAktifTemuan] = useState<SpatialImagingClinicalFinding | null>(null)
