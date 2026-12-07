@@ -132,7 +132,7 @@ function normalizeMeasurement(raw: unknown): SpatialImagingMeasurementItem | nul
     value: m.value,
     unit,
     secondaryValues: m.secondaryValues && typeof m.secondaryValues === 'object' && !Array.isArray(m.secondaryValues)
-      ? (m.secondaryValues as Record<string, unknown>)
+      ? (m.secondaryValues as SpatialImagingMeasurementItem['secondaryValues'])
       : undefined,
     precisionDigits: typeof m.precisionDigits === 'number' && Number.isInteger(m.precisionDigits) ? m.precisionDigits : 2,
     calibrationStatus: m.calibrationStatus === 'calibrated_mm' ? 'calibrated_mm' : 'uncalibrated',
