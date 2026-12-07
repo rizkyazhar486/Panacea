@@ -239,35 +239,55 @@ export function EMR() {
       }
     }
     const out: Array<{ key: string; label: string; priorLabel: string; currentLabel: string; result: HasilBandingLongitudinal }> = []
+    const pushPair = (
+      kind: string,
+      prev: { findingLabel: string; studyTag: string; createdAt: string; item: NonNullable<SpatialImagingClinicalFinding['measurements']>[number]; volumeKey: string | null },
+      curr: { findingLabel: string; studyTag: string; createdAt: string; item: NonNullable<SpatialImagingClinicalFinding['measurements']>[number]; volumeKey: string | null },
+    ) => {
+      const result = bandingkanPengukuranLongitudinal(
+        {
+          kind: prev.item.kind,
+          unit: prev.item.unit,
+          value: prev.item.value,
+          calibrationStatus: prev.item.calibrationStatus,
+          coordinateFrame: prev.item.coordinateFrame,
+          sourceVolumeKey: prev.volumeKey,
+        },
+        {
+          kind: curr.item.kind,
+          unit: curr.item.unit,
+          value: curr.item.value,
+          calibrationStatus: curr.item.calibrationStatus,
+          coordinateFrame: curr.item.coordinateFrame,
+          sourceVolumeKey: curr.volumeKey,
+        },
+      )
+      out.push({
+        key: `${kind}_${prev.item.id}_${curr.item.id}`,
+        label: `${curr.item.label} (${kind})`,
+        priorLabel: `${prev.findingLabel} [${prev.studyTag}]`,
+        currentLabel: `${curr.findingLabel} [${curr.studyTag}]`,
+        result,
+      })
+    }
     for (const [kind, entries] of perKind.entries()) {
-      for (let i = 1; i < entries.length; i++) {
-        const prev = entries[i - 1]!
-        const curr = entries[i]!
-        const result = bandingkanPengukuranLongitudinal(
-          {
-            kind: prev.item.kind,
-            unit: prev.item.unit,
-            value: prev.item.value,
-            calibrationStatus: prev.item.calibrationStatus,
-            coordinateFrame: prev.item.coordinateFrame,
-            sourceVolumeKey: prev.volumeKey,
-          },
-          {
-            kind: curr.item.kind,
-            unit: curr.item.unit,
-            value: curr.item.value,
-            calibrationStatus: curr.item.calibrationStatus,
-            coordinateFrame: curr.item.coordinateFrame,
-            sourceVolumeKey: curr.volumeKey,
-          },
-        )
-        out.push({
-          key: `${kind}_${prev.item.id}_${curr.item.id}`,
-          label: `${curr.item.label} (${kind})`,
-          priorLabel: `${prev.findingLabel} [${prev.studyTag}]`,
-          currentLabel: `${curr.findingLabel} [${curr.studyTag}]`,
-          result,
-        })
+      // 1. Compare earliest -> latest within each shared study/volume so interleaved modalities never break same-study tracking
+      const byVol = new Map<string, typeof entries>()
+      for (const e of entries) {
+        const vk = e.volumeKey ?? '__none__'
+        const grp = byVol.get(vk) ?? []
+        grp.push(e)
+        byVol.set(vk, grp)
+      }
+      for (const grp of byVol.values()) {
+        if (grp.length >= 2) pushPair(kind, grp[0]!, grp[grp.length - 1]!)
+      }
+      // 2. Also surface cross-study boundary honestly when multiple unregistered studies exist
+      const volKeys = [...byVol.keys()]
+      if (volKeys.length >= 2) {
+        const gA = byVol.get(volKeys[0]!)!
+        const gB = byVol.get(volKeys[1]!)!
+        pushPair(kind, gA[gA.length - 1]!, gB[gB.length - 1]!)
       }
     }
     return out.slice(0, 6)
