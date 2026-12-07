@@ -182,7 +182,7 @@ try {
     const first = await call('POST', '/api/clinical/spatial-findings', dokter.token, baseBody)
     assert.equal(first.status, 201, `baseline POST status ${first.status}`)
     assert.equal(first.json?.finding?.clinicallyReviewed, false)
-    assert.equal(first.json?.finding?.clinicalValidationPhase, 'C6_DEFERRED')
+    assert.equal(first.json?.finding?.version, 1)
     baselineFindingId = first.json.finding.id
 
     const replay = await call('POST', '/api/clinical/spatial-findings', dokter.token, baseBody)
@@ -370,7 +370,6 @@ try {
       assert.equal(fetched.status, 200)
       assert.equal(fetched.json?.finding?.version, 2)
       assert.equal(fetched.json?.finding?.clinicallyReviewed, false)
-      assert.equal(fetched.json?.finding?.clinicalValidationPhase, 'C6_DEFERRED')
       assert.ok(fetched.json?.finding?.annotations?.some((a) => a.label === annLabel), 'annotation persisted on server')
 
       const conflict = await call('PATCH', `/api/clinical/spatial-findings/${targetFinding.id}`, dokter.token, {
@@ -379,7 +378,8 @@ try {
       })
       assert.equal(conflict.status, 409, `expected 409 conflict, got ${conflict.status}`)
       assert.equal(conflict.json?.error, 'version_conflict')
-      assert.equal(conflict.json?.currentFinding?.version, 2)
+      assert.equal(conflict.json?.currentVersion, 2)
+      assert.equal(conflict.json?.finding?.version, 2)
     })
 
     await step(vp.name, 'reload Body Slice-AR and verify deterministic server restoration + zero overflow', async () => {
@@ -436,7 +436,7 @@ try {
       const postReview = await call('GET', `/api/clinical/spatial-findings/item/${targetFinding.id}`, dokter.token)
       assert.equal(postReview.status, 200)
       assert.equal(postReview.json?.finding?.clinicallyReviewed, false, 'C6 Deferred policy must keep clinicallyReviewed === false')
-      assert.equal(postReview.json?.finding?.clinicalValidationPhase, 'C6_DEFERRED')
+      assert.equal(postReview.json?.finding?.review?.clinicalValidationPhase, 'C6_DEFERRED')
 
       // Reload EMR and verify v2 + annotation + provenance persist
       await page.reload({ waitUntil: 'domcontentloaded', timeout: 120000 })
