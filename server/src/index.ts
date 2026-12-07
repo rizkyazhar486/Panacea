@@ -87,8 +87,10 @@ import {
   saveRingkasan,
   saveHealthProfile,
   recordDeviceHealthSync,
+  peekHealthWebhookToken,
   getHealthWebhookToken,
   rotateHealthWebhookToken,
+  revokeHealthWebhookToken,
   emailForWebhookToken,
   cariOrang,
   getSportsFavorites,
@@ -1462,11 +1464,23 @@ app.post('/api/care/reports', requireAuth, (req, res) => {
 // login/cookie possible from a background phone automation).
 app.get('/api/health-profile/webhook-token', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
-  res.json({ token: getHealthWebhookToken(u.email) })
+  if (req.query.create === '0') {
+    const token = peekHealthWebhookToken(u.email)
+    return res.json({ token, active: Boolean(token) })
+  }
+  return res.json({ token: getHealthWebhookToken(u.email), active: true })
 })
 app.post('/api/health-profile/webhook-token/rotate', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
-  res.json({ token: rotateHealthWebhookToken(u.email) })
+  const token = rotateHealthWebhookToken(u.email)
+  addAudit(u, 'health_webhook.token_rotated', u.id)
+  res.json({ token, active: true })
+})
+app.delete('/api/health-profile/webhook-token', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  const revoked = revokeHealthWebhookToken(u.email)
+  addAudit(u, 'health_webhook.token_revoked', u.id)
+  res.json({ ok: true, revoked, active: false })
 })
 // Reuses the global express.json() limit (12mb, set at app.use above) — plenty
 // for an incremental daily export of a handful of metrics.

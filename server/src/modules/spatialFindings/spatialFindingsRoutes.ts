@@ -462,6 +462,9 @@ export function mountSpatialFindingRoutes(app: Express): void {
 
     const existing = findSpatialFindingById(id)
     if (!existing) return res.status(404).json({ error: 'spatial_finding_not_found' })
+    if (!canAccessPatient(u, existing.patientId)) {
+      return res.status(403).json({ error: 'no_access_to_patient_record' })
+    }
 
     const updated = reviewSpatialFinding(id, {
       reviewedAt: new Date().toISOString(),

@@ -620,8 +620,10 @@ export const api = {
     gpsActivities?: { id: string; name: string; sport: string; sportType: string; emoji?: string; distKm: number; durSec: number; avgSpeedKmh: number; kcal: number; at: string; avgHr?: number; maxHr?: number }[]
   }) => req<{ ok: boolean }>('/api/health-series/diary', { method: 'PUT', body: JSON.stringify(body) }),
   // Apple Health auto-sync via the "Health Auto Export" app's REST API automation.
+  peekHealthWebhookToken: () => req<{ token: string | null; active?: boolean }>('/api/health-profile/webhook-token?create=0'),
   getHealthWebhookToken: () => req<{ token: string }>('/api/health-profile/webhook-token').then((r) => r.token),
   rotateHealthWebhookToken: () => req<{ token: string }>('/api/health-profile/webhook-token/rotate', { method: 'POST' }).then((r) => r.token),
+  revokeHealthWebhookToken: () => req<{ ok: boolean; revoked: boolean; active: boolean }>('/api/health-profile/webhook-token', { method: 'DELETE' }),
   // Live sports scores (free sources — see server/src/sports.ts for coverage & gaps)
   cariPangan: (q: string, kode?: string) =>
     req<{ pangan: { kode?: string; nama: string; merek?: string; kkal100?: number; karbo100?: number; protein100?: number; lemak100?: number; serat100?: number; garam100?: number; sumber: string }[] }>(

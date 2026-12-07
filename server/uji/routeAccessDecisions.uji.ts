@@ -62,6 +62,7 @@ const HANDLER_AUTH: readonly string[] = [
 const SESSION: readonly string[] = [
   'DELETE /api/clinical/link/:patientId',
   'DELETE /api/clubs/:id',
+  'DELETE /api/health-profile/webhook-token',
   'DELETE /api/health-series',
   'DELETE /api/lab-log/shares/:id',
   'DELETE /api/meets/:id',
