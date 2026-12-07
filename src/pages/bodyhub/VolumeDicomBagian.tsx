@@ -16,9 +16,11 @@ import {
 } from '../../lib/pencitraan/sesiIrisan'
 import { ambilMaskerIrisanMpr, catatSegmentasi, eksporStlDariMasker, hexKeRgb, RIWAYAT_SEGMENTASI_AWAL, tumbuhWilayah3D, ulangiSegmentasi, urungkanSegmentasi, type RiwayatSegmentasi } from '../../lib/pencitraan/segmentasiVolume'
 import { deteksiPerangkatSpasial, petakanSumbuSpaceMouse, SPACEMOUSE_DEFAULT_CONFIG, type SpaceMouseConfig } from '../../lib/pencitraan/spatialDevices'
-import { publishSpatialImagingFinding } from '../../domains/body-exposure/engine/bodyDigitalTwinEmrBus'
+import { publishSpatialImagingFinding, type SpatialImagingAnnotationItem, type SpatialImagingClinicalFinding, type SpatialImagingMeasurementItem } from '../../domains/body-exposure/engine/bodyDigitalTwinEmrBus'
 import { useOptionalStore } from '../../lib/store'
-import { saveSpatialFindingToServer } from '../../shared/api/spatialFindingsClient'
+import { fetchSpatialFindingById, saveSpatialFindingToServer, updateSpatialFindingOnServer } from '../../shared/api/spatialFindingsClient'
+import { bacaFindingIdDariQuery, buatTautanKembaliEmr, hapusKonteksKlinisSpasial, muatKonteksKlinisSpasial, SCHEMA_KONTEKS_KLINIS_SPASIAL, simpanKonteksKlinisSpasial, type KonteksKlinisSpasial } from '../../lib/pencitraan/konteksKlinisSpasial'
+import { konversiPengukuranIrisanKeSpasial, type PengukuranSpasialKalibrasi } from '../../lib/pencitraan/ukurSpasial3d'
 import { skalaBidang } from '../../lib/ukurMpr'
 import { kursorKeKotak, type KursorVoksel } from '../../lib/sinkronMpr3d'
 import { lapisanAwalCt, lapisanAwalRelatif, type LapisanVolume } from '../../lib/lapisanVolume'
@@ -42,9 +44,28 @@ import {
 type SumberKoordinatStudi = 'dicom_lps' | SumberKoordinatNifti
 
 function safeLocalStorage(): StorageLike | null {
-  if (typeof window === 'undefined') return null
   try {
-    return window.localStorage
+    return typeof window !== 'undefined' ? window.localStorage : null
+  } catch {
+    return null
+  }
+}
+
+function safeSessionStorage(): StorageLike | null {
+  try {
+    return typeof window !== 'undefined' ? window.sessionStorage : null
+  } catch {
+    return null
+  }
+}
+
+function readFindingIdFromHash(): string | null {
+  try {
+    if (typeof window === 'undefined') return null
+    const hash = window.location.hash || ''
+    const qIdx = hash.indexOf('?')
+    if (qIdx >= 0) return bacaFindingIdDariQuery(hash.slice(qIdx + 1))
+    return bacaFindingIdDariQuery(window.location.search || '')
   } catch {
     return null
   }
@@ -112,6 +133,15 @@ export function VolumeDicomBagian() {
   const [slab, setSlab] = useState<SlabIris>({ mode: 'tunggal', tebalMm: 10 })
   const [irisTampil, setIrisTampil] = useState(true)
   const [pengukuran, setPengukuran] = useState<PengukuranIrisan[]>([])
+  const [pengukuranKalibrasi, setPengukuranKalibrasi] = useState<SpatialImagingMeasurementItem[]>([])
+  const [anotasiSpasial, setAnotasiSpasial] = useState<SpatialImagingAnnotationItem[]>([])
+  const [anotasiLabel, setAnotasiLabel] = useState('')
+  const [anotasiNote, setAnotasiNote] = useState('')
+  const [aktifTemuan, setAktifTemuan] = useState<SpatialImagingClinicalFinding | null>(null)
+  const [konteksKlinis, setKonteksKlinis] = useState<KonteksKlinisSpasial | null>(null)
+  const [statusSimpanKlinis, setStatusSimpanKlinis] = useState<'idle' | 'dirty' | 'saving' | 'saved' | 'conflict' | 'error'>('idle')
+  const [pesanKlinis, setPesanKlinis] = useState<string | null>(null)
+  const [konflikTemuan, setKonflikTemuan] = useState<SpatialImagingClinicalFinding | null>(null)
   const [pesanSesi, setPesanSesi] = useState<string | null>(null)
   const [pesanResep, setPesanResep] = useState<{ nada: 'ok' | 'peringatan'; teks: string } | null>(null)
   const resepRef = useRef<HTMLInputElement | null>(null)
@@ -134,6 +164,86 @@ export function VolumeDicomBagian() {
   const [pollingGamepad, setPollingGamepad] = useState(false)
   const [namaGamepad, setNamaGamepad] = useState<string | null>(null)
   const perangkatSpasial = useMemo(() => deteksiPerangkatSpasial(), [])
+  const activePatientId = optStore?.activePatient?.id && optStore.activePatient.id !== 'none' ? optStore.activePatient.id : null
+  const activeEncounterId = activePatientId ? (optStore?.state.records[activePatientId]?.id ?? null) : null
+  const [hashFindingId, setHashFindingId] = useState<string | null>(() => readFindingIdFromHash())
+  useEffect(() => {
+    const syncHash = () => setHashFindingId(readFindingIdFromHash())
+    window.addEventListener('hashchange', syncHash)
+    return () => window.removeEventListener('hashchange', syncHash)
+  }, [])
+
+  const terapkanTemuanKlinis = useCallback((finding: SpatialImagingClinicalFinding) => {
+    setAktifTemuan(finding)
+    setKonflikTemuan(null)
+    setStatusSimpanKlinis('saved')
+    if (finding.poseIris) {
+      setPose({
+        dasar: finding.poseIris.dasar,
+        sudut: [...finding.poseIris.sudut] as [number, number, number],
+        geserMm: [...finding.poseIris.geserMm] as [number, number, number],
+      })
+    }
+    if (finding.slab) setSlab({ mode: finding.slab.mode, tebalMm: finding.slab.tebalMm })
+    setKursor({ x: finding.voxelCoord[0], y: finding.voxelCoord[1], z: finding.voxelCoord[2] })
+    if (typeof finding.waktuIdx === 'number') setWaktuIdx(finding.waktuIdx)
+    if (finding.anatomicalEntity || finding.labelNama) setSegLabel(finding.anatomicalEntity ?? finding.labelNama)
+    if (finding.studyUid || finding.seriesUid) setStudyUid(finding.studyUid ?? finding.seriesUid ?? '')
+    setPengukuranKalibrasi([...(finding.measurements ?? [])])
+    setAnotasiSpasial([...(finding.annotations ?? [])])
+  }, [])
+
+  // Restore bidirectional Clinical EMR -> Body Slice-AR context on mount, reload, hash back/forward, or patient switch
+  useEffect(() => {
+    const storedCtx = muatKonteksKlinisSpasial(safeSessionStorage(), activePatientId)
+    setKonteksKlinis(storedCtx)
+    const targetFindingId = hashFindingId ?? storedCtx?.findingId ?? null
+    if (!targetFindingId) {
+      if (aktifTemuan && activePatientId && aktifTemuan.patientId && aktifTemuan.patientId !== activePatientId) {
+        setAktifTemuan(null)
+        setPengukuranKalibrasi([])
+        setAnotasiSpasial([])
+        setPesanKlinis('Cleared prior patient spatial context after patient switch.')
+      }
+      return
+    }
+    const ctrl = new AbortController()
+    void fetchSpatialFindingById(targetFindingId, ctrl.signal).then((res) => {
+      if (ctrl.signal.aborted) return
+      if (!res.ok) {
+        setPesanKlinis(`Could not restore spatial finding (${res.error}); verify authorization and patient selection.`)
+        return
+      }
+      if (activePatientId && res.data.patientId && res.data.patientId !== activePatientId) {
+        hapusKonteksKlinisSpasial(safeSessionStorage())
+        setAktifTemuan(null)
+        setPesanKlinis('Blocked cross-patient spatial context: finding does not belong to the active patient.')
+        return
+      }
+      terapkanTemuanKlinis(res.data)
+      if (res.data.patientId) {
+        const nextCtx: KonteksKlinisSpasial = {
+          schema: SCHEMA_KONTEKS_KLINIS_SPASIAL,
+          findingId: res.data.id,
+          patientId: res.data.patientId,
+          encounterId: res.data.encounterId ?? activeEncounterId,
+          returnPath: '/emr',
+          modality: res.data.modality,
+          sourceVolumeKey: res.data.volumeKey ?? null,
+          studyUid: res.data.studyUid ?? null,
+          seriesUid: res.data.seriesUid ?? null,
+          frameOfReferenceUid: res.data.frameOfReferenceUid ?? null,
+          anatomicalEntity: res.data.anatomicalEntity ?? res.data.labelNama,
+          updatedAt: new Date().toISOString(),
+        }
+        simpanKonteksKlinisSpasial(safeSessionStorage(), nextCtx)
+        setKonteksKlinis(nextCtx)
+      }
+      setPesanKlinis(`Restored spatial finding ${res.data.labelNama} (v${res.data.version ?? 1}) with saved pose, voxel cursor, and ${(res.data.measurements ?? []).length} calibrated measurement(s).`)
+    })
+    return () => ctrl.abort()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activePatientId, hashFindingId])
 
   const handlePacsQuery = async () => {
     if (!pacsUrl.trim() || !studyUid.trim()) {
@@ -219,7 +329,21 @@ export function VolumeDicomBagian() {
         setLapisan(lapisanAwalRelatif(jendelaNii))
         const sidik = [sidikHex]
         const tersimpan = muatSesiVolumetrik(safeLocalStorage(), sidik)
-        if (tersimpan) {
+        if (aktifTemuan) {
+          setMode('volume')
+          if (aktifTemuan.poseIris) setPose({ dasar: aktifTemuan.poseIris.dasar, sudut: [...aktifTemuan.poseIris.sudut] as [number, number, number], geserMm: [...aktifTemuan.poseIris.geserMm] as [number, number, number] })
+          if (aktifTemuan.slab) setSlab({ mode: aktifTemuan.slab.mode, tebalMm: aktifTemuan.slab.tebalMm })
+          setPotongPose({ aktif: false, balik: false })
+          setIrisTampil(true)
+          setWaktuIdx(typeof aktifTemuan.waktuIdx === 'number' ? Math.max(0, Math.min(parsed.bingkaiWaktu.length - 1, aktifTemuan.waktuIdx)) : 0)
+          setKursor({
+            x: Math.max(0, Math.min(vol0.kolom - 1, aktifTemuan.voxelCoord[0])),
+            y: Math.max(0, Math.min(vol0.baris - 1, aktifTemuan.voxelCoord[1])),
+            z: Math.max(0, Math.min(vol0.kedalaman - 1, aktifTemuan.voxelCoord[2])),
+          })
+          setJendela({ pusat: (jendelaNii.bawah + jendelaNii.atas) / 2, lebar: Math.max(1, jendelaNii.atas - jendelaNii.bawah) })
+          setPesanSesi(`Applied active clinical finding (${aktifTemuan.labelNama}) pose and cursor to loaded NIfTI volume.`)
+        } else if (tersimpan) {
           terapkanSesi(tersimpan, vol0, parsed.bingkaiWaktu.length)
         } else {
           setMode('volume')
@@ -287,7 +411,20 @@ export function VolumeDicomBagian() {
     // Lapisan awal: kelas HU bersumber untuk CT; pecahan jendela tanpa nama jaringan untuk MRI.
     setLapisan(citra[0].modalitas === 'CT' ? lapisanAwalCt() : lapisanAwalRelatif(jendela))
     const tersimpan = muatSesiVolumetrik(safeLocalStorage(), sidik)
-    if (tersimpan) {
+    if (aktifTemuan) {
+      setMode('volume')
+      if (aktifTemuan.poseIris) setPose({ dasar: aktifTemuan.poseIris.dasar, sudut: [...aktifTemuan.poseIris.sudut] as [number, number, number], geserMm: [...aktifTemuan.poseIris.geserMm] as [number, number, number] })
+      if (aktifTemuan.slab) setSlab({ mode: aktifTemuan.slab.mode, tebalMm: aktifTemuan.slab.tebalMm })
+      setPotongPose({ aktif: false, balik: false })
+      setIrisTampil(true)
+      setKursor({
+        x: Math.max(0, Math.min(volume.volume.kolom - 1, aktifTemuan.voxelCoord[0])),
+        y: Math.max(0, Math.min(volume.volume.baris - 1, aktifTemuan.voxelCoord[1])),
+        z: Math.max(0, Math.min(volume.volume.kedalaman - 1, aktifTemuan.voxelCoord[2])),
+      })
+      setJendela(citra[0].modalitas === 'CT' ? { pusat: 40, lebar: 400 } : { pusat: (jendela.bawah + jendela.atas) / 2, lebar: Math.max(1, jendela.atas - jendela.bawah) })
+      setPesanSesi(`Applied active clinical finding (${aktifTemuan.labelNama}) pose and cursor to loaded DICOM series.`)
+    } else if (tersimpan) {
       terapkanSesi(tersimpan, volume.volume, 1)
     } else {
       setMode('volume')
@@ -305,7 +442,7 @@ export function VolumeDicomBagian() {
       sumberKoordinat: 'dicom_lps',
     })
     setPesanResep(null)
-  }, [terapkanSesi])
+  }, [terapkanSesi, aktifTemuan])
 
   const siap = keadaan.tahap === 'siap' ? keadaan : null
   const volumeAktif = useMemo(() => {
@@ -376,8 +513,189 @@ export function VolumeDicomBagian() {
     label: labelBidangMpr(volumeAktif.irisan[0]?.deskripsiSeri, volumeAktif.orientasiPasien),
   } : null, [volumeAktif, kursor, segMaskAktif])
 
+  const loadedVolumeKey = keadaan.tahap === 'siap' ? kunciVolumeDariSha(keadaan.sha256) : null
+  const loadedShaPrefix = keadaan.tahap === 'siap' ? (keadaan.sha256[0]?.slice(0, 16) ?? null) : null
+  const volumeMatched = Boolean(
+    aktifTemuan &&
+      ((aktifTemuan.volumeKey && loadedVolumeKey && aktifTemuan.volumeKey === loadedVolumeKey) ||
+        (aktifTemuan.volumeSha256Prefix && loadedShaPrefix && aktifTemuan.volumeSha256Prefix === loadedShaPrefix)),
+  )
+
+  const simpanPembaruanTemuan = async () => {
+    if (!aktifTemuan) return
+    setStatusSimpanKlinis('saving')
+    const ptMm: [number, number, number] = ruangPasien
+      ? indeksKePasien(ruangPasien, kursor.x, kursor.y, kursor.z).map((n) => Number(n.toFixed(2))) as [number, number, number]
+      : [...aktifTemuan.patientCoordMm] as [number, number, number]
+    const allMeas: SpatialImagingMeasurementItem[] = [
+      ...pengukuranKalibrasi,
+      ...pengukuran
+        .filter((m) => !pengukuranKalibrasi.some((c) => c.id === m.id))
+        .map((m) => konversiPengukuranIrisanKeSpasial(m, loadedVolumeKey ?? aktifTemuan.volumeKey ?? null)),
+    ]
+    const res = await updateSpatialFindingOnServer(aktifTemuan.id, {
+      expectedVersion: aktifTemuan.version ?? 1,
+      encounterId: aktifTemuan.encounterId ?? activeEncounterId,
+      volumeKey: loadedVolumeKey ?? aktifTemuan.volumeKey ?? null,
+      anatomicalEntity: segLabel.trim() || aktifTemuan.anatomicalEntity || aktifTemuan.labelNama,
+      poseIris: pose,
+      slab,
+      waktuIdx,
+      voxelCoord: [kursor.x, kursor.y, kursor.z],
+      patientCoordMm: ptMm,
+      slicePlaneSummary: `${pose.dasar} tilt=[${pose.sudut.map((n) => Math.round(n)).join('°,')}°] shift=[${pose.geserMm.map((n) => Math.round(n)).join(',')} mm]`,
+      measurements: allMeas,
+      annotations: anotasiSpasial,
+      changeSummary: 'slice_ar_pose_measurements_and_annotations_saved',
+    })
+    if (res.ok) {
+      terapkanTemuanKlinis(res.data)
+      publishSpatialImagingFinding(res.data)
+      setPesanKlinis(`Saved v${res.data.version ?? 1} (${(res.data.measurements ?? []).length} measurement(s), ${(res.data.annotations ?? []).length} annotation(s)) to patient clinical record.`)
+      return
+    }
+    if (res.status === 409 && res.currentFinding) {
+      setStatusSimpanKlinis('conflict')
+      setKonflikTemuan(res.currentFinding)
+      setPesanKlinis(`Version conflict (server is at v${res.currentVersion ?? res.currentFinding.version ?? 1}); reload latest server record before saving.`)
+      return
+    }
+    setStatusSimpanKlinis('error')
+    setPesanKlinis(`Save failed (${res.error}); unsaved measurements remain in this viewport until retry.`)
+  }
+
   return (
     <div className="rounded-2xl border border-neutral-200/70 bg-white/70 p-3.5 dark:border-white/10 dark:bg-white/[.03]">
+      {(aktifTemuan || konteksKlinis || pesanKlinis) && (
+        <div className="mb-3 space-y-2 rounded-xl border border-cyan-500/35 bg-neutral-950 p-3 text-xs text-slate-100" data-slice-ar-clinical-context="v1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-cyan-300">
+                Bidirectional Clinical Spatial Encounter · clinicallyReviewed: false (C6 deferred)
+              </div>
+              <div className="text-sm font-extrabold text-white">
+                {aktifTemuan ? `${aktifTemuan.labelNama} (v${aktifTemuan.version ?? 1})` : 'Active Clinical Encounter Spatial Workspace'}
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {aktifTemuan && (
+                <button
+                  type="button"
+                  data-slice-ar-save-finding="true"
+                  disabled={statusSimpanKlinis === 'saving'}
+                  onClick={() => void simpanPembaruanTemuan()}
+                  className="min-h-11 rounded-lg bg-emerald-600 px-3 text-xs font-black text-white disabled:opacity-50"
+                >
+                  {statusSimpanKlinis === 'saving' ? 'Saving…' : 'Save Updates to Finding'}
+                </button>
+              )}
+              {konflikTemuan && (
+                <button
+                  type="button"
+                  onClick={() => terapkanTemuanKlinis(konflikTemuan)}
+                  className="min-h-11 rounded-lg bg-amber-600 px-3 text-xs font-black text-white"
+                >
+                  Reload Server v{konflikTemuan.version ?? 1}
+                </button>
+              )}
+              <a
+                href={`#${buatTautanKembaliEmr(aktifTemuan?.id ?? konteksKlinis?.findingId ?? null)}`}
+                data-slice-ar-return-emr="true"
+                className="inline-flex min-h-11 items-center rounded-lg border border-cyan-400/50 bg-cyan-500/15 px-3 text-xs font-black text-cyan-100"
+              >
+                ← Return to Clinical EMR
+              </a>
+            </div>
+          </div>
+          {aktifTemuan && (
+            <div className="grid gap-1.5 font-mono text-[10.5px] text-slate-300 sm:grid-cols-3">
+              <div>Frame: <b className="text-white">{aktifTemuan.coordinateFrame}</b> · {aktifTemuan.modality}</div>
+              <div>Target: <b className="text-cyan-200">[{aktifTemuan.patientCoordMm.join(', ')}] mm</b> · vox [{aktifTemuan.voxelCoord.join(',')}]</div>
+              <div>
+                Volume: <b className={volumeMatched ? 'text-emerald-300' : 'text-amber-300'}>
+                  {volumeMatched ? 'Matched SHA' : `Load study SHA ${aktifTemuan.volumeSha256Prefix ?? 'n/a'}`}
+                </b>
+              </div>
+            </div>
+          )}
+          {aktifTemuan && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+              <input
+                type="text"
+                value={anotasiLabel}
+                onChange={(e) => setAnotasiLabel(e.target.value)}
+                aria-label="Spatial annotation label"
+                placeholder="Annotation label"
+                className="min-h-11 w-36 rounded-lg border border-white/15 bg-white/5 px-2.5 text-xs text-white placeholder:text-slate-400"
+              />
+              <input
+                type="text"
+                value={anotasiNote}
+                onChange={(e) => setAnotasiNote(e.target.value)}
+                aria-label="Spatial annotation note"
+                placeholder="Anatomical observation at current cursor"
+                className="min-h-11 min-w-[160px] flex-1 rounded-lg border border-white/15 bg-white/5 px-2.5 text-xs text-white placeholder:text-slate-400"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  if (!anotasiLabel.trim() || !anotasiNote.trim()) return
+                  const ptMm: [number, number, number] = ruangPasien
+                    ? indeksKePasien(ruangPasien, kursor.x, kursor.y, kursor.z).map((n) => Number(n.toFixed(2))) as [number, number, number]
+                    : [...aktifTemuan.patientCoordMm] as [number, number, number]
+                  setAnotasiSpasial((prev) => [
+                    {
+                      id: `ann_${Date.now()}`,
+                      label: anotasiLabel.trim(),
+                      note: anotasiNote.trim(),
+                      patientCoordMm: ptMm,
+                      voxelCoord: [kursor.x, kursor.y, kursor.z] as const,
+                      coordinateFrame: ruangPasien?.orientasi === 'dicom' ? 'dicom_lps' : aktifTemuan.coordinateFrame,
+                      createdAt: new Date().toISOString(),
+                      clinicallyReviewed: false as const,
+                    },
+                    ...prev,
+                  ].slice(0, 32))
+                  setAnotasiLabel('')
+                  setAnotasiNote('')
+                  setStatusSimpanKlinis('dirty')
+                }}
+                className="min-h-11 rounded-lg border border-white/20 bg-white/10 px-3 text-xs font-bold text-white"
+              >
+                + Add Annotation
+              </button>
+            </div>
+          )}
+          {(pengukuranKalibrasi.length > 0 || anotasiSpasial.length > 0) && (
+            <div className="space-y-1 border-t border-white/10 pt-2 font-mono text-[10.5px]">
+              {pengukuranKalibrasi.map((m) => (
+                <div key={m.id} className="flex flex-wrap items-center justify-between gap-2 rounded bg-white/5 px-2 py-1">
+                  <span>{m.label} ({m.kind}): <b className="text-emerald-300">{m.value.toFixed(m.precisionDigits)} {m.unit}</b> [{m.calibrationStatus}]</span>
+                  <div className="flex gap-1.5">
+                    {m.pose && (
+                      <button type="button" onClick={() => { setPose({ dasar: m.pose!.dasar, sudut: [...m.pose!.sudut] as [number, number, number], geserMm: [...m.pose!.geserMm] as [number, number, number] }); if (m.slab) setSlab({ mode: m.slab.mode, tebalMm: m.slab.tebalMm }) }} className="underline text-cyan-300">
+                        Focus
+                      </button>
+                    )}
+                    <button type="button" onClick={() => { setPengukuranKalibrasi((xs) => xs.filter((x) => x.id !== m.id)); setStatusSimpanKlinis('dirty') }} className="underline text-rose-300">
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              ))}
+              {anotasiSpasial.map((a) => (
+                <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded bg-white/5 px-2 py-1 text-slate-200">
+                  <span><b>{a.label}</b>: {a.note} [{a.patientCoordMm.join(', ')} mm]</span>
+                  <button type="button" onClick={() => { setAnotasiSpasial((xs) => xs.filter((x) => x.id !== a.id)); setStatusSimpanKlinis('dirty') }} className="underline text-rose-300">
+                    Remove
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          {pesanKlinis && <p className="font-mono text-[10.5px] text-amber-200">{pesanKlinis}</p>}
+        </div>
+      )}
       <div className="text-[10px] font-black uppercase tracking-[.14em] text-neutral-500 dark:text-neutral-400">Render a series in 3D</div>
       <p className="mt-1 text-[11.5px] leading-relaxed text-neutral-700 dark:text-neutral-200">
         Pick the slices of one uncompressed CT or MR series. They are decoded here, stacked into a volume and ray-cast on the GPU.
@@ -523,7 +841,12 @@ export function VolumeDicomBagian() {
                   pengukuran={pengukuran}
                   onSimpanPengukuran={(m) => setPengukuran((xs) => [m, ...xs].slice(0, 24))}
                   onFokusPengukuran={(m) => { setPose(m.pose); setSlab(m.slab) }}
-                  onHapusPengukuran={(id) => setPengukuran((xs) => xs.filter((x) => x.id !== id))} />
+                  onHapusPengukuran={(id) => setPengukuran((xs) => xs.filter((x) => x.id !== id))}
+                  sourceVolumeKey={loadedVolumeKey}
+                  onSimpanPengukuranKalibrasi={(m: PengukuranSpasialKalibrasi) => {
+                    setPengukuranKalibrasi((xs) => [m, ...xs].slice(0, 32))
+                    if (aktifTemuan) setStatusSimpanKlinis('dirty')
+                  }} />
               </div>
               <p className="mt-1.5 text-[10px] text-white/45">Tap any plane to move the shared cursor; the cyan marker in 3D is the same voxel.</p>
             </div>
@@ -842,7 +1165,15 @@ export function VolumeDicomBagian() {
                           clinicallyReviewed: false,
                           requiresClinicianVerification: true as const,
                           modality: keadaan.modalitas,
+                          encounterId: activeEncounterId,
+                          studyUid: studyUid.trim() || null,
                           seriesUid: keadaan.seriesUid ?? null,
+                          frameOfReferenceUid: keadaan.volume.frameOfReferenceUid ?? null,
+                          volumeKey: loadedVolumeKey,
+                          anatomicalEntity: seg.labelNama,
+                          poseIris: pose,
+                          slab,
+                          waktuIdx,
                           volumeSha256Prefix: keadaan.sha256[0]?.slice(0, 16) ?? null,
                           coordinateFrame: (ruangPasien?.orientasi === 'dicom' ? 'dicom_lps' : 'voxel_local') as 'dicom_lps' | 'voxel_local',
                           voxelCoord: [seg.seed.x, seg.seed.y, seg.seed.z] as const,
@@ -854,13 +1185,31 @@ export function VolumeDicomBagian() {
                           crossSectionalAreaMm2: seg.luasIrisanSeedMm2,
                           surfaceAreaMm2: seg.luasPermukaanMm2,
                           meanIntensity: Number(seg.rataIntensitas.toFixed(1)),
+                          measurements: pengukuranKalibrasi,
+                          annotations: anotasiSpasial,
                         }
                         if (activePid) {
                           setSegPesan('Saving unverified spatial finding to server clinical record…')
-                          void saveSpatialFindingToServer(activePid, localFinding).then((res) => {
+                          const idem = `sf_${activePid}_${loadedVolumeKey ?? 'vol'}_${seg.seed.x}_${seg.seed.y}_${seg.seed.z}_${seg.jumlahVoksel}`
+                          void saveSpatialFindingToServer(activePid, localFinding, undefined, idem).then((res) => {
                             if (res.ok) {
                               publishSpatialImagingFinding(res.data)
-                              setSegPesan(`Persisted unverified spatial finding (${res.data.id}) to patient clinical record; survives reload.`)
+                              terapkanTemuanKlinis(res.data)
+                              simpanKonteksKlinisSpasial(safeSessionStorage(), {
+                                schema: SCHEMA_KONTEKS_KLINIS_SPASIAL,
+                                findingId: res.data.id,
+                                patientId: activePid,
+                                encounterId: activeEncounterId,
+                                returnPath: '/emr',
+                                modality: res.data.modality,
+                                sourceVolumeKey: res.data.volumeKey ?? null,
+                                studyUid: res.data.studyUid ?? null,
+                                seriesUid: res.data.seriesUid ?? null,
+                                frameOfReferenceUid: res.data.frameOfReferenceUid ?? null,
+                                anatomicalEntity: res.data.anatomicalEntity ?? res.data.labelNama,
+                                updatedAt: new Date().toISOString(),
+                              })
+                              setSegPesan(`Persisted unverified spatial finding (${res.data.id}, v${res.data.version ?? 1}) to patient clinical record; survives reload.`)
                             } else {
                               publishSpatialImagingFinding(localFinding)
                               setSegPesan(`Saved to session Body->EMR bus only (server sync unavailable: ${res.error}).`)
