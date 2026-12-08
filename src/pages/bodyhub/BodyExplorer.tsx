@@ -1413,7 +1413,7 @@ export function BodyExplorer() {
 
             {panelTab === 'vertikal-molekuler' && (
               <Suspense fallback={<p className="text-sm text-neutral-500">Loading the multiscale vertical…</p>}>
-                <VertikalMolekulerPanel />
+                <VertikalMolekulerPanel onBukaOrgan={onPickOrgan} />
               </Suspense>
             )}
 
