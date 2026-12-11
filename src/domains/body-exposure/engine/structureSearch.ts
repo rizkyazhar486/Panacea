@@ -17,7 +17,9 @@ export function searchStructures(
     const fields = [id, name, laterality, entry?.id ?? '', entry?.label ?? ''].map(normalize)
     if (!terms.every(term => fields.some(field => field.includes(term)))) return
     const rank = entry && normalize(entry.id) === q ? 0 : fields[0] === q ? 1 : fields[1] === q ? 2 : fields[1].startsWith(q) ? 3 : 4
-    matches.push({ rank, order, match: { id, system, name: `${name}${laterality === 'left' ? ' (left)' : laterality === 'right' ? ' (right)' : ''}` } })
+    const side = laterality === 'left' || laterality === 'right' ? `(${laterality})` : ''
+    // atlas names that already end in their own side (Z-Anatomy nerves, for one) are not given it twice
+    matches.push({ rank, order, match: { id, system, name: side && !fields[1].endsWith(side) ? `${name} ${side}` : name } })
   })
   return matches.sort((a, b) => a.rank - b.rank || a.order - b.order).slice(0, limit).map(r => r.match)
 }
