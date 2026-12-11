@@ -64,6 +64,7 @@ jobs:
       - name: Install browser
         run: |
           npm install --no-save --no-package-lock --ignore-scripts @playwright/test@1.55.0 axe-core@4.10.2
+          bash scripts/ops/disable-thirdparty-apt-sources.sh
           npx playwright install --with-deps chromium
       - name: Measured UX audit vs ratchet baseline
         env:
@@ -118,6 +119,7 @@ jobs:
       - name: Install browser
         run: |
           npm install --no-save --no-package-lock --ignore-scripts @playwright/test@1.55.0
+          bash scripts/ops/disable-thirdparty-apt-sources.sh
           npx playwright install --with-deps chromium
       - name: Production build and measured performance audit
         env:

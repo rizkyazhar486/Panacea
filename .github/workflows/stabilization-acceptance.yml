@@ -80,21 +80,16 @@ jobs:
           rm -rf node_modules/@playwright/test
           ln -s "$PW_PREFIX/node_modules/@playwright/test" node_modules/@playwright/test
 
-          # GitHub's Ubuntu runner can include the unrelated Google Chrome apt
-          # source. A transient checksum mismatch there must not block Playwright
-          # Chromium's own system-dependency installation.
-          for source in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
-            [ -f "$source" ] || continue
-            if grep -q 'dl.google.com/linux/chrome-stable' "$source"; then
-              echo "Disabling unrelated Google Chrome apt source: $source"
-              sudo mv "$source" "$source.panacea-disabled"
-            fi
-          done
+          # GitHub's Ubuntu runner carries unrelated apt sources (Google Chrome,
+          # packages.microsoft.com, ...). A transient failure there (checksum mismatch,
+          # 403 "no longer signed") must not block Playwright Chromium's own
+          # system-dependency installation; the script keeps only Ubuntu archive sources.
           # The Azure Ubuntu mirror intermittently crawls (~40 KB/s): this step needed about
           # 10 minutes on a bad day and failed the old 8-minute budget twice on main
           # (c57e22fc, a0f2f0cd). A single attempt gets a larger budget. Do NOT wrap this in
           # `timeout` + retry: killing playwright leaves its apt-get child holding the dpkg
           # lock, so the retry fails at once with "Could not get lock" (observed on #2704).
+          bash scripts/ops/disable-thirdparty-apt-sources.sh
           "$PW_PREFIX/node_modules/.bin/playwright" install --with-deps chromium
 
       - name: Spatial atlas rendering and camera lifecycle
