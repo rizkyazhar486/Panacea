@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Fold } from '../../shared/ui/Fold'
+import AnatomyRelationsPanel from './AnatomyRelationsPanel'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { normalizeAnatomySourceName } from '../../lib/anatomySourceNodeRegistry'
@@ -168,6 +169,8 @@ export default function BodyAllSystems3D({
   const focusApplierRef = useRef<((name: string) => boolean) | null>(null)
   const pendingFocusRef = useRef<string | null>(null)
   const [focusStatus, setFocusStatus] = useState<{ name: string; framed: boolean; attempted: boolean } | null>(null)
+  // The relations file is fetched only once someone opens that fold.
+  const [relationsOpened, setRelationsOpened] = useState(false)
 
   useEffect(() => {
     semanticZoomCallbackRef.current = onSemanticZoomChange
@@ -682,6 +685,10 @@ export default function BodyAllSystems3D({
               )
             })}
           </div>
+          </Fold>
+
+          <Fold label="Relations" subtitle="Uberon" onToggle={(isOpen) => { if (isOpen) setRelationsOpened(true) }}>
+            {relationsOpened && <AnatomyRelationsPanel systemId={selected.id} targets={selected.targets} />}
           </Fold>
 
           {unavailable.length > 0 && (
