@@ -16,7 +16,9 @@
 export type BiologicalSex = 'M' | 'F'
 export type PostureCameraPreset = 'anterior' | 'posterior' | 'left_lateral' | 'right_lateral'
 export type WhtrRiskBand = 'healthy' | 'increased' | 'high'
-export type LumbarLoadRiskBand = 'nominal' | 'elevated' | 'exceeds_niosh_3400N'
+// Hanya satu ambang bersumber: Action Limit NIOSH (1981) 3.400 N. Pita 'elevated' >= 1.800 N sebelumnya
+// tidak punya sumber dan dihapus; di bawah 3.400 N bukan berarti aman, hanya di bawah batas itu.
+export type LumbarLoadRiskBand = 'below_niosh_3400N' | 'exceeds_niosh_3400N'
 
 export interface AnthropometryPostureInput {
   readonly sex: BiologicalSex
@@ -244,11 +246,7 @@ export function evaluateAnthropometryAndPosture(input: AnthropometryPostureInput
   const l4l5ShearForceN = hatWeightN * Math.sin(thetaRad)
   const nioshActionLimitPct = (l4l5CompressiveForceN / NIOSH_COMPRESSIVE_ACTION_LIMIT_N) * 100
   const riskBand: LumbarLoadRiskBand =
-    l4l5CompressiveForceN >= NIOSH_COMPRESSIVE_ACTION_LIMIT_N
-      ? 'exceeds_niosh_3400N'
-      : l4l5CompressiveForceN >= 1800
-        ? 'elevated'
-        : 'nominal'
+    l4l5CompressiveForceN >= NIOSH_COMPRESSIVE_ACTION_LIMIT_N ? 'exceeds_niosh_3400N' : 'below_niosh_3400N'
   const c7S1PlumbOffsetMm = (0.31 * hM) * Math.sin(thetaRad) * 1000
 
   // Calibrated 3D segmental anthropometric cross-sections matching tape circumferences

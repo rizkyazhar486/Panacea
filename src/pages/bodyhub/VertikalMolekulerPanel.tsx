@@ -1,4 +1,5 @@
 import { MultiscaleScaleRail } from './MultiscaleScaleRail'
+import { VerticalLineageTraversal } from '../../domains/body-exposure/ui/vertical-lineage/VerticalLineageTraversal'
 import { auditEmptyScales } from '../../lib/bodyMultiscaleBridge'
 import {
   PULMONARY_SFTPC_MOLECULAR_VERTICAL,
@@ -29,6 +30,7 @@ export function VertikalMolekulerPanel() {
 
   return (
     <div className="space-y-4">
+      <VerticalLineageTraversal />
       <MultiscaleScaleRail bridge={PULMONARY_SFTPC_MOLECULAR_VERTICAL} />
 
       <section
