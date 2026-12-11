@@ -10,6 +10,7 @@
 // Run: node scripts/bangun/ambil-relasi-uberon.mjs [path/to/human-view.obo]
 import { createHash } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
+import { isHumanAttested, parseUberonObo } from '../../src/domains/body-exposure/engine/uberonObo.ts'
 
 const SOURCE_URL = 'http://purl.obolibrary.org/obo/uberon/subsets/human-view.obo'
 const OUT = 'src/domains/body-exposure/data/uberonAnatomyRelations.json'
@@ -107,37 +108,9 @@ const RELATIONS = {
   innervated_by: { relation: 'innervates', swap: true },
 }
 
-function parseObo(text) {
-  const header = text.slice(0, text.indexOf('\n['))
-  const terms = new Map()
-  const typedefXref = new Map()
-  for (const block of text.split('\n[').slice(1)) {
-    const kind = block.slice(0, block.indexOf(']'))
-    const id = /^id: (\S+)$/m.exec(block)?.[1]
-    if (!id) continue
-    if (kind === 'Typedef') {
-      const xref = /^xref: (\S+)$/m.exec(block)?.[1]
-      if (xref) typedefXref.set(id, xref)
-      continue
-    }
-    if (kind !== 'Term' || !id.startsWith('UBERON:') || /^is_obsolete: true$/m.test(block)) continue
-    const name = /^name: (.+)$/m.exec(block)?.[1]
-    const fma = /^xref: (FMA:\d+)/m.exec(block)?.[1] ?? null
-    const hra = /^subset: human_reference_atlas$/m.test(block)
-    const relationships = []
-    for (const line of block.matchAll(/^relationship: (\S+) (UBERON:\d+)(?: \{([^}]*)\})?/gm)) {
-      const [, rel, target, qualifiers = ''] = line
-      if (/gci_/.test(qualifiers)) continue
-      relationships.push({ rel, target, source: /source="([^"]+)"/.exec(qualifiers)?.[1] ?? null })
-    }
-    terms.set(id, { id, name, fma, hra, relationships })
-  }
-  return { header, terms, typedefXref }
-}
-
 const source = process.argv[2]
 const text = source ? await readFile(source, 'utf8') : await (await fetch(SOURCE_URL)).text()
-const { header, terms, typedefXref } = parseObo(text)
+const { header, terms, typedefXref } = parseUberonObo(text)
 const release = /^data-version: (.+)$/m.exec(header)?.[1]
 const license = /^property_value: dcterms-license (\S+)$/m.exec(header)?.[1]
 if (!release || !license) throw new Error('uberon.obo header is missing data-version or license')
@@ -159,7 +132,7 @@ for (const term of terms.values()) {
 }
 
 const label = (id) => terms.get(id).name
-const attested = (id) => terms.get(id).fma !== null || terms.get(id).hra
+const attested = (id) => isHumanAttested(terms.get(id))
 const human = (edge) => attested(edge.from) && attested(edge.to)
 const targets = {}
 for (const [key, names] of Object.entries(TARGET_TERMS)) {

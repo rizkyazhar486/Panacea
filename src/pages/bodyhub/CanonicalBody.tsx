@@ -17,6 +17,7 @@ import { cardiacStateAt, DEFAULT_PARAMS as DEFAULT_CARDIAC_PARAMS, PHASE_LABEL a
 import { type PresentationLighting } from '../../domains/body-exposure/engine/presentationLighting'
 import { Card, SectionTitle, Badge } from '../../components/ui'
 import { searchStructures } from '../../domains/body-exposure/engine/structureSearch'
+import type { LabelCrosswalkEntry, PublishedOntology } from '../../domains/body-exposure/engine/ontologyCrosswalk'
 import { penjagaMuatan, type PenjagaMuatan } from '../../lib/gltfSesudahLepas'
 import { parseMotionLibrary, movementAt, advanceClock, scrubToTime, crossfadeWeight, MOTION_SPEEDS, type MotionTimeline, type MotionClock, type MotionSpeed } from '../../domains/body-exposure/engine/motionTimeline'
 import { QUALITY_PRESETS, frameStats, stepAuto, type AutoState, initialPreset, effectivePixelRatio, type QualityPreset, type QualityChoice, type FrameStats } from '../../domains/body-exposure/engine/renderQuality'
@@ -140,6 +141,35 @@ function statusTone(s: string): 'normal' | 'low' | 'neutral' {
   return 'low'
 }
 
+const MATCH_BASIS: Record<LabelCrosswalkEntry['basis'], string> = { label: 'exact Uberon label', exact_synonym: 'Uberon EXACT synonym' }
+
+// Baris ontologi di inspektur: ID beserta cara ID itu didapat. Struktur tanpa ID hanya diberi alasan bila berkasnya
+// mencatat alasan (pemetaan lewat label Uberon); tabel crosswalk kurasi tidak punya alasan per struktur.
+function OntologyRows({ ontology, structureId, groupLabel }: { ontology: PublishedOntology; structureId: string; groupLabel: string }) {
+  const entry = ontology.map[structureId]
+  const release = /\d{4}-\d{2}-\d{2}/.exec(ontology.release ?? '')?.[0]
+  if (!entry) {
+    const reason = ontology.unmapped?.[structureId]
+    return reason ? <p data-testid="ontology-unmapped" className="text-[13px] text-neutral-600 dark:text-neutral-300">Ontology: no Uberon id. {reason}</p> : null
+  }
+  return (
+    <>
+      <p data-testid="ontology-id" className="text-[13px] text-neutral-600 dark:text-neutral-300">
+        Ontology: <span className="font-mono">{entry.id}</span>{entry.label ? ` · ${entry.label}` : ''}
+        {entry.fma && <> · <span className="font-mono">{entry.fma}</span></>}
+      </p>
+      {entry.basis && (
+        <p data-testid="ontology-basis" className="text-[12px] text-neutral-500 dark:text-neutral-400">
+          Matched by {MATCH_BASIS[entry.basis]}{entry.gloss ? ` (“${entry.gloss}” is named in the term)` : ''}{release ? ` · Uberon ${release}` : ''}
+        </p>
+      )}
+      {entry.outside_group && (
+        <p data-testid="ontology-outside-group" className="text-[13px] text-amber-800 dark:text-amber-200">Uberon does not class this under “{groupLabel}”.</p>
+      )}
+    </>
+  )
+}
+
 export function CanonicalBody() {
   const [matrix, setMatrix] = useState<BodyMatrix | null>(null)
   const [error, setError] = useState('')
@@ -172,7 +202,7 @@ export function CanonicalBody() {
   const [heartRate, setHeartRate] = useState(DEFAULT_CARDIAC_PARAMS.hrBpm)
   const [heartReadout, setHeartReadout] = useState<CardiacState | null>(null)
   const [breathReadout, setBreathReadout] = useState<{ cycle: number; volumeMl: number; si: number } | null>(null)
-  const [ontology, setOntology] = useState<Record<string, { id: string; label: string }> | null>(null)
+  const [ontology, setOntology] = useState<PublishedOntology | null>(null)
   // ── gerak rig (kerangka beranimasi); jam berbasis waktu nyata, lihat engine/motionTimeline ──
   const [motionOn, setMotionOn] = useState(false)
   const [motionTl, setMotionTl] = useState<MotionTimeline | null>(null)
@@ -234,7 +264,7 @@ export function CanonicalBody() {
   useEffect(() => {
     let live = true
     setOntology(null)
-    fetch(`${BASE}ontology.${fileTag(bodyId)}.json`).then((r) => (r.ok ? r.json() : null)).then((j) => { if (live && j?.map) setOntology(j.map) }).catch(() => {})
+    fetch(`${BASE}ontology.${fileTag(bodyId)}.json`).then((r) => (r.ok ? r.json() : null)).then((j) => { if (live && j?.map) setOntology(j) }).catch(() => {})
     return () => { live = false }
   }, [bodyId])
   const activeVariant = variants.find((v) => v.body_id === bodyId)
@@ -868,7 +898,7 @@ export function CanonicalBody() {
     fetch(`${BASE}${fileTag(bodyId)}.index.json`).then((r) => (r.ok ? r.json() : [])).then((rows) => { if (live) setIndex(rows) }).catch(() => { if (live) setIndex([]) })
     return () => { live = false }
   }, [bodyId])
-  const matches = useMemo(() => searchStructures(index, query, ontology), [query, index, ontology])
+  const matches = useMemo(() => searchStructures(index, query, ontology?.map ?? null), [query, index, ontology])
 
   const toggle = (sys: string) => setEnabled((prev) => {
     const n = new Set(prev); if (n.has(sys)) n.delete(sys); else n.add(sys); return n
@@ -1196,11 +1226,7 @@ export function CanonicalBody() {
                 {picked.latin}{picked.ta2 && <span className="not-italic text-neutral-500"> · TA2 {picked.ta2}</span>}
               </p>
             )}
-            {ontology?.[picked.id] && (
-              <p data-testid="ontology-id" className="text-[13px] text-neutral-600 dark:text-neutral-300">
-                Ontology: <span className="font-mono">{ontology[picked.id].id}</span>{ontology[picked.id].label ? ` · ${ontology[picked.id].label}` : ''}
-              </p>
-            )}
+            {ontology && <OntologyRows ontology={ontology} structureId={picked.id} groupLabel={SYSTEM_LABEL[picked.system] ?? picked.system} />}
             <p className="break-all font-mono text-[11px] text-neutral-500">{picked.id}</p>
             <p className="text-sm text-neutral-700 dark:text-neutral-200">
               {SYSTEM_LABEL[picked.system] ?? picked.system}
