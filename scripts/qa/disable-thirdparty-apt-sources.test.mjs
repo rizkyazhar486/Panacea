@@ -70,3 +70,25 @@ test('ports_dan_mirror_azure_ubuntu_tetap_aktif', () => {
   })
   assert.deepEqual(sisa, ['azure.list', 'ports.list'])
 })
+
+// Kontrak workflow: setiap `--with-deps` didahului skrip ini lewat path absolut. Path relatif pernah
+// gagal (exit 127) di production-browser-check karena langkahnya sudah `cd "$RUNNER_TEMP/pw"`.
+test('setiap_install_with_deps_di_workflow_didahului_skrip_dengan_path_absolut', async () => {
+  const { readdirSync: ls, readFileSync: baca } = await import('node:fs')
+  const dir = new URL('../../.github/workflows/', import.meta.url).pathname
+  const kurang = []
+  let jumlah = 0
+  for (const f of ls(dir).filter((n) => n.endsWith('.yml'))) {
+    const baris = baca(join(dir, f), 'utf8').split('\n')
+    baris.forEach((l, i) => {
+      if (l.includes('disable-thirdparty-apt-sources.sh') && !l.includes('"$GITHUB_WORKSPACE/scripts/ops/disable-thirdparty-apt-sources.sh"')) {
+        kurang.push(`${f}:${i + 1} relative path`)
+      }
+      if (!/install --with-deps/.test(l)) return
+      jumlah++
+      if (!baris[i - 1]?.includes('"$GITHUB_WORKSPACE/scripts/ops/disable-thirdparty-apt-sources.sh"')) kurang.push(`${f}:${i + 1} not preceded by the apt allow-list script`)
+    })
+  }
+  assert.ok(jumlah >= 9, `expected at least 9 --with-deps installs, found ${jumlah}`)
+  assert.deepEqual(kurang, [])
+})

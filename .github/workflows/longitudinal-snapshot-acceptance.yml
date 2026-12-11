@@ -41,7 +41,7 @@ jobs:
       - name: Install browser
         run: |
           npm install --no-save --no-package-lock @playwright/test@1.55.0
-          bash scripts/ops/disable-thirdparty-apt-sources.sh
+          bash "$GITHUB_WORKSPACE/scripts/ops/disable-thirdparty-apt-sources.sh"
           npx playwright install --with-deps chromium
       - name: Three real consumers and account isolation
         run: |

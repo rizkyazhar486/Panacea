@@ -43,7 +43,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
           npm init -y >/dev/null
           npm install playwright@1.55.1 >/dev/null
-          bash scripts/ops/disable-thirdparty-apt-sources.sh
+          bash "$GITHUB_WORKSPACE/scripts/ops/disable-thirdparty-apt-sources.sh"
           npx playwright install --with-deps chromium
       - name: Staging browser check (same script as production, staging URL)
         env:
