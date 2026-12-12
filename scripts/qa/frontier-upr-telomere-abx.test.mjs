@@ -245,7 +245,10 @@ test('T-CLIN-95: Cockcroft-Gault creatinine clearance, pathogen coverage & nephr
   )
 
   assert.equal(normalRenal.renalFunctionCategory, 'NORMAL_FUNCTION')
-  assert.equal(normalRenal.dosingSafetyAlert, 'SAFE_STANDARD_DOSING')
+  // Ciprofloxacin label Table 4 says only "See Usual Dosage" above CrCl 30; the usual dose is not encoded,
+  // so the order is echoed for review rather than certified as standard.
+  assert.equal(normalRenal.dosingSafetyAlert, 'ORDER_REVIEW_REQUIRED')
+  assert.deepEqual([normalRenal.recommendedDoseMg, normalRenal.recommendedIntervalHours], [400, 12])
   assert.equal(normalRenal.requiresClinicianAcknowledgment, true, 'Unreviewed dosing proxies always require clinician acknowledgement')
 })
 
@@ -422,4 +425,50 @@ test('meropenem requires the supported indication, explicit non-dialysis history
     assert.deepEqual([result.recommendedDoseMg, result.recommendedIntervalHours], [dose, hours])
     assert.match(result.guidelineCitation, /12714f80-d6e5-4453-b66c-62f57c16ddfc/)
   }
+})
+
+test('cefepime, piperacillin-tazobactam, vancomycin and ciprofloxacin renal bands follow their FDA labels', () => {
+  // Age 68, 72 kg, male: CrCl = 72 / SCr.
+  const at = (clearance) => ({ ...renalPatient, ageYears: 68, weightKg: 72, serumCreatinineMgDl: 72 / clearance })
+  const run = (clearance, order) => evaluateAntimicrobialStewardship(at(clearance), { ...antimicrobialOrder, ...order }, antimicrobialAt)
+  const pick = (r) => [r.recommendedDoseMg, r.recommendedIntervalHours, r.dosingSafetyAlert]
+
+  // Cefepime Table 2 (setid f64c181e-28c5-48ab-aa67-5ca0e3fd079c), 2 g q8h column and 1 g q12h column.
+  const cef8 = { antibioticName: 'CEFEPIME', requestedDoseMg: 2000, requestedDoseIntervalHours: 8 }
+  for (const [c, want] of [[61, [2000, 8, 'SAFE_STANDARD_DOSING']], [60, [2000, 12, 'INTERVAL_EXTENSION_REQUIRED']],
+    [30, [2000, 12, 'INTERVAL_EXTENSION_REQUIRED']], [29, [2000, 24, 'INTERVAL_EXTENSION_REQUIRED']],
+    [11, [2000, 24, 'INTERVAL_EXTENSION_REQUIRED']], [10.9, [1000, 24, 'DOSE_REDUCTION_REQUIRED']]]) {
+    assert.deepEqual(pick(run(c, cef8)), want, `cefepime 2 g q8h, CrCl ${c}`)
+  }
+  assert.deepEqual(pick(run(20, { antibioticName: 'CEFEPIME', requestedDoseMg: 1000, requestedDoseIntervalHours: 12 })), [500, 24, 'DOSE_REDUCTION_REQUIRED'])
+  assert.deepEqual(pick(run(20, { antibioticName: 'CEFEPIME', requestedDoseMg: 1500, requestedDoseIntervalHours: 8 })), [1500, 8, 'ORDER_REVIEW_REQUIRED'])
+  rejectsAntimicrobial(at(29.5), { ...antimicrobialOrder, ...cef8 }, 'cefepimeRenalBand')
+  rejectsAntimicrobial({ ...at(50), isPeritonealDialysisDependent: undefined }, { ...antimicrobialOrder, ...cef8 }, 'isPeritonealDialysisDependent')
+  assert.match(run(50, cef8).guidelineCitation, /f64c181e-28c5-48ab-aa67-5ca0e3fd079c/)
+
+  // Zosyn Table 1 (setid 8ab9d90d-2f7f-4599-a44f-3d0a8f8ab623): >40 | 20-40 | <20, pneumonia column separate.
+  const zosyn = { antibioticName: 'PIPERACILLIN_TAZOBACTAM', requestedDoseMg: 3375, requestedDoseIntervalHours: 6 }
+  for (const [c, want] of [[41, [3375, 6, 'SAFE_STANDARD_DOSING']], [40, [2250, 6, 'DOSE_REDUCTION_REQUIRED']],
+    [20, [2250, 6, 'DOSE_REDUCTION_REQUIRED']], [19.9, [2250, 8, 'DOSE_REDUCTION_REQUIRED']]]) {
+    assert.deepEqual(pick(run(c, zosyn)), want, `zosyn, CrCl ${c}`)
+  }
+  const hap = { ...zosyn, requestedDoseMg: 4500, infectionSyndrome: 'HOSPITAL_ACQUIRED_PNEUMONIA' }
+  assert.deepEqual(pick(run(50, hap)), [4500, 6, 'SAFE_STANDARD_DOSING'])
+  assert.deepEqual(pick(run(30, hap)), [3375, 6, 'DOSE_REDUCTION_REQUIRED'])
+  assert.deepEqual(pick(run(10, hap)), [2250, 6, 'DOSE_REDUCTION_REQUIRED'])
+  assert.deepEqual(pick(run(50, { ...zosyn, requestedDoseMg: 4500 })), [3375, 6, 'ORDER_REVIEW_REQUIRED'])
+
+  // Vancomycin label (setid 8eccafe8-40c9-495a-872d-7f45a98ee759) has no CrCl table: no fixed band is printed.
+  for (const c of [10, 40, 90]) {
+    const r = run(c, { antibioticName: 'VANCOMYCIN', requestedDoseMg: 1000, requestedDoseIntervalHours: 12 })
+    assert.deepEqual(pick(r), [1000, 12, 'ORDER_REVIEW_REQUIRED'])
+    assert.equal(r.therapeuticDrugMonitoringRequired, true)
+  }
+
+  // Ciprofloxacin Table 4 (setid cbbbf939-3219-4515-a48e-ca264daa4d07) gives ranges that conflict with Highlights.
+  const cipro = { antibioticName: 'CIPROFLOXACIN', requestedDoseMg: 400, requestedDoseIntervalHours: 12 }
+  assert.deepEqual(pick(run(20, cipro)), [400, 12, 'ORDER_REVIEW_REQUIRED'])
+  assert.match(run(20, cipro).nephrotoxicityWarningSummary, /18-24 h/)
+  rejectsAntimicrobial(at(4.9), { ...antimicrobialOrder, ...cipro }, 'ciprofloxacinRenalBand')
+  rejectsAntimicrobial(at(30), { ...antimicrobialOrder, ...cipro }, 'ciprofloxacinRenalBand')
 })
