@@ -385,3 +385,22 @@ test('T-CLIN-95: a synchronous proxy never manufactures cryptographic attestatio
     assert.equal(result.clinically_reviewed, false)
   }
 })
+
+test('T-CLIN-95: meropenem renal bands follow the FDA label table, including both band edges', () => {
+  // Label sect. 2.2 (DailyMed setid 12714f80-d6e5-4453-b66c-62f57c16ddfc): >50 1 g q8h; 26-50 1 g q12h;
+  // 10-25 half dose (500 mg) q12h; <10 half dose q24h. Age 68, 72 kg, male gives CrCl = 72 / SCr.
+  const order = { ...antimicrobialOrder, antibioticName: 'MEROPENEM', requestedDoseMg: 1000, requestedDoseIntervalHours: 8 }
+  for (const [scr, crcl, dose, interval, alert] of [
+    [8, 9, 500, 24, 'DOSE_REDUCTION_REQUIRED'],
+    [7.2, 10, 500, 12, 'DOSE_REDUCTION_REQUIRED'],
+    [6, 12, 500, 12, 'DOSE_REDUCTION_REQUIRED'],
+    [3.6, 20, 500, 12, 'DOSE_REDUCTION_REQUIRED'],
+    [2.4, 30, 1000, 12, 'INTERVAL_EXTENSION_REQUIRED'],
+    [1.44, 50, 1000, 12, 'INTERVAL_EXTENSION_REQUIRED'],
+    [1.2, 60, 1000, 8, 'SAFE_STANDARD_DOSING'],
+  ]) {
+    const r = evaluateAntimicrobialStewardship({ ...renalPatient, ageYears: 68, weightKg: 72, serumCreatinineMgDl: scr }, order, antimicrobialAt)
+    assert.equal(r.calculatedCreatinineClearanceMlMin, crcl)
+    assert.deepEqual([r.recommendedDoseMg, r.recommendedIntervalHours, r.dosingSafetyAlert], [dose, interval, alert], `CrCl ${crcl}`)
+  }
+})

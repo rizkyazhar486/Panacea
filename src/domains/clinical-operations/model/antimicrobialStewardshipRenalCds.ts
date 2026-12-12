@@ -181,7 +181,11 @@ export function evaluateAntimicrobialStewardship(
       break
 
     case 'MEROPENEM':
-      if (calcCrCl < 15.0) {
+      // FDA label, "Dosage Schedule for Adult Patients with Renal Impairment" (sect. 2.2),
+      // DailyMed setid 12714f80-d6e5-4453-b66c-62f57c16ddfc, read 2026-12-12:
+      // >50 recommended dose q8h; 26-50 recommended dose q12h; 10-25 one-half dose q12h;
+      // <10 one-half dose q24h. The q24h band used to start at 15, and CrCl 50 used to fall into q8h.
+      if (calcCrCl < 10.0) {
         recDose = 500
         recInterval = 24
         doseAlert = 'DOSE_REDUCTION_REQUIRED'
@@ -189,7 +193,7 @@ export function evaluateAntimicrobialStewardship(
         recDose = 500
         recInterval = 12
         doseAlert = 'DOSE_REDUCTION_REQUIRED'
-      } else if (calcCrCl < 50.0) {
+      } else if (calcCrCl <= 50.0) {
         recDose = 1000
         recInterval = 12
         doseAlert = 'INTERVAL_EXTENSION_REQUIRED'
