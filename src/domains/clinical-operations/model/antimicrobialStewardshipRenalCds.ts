@@ -265,7 +265,7 @@ export function evaluateAntimicrobialStewardship(
     case 'PIPERACILLIN_TAZOBACTAM': {
       // FDA label sect. 2.4 Table 1 (Zosyn Galaxy, DailyMed setid 8ab9d90d-2f7f-4599-a44f-3d0a8f8ab623,
       // rev. 12/2022, read 2026-12-12), grams piperacillin/tazobactam: >40 | 20-40 | <20, with a separate
-      // nosocomial-pneumonia column. Hemodialysis and CAPD rows are not implemented here.
+      // nosocomial-pneumonia column. The hemodialysis row is implemented below; the CAPD row is not (PD fails closed).
       if (patient.isPeritonealDialysisDependent !== false) invalidAntimicrobialInput('isPeritonealDialysisDependent')
       const pneumonia = order.infectionSyndrome === 'HOSPITAL_ACQUIRED_PNEUMONIA'
       if (onHemodialysis) {
