@@ -178,8 +178,19 @@ export {
   type PharmacogenomicSafetyEvaluation,
 } from './model/cypPharmacogenomicSafety'
 
+// Renal antibiotic dosing is reachable ONLY through the fail-closed release gate (human sign-off, STR/SIP,
+// patient-level authorization). The raw evaluator is deliberately not exported from this domain.
 export {
-  evaluateAntimicrobialStewardship,
+  requestAntimicrobialRenalDosing,
+  decideAntimicrobialRenalRelease,
+  ANTIMICROBIAL_RENAL_FEATURE_ID,
+  ANTIMICROBIAL_RENAL_EVIDENCE_VERSION,
+  ANTIMICROBIAL_RENAL_LIFECYCLE,
+  type AntimicrobialRenalAccessContext,
+  type AntimicrobialRenalDosingResult,
+} from './model/antimicrobialRenalReleaseGate'
+
+export {
   type BiologicalSex,
   type InfectionSyndrome,
   type PathogenProfile,
