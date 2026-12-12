@@ -4,7 +4,7 @@
  * tanpa perubahan; yang baru hanya penolakan usia di luar rentang. Usia kosong sebelumnya terbaca 0 → poin usia 0 →
  * kesintasan yang tampak lebih baik dari sebenarnya. Estimasi tingkat populasi, bukan prognosis individu.
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 export const CHARLSON_CONDITIONS = [
   { key: 'mi', label: 'Myocardial infarction (history)', pts: 1 },

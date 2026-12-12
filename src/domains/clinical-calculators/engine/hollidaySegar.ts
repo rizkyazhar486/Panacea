@@ -3,7 +3,7 @@
  * +20 mL/kg untuk setiap kg di atas 20. Tampilan pendukung keputusan, bukan order.
  * Sumber bernama: Holliday & Segar, Pediatrics 1957;19:823-32 (PMID 13431307); konstanta belum dicocokkan dengan teks lengkap.
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 export type HollidaySegarResult =
   | { ok: true; data: { mlPerDay: number; mlPerHour: number } }

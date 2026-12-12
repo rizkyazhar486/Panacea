@@ -4,7 +4,7 @@
  * sebelumnya menghasilkan "Elevated gradient". Aturan umur/4 + 4 berlaku pada udara ruangan; itu ditandai oleh pemanggil
  * lewat `supplementalOxygen`, bukan diubah di sini. Alat bantu interpretasi, bukan diagnosis.
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 export const AA_RANGES = {
   fio2: { min: 21, max: 100, unit: ' %' },

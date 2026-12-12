@@ -1,5 +1,6 @@
 import { MultiscaleScaleRail } from './MultiscaleScaleRail'
-import { VerticalLineageTraversal } from '../../domains/body-exposure/ui/vertical-lineage/VerticalLineageTraversal'
+import { MultiscaleRealityExplorer } from '../../domains/body-exposure/ui/MultiscaleRealityExplorer'
+import { VerticalLineageTraversal, type LineageOrgan3d } from '../../domains/body-exposure/ui/vertical-lineage/VerticalLineageTraversal'
 import { auditEmptyScales } from '../../lib/bodyMultiscaleBridge'
 import {
   PULMONARY_SFTPC_MOLECULAR_VERTICAL,
@@ -22,7 +23,9 @@ import {
 // keterangan terbaca sebagai "belum dikerjakan", padahal keduanya adalah
 // keputusan yang tercatat alasannya. Alasan itu ditampilkan apa adanya.
 
-export function VertikalMolekulerPanel() {
+export function VertikalMolekulerPanel(
+  { organ3d, onBukaOrgan }: { organ3d?: LineageOrgan3d; onBukaOrgan?: (organKey: string) => void } = {},
+) {
   const periksa = validatePulmonarySftpcVertical()
   // Kalimat "tiap skala kosong ada alasannya" hanya boleh tampil bila benar.
   const audit = auditEmptyScales(PULMONARY_SFTPC_MOLECULAR_VERTICAL, PULMONARY_SFTPC_WITHHELD_GAPS)
@@ -30,7 +33,10 @@ export function VertikalMolekulerPanel() {
 
   return (
     <div className="space-y-4">
-      <VerticalLineageTraversal />
+      <MultiscaleRealityExplorer onBukaOrgan={onBukaOrgan} />
+
+      <VerticalLineageTraversal organ3d={organ3d} />
+
       <MultiscaleScaleRail bridge={PULMONARY_SFTPC_MOLECULAR_VERTICAL} />
 
       <section

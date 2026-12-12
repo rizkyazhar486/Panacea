@@ -1,6 +1,6 @@
 // Teks sumber yang ditampilkan di halaman kalkulator (ENG-C6-03). Murni: hanya memformat catatan registri; tidak menambah klaim.
 // Fail closed — id yang tidak ada di registri atau sumber tanpa kind dikenal ditampilkan sebagai "Source unknown", bukan ditebak.
-import { SOURCE_KINDS, type SourceKind, type SourceRecord } from './sourceRecord'
+import { SOURCE_KINDS, type SourceKind, type SourceRecord } from './sourceRecord.ts'
 
 export interface SourceLine {
   id: string

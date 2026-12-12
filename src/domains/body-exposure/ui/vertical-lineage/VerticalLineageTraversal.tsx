@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { cardiovascularVerticalGraph } from '../../../../lib/biology/cardiovascularVerticalLineage'
 import { traceVerticalLineage, type TracedStep } from '../../engine/scale/lineageTrace'
+import { lineageOrganStep } from '../../engine/scale/lineageOrganStep'
 import type { VerticalBiologicalRelation } from '../../../../lib/biology/verticalBiologyGraph'
 
 // Jalan dari tubuh utuh sampai DNA untuk satu mekanisme jantung, satu skala per langkah.
@@ -31,7 +32,10 @@ const labelSumber = (id: string) =>
 
 const graf = cardiovascularVerticalGraph()
 
-export function VerticalLineageTraversal() {
+/** Kembali ke organ di penampil 3D. Pemanggil memutuskan organ mana yang ada di 3D; null = tanpa tombol. */
+export type LineageOrgan3d = (organNodeId: string) => { readonly label: string; readonly open: () => void } | null
+
+export function VerticalLineageTraversal({ organ3d }: { organ3d?: LineageOrgan3d } = {}) {
   const [lineageId, setLineageId] = useState<string>(LINEAGES[0].id)
   const [pilih, setPilih] = useState(0)
   const jejak = useMemo(() => traceVerticalLineage(graf, lineageId), [lineageId])
@@ -51,6 +55,8 @@ export function VerticalLineageTraversal() {
   const { implemented, gaps, notApplicable, total } = jejak.assessment
   const berlaku = total - notApplicable
   const namaNode = new Map(langkah.filter((s) => s.node).map((s) => [s.node!.id, s.node!.label]))
+  const simpulOrgan = lineageOrganStep(langkah)
+  const kembali = simpulOrgan && organ3d ? organ3d(simpulOrgan.nodeId) : null
   const detail = (
     <LangkahDetail langkah={aktif} namaNode={namaNode}
       sebelum={aktif.index > 0 ? () => setPilih(aktif.index - 1) : undefined}
@@ -65,6 +71,13 @@ export function VerticalLineageTraversal() {
         <span data-lineage-coverage>{implemented} of {berlaku} scales modeled</span>
         {gaps > 0 ? ` · ${gaps} shown as gaps, not filled in` : ''}. Reference biology, not a reading of your heart.
       </p>
+      {kembali && (
+        <button type="button" onClick={kembali.open} data-lineage-back-to-3d={simpulOrgan?.nodeId}
+          className="mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-rose-500/40 bg-white px-3 text-[12px] font-black text-rose-800 hover:bg-rose-50 dark:bg-white/[.06] dark:text-rose-100 dark:hover:bg-white/[.1]">
+          <span aria-hidden>↑</span> Show the {kembali.label.toLowerCase()} in 3D
+          {aktif.node && aktif.scale !== 'organ' ? <span className="font-semibold opacity-70">· you stay on {labelSkala(aktif.scale).toLowerCase()}</span> : null}
+        </button>
+      )}
 
       <div className="mt-2.5 grid grid-cols-2 gap-1.5" role="group" aria-label="Mechanism">
         {LINEAGES.map((l) => (

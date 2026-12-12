@@ -3,7 +3,7 @@
  * dengan pertumbuhan janin normal. Rentang berlaku diambil dari teks halaman itu sendiri; di luar rentang tidak ada
  * perkiraan yang dikembalikan (sebelumnya halaman menampilkan "≈ 0 minggu" atau "≈ 80 minggu").
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 export const MCDONALD_FUNDAL_CM = { min: 20, max: 36 } as const
 

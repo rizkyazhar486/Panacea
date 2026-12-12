@@ -4,7 +4,7 @@
  * Apgar 0 adalah nilai klinis yang sah (depresi berat), jadi kolom kosong HARUS ditolak, bukan dibaca 0: halaman lama
  * menulis "severe depression, needs further resuscitation & NICU referral" dari kolom Apgar yang kosong.
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 // Batas kewarasan masukan (bukan ambang klinis). Apgar 0-10 adalah definisi skalanya.
 export const BIRTH_WEIGHT_G = { min: 200, max: 8000 } as const
