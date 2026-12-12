@@ -6,7 +6,7 @@
  * ≤ 0 tidak bermakna); LDL terhitung ≤ 0 (TG/5 ≥ TC − HDL) tidak diberi pita "Optimal" melainkan ditandai tidak sahih.
  * Rentang adalah batas kewajaran masukan, BUKAN ambang klinis. Alat bantu; keputusan terapi tetap pada klinisi.
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 export const LDL_RANGES = {
   totalChol: { min: 50, max: 1000, name: 'total cholesterol', unit: ' mg/dL' },

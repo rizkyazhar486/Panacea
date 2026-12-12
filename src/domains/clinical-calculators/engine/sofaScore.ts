@@ -6,7 +6,7 @@
  * tren. Total dan pita hanya ada bila kelimanya sah. Kardiovaskular dan status ventilasi adalah jawaban yang selalu ada.
  * Alat bantu, bukan diagnosis; estimasi mortalitas tingkat populasi.
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 export const SOFA_RANGES = {
   pf: { min: 20, max: 800, name: 'PaO₂/FiO₂', unit: '', integer: false },

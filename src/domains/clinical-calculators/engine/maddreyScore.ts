@@ -6,7 +6,7 @@
  * hanya ada bila ketiga nilai sah. PT pasien lebih pendek dari kontrol tetap diterima (selisih negatif), seperti sebelumnya.
  * Alat bantu, bukan diagnosis; keputusan kortikosteroid tetap pada klinisi.
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 export const MADDREY_RANGES = {
   bilirubin: { min: 0.1, max: 60, name: 'total bilirubin', unit: ' mg/dL' },

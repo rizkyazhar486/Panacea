@@ -4,7 +4,7 @@
  * episode terdokumentasi baik. Ambang dipindahkan dari halaman tanpa perubahan. Hanya menyatakan apakah kriteria
  * terpenuhi; bukan indikasi bedah.
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 // Satu episode per hari adalah batas atas yang masuk akal untuk jumlah episode per tahun (kewarasan, bukan klinis).
 export const PARADISE_EPISODES = { min: 0, max: 365 } as const

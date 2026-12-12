@@ -5,7 +5,7 @@
  * lolos gerbang `> 0` dan menghasilkan klirens yang bisa menggeser dosis obat). Rentang = batas kewajaran masukan, BUKAN ambang klinis.
  * Tinggi badan hanya wajib bila dasar berat = ideal; bila diisi, dipakai untuk peringatan obesitas (BB aktual > 125% BBI).
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 export const CG_RANGES = {
   age: { min: 18, max: 120, name: 'age', unit: ' years' },

@@ -4,7 +4,7 @@
  * kolom kosong terbaca 0 sehingga rasio menjadi 0 dan semua kriteria "Not met" → "Transudate" untuk masukan yang belum diisi.
  * Alat bantu klasifikasi, bukan diagnosis; tidak menggantikan analisis cairan lanjutan.
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 // Batas kewarasan masukan (bukan ambang klinis). Penyebut (serum) harus positif agar rasio terdefinisi.
 export const LIGHTS_RANGES = {

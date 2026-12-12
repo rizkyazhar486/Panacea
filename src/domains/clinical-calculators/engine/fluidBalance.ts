@@ -2,7 +2,7 @@
  * Balans cairan 24 jam: total masuk − total keluar. Setiap komponen harus angka hingga ≥ 0 (kolom kosong dibaca 0 mL,
  * artinya tidak ada); negatif tidak punya arti fisik dan ditolak dengan menyebut kolomnya.
  */
-import { isFiniteNumber } from './inputs'
+import { isFiniteNumber } from './inputs.ts'
 
 export const FLUID_COMPONENT_ML = { min: 0, max: 20000 } as const
 
