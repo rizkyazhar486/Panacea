@@ -21,8 +21,11 @@ import {
 } from '../../src/lib/discovery/retrogradeAxonalTransportDyneinEngine.ts'
 
 import {
+  CHA2DS2_VASC_ADJUSTED_STROKE_RATE_PERCENT_PER_YEAR,
   evaluateAnticoagulationAfibSafety,
 } from '../../src/domains/clinical-operations/model/anticoagulationAfibRiskCds.ts'
+
+const afibAt = '2026-12-12T03:00:00.000Z'
 
 // ==========================================
 // T-CLIN-111: Non-Homologous End Joining (NHEJ) Ku70/80 - DNA-PKcs Synapsis Engine
@@ -183,7 +186,7 @@ test('T-CLIN-115: CHA2DS2-VASc stroke risk, HAS-BLED score, Apixaban ABC dose re
     alcoholAbuseHistory: false,
     hasMechanicalProstheticHeartValve: false,
     hasModerateToSevereMitralStenosis: false,
-  })
+  }, afibAt)
 
   assert.equal(standardAfib.cha2ds2VascScore, 4) // CHF (1) + HTN (1) + Age 65-74 (1) + Vasc (1) = 4
   assert.equal(standardAfib.anticoagulationRecommendation.indicationStatus, 'STRONGLY_RECOMMENDED_CLASS_I')
@@ -211,7 +214,7 @@ test('T-CLIN-115: CHA2DS2-VASc stroke risk, HAS-BLED score, Apixaban ABC dose re
     alcoholAbuseHistory: false,
     hasMechanicalProstheticHeartValve: false,
     hasModerateToSevereMitralStenosis: false,
-  })
+  }, afibAt)
 
   assert.equal(doseReducedPatient.anticoagulationRecommendation.indicationStatus, 'STRONGLY_RECOMMENDED_CLASS_I')
   assert.equal(doseReducedPatient.anticoagulationRecommendation.recommendedDoacDosingGuidance.standardDose, '2.5 mg twice daily')
@@ -236,10 +239,117 @@ test('T-CLIN-115: CHA2DS2-VASc stroke risk, HAS-BLED score, Apixaban ABC dose re
     alcoholAbuseHistory: false,
     hasMechanicalProstheticHeartValve: true,
     hasModerateToSevereMitralStenosis: false,
-  })
+  }, afibAt)
 
   assert.equal(mechanicalValvePatient.anticoagulationRecommendation.indicationStatus, 'STRONGLY_RECOMMENDED_CLASS_I')
   assert.equal(mechanicalValvePatient.anticoagulationRecommendation.preferredAnticoagulantAgent, 'VITAMIN_K_ANTAGONIST_WARFARIN_ONLY')
   assert.ok(mechanicalValvePatient.clinicalSafetyBoundaryAlerts.some((a) => a.includes('DOACs are STRICTLY CONTRAINDICATED')))
   assert.equal(mechanicalValvePatient.requiresUrgentCardiologyReview, true)
+})
+
+// ==========================================
+// T-CLIN-115 follow-up: sourced stroke-rate table, explicit clock, fail-closed input
+// ==========================================
+const afibBase = Object.freeze({
+  patientId: 'synthetic-afib-patient', ageYears: 60, biologicalSex: 'MALE', bodyWeightKg: 80, serumCreatinineMgDl: 1.0,
+  hasCongestiveHeartFailure: false, hasHypertension: false, hasDiabetesMellitus: false,
+  hasPriorStrokeTiaThromboembolism: false, hasVascularDisease: false, hasAbnormalRenalFunction: false,
+  hasAbnormalLiverFunction: false, hasPriorMajorBleed: false, concomitantAntiplateletOrNsaidUse: false,
+  alcoholAbuseHistory: false, hasMechanicalProstheticHeartValve: false, hasModerateToSevereMitralStenosis: false,
+})
+
+function rejectsAfib(input, field, at = afibAt) {
+  const before = structuredClone(input)
+  assert.throws(() => evaluateAnticoagulationAfibSafety(input, at), {
+    name: 'TypeError', message: `Invalid anticoagulation CDS input: ${field}`,
+  })
+  assert.deepEqual(input, before, 'rejection must not rewrite the patient input')
+}
+
+test('CHA2DS2-VASc stroke rate follows the ESC 2010 table for every score 0..9', () => {
+  // Camm et al. 2010 (PMID 20802247) via Kosar et al. 2012 (PMC3418985) table 2, read 2026-12-12.
+  assert.deepEqual([...CHA2DS2_VASC_ADJUSTED_STROKE_RATE_PERCENT_PER_YEAR], [0, 1.3, 2.2, 3.2, 4.0, 6.7, 9.8, 9.6, 6.7, 15.2])
+  const factors = [
+    { biologicalSex: 'FEMALE' }, { hasHypertension: true }, { hasDiabetesMellitus: true }, { hasVascularDisease: true },
+    { hasCongestiveHeartFailure: true }, { ageYears: 80 }, { hasPriorStrokeTiaThromboembolism: true },
+  ]
+  // Cumulative scores: 1 (sex), 2, 3, 4, 5, 7 (age >= 75 replaces age 60 = 0), 9 (stroke +2).
+  const expectedScores = [1, 2, 3, 4, 5, 7, 9]
+  let input = { ...afibBase }
+  assert.equal(evaluateAnticoagulationAfibSafety(input, afibAt).strokeRiskPercentagePerYear, 0)
+  factors.forEach((factor, i) => {
+    input = { ...input, ...factor }
+    const r = evaluateAnticoagulationAfibSafety(input, afibAt)
+    assert.equal(r.cha2ds2VascScore, expectedScores[i])
+    assert.equal(r.strokeRiskPercentagePerYear, CHA2DS2_VASC_ADJUSTED_STROKE_RATE_PERCENT_PER_YEAR[expectedScores[i]])
+  })
+  // Regression: score 1 used to print 0.6 and score 8 used to print 9.6 (table shifted by one).
+  const scoreOne = evaluateAnticoagulationAfibSafety({ ...afibBase, hasHypertension: true }, afibAt)
+  assert.deepEqual([scoreOne.cha2ds2VascScore, scoreOne.strokeRiskPercentagePerYear], [1, 1.3])
+  const scoreEight = evaluateAnticoagulationAfibSafety({ ...afibBase, ageYears: 80, hasHypertension: true,
+    hasDiabetesMellitus: true, hasVascularDisease: true, hasCongestiveHeartFailure: true, hasPriorStrokeTiaThromboembolism: true }, afibAt)
+  assert.deepEqual([scoreEight.cha2ds2VascScore, scoreEight.strokeRiskPercentagePerYear], [8, 6.7])
+})
+
+test('apixaban 2.5 mg needs two of three label criteria, each at its exact edge', () => {
+  const dose = (patch) => evaluateAnticoagulationAfibSafety({ ...afibBase, hasHypertension: true, hasCongestiveHeartFailure: true, ...patch }, afibAt)
+    .anticoagulationRecommendation.recommendedDoacDosingGuidance.standardDose
+  assert.equal(dose({ ageYears: 80, bodyWeightKg: 60 }), '2.5 mg twice daily')
+  assert.equal(dose({ ageYears: 80, serumCreatinineMgDl: 1.5 }), '2.5 mg twice daily')
+  assert.equal(dose({ bodyWeightKg: 60, serumCreatinineMgDl: 1.5 }), '2.5 mg twice daily')
+  // Paired: one step outside each edge leaves only one criterion.
+  assert.equal(dose({ ageYears: 79.9, bodyWeightKg: 60 }), '5 mg twice daily')
+  assert.equal(dose({ ageYears: 80, bodyWeightKg: 60.1 }), '5 mg twice daily')
+  assert.equal(dose({ bodyWeightKg: 60, serumCreatinineMgDl: 1.49 }), '5 mg twice daily')
+  assert.equal(dose({ ageYears: 80 }), '5 mg twice daily')
+})
+
+test('a prior major bleed escalates to review instead of an unsourced creatinine cut-off withholding anticoagulation', () => {
+  const highRisk = { ...afibBase, ageYears: 76, hasHypertension: true, hasPriorMajorBleed: true }
+  const r = evaluateAnticoagulationAfibSafety({ ...highRisk, serumCreatinineMgDl: 3.5 }, afibAt)
+  assert.equal(r.anticoagulationRecommendation.indicationStatus, 'STRONGLY_RECOMMENDED_CLASS_I')
+  assert.notEqual(r.anticoagulationRecommendation.indicationStatus, 'CONTRAINDICATED')
+  assert.equal(r.requiresUrgentCardiologyReview, true)
+  assert.ok(r.clinicalSafetyBoundaryAlerts.some((a) => a.startsWith('Prior major bleeding: this proxy does not decide')))
+  // Paired: the same patient without a prior bleed gets no bleed alert.
+  const noBleed = evaluateAnticoagulationAfibSafety({ ...highRisk, hasPriorMajorBleed: false, serumCreatinineMgDl: 3.5 }, afibAt)
+  assert.ok(!noBleed.clinicalSafetyBoundaryAlerts.some((a) => a.startsWith('Prior major bleeding')))
+  assert.equal(noBleed.requiresUrgentCardiologyReview, false)
+})
+
+test('the clock is explicit and deterministic', () => {
+  const a = evaluateAnticoagulationAfibSafety(afibBase, afibAt)
+  const b = evaluateAnticoagulationAfibSafety(afibBase, afibAt)
+  assert.deepEqual(a, b)
+  assert.equal(a.evaluatedAtIso, afibAt)
+  // A missing clock no longer falls back to the wall clock (a default parameter would hide undefined, so call directly).
+  assert.throws(() => evaluateAnticoagulationAfibSafety(afibBase), { name: 'TypeError', message: 'Invalid anticoagulation CDS input: evaluationIsoTimestamp' })
+  for (const at of ['', '2026-12-12', '2026-13-01T00:00:00Z', 'not-a-date', null]) rejectsAfib(afibBase, 'evaluationIsoTimestamp', at)
+})
+
+test('missing or malformed risk factors fail closed instead of scoring as absent', () => {
+  for (const input of [null, [], 'patient']) {
+    assert.throws(() => evaluateAnticoagulationAfibSafety(input, afibAt), { name: 'TypeError', message: 'Invalid anticoagulation CDS input: input' })
+  }
+  for (const patientId of ['', '   ', 7, undefined]) rejectsAfib({ ...afibBase, patientId }, 'patientId')
+  for (const biologicalSex of ['male', 'OTHER', undefined]) rejectsAfib({ ...afibBase, biologicalSex }, 'biologicalSex')
+  for (const [field, bad, edges] of [
+    ['ageYears', [17.9, 120.1, NaN, Infinity, '70', null], [18, 120]],
+    ['bodyWeightKg', [19.9, 400.1, NaN, -1, '70'], [20, 400]],
+    ['serumCreatinineMgDl', [0, 30.1, NaN, -0.5, '1.0'], [0.1, 30]],
+    ['creatinineClearanceMlMin', [-0.1, 300.1, NaN, '60', null], [0, 300]],
+  ]) {
+    for (const value of bad) rejectsAfib({ ...afibBase, [field]: value }, field)
+    for (const value of edges) assert.doesNotThrow(() => evaluateAnticoagulationAfibSafety({ ...afibBase, [field]: value }, afibAt))
+  }
+  for (const field of ['hasCongestiveHeartFailure', 'hasHypertension', 'hasDiabetesMellitus', 'hasPriorStrokeTiaThromboembolism',
+    'hasVascularDisease', 'hasAbnormalRenalFunction', 'hasAbnormalLiverFunction', 'hasPriorMajorBleed',
+    'concomitantAntiplateletOrNsaidUse', 'alcoholAbuseHistory', 'hasMechanicalProstheticHeartValve', 'hasModerateToSevereMitralStenosis']) {
+    for (const value of [undefined, null, 'false', 0]) rejectsAfib({ ...afibBase, [field]: value }, field)
+  }
+  rejectsAfib({ ...afibBase, hasLabileInrIfOnVka: 'yes' }, 'hasLabileInrIfOnVka')
+  assert.doesNotThrow(() => evaluateAnticoagulationAfibSafety({ ...afibBase, hasLabileInrIfOnVka: true }, afibAt))
+  // Error text never carries the identifier.
+  assert.throws(() => evaluateAnticoagulationAfibSafety({ ...afibBase, patientId: 'MRN-SECRET-123', ageYears: NaN }, afibAt),
+    (e) => !String(e.message).includes('MRN-SECRET-123'))
 })

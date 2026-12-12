@@ -1,8 +1,10 @@
 // src/domains/clinical-operations/model/anticoagulationAfibRiskCds.ts
 // T-CLIN-115: Clinical Anticoagulation HAS-BLED Bleeding vs CHA2DS2-VASc Thrombosis Balance CDS Engine
-// Aligned with 2024 ESC / 2023 ACC/AHA Atrial Fibrillation Anticoagulation Guidelines
+// Unreviewed guideline proxy. The sex-specific CHA2DS2-VASc indication cut-points below
+// are not re-verified against a guideline in this module; only the sources named inline are.
 
 import { sha256Hex } from './downstreamHilirisasiFhirPacsBridge.ts'
+import { isValidIsoTimestamp } from '../../../shared/kernel/isoTimestamp.ts'
 
 export type BiologicalSex = 'MALE' | 'FEMALE'
 
@@ -58,13 +60,64 @@ function computeDeterministicAuditDigest(payload: string): string {
 }
 
 /**
+ * Adjusted stroke rate (%/year) by CHA2DS2-VASc score 0..9, ESC 2010 AF guideline
+ * (Camm et al., Eur Heart J 2010;31:2369-2429, PMID 20802247, DOI 10.1093/eurheartj/ehq278),
+ * as reproduced in Kosar et al., Can Fam Physician 2012;58:850-858 (PMC3418985, table 2,
+ * read 2026-12-12). The non-monotonic 7 -> 8 step is in the source (small strata), not a typo.
+ */
+export const CHA2DS2_VASC_ADJUSTED_STROKE_RATE_PERCENT_PER_YEAR = Object.freeze(
+  [0, 1.3, 2.2, 3.2, 4.0, 6.7, 9.8, 9.6, 6.7, 15.2] as const,
+)
+
+const AFIB_BOOLEAN_FIELDS = [
+  'hasCongestiveHeartFailure', 'hasHypertension', 'hasDiabetesMellitus', 'hasPriorStrokeTiaThromboembolism',
+  'hasVascularDisease', 'hasAbnormalRenalFunction', 'hasAbnormalLiverFunction', 'hasPriorMajorBleed',
+  'concomitantAntiplateletOrNsaidUse', 'alcoholAbuseHistory', 'hasMechanicalProstheticHeartValve',
+  'hasModerateToSevereMitralStenosis',
+] as const satisfies readonly (keyof PatientAfibRegimenInput)[]
+
+function invalidAfibInput(field: string): never {
+  // Never echo identifiers or measurements into errors/logs.
+  throw new TypeError(`Invalid anticoagulation CDS input: ${field}`)
+}
+
+function requireFiniteInRange(value: unknown, field: string, minimum: number, maximum: number): void {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < minimum || value > maximum) {
+    invalidAfibInput(field)
+  }
+}
+
+/** Fail closed: a missing or malformed risk factor must not silently score as absent (0 points). */
+function validateAfibInput(input: PatientAfibRegimenInput, evaluationIsoTimestamp: string): void {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) invalidAfibInput('input')
+  if (!isValidIsoTimestamp(evaluationIsoTimestamp)) invalidAfibInput('evaluationIsoTimestamp')
+  if (typeof input.patientId !== 'string' || !input.patientId.trim()) invalidAfibInput('patientId')
+  if (input.biologicalSex !== 'MALE' && input.biologicalSex !== 'FEMALE') invalidAfibInput('biologicalSex')
+  // Numerical envelopes are implementation limits, not validated clinical ranges.
+  requireFiniteInRange(input.ageYears, 'ageYears', 18, 120)
+  requireFiniteInRange(input.bodyWeightKg, 'bodyWeightKg', 20, 400)
+  requireFiniteInRange(input.serumCreatinineMgDl, 'serumCreatinineMgDl', 0.1, 30)
+  if (input.creatinineClearanceMlMin !== undefined) {
+    requireFiniteInRange(input.creatinineClearanceMlMin, 'creatinineClearanceMlMin', 0, 300)
+  }
+  for (const field of AFIB_BOOLEAN_FIELDS) {
+    if (typeof input[field] !== 'boolean') invalidAfibInput(field)
+  }
+  if (input.hasLabileInrIfOnVka !== undefined && typeof input.hasLabileInrIfOnVka !== 'boolean') {
+    invalidAfibInput('hasLabileInrIfOnVka')
+  }
+}
+
+/**
  * Evaluates thromboembolic stroke risk (CHA2DS2-VASc) vs bleeding hazard (HAS-BLED) to guide oral anticoagulation in non-valvular and valvular AF.
+ * The clock is explicit: there is no hidden `new Date()`. Invalid input throws before any recommendation exists.
  */
 export function evaluateAnticoagulationAfibSafety(
   input: PatientAfibRegimenInput,
-  evaluationIsoTimestamp?: string
+  evaluationIsoTimestamp: string
 ): AnticoagulationDecisionEvaluation {
-  const evaluatedAtIso = evaluationIsoTimestamp ?? new Date().toISOString()
+  validateAfibInput(input, evaluationIsoTimestamp)
+  const evaluatedAtIso = evaluationIsoTimestamp
   const alerts: string[] = []
 
   // 1. Calculate CHA2DS2-VASc Score
@@ -81,9 +134,8 @@ export function evaluateAnticoagulationAfibSafety(
   if (input.hasVascularDisease) chaScore += 1
   if (input.biologicalSex === 'FEMALE') chaScore += 1
 
-  // Approximate annual stroke risk based on score (Lip et al. 2010 Chest)
-  const strokeRiskMap = [0.2, 0.6, 1.3, 2.2, 3.2, 4.4, 6.7, 9.8, 9.6, 15.2]
-  const annualStrokeRisk = strokeRiskMap[Math.min(9, chaScore)]
+  // Maximum possible score is 9, so the index is always within the sourced table.
+  const annualStrokeRisk = CHA2DS2_VASC_ADJUSTED_STROKE_RATE_PERCENT_PER_YEAR[chaScore]
 
   // 2. Calculate HAS-BLED Score
   let hasBled = 0
@@ -122,11 +174,14 @@ export function evaluateAnticoagulationAfibSafety(
   const isMale = input.biologicalSex === 'MALE'
   let indication: 'STRONGLY_RECOMMENDED_CLASS_I' | 'CONSIDER_CLASS_IIA' | 'NOT_RECOMMENDED_LOW_RISK' | 'CONTRAINDICATED' = 'NOT_RECOMMENDED_LOW_RISK'
 
-  if (input.hasPriorMajorBleed && input.serumCreatinineMgDl > 3.0) {
-    indication = 'CONTRAINDICATED'
-    agent = 'NO_ANTICOAGULATION'
-    alerts.push('Relative contraindication: active/recent severe hemorrhage with renal shutdown.')
-  } else if (isValvular) {
+  // A prior major bleed is a HAS-BLED item, not a label contraindication: the apixaban label
+  // (FDA 202155 s039/s040, sect. 4, read 2026-12-12) contraindicates only active pathological
+  // bleeding and severe hypersensitivity. The former "prior bleed + creatinine > 3.0 mg/dL ->
+  // no anticoagulation" rule had no source, so it is escalated to a clinician instead.
+  if (input.hasPriorMajorBleed) {
+    alerts.push('Prior major bleeding: this proxy does not decide whether to withhold anticoagulation. Clinician review of bleed source and renal function required.')
+  }
+  if (isValvular) {
     indication = 'STRONGLY_RECOMMENDED_CLASS_I'
   } else if ((isMale && chaScore >= 2) || (!isMale && chaScore >= 3)) {
     indication = 'STRONGLY_RECOMMENDED_CLASS_I'
@@ -137,7 +192,8 @@ export function evaluateAnticoagulationAfibSafety(
     agent = 'NO_ANTICOAGULATION'
   }
 
-  // 5. DOAC Dosing Adjustment (Apixaban ABC criteria: Age >= 80, Body weight <= 60 kg, Creatinine >= 1.5 mg/dL)
+  // 5. Apixaban NVAF dose: 5 mg BID; 2.5 mg BID with >= 2 of age >= 80 y, weight <= 60 kg,
+  //    serum creatinine >= 1.5 mg/dL (ELIQUIS label sect. 2.1, FDA 202155 s039/s040, read 2026-12-12).
   let doacChoice: 'APIXABAN' | 'RIVAROXABAN' | 'DABIGATRAN' | 'NONE' = 'APIXABAN'
   let standardDose = '5 mg twice daily'
   let doseReasoning: string | undefined = undefined
@@ -185,7 +241,8 @@ export function evaluateAnticoagulationAfibSafety(
       modifiableBleedingRiskFactorsToCorrect: modifiableFactors,
     },
     clinicalSafetyBoundaryAlerts: alerts,
-    requiresUrgentCardiologyReview: isValvular || (isHighBleedRisk && indication === 'STRONGLY_RECOMMENDED_CLASS_I'),
+    requiresUrgentCardiologyReview: isValvular || input.hasPriorMajorBleed
+      || (isHighBleedRisk && indication === 'STRONGLY_RECOMMENDED_CLASS_I'),
     truthClass: 'clinical_decision_support_guideline_proxy',
     clinically_reviewed: false,
     neverManufacturesBiomarkers: true,
