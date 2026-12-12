@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { middlewareObservabilitas, ringkasanObservabilitas, jalurAman, egressPerRute } from './domains/observability/observabilitas.js'
 import { pasangHealthRingan } from './domains/observability/healthRingan.js'
 import { bungkusFetch, ringkasanEgressKeluar } from './domains/observability/egressKeluar.js'
@@ -91,6 +91,7 @@ import {
   getHealthWebhookToken,
   rotateHealthWebhookToken,
   revokeHealthWebhookToken,
+  isDuplicateWebhookPayload,
   emailForWebhookToken,
   cariOrang,
   getSportsFavorites,
@@ -195,6 +196,7 @@ import { pemeriksaanTetapSama, terapkanSimpanRekam, tandaTanganDitolak, tutupKun
 import { sambung, protokolKini, susunPenilaian, susunKeselamatan, susunAdjudikasi, susunUsabilitas, type IdentitasPenilai } from './domains/clinical-records/validasiLedger.js'
 import { parseHealthWebhookPayload, extractHeartRateSeries, extractSleepSessions, newestSampleDate } from './domains/push/healthWebhook.js'
 import { readBuildCommit } from './shared/buildInfo.js'
+import { tzOffsetMenit } from './shared/userLocalTime.js'
 import { deliverThenCommitAlertState, checkHrZoneAlert, checkBedtimeReminder, checkWorkoutReminder, suggestedBedtime, ZONES } from './domains/push/healthAlerts.js'
 import { fetchLeagueScoreboard, fetchF1Info, fetchMotoGpInfo, LEAGUES, UNAVAILABLE } from './domains/lifestyle/sports.js'
 import { checkPrayerReminder } from './domains/lifestyle/salat.js'
@@ -1502,6 +1504,20 @@ app.post('/api/health-webhook/:token', (req, res) => {
   console.log(`[health-webhook] ${penandaLog(config.jwtSecret, email)}: groups=${Array.isArray(rawMetrics) ? rawMetrics.length : 0} workouts=${workoutCount} matched=${Object.keys(mapped).length}`)
 
   try {
+    const payloadSha256 = createHash('sha256').update(JSON.stringify(req.body ?? null)).digest('hex')
+    if (isDuplicateWebhookPayload(email, payloadSha256)) {
+      res.status(200).json({
+        ok: true,
+        deduplicated: true,
+        imported: 0,
+        hrSamples: 0,
+        sleepNights: 0,
+        workoutsSaved: 0,
+        hrNotifications: 0,
+        payloadSha256Prefix: payloadSha256.slice(0, 16),
+      })
+      return
+    }
     // Series FIRST, and unconditionally. Health Auto Export sends one Data Type
     // per automation, so a "Workouts" automation arrives with data.workouts and
     // NO data.metrics at all. Bailing out on an empty metric map would have
@@ -1540,6 +1556,7 @@ app.post('/api/health-webhook/:token', (req, res) => {
       sleepNights: tidurBaru,
       matched: Object.keys(mapped),
       newestSampleDate: diukurPada,
+      payloadSha256,
     })
 
     if (!Object.keys(mapped).length) {
@@ -1604,7 +1621,12 @@ app.get('/api/hr-notifications', requireAuth, (req, res) => {
 // Why is nothing arriving? Answers with named settings, not vague advice.
 app.get('/api/health-sync/diagnosis', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
-  res.json({ ...diagnoseSync(u.email), recent: getWebhookDeliveries(u.email).slice(-10).reverse() })
+  const tzMenit = tzOffsetMenit(getSettings(u.id))
+  res.json({
+    ...diagnoseSync(u.email, Date.now(), tzMenit),
+    active: Boolean(peekHealthWebhookToken(u.email)),
+    recent: getWebhookDeliveries(u.email).slice(-10).reverse(),
+  })
 })
 
 // Heart-rate log. `since` is epoch ms; defaults to the last 24 hours so a

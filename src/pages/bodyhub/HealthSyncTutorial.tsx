@@ -126,7 +126,8 @@ import { healthWebhookUrl } from '../../domains/devices/engine/healthWebhookUrl'
 
 export function HealthSyncTutorial() {
   const [url, setUrl] = useState<string | null>(null)
-  const [linkStatus, setLinkStatus] = useState<'loading' | 'ready' | 'error' | 'session' | 'unavailable'>(backendEnabled ? 'loading' : 'unavailable')
+  const [linkStatus, setLinkStatus] = useState<'loading' | 'ready' | 'revoked' | 'error' | 'session' | 'unavailable'>(backendEnabled ? 'loading' : 'unavailable')
+  const [linkBusy, setLinkBusy] = useState(false)
 
   const loadPrivateSyncLink = useCallback(async () => {
     if (!backendEnabled) {
@@ -136,8 +137,13 @@ export function HealthSyncTutorial() {
     }
     setLinkStatus('loading')
     try {
-      const token = await api.getHealthWebhookToken()
-      const nextUrl = healthWebhookUrl(apiBaseUrl, token)
+      const peek = await api.peekHealthWebhookToken()
+      if (!peek.token) {
+        setUrl(null)
+        setLinkStatus('revoked')
+        return
+      }
+      const nextUrl = healthWebhookUrl(apiBaseUrl, peek.token)
       if (!nextUrl) throw new Error('Invalid API origin or sync token')
       setUrl(nextUrl)
       setLinkStatus('ready')
@@ -289,8 +295,53 @@ export function HealthSyncTutorial() {
       <Card className="!p-5">
           <SectionTitle icon={<IconKey size={20} />} title="Your Private Sync Link" subtitle="For step 2 — copy this into the app" />
           <div className="mt-2 rounded-xl bg-neutral-50 p-3 font-mono text-[11px] text-neutral-600 break-all">
-            {url ?? (linkStatus === 'loading' ? 'Loading…' : linkStatus === 'session' ? 'Sign-in required' : linkStatus === 'error' ? 'Unable to load Private Sync Link' : 'Backend connection is not configured')}
+            {url ?? (linkStatus === 'loading' ? 'Loading…' : linkStatus === 'revoked' ? 'Private Sync Link inactive or revoked — generate a link when ready' : linkStatus === 'session' ? 'Sign-in required' : linkStatus === 'error' ? 'Unable to load Private Sync Link' : 'Backend connection is not configured')}
           </div>
+          {(linkStatus === 'ready' || linkStatus === 'revoked') && (
+            <div className="mt-2.5 flex flex-wrap gap-2" data-apple-health-link-controls="v1">
+              <button
+                type="button"
+                disabled={linkBusy}
+                onClick={() => {
+                  setLinkBusy(true)
+                  void api.rotateHealthWebhookToken()
+                    .then((tok) => {
+                      const nextUrl = healthWebhookUrl(apiBaseUrl, tok)
+                      if (nextUrl) {
+                        setUrl(nextUrl)
+                        setLinkStatus('ready')
+                        jalankanDiagnosa()
+                      }
+                    })
+                    .catch(() => setLinkStatus('error'))
+                    .finally(() => setLinkBusy(false))
+                }}
+                className="min-h-11 rounded-xl border border-neutral-300 bg-white px-3 text-xs font-bold text-neutral-800 disabled:opacity-50"
+              >
+                {linkStatus === 'revoked' ? 'Generate Private Sync Link' : 'Rotate Link'}
+              </button>
+              {linkStatus === 'ready' && (
+                <button
+                  type="button"
+                  disabled={linkBusy}
+                  onClick={() => {
+                    setLinkBusy(true)
+                    void api.revokeHealthWebhookToken()
+                      .then(() => {
+                        setUrl(null)
+                        setLinkStatus('revoked')
+                        jalankanDiagnosa()
+                      })
+                      .catch(() => setLinkStatus('error'))
+                      .finally(() => setLinkBusy(false))
+                  }}
+                  className="min-h-11 rounded-xl border border-rose-300 bg-rose-50 px-3 text-xs font-bold text-rose-800 disabled:opacity-50"
+                >
+                  Revoke Private Link
+                </button>
+              )}
+            </div>
+          )}
           {linkStatus === 'session' && <SyncSignIn />}
           {linkStatus === 'error' && (
             <div role="alert" className="mt-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-[12px] text-rose-700">
