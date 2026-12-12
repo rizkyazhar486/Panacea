@@ -28,7 +28,11 @@ if (import.meta.url === new URL(`file://${process.argv[1]}`).href) {
         await page.goto(APP + rute, { waitUntil: 'domcontentloaded', timeout: 120000 })
         await page.getByRole('button', { name: 'Notifications' }).first().waitFor({ timeout: 60000 }).catch(() => {})
         await page.waitForTimeout(3500)
-        const buf = await page.screenshot()
+        // 33 of 100 UX audit runs (Dec 2026) failed with "page.screenshot: Timeout 30000ms" and no hint of which
+        // case hung. Name the case, then fail exactly as before (no retry, no longer timeout, no skip).
+        const kasus = `${vp.name}|${tema}|${rute}`
+        console.log(`screenshot-regresi: ${kasus}`)
+        const buf = await page.screenshot().catch((e) => { throw new Error(`screenshot-regresi: screenshot gagal pada ${kasus}: ${e.message.split('\n')[0]}`) })
         if (SHOT_DIR) writeFileSync(join(SHOT_DIR, `${vp.name}_${tema}_${rute.replace(/[^a-z0-9]+/gi, '_')}.png`), buf)
         // Grid dihitung di halaman (canvas) agar skrip tidak butuh pustaka PNG; logika yang sama diuji di screenshot-grid.mjs lewat gridDari.
         grid[`${vp.name}|${tema}|${rute}`] = await page.evaluate(async ([b64, kolom, baris]) => {
