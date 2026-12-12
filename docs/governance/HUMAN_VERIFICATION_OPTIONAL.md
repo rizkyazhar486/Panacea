@@ -37,3 +37,14 @@ Validity rules (tested when the feature lands): `termsAccepted` must be true; no
 
 ## 5. Spec for the in-product page (task T-HR-02, any capable AI)
 Route `#/review/<taskId>`. Shows: task id, plain description, scope, evidence links (read-only), checklist, decision buttons, terms (collapsed disclosure that must be opened or accepted via an explicit checkbox), result label. States: loading, empty, error, saved. Double-submit disabled. Mobile 390x844. Server: authenticated identity optional; append-only store; rate-limited; no PHI. Tests: positive and negative for every rule in §3–§4, including "an AI service identity cannot write a review".
+
+## 6. Credentialed clinical attestation (owner decision 2026-12-12)
+PanaceaMed, its owner and every AI model are **suppliers**: they build clinical and life-science features but never verify them. A clinical or scientific feature is usable only while a certified human's attestation unlocks the exact version in use. This is separate from §1–§5: a voluntary review can never unlock a feature, and an attestation is never voluntary feedback.
+
+- **Free, no provider.** The signer states their own credential (STR, SIP, or another body named as issuer). PanaceaMed records it as `self-declared`; it does not issue, purchase or verify credentials against a registry, and the product never claims it did.
+- **Record:** feature id, version (SHA), decision `approve | reject`, signer name and role, credential type and number, a checklist, and a written transcript (the signer's reasoning, 20–4000 characters). Approve requires every checklist item ticked by the signer.
+- **Who may sign:** a signed-in human only. AI markers (agent header, MCP token, agent user agent) are refused; an AI-written attestation is invalid and a bug (§3.5 applies).
+- **Gate:** `GET /api/clinical-attestations/<featureId>?version=<sha>` returns `locked` (no attestation, stale version, or latest decision `reject`) or `unlocked`. It fails closed. Any code change to the feature makes the version stale and locks it again.
+- **Withdrawal:** the signer can withdraw (append-only); the gate locks again.
+- **Privacy:** no patient data in any field. The credential number is shown publicly only as its last four characters.
+- Implementation: `server/src/modules/humanReview/domain/attestation.ts`, tests `server/uji/clinicalAttestation.uji.ts`.
