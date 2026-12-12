@@ -489,3 +489,9 @@ test('piperacillin-tazobactam follows the Zosyn hemodialysis row; other drugs st
     rejectsAntimicrobial(hd, { ...antimicrobialOrder, antibioticName }, 'isHemodialysisDependent')
   }
 })
+
+test('creatinine clearance comes from the shared Cockcroft-Gault engine and its input range', () => {
+  const r = evaluateAntimicrobialStewardship({ ...renalPatient, sex: 'FEMALE', ageYears: 68, weightKg: 72, serumCreatinineMgDl: 1.2 }, antimicrobialOrder, antimicrobialAt)
+  assert.equal(r.calculatedCreatinineClearanceMlMin, 51)
+  rejectsAntimicrobial({ ...renalPatient, serumCreatinineMgDl: 25 }, antimicrobialOrder, 'serumCreatinineMgDl')
+})

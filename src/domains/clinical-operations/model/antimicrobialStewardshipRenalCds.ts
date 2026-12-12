@@ -3,6 +3,7 @@
 // Renal bands follow each drug's FDA label (DailyMed setids below); unreviewed, non-prescriptive proxy.
 
 import { isValidIsoTimestamp } from '../../../shared/kernel/isoTimestamp.ts'
+import { cockcroftGault } from '../../clinical-calculators/index.ts'
 
 export type BiologicalSex = 'MALE' | 'FEMALE'
 
@@ -141,11 +142,10 @@ export function evaluateAntimicrobialStewardship(
   const weight = patient.weightKg
   const scr = patient.serumCreatinineMgDl
 
-  // Cockcroft-Gault Equation: ((140 - age) * weight) / (72 * Scr) * (0.85 if female)
-  let crCl = ((140 - age) * weight) / (72 * scr)
-  if (patient.sex === 'FEMALE') {
-    crCl *= 0.85
-  }
+  // One Cockcroft-Gault implementation: the shared calculator engine (actual body weight).
+  const cg = cockcroftGault({ age, weightKg: weight, heightCm: Number.NaN, scr, sex: patient.sex === 'FEMALE' ? 'F' : 'M', weightBasis: 'actual' })
+  if (cg.crcl === null) invalidAntimicrobialInput('serumCreatinineMgDl')
+  const crCl = cg.crcl
   const calcCrCl = Number(crCl.toFixed(1))
 
   // Renal function stage
