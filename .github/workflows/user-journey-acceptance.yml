@@ -55,6 +55,7 @@ jobs:
       - name: Install browser
         run: |
           npm install --no-save --no-package-lock @playwright/test@1.55.0
+          bash "$GITHUB_WORKSPACE/scripts/ops/disable-thirdparty-apt-sources.sh"
           npx playwright install --with-deps chromium
       - name: Compile production frontend for representative browser journeys
         run: VITE_API_URL=http://127.0.0.1:18790 npx vite build

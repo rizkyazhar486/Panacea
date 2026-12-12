@@ -101,12 +101,7 @@ jobs:
           rm -rf node_modules/@playwright/test
           ln -s "$PW_PREFIX/node_modules/@playwright/test" node_modules/@playwright/test
 
-          for source in /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
-            [ -f "$source" ] || continue
-            if grep -q 'dl.google.com/linux/chrome-stable' "$source"; then
-              sudo mv "$source" "$source.panacea-disabled"
-            fi
-          done
+          bash "$GITHUB_WORKSPACE/scripts/ops/disable-thirdparty-apt-sources.sh"
           "$PW_PREFIX/node_modules/.bin/playwright" install --with-deps chromium
 
       - name: Start production preview
