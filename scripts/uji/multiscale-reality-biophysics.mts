@@ -124,8 +124,26 @@ if (renal.ok) {
   near(renal.netFiltrationPressureMmHg, 10, 0.01, 'Starling NFP')
   near(renal.gfrMlPerMin, 125, 0.01, 'Starling GFR')
   near(renal.clearanceMlPerMin, 125, 0.01, 'Inulin-like clearance')
-  near(renal.feNaPct, 0.51, 0.02, 'Pre-renal FENa < 1%')
+  // Analytic: (UNa·PCr)/(PNa·UCr)·100 = (10·1.0)/(140·140)·100 = 0.0510 %. Pre-renal pattern: < 1 %.
+  near(renal.feNaPct, 0.05, 0.005, 'FENa analytic value (10·1.0)/(140·140)·100')
+  assert.ok(renal.feNaPct < 1, 'pre-renal pattern: FENa < 1%')
 }
+// Paired case differing only in urine Na (intrinsic-renal pattern): FENa = (60·1.0)/(140·140)·100 ≈ 0.31 would still
+// be < 1, so raise UNa to 400 mEq/L -> (400·1.0)/(140·140)·100 = 2.04 % (> 2 %).
+const renalIntrinsic = computeRenalGlomerularAndClearance({
+  kfMlPerMinPerMmHg: 12.5, pGcMmHg: 55, pBsMmHg: 15, piGcMmHg: 30, piBsMmHg: 0,
+  urineConcX: 125, plasmaConcX: 1, urineFlowMlPerMin: 1,
+  urineNaMeqPerL: 400, plasmaNaMeqPerL: 140, urineCrMgPerDl: 140, plasmaCrMgPerDl: 1.0,
+})
+assert.equal(renalIntrinsic.ok, true)
+if (renalIntrinsic.ok) near(renalIntrinsic.feNaPct, 2.04, 0.01, 'FENa analytic value with UNa=400')
+// Negative: non-positive urine creatinine is refused, not divided by.
+const renalBad = computeRenalGlomerularAndClearance({
+  kfMlPerMinPerMmHg: 12.5, pGcMmHg: 55, pBsMmHg: 15, piGcMmHg: 30, piBsMmHg: 0,
+  urineConcX: 125, plasmaConcX: 1, urineFlowMlPerMin: 1,
+  urineNaMeqPerL: 10, plasmaNaMeqPerL: 140, urineCrMgPerDl: 0, plasmaCrMgPerDl: 1.0,
+})
+assert.equal(renalBad.ok, false)
 
 // 7. Universal Multiscale Pathway Integrity & Section XVI Explicit Denominator Ledger
 assert.equal(UNIVERSAL_MULTISCALE_PATHWAYS.length, 6)

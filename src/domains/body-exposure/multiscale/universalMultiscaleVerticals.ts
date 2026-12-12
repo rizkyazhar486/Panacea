@@ -7,7 +7,7 @@
  * macroscopic 3D Z-Anatomy structures, and human–environment exposome across 6 core
  * clinical-physiology pathways without fabricating spatial registration or clinical approval.
  */
-import jumlahAtlas from '../../../data/jumlahAtlas.json'
+import jumlahAtlas from '../../../data/jumlahAtlas.json' with { type: 'json' }
 import { ORGAN_FOCUS } from '../../../lib/organFocus'
 import { MULTISCALE_CAUSAL_EDGES, MULTISCALE_ENTITY_REGISTRY } from '../../../engines/reality-view/multiscaleRealityGraph'
 
