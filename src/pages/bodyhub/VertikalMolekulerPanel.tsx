@@ -1,5 +1,6 @@
 import { MultiscaleScaleRail } from './MultiscaleScaleRail'
 import { MultiscaleRealityExplorer } from '../../domains/body-exposure/ui/MultiscaleRealityExplorer'
+import { VerticalLineageTraversal } from '../../domains/body-exposure/ui/vertical-lineage/VerticalLineageTraversal'
 import { auditEmptyScales } from '../../lib/bodyMultiscaleBridge'
 import {
   PULMONARY_SFTPC_MOLECULAR_VERTICAL,
@@ -31,6 +32,8 @@ export function VertikalMolekulerPanel({ onBukaOrgan }: { onBukaOrgan?: (organKe
   return (
     <div className="space-y-4">
       <MultiscaleRealityExplorer onBukaOrgan={onBukaOrgan} />
+
+      <VerticalLineageTraversal />
 
       <MultiscaleScaleRail bridge={PULMONARY_SFTPC_MOLECULAR_VERTICAL} />
 

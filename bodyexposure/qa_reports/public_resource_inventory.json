@@ -3596,6 +3596,23 @@
       "permissionStatus": "not-independently-cleared"
     },
     {
+      "path": "ontology.atlas_nervous_mni152.json",
+      "bytes": 85529,
+      "sha256": "a1871632dcd570fb2a2bae86eb649bcc75baafa4cb979181b6c8155e477894e3",
+      "evidencePath": "ontology.atlas_nervous_mni152.json",
+      "sources": [
+        "Uberon human view, exact label or EXACT synonym",
+        "http://purl.obolibrary.org/obo/uberon/subsets/human-view.obo"
+      ],
+      "licenses": [
+        "http://creativecommons.org/licenses/by/3.0/"
+      ],
+      "findings": [
+        "unrecognized-license-claim:http://creativecommons.org/licenses/by/3.0/"
+      ],
+      "permissionStatus": "not-independently-cleared"
+    },
+    {
       "path": "opencell_index.json",
       "bytes": 314415,
       "sha256": "7f424a81b7e6137fce9caf06bd817614343e0d4c53eba336faa22f3ebb62080d",

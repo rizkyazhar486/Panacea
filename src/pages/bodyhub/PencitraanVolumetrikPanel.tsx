@@ -141,7 +141,9 @@ export function PencitraanVolumetrikPanel({ selectedSourceStructureName }: Penci
         </p>
       </div>
 
-      <div className="rounded-2xl border border-brand/30 bg-brand/[.06] p-3.5">
+      {/* Di ponsel bingkai ini hanya menambah satu kartu lagi di dalam kartu VolumeDicomBagian sendiri,
+          sehingga irisan miring tinggal ~200 px; bingkai dipasang mulai sm (≥640 px). */}
+      <div className="rounded-2xl sm:border sm:border-brand/30 sm:bg-brand/[.06] sm:p-3.5">
         <VolumeDicomBagian />
       </div>
 
