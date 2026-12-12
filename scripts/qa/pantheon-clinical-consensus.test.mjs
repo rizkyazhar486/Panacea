@@ -111,6 +111,8 @@ test('T-CLIN-03: Surviving Sepsis 1-Hour bundle tracking and sequence breach det
     ],
   })
 
+  assert.equal(result.antimicrobialStewardshipStatus, null, 'free text cannot establish the indication or dialysis status')
+  assert.match(result.unifiedActionChecklist.find(item => item.category === 'ANTIMICROBIAL_STEWARDSHIP').instruction, /Renal dosing unavailable/)
   assert.ok(result.sepsisBundleStatus, 'Sepsis bundle status must be evaluated')
   assert.ok(
     result.sepsisBundleStatus.sequenceBreachWarnings.length > 0,

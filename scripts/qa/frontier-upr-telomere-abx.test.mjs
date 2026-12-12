@@ -170,6 +170,7 @@ test('T-CLIN-95: Cockcroft-Gault creatinine clearance, pathogen coverage & nephr
   const meropenemRenalEval = evaluateAntimicrobialStewardship(
     {
       patientId: 'PAT-ABX-001',
+      isPeritonealDialysisDependent: false,
       ageYears: 72,
       isHemodialysisDependent: false,
       sex: 'MALE',
@@ -250,12 +251,12 @@ test('T-CLIN-95: Cockcroft-Gault creatinine clearance, pathogen coverage & nephr
 
 const antimicrobialAt = '2026-10-27T10:00:00.000Z'
 const renalPatient = {
-  patientId: 'synthetic-renal-patient', ageYears: 35, sex: 'MALE', weightKg: 75, serumCreatinineMgDl: 0.9,
+  isPeritonealDialysisDependent: false, patientId: 'synthetic-renal-patient', ageYears: 35, sex: 'MALE', weightKg: 75, serumCreatinineMgDl: 0.9,
   isHemodialysisDependent: false,
 }
 const antimicrobialOrder = {
   orderId: 'synthetic-antimicrobial-order', antibioticName: 'CIPROFLOXACIN', requestedDoseMg: 400,
-  requestedDoseIntervalHours: 12, infectionSyndrome: 'COMPLICATED_URINARY_TRACT_INFECTION',
+  requestedDoseIntervalHours: 12, infectionSyndrome: 'INTRA_ABDOMINAL_SEPSIS',
   suspectedOrCulturedPathogen: 'EMPIRIC_COVERAGE_NO_ISOLATE_YET',
 }
 
@@ -402,5 +403,23 @@ test('T-CLIN-95: meropenem renal bands follow the FDA label table, including bot
     const r = evaluateAntimicrobialStewardship({ ...renalPatient, ageYears: 68, weightKg: 72, serumCreatinineMgDl: scr }, order, antimicrobialAt)
     assert.equal(r.calculatedCreatinineClearanceMlMin, crcl)
     assert.deepEqual([r.recommendedDoseMg, r.recommendedIntervalHours, r.dosingSafetyAlert], [dose, interval, alert], `CrCl ${crcl}`)
+  }
+})
+
+test('meropenem requires the supported indication, explicit non-dialysis history and a labeled renal band', () => {
+  const order = { ...antimicrobialOrder, antibioticName: 'MEROPENEM' }
+  for (const infectionSyndrome of ['COMPLICATED_URINARY_TRACT_INFECTION', 'HOSPITAL_ACQUIRED_PNEUMONIA', 'SKIN_SOFT_TISSUE_MRSA', 'BACTEREMIA_SEPTIC_SHOCK']) {
+    rejectsAntimicrobial(renalPatient, { ...order, infectionSyndrome }, 'meropenemIndication')
+  }
+  assert.equal(evaluateAntimicrobialStewardship(renalPatient, order, antimicrobialAt).dosingSafetyAlert, 'ORDER_REVIEW_REQUIRED')
+  for (const isPeritonealDialysisDependent of [true, undefined]) {
+    rejectsAntimicrobial({ ...renalPatient, isPeritonealDialysisDependent }, order, 'isPeritonealDialysisDependent')
+  }
+  const patient = { ...renalPatient, ageYears: 68, weightKg: 72 }
+  rejectsAntimicrobial({ ...patient, serumCreatinineMgDl: 72 / 25.5 }, order, 'meropenemRenalBand')
+  for (const [clearance, dose, hours] of [[9.99, 500, 24], [25, 500, 12], [26, 1000, 12], [50.01, 1000, 8]]) {
+    const result = evaluateAntimicrobialStewardship({ ...patient, serumCreatinineMgDl: 72 / clearance }, order, antimicrobialAt)
+    assert.deepEqual([result.recommendedDoseMg, result.recommendedIntervalHours], [dose, hours])
+    assert.match(result.guidelineCitation, /12714f80-d6e5-4453-b66c-62f57c16ddfc/)
   }
 })

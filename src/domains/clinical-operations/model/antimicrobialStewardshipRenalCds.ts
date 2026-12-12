@@ -27,6 +27,8 @@ export interface PatientRenalParameters {
   sex: BiologicalSex
   weightKg: number
   serumCreatinineMgDl: number // normal 0.7 - 1.2 mg/dL
+  /** Table 1 supplies no peritoneal dialysis regimen for meropenem. */
+  isPeritonealDialysisDependent?: boolean
   /** Required explicitly: unknown dialysis status cannot authorize this non-dialysis proxy. */
   isHemodialysisDependent: boolean
 }
@@ -48,7 +50,7 @@ export interface AntimicrobialStewardshipEvaluation {
   calculatedCreatinineClearanceMlMin: number // Cockcroft-Gault
   renalFunctionCategory: 'NORMAL_FUNCTION' | 'MILD_IMPAIRMENT' | 'MODERATE_IMPAIRMENT' | 'SEVERE_IMPAIRMENT' | 'END_STAGE_ESRD'
   coverageConcordance: 'OPTIMAL_TARGETED' | 'ACCEPTABLE_EMPIRIC' | 'MISMATCH_INSUFFICIENT_SPECTRUM' | 'OVERLY_BROAD_DE_ESCALATE'
-  dosingSafetyAlert: 'SAFE_STANDARD_DOSING' | 'DOSE_REDUCTION_REQUIRED' | 'INTERVAL_EXTENSION_REQUIRED' | 'NEPHROTOXIC_SYNERGY_AVOID'
+  dosingSafetyAlert: 'ORDER_REVIEW_REQUIRED' | 'SAFE_STANDARD_DOSING' | 'DOSE_REDUCTION_REQUIRED' | 'INTERVAL_EXTENSION_REQUIRED' | 'NEPHROTOXIC_SYNERGY_AVOID'
   recommendedDoseMg: number
   recommendedIntervalHours: number
   therapeuticDrugMonitoringRequired: boolean // e.g. Vancomycin trough or AUC24/MIC targeting
@@ -152,7 +154,7 @@ export function evaluateAntimicrobialStewardship(
   // Dosing adjustment by antibiotic & CrCl
   let recDose = order.requestedDoseMg
   let recInterval = order.requestedDoseIntervalHours
-  let doseAlert: 'SAFE_STANDARD_DOSING' | 'DOSE_REDUCTION_REQUIRED' | 'INTERVAL_EXTENSION_REQUIRED' | 'NEPHROTOXIC_SYNERGY_AVOID' = 'SAFE_STANDARD_DOSING'
+  let doseAlert: AntimicrobialStewardshipEvaluation['dosingSafetyAlert'] = 'SAFE_STANDARD_DOSING'
   let tdmRequired = false
   let warningSummary: string | undefined = undefined
 
@@ -180,29 +182,37 @@ export function evaluateAntimicrobialStewardship(
       }
       break
 
-    case 'MEROPENEM':
+    case 'MEROPENEM': {
       // FDA label, "Dosage Schedule for Adult Patients with Renal Impairment" (sect. 2.2),
       // DailyMed setid 12714f80-d6e5-4453-b66c-62f57c16ddfc, read 2026-12-12:
       // >50 recommended dose q8h; 26-50 recommended dose q12h; 10-25 one-half dose q12h;
       // <10 one-half dose q24h. The q24h band used to start at 15, and CrCl 50 used to fall into q8h.
-      if (calcCrCl < 10.0) {
+      if (order.infectionSyndrome !== 'INTRA_ABDOMINAL_SEPSIS') invalidAntimicrobialInput('meropenemIndication')
+      if (patient.isPeritonealDialysisDependent !== false) invalidAntimicrobialInput('isPeritonealDialysisDependent')
+      // Table 1 specifies integer endpoints without a rounding rule between 25 and 26.
+      // Discard binary floating-point noise only (e.g. 50.00000000000001).
+      const labelClearance = Number(crCl.toPrecision(15))
+      if (labelClearance > 25 && labelClearance < 26) invalidAntimicrobialInput('meropenemRenalBand')
+      if (labelClearance < 10.0) {
         recDose = 500
         recInterval = 24
         doseAlert = 'DOSE_REDUCTION_REQUIRED'
-      } else if (calcCrCl < 26.0) {
+      } else if (labelClearance < 26.0) {
         recDose = 500
         recInterval = 12
         doseAlert = 'DOSE_REDUCTION_REQUIRED'
-      } else if (calcCrCl <= 50.0) {
+      } else if (labelClearance <= 50.0) {
         recDose = 1000
         recInterval = 12
         doseAlert = 'INTERVAL_EXTENSION_REQUIRED'
       } else {
         recDose = 1000
         recInterval = 8
-        doseAlert = 'SAFE_STANDARD_DOSING'
+        doseAlert = order.requestedDoseMg === recDose && order.requestedDoseIntervalHours === recInterval
+          ? 'SAFE_STANDARD_DOSING' : 'ORDER_REVIEW_REQUIRED'
       }
       break
+    }
 
     case 'CEFEPIME':
       // Cefepime neurotoxicity risk in renal impairment without dose adjustment
@@ -303,7 +313,9 @@ export function evaluateAntimicrobialStewardship(
     recommendedIntervalHours: recInterval,
     therapeuticDrugMonitoringRequired: tdmRequired,
     nephrotoxicityWarningSummary: warningSummary,
-    guidelineCitation: 'IDSA Guidance on Antimicrobial Stewardship & Sanford Guide to Antimicrobial Therapy 2026',
+    guidelineCitation: abx === 'MEROPENEM'
+      ? 'DailyMed meropenem for injection (IV), sections 2.1–2.2, Table 1: https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=12714f80-d6e5-4453-b66c-62f57c16ddfc'
+      : 'IDSA Guidance on Antimicrobial Stewardship & Sanford Guide to Antimicrobial Therapy 2026',
     requiresClinicianAcknowledgment: true,
     truthClass: 'clinical_decision_support_guideline_proxy',
     clinically_reviewed: false,
