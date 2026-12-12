@@ -134,6 +134,7 @@ function Chip({
 type PanelTab = 'hemodinamik' | 'nefron' | 'asam-basa' | 'farmakodinamik' | 'dialisis' | 'gas-alveolar' | 'indera' | 'termoregulasi' | 'difusi' | 'wilayah-abdomen' | 'kerangka' | 'arteri' | 'limfe' | 'kelenjar-saluran' | 'ventilasi' | 'ventilasi-membran' | 'lokalisasi' | 'tuas-sendi' | 'layers' | 'muscles' | 'workout-sim' | 'biomekanika' | 'organs' | 'physiology' | 'simulator' | 'cardio' | 'spesialisasi' | 'molekul' | 'genomik' | 'genom-alfa' | 'vertikal-molekuler' | 'pencitraan-volumetrik' | 'sel' | 'bedah' | 'cari' | 'presisi' | 'mesin' | 'drugs' | 'diseases' | 'reference'
 
 import { kelompokUntuk, kelompokTerpakai, urutkanMenurutKelompok } from '../../lib/bodyExplorerTabGroups'
+import { resolveLineageOrgan3d } from './lineageOrgan3d'
 
 const PANEL_TABS: Array<{ key: PanelTab; label: string }> = [
   { key: 'layers', label: 'Layers' },
@@ -545,6 +546,21 @@ export function BodyExplorer() {
     lookup(organ.label, organ.searchTerms)
   }
 
+  // Dari skala mana pun di lineage (sel, protein, DNA): sorot organnya di 3D lalu gulir ke penampil.
+  // Tab panel dan langkah lineage tidak diubah, jadi pengguna kembali ke skala yang sama.
+  function organ3dDariLineage(organNodeId: string) {
+    const organ = resolveLineageOrgan3d(organNodeId)
+    if (!organ) return null
+    return {
+      label: organ.label,
+      open: () => {
+        onPickOrgan(organ.key)
+        const halus = !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+        document.getElementById('panggung-anatomi')?.scrollIntoView({ behavior: halus ? 'smooth' : 'auto', block: 'start' })
+      },
+    }
+  }
+
   // Satu entri hierarki anatomi (jaringan/sistem organ/region tubuh) diklik —
   // tidak menyorot satu struktur 3D spesifik (levelnya lebih umum dari itu),
   // tapi tetap mengambil istilah ontologi nyata untuk level tersebut.
@@ -739,7 +755,7 @@ export function BodyExplorer() {
             <p className="mt-1 truncate text-[10px] text-neutral-400">{barisAsal(modelDekat)}</p>
           )}
         </div>
-        <div role="region" aria-label="Reference anatomy viewer" className={kelasPanggung}>
+        <div id="panggung-anatomi" role="region" aria-label="Reference anatomy viewer" className={kelasPanggung}>
           {/* Backdrop Studio Switcher */}
           <div className="absolute right-3 top-3 z-10 flex items-center gap-1 rounded-full border border-white/15 bg-black/60 p-1 text-[11px] font-medium text-white shadow-lg backdrop-blur-md">
             <button
@@ -1413,7 +1429,7 @@ export function BodyExplorer() {
 
             {panelTab === 'vertikal-molekuler' && (
               <Suspense fallback={<p className="text-sm text-neutral-500">Loading the multiscale vertical…</p>}>
-                <VertikalMolekulerPanel onBukaOrgan={onPickOrgan} />
+                <VertikalMolekulerPanel organ3d={organ3dDariLineage} onBukaOrgan={onPickOrgan} />
               </Suspense>
             )}
 
