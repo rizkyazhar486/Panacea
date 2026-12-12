@@ -51,3 +51,21 @@ export const bandingkanSemua = (ukur, baseline) => {
   }
   return gagal
 }
+
+// Software-rendered WebGL on a shared CI runner can stall the compositor for longer than Playwright's 30 s
+// default (seen twice in ~62 ux-audit runs, always on this call and always after ~20 min of load). Give each
+// capture a longer budget and ONE retry for a TimeoutError only; any other error is thrown at once. Every retry
+// is reported with its route so a recurring stall stays visible instead of being absorbed.
+export const SHOT_TIMEOUT_MS = 60000
+export const SHOT_MAKS_PERCOBAAN = 2
+export async function tangkapDenganUlang(page, nama, { timeout = SHOT_TIMEOUT_MS, percobaan = SHOT_MAKS_PERCOBAAN, catat = console.warn } = {}) {
+  for (let k = 1; ; k++) {
+    try {
+      return { buf: await page.screenshot({ timeout }), percobaan: k }
+    } catch (e) {
+      const pesan = String(e?.message ?? e).split('\n')[0]
+      if (e?.name !== 'TimeoutError' || k >= percobaan) throw new Error(`screenshot ${nama} gagal pada percobaan ${k}/${percobaan}: ${pesan}`)
+      catat(`screenshot ${nama} timeout pada percobaan ${k}/${percobaan}, mencoba sekali lagi`)
+    }
+  }
+}

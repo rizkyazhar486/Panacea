@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { gridDari, bandingkanGrid, bandingkanSemua, KOLOM, BARIS, TOL_SEL, MAKS_SEL_MENYIMPANG, TOL_RATA } from './screenshot-grid.mjs'
+import { gridDari, bandingkanGrid, bandingkanSemua, tangkapDenganUlang, SHOT_TIMEOUT_MS, SHOT_MAKS_PERCOBAAN, KOLOM, BARIS, TOL_SEL, MAKS_SEL_MENYIMPANG, TOL_RATA } from './screenshot-grid.mjs'
 
 const rata = (w, h, v) => { const a = new Uint8ClampedArray(w * h * 4); for (let i = 0; i < a.length; i += 4) { a[i] = a[i + 1] = a[i + 2] = v; a[i + 3] = 255 } return a }
 const grid = (v) => new Array(KOLOM * BARIS).fill(v)
@@ -69,4 +69,37 @@ test('baseline_repo_berbentuk_sah_dan_mencakup_semua_kombinasi', () => {
   // negatif: layar kosong (putih) pada satu kombinasi gelap ditolak dengan nama kuncinya
   const putih = { ...b.grid, [kunci.find((k) => k.includes('|dark|'))]: grid(255) }
   assert.match(bandingkanSemua(putih, b).join(), /\|dark\|.*sel menyimpang/)
+})
+
+// --- tangkapDenganUlang: a stalled capture is retried once and reported; nothing else is retried ---
+const galatWaktu = () => Object.assign(new Error('page.screenshot: Timeout 60000ms exceeded.\nCall log:\n  - taking page screenshot'), { name: 'TimeoutError' })
+const halamanPalsu = (...hasil) => { const opsi = []; return { opsi, screenshot: async (o) => { opsi.push(o); const h = hasil[opsi.length - 1]; if (h instanceof Error) throw h; return h } } }
+
+test('tangkap_berhasil_pada_percobaan_pertama_dan_memakai_batas_waktu_yang_lebih_panjang', async () => {
+  const p = halamanPalsu(Buffer.from('png'))
+  const r = await tangkapDenganUlang(p, 'k1', { catat: () => assert.fail('no retry expected') })
+  assert.equal(r.percobaan, 1); assert.equal(p.opsi.length, 1); assert.deepEqual(p.opsi[0], { timeout: SHOT_TIMEOUT_MS })
+  assert.ok(SHOT_TIMEOUT_MS > 30000, 'budget must exceed the 30 s Playwright default')
+})
+test('tangkap_mengulang_satu_kali_setelah_TimeoutError_dan_mencatat_rutenya', async () => {
+  const log = []
+  const p = halamanPalsu(galatWaktu(), Buffer.from('png'))
+  const r = await tangkapDenganUlang(p, 'mobile|dark|#/profile', { catat: (m) => log.push(m) })
+  assert.equal(r.percobaan, 2); assert.equal(p.opsi.length, 2)
+  assert.equal(log.length, 1); assert.match(log[0], /mobile\|dark\|#\/profile.*percobaan 1\/2/)
+})
+test('tangkap_gagal_dengan_nama_rute_setelah_batas_percobaan_habis', async () => {
+  const p = halamanPalsu(galatWaktu(), galatWaktu(), Buffer.from('never reached'))
+  await assert.rejects(() => tangkapDenganUlang(p, 'desktop|light|#/fitness-hub', { catat: () => {} }), /desktop\|light\|#\/fitness-hub.*percobaan 2\/2.*Timeout/)
+  assert.equal(p.opsi.length, SHOT_MAKS_PERCOBAAN, 'must stop at the attempt limit, not retry forever')
+})
+test('tangkap_tidak_mengulang_galat_selain_TimeoutError', async () => {
+  const p = halamanPalsu(new Error('Target page, context or browser has been closed'), Buffer.from('never'))
+  await assert.rejects(() => tangkapDenganUlang(p, 'k', { catat: () => assert.fail('must not log a retry') }), /percobaan 1\/2.*closed/)
+  assert.equal(p.opsi.length, 1)
+})
+test('tangkap_dengan_batas_satu_percobaan_tidak_mengulang_sama_sekali', async () => {
+  const p = halamanPalsu(galatWaktu(), Buffer.from('never'))
+  await assert.rejects(() => tangkapDenganUlang(p, 'k', { percobaan: 1, catat: () => {} }), /percobaan 1\/1/)
+  assert.equal(p.opsi.length, 1)
 })

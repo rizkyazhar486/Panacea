@@ -4,7 +4,7 @@
 //   tanpa baseline di CI = gagal, fail-closed; SHOT_DIR=<dir> menyimpan PNG sebagai artefak tinjauan manusia, BUKAN baseline)
 import { writeFileSync, readFileSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { bandingkanSemua, KOLOM, BARIS } from './screenshot-grid.mjs'
+import { bandingkanSemua, tangkapDenganUlang, KOLOM, BARIS } from './screenshot-grid.mjs'
 const pw = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const chromium = pw.chromium ?? pw.default.chromium
 const API = process.env.QA_API || 'http://127.0.0.1:18790'
@@ -19,6 +19,7 @@ if (import.meta.url === new URL(`file://${process.argv[1]}`).href) {
   const session = JSON.stringify({ loginAt: Date.now(), account: { email: 'shot@example.com', name: 'Shot Audit', role: 'pasien', isOwner: false, isSubscriber: false, loggedAt: new Date().toISOString() } })
   const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, headless: true, args: ['--no-sandbox'] })
   const grid = {}
+  const diulang = [] // routes whose capture needed a retry (reported, never hidden)
   try {
     for (const vp of VIEWPORTS) for (const tema of ['light', 'dark']) {
       const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, colorScheme: tema, reducedMotion: 'reduce' })
@@ -28,7 +29,8 @@ if (import.meta.url === new URL(`file://${process.argv[1]}`).href) {
         await page.goto(APP + rute, { waitUntil: 'domcontentloaded', timeout: 120000 })
         await page.getByRole('button', { name: 'Notifications' }).first().waitFor({ timeout: 60000 }).catch(() => {})
         await page.waitForTimeout(3500)
-        const buf = await page.screenshot()
+        const { buf, percobaan } = await tangkapDenganUlang(page, `${vp.name}|${tema}|${rute}`)
+        if (percobaan > 1) diulang.push(`${vp.name}|${tema}|${rute}`)
         if (SHOT_DIR) writeFileSync(join(SHOT_DIR, `${vp.name}_${tema}_${rute.replace(/[^a-z0-9]+/gi, '_')}.png`), buf)
         // Grid dihitung di halaman (canvas) agar skrip tidak butuh pustaka PNG; logika yang sama diuji di screenshot-grid.mjs lewat gridDari.
         grid[`${vp.name}|${tema}|${rute}`] = await page.evaluate(async ([b64, kolom, baris]) => {
@@ -44,9 +46,9 @@ if (import.meta.url === new URL(`file://${process.argv[1]}`).href) {
       await ctx.close()
     }
   } finally { await browser.close() }
-  const ringkas = { dihasilkan: new Date().toISOString(), kolom: KOLOM, baris: BARIS, pengukuran: Object.keys(grid).length, grid }
+  const ringkas = { dihasilkan: new Date().toISOString(), kolom: KOLOM, baris: BARIS, pengukuran: Object.keys(grid).length, diulang, grid }
   if (process.env.QA_OUT) writeFileSync(process.env.QA_OUT, JSON.stringify(ringkas, null, 1))
-  console.log(JSON.stringify({ pengukuran: ringkas.pengukuran }))
+  console.log(JSON.stringify({ pengukuran: ringkas.pengukuran, tangkapanDiulang: diulang.length, ...(diulang.length ? { rute: diulang } : {}) }))
   // Mode ukur: cetak grid ke log supaya baseline dapat diambil dari log job CI (artefak tidak dapat diunduh dari sandbox agen).
   if (process.env.SHOT_REPORT_ONLY) console.log('SHOT_GRID_BEGIN\n' + JSON.stringify(grid) + '\nSHOT_GRID_END')
   const baseline = process.env.SHOT_BASELINE && existsSync(process.env.SHOT_BASELINE) ? JSON.parse(readFileSync(process.env.SHOT_BASELINE, 'utf8')) : null
