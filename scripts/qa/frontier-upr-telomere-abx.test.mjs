@@ -472,3 +472,20 @@ test('cefepime, piperacillin-tazobactam, vancomycin and ciprofloxacin renal band
   rejectsAntimicrobial(at(4.9), { ...antimicrobialOrder, ...cipro }, 'ciprofloxacinRenalBand')
   rejectsAntimicrobial(at(30), { ...antimicrobialOrder, ...cipro }, 'ciprofloxacinRenalBand')
 })
+
+test('piperacillin-tazobactam follows the Zosyn hemodialysis row; other drugs still refuse dialysis patients', () => {
+  // Zosyn Table 1 (setid 8ab9d90d-2f7f-4599-a44f-3d0a8f8ab623): Hemodialysis 2.25 g q12h / 2.25 g q8h (nosocomial pneumonia).
+  const hd = { ...renalPatient, isHemodialysisDependent: true, serumCreatinineMgDl: 6 }
+  const zosyn = { ...antimicrobialOrder, antibioticName: 'PIPERACILLIN_TAZOBACTAM', requestedDoseMg: 4500, requestedDoseIntervalHours: 6 }
+  const pick = (r) => [r.recommendedDoseMg, r.recommendedIntervalHours, r.dosingSafetyAlert]
+  const other = evaluateAntimicrobialStewardship(hd, zosyn, antimicrobialAt)
+  assert.deepEqual(pick(other), [2250, 12, 'DOSE_REDUCTION_REQUIRED'])
+  assert.match(other.nephrotoxicityWarningSummary, /0\.75 g/)
+  assert.equal(other.renalFunctionCategory, 'END_STAGE_ESRD')
+  assert.deepEqual(pick(evaluateAntimicrobialStewardship(hd, { ...zosyn, infectionSyndrome: 'HOSPITAL_ACQUIRED_PNEUMONIA' }, antimicrobialAt)),
+    [2250, 8, 'DOSE_REDUCTION_REQUIRED'])
+  rejectsAntimicrobial({ ...hd, isPeritonealDialysisDependent: true }, zosyn, 'isPeritonealDialysisDependent')
+  for (const antibioticName of ['VANCOMYCIN', 'MEROPENEM', 'CEFEPIME', 'CIPROFLOXACIN']) {
+    rejectsAntimicrobial(hd, { ...antimicrobialOrder, antibioticName }, 'isHemodialysisDependent')
+  }
+})

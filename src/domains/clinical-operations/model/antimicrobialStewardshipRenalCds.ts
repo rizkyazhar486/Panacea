@@ -112,7 +112,10 @@ export function evaluateAntimicrobialStewardship(
   if (patient.sex !== 'MALE' && patient.sex !== 'FEMALE') invalidAntimicrobialInput('sex')
   // No validated dialysis-specific regimen is implemented. Do not substitute
   // a creatinine-based non-dialysis schedule, even if calculated clearance is high.
-  if (patient.isHemodialysisDependent !== false) {
+  // Only the Zosyn label table has an unambiguous hemodialysis row; every other drug fails closed.
+  const onHemodialysis = patient.isHemodialysisDependent === true
+  if (patient.isHemodialysisDependent !== false
+    && !(onHemodialysis && order.antibioticName === 'PIPERACILLIN_TAZOBACTAM')) {
     invalidAntimicrobialInput('isHemodialysisDependent')
   }
   if (!['VANCOMYCIN', 'PIPERACILLIN_TAZOBACTAM', 'MEROPENEM', 'CEFEPIME', 'CIPROFLOXACIN'].includes(order.antibioticName)) {
@@ -134,11 +137,11 @@ export function evaluateAntimicrobialStewardship(
     invalidAntimicrobialInput('concomitantNephrotoxins')
   }
 
-  // Cockcroft-Gault Equation: ((140 - age) * weight) / (72 * Scr) * (0.85 if female)
   const age = patient.ageYears
   const weight = patient.weightKg
   const scr = patient.serumCreatinineMgDl
 
+  // Cockcroft-Gault Equation: ((140 - age) * weight) / (72 * Scr) * (0.85 if female)
   let crCl = ((140 - age) * weight) / (72 * scr)
   if (patient.sex === 'FEMALE') {
     crCl *= 0.85
@@ -265,6 +268,15 @@ export function evaluateAntimicrobialStewardship(
       // nosocomial-pneumonia column. Hemodialysis and CAPD rows are not implemented here.
       if (patient.isPeritonealDialysisDependent !== false) invalidAntimicrobialInput('isPeritonealDialysisDependent')
       const pneumonia = order.infectionSyndrome === 'HOSPITAL_ACQUIRED_PNEUMONIA'
+      if (onHemodialysis) {
+        // Table 1 "Hemodialysis" row: 2.25 g q12h (all other indications) / 2.25 g q8h (nosocomial pneumonia),
+        // footnote: 0.75 g after each hemodialysis session on hemodialysis days. Creatinine clearance is not used.
+        recDose = 2250
+        recInterval = pneumonia ? 8 : 12
+        doseAlert = 'DOSE_REDUCTION_REQUIRED'
+        warningSummary = 'Hemodialysis: label adds 0.75 g piperacillin-tazobactam after each hemodialysis session on dialysis days.'
+        break
+      }
       const column: ReadonlyArray<readonly [number, number]> = pneumonia
         ? [[4500, 6], [3375, 6], [2250, 6]]
         : [[3375, 6], [2250, 6], [2250, 8]]
