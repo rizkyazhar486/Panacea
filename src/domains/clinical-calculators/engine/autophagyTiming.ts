@@ -4,7 +4,7 @@
  * tanpa perubahan. Yang baru: lemak tubuh dan jam sejak makan diperiksa rentang kewajarannya; dulu `Number(x) || 0` membuat kolom
  * kosong terbaca 0% lemak / 0 jam dan menampilkan perkiraan seolah masukan sah. Rentang = kewajaran masukan, bukan ambang klinis.
  */
-import { inRange, isFiniteNumber } from './inputs'
+import { inRange, isFiniteNumber } from './inputs.ts'
 
 export const AUTOPHAGY_RANGES = {
   bodyFatPct: { min: 3, max: 70, name: 'body fat', unit: ' %' },

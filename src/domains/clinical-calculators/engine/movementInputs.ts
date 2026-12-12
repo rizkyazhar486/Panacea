@@ -6,7 +6,7 @@
  * sebagai pengukuran di grafik tren; kini harus diketik dan dalam rentang. Rentang = batas kewajaran masukan, BUKAN ambang klinis;
  * estimasi kebugaran, bukan diagnosis atau resep latihan.
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 export const ZONE2_AGE_YEARS = { min: 10, max: 100 } as const
 export const GRIP_KG = { min: 1, max: 100 } as const

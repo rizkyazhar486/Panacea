@@ -6,7 +6,7 @@
  * penyebut 0 tetapi nilai tak masuk akal (UNa 1e9, PNa 1) lolos gerbang `> 0` dan menghasilkan diagnosis banding. Rentang adalah
  * batas kewajaran masukan, BUKAN ambang klinis. Alat bantu; interpretasi tetap bersama konteks klinis, urinalisis, dan pencitraan.
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 export const FENA_RANGES = {
   urineNa: { min: 0.1, max: 400, name: 'urine sodium', unit: ' mEq/L' },

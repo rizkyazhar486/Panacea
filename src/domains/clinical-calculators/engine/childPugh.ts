@@ -5,7 +5,7 @@
  * "di luar rentang" (dulu bilirubin 999 atau INR 99 lolos gerbang `> 0` dan menghasilkan kelas); asites/ensefalopati harus
  * bilangan bulat 1–3. Kelas dan total hanya ada bila ketiga nilai lab sah. Alat bantu, bukan diagnosis.
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 export const CP_RANGES = {
   bilirubin: { min: 0.1, max: 60, name: 'total bilirubin', unit: ' mg/dL' },

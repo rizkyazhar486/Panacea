@@ -3,7 +3,7 @@
  * Rumus dan konstanta dipindahkan dari halaman tanpa perubahan; yang baru hanya penolakan masukan di luar rentang.
  * Perkiraan statistik, bukan prediksi tinggi anak.
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 // Batas kewarasan masukan (bukan ambang klinis).
 export const PARENT_HEIGHT_CM = { min: 100, max: 250 } as const

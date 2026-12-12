@@ -5,7 +5,7 @@
  * palsu; terukur yang tidak valid diam-diam dianggap "belum diisi". Etanol dan terukur bersifat opsional: kosong (undefined)
  * berarti tidak diberikan, tetapi bila diberikan harus dalam rentang. Alat bantu skrining, bukan diagnosis.
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 export const OSM_RANGES = {
   na: { min: 90, max: 200, name: 'Na', unit: ' mmol/L' },

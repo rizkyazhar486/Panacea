@@ -3,7 +3,7 @@
  * ditulis pada kolom halaman itu sendiri (min 0, max 72) tetapi tidak ditegakkan: usia 1000 bulan menampilkan semua
  * tonggak dan peringatan keterlambatan. Daftar tonggak dan aturan peringatan ≥ 6 bulan tidak diubah.
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 export const DENVER_AGE_MONTHS = { min: 0, max: 72 } as const
 

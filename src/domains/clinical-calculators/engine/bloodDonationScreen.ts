@@ -6,7 +6,7 @@
  * "Likely eligible", dan usia kosong terbaca 0 sehingga dinyatakan "Below the typical minimum donation age". Tanggal donor terakhir
  * divalidasi (format, tidak di masa depan); waktu sekarang disuntikkan. Rentang = batas kewajaran masukan, BUKAN ambang klinis.
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 export const DONATION_INTERVAL_WEEKS = 12
 export const DONATION_RANGES = {

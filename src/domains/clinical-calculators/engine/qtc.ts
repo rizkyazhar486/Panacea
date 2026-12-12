@@ -6,7 +6,7 @@
  * min/max halaman lama yang tidak pernah ditegakkan) dan "belum diisi" dipisahkan dari "di luar rentang". Dulu QT 90000
  * atau HR 1 lolos gerbang `> 0` dan menghasilkan QTc dengan pita. Alat bantu; selalu korelasikan dengan rekaman EKG.
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 export const QTC_RANGES = {
   qtMs: { min: 200, max: 700, name: 'QT interval', unit: ' ms' },

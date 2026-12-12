@@ -6,7 +6,7 @@
  * Skor, pita, dan kalimat mortalitas hanya ada bila keempat pengukuran sah. Alat bantu, bukan diagnosis; GRACE 2.0
  * memakai model kontinu daring.
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 export const GRACE_RANGES = {
   age: { min: 18, max: 120, name: 'age', unit: ' years', integer: false },
