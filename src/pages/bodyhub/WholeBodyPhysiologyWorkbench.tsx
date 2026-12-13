@@ -157,9 +157,10 @@ export default function WholeBodyPhysiologyWorkbench() {
                 </div>
 
                 <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <button type="button" className="min-h-10 rounded-2xl border border-cyan-300/35 bg-cyan-300/[.1] px-3 text-[10px] font-black text-cyan-100">
+                  {/* The selected system is where the graph starts; it does nothing when pressed, so it is not a button. */}
+                  <span aria-current="true" className="inline-flex min-h-10 items-center rounded-2xl border border-cyan-300/35 bg-cyan-300/[.1] px-3 text-[10px] font-black text-cyan-100">
                     {selectedSystem.shortLabel}
-                  </button>
+                  </span>
                   <span className="text-white/25">→</span>
                   {connectedSystems.map((system) => (
                     <button

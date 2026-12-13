@@ -161,6 +161,7 @@ import { cariDiagnosis, icd11Configured } from './domains/medical-reference/icd1
 import { profilFarmakologi, cariZatAktif, daftarSemuaZatAktif } from './domains/medical-reference/rxclass.js'
 import { terjemahkan, BAHASA, REGISTER, type Register } from './translate.js'
 import { panggilModel } from './ai.js'
+import { buildApplicationReviewText } from './domains/security/applicationReviewText.js'
 import { lookupDrugLabel } from './domains/medical-reference/drugInfo.js'
 import { sendEmail } from './domains/identity/email.js'
 import { sendPush, notify, keadaanPush } from './domains/push/push.js'
@@ -635,7 +636,8 @@ app.post('/api/applications', requireAuth, async (req, res) => {
     tahunLulus: b.tahunLulus, spesialis: b.spesialis, subspesialis: b.subspesialis, pdfName: b.pdfName,
   })
   addAudit(u, 'application.submit', `${u.role} · ${u.email}`)
-  const summary = `Pendaftar: ${u.name} (${u.email})\nPeran: ${u.role}\nSTR: ${b.str || '-'}\nGelar: ${b.gelar || '-'}\nKeahlian: ${b.keahlian || '-'}\nUniversitas: ${b.universitas || '-'} (lulus ${b.tahunLulus || '-'})\nSpesialis: ${b.spesialis || '-'}\nSubspesialis: ${b.subspesialis || '-'}\nDokumen: ${b.pdfName || 'tidak ada'}`
+  // The model judges the credentials only; name and email stay here.
+  const summary = buildApplicationReviewText({ ...b, role: u.role })
   // AI-Agent review (async) then store the verdict.
   reviewApplicationText(summary).then((verdict) => setApplicationVerdict(app_.id, verdict)).catch(() => {})
   // Email the owner so applications never get missed.

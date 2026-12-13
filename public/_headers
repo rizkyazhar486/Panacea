@@ -1,0 +1,9 @@
+# Cloudflare Workers static assets: applied to every response by the edge.
+# Conservative set only. A full Content-Security-Policy is intentionally NOT here yet:
+# the app uses WebGL, workers, WASM, blob: URLs and Google OAuth, and needs a
+# report-only rollout and browser testing before it can be enforced.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: frame-ancestors 'self'
