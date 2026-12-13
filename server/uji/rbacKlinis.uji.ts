@@ -124,12 +124,14 @@ try {
     const ownRead = await call('GET', `/api/clinical/records/${ownId}`, account.token)
     assert.equal(ownRead.status, 200)
     assert.ok(JSON.stringify(ownRead.json).includes(ownRecord.anamnesis.keluhanUtama), 'own private marker is readable')
-    const beforeDeniedWrite = await call('GET', `/api/clinical/records/${otherId}`, dokter.token)
+    // Dokter tidak ditugaskan ke rekam diri ini (tim perawatan): pembanding diambil dari pandangan pemilik (seluruh data).
+    assert.equal((await call('GET', `/api/clinical/records/${otherId}`, dokter.token)).status, 403, 'off-team clinician cannot read a self record')
+    const beforeDeniedWrite = await call('GET', `/api/clinical/records/${otherId}`, owner.token)
     assert.equal(beforeDeniedWrite.status, 200)
     assert.equal((await call('POST', '/api/clinical/record', account.token, { patientId: otherId, record: makeRecord(otherId, 'foreign-write') })).status, 403, 'reciprocal foreign record write denied')
-    const afterDeniedWrite = await call('GET', `/api/clinical/records/${otherId}`, dokter.token)
+    const afterDeniedWrite = await call('GET', `/api/clinical/records/${otherId}`, owner.token)
     assert.equal(afterDeniedWrite.status, 200)
-    assert.deepEqual(afterDeniedWrite.json, beforeDeniedWrite.json, 'denied reciprocal write preserves exact clinician-visible records')
+    assert.deepEqual(afterDeniedWrite.json, beforeDeniedWrite.json, 'denied reciprocal write preserves exact records')
   }
   for (const [account, otherId] of [[pasien, bobId], [bob, diri]] as const) {
     assert.equal((await call('GET', `/api/clinical/records/${otherId}`, account.token)).status, 403, 'reciprocal populated self record read denied')
