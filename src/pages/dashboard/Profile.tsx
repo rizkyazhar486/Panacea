@@ -318,7 +318,7 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
           {(
             [
               { id: 'overview', label: 'Profile' },
-              { id: 'body-clinical', label: 'Body & Clinical' },
+              { id: 'body-clinical', label: 'My Body' },
               { id: 'posts', label: 'Posts' },
             ] as const
           ).map((item) => {
@@ -346,7 +346,7 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
 
       {profileTab === 'body-clinical' ? (
         <div className="w-full space-y-4">
-          <PersonalBodyUnifiedSurface defaultFocus="clinical" shareable cameraCapture />
+          <PersonalBodyUnifiedSurface defaultFocus="anatomy" clinicalAccess="firewalled" shareable cameraCapture />
         </div>
       ) : profileTab === 'posts' ? (
         <div className="grid w-full grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-5">
@@ -657,6 +657,7 @@ function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useSto
             compact
             mode="overview"
             defaultFocus="identity"
+            clinicalAccess="firewalled"
             onOpenFullBody={() => setProfileTab('body-clinical')}
             shareable
             cameraCapture

@@ -23,6 +23,9 @@ const context = await browser.newContext({
   viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true,
 })
 await context.addInitScript(() => {
+  // Gerbang ini memeriksa konteks WebGL kanvas, jadi viewer dipaku ke WebGL2. Jalur WebGPU
+  // diukur terpisah oleh scripts/qa/body-render-backend-measure.mjs.
+  localStorage.setItem('panacea.render.backend', 'webgl2')
   const account = {
     email: 'qa@localhost.test', name: 'QA', role: 'pasien',
     isSubscriber: false, loggedAt: '2026-09-12T00:00:00Z', sex: 'L', dob: '1990-01-01',
