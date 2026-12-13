@@ -3,7 +3,7 @@
  * (< 15 tahun +1, 15-44 tahun 0, ≥ 45 tahun −1). Label risiko dan catatan dipindahkan dari halaman tanpa perubahan.
  * Tampilan pendukung keputusan, bukan indikasi antibiotik.
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 // Batas kewarasan masukan (bukan ambang klinis).
 export const CENTOR_AGE_YEARS = { min: 0, max: 120 } as const

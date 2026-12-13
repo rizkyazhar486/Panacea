@@ -2,7 +2,7 @@
  * Aritmetika dosis anak berbasis berat (mg/kg/hari → mg/dosis → mL/dosis sirup). Hanya aritmetika masukan pengguna:
  * tidak ada dosis, batas maksimum obat, atau indikasi di sini — itu milik formularium resmi dan klinisi.
  */
-import { inRange, isFiniteNumber } from './inputs'
+import { inRange, isFiniteNumber } from './inputs.ts'
 
 export type PedsDoseResult =
   | { ok: true; data: { totalDailyMg: number; perDoseMg: number; perDoseMl: number } }

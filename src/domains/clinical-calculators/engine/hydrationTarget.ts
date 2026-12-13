@@ -6,7 +6,7 @@
  * mengesampingkan angka ini (teks itu tetap di halaman). Rentang berat 30–200 kg mengikuti batas input halaman; di bawah itu
  * aturan 33 mL/kg dewasa tidak berlaku, jadi ditolak, bukan dihitung.
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 export type HydrationIntensity = 'none' | 'light' | 'moderate' | 'intense'
 export const INTENSITY_ML_PER_HOUR: Readonly<Record<HydrationIntensity, number>> = { none: 0, light: 400, moderate: 600, intense: 800 }

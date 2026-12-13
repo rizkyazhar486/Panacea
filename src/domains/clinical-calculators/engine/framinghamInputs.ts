@@ -5,7 +5,7 @@
  * Usia dibatasi pada rentang turunan model terbitan (30–74), bukan di luarnya. Batas kolesterol/HDL/TDS = kewajaran masukan,
  * BUKAN ambang klinis; rumus risiko tetap di `framinghamCVD`.
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 export const FRAMINGHAM_RANGE = {
   age: { min: 30, max: 74, label: 'age', unit: 'years' },

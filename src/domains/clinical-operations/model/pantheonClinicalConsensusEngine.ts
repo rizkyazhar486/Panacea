@@ -14,12 +14,7 @@ import {
   type PatientHfRefProfileInput,
   type HfRefGdmtOptimizationEvaluation,
 } from './heartFailureGdmtQuadrupleCds.ts';
-import {
-  evaluateAntimicrobialStewardship,
-  type PatientRenalParameters,
-  type PrescribedAntimicrobialOrder,
-  type AntimicrobialStewardshipEvaluation,
-} from './antimicrobialStewardshipRenalCds.ts';
+import type { AntimicrobialStewardshipEvaluation } from './antimicrobialStewardshipRenalCds.ts';
 
 export type ClinicalSpecialtyId = 'CARDIOLOGY' | 'INFECTIOUS_DISEASE' | 'NEPHROLOGY' | 'CRITICAL_CARE' | 'PHARMACOGENOMICS';
 
@@ -158,41 +153,6 @@ export function evaluatePantheonClinicalConsensus(
     gdmtEval = evaluateHeartFailureGdmtOptimization(hfInput, input.evaluationTimeIso);
   }
 
-  // 3. Nephrology & Antimicrobial Evaluation
-  let abxEval: AntimicrobialStewardshipEvaluation | null = null;
-  if (input.prescribedAntimicrobial) {
-    const rawUpper = input.prescribedAntimicrobial.toUpperCase();
-    let antibioticName: PrescribedAntimicrobialOrder['antibioticName'] = 'MEROPENEM';
-    if (rawUpper.includes('VANCOMYCIN')) antibioticName = 'VANCOMYCIN';
-    else if (rawUpper.includes('PIPERACILLIN') || rawUpper.includes('ZOSYN')) antibioticName = 'PIPERACILLIN_TAZOBACTAM';
-    else if (rawUpper.includes('CEFEPIME')) antibioticName = 'CEFEPIME';
-    else if (rawUpper.includes('CIPROFLOXACIN')) antibioticName = 'CIPROFLOXACIN';
-    else if (rawUpper.includes('COLISTIN')) antibioticName = 'COLISTIN';
-
-    try {
-      const renalPatient: PatientRenalParameters = {
-        patientId: input.patientId,
-        ageYears: 65,
-        sex: 'MALE',
-        weightKg,
-        serumCreatinineMgDl: crMgDl,
-        isHemodialysisDependent: false,
-      };
-      const abxOrder: PrescribedAntimicrobialOrder = {
-        orderId: `ORD-${input.patientId}`,
-        antibioticName,
-        requestedDoseMg: 1000,
-        requestedDoseIntervalHours: 12,
-        infectionSyndrome: 'INTRA_ABDOMINAL_SEPSIS',
-        suspectedOrCulturedPathogen: 'EMPIRIC_COVERAGE_NO_ISOLATE_YET',
-        concomitantNephrotoxins: input.concomitantNephrotoxins ?? [],
-      };
-      abxEval = evaluateAntimicrobialStewardship(renalPatient, abxOrder, input.evaluationTimeIso);
-    } catch {
-      abxEval = null;
-    }
-  }
-
   // ── Conflict Resolution Logic ──────────────────────────────────────────
 
   // Conflict A: Sepsis Fluid Resuscitation vs. HFrEF Pulmonary Edema
@@ -228,7 +188,7 @@ export function evaluatePantheonClinicalConsensus(
   const isVancPrescribed = input.prescribedAntimicrobial?.toUpperCase().includes('VANCOMYCIN');
   const hasZosynConcomitant = input.concomitantNephrotoxins?.some((t) => t.toUpperCase().includes('PIPERACILLIN') || t.toUpperCase().includes('ZOSYN')) || input.prescribedAntimicrobial?.toUpperCase().includes('PIPERACILLIN');
 
-  if ((isVancPrescribed && hasZosynConcomitant) || (abxEval && abxEval.dosingSafetyAlert === 'NEPHROTOXIC_SYNERGY_AVOID')) {
+  if (isVancPrescribed && hasZosynConcomitant) {
     conflicts.push({
       conflictId: 'nephrotoxic-synergy-vanc-zosyn',
       competingGuidelines: [
@@ -237,22 +197,25 @@ export function evaluatePantheonClinicalConsensus(
       ],
       conflictDescription: 'Concomitant Vancomycin and Piperacillin-Tazobactam produces synergistic acute tubular necrosis / interstitial nephritis.',
       arbiterResolutionStrategy: 'Substitute Piperacillin-Tazobactam with Cefepime (with renal dosing) or Meropenem; or substitute Vancomycin with Linezolid/Daptomycin.',
-      clinicalAction: 'Switch Piperacillin-Tazobactam to Cefepime 1g q12h (renally adjusted) or consider Linezolid 600mg q12h; monitor serum creatinine and Vancomycin AUC/MIC.',
+      // No dose is printed: the antibiotic renal dosing rules are not signed off by a pharmacist or clinician
+      // (docs/governance/clinical-review/PR-3302-antibiotic-renal-dosing.md). A fixed "Cefepime 1g q12h" here
+      // contradicted the cefepime label at CrCl 11-29 (Table 2: 500 mg q24h for the 1 g column).
+      clinicalAction: 'Review the Piperacillin-Tazobactam + Vancomycin combination with the prescriber or pharmacist; any alternative and its renal dose need pharmacist verification. Monitor serum creatinine and vancomycin serum concentrations.',
       contraindicatedActions: ['Continuing simultaneous Vancomycin + Piperacillin-Tazobactam without therapeutic drug monitoring'],
     });
 
     unifiedActions.push({
       priority: 2,
       category: 'ANTIMICROBIAL_STEWARDSHIP',
-      instruction: 'Eliminate synergistic nephrotoxicity: switch Pip-Tazo to renally-dosed Cefepime or Meropenem; order baseline serum creatinine.',
+      instruction: 'Flag the Vancomycin + Pip-Tazo combination for prescriber/pharmacist review; order baseline serum creatinine. No renal dose is suggested here.',
       timingWindow: '< 60 minutes from presentation',
     });
   } else if (input.prescribedAntimicrobial) {
     unifiedActions.push({
       priority: 2,
       category: 'ANTIMICROBIAL_STEWARDSHIP',
-      instruction: `Administer prescribed ${input.prescribedAntimicrobial} adhering to renal clearance titration (CrCl: ${crCl.toFixed(0)} mL/min).`,
-      timingWindow: '< 60 minutes from triage',
+      instruction: 'Renal dosing unavailable. Have the prescriber or pharmacist verify the indication, order and renal history.',
+      timingWindow: 'Before administration',
     });
   }
 
@@ -297,7 +260,7 @@ export function evaluatePantheonClinicalConsensus(
     recommendedAction: hasHfRef && mapMmHg < 65 ? 'Avoid volume overload; early vasopressor support; hold outpatient vasodilators.' : 'Optimize 4-pillar GDMT as outpatient.',
   });
 
-  const isNephroSynergy = Boolean((isVancPrescribed && hasZosynConcomitant) || (abxEval && abxEval.dosingSafetyAlert === 'NEPHROTOXIC_SYNERGY_AVOID'));
+  const isNephroSynergy = Boolean(isVancPrescribed && hasZosynConcomitant);
   agentVotes.push({
     specialty: 'NEPHROLOGY',
     agentName: 'RenalGuard (KDIGO AKI)',
@@ -349,7 +312,8 @@ export function evaluatePantheonClinicalConsensus(
     detectedGuidelineConflicts: conflicts,
     sepsisBundleStatus: sepsisEval,
     gdmtHeartFailureStatus: gdmtEval,
-    antimicrobialStewardshipStatus: abxEval,
+    // A free-text prescription lacks the structured order and renal history required by the dosing CDS.
+    antimicrobialStewardshipStatus: null,
     unifiedActionChecklist: unifiedActions.sort((a, b) => a.priority - b.priority),
     requiresHumanPhysicianSignoff: true,
     clinically_reviewed: false,

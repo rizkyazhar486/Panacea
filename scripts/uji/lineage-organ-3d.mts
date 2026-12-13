@@ -37,7 +37,9 @@ assert.equal(resolveLineageOrgan3d('heart', { heart: 'jantung-tidak-ada' }), nul
 
 // Kabel: BodyExplorer meneruskan resolver ke panel, dan target gulir memang ada di penampil.
 const be = readFileSync(new URL('../../src/pages/bodyhub/BodyExplorer.tsx', import.meta.url), 'utf8')
-assert.match(be, /<VertikalMolekulerPanel organ3d=\{organ3dDariLineage\} \/>/)
+// organ3d must reach the panel; the only extra prop allowed is onBukaOrgan (multiscale explorer, #3293).
+assert.match(be, /<VertikalMolekulerPanel organ3d=\{organ3dDariLineage\}( onBukaOrgan=\{onPickOrgan\})? \/>/)
+assert.doesNotMatch(be, /<VertikalMolekulerPanel (?!organ3d=)/, 'organ3d must stay the first prop passed to the panel')
 assert.match(be, /<div id="panggung-anatomi" role="region" aria-label="Reference anatomy viewer"/)
 assert.match(be, /onPickOrgan\(organ\.key\)/)
 const panel = readFileSync(new URL('../../src/pages/bodyhub/VertikalMolekulerPanel.tsx', import.meta.url), 'utf8')

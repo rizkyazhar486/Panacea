@@ -4,7 +4,7 @@
  * Ini tampilan pendukung keputusan, bukan order: titrasi tetap terhadap keluaran urin oleh klinisi.
  * Sumber bernama: Baxter & Shires, Ann N Y Acad Sci 1968;150:874-94 (PMID 4973463); konstanta belum dicocokkan dengan teks lengkap.
  */
-import { isFiniteNumber as finite } from './inputs'
+import { isFiniteNumber as finite } from './inputs.ts'
 
 export type ParklandResult =
   | { ok: true; data: { total24hMl: number; first8hMlPerHour: number; next16hMlPerHour: number } }

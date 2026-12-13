@@ -4,7 +4,7 @@
  * dari halaman tanpa perubahan angka; yang baru hanya penolakan masukan di luar rentang. Tampilan pendukung keputusan,
  * bukan order: koreksi kalium IV dan kecepatannya diputuskan klinisi.
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 // Batas kewarasan masukan (bukan ambang klinis): menolak kolom kosong (0), negatif, NaN, Infinity dan salah satuan.
 export const SODIUM_MEQ_L = { min: 80, max: 200 } as const

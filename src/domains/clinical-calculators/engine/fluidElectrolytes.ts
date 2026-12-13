@@ -10,8 +10,8 @@
  * Catatan temuan (tidak diubah di sini): teks halaman Adrogue-Madias menyebut NaCl 0,9% sebagai Na 154 mEq/L, sedangkan
  * rumusnya memakai 140 mEq/L. Konstanta dibiarkan persis seperti semula sampai ditinjau klinisi.
  */
-import { inRange } from './inputs'
-import { hollidaySegarDailyMl } from './pediatricDka' // satu sumber untuk Holliday-Segar
+import { inRange } from './inputs.ts'
+import { hollidaySegarDailyMl } from './pediatricDka.ts' // satu sumber untuk Holliday-Segar
 
 export type Entry = Readonly<{ value: number; name: string; min: number; max: number; unit: string }>
 export type Checked<T> = Readonly<{ ok: true } & T> | Readonly<{ ok: false; missing: readonly string[]; invalid: readonly string[] }>

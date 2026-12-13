@@ -6,7 +6,7 @@
  * SelfAssessmentToolkit; ini penapisan edukasi, bukan diagnosis. Sebelumnya kolom kosong terbaca 0, sehingga tinggi
  * kosong menghasilkan "Infinity — High risk". Rentang = kewajaran input (atribut min/max kolom), bukan ambang klinis.
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 export const WAIST_CM = { min: 40, max: 200 } as const
 export const WHTR_HEIGHT_CM = { min: 100, max: 230 } as const

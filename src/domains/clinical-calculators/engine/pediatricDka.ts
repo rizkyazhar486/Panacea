@@ -7,7 +7,7 @@
  * kewajaran masukan (insulin dan dehidrasi mengikuti atribut halaman lama), BUKAN rekomendasi dosis.
  * Alat edukasi, bukan protokol tervalidasi; keputusan dosis tetap pada klinisi dan protokol institusi.
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 export const DKA_RANGES = {
   weightKg: { min: 2, max: 120, name: 'weight', unit: ' kg' },

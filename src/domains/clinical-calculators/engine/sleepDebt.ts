@@ -5,7 +5,7 @@
  * sebesar kebutuhan), dan catatan tersimpan yang rusak (bukan angka, tanggal tak valid) dibuang, bukan dihitung.
  * Alat pantau diri, bukan diagnosis tidur.
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 export const SLEEP_RANGES = { need: { min: 5, max: 11 }, hours: { min: 0, max: 16 } } as const
 export const MAX_NIGHTS = 14
