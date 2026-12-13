@@ -7,6 +7,7 @@ export type EgressViolationCategory =
   | 'mrn_identifier'
   | 'credential_or_secret'
   | 'raw_fhir_patient_phi'
+  | 'unapproved_ai_attachment'
   | 'direct_patient_contact_phi'
   | 'prompt_injection_exfiltration'
   | 'prompt_injection_policy_override'
@@ -79,7 +80,7 @@ function extractTextSamples(
 }
 
 /**
- * Inspect outbound AI text BEFORE external provider transmission.
+ * Reject unapproved attachments and inspect outbound text before external transmission.
  * Never echoes matched PHI or secrets in the returned violation payload.
  */
 export function inspectExternalAiEgress(
@@ -87,6 +88,23 @@ export function inspectExternalAiEgress(
   messages: ReadonlyArray<{ content: string | ReadonlyArray<{ type: string; text?: string }> }>,
   extraQuery?: string,
 ): ClinicalEgressCheckResult {
+  // The public AI transport is text-only. IDs or patient labels in pixels and
+  // embedded metadata are not inspectable by the text checks below. A protected
+  // image-processing integration must use a separately approved boundary.
+  if (messages.some(({ content }) =>
+    typeof content !== 'string' && content.some((block) =>
+      !block || block.type !== 'text' || typeof block.text !== 'string',
+    ),
+  )) {
+    return {
+      ok: false,
+      status: 403,
+      error: 'clinical_egress_blocked',
+      reason: 'unapproved_ai_attachment',
+      categories: ['unapproved_ai_attachment'],
+    }
+  }
+
   const samples = extractTextSamples(system, messages, extraQuery)
   const phiHits = new Set<EgressViolationCategory>()
   const injectionHits = new Set<EgressViolationCategory>()

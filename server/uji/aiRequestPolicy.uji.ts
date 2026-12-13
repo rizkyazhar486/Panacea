@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { toPublicAiFailure, validateAiProxyRequest } from '../src/aiRequestPolicy.js'
+import { inspectExternalAiEgress } from '../src/domains/security/clinicalAiEgressGuard.js'
 import { buildSyntheticClinicalContext, resetSyntheticClinicalRagForTests } from '../src/domains/clinical/syntheticClinicalRag.js'
 
 const valid = validateAiProxyRequest({
@@ -72,8 +73,24 @@ assert.equal(validateAiProxyRequest({
 }).ok, false)
 
 const image = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ'
+const imageContent = [{ type: 'image', source: { type: 'base64', media_type: 'image/png', data: image } }]
+const blockedAttachment = {
+  ok: false,
+  status: 403,
+  error: 'clinical_egress_blocked',
+  reason: 'unapproved_ai_attachment',
+  categories: ['unapproved_ai_attachment'],
+}
+assert.deepEqual(validateAiProxyRequest({
+  messages: [{ role: 'user', content: [{ type: 'text', text: 'Synthetic QA attachment' }, ...imageContent] }],
+}), blockedAttachment, 'external AI proxy denies unapproved image attachments without echoing data')
+assert.deepEqual(inspectExternalAiEgress('', [{ content: imageContent }]), blockedAttachment,
+  'transport boundary also denies image attachments without relying on API validation')
+assert.deepEqual(inspectExternalAiEgress('', [{ content: [{ type: 'document' }] }]), blockedAttachment,
+  'future non-text formats do not silently become allowed')
+assert.deepEqual(inspectExternalAiEgress('', [{ content: [{ type: 'text', text: 'General education question' }] }]), { ok: true })
 assert.equal(validateAiProxyRequest({
-  messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/png', data: image } }] }],
+  messages: [{ role: 'user', content: [{ type: 'text', text: 'General education question' }] }],
 }).ok, true)
 assert.equal(validateAiProxyRequest({
   messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/svg+xml', data: image } }] }],
