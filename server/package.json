@@ -42,7 +42,7 @@
     "uji:connect-privacy": "export PANACEA_DATA_FILE=\"${TMPDIR:-/tmp}/panacea-uji-$$.json\"; tsx uji/connectPrivacy.uji.ts",
     "uji:markets": "export PANACEA_DATA_FILE=\"${TMPDIR:-/tmp}/panacea-uji-$$.json\"; tsx uji/markets.uji.ts",
     "uji:sports": "export PANACEA_DATA_FILE=\"${TMPDIR:-/tmp}/panacea-uji-$$.json\"; tsx uji/sports.uji.ts",
-    "uji:auth-access": "export PANACEA_DATA_FILE=\"${TMPDIR:-/tmp}/panacea-uji-$$.json\"; tsx uji/authAccess.uji.ts && node uji/googleLogin.uji.mjs",
+    "uji:auth-access": "export PANACEA_DATA_FILE=\"${TMPDIR:-/tmp}/panacea-uji-$$.json\"; tsx uji/authAccess.uji.ts && tsx uji/csrfOrigin.uji.ts && tsx uji/jwtAlgPin.uji.ts && node uji/googleLogin.uji.mjs",
     "uji:translate": "export PANACEA_DATA_FILE=\"${TMPDIR:-/tmp}/panacea-uji-$$.json\"; tsx uji/translate.uji.ts",
     "uji:payments": "export PANACEA_DATA_FILE=\"${TMPDIR:-/tmp}/panacea-uji-$$.json\"; tsx uji/payments.uji.ts",
     "uji:spatial-findings": "export PANACEA_DATA_FILE=\"${TMPDIR:-/tmp}/panacea-uji-$$.json\"; tsx uji/spatialFindingsPersistence.uji.ts",
