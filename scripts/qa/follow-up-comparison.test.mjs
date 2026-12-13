@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createLongitudinalPatientState, ingestLongitudinalBatch } from '../../src/lib/panaceaLongitudinalState.ts'
-import { perubahanTeratas } from '../../src/lib/perubahanLongitudinal.ts'
+import { perubahanTeratas, evaluasiPerubahan } from '../../src/lib/perubahanLongitudinal.ts'
 
 const who = 'synthetic-follow-up'
 const now = new Date('2026-12-13T00:00:00.000Z')
@@ -44,4 +44,27 @@ test('future, revoked and simulated observations do not become visible in the co
 
 test('two measurements with the same timestamp do not imply a longitudinal change', () => {
   assert.deepEqual(rows(before, sample('z', 3, 77)), [])
+})
+
+const assessment = (...events) => evaluasiPerubahan(
+  ingestLongitudinalBatch(createLongitudinalPatientState(who, time(1)), events), now,
+)
+
+test('withholding points to the actual incompatible reading without showing a delta', () => {
+  const middle = sample('c', 6, 70, { provenance: { ...before.provenance, sourceId: 'c', receivedAt: time(6), capturedAt: time(6), method: 'home-scale' } })
+  assert.deepEqual(assessment(before, middle, latest), {
+    rows: [],
+    withheld: [{ m: 'weightKg', reason: 'method', earlierAt: time(6), laterAt: time(10) }],
+  })
+})
+
+test('different units and duplicate times explain different reasons', () => {
+  assert.equal(assessment(before, { ...latest, unit: 'lb' }).withheld[0]?.reason, 'units')
+  assert.equal(assessment(before, sample('z', 3, 77)).withheld[0]?.reason, 'timestamp')
+})
+
+test('a revoked conflicting record does not generate an explanation or a trend discontinuity', () => {
+  const revoked = sample('d', 11, 91, { unit: 'lb', consent: { ...latest.consent, revokedAt: time(12) } })
+  assert.deepEqual(assessment(before, latest, revoked).withheld, [])
+  assert.equal(assessment(before, latest, revoked).rows[0]?.latest.id, 'b')
 })

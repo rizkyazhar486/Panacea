@@ -1,5 +1,5 @@
 import { useLongitudinalState } from '../../lib/useLongitudinalState'
-import { JENDELA_HARI, perubahanTeratas, labelMetrik, asal, angka, timelineHarian } from '../../lib/perubahanLongitudinal'
+import { JENDELA_HARI, evaluasiPerubahan, comparisonReasonLabel, labelMetrik, asal, angka, timelineHarian } from '../../lib/perubahanLongitudinal'
 import { BatasKlaimKesehatan } from '../BatasKlaimKesehatan'
 
 // "What changed" — konsumen runtime pertama status longitudinal kanonik.
@@ -9,7 +9,7 @@ import { BatasKlaimKesehatan } from '../BatasKlaimKesehatan'
 export function ApaYangBerubah() {
   const { state, labels, labSource, serverSource, deviceSource, selfSource, vo2Source } = useLongitudinalState()
   if (!state) return null
-  const daftar = perubahanTeratas(state, new Date())
+  const { rows: daftar, withheld } = evaluasiPerubahan(state, new Date())
   return (
     <section className="kaca rounded-3xl p-3" aria-label="What changed" data-what-changed data-lab-source={labSource} data-server-source={serverSource} data-device-source={deviceSource} data-self-source={selfSource} data-vo2-source={vo2Source}>
       <h2 className="t-kecil font-black uppercase tracking-wide text-neutral-500">What changed · last {JENDELA_HARI} days</h2>
@@ -31,6 +31,19 @@ export function ApaYangBerubah() {
             </li>
           ))}
         </ul>
+      )}
+      {withheld.length > 0 && (
+        <section className="mt-2 border-t border-neutral-100 pt-2 dark:border-white/10" aria-label="Readings not compared">
+          <h3 className="t-kecil font-bold text-ink dark:text-white">Readings not compared</h3>
+          <ul className="mt-1 space-y-1">
+            {withheld.map(({ m, reason, earlierAt, laterAt }) => (
+              <li key={m} className="t-kecil text-neutral-500" data-comparison-withheld={reason}>
+                <span className="font-semibold text-ink dark:text-white">{labelMetrik(m, labels)} · </span>
+                {comparisonReasonLabel[reason]} ({earlierAt.slice(0, 10)} / {laterAt.slice(0, 10)})
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       {(() => {
         const hari = timelineHarian(state, 30, labels)

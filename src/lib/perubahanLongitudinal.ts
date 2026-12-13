@@ -83,32 +83,62 @@ export const angka = (x: number) => Number(x.toFixed(Math.abs(x) < 10 ? 2 : 1)).
 
 const OBSERVED_STATES = new Set<SemanticState>(['measured', 'imported', 'clinician-entered', 'patient-reported', 'clinician-reviewed'])
 
-/** Descriptive comparisons only: same recorded source category and method, not proof of device equivalence. */
-export function perubahanTeratas(state: LongitudinalPatientState, kini: Date, batas = 5) {
+type ComparisonReason = 'units' | 'source-kind' | 'method' | 'protocol-version' | 'observation-type' | 'timestamp'
+
+export const comparisonReasonLabel: Record<ComparisonReason, string> = {
+  units: 'Recorded units differ. No conversion was applied.',
+  'source-kind': 'Recorded sources differ. The readings may not be directly comparable.',
+  method: 'Recorded measurement methods differ.',
+  'protocol-version': 'The recorded measurement protocol changed.',
+  'observation-type': 'The readings represent different kinds of evidence.',
+  timestamp: 'Both readings were recorded at the same time.',
+}
+
+function comparisonReason(earlier: LongitudinalEvent, later: LongitudinalEvent): ComparisonReason | null {
+  if (earlier.unit !== later.unit) return 'units'
+  if (earlier.provenance.sourceKind !== later.provenance.sourceKind) return 'source-kind'
+  if (earlier.provenance.method !== later.provenance.method) return 'method'
+  if (earlier.provenance.version !== later.provenance.version) return 'protocol-version'
+  if (earlier.semanticState !== later.semanticState) return 'observation-type'
+  return null
+}
+
+/** A display decision based on recorded metadata, not validation of device equivalence. */
+export function evaluasiPerubahan(state: LongitudinalPatientState, kini: Date, batas = 5) {
+  const rows: { m: string; t: NonNullable<ReturnType<typeof numericMetricTrend>>; s: NonNullable<ReturnType<typeof metricSnapshot>>; before: LongitudinalEvent<number>; latest: LongitudinalEvent<number>; ranking: number }[] = []
+  const withheld: { m: string; reason: ComparisonReason; earlierAt: string; laterAt: string }[] = []
   const at = kini.getTime()
-  if (!Number.isFinite(at)) return []
-  const sejak = new Date(at - JENDELA_HARI * 864e5).toISOString()
-  return Object.keys(state.metricEventIds)
-    .flatMap((m) => {
-      const events = eventsForMetric(state, m).filter((e): e is LongitudinalEvent<number> => (
-        typeof e.value === 'number' && Number.isFinite(e.value) &&
-        Date.parse(e.recordedAt) >= Date.parse(sejak) && Date.parse(e.recordedAt) <= at &&
-        e.review.state !== 'rejected' && isConsentActive(e.consent, 'personal-visualization', at) &&
-        (!e.semanticState || OBSERVED_STATES.has(e.semanticState))
-      ))
-      const before = events[0], latest = events[events.length - 1]
-      if (events.length < 2 || Date.parse(before.recordedAt) >= Date.parse(latest.recordedAt)) return []
-      const sourceKey = (e: LongitudinalEvent) => JSON.stringify([
-        e.provenance.sourceKind, e.provenance.method, e.provenance.version, e.semanticState,
-      ])
-      if (events.some((e) => sourceKey(e) !== sourceKey(latest))) return []
-      const scope = { ...state, metricEventIds: { [m]: events.map((e) => e.id) } }
-      const t = numericMetricTrend(scope, m, sejak), s = metricSnapshot(scope, m)
-      if (!t || t.relativeDelta === null || !s) return []
-      return [{ m, t, s, before, latest, ranking: Math.abs(t.relativeDelta) }]
-    })
-    .sort((a, b) => b.ranking - a.ranking)
-    .slice(0, batas)
+  if (!Number.isFinite(at)) return { rows, withheld }
+  const sinceMs = at - JENDELA_HARI * 864e5
+  const sejak = new Date(sinceMs).toISOString()
+  for (const m of Object.keys(state.metricEventIds)) {
+    const events = eventsForMetric(state, m).filter((e): e is LongitudinalEvent<number> => (
+      typeof e.value === 'number' && Number.isFinite(e.value) &&
+      Date.parse(e.recordedAt) >= sinceMs && Date.parse(e.recordedAt) <= at &&
+      e.review.state !== 'rejected' && isConsentActive(e.consent, 'personal-visualization', at) &&
+      (!e.semanticState || OBSERVED_STATES.has(e.semanticState))
+    ))
+    if (events.length < 2) continue
+    const before = events[0], latest = events[events.length - 1]
+    // Point to an actual conflicting record, which may not be the first one.
+    const conflict = events.slice(0, -1).reverse().find((e) => comparisonReason(e, latest) !== null)
+    const reason = conflict ? comparisonReason(conflict, latest)
+      : Date.parse(before.recordedAt) >= Date.parse(latest.recordedAt) ? 'timestamp' : null
+    if (reason) {
+      withheld.push({ m, reason, earlierAt: (conflict ?? before).recordedAt, laterAt: latest.recordedAt })
+      continue
+    }
+    const scope = { ...state, metricEventIds: { [m]: events.map((e) => e.id) } }
+    const t = numericMetricTrend(scope, m, sejak), s = metricSnapshot(scope, m)
+    if (t && t.relativeDelta !== null && s) rows.push({ m, t, s, before, latest, ranking: Math.abs(t.relativeDelta) })
+  }
+  rows.sort((a, b) => b.ranking - a.ranking)
+  withheld.sort((a, b) => Date.parse(b.laterAt) - Date.parse(a.laterAt) || a.m.localeCompare(b.m))
+  return { rows: rows.slice(0, batas), withheld: withheld.slice(0, batas) }
+}
+
+export function perubahanTeratas(state: LongitudinalPatientState, kini: Date, batas = 5) {
+  return evaluasiPerubahan(state, kini, batas).rows
 }
 
 // ── Timeline pribadi: "kapan", dari status kanonik yang sama ────────────────
