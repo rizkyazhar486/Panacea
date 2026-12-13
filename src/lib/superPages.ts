@@ -1,4 +1,4 @@
-import { getProductSpace, productSpaceForRoute, routePathOnly, type ProductSpaceId } from './productSpaces'
+import { getProductSpace, productSpaceForRoute, routePathOnly, type ProductSpaceId } from './productSpaces.ts'
 
 /**
  * The four superpages of Panacea: HOME, BODY, CLINICAL, FOR YOU.
