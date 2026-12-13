@@ -121,7 +121,7 @@ test('the capability probe module does not pull three into its importers', () =>
 
 // Ratchet: viewers that build their own WebGLRenderer can never use WebGPU. The count may only go down;
 // lower it here when a viewer moves to createBodyRenderer.
-const MAX_RAW_WEBGL_RENDERERS = 38
+const MAX_RAW_WEBGL_RENDERERS = 27
 
 function berkasKode(dir, out = []) {
   for (const nama of readdirSync(dir)) {
