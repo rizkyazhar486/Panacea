@@ -11,6 +11,7 @@
  */
 
 import { createHash } from 'node:crypto'
+import { CLAUDE_MODELS } from '../ai/anthropicModels.js'
 
 export const SERVER_CODEMAX_SDK_VERSION = 'codemax-doctor-emr-sdk-v1' as const
 export const MAX_CODEMAX_NOTE_CHARS = 12_000
@@ -99,7 +100,7 @@ export function resolveCodeMaxEnvironmentStatus(params: {
   const primaryModel =
     env.AI_CODEMAX_MODEL?.trim() ||
     env.AI_EMR_MODEL?.trim() ||
-    (hasOpenRouter ? 'z-ai/glm-5.2' : hasAnthropic ? 'claude-sonnet-4-6' : 'deterministic/codemax-clinical-kernel-v1')
+    (hasOpenRouter ? 'z-ai/glm-5.2' : hasAnthropic ? CLAUDE_MODELS.reasoning : 'deterministic/codemax-clinical-kernel-v1')
 
   return {
     sdkVersion: SERVER_CODEMAX_SDK_VERSION,
