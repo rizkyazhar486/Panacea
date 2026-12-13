@@ -5,7 +5,7 @@
  * Alat bantu interpretasi, bukan diagnosis; tidak memeriksa konsistensi pH–PaCO2–HCO3 (itu fitur klinis terpisah).
  * Rumus Winter: Albert, Dell & Winters, Ann Intern Med 1967;66:312-22 (PMID 6016545); urutan langkah lainnya tidak bersumber.
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 // Batas kewarasan masukan (bukan ambang klinis).
 export const ABG_RANGES = {

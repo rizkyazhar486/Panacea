@@ -5,7 +5,7 @@
  * gerbang `> 0` dan menghasilkan persentase risiko). Rentang = batas kewajaran masukan, BUKAN ambang klinis. Pertanyaan ya/tidak
  * tetap bernilai nol poin bila tidak dicentang. Skrining pencegahan, bukan diagnosis.
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 export const FINDRISC_RANGES = {
   age: { min: 18, max: 120, name: 'age', unit: ' years' },

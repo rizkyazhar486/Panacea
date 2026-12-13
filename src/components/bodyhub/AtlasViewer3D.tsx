@@ -6,6 +6,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { bangunLintasan, kecepatanAliran, titikPada, type FlowPath, type Vec3 } from '../../lib/cardioFlow'
 import { body3dPixelRatio } from '../../lib/body3dQuality'
+import { createBodyRenderer, type BodyRendererHandle } from './render/createBodyRenderer'
 
 export interface PartMeta {
   name: string
@@ -71,20 +72,19 @@ export function AtlasViewer3D({
     invalidateRef.current?.()
   }, [lesi, hilir, jalur, hr, wilayah, dipilih])
 
+  // Renderer dimiliki efek terpisah di bawah: dibuat sekali (WebGPU bila ada adapter, WebGL2 bila
+  // tidak) dan dipakai ulang saat model berganti, karena pembuatannya kini asinkron.
+  const [rendererHandle, setRendererHandle] = useState<BodyRendererHandle | null>(null)
+
   useEffect(() => {
     const wadah = wadahRef.current
-    if (!wadah) return
+    if (!wadah || !rendererHandle) return
 
     const scene = new THREE.Scene()
     const camera = new THREE.PerspectiveCamera(40, 1, 0.01, 100)
-    let renderer: THREE.WebGLRenderer
-    try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
-    } catch {
-      setGagal('This device could not start 3D graphics (WebGL).')
-      setMuat(false)
-      return
-    }
+    const renderer = rendererHandle.renderer
+    const mulaiMs = performance.now()
+    let bingkaiModelPertama = false
 
     renderer.setClearColor(0x000000, 0)
     renderer.outputColorSpace = THREE.SRGBColorSpace
@@ -379,6 +379,12 @@ export function AtlasViewer3D({
 
       const cameraMoving = controls.update()
       renderer.render(scene, camera)
+      if (!bingkaiModelPertama && grup) {
+        // Bukti ukur untuk QA desktop/mobile: waktu dari pemasangan viewer sampai bingkai
+        // pertama yang benar-benar memuat model (unduhan GLB + dekode + render).
+        bingkaiModelPertama = true
+        renderer.domElement.dataset.firstModelFrameMs = String(Math.round(performance.now() - mulaiMs))
+      }
       // Anatomi diam tidak membutuhkan GPU terus-menerus. Kamera, denyut lesi
       // dan aliran tetap kontinu; perubahan props/model/ukuran membangunkannya.
       if (adaTujuan || cameraMoving || setLesi.size > 0 || (J && lintasan.length >= 2)) startRendering()
@@ -441,12 +447,41 @@ export function AtlasViewer3D({
       })
       garis.geometry.dispose()
       ;(garis.material as THREE.Material).dispose()
-      renderer.renderLists.dispose()
-      renderer.dispose()
-      renderer.forceContextLoss()
+      delete renderer.domElement.dataset.firstModelFrameMs
       if (renderer.domElement.parentNode) renderer.domElement.parentNode.removeChild(renderer.domElement)
     }
-  }, [berkas])
+  }, [berkas, rendererHandle])
+
+  // Dideklarasikan sesudah efek adegan agar saat unmount adegan dibersihkan dulu, baru renderer.
+  useEffect(() => {
+    let batal = false
+    let milik: BodyRendererHandle | null = null
+    const gagalMulai = () => {
+      setGagal('This device could not start 3D graphics (neither WebGPU nor WebGL2).')
+      setMuat(false)
+    }
+    createBodyRenderer({ webgpuCompatible: true, antialias: true, alpha: true }).then(
+      (hasil) => {
+        if (batal) {
+          hasil?.dispose()
+          return
+        }
+        if (!hasil) {
+          gagalMulai()
+          return
+        }
+        milik = hasil
+        setRendererHandle(hasil)
+      },
+      () => {
+        if (!batal) gagalMulai()
+      },
+    )
+    return () => {
+      batal = true
+      milik?.dispose()
+    }
+  }, [])
 
   return (
     <div className="relative overflow-hidden rounded-2xl bg-neutral-50 dark:bg-white/5">

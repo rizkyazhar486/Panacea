@@ -19,6 +19,11 @@ test('existing name and semantic ID search retain structure identity', () => {
   assert.deepEqual(searchStructures(rows, 'b.cord').map(r => r.id), ['B.CORD'])
 })
 
+test('a name that already ends in its own side is not given it twice', () => {
+  const index = [['B.VAGUS.L', 'Vagus nerve (left)', 'left', 'peripheral'], ['B.VAGUS.R', 'Vagus nerve X right', 'right', 'peripheral']]
+  assert.deepEqual(searchStructures(index, 'vagus').map(r => r.name), ['Vagus nerve (left)', 'Vagus nerve X right (right)'])
+})
+
 test('word order and laterality constrain a multi-term search', () => {
   for (const query of ['left kidney', 'kidney LEFT', ' kidney   left ']) assert.deepEqual(searchStructures(rows, query).map(r => r.id), ['B.KIDNEY.L'])
   assert.deepEqual(searchStructures(rows, 'right kidney').map(r => r.id), ['B.KIDNEY.R'])

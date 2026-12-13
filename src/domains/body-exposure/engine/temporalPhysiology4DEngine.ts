@@ -64,7 +64,8 @@ export interface InverseDynamicsResult {
   readonly lumbarMomentNm: number
   readonly erectorSpinaeN: number
   readonly l4l5CompressionN: number
-  readonly l4l5LoadBand: 'LOW' | 'MODERATE' | 'ELEVATED_NIOSH_LIMIT'
+  /** Satu-satunya ambang bersumber: NIOSH (1981) Action Limit 3.400 N. Pita 1.800 N lama tidak bersumber. */
+  readonly l4l5LoadBand: 'BELOW_NIOSH_LIMIT' | 'ELEVATED_NIOSH_LIMIT'
 }
 
 export function evaluateCircadian24h(hour: number): Circadian24hSnapshot {
@@ -150,7 +151,7 @@ export function solveInverseDynamics(input: InverseDynamicsInput): InverseDynami
   const erectorSpinaeN = lumbarMomentNm / 0.055
   const l4l5CompressionN = (upperMassKg + externalLoadKg) * g * Math.cos(radTrunk) + erectorSpinaeN
   const l4l5LoadBand: InverseDynamicsResult['l4l5LoadBand'] =
-    l4l5CompressionN >= 3400 ? 'ELEVATED_NIOSH_LIMIT' : l4l5CompressionN >= 1800 ? 'MODERATE' : 'LOW'
+    l4l5CompressionN >= 3400 ? 'ELEVATED_NIOSH_LIMIT' : 'BELOW_NIOSH_LIMIT'
 
   return {
     elbowTorqueNm: Math.round(elbowTorqueNm * 10) / 10,

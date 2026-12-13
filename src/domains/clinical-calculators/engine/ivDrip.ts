@@ -2,7 +2,7 @@
  * Laju tetes infus: mL/jam dan tetes/menit = (volume × faktor tetes) / (jam × 60). Aritmetika masukan pengguna;
  * faktor tetes harus sesuai kemasan set infus yang dipakai (klinisi memastikan).
  */
-import { inRange, isFiniteNumber } from './inputs'
+import { inRange, isFiniteNumber } from './inputs.ts'
 
 export type IvDripResult =
   | { ok: true; data: { mlPerHour: number; dropsPerMin: number } }

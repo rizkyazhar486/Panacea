@@ -3,7 +3,7 @@
  * halaman yang menyalinnya sendiri-sendiri (Broca dan Broca–Lorentz) dan kini satu sumber. Faktor aktivitas 30/35/40
  * kcal/kg apa adanya dari halaman; tampilan pendukung keputusan, bukan preskripsi gizi.
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 // Rumus ini untuk dewasa; di bawah 120 cm Broca mendekati 0 kg. Batas kewarasan masukan, bukan ambang klinis.
 export const IBW_HEIGHT_CM = { min: 120, max: 250 } as const

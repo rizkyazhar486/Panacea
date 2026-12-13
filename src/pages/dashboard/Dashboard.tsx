@@ -7,6 +7,7 @@ import { IconHeart, IconShield, IconPlus, IconSparkle } from '../../components/i
 import { computeBmi, ageFromDob } from '../../lib/anthro'
 import { GrowthChart } from '../../components/GrowthChart'
 import { api, backendEnabled } from '../../lib/api'
+import { buildAiInsightContext } from '../../lib/governance/aiPatientContext'
 import { detectDrift, driftSummary } from '../../lib/physiologicalDrift'
 import { ResilienceQuoteCard } from '../../components/ResilienceQuoteCard'
 import { ManualClinicalFlowsheet } from '../../components/ManualClinicalFlowsheet'
@@ -406,12 +407,10 @@ function AiClinicalInsight({ patient, vitals, supportive }: { patient: Patient; 
     const vitalsLine = latest
       ? `BP ${latest.systolic}/${latest.diastolic} mmHg, pulse ${latest.heartRate}/min, RR ${latest.respRate}/min, temp ${latest.tempC}°C, SpO2 ${latest.spo2}%${latest.glucose ? `, blood glucose ${latest.glucose} mg/dL` : ''}`
       : 'no vital signs recorded yet'
-    const labsLine = supportive.length
-      ? supportive.slice(0, 8).map((s) => `${s.name} ${s.value}${s.unit ?? ''}${s.flag && s.flag !== 'normal' ? ` (${s.flag})` : ''}`).join('; ')
-      : 'no supportive results recorded yet'
-    const context = `Patient: ${patient.name}, ${patient.sex === 'L' ? 'male' : 'female'}, ${ageFromDob(patient.dob)} years old. Chronic conditions: ${patient.chronicConditions.join(', ') || '-'}. Allergies: ${patient.allergies.join(', ') || '-'}.\nLatest vital signs: ${vitalsLine}.\nLatest supportive results: ${labsLine}.`
+    // No name, MRN or date of birth leaves for the external model.
+    const context = buildAiInsightContext({ patient, ageYears: ageFromDob(patient.dob), vitalsLine, supportive })
     try {
-      const r = await api.aiMessages({ model: 'claude-sonnet-4-6', system: INSIGHT_SYSTEM, messages: [{ role: 'user', content: context }], max_tokens: 500 })
+      const r = await api.aiMessages({ model: 'claude-sonnet-5-5', system: INSIGHT_SYSTEM, messages: [{ role: 'user', content: context }], max_tokens: 500 })
       setText(r.text)
     } catch {
       setErr('AI Clinical Insight failed to load. Make sure the server & AI key are active.')

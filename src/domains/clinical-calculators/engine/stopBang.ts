@@ -5,7 +5,7 @@
  * lingkar leher 400 cm atau IMT 9999 mendapat poin seolah pengukuran sah. Rentang = batas kewajaran masukan, BUKAN ambang klinis.
  * Alat penapisan terbit, bukan diagnosis; keputusan tetap pada klinisi.
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 export const STOP_BANG_RANGES = {
   bmi: { min: 10, max: 100, name: 'BMI', unit: ' kg/m²' },

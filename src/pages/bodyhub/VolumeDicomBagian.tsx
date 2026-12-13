@@ -567,7 +567,7 @@ export function VolumeDicomBagian() {
   }
 
   return (
-    <div className="rounded-2xl border border-neutral-200/70 bg-white/70 p-3.5 dark:border-white/10 dark:bg-white/[.03]">
+    <div className="rounded-2xl border border-neutral-200/70 bg-white/70 p-2.5 sm:p-3.5 dark:border-white/10 dark:bg-white/[.03]">
       {(aktifTemuan || konteksKlinis || pesanKlinis) && (
         <div className="mb-3 space-y-2 rounded-xl border border-cyan-500/35 bg-neutral-950 p-3 text-xs text-slate-100" data-slice-ar-clinical-context="v1">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -855,7 +855,7 @@ export function VolumeDicomBagian() {
           />
 
           {bidangMpr && (
-            <div className="dark mt-2.5 rounded-2xl border border-white/10 bg-[#07090b] p-2 text-white" data-mpr-sync>
+            <div className="dark mt-2.5 rounded-2xl border border-white/10 bg-[#07090b] p-1 sm:p-2 text-white" data-mpr-sync>
               {keadaan.bingkaiWaktu && keadaan.bingkaiWaktu.length > 1 && (
                 <div className="mb-2 flex flex-wrap items-center gap-2 rounded-xl border border-cyan-400/25 bg-cyan-500/10 px-2.5 py-1.5 text-[11px]" data-4d-cine-timeline>
                   <button type="button" aria-pressed={putar4d} onClick={() => setPutar4d((v) => !v)} className="min-h-9 rounded-lg bg-cyan-600 px-3 text-[10px] font-black text-white">

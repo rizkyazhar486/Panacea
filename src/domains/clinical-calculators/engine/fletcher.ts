@@ -5,7 +5,7 @@
  * interpretasinya milik klinisi.
  * Indeks Fletcher: Fletcher, Acta Otolaryngol Suppl 1950;90:26-37 (PMID 14818775); mode empat frekuensi dan pita derajat tidak bersumber.
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 // Rentang audiometer klinis umum, dB HL (kewarasan masukan, bukan ambang klinis). Ambang negatif sah pada pendengaran baik.
 export const THRESHOLD_DB_HL = { min: -10, max: 120 } as const

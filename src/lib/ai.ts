@@ -1,5 +1,6 @@
 import { SYSTEM_PROMPT, EMR_DRAFT_INSTRUCTION, EMR_FRAMEWORK } from './systemPrompt'
 import { api, backendEnabled, type OntologyTerm, type DrugLabelInfo } from './api'
+import { buildAiPatientContext } from './governance/aiPatientContext'
 import type {
   ChatMessage,
   Patient,
@@ -27,43 +28,14 @@ function ageFromDob(dob: string): number {
   return Math.floor(diff / (365.25 * 24 * 3600 * 1000))
 }
 
-function ageGroup(age: number): string {
-  if (age < 1) return 'infant (neonate/infant)'
-  if (age < 5) return 'toddler'
-  if (age < 12) return 'child'
-  if (age < 18) return 'adolescent'
-  if (age < 60) return 'adult'
-  return 'elderly (geriatric)'
-}
-
+// Identifiers never go to the external model; see aiPatientContext.ts.
 function contextBlock(ctx: PatientContext): string {
-  const { patient: p, latestVitals: v, supportive } = ctx
-  const age = ageFromDob(p.dob)
-  const lines = [
-    `PATIENT CONTEXT (continuous identity):`,
-    `- Name: ${p.name} | ${p.sex === 'L' ? 'Male' : 'Female'} | Age ${age} yr (${ageGroup(age)}) | MRN ${p.mrn}`,
-    `- MUST adapt the style & content of questions to this age group (e.g. a child's history is taken from a parent/guardian, with growth/development & immunization considerations; for the elderly, watch for polypharmacy, falls, cognitive function & independence). Use age-appropriate language.`,
-    `- Height ${p.heightCm} cm, Weight ${p.weightKg} kg`,
-    `- Chronic conditions: ${p.chronicConditions.join(', ') || '-'}`,
-    `- Allergies: ${p.allergies.join(', ') || '-'}`,
-    `- Risk flags: ${p.riskFlags.join(', ') || '-'}`,
-  ]
-  if (v) {
-    lines.push(
-      `- Latest vitals: BP ${v.systolic}/${v.diastolic} mmHg, HR ${v.heartRate}/min, RR ${v.respRate}/min, T ${v.tempC}°C, SpO2 ${v.spo2}%${
-        v.glucose ? `, glucose ${v.glucose} mg/dL` : ''
-      }`,
-    )
-  }
-  if (supportive.length) {
-    lines.push(
-      `- Latest supporting results: ${supportive
-        .slice(0, 8)
-        .map((s) => `${s.name} ${s.value}${s.unit ?? ''}${s.flag && s.flag !== 'normal' ? ` (${s.flag})` : ''}`)
-        .join('; ')}`,
-    )
-  }
-  return lines.join('\n')
+  return buildAiPatientContext({
+    patient: ctx.patient,
+    ageYears: ageFromDob(ctx.patient.dob),
+    latestVitals: ctx.latestVitals,
+    supportive: ctx.supportive,
+  })
 }
 
 // AI is "real" when the backend (with its server-side OpenRouter/Anthropic
@@ -306,7 +278,7 @@ export async function generateEducation(
   ]
   try {
     // Education uses the EMR/GLM model. Backend routes "opus" → GLM (EMR_MODEL).
-    const raw = await callClaude(settings, msgs, '', 'claude-opus-4-8')
+    const raw = await callClaude(settings, msgs, '', 'claude-opus-5-5')
     const j = extractJson(raw) as Omit<EducationSheet, 'generatedAt'>
     return { ...j, generatedAt: new Date().toISOString() }
   } catch {

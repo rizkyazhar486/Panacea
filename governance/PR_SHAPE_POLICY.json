@@ -22,6 +22,10 @@
     {
       "pathPrefix": "public/struktur/",
       "generatorScript": "scripts/bangun/ambil-struktur-3d.mjs"
+    },
+    {
+      "pathPrefix": "src/domains/body-exposure/data/uberonAnatomyRelations.json",
+      "generatorScript": "scripts/bangun/ambil-relasi-uberon.mjs"
     }
   ]
 }

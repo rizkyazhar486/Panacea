@@ -484,7 +484,7 @@ export default function AntropometriPostur3D(props: Props) {
             </div>
             <div className="rounded-xl border border-white/10 bg-white/[.04] p-2.5">
               <span className="block text-[10px] uppercase text-slate-400">L4-L5 Compression</span>
-              <b className={`font-mono text-sm ${lumbar.riskBand === 'exceeds_niosh_3400N' ? 'text-rose-300' : lumbar.riskBand === 'elevated' ? 'text-amber-300' : 'text-emerald-300'}`}>
+              <b className={`font-mono text-sm ${lumbar.riskBand === 'exceeds_niosh_3400N' ? 'text-rose-300' : 'text-slate-100'}`}>
                 {lumbar.l4l5CompressiveForceN.toFixed(0)} N ({lumbar.nioshActionLimitPct.toFixed(0)}% NIOSH)
               </b>
             </div>

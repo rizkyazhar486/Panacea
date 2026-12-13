@@ -4,6 +4,15 @@
  * Citations:
  * - Harding SD, et al. The IUPHAR/BPS Guide to PHARMACOLOGY in 2024.
  *   Nucleic Acids Res. 2024;52(D1):D1438-D1449. PMID: 37897341.
+ *
+ * Status sumber (diperiksa 2026-12-11): abstrak PMID 37897341 adalah laporan pembaruan
+ * database GtoPdb dan TIDAK memuat nilai Ki/EC50 per obat. Versi sebelumnya melabeli tabel
+ * ini verifiedFrom 'abstract' + tableVerified true, padahal angka 47 nM, 10 uM, 120 nM dan
+ * 1,2 nM tidak bisa ditelusuri ke sumber itu (database GtoPdb sendiri tidak terjangkau dari
+ * sesi pembangunan). Tabel kini ditandai belum terverifikasi sehingga
+ * evaluateMultiscaleDrugAction menolak (source-not-verified) dan tidak menghasilkan okupansi
+ * dari angka tanpa sumber. Verifikasikan tiap nilai ke entri GtoPdb/PubMed primernya lalu
+ * pasang sumber per baris sebelum mengaktifkan kembali.
  */
 
 export type CanonicalDrugId =
@@ -26,8 +35,8 @@ export const IUPHAR_DRUG_ACTION_SOURCE: DrugActionSource = Object.freeze({
   citation:
     'Harding SD, et al. The IUPHAR/BPS Guide to PHARMACOLOGY in 2024. Nucleic Acids Res. 2024;52(D1):D1438-D1449.',
   pmid: '37897341',
-  verifiedFrom: 'abstract',
-  tableVerified: true,
+  verifiedFrom: 'unverified',
+  tableVerified: false,
 });
 
 export interface DrugMultiscaleTargetRow {

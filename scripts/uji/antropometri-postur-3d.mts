@@ -53,7 +53,7 @@ if (neutral.ok) {
   assert.equal(neutral.cervical.flexionTorqueNm, 0)
   // At 0 deg trunk flexion, L4-L5 compression equals pure HAT weight (0.678 * 70 * 9.80665 ≈ 465 N)
   assert.ok(Math.abs(neutral.lumbar.l4l5CompressiveForceN - 465) <= 2)
-  assert.equal(neutral.lumbar.riskBand, 'nominal')
+  assert.equal(neutral.lumbar.riskBand, 'below_niosh_3400N')
   // 3D waist & hip rings preserve tape circumferences to <= 0.2 cm
   const waistRing = neutral.geometry.ringLevels.find((r) => r.id === 'waist')!
   const hipRing = neutral.geometry.ringLevels.find((r) => r.id === 'hip')!
@@ -97,5 +97,32 @@ assert.equal(evaluateAnthropometryAndPosture({
   sex: 'F', heightCm: 165, weightKg: -10, ageYears: 28, waistCm: 72, hipCm: 94, neckCm: 33,
   forwardHeadDeg: 0, trunkFlexionDeg: 0, shoulderTiltDeg: 0, pelvicObliquityDeg: 0, kneeValgusDeg: 0,
 }).ok, false)
+
+// 5. Regresi: pita 'elevated' >= 1.800 N tidak bersumber dan dihapus. Beban 1.800-3.399 N harus dilaporkan
+//    hanya sebagai di bawah Action Limit NIOSH (1981) 3.400 N — bukan label risiko karangan.
+const moderateFlex = evaluateAnthropometryAndPosture({
+  sex: 'M', heightCm: 170, weightKg: 70, ageYears: 30, waistCm: 82, hipCm: 96, neckCm: 38,
+  forwardHeadDeg: 0, trunkFlexionDeg: 40, shoulderTiltDeg: 0, pelvicObliquityDeg: 0, kneeValgusDeg: 0,
+})
+assert.equal(moderateFlex.ok, true)
+if (moderateFlex.ok) {
+  const n = moderateFlex.lumbar.l4l5CompressiveForceN
+  assert.ok(n >= 1800 && n < 3400, `regression case must sit in the old 'elevated' zone, got ${n} N`)
+  assert.equal(moderateFlex.lumbar.riskBand, 'below_niosh_3400N')
+}
+// 6. Batas: pita berganti tepat di 3.400 N di seluruh sapuan berat x fleksi, dan tidak ada pita ketiga.
+let lintasBatas = 0
+for (let kg = 50; kg <= 150; kg += 5) for (let deg = 0; deg <= 60; deg += 1) {
+  const r = evaluateAnthropometryAndPosture({
+    sex: 'M', heightCm: 180, weightKg: kg, ageYears: 40, waistCm: 90, hipCm: 100, neckCm: 40,
+    forwardHeadDeg: 0, trunkFlexionDeg: deg, shoulderTiltDeg: 0, pelvicObliquityDeg: 0, kneeValgusDeg: 0,
+  })
+  assert.equal(r.ok, true)
+  if (!r.ok) continue
+  const harap = r.lumbar.l4l5CompressiveForceN >= 3400 ? 'exceeds_niosh_3400N' : 'below_niosh_3400N'
+  assert.equal(r.lumbar.riskBand, harap, `${kg} kg / ${deg} deg: ${r.lumbar.l4l5CompressiveForceN} N`)
+  if (harap === 'exceeds_niosh_3400N') lintasBatas++
+}
+assert.ok(lintasBatas > 0, 'sweep must reach the NIOSH action limit at least once')
 
 console.log('antropometri-postur-3d: ALL BSA, FFMI, WHtR, ABSI, C7/L4-L5 biomechanics, Ramanujan 3D ring fidelity, and fail-closed tests PASSED')
