@@ -1,6 +1,6 @@
 // Guard: the antimicrobial renal CDS has NOT been signed off by a clinician or pharmacist.
 // Until it is, it must stay unreachable from any UI or server code and must keep its
-// "unreviewed / not attested" markers. See docs/clinical-operations/ANTIMICROBIAL_RENAL_REVIEW_PACKAGE.md.
+// "unreviewed / not attested" markers. See docs/governance/clinical-review/PR-3302-antibiotic-renal-dosing.md.
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, writeFileSync, readdirSync, readFileSync, statSync } from 'node:fs'
