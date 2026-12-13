@@ -1,5 +1,5 @@
 // Pengurutan "What changed" di atas status longitudinal kanonik — murni, teruji di Node.
-import { numericMetricTrend, metricSnapshot, type LongitudinalPatientState } from './panaceaLongitudinalState.ts'
+import { numericMetricTrend, metricSnapshot, eventsForMetric, isConsentActive, type LongitudinalEvent, type LongitudinalPatientState, type SemanticState } from './panaceaLongitudinalState.ts'
 import { JENIS_LAB } from './lab.ts'
 
 export const JENDELA_HARI = 180
@@ -81,15 +81,35 @@ export const asal = (method?: string, kind?: string, sudut: SudutPandang = 'pasi
   : method === 'clinician-review' ? 'by your doctor' : method?.startsWith('daily-questionnaire:') ? 'daily check-in' : method === 'patient-transcribed-lab-report' ? 'from your lab report' : kind === 'wearable' || kind === 'device' ? 'from a device' : kind === 'clinical-system' ? 'clinical record' : 'self-recorded'
 export const angka = (x: number) => Number(x.toFixed(Math.abs(x) < 10 ? 2 : 1)).toString()
 
+const OBSERVED_STATES = new Set<SemanticState>(['measured', 'imported', 'clinician-entered', 'patient-reported', 'clinician-reviewed'])
+
+/** Descriptive comparisons only: same recorded source category and method, not proof of device equivalence. */
 export function perubahanTeratas(state: LongitudinalPatientState, kini: Date, batas = 5) {
-  const sejak = new Date(kini.getTime() - JENDELA_HARI * 864e5).toISOString()
+  const at = kini.getTime()
+  if (!Number.isFinite(at)) return []
+  const sejak = new Date(at - JENDELA_HARI * 864e5).toISOString()
   return Object.keys(state.metricEventIds)
-    .map((m) => ({ m, t: numericMetricTrend(state, m, sejak), s: metricSnapshot(state, m) }))
-    .filter((x): x is { m: string; t: NonNullable<typeof x.t>; s: NonNullable<typeof x.s> } => !!x.t && !!x.s && x.t.relativeDelta !== null)
-    .sort((a, b) => Math.abs(b.t.relativeDelta!) - Math.abs(a.t.relativeDelta!))
+    .flatMap((m) => {
+      const events = eventsForMetric(state, m).filter((e): e is LongitudinalEvent<number> => (
+        typeof e.value === 'number' && Number.isFinite(e.value) &&
+        Date.parse(e.recordedAt) >= Date.parse(sejak) && Date.parse(e.recordedAt) <= at &&
+        e.review.state !== 'rejected' && isConsentActive(e.consent, 'personal-visualization', at) &&
+        (!e.semanticState || OBSERVED_STATES.has(e.semanticState))
+      ))
+      const before = events[0], latest = events[events.length - 1]
+      if (events.length < 2 || Date.parse(before.recordedAt) >= Date.parse(latest.recordedAt)) return []
+      const sourceKey = (e: LongitudinalEvent) => JSON.stringify([
+        e.provenance.sourceKind, e.provenance.method, e.provenance.version, e.semanticState,
+      ])
+      if (events.some((e) => sourceKey(e) !== sourceKey(latest))) return []
+      const scope = { ...state, metricEventIds: { [m]: events.map((e) => e.id) } }
+      const t = numericMetricTrend(scope, m, sejak), s = metricSnapshot(scope, m)
+      if (!t || t.relativeDelta === null || !s) return []
+      return [{ m, t, s, before, latest, ranking: Math.abs(t.relativeDelta) }]
+    })
+    .sort((a, b) => b.ranking - a.ranking)
     .slice(0, batas)
 }
-
 
 // ── Timeline pribadi: "kapan", dari status kanonik yang sama ────────────────
 export interface HariTimeline {
