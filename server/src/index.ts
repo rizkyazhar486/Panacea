@@ -155,6 +155,7 @@ import { googleLogin, devLogin, currentUser, clearSession, revokeSessionToken, r
 import { emailOtpStart, emailOtpVerify, emailOtpLive } from './domains/identity/otp.js'
 import { putusanPengingat } from './domains/lifestyle/jadwal.js'
 import { aiMessages, aiConsult, aiVision, aiOperator, reviewApplicationText, draftSecondOpinion, generateOperatorBriefing, aiConfigured, aiStatus } from './ai.js'
+import { allowsSecondOpinionMarketplace } from './domains/clinical-records/secondOpinionPolicy.js'
 import { anatomyOntologyLookup, anatomyStructureLookup } from './domains/anatomy/anatomyOntology.js'
 import { anatomyImageLookup, pathologyImageLookup, histologyImageLookup, xrayImageLookup, ctImageLookup, mriImageLookup, exerciseImageLookup } from './domains/anatomy/anatomyImages.js'
 import { cariDiagnosis, icd11Configured } from './domains/medical-reference/icd11.js'
@@ -914,6 +915,13 @@ app.delete('/api/clubs/:id', requireAuth, (req, res) => {
 
 // --- Second opinion (AI drafts a private analysis for a doctor to review;
 // the patient only ever sees the doctor's finalized opinion) ---
+// Institutional records cannot enter a public clinician discovery queue.
+app.use('/api/second-opinion', (_req, res, next) => {
+  if (!allowsSecondOpinionMarketplace(process.env.PANACEA_DEPLOYMENT_PROFILE)) {
+    return res.status(403).json({ error: 'second_opinion_marketplace_disabled' })
+  }
+  next()
+})
 app.post('/api/second-opinion', requireAuth, async (req, res) => {
   const u = (req as express.Request & { user: User }).user
   const b = req.body as Partial<SecondOpinion>

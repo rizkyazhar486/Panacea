@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { allowsSecondOpinionMarketplace } from '../src/domains/clinical-records/secondOpinionPolicy.js'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { callLoopbackModel, dispatchAiRuntime, resolveAiRuntime } from '../src/domains/ai/localRuntime.js'
@@ -349,4 +350,17 @@ console.log('AI proxy validates bounded content, keeps synthetic RAG out of pati
   const client = readFileSync(new URL('../../src/lib/ai.ts', import.meta.url), 'utf8')
   assert.doesNotMatch(client, /demoChatReply\s*\(/, 'clinical chat does not synthesize an outage reply')
   assert.match(client, /typeof raw\.keluhanUtama !== 'string'[\s\S]*?typeof raw\.rps !== 'string'/, 'empty or malformed structured draft fails closed')
+}
+
+{
+  assert.equal(allowsSecondOpinionMarketplace('hospital'), false)
+  assert.equal(allowsSecondOpinionMarketplace('invalid-profile'), false)
+  assert.equal(allowsSecondOpinionMarketplace('public'), true)
+  assert.equal(allowsSecondOpinionMarketplace(undefined), true)
+  const serverSource = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8')
+  assert.match(serverSource, /app\.use\('\/api\/second-opinion',[\s\S]*?allowsSecondOpinionMarketplace\(process\.env\.PANACEA_DEPLOYMENT_PROFILE\)[\s\S]*?second_opinion_marketplace_disabled[\s\S]*?next\(\)/)
+  const middleware = serverSource.indexOf("app.use('/api/second-opinion'")
+  const routes = [...serverSource.matchAll(/app\.(?:get|post|put|patch|delete)\('\/api\/second-opinion(?:\/[^']*)?'/g)]
+  assert.ok(routes.length >= 3, 'creation, listing and completion are present')
+  assert.ok(routes.every((route) => (route.index ?? 0) > middleware), 'marketplace guard must precede all case routes')
 }
