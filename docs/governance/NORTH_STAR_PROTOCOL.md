@@ -1,5 +1,7 @@
 # North Star Protocol: the target every AI builds toward
 
+> **Mandatory for every editor:** read the [Clinical Data Safety Gate](CLINICAL_DATA_SAFETY_GATE.md) before editing clinical data paths or proposing their release. No real-patient intake or sharing without verified controls and approval.
+
 Audience: any AI model working on Panaceamed (Claude, Gemini, Kimi, ChatGPT/Codex, DeepSeek, Qwen, or any later model). Read it after [AGENT_ENTRYPOINT.md](AGENT_ENTRYPOINT.md) and before you pick a task.
 
 Sources: the owner's master mind maps (images, 2026-12-04) and their interactive HTML version, transcribed into this file. They describe the **target**. They are not a report of what already works. Every status below is a claim until a test or a screenshot on the current `main` SHA proves it.
