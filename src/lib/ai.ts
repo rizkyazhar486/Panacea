@@ -306,7 +306,7 @@ export async function generateEducation(
   ]
   try {
     // Education uses the EMR/GLM model. Backend routes "opus" → GLM (EMR_MODEL).
-    const raw = await callClaude(settings, msgs, '', 'claude-opus-4-8')
+    const raw = await callClaude(settings, msgs, '', 'claude-opus-5-5')
     const j = extractJson(raw) as Omit<EducationSheet, 'generatedAt'>
     return { ...j, generatedAt: new Date().toISOString() }
   } catch {
