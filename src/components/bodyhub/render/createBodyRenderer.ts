@@ -7,7 +7,7 @@ import {
 import { buatRendererAman } from '../../../lib/rendererAman'
 import { probeBodyRenderSupport } from './probeBodyRenderSupport'
 
-/** Permukaan renderer yang dipakai viewer; dipenuhi WebGLRenderer maupun WebGPURenderer three. */
+/** Permukaan renderer yang dipakai viewer; sengaja sempit agar WebGPURenderer three kelak bisa memenuhinya juga. */
 export interface BodyRendererSurface {
   readonly domElement: HTMLCanvasElement
   outputColorSpace: string
@@ -20,7 +20,8 @@ export interface BodyRendererSurface {
 
 export interface BodyRendererHandle {
   readonly renderer: BodyRendererSurface
-  readonly backend: 'webgpu' | 'webgl2'
+  /** Selalu WebGL2 untuk saat ini; lihat createBodyRenderer. */
+  readonly backend: 'webgl2'
   /** Alasan keputusan, juga ditulis ke `data-render-backend-reason` di kanvas untuk QA. */
   readonly reason: string
   dispose(): void
@@ -63,36 +64,24 @@ function bungkusWebgl(reason: string, options: CreateBodyRendererOptions): BodyR
 }
 
 /**
- * Membuat renderer untuk viewer Body. WebGPU dimuat sebagai chunk terpisah hanya bila dipilih,
- * jadi perangkat WebGL2 tidak mengunduh kode WebGPU. Bila inisialisasi WebGPU gagal atau three
- * jatuh ke backend WebGL-nya sendiri, viewer tetap mendapat WebGLRenderer klasik yang sudah teruji.
- * Mengembalikan null bila tidak ada backend yang bisa dimulai.
+ * Membuat renderer untuk viewer Body dan menandai kanvasnya dengan backend yang benar-benar dipakai.
+ *
+ * Renderer WebGPU belum dimuat. Mengimpor `three/webgpu`, walau secara dinamis, membuat bundler
+ * menyimpan seluruh inti three di chunk bersama: +113 kB mentah / ~31 kB gzip pada SETIAP halaman
+ * 3D, termasuk ponsel yang tidak pernah memakai WebGPU (diukur di PR #3320; perf-audit desktop
+ * clinical-hub naik dari 695 kB ke 727 kB, melewati anggaran 720 kB). Sampai WebGPU bisa dikirim
+ * sebagai build terpisah, viewer dirender di WebGL2 dan kanvas mencatat apakah perangkat itu
+ * sebenarnya layak WebGPU (`data-webgpu-eligible`), agar keputusan berikutnya berbasis ukuran nyata.
+ * Mengembalikan null bila WebGL2 tidak bisa dimulai.
  */
 export async function createBodyRenderer(options: CreateBodyRendererOptions): Promise<BodyRendererHandle | null> {
   const probe = await probeBodyRenderSupport()
   const pilihan = chooseBodyRenderBackend(probe, { webgpuCompatible: options.webgpuCompatible, override: bacaOverride() })
   if (pilihan.backend === 'none') return null
-  if (pilihan.backend === 'webgl2') return bungkusWebgl(pilihan.reason, options)
-
-  try {
-    const { WebGPURenderer } = await import('three/webgpu')
-    const renderer = new WebGPURenderer({ antialias: options.antialias ?? true, alpha: options.alpha ?? true })
-    await renderer.init()
-    const backend = renderer.backend as { isWebGPUBackend?: boolean }
-    if (!backend.isWebGPUBackend) {
-      renderer.dispose()
-      return bungkusWebgl('WebGPU init fell back to WebGL; using the classic WebGL2 renderer', options)
-    }
-    tandai(renderer.domElement, 'webgpu', pilihan.reason)
-    return {
-      renderer: renderer as unknown as BodyRendererSurface,
-      backend: 'webgpu',
-      reason: pilihan.reason,
-      dispose() {
-        renderer.dispose()
-      },
-    }
-  } catch {
-    return bungkusWebgl('WebGPU renderer failed to start; using WebGL2', options)
-  }
+  const alasan = pilihan.backend === 'webgpu'
+    ? 'WebGPU eligible, but the WebGPU renderer is not shipped yet (bundle budget); using WebGL2'
+    : pilihan.reason
+  const handle = bungkusWebgl(alasan, options)
+  if (handle) handle.renderer.domElement.dataset.webgpuEligible = String(pilihan.backend === 'webgpu')
+  return handle
 }

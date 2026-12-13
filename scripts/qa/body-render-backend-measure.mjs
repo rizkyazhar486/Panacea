@@ -1,16 +1,17 @@
-// Body superpage organ atlas: which backend actually renders, and how long until the first frame
-// that contains the model, on a phone viewport and a desktop viewport.
+// Body superpage organ atlas: which backend actually renders, whether the device would have been
+// eligible for WebGPU, and how long until the first frame that contains the model, on a phone
+// viewport and a desktop viewport.
 //
-// Two browser profiles:
-//  - "default": the runner's normal Chromium flags (WebGL2 via SwiftShader). Expect WebGL2.
+// The WebGPU renderer is not shipped yet (see createBodyRenderer.ts: importing three/webgpu costs
+// ~31 kB gzip on every 3D page), so every run must render on WebGL2. Two browser profiles:
+//  - "default": the runner's normal Chromium flags (WebGL2 via SwiftShader).
 //  - "webgpu":  Chromium flags that allow a SwiftShader WebGPU adapter, with the WebGPU override set.
-//               If the runner still grants no adapter, that is recorded as such (reason from the
-//               canvas) and not counted as a WebGPU pass. It never fails the gate by itself, because a
-//               GPU-less runner may legitimately have no adapter; what fails is a wrong claim.
+//               Records whether the probe found an adapter (data-webgpu-eligible); it must still
+//               render on WebGL2 and say so.
 //
 // Fails when: the canvas carries no backend label, the label disagrees with the context the canvas
-// really holds, the canvas is blank, no model frame time is recorded, a phone viewport uses WebGPU
-// without the override, or the page throws.
+// really holds, anything but WebGL2 renders, the canvas is blank, no model frame time is recorded,
+// or the page throws.
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
 
@@ -78,6 +79,7 @@ for (const [profileName, profile] of Object.entries(PROFILES)) {
 
       const info = await canvas.evaluate((n) => ({
         backend: n.dataset.renderBackend ?? null,
+        webgpuEligible: n.dataset.webgpuEligible ?? null,
         reason: n.dataset.renderBackendReason ?? null,
         firstModelFrameMs: Number(n.dataset.firstModelFrameMs),
         hasWebgpuApi: 'gpu' in navigator,
@@ -89,14 +91,14 @@ for (const [profileName, profile] of Object.entries(PROFILES)) {
       await canvas.screenshot({ path: `${OUTPUT}/${profileName}-${vp.name}.png`, timeout: 60_000 })
       const row = { profile: profileName, viewport: vp.name, ...info, wallMsToModelFrame: wallMs, colors, pageErrors: errors }
       evidence.push(row)
-      console.log(`body-render: ${profileName} ${vp.name} backend=${info.backend} firstModelFrameMs=${info.firstModelFrameMs} wallMs=${wallMs} colors=${colors} reason="${info.reason}"`)
+      console.log(`body-render: ${profileName} ${vp.name} backend=${info.backend} webgpuEligible=${info.webgpuEligible} firstModelFrameMs=${info.firstModelFrameMs} wallMs=${wallMs} colors=${colors} reason="${info.reason}"`)
 
-      assert.ok(info.backend === 'webgpu' || info.backend === 'webgl2', `${profileName}/${vp.name}: canvas has no backend label`)
-      if (info.backend === 'webgpu') assert.ok(info.holdsWebgpu && !info.holdsWebgl2, `${profileName}/${vp.name}: labelled webgpu but the canvas is not a WebGPU canvas`)
-      else assert.ok(info.holdsWebgl2 && !info.holdsWebgpu, `${profileName}/${vp.name}: labelled webgl2 but the canvas is not a WebGL2 canvas`)
+      assert.equal(info.backend, 'webgl2', `${profileName}/${vp.name}: expected the WebGL2 renderer, got ${info.backend}`)
+      assert.ok(info.holdsWebgl2 && !info.holdsWebgpu, `${profileName}/${vp.name}: labelled webgl2 but the canvas is not a WebGL2 canvas`)
+      assert.ok(info.webgpuEligible === 'true' || info.webgpuEligible === 'false', `${profileName}/${vp.name}: no WebGPU eligibility recorded`)
+      if (vp.isMobile && !profile.override) assert.equal(info.webgpuEligible, 'false', 'phone viewport stays in the WebGL2 tier without an override')
       assert.ok(Number.isFinite(info.firstModelFrameMs) && info.firstModelFrameMs >= 0, `${profileName}/${vp.name}: no model frame time`)
       assert.ok(colors > 100, `${profileName}/${vp.name}: blank or flat canvas (${colors} colors)`)
-      if (!profile.override && vp.isMobile) assert.equal(info.backend, 'webgl2', 'phone viewport must stay on the WebGL2 tier without an override')
       assert.deepEqual(errors, [], `${profileName}/${vp.name}: page errors`)
       await context.close()
     }
@@ -106,5 +108,5 @@ for (const [profileName, profile] of Object.entries(PROFILES)) {
 }
 
 await writeFile(`${OUTPUT}/body-render-evidence.json`, JSON.stringify(evidence, null, 2))
-const webgpuRendered = evidence.filter((r) => r.backend === 'webgpu').length
-console.log(JSON.stringify({ measurements: evidence.length, webgpuRendered, webgl2Rendered: evidence.length - webgpuRendered }))
+const webgpuEligible = evidence.filter((r) => r.webgpuEligible === 'true').length
+console.log(JSON.stringify({ measurements: evidence.length, webgpuEligible, webgl2Rendered: evidence.filter((r) => r.backend === 'webgl2').length }))

@@ -96,6 +96,24 @@ test('the Reality View cockpit no longer infers WebGPU from navigator.gpu presen
   assert.match(src, /probeBodyRenderSupport\(\)/)
 })
 
+test('no app code imports three/webgpu until it ships as its own build (bundle budget)', () => {
+  // Importing three/webgpu, even lazily, keeps all of three's core in the shared chunk: measured
+  // +113 kB raw / ~31 kB gzip on every 3D page (PR #3320 perf-audit). Ship WebGPU as a separate build first.
+  const re = /from\s+['"]three\/webgpu['"]|import\(\s*['"]three\/webgpu['"]\s*\)/
+  const root = new URL('../../src', import.meta.url).pathname
+  const pemakai = berkasKode(root).filter((p) => re.test(tanpaKomentar(readFileSync(p, 'utf8'))))
+  assert.deepEqual(pemakai, [])
+  assert.ok(re.test("const m = await import('three/webgpu')"), 'detector sees a dynamic import')
+  assert.ok(re.test("import { WebGPURenderer } from 'three/webgpu'"), 'detector sees a static import')
+  assert.ok(!re.test("// import('three/webgpu')".replace(/\/\/.*$/, '')), 'comments do not count')
+})
+
+test('createBodyRenderer records WebGPU eligibility instead of claiming WebGPU', () => {
+  const src = tanpaKomentar(baca('src/components/bodyhub/render/createBodyRenderer.ts'))
+  assert.match(src, /dataset\.webgpuEligible/)
+  assert.match(src, /readonly backend: 'webgl2'/)
+})
+
 test('the capability probe module does not pull three into its importers', () => {
   const src = baca('src/components/bodyhub/render/probeBodyRenderSupport.ts')
   assert.doesNotMatch(src, /from\s+'three(?:\/[^']*)?'/)
