@@ -14,6 +14,7 @@ import { Portal } from '../../components/Portal'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 import { clinicalClaimDisclosure, clinicalClaimLabel, clinicalClaimMaturity } from '../../lib/clinicalClaimMaturity'
 import type { ChatMessage, EMRRecord, PlanItem } from '../../lib/types'
+import { uploadChatLine, uploadVisionPrompt } from '../../lib/governance/aiUploadLabel'
 
 interface ChatSession { id: string; title: string; messages: ChatMessage[]; createdAt: string }
 function getHistory(pid: string): ChatSession[] { try { const r = localStorage.getItem(`ph_${pid}`); return r ? JSON.parse(r) : [] } catch { return [] } }
@@ -248,7 +249,7 @@ export function Chatbot() {
     if (!file) return; setShowAttach(false); setAnalyzing(true); setError('')
     try {
       const dataUrl = await readAsDataUrl(await compressImage(file, 1280, 0.85))
-      setChat(activePatient.id, [...messages, { id: uid(), role: 'user', content: `🖼️ Uploading image: ${file.name}`, at: new Date().toISOString() }])
+      setChat(activePatient.id, [...messages, { id: uid(), role: 'user', content: uploadChatLine('image', file.type), at: new Date().toISOString() }])
       const r = await api.aiVision(dataUrl, 'Describe visible structures in this medical teaching image for education only. Describe only visible/objective features. Do not diagnose, stage, measure lesions, give a differential, or give treatment advice. Do not invent palpation findings, vital signs, laboratory values, lymph-node findings, or other unseen data. If the image is unclear, say so.')
       setChat(activePatient.id, (state.chats[activePatient.id] ?? messages).concat({ id: uid(), role: 'assistant', content: `🖼️ **Image description (educational draft)**\n\n${r.text}\n\n_Technical output — not clinician-reviewed or clinically validated._`, at: new Date().toISOString() }))
     } catch { setError('Failed to analyze the image.') } finally { setAnalyzing(false) }
@@ -258,8 +259,8 @@ export function Chatbot() {
     if (!file) return; setShowAttach(false); setAnalyzing(true); setError('')
     try {
       const dataUrl = await readAsDataUrl(file)
-      setChat(activePatient.id, [...messages, { id: uid(), role: 'user', content: `📎 Uploading file: ${file.name}`, at: new Date().toISOString() }])
-      const r = await api.aiVision(dataUrl, `Read and analyze the contents of this file ${file.name}.`)
+      setChat(activePatient.id, [...messages, { id: uid(), role: 'user', content: uploadChatLine('file', file.type), at: new Date().toISOString() }])
+      const r = await api.aiVision(dataUrl, uploadVisionPrompt(file.type))
       setChat(activePatient.id, (state.chats[activePatient.id] ?? messages).concat({ id: uid(), role: 'assistant', content: `📎 **File Analysis**\n\n${r.text}`, at: new Date().toISOString() }))
     } catch { setError('Failed to analyze the file.') } finally { setAnalyzing(false) }
   }
