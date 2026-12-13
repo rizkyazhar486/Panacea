@@ -197,14 +197,17 @@ export function evaluatePantheonClinicalConsensus(
       ],
       conflictDescription: 'Concomitant Vancomycin and Piperacillin-Tazobactam produces synergistic acute tubular necrosis / interstitial nephritis.',
       arbiterResolutionStrategy: 'Substitute Piperacillin-Tazobactam with Cefepime (with renal dosing) or Meropenem; or substitute Vancomycin with Linezolid/Daptomycin.',
-      clinicalAction: 'Switch Piperacillin-Tazobactam to Cefepime 1g q12h (renally adjusted) or consider Linezolid 600mg q12h; monitor serum creatinine and Vancomycin AUC/MIC.',
+      // No dose is printed: the antibiotic renal dosing rules are not signed off by a pharmacist or clinician
+      // (docs/governance/clinical-review/PR-3302-antibiotic-renal-dosing.md). A fixed "Cefepime 1g q12h" here
+      // contradicted the cefepime label at CrCl 11-29 (Table 2: 500 mg q24h for the 1 g column).
+      clinicalAction: 'Review the Piperacillin-Tazobactam + Vancomycin combination with the prescriber or pharmacist; any alternative and its renal dose need pharmacist verification. Monitor serum creatinine and vancomycin serum concentrations.',
       contraindicatedActions: ['Continuing simultaneous Vancomycin + Piperacillin-Tazobactam without therapeutic drug monitoring'],
     });
 
     unifiedActions.push({
       priority: 2,
       category: 'ANTIMICROBIAL_STEWARDSHIP',
-      instruction: 'Eliminate synergistic nephrotoxicity: switch Pip-Tazo to renally-dosed Cefepime or Meropenem; order baseline serum creatinine.',
+      instruction: 'Flag the Vancomycin + Pip-Tazo combination for prescriber/pharmacist review; order baseline serum creatinine. No renal dose is suggested here.',
       timingWindow: '< 60 minutes from presentation',
     });
   } else if (input.prescribedAntimicrobial) {
