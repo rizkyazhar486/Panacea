@@ -1822,6 +1822,10 @@ app.post('/api/ai/codemax/doctor-emr', requireAuth, async (req, res) => {
 // secret key (e.g. a free Render Cron Job). No login needed; protected by token.
 app.get('/api/cron/daily-briefing', async (req, res) => {
   if (!cronAuthorized(req, process.env.CRON_SECRET)) return res.status(403).json({ error: 'forbidden' })
+  // Hospital operations stay in the hospital; do not generate or email this public briefing.
+  if ((process.env.PANACEA_DEPLOYMENT_PROFILE ?? 'public') !== 'public') {
+    return res.status(403).json({ error: 'daily_briefing_disabled' })
+  }
   if (!aiConfigured()) return res.status(503).json({ error: 'ai_not_configured' })
   try {
     const { text, pending } = await generateOperatorBriefing()

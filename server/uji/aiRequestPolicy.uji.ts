@@ -364,3 +364,12 @@ console.log('AI proxy validates bounded content, keeps synthetic RAG out of pati
   assert.ok(routes.length >= 3, 'creation, listing and completion are present')
   assert.ok(routes.every((route) => (route.index ?? 0) > middleware), 'marketplace guard must precede all case routes')
 }
+
+{
+  const serverSource = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8')
+  const dailyBriefing = serverSource.split("app.get('/api/cron/daily-briefing'")[1]?.split('\n})')[0]
+  assert.ok(dailyBriefing, 'daily briefing route is present')
+  assert.match(dailyBriefing, /if \(\(process\.env\.PANACEA_DEPLOYMENT_PROFILE \?\? 'public'\) !== 'public'\)\s*{\s*return res\.status\(403\)\.json\(\{ error: 'daily_briefing_disabled' \}\)\s*}/)
+  assert.ok(dailyBriefing.indexOf('daily_briefing_disabled') < dailyBriefing.indexOf('generateOperatorBriefing()'))
+  assert.ok(dailyBriefing.indexOf('daily_briefing_disabled') < dailyBriefing.indexOf('sendEmail('))
+}
