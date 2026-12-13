@@ -6,6 +6,9 @@ import { MAX_AI_SYSTEM_CHARS, toPublicAiFailure, validateAiProxyRequest } from '
 import { inspectExternalAiEgress } from './domains/security/clinicalAiEgressGuard.js'
 import { buildAnthropicRequest, CLAUDE_MODELS, readAnthropicText, type AnthropicResponse } from './domains/ai/anthropicModels.js'
 import { buildSyntheticClinicalContext } from './domains/clinical/syntheticClinicalRag.js'
+import { callLoopbackModel, dispatchAiRuntime, resolveAiRuntime } from './domains/ai/localRuntime.js'
+
+const aiRuntime = resolveAiRuntime(process.env)
 
 // Server-side Claude proxy — keeps the Anthropic key on the server so AI works
 // for every signed-in user without anyone pasting a key in the browser.
@@ -47,11 +50,14 @@ const CHAT_MODEL = process.env.AI_CHAT_MODEL || 'google/gemini-3.5-flash'
 const EMR_MODEL = process.env.AI_EMR_MODEL || 'z-ai/glm-5.2'
 
 export function aiConfigured(): boolean {
+  if (aiRuntime.mode !== 'external') return aiRuntime.mode === 'local-only'
   return Boolean(process.env.ANTHROPIC_API_KEY || OPENROUTER_KEY)
 }
 
 // Human-readable summary of the active AI provider/models (for startup logging).
 export function aiStatus(): string {
+  if (aiRuntime.mode === 'local-only') return 'local-only (loopback; no external fallback)'
+  if (aiRuntime.mode === 'disabled') return 'disabled by server policy'
   if (OPENROUTER_KEY) return `LIVE via OpenRouter — chat: ${CHAT_MODEL}, EMR/edu: ${EMR_MODEL}`
   if (process.env.ANTHROPIC_API_KEY) return 'LIVE via Anthropic (server key)'
   return 'off (clients use own key / demo)'
@@ -69,6 +75,7 @@ function toOpenAIContent(content: string | any[]): any {
 }
 
 async function callOpenRouter(model: string, system: string, messages: Msg[], maxTokens: number, json = false): Promise<string> {
+  if (aiRuntime.mode !== 'external') throw new Error('ai_runtime_disabled')
   // Defense-in-depth: enforce fail-closed egress inspection on OpenRouter transport directly
   const egress = inspectExternalAiEgress(system, messages)
   if (!egress.ok) {
@@ -107,6 +114,14 @@ async function callOpenRouter(model: string, system: string, messages: Msg[], ma
 // Shared AI call. Routes to OpenRouter when configured (heavier "opus" requests
 // → AI-EMR model/GLM, others → fast chat model/Gemini), else to Anthropic.
 async function callAnthropic(model: string, system: string, messages: Msg[], maxTokens: number, json = false): Promise<string> {
+  return dispatchAiRuntime(aiRuntime,
+    (local) => callLoopbackModel(local, system, messages, maxTokens, json),
+    () => callExternalAi(model, system, messages, maxTokens, json),
+  )
+}
+
+async function callExternalAi(model: string, system: string, messages: Msg[], maxTokens: number, json: boolean): Promise<string> {
+  if (aiRuntime.mode !== 'external') throw new Error('ai_runtime_disabled')
   const egress = inspectExternalAiEgress(system, messages)
   if (!egress.ok) {
     throw new Error(`${egress.error}:${egress.reason}`)
