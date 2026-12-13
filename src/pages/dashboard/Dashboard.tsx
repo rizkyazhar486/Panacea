@@ -411,7 +411,7 @@ function AiClinicalInsight({ patient, vitals, supportive }: { patient: Patient; 
       : 'no supportive results recorded yet'
     const context = `Patient: ${patient.name}, ${patient.sex === 'L' ? 'male' : 'female'}, ${ageFromDob(patient.dob)} years old. Chronic conditions: ${patient.chronicConditions.join(', ') || '-'}. Allergies: ${patient.allergies.join(', ') || '-'}.\nLatest vital signs: ${vitalsLine}.\nLatest supportive results: ${labsLine}.`
     try {
-      const r = await api.aiMessages({ model: 'claude-sonnet-4-6', system: INSIGHT_SYSTEM, messages: [{ role: 'user', content: context }], max_tokens: 500 })
+      const r = await api.aiMessages({ model: 'claude-sonnet-5-5', system: INSIGHT_SYSTEM, messages: [{ role: 'user', content: context }], max_tokens: 500 })
       setText(r.text)
     } catch {
       setErr('AI Clinical Insight failed to load. Make sure the server & AI key are active.')

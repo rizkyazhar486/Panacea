@@ -319,7 +319,7 @@ export async function askClinicalEvidence(question: string, filters: EvidenceFil
       // server the reply will be machine-parsed — both are required for the
       // answer to come back as a bare object rather than chatty prose. The old
       // value here was an OpenRouter-style slug that matched no route at all.
-      model: 'claude-opus-4-8',
+      model: 'claude-opus-5-5',
       json: true,
       system: EVIDENCE_SYSTEM,
       messages: pesan,
