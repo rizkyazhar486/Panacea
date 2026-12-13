@@ -4,6 +4,8 @@ import type { Express, Request, RequestHandler } from 'express'
 import { timingSafeEqual } from 'node:crypto'
 import { classifyAuthor, createReview, labelFor, withdrawReview } from '../domain/review.js'
 import type { HumanReviewEntry, Rejection, ReviewInput } from '../domain/review.js'
+import { createAttestation, gateFor, maskCredential } from '../domain/attestation.js'
+import type { AttestationInput, AttestationRecord, AttestationRejection } from '../domain/attestation.js'
 
 export interface DepReview {
   currentUserId: (req: Request) => string | undefined
@@ -17,6 +19,9 @@ export interface DepReview {
 
 const STATUS: Partial<Record<Rejection, number>> = { 'ai-author-forbidden': 403, 'not-author': 403, 'not-withdrawable': 403, 'already-withdrawn': 409, 'unknown-supersedes': 404 }
 const TASK = /^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+){1,6}$/
+const ATT_STATUS: Partial<Record<AttestationRejection, number>> = { 'ai-author-forbidden': 403, 'sign-in-required': 401, 'invalid-clock': 500 }
+// nomor kredensial tidak pernah dikirim utuh ke luar; hanya 4 karakter terakhir
+const publikAtestasi = (e: AttestationRecord) => { const { authorUserId: _omit, ...rest } = e; return { ...rest, credential: { ...rest.credential, number: maskCredential(rest.credential.number) } } }
 
 const samaToken = (header: string | undefined, token: string | undefined) => {
   const m = header?.trim().match(/^Bearer\s+(.+)$/i)
@@ -40,7 +45,7 @@ export function pasangRuteReviewManusia(app: Express, d: DepReview): void {
     if (!TASK.test(taskId)) { res.status(400).json({ error: 'invalid-task' }); return }
     const version = typeof req.query.version === 'string' ? req.query.version : ''
     const log = d.baca()
-    res.json({ taskId, entries: log.filter((e) => e.taskId === taskId).map(publik), label: labelFor(log, taskId, version) })
+    res.json({ taskId, entries: log.filter((e) => e.type !== 'attestation' && e.taskId === taskId).map(publik), label: labelFor(log, taskId, version) })
   })
 
   app.post('/api/human-reviews', d.writeLimiter, (req, res) => {
@@ -59,5 +64,22 @@ export function pasangRuteReviewManusia(app: Express, d: DepReview): void {
     if (!r.ok) { res.status(STATUS[r.reason] ?? 400).json({ error: r.reason }); return }
     d.tambah(r.value)
     res.status(201).json({ withdrawal: publik(r.value) })
+  })
+
+  // Atestasi klinis berkredensial: gerbang fitur klinis/ilmiah (HUMAN_VERIFICATION_OPTIONAL §6). Gagal tertutup.
+  app.get('/api/clinical-attestations/:featureId', (req, res) => {
+    const featureId = String(req.params.featureId)
+    if (!TASK.test(featureId)) { res.status(400).json({ error: 'invalid-feature' }); return }
+    const version = typeof req.query.version === 'string' ? req.query.version : ''
+    const log = d.baca()
+    const attestations = log.filter((e): e is AttestationRecord => e.type === 'attestation' && e.featureId === featureId).map(publikAtestasi)
+    res.json({ featureId, attestations, gate: gateFor(log, featureId, version) })
+  })
+
+  app.post('/api/clinical-attestations', d.writeLimiter, (req, res) => {
+    const r = createAttestation((req.body ?? {}) as AttestationInput, author(req), d.now().toISOString(), d.newId())
+    if (!r.ok) { res.status(ATT_STATUS[r.reason] ?? 400).json({ error: r.reason }); return }
+    d.tambah(r.value)
+    res.status(201).json({ attestation: publikAtestasi(r.value) })
   })
 }
