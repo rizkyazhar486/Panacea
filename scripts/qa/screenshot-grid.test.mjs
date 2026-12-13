@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { gridDari, bandingkanGrid, bandingkanSemua, tangkapDenganUlang, SHOT_TIMEOUT_MS, SHOT_MAKS_PERCOBAAN, KOLOM, BARIS, TOL_SEL, MAKS_SEL_MENYIMPANG, TOL_RATA } from './screenshot-grid.mjs'
+import { gridDari, bandingkanGrid, bandingkanSemua, tangkapDenganUlang, bacaDiagnostik, barisDiagnostik, SHOT_TIMEOUT_MS, SHOT_MAKS_PERCOBAAN, KOLOM, BARIS, TOL_SEL, MAKS_SEL_MENYIMPANG, TOL_RATA } from './screenshot-grid.mjs'
 
 const rata = (w, h, v) => { const a = new Uint8ClampedArray(w * h * 4); for (let i = 0; i < a.length; i += 4) { a[i] = a[i + 1] = a[i + 2] = v; a[i + 3] = 255 } return a }
 const grid = (v) => new Array(KOLOM * BARIS).fill(v)
@@ -102,4 +102,22 @@ test('tangkap_dengan_batas_satu_percobaan_tidak_mengulang_sama_sekali', async ()
   const p = halamanPalsu(galatWaktu(), Buffer.from('never'))
   await assert.rejects(() => tangkapDenganUlang(p, 'k', { percobaan: 1, catat: () => {} }), /percobaan 1\/1/)
   assert.equal(p.opsi.length, 1)
+})
+
+// --- diagnostics: counts only, and never able to fail or hang the gate ---
+test('diagnostik_dibaca_dan_diformat_tanpa_isi_halaman', async () => {
+  const d = { canvas: 3, node: 1204, heapMB: 87, state: 'complete' }
+  const baca = await bacaDiagnostik({ evaluate: async (fn) => { assert.equal(typeof fn, 'function'); return d } })
+  assert.deepEqual(baca, d)
+  assert.equal(barisDiagnostik('mobile|dark|#/profile', d, 1234.6, 1), 'screenshot-regresi: mobile|dark|#/profile | canvas=3 node=1204 heapMB=87 state=complete | tangkap=1235ms percobaan=1')
+  assert.match(barisDiagnostik('k', { ...d, heapMB: null }, 5, 2), /heapMB=n\/a/)
+})
+test('diagnostik_halaman_yang_macet_menghasilkan_null_setelah_batas_dan_tidak_menggantung', async () => {
+  const mulai = Date.now()
+  const hasil = await bacaDiagnostik({ evaluate: () => new Promise(() => {}) }, 60)
+  assert.equal(hasil, null); assert.ok(Date.now() - mulai < 2000, 'must return near the limit, not hang')
+  assert.match(barisDiagnostik('k', null, 61000, 2), /diagnostik tak tersedia/)
+})
+test('diagnostik_yang_melempar_galat_tidak_menggagalkan_gerbang', async () => {
+  assert.equal(await bacaDiagnostik({ evaluate: async () => { throw new Error('Target closed') } }), null)
 })

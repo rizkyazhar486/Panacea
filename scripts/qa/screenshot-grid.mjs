@@ -69,3 +69,25 @@ export async function tangkapDenganUlang(page, nama, { timeout = SHOT_TIMEOUT_MS
     }
   }
 }
+
+// Safe runtime diagnostics for a stalled or slow capture: counts and sizes only, never page content, URLs or
+// user data. Used to test whether stalls follow resource build-up across route changes (leaked WebGL canvases,
+// growing heap or DOM) rather than raising timeouts blindly. Diagnostics must never fail the gate: a page that is
+// too stalled to answer yields null after `batasMs`.
+export const DIAG_BATAS_MS = 5000
+export async function bacaDiagnostik(page, batasMs = DIAG_BATAS_MS) {
+  let timer
+  const batas = new Promise((resolve) => { timer = setTimeout(() => resolve(null), batasMs) })
+  const baca = page.evaluate(() => ({
+    canvas: document.querySelectorAll('canvas').length,
+    node: document.getElementsByTagName('*').length,
+    heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null,
+    state: document.readyState,
+  })).catch(() => null)
+  try { return await Promise.race([baca, batas]) } finally { clearTimeout(timer) }
+}
+
+export function barisDiagnostik(nama, d, ms, percobaan) {
+  const bagian = d ? `canvas=${d.canvas} node=${d.node} heapMB=${d.heapMB ?? 'n/a'} state=${d.state}` : 'diagnostik tak tersedia (halaman tidak menjawab)'
+  return `screenshot-regresi: ${nama} | ${bagian} | tangkap=${Math.round(ms)}ms percobaan=${percobaan}`
+}

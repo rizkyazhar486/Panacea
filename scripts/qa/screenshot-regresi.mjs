@@ -4,7 +4,7 @@
 //   tanpa baseline di CI = gagal, fail-closed; SHOT_DIR=<dir> menyimpan PNG sebagai artefak tinjauan manusia, BUKAN baseline)
 import { writeFileSync, readFileSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { bandingkanSemua, tangkapDenganUlang, KOLOM, BARIS } from './screenshot-grid.mjs'
+import { bandingkanSemua, tangkapDenganUlang, bacaDiagnostik, barisDiagnostik, KOLOM, BARIS } from './screenshot-grid.mjs'
 const pw = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const chromium = pw.chromium ?? pw.default.chromium
 const API = process.env.QA_API || 'http://127.0.0.1:18790'
@@ -29,8 +29,18 @@ if (import.meta.url === new URL(`file://${process.argv[1]}`).href) {
         await page.goto(APP + rute, { waitUntil: 'domcontentloaded', timeout: 120000 })
         await page.getByRole('button', { name: 'Notifications' }).first().waitFor({ timeout: 60000 }).catch(() => {})
         await page.waitForTimeout(3500)
-        const { buf, percobaan } = await tangkapDenganUlang(page, `${vp.name}|${tema}|${rute}`)
-        if (percobaan > 1) diulang.push(`${vp.name}|${tema}|${rute}`)
+        const kasus = `${vp.name}|${tema}|${rute}`
+        const mulai = performance.now()
+        let hasil
+        try { hasil = await tangkapDenganUlang(page, kasus) } catch (e) {
+          // The state of a stalled page is the most useful evidence: attach it to the failure, then fail as before.
+          throw new Error(`${e.message} | ${barisDiagnostik(kasus, await bacaDiagnostik(page), performance.now() - mulai, 'gagal')}`)
+        }
+        const { buf, percobaan } = hasil
+        const ms = performance.now() - mulai
+        if (percobaan > 1) diulang.push(kasus)
+        // One line per case (also when it passes) so a trend such as canvases or heap growing across routes is visible in the job log.
+        console.log(barisDiagnostik(kasus, await bacaDiagnostik(page), ms, percobaan))
         if (SHOT_DIR) writeFileSync(join(SHOT_DIR, `${vp.name}_${tema}_${rute.replace(/[^a-z0-9]+/gi, '_')}.png`), buf)
         // Grid dihitung di halaman (canvas) agar skrip tidak butuh pustaka PNG; logika yang sama diuji di screenshot-grid.mjs lewat gridDari.
         grid[`${vp.name}|${tema}|${rute}`] = await page.evaluate(async ([b64, kolom, baris]) => {
