@@ -9,6 +9,9 @@ on:
       - 'src/lib/cardioFlow.ts'
       - 'src/lib/gltfSesudahLepas.ts'
       - 'scripts/qa/atlasviewer-*'
+      - 'scripts/qa/body-render-backend-*'
+      - 'src/components/bodyhub/render/**'
+      - 'src/lib/render/**'
       - 'public/atlas/**'
       - 'package*.json'
       - '.github/workflows/atlas-idle-acceptance.yml'
@@ -20,6 +23,9 @@ on:
       - 'src/lib/cardioFlow.ts'
       - 'src/lib/gltfSesudahLepas.ts'
       - 'scripts/qa/atlasviewer-*'
+      - 'scripts/qa/body-render-backend-*'
+      - 'src/components/bodyhub/render/**'
+      - 'src/lib/render/**'
       - 'public/atlas/**'
       - 'package*.json'
       - '.github/workflows/atlas-idle-acceptance.yml'
@@ -35,7 +41,7 @@ concurrency:
 jobs:
   idle-and-recovery:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -48,7 +54,7 @@ jobs:
           npm install --no-save --no-package-lock @playwright/test@1.55.0
           bash "$GITHUB_WORKSPACE/scripts/ops/disable-thirdparty-apt-sources.sh"
           npx playwright install --with-deps chromium
-      - name: Prove idle GPU, interaction and recovery
+      - name: Prove idle GPU, interaction, recovery and the measured render backend
         env:
           ATLAS_QA_OUTPUT: test-results/atlas-idle
         run: |
@@ -60,6 +66,7 @@ jobs:
             sleep 1
           done
           node scripts/qa/atlasviewer-idle-smoke.mjs
+          BODY_RENDER_QA_OUTPUT=test-results/atlas-idle/body-render node scripts/qa/body-render-backend-measure.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
