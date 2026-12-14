@@ -328,6 +328,10 @@ interface Props {
   onBodyMotionStall?: () => void
   /** Opt-in visual camera interaction on reference anatomy only. */
   spatialInteraction?: boolean
+  /** Dim non-selected structures to isolate the highlighted anatomical structure. */
+  isolated?: boolean
+  /** Emits quantized relative zoom (homeDistance / currentDistance) on camera orbit/zoom. */
+  onRelativeZoomChange?: (relativeZoom: number) => void
 }
 
 function latarGradasi(atas: number, bawah: number): THREE.Texture {
@@ -415,6 +419,7 @@ function cloneLayerMaterials(root: THREE.Group) {
       if (existing) return existing
       const copy = shadeTissue(material)
       copy.userData.body3dBaseOpacity = material.opacity
+      copy.userData.body3dBaseSide = material.side
       lokal.set(material, copy)
       return copy
     })
@@ -449,6 +454,8 @@ export function Body3D({
   bodyMotion = null,
   onBodyMotionStall,
   spatialInteraction = false,
+  isolated = false,
+  onRelativeZoomChange,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const spatialCommandRef = useRef<(command: SpatialCommand) => void>(() => undefined)
@@ -484,6 +491,11 @@ export function Body3D({
   const highlightedMeshesRef = useRef<Map<THREE.Mesh, { baseMaterial: THREE.Material; matchedName: string }>>(new Map())
   const onPickRef = useRef(onPick)
   onPickRef.current = onPick
+  const slicePlaneRef = useRef(slicePlane)
+  slicePlaneRef.current = slicePlane
+  const onRelativeZoomChangeRef = useRef(onRelativeZoomChange)
+  onRelativeZoomChangeRef.current = onRelativeZoomChange
+  const lastZoomEmitRef = useRef(1)
   const bodyMotionRef = useRef<BodyMotionPlan | null>(bodyMotion)
   bodyMotionRef.current = bodyMotion
   const onBodyMotionStallRef = useRef(onBodyMotionStall)
@@ -674,8 +686,21 @@ export function Body3D({
       renderScheduler.stop()
     }
 
+    const handleControlsChange = () => {
+      requestRender()
+      const home = homeFramingRef.current
+      if (home && onRelativeZoomChangeRef.current) {
+        const homeDist = Math.max(home.position.distanceTo(home.target), 0.05)
+        const curDist = Math.max(camera.position.distanceTo(controls.target), 0.05)
+        const quantized = Math.round((homeDist / curDist) * 10) / 10
+        if (quantized !== lastZoomEmitRef.current) {
+          lastZoomEmitRef.current = quantized
+          onRelativeZoomChangeRef.current(quantized)
+        }
+      }
+    }
     requestRenderRef.current = requestRender
-    controls.addEventListener('change', requestRender)
+    controls.addEventListener('change', handleControlsChange)
 
     const terbangKe = (to: CameraPose, batas: { minDistance: number; maxDistance: number }) => {
       const from: CameraPose = { position: tripel(camera.position), target: tripel(controls.target), up: [0, 1, 0] }
@@ -737,7 +762,10 @@ export function Body3D({
     }
     const pickAtPointer = () => {
       raycaster.setFromCamera(pointer, camera)
-      const hits = raycaster.intersectObjects(mountedGroups(), true)
+      const rawHits = raycaster.intersectObjects(mountedGroups(), true)
+      const hits = slicePlaneRef.current === 'none'
+        ? rawHits
+        : rawHits.filter((h) => clipRef.current.distanceToPoint(h.point) >= 0)
       // Yang dipilih adalah benda terdekat yang BENAR-BENAR terlihat: lapisan yang dipudarkan diseksi dan
       // simpul yang disembunyikan dilewati, sehingga ketukan menembus ke struktur padat di baliknya.
       const pilih = firstPickableIndex(hits.map((hit) => kandidatPilih(hit.object)))
@@ -849,15 +877,17 @@ export function Body3D({
       } else if (action === 'front' && homeFramingRef.current) {
         const target = ctrl.target
         const dist = cam.position.distanceTo(target)
-        cam.position.set(target.x, target.y + 0.05, target.z + dist)
-        ctrl.update()
-        requestRender()
+        terbangKe(
+          { position: [target.x, target.y + 0.05, target.z + dist], target: tripel(target), up: [0, 1, 0] },
+          { minDistance: ctrl.minDistance, maxDistance: ctrl.maxDistance },
+        )
       } else if (action === 'back' && homeFramingRef.current) {
         const target = ctrl.target
         const dist = cam.position.distanceTo(target)
-        cam.position.set(target.x, target.y + 0.05, target.z - dist)
-        ctrl.update()
-        requestRender()
+        terbangKe(
+          { position: [target.x, target.y + 0.05, target.z - dist], target: tripel(target), up: [0, 1, 0] },
+          { minDistance: ctrl.minDistance, maxDistance: ctrl.maxDistance },
+        )
       } else if (action === 'backdrop') {
         const scene = sceneRef.current
         const backdropMode = (custom.detail as { backdrop?: string } | undefined)?.backdrop
@@ -883,7 +913,7 @@ export function Body3D({
       motionResetRef.current = () => undefined
       renderScheduler.dispose()
       contextLifecycle.dispose()
-      controls.removeEventListener('change', requestRender)
+      controls.removeEventListener('change', handleControlsChange)
       controls.removeEventListener('start', batalkanPenerbangan)
       visibilityObserver.disconnect()
       document.removeEventListener('visibilitychange', onVisibilityChange)
@@ -1129,7 +1159,7 @@ export function Body3D({
   useEffect(() => {
     const box = bodyBoxRef.current
     let clip: THREE.Plane | null = null
-    if (slicePlane !== 'none' && renderMode !== 'anatomy' && renderMode !== 'xray' && box) {
+    if (slicePlane !== 'none' && renderMode !== 'xray' && box) {
       const normal =
         slicePlane === 'axial' ? new THREE.Vector3(0, -1, 0)
         : slicePlane === 'coronal' ? new THREE.Vector3(0, 0, -1)
@@ -1138,23 +1168,51 @@ export function Body3D({
       clip.set(normal, body3dSliceCoordinate(box, slicePlane, slicePos))
     }
 
-    // Render mode mengganti material seluruh mesh; clone highlight lama harus
-    // dilepas dulu supaya tidak menjadi orphan GPU resource.
-    for (const [mesh, entry] of highlightedMeshesRef.current) {
-      const active = mesh.material as THREE.Material
-      if (active !== entry.baseMaterial) active.dispose()
+    const applySlice = (mat: THREE.Material, preserveSide = false) => {
+      mat.clippingPlanes = clip ? [clip] : []
+      mat.clipShadows = Boolean(clip)
+      if (!preserveSide && 'side' in mat) {
+        const baseSide = typeof mat.userData.body3dBaseSide === 'number' ? (mat.userData.body3dBaseSide as THREE.Side) : THREE.FrontSide
+        mat.side = clip ? THREE.DoubleSide : baseSide
+      }
+      mat.needsUpdate = true
     }
-    highlightedMeshesRef.current.clear()
+
+    if (renderMode !== 'anatomy') {
+      // Mode radiologi mengganti material seluruh mesh; clone highlight dilepas dulu.
+      for (const [mesh, entry] of highlightedMeshesRef.current) {
+        const active = mesh.material as THREE.Material
+        if (active !== entry.baseMaterial) active.dispose()
+      }
+      highlightedMeshesRef.current.clear()
+    }
 
     for (const def of ANATOMY_LAYERS) {
       const group = groupsRef.current[def.key]
       if (!group) continue
       group.traverse((child) => {
         if (!(child instanceof THREE.Mesh)) return
-        child.material =
-          renderMode === 'anatomy'
-            ? (child.userData.baseMaterial as THREE.Material | THREE.Material[])
-            : radiologyMaterial(def.key, renderMode, ctWindow, clip)
+        if (renderMode === 'anatomy') {
+          const base = child.userData.baseMaterial as THREE.Material | THREE.Material[]
+          const baseList = Array.isArray(base) ? base : [base]
+          baseList.forEach((m) => applySlice(m))
+          if (!highlightedMeshesRef.current.has(child)) {
+            child.material = base
+          } else {
+            const active = Array.isArray(child.material) ? child.material : [child.material]
+            active.forEach((m) => applySlice(m))
+          }
+        } else {
+          const rMat = radiologyMaterial(def.key, renderMode, ctWindow, clip)
+          child.material = rMat
+        }
+      })
+    }
+    if (senseRef.current) {
+      senseRef.current.traverse((child) => {
+        if (!(child instanceof THREE.Mesh)) return
+        const mats = Array.isArray(child.material) ? child.material : [child.material]
+        mats.forEach((m) => applySlice(m, true))
       })
     }
 
@@ -1174,7 +1232,7 @@ export function Body3D({
       sc.background = anatomi ? latarRef.current : null
     }
     requestRenderRef.current()
-  }, [renderMode, ctWindow, slicePlane, slicePos, loadingLayers])
+  }, [renderMode, ctWindow, slicePlane, slicePos, loadingLayers, senseReady])
 
   const activeRepresentation = spatialInteraction && renderMode === 'anatomy' ? representation : 'surface'
   useEffect(() => {
@@ -1198,6 +1256,10 @@ export function Body3D({
     if (!kotak) return
     const pusat = kotak.getCenter(new THREE.Vector3())
     const sementara = new THREE.Vector3()
+
+    const exact = new Set(highlighted)
+    const isolating = isolated && (exact.size > 0 || (focusKeywords ?? []).length > 0)
+    const isHighlightedName = (name?: string) => Boolean(name && (exact.has(name) || (focusKeywords ?? []).some((k) => name.toLowerCase().includes(k.toLowerCase()))))
 
     for (const def of ANATOMY_LAYERS) {
       const group = groupsRef.current[def.key]
@@ -1231,13 +1293,22 @@ export function Body3D({
           const daftar = entry && entry.baseMaterial !== obj.material
             ? [...active, entry.baseMaterial]
             : active
+          let targetNama = nama
+          for (let anc: THREE.Object3D | null = obj; anc && !targetNama; anc = anc.parent) {
+            if (typeof anc.userData.originalName === 'string') targetNama = anc.userData.originalName
+          }
+          const selectedMesh = isolating && (highlightedMeshesRef.current.has(obj) || isHighlightedName(targetNama))
           for (const b of daftar) {
             if (!b) continue
             const baseOpacity =
               typeof b.userData.body3dBaseOpacity === 'number'
                 ? b.userData.body3dBaseOpacity as number
                 : b.opacity
-            const state = body3dDissectionMaterialState(renderMode, baseOpacity, buram)
+            const state = isolating
+              ? (selectedMesh
+                  ? { opacity: 1, transparent: false, depthWrite: true }
+                  : { opacity: 0.08, transparent: true, depthWrite: false })
+              : body3dDissectionMaterialState(renderMode, baseOpacity, buram)
             b.transparent = state.transparent
             b.opacity = state.opacity
             b.depthWrite = state.depthWrite
@@ -1247,7 +1318,7 @@ export function Body3D({
       })
     }
     requestRenderRef.current()
-  }, [displayedUnfold, dissect, layers, loadingLayers, renderMode, activeRepresentation, senseReady])
+  }, [displayedUnfold, dissect, layers, loadingLayers, renderMode, activeRepresentation, senseReady, isolated, highlighted, focusKeywords])
 
   // Rencana gerak berganti (skenario, jeda): satu bingkai cukup untuk memulai atau memadamkan cahaya; selama
   // rencana aktif, renderFrame meminta bingkai berikutnya sendiri.
