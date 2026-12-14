@@ -150,10 +150,11 @@ export type VitalTercatat = VitalSign & { dicatatOleh?: { id: string; klinisi: b
 const METRIK_VITAL: readonly [keyof VitalSign, string, string][] = [
   ['systolic', 'vital.sbp', 'mmHg'], ['diastolic', 'vital.dbp', 'mmHg'], ['heartRate', 'vital.hr', 'bpm'],
   ['respRate', 'vital.rr', '/min'], ['tempC', 'vital.temp', '°C'], ['spo2', 'vital.spo2', '%'], ['glucose', 'vital.glucose', 'mg/dL'],
+  ['weightKg', 'vital.weight', 'kg'],
 ]
 export const LABEL_METRIK_VITAL_EMR: Record<string, string> = {
   'vital.sbp': 'Systolic BP', 'vital.dbp': 'Diastolic BP', 'vital.hr': 'Heart rate', 'vital.rr': 'Respiratory rate',
-  'vital.temp': 'Temperature', 'vital.spo2': 'SpO₂', 'vital.glucose': 'Glucose',
+  'vital.temp': 'Temperature', 'vital.spo2': 'SpO₂', 'vital.glucose': 'Glucose', 'vital.weight': 'Weight',
 }
 
 export function emrVitalsToLongitudinalEvents(
@@ -162,18 +163,32 @@ export function emrVitalsToLongitudinalEvents(
   const events: LongitudinalEvent<number>[] = []
   let skipped = 0
   const batas = Date.parse(receivedAt) + 5 * 60_000
+  const grantedMs = Date.parse(consent.grantedAt)
   for (const v of vitals) {
     const t = Date.parse(v.takenAt)
     if (!Number.isFinite(t) || !Number.isFinite(batas) || t > batas) { skipped++; continue }
     const keadaan: SemanticState = v.dicatatOleh ? (v.dicatatOleh.klinisi ? 'clinician-entered' : 'patient-reported') : 'imported'
     const iso = new Date(t).toISOString()
+    const method = text(v.measurementMethod) || `emr-vital:${keadaan}`
+    const sourceKind = v.sourceKind ?? 'clinical-system'
+    const encounterTag = text(v.encounterId) ? [`encounter:${text(v.encounterId)}`] : []
+    const eventConsent: ConsentEnvelope = (() => {
+      const revoked = text(v.revokedAt)
+      if (!revoked) return consent
+      const revokedMs = Date.parse(revoked)
+      if (Number.isFinite(revokedMs) && Number.isFinite(grantedMs) && revokedMs >= grantedMs) {
+        return { ...consent, revokedAt: new Date(revokedMs).toISOString() }
+      }
+      return { ...consent, granted: false }
+    })()
     for (const [kunci, metric, unit] of METRIK_VITAL) {
       const nilai = v[kunci]
       if (typeof nilai !== 'number' || !Number.isFinite(nilai) || nilai <= 0) continue
       events.push({
         id: `emr-vital:${v.id}:${metric}`, subjectId, domain: 'vital', metric, value: nilai, unit, recordedAt: iso, confidence: 1,
-        provenance: { sourceKind: 'clinical-system', sourceId: 'panaceamed:ai-emr', capturedAt: iso, receivedAt, method: `emr-vital:${keadaan}` },
-        consent, review: { state: 'not-required' }, semanticState: keadaan, tags: ['ai-emr', `semantic-state:${keadaan}`],
+        provenance: { sourceKind, sourceId: 'panaceamed:ai-emr', capturedAt: iso, receivedAt, method },
+        consent: eventConsent, review: { state: 'not-required' }, semanticState: keadaan,
+        tags: ['ai-emr', `semantic-state:${keadaan}`, ...encounterTag],
       })
     }
   }

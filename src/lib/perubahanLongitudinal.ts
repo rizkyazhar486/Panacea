@@ -1,5 +1,5 @@
 // Pengurutan "What changed" di atas status longitudinal kanonik — murni, teruji di Node.
-import { numericMetricTrend, metricSnapshot, type LongitudinalPatientState } from './panaceaLongitudinalState.ts'
+import { numericMetricTrend, metricSnapshot, isConsentActive, type LongitudinalPatientState, type SemanticState } from './panaceaLongitudinalState.ts'
 import { JENIS_LAB } from './lab.ts'
 
 export const JENDELA_HARI = 180
@@ -97,11 +97,30 @@ export interface HariTimeline {
   butir: { id: string; metric: string; label: string; value: number | string; unit?: string; asal: string; keadaan?: import('./panaceaLongitudinalState').SemanticState }[]
 }
 
-/** Event dikelompokkan per tanggal (UTC, sesuai recordedAt), terbaru di atas. */
-export function timelineHarian(state: LongitudinalPatientState, batasHari = 30, labels: Record<string, string> = {}, sudut: SudutPandang = 'pasien'): HariTimeline[] {
+const TIMELINE_OBSERVED_STATES = new Set<SemanticState>(['measured', 'imported', 'clinician-entered', 'patient-reported', 'clinician-reviewed'])
+
+/** Event dikelompokkan per tanggal (UTC, sesuai recordedAt), terbaru di atas.
+ *  Observasi yang dicabut izinnya, ditolak tinjauannya, atau non-observasi (simulasi/draf AI) tidak pernah tampil. */
+export function timelineHarian(
+  state: LongitudinalPatientState,
+  batasHari = 30,
+  labels: Record<string, string> = {},
+  sudut: SudutPandang = 'pasien',
+  kini?: Date,
+): HariTimeline[] {
   const perHari = new Map<string, HariTimeline['butir']>()
+  const tujuan = sudut === 'dokter' ? 'clinical-support' : 'personal-visualization'
+  const atMs = kini ? kini.getTime() : Number.NaN
   for (const e of Object.values(state.eventsById)) {
     if (typeof e.value !== 'number' && typeof e.value !== 'string' && typeof e.value !== 'boolean') continue
+    if (e.review.state === 'rejected') continue
+    if (e.semanticState && !TIMELINE_OBSERVED_STATES.has(e.semanticState)) continue
+    if (Number.isFinite(atMs)) {
+      if (!isConsentActive(e.consent, tujuan, atMs)) continue
+      if (Date.parse(e.recordedAt) > atMs) continue
+    } else if (!e.consent.granted || Boolean(e.consent.revokedAt)) {
+      continue
+    }
     const t = e.recordedAt.slice(0, 10)
     const d = perHari.get(t) ?? []
     d.push({ id: e.id, metric: e.metric, label: labelMetrik(e.metric, labels), value: typeof e.value === 'boolean' ? (e.value ? 'Yes' : 'No') : e.value, unit: e.unit, asal: asal(e.provenance.method, e.provenance.sourceKind, sudut), ...(e.semanticState ? { keadaan: e.semanticState } : {}) })
