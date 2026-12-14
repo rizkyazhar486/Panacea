@@ -180,9 +180,10 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
           // Pertahankan titik cabang kecil tanpa penggabungan vertex.
           mesh.geometry.computeVertexNormals()
           if (mesh.material instanceof THREE.MeshStandardMaterial) {
-            mesh.material = mesh.material.clone()
-            mesh.material.userData.warnaAsal = mesh.material.color.clone()
-            pilihan.set(mesh.userData.originalName, mesh.material)
+            const material = mesh.material.clone()
+            material.userData.warnaAsal = material.color.clone()
+            mesh.material = material
+            pilihan.set(mesh.userData.originalName, material)
           }
         })
         if (pilihan.size) setSaraf(pilihan)
