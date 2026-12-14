@@ -53,11 +53,12 @@ try {
     }
     await checkControls()
     await row.getByRole('button', { name: 'Saraf orbita' }).press('Enter')
-    await expect(canvas).toHaveAttribute('data-organ-mesh', '26')
+    await expect(canvas).toHaveAttribute('data-organ-mesh', '28')
     await stage.evaluate(el => el.scrollIntoView({ block: 'center' }))
     const selector = stage.getByLabel('Pilih struktur orbita')
-    await expect(selector.locator('option')).toHaveCount(27)
-    for (const name of ['Right ciliary ganglion', 'Left frontal nerve', 'Right long ciliary nerve', 'Left supra-orbital nerve', 'Right trochlear nerve']) {
+    await expect(selector.locator('option')).toHaveCount(29)
+    for (const name of ['Right ciliary ganglion', 'Left frontal nerve', 'Right long ciliary nerve', 'Left supra-orbital nerve', 'Right trochlear nerve',
+      'Kiri (inferensi) · Short ciliary nerve · FJ1319', 'Kanan (inferensi) · Short ciliary nerve · FJ1370']) {
       const previous = await canvas.screenshot()
       await selector.selectOption({ label: name })
       await expect(label).toHaveText(name)

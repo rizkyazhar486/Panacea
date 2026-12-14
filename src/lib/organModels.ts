@@ -231,7 +231,7 @@ export function daftarModelRujukan(): OrganModel[] {
     },
     {
       id: 'orbital-nerves', focusKey: null, label: 'Saraf orbita', scientificName: 'Nervus ophthalmicus · Ganglion ciliare',
-      accent: '#54dbdf', illustrated: false, hotspots: [], sumber: 'bodyparts3d', jumlahBagian: 26,
+      accent: '#54dbdf', illustrated: false, hotspots: [], sumber: 'bodyparts3d', jumlahBagian: 28,
     },
     ...ORGAN_ATLAS.filter((m) => m.sumber === 'bodyparts3d' && !sudah.has(m.focusKey)),
   ]

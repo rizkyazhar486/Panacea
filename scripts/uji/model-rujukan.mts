@@ -77,15 +77,27 @@ for (const [i, part] of glb.nodes.entries()) {
 }
 
 const orbit = modelRujukan('orbital-nerves')
-assert.equal(orbit?.jumlahBagian, 26)
+assert.equal(orbit?.jumlahBagian, 28)
 assert.match(barisAsal(orbit!), /laki-laki dewasa/)
 const data = readFileSync(new URL('../../public/' + jalurModel(orbit!), import.meta.url))
 const atlas = JSON.parse(data.toString('utf8', 20, 20 + data.readUInt32LE(12)))
 assert.equal(atlas.asset.extras.license, glb.asset.extras.license)
-assert.equal(atlas.nodes.length, 26)
+assert.equal(atlas.nodes.length, 28)
 const concepts = new Set<string>()
 const sides = new Set<string>()
+const inferred: string[][] = []
 for (const node of atlas.nodes) {
+  if (node.extras.concept === 'FMA7041') {
+    inferred.push([node.extras.sourceId, node.extras.inferredSide])
+    assert.equal(node.name, 'Short ciliary nerve')
+    assert.equal(node.extras.representation, 'BP6623')
+    assert.match(node.extras.sideBasis, /X sign/)
+    const position = atlas.meshes[node.mesh].primitives[0].attributes.POSITION
+    const bounds = atlas.accessors[position]
+    assert.ok(node.extras.inferredSide === 'left' ? bounds.min[0] > 0 : bounds.max[0] < 0)
+    continue
+  }
+  assert.equal(node.extras.inferredSide, undefined)
   assert.match(node.name, /left|right/i)
   const left = /left/i.test(node.name)
   sides.add(node.name)
@@ -95,6 +107,8 @@ for (const node of atlas.nodes) {
   const bounds = atlas.accessors[position]
   assert.ok(left ? bounds.min[0] > 0 : bounds.max[0] < 0)
 }
+assert.deepEqual(inferred.sort(),
+  [['FJ1319', 'left'], ['FJ1370', 'right']])
 assert.equal(concepts.size, 26)
 assert.equal(sides.size, 26)
 for (const name of sides) {

@@ -43,6 +43,14 @@ function rapikanPermukaan(mesh: THREE.Mesh) {
   }
 }
 
+function labelOrbita(obj?: THREE.Object3D): string {
+  if (!obj) return ''
+  const { originalName, inferredSide, sourceId } = obj.userData
+  if (!inferredSide) return originalName
+  const sisi = inferredSide === 'left' ? 'Kiri' : inferredSide === 'right' ? 'Kanan' : 'Tidak diketahui'
+  return `${sisi} (inferensi) · ${originalName} · ${sourceId}`
+}
+
 function namaBagianKena(obj: THREE.Object3D | null): string {
   let cur = obj
   while (cur) {
@@ -183,7 +191,7 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
             const material = mesh.material.clone()
             material.userData.warnaAsal = material.color.clone()
             mesh.material = material
-            pilihan.set(mesh.userData.originalName, material)
+            pilihan.set(labelOrbita(mesh), material)
           }
         })
         if (pilihan.size) setSaraf(pilihan)
@@ -246,7 +254,7 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
       raycaster.setFromCamera(pointer, camera)
       const kena = raycaster.intersectObject(group, true).find((h) => (h.object as THREE.Mesh).isMesh)
       setBagian(organ.id === 'orbital-nerves'
-        ? kena?.object.userData.originalName || ''
+        ? labelOrbita(kena?.object)
         : namaBagianKena(kena?.object ?? null))
     }
     renderer.domElement.addEventListener('pointerdown', onDown)
