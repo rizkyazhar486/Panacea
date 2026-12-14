@@ -220,6 +220,16 @@ const UTAMA: OrganModel[] = [
   { id: 'obgin', focusKey: 'obgin', label: 'Female pelvis', scientificName: 'Pelvis feminina', accent: '#c58f9a', illustrated: false, hotspots: [], sumber: 'hubmap', jumlahBagian: 9, berkas: 'atlas/obgin.glb' },
 ]
 
+const BP3D_DIRECT_CUTS = new Set([
+  'dentition',
+  'orbital-nerves',
+  'renal-vascular',
+  'hepatobiliary-tree',
+  'endocrine-axis',
+  'cerebral-arteries',
+  'thymus-spleen',
+])
+
 /** Setiap potongan rujukan yang boleh ditampilkan sebagai organ dari dekat. */
 export function daftarModelRujukan(): OrganModel[] {
   const sudah = new Set(UTAMA.map((m) => m.focusKey))
@@ -233,6 +243,26 @@ export function daftarModelRujukan(): OrganModel[] {
       id: 'orbital-nerves', focusKey: null, label: 'Saraf orbita', scientificName: 'Nervus ophthalmicus · Ganglion ciliare',
       accent: '#54dbdf', illustrated: false, hotspots: [], sumber: 'bodyparts3d', jumlahBagian: 28,
     },
+    {
+      id: 'renal-vascular', focusKey: null, label: 'Ginjal & vaskular', scientificName: 'Renes · Arteriae et venae renales',
+      accent: '#b86858', illustrated: false, hotspots: [], sumber: 'bodyparts3d', jumlahBagian: 14,
+    },
+    {
+      id: 'hepatobiliary-tree', focusKey: null, label: 'Hepatobilier & portal', scientificName: 'Hepar · Vena portae · Ductus biliferi',
+      accent: '#6ba34e', illustrated: false, hotspots: [], sumber: 'bodyparts3d', jumlahBagian: 48,
+    },
+    {
+      id: 'endocrine-axis', focusKey: null, label: 'Poros endokrin', scientificName: 'Hypophysis · Glandula suprarenalis · Pancreas',
+      accent: '#e29e44', illustrated: false, hotspots: [], sumber: 'bodyparts3d', jumlahBagian: 13,
+    },
+    {
+      id: 'cerebral-arteries', focusKey: null, label: 'Arteri serebral', scientificName: 'Circulus arteriosus cerebri',
+      accent: '#d94848', illustrated: false, hotspots: [], sumber: 'bodyparts3d', jumlahBagian: 27,
+    },
+    {
+      id: 'thymus-spleen', focusKey: null, label: 'Timus & limpa', scientificName: 'Thymus · Splen',
+      accent: '#4da394', illustrated: false, hotspots: [], sumber: 'bodyparts3d', jumlahBagian: 3,
+    },
     ...ORGAN_ATLAS.filter((m) => m.sumber === 'bodyparts3d' && !sudah.has(m.focusKey)),
   ]
 }
@@ -243,7 +273,7 @@ export function modelForFocus(focusKey: string): OrganModel | undefined {
 
 /** Satu baris di layar pertama. Lisensi lengkap ada di catatanModel dan di bagian sumber. */
 export function barisAsal(m: OrganModel): string {
-  if (m.id === 'dentition' || m.id === 'orbital-nerves') return 'Model referensi · laki-laki dewasa · BodyParts3D 4.0 · CC BY-SA 2.1 JP'
+  if (BP3D_DIRECT_CUTS.has(m.id)) return 'Model referensi · laki-laki dewasa · BodyParts3D 4.0 · CC BY-SA 2.1 JP'
   const n = m.jumlahBagian
   const hitung = n == null ? '' : `${n} structures · `
   if (m.sumber === 'z-anatomy') return `${hitung}Z-Anatomy · not this person · revision unpinned`
@@ -254,7 +284,7 @@ export function barisAsal(m: OrganModel): string {
 
 /** Satu kalimat asal, sesuai berkas yang benar-benar dimuat. */
 export function catatanModel(m: OrganModel): string {
-  if (m.id === 'dentition' || m.id === 'orbital-nerves') return 'Model referensi · laki-laki dewasa · BodyParts3D 4.0 · CC BY-SA 2.1 JP'
+  if (BP3D_DIRECT_CUTS.has(m.id)) return 'Model referensi · laki-laki dewasa · BodyParts3D 4.0 · CC BY-SA 2.1 JP'
   const n = m.jumlahBagian
   const hitung = n == null ? '' : n === 1 ? 'One named structure. ' : `${n} named structures. `
   const batas = 'It is not this person’s anatomy, and the source revision of the cut is not pinned.'

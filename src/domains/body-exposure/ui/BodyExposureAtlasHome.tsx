@@ -139,6 +139,10 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
   const [scale, setScale] = useState<ScaleLevelId>('body')
   const [moleculeChoice, setMoleculeChoice] = useState<string | null>(null)
   const [hiddenClasses, setHiddenClasses] = useState<ReadonlySet<string>>(() => new Set())
+  const [slicePlane, setSlicePlane] = useState<'none' | 'axial' | 'coronal' | 'sagittal'>('none')
+  const [slicePos, setSlicePos] = useState(0.5)
+  const [isolated, setIsolated] = useState(false)
+  const [relativeZoom, setRelativeZoom] = useState(1)
   const handleMotionStall = useCallback(() => { setSimRunning(false); setSimStalled(true) }, [])
 
   const handleSelectScenario = useCallback((nextKey: string) => {
@@ -229,10 +233,11 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
     setRegionId(id)
   }, [sendCamera])
 
-  const resetView = useCallback(() => { setScale('body'); setFocusName(null); setRegionId('all'); sendCamera({ action: 'reset' }) }, [sendCamera])
-  const changeScale = useCallback((next: ScaleLevelId) => {
+  const resetView = useCallback(() => { setScale('body'); setFocusName(null); setIsolated(false); setRelativeZoom(1); setRegionId('all'); sendCamera({ action: 'reset' }) }, [sendCamera])
+  const changeScale = useCallback((next: ScaleLevelId, nextMolecule?: string | null) => {
     setScale(next)
-    setHiddenClasses(new Set(specimenFor(next, null)?.startHidden ?? []))
+    if (nextMolecule !== undefined) setMoleculeChoice(nextMolecule)
+    setHiddenClasses(new Set(specimenFor(next, null, nextMolecule ?? null)?.startHidden ?? []))
   }, [])
   const toggleClass = useCallback((cls: string) => {
     setHiddenClasses((current) => { const next = new Set(current); if (!next.delete(cls)) next.add(cls); return next })
@@ -242,7 +247,7 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
     setFocusName(selectedStructure.meshName)
     setRegionId('')
   }, [selectedStructure])
-  const clearSelection = useCallback(() => { setSelectedStructure(null); setCouplingContext(null); setSystemFocus(null); resetView() }, [resetView])
+  const clearSelection = useCallback(() => { setSelectedStructure(null); setIsolated(false); setCouplingContext(null); setSystemFocus(null); resetView() }, [resetView])
 
   // How the picked structure is coupled, for the badges: the same pure route the pick applied.
   const pickRoute = useMemo(() => (selectedStructure ? routePick(selectedStructure) : null), [selectedStructure])
@@ -298,12 +303,38 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
       structure={selectedStructure}
       layer={selectedLayer}
       truthClass={<><b>Truth Class:</b> ATLAS_REFERENCE_LABEL — normative reference geometry (Z-Anatomy, CC BY-SA 4.0). It is not a scan or a measurement of your body.</>}
+      isolated={isolated}
+      onIsolate={() => setIsolated((v) => !v)}
+      onOpenScale={ScaleViewer ? (next, mol) => changeScale(next, mol) : undefined}
       onFocus={focusSelected}
       onPhysiology={() => openStage('physiology')}
       onClinical={() => openStage('clinical')}
     />
   ) : (
-    <LayerList layers={ATLAS_LAYERS} depth={depth} mode={mode} plan={plan} overrides={overrides} onMode={setChosenMode} onToggle={toggleLayer} />
+    <>
+      {ScaleViewer && relativeZoom >= 2.6 && (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '8px 10px', borderRadius: 10, border: `1px solid ${TONE.live}`, background: 'rgba(0, 191, 99, 0.1)' }}>
+          <span style={{ fontSize: 12, color: TONE.text }}>Zoom {relativeZoom.toFixed(1)}×: buka aset mikroskopis berikutnya?</span>
+          <button type="button" onClick={() => changeScale('cell')} className="as-focus as-fade" style={{ ...subtleButton, minHeight: 36, padding: '0 10px', color: TONE.liveText }}>
+            Buka Sel 3D →
+          </button>
+        </div>
+      )}
+      <LayerList
+        layers={ATLAS_LAYERS}
+        depth={depth}
+        mode={mode}
+        plan={plan}
+        overrides={overrides}
+        onMode={setChosenMode}
+        onToggle={toggleLayer}
+        slicePlane={slicePlane}
+        slicePos={slicePos}
+        onSlicePlane={setSlicePlane}
+        onSlicePos={setSlicePos}
+        onOpenScale={ScaleViewer ? (next, mol) => changeScale(next, mol) : undefined}
+      />
+    </>
   )
 
   const physiologyBody = (
@@ -398,7 +429,7 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
         The atlas stage could not be prepared, so nothing is shown rather than a wrong body.
       </div>
     ) : (
-      <Viewer layers={layers} dissect={plan.dissect} senses={plan.senses} highlighted={highlighted} focusKeywords={focusKeywords} homeFrame={homeFrame} onPick={handlePick} motion={motion} onMotionStall={handleMotionStall} />
+      <Viewer layers={layers} dissect={plan.dissect} senses={plan.senses} highlighted={highlighted} focusKeywords={focusKeywords} homeFrame={homeFrame} onPick={handlePick} slicePlane={slicePlane} slicePos={slicePos} isolated={isolated} onRelativeZoomChange={setRelativeZoom} motion={motion} onMotionStall={handleMotionStall} />
     ),
     search: <StageSearch compact={!isDesktop} layers={ATLAS_LAYERS} onSelect={handleSearch} />,
     rail: <DepthRail layers={ATLAS_LAYERS} depth={depth} labelled={isDesktop} onDepth={changeDepth} />,

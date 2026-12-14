@@ -24,7 +24,7 @@ const BodyExposureLocalHub = lazy(() =>
 /** The stage fills the box the home gives it; these utilities already exist in the compiled CSS. */
 const STAGE_CLASS = 'relative h-full w-full overflow-hidden'
 
-export function AtlasViewer({ layers, dissect, senses, highlighted, focusKeywords, homeFrame, onPick, motion, onMotionStall }: AtlasViewerProps) {
+export function AtlasViewer({ layers, dissect, senses, highlighted, focusKeywords, homeFrame, onPick, motion, onMotionStall, slicePlane = 'none', slicePos = 0.5, isolated = false, onRelativeZoomChange }: AtlasViewerProps) {
   const mounted = useMemo(() => new Set<AnatomyLayer['key']>(layers), [layers])
   const exact = useMemo(() => [...highlighted], [highlighted])
   const keywords = useMemo(() => [...focusKeywords], [focusKeywords])
@@ -36,8 +36,10 @@ export function AtlasViewer({ layers, dissect, senses, highlighted, focusKeyword
       focusKeywords={keywords}
       renderMode="anatomy"
       ctWindow={CT_WINDOWS[0]}
-      slicePlane="none"
-      slicePos={0.5}
+      slicePlane={slicePlane}
+      slicePos={slicePos}
+      isolated={isolated}
+      onRelativeZoomChange={onRelativeZoomChange}
       motion={MOTION_OFF}
       unfold={0}
       dissect={dissect}

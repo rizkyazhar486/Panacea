@@ -1,3 +1,4 @@
+import { organStudy } from './organStudy'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Card, SectionTitle } from '../../components/ui'
 import { Fold } from '../../shared/ui/Fold'
@@ -50,11 +51,15 @@ const DiseaseSection = lazy(() => import('./DiseaseSection'))
 const OrganDossier = lazy(() => import('./OrganDossier'))
 const OrganModel3D = lazy(() => import('../../components/OrganModel3D'))
 
-function OrganDekat({ organ }: { organ: OrganModel }) {
+function OrganDekat({ organ, tools, focusPart }: {
+  organ: OrganModel
+  tools: HTMLDivElement | null
+  focusPart?: { name: string }
+}) {
   return (
     <div className="absolute inset-0">
       <Suspense fallback={<p className="px-3 py-2 text-xs text-neutral-300">Opening the reference organ…</p>}>
-        <OrganModel3D organ={organ} tinggiClass="h-full" />
+        <OrganModel3D organ={organ} tools={tools} focusPart={focusPart} tinggiClass="h-full" />
       </Suspense>
     </div>
   )
@@ -419,6 +424,23 @@ export function BodyExplorer() {
   const modelDekat = paksaDekat === 'tubuh'
     ? null
     : (paksaDekat ? modelRujukan(paksaDekat) : null) ?? modelDariStruktur
+  const [tools, setTools] = useState<HTMLDivElement | null>(null)
+  const [focusPart, setFocusPart] = useState<{ name: string }>()
+  const [queryPart, setQueryPart] = useState('')
+  const study = modelDekat?.id === 'nefrologi' || modelDekat?.id === 'paru' ? organStudy[modelDekat.id] : null
+  const matches = study?.parts.filter(pair => pair.some(label => label.toLowerCase().includes(queryPart.trim().toLowerCase()))) ?? []
+  useEffect(() => {
+    setQueryPart('')
+    setFocusPart(undefined)
+  }, [modelDekat?.id])
+  const openStudy = () => {
+    if (!study) return
+    setPanelTab(study.tab)
+    const lab = document.getElementById('laboratorium-atlas') as HTMLDetailsElement | null
+    if (lab) lab.open = true
+    openFoldsAround(barisTab.current)
+    requestAnimationFrame(() => document.getElementById('study-return')?.focus())
+  }
   const [studioBackdrop, setStudioBackdrop] = useState<'studio-dark' | 'clinical-slate'>('studio-dark')
 
   function triggerCamera(action: 'zoomIn' | 'zoomOut' | 'reset' | 'front' | 'back') {
@@ -772,7 +794,21 @@ export function BodyExplorer() {
             <p className="mt-1 truncate text-[10px] text-neutral-400">{barisAsal(modelDekat)}</p>
           )}
         </div>
-        <div id="panggung-anatomi" role="region" aria-label="Reference anatomy viewer" className={kelasPanggung}>
+        {study && (
+          <form className="mb-2 flex flex-wrap items-center gap-2" onSubmit={e => {
+            e.preventDefault()
+            if (matches.length === 1) setFocusPart({ name: matches[0][1] })
+          }}>
+            <input type="search" aria-label="Cari struktur" placeholder={study.parts[0][0]}
+              className="min-h-11 w-44 grow rounded-xl border bg-transparent px-3 text-sm"
+              value={queryPart} onChange={e => setQueryPart(e.target.value)} />
+            {matches.map(([label,name]) => <button key={name} type="button"
+              className="min-h-11 rounded-xl border px-3 text-xs font-semibold"
+              onClick={() => { setQueryPart(label); setFocusPart({ name }) }}>{label}</button>)}
+            {!matches.length && <span role="status" className="text-xs">Tidak ditemukan. Hapus pencarian untuk melihat pilihan.</span>}
+          </form>
+        )}
+        <div id="panggung-anatomi" tabIndex={-1} role="region" aria-label="Reference anatomy viewer" className={kelasPanggung}>
           {/* Backdrop Studio Switcher */}
           <div className="absolute right-3 top-3 z-10 flex items-center gap-1 rounded-full border border-white/15 bg-black/60 p-1 text-[11px] font-medium text-white shadow-lg backdrop-blur-md">
             <button
@@ -865,7 +901,7 @@ export function BodyExplorer() {
               >
                 Whole body
               </button>
-              <OrganDekat key={modelDekat.id} organ={modelDekat} />
+              <OrganDekat key={modelDekat.id} organ={modelDekat} tools={tools} focusPart={study ? focusPart : undefined} />
             </>
           ) : (
             <Body3D
@@ -885,9 +921,21 @@ export function BodyExplorer() {
           )}
         </div>
 
+        <div ref={setTools} className="flex flex-col gap-2" />
+        {study && <section aria-label="Panduan struktur" className="mt-2 text-sm leading-relaxed">
+          <p>{study.text}</p>
+          <p className="mt-1 text-xs">Model referensi · {study.credit}. Potongan hanya memperlihatkan permukaan mesh.</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <a href={study.source} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center underline">Rujukan fungsi</a>
+            <a href="/atlas/CREDITS.txt" target="_blank" rel="noopener noreferrer" className="underline">Lisensi</a>
+            <span>Simulasi edukasi</span>
+            <button type="button" onClick={openStudy} className="min-h-11 rounded-xl border px-3 font-bold">{study.scale}</button>
+          </div>
+        </section>}
         <p className="mt-1 text-center text-[10px] text-neutral-400">
           Drag to rotate · scroll or pinch to zoom · tap any structure to identify it
         </p>
+        {!study && <>
         <p id="fakta-atlas" className="mx-auto mt-2 max-w-md text-center text-[13px] font-semibold leading-snug text-ink dark:text-white">
           {selectedLabel || 'Reference atlas'}
         </p>
@@ -896,6 +944,7 @@ export function BodyExplorer() {
             ? (kalimatPertama(explanation) || 'No written fact is available for this name.')
             : 'Search or tap a structure. This is reference geometry, and the upstream cut is not pinned to a source commit.'}
         </p>
+        </>}
         <details id="laboratorium-atlas" open={laboratoriumTerbuka || undefined} className="mt-3 rounded-xl border border-neutral-200 dark:border-white/10">
           <summary className="min-h-11 cursor-pointer list-none px-3 py-2 text-xs font-bold text-neutral-500">Laboratory</summary>
         <Fold label="Modality">
@@ -1160,6 +1209,14 @@ export function BodyExplorer() {
             ))}
           </div>
 
+          {study && panelTab === study.tab && (
+            <button id="study-return" type="button" className="min-h-11 scroll-mt-24 text-sm font-bold underline"
+              onClick={() => {
+                const stage = document.getElementById('panggung-anatomi')
+                stage?.focus({ preventScroll: true })
+                stage?.scrollIntoView({ block: 'center' })
+              }}>Kembali ke struktur</button>
+          )}
           <FeatureErrorBoundary
             key={panelTab}
             featureName={`${PANEL_TABS.find((tab) => tab.key === panelTab)?.label ?? 'Body Exposure'} panel`}
