@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { StatusSinkronKlinis } from '../../components/StatusSinkronKlinis'
 import { Prosa } from '../../components/Prosa'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { useStore } from '../../lib/store'
+import { useStore, uid } from '../../lib/store'
 import { Card, SectionTitle, Badge, Button } from '../../components/ui'
 import { lazy, Suspense } from 'react'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
@@ -30,12 +30,15 @@ import { fetchSpatialFindingsFromServer, reviewSpatialFindingOnServer } from '..
 import { buatTautanBodySliceAr, SCHEMA_KONTEKS_KLINIS_SPASIAL, simpanKonteksKlinisSpasial } from '../../lib/pencitraan/konteksKlinisSpasial'
 import { bandingkanPengukuranLongitudinal, type HasilBandingLongitudinal } from '../../lib/pencitraan/ukurSpasial3d'
 import { KunjunganEmr } from '../../components/KunjunganEmr'
+import { FollowUpVisitComparison } from '../../components/clinical/FollowUpVisitComparison'
+import { mergeFollowUpSummaryIntoNote, type FollowUpAccessContext } from '../../domains/clinical-operations/model/followUpVisitComparison'
+import type { VitalTercatat } from '../../lib/emrLongitudinalBridge'
 import { statusSistemFisik } from '../../lib/bodyClinicalFindings'
 import { statusTinjauRekam } from '../../lib/statusTandaTangan'
 import { clinicalClaimDisclosure, clinicalClaimLabel, clinicalClaimMaturity } from '../../lib/clinicalClaimMaturity'
 import { TerbitkanKodeTaut } from '../../components/TautanRekamPraktik'
 import { labelAsalIsian, labelAsalMasalah, labelAsalRencana } from '../../lib/asalButirEmr'
-import type { Anamnesis, EMRRecord, PhysicalExam, StatusSistemFisik, VitalSign } from '../../lib/types'
+import type { Anamnesis, EMRRecord, PhysicalExam, PlanItem, StatusSistemFisik, VitalSign } from '../../lib/types'
 import { supportiveDefaults } from '../../domains/clinical-operations/model/supportiveDefaults.ts'
 
 // Send the current EMR to SATUSEHAT as a FHIR R4 Bundle (dokter/owner only).
@@ -171,6 +174,11 @@ export function EMR() {
   const [showCodeMaxSdk, setShowCodeMaxSdk] = useState(false)
   const [showCareBrief, setShowCareBrief] = useState(false)
   const [showMedGemma2, setShowMedGemma2] = useState(false)
+  const [manualProblemTitle, setManualProblemTitle] = useState('')
+  const [manualProblemBasis, setManualProblemBasis] = useState('')
+  const [manualProblemAssessment, setManualProblemAssessment] = useState('')
+  const [manualPlanCategory, setManualPlanCategory] = useState<PlanItem['category']>('Follow-up')
+  const [manualPlanText, setManualPlanText] = useState('')
   const [sessionSpatialFindings, setSessionSpatialFindings] = useState<readonly SpatialImagingClinicalFinding[]>(() => readSpatialImagingFindings())
   const [serverSpatialFindings, setServerSpatialFindings] = useState<readonly SpatialImagingClinicalFinding[]>([])
   const [reviewingSpatialId, setReviewingSpatialId] = useState<string | null>(null)
@@ -312,8 +320,18 @@ export function EMR() {
     setEncounterLoading(true)
     setEncounterError('')
     void api.recordEncounters(activePatient.id)
-      .then((items) => {
-        if (active) setEncounters(items.length ? items : fallback)
+      .then(async (items) => {
+        const closed = await api.encounters(activePatient.id).then((r) => r.encounters).catch(() => [])
+        const byId = new Map<string, EMRRecord>()
+        for (const item of items) if (item?.id) byId.set(item.id, item)
+        for (const item of closed) {
+          const eid = item?.id || item?.encounterId
+          if (eid && !byId.has(eid)) byId.set(eid, { ...item, id: eid })
+        }
+        const merged = [...byId.values()].sort(
+          (a, b) => Date.parse(b.updatedAt || b.createdAt) - Date.parse(a.updatedAt || a.createdAt),
+        )
+        if (active) setEncounters(merged.length ? merged : fallback)
       })
       .catch((error: unknown) => {
         if (!active) return
@@ -324,10 +342,52 @@ export function EMR() {
     return () => { active = false }
   }, [activePatient.id, record?.id, record?.updatedAt, strBlocked])
 
+  const followUpAccess = useMemo<FollowUpAccessContext>(
+    () => ({
+      actorId: acc?.id ?? '',
+      actorRole: acc?.isOwner ? 'owner' : (acc?.role ?? ''),
+      strVerified: acc?.strStatus === 'verified',
+      policy: canEditExam || acc?.isOwner ? 'session-scoped-preview' : 'care-team-strict',
+    }),
+    [acc?.id, acc?.isOwner, acc?.role, acc?.strStatus, canEditExam],
+  )
+
+  function startManualSoapRecord() {
+    if (activePatient.id === 'none' || !canEditExam) return
+    const nowIso = new Date().toISOString()
+    const fresh: EMRRecord = {
+      id: `emr-${uid()}`,
+      patientId: activePatient.id,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      anamnesis: {
+        keluhanUtama: '',
+        rps: '',
+        rpd: '',
+        rpk: '',
+        riwayatKehamilan: '',
+        riwayatPengobatan: '',
+        riwayatAlergi: '',
+        riwayatTumbuhKembang: '',
+        riwayatNutrisi: '',
+        riwayatImunisasi: '',
+        riwayatSosialEkonomi: '',
+      },
+      physicalExam: { general: '', vitalsNote: '', perSystem: '', doctorVerified: false },
+      problems: [],
+      plan: [],
+      references: [],
+    }
+    setDraft(fresh)
+    setEncounters((prev) => [fresh, ...prev.filter((e) => e.id !== fresh.id)])
+    saveRecord(fresh)
+    setDirty(false)
+  }
+
   // STR gate — AI-EMR is restricted to clinicians with a verified STR/SIP.
   // Hooks stay above this return so changing auth state never changes hook order.
   if (strBlocked) return <StrGate str={acc?.str} />
-  if (!draft) return <EmptyEMR />
+  if (!draft) return <EmptyEMR canStartManual={Boolean(canEditExam && activePatient.id !== 'none')} onStartManual={startManualSoapRecord} />
 
   const historicalReadOnly = Boolean(record && draft.id !== record.id)
   const systemFindings = buildFindings(draft.physicalExam)
@@ -438,6 +498,28 @@ export function EMR() {
           </div>
         )}
       </Card>
+
+      <FollowUpVisitComparison
+        patientId={activePatient.id}
+        encounters={encounters}
+        vitals={(state.vitals[activePatient.id] ?? []) as VitalTercatat[]}
+        supportive={state.supportive[activePatient.id] ?? []}
+        access={followUpAccess}
+        canInsertIntoSoap={canEditExam}
+        historicalReadOnly={historicalReadOnly}
+        onInsertIntoSoap={(summaryBlock) => {
+          if (!canEditExam || historicalReadOnly) return
+          patch((r) => ({
+            ...r,
+            physicalExam: {
+              ...r.physicalExam,
+              vitalsNote: mergeFollowUpSummaryIntoNote(r.physicalExam.vitalsNote ?? '', summaryBlock),
+            },
+            asalIsian: tanpaDeklarasi(r.asalIsian, 'physicalExam.vitalsNote'),
+            updatedAt: new Date().toISOString(),
+          }))
+        }}
+      />
 
       <VisitCommandCenter recordId={draft.id} embedded />
 
@@ -977,6 +1059,64 @@ export function EMR() {
               <p className="text-sm leading-relaxed text-neutral-700">{draft.prognosis}</p>
             </div>
           )}
+          {canEditExam && !historicalReadOnly && (
+            <div data-manual-problem-form className="rounded-xl border border-neutral-200 bg-neutral-50/70 p-3 space-y-2">
+              <div className="text-xs font-bold uppercase tracking-wide text-neutral-600">Add problem / assessment (manual · works when AI is off)</div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <input
+                  value={manualProblemTitle}
+                  onChange={(e) => setManualProblemTitle(e.target.value)}
+                  placeholder="Problem title (e.g. Blood pressure follow-up)"
+                  aria-label="Manual problem title"
+                  className="rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-brand"
+                />
+                <input
+                  value={manualProblemBasis}
+                  onChange={(e) => setManualProblemBasis(e.target.value)}
+                  placeholder="Basis (recorded observations / dates)"
+                  aria-label="Manual problem basis"
+                  className="rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-brand"
+                />
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <input
+                  value={manualProblemAssessment}
+                  onChange={(e) => setManualProblemAssessment(e.target.value)}
+                  placeholder="Clinician assessment note"
+                  aria-label="Manual problem assessment"
+                  className="min-w-0 flex-1 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-brand"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={!manualProblemTitle.trim()}
+                  onClick={() => {
+                    const title = manualProblemTitle.trim()
+                    if (!title) return
+                    patch((r) => ({
+                      ...r,
+                      problems: [
+                        ...r.problems,
+                        {
+                          id: uid(),
+                          title,
+                          source: 'Dokter',
+                          basis: manualProblemBasis.trim() || 'Recorded clinical findings',
+                          assessment: manualProblemAssessment.trim() || 'Clinician assessment pending completion.',
+                        },
+                      ],
+                      updatedAt: new Date().toISOString(),
+                    }))
+                    setManualProblemTitle('')
+                    setManualProblemBasis('')
+                    setManualProblemAssessment('')
+                  }}
+                >
+                  Add manual problem
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       </Card>
 
@@ -1005,6 +1145,46 @@ export function EMR() {
             </li>
           ))}
         </ul>
+        {canEditExam && !historicalReadOnly && (
+          <div data-manual-plan-form className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-neutral-200 bg-neutral-50/70 p-3">
+            <select
+              aria-label="Manual plan category"
+              value={manualPlanCategory}
+              onChange={(e) => setManualPlanCategory(e.target.value as PlanItem['category'])}
+              className="rounded-lg border border-neutral-200 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-brand"
+            >
+              <option value="Follow-up">Follow-up</option>
+              <option value="Monitoring">Monitoring</option>
+              <option value="Suportif">Supportive</option>
+              <option value="Definitif">Definitive</option>
+              <option value="Edukasi">Education</option>
+            </select>
+            <input
+              value={manualPlanText}
+              onChange={(e) => setManualPlanText(e.target.value)}
+              placeholder="Manual plan entry (verify in Planning before finalizing)"
+              aria-label="Manual plan entry"
+              className="min-w-0 flex-1 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-brand"
+            />
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!manualPlanText.trim()}
+              onClick={() => {
+                const entry = manualPlanText.trim()
+                if (!entry) return
+                patch((r) => ({
+                  ...r,
+                  plan: [...r.plan, { id: uid(), category: manualPlanCategory, text: entry, source: 'Dokter', status: 'usulan' }],
+                  updatedAt: new Date().toISOString(),
+                }))
+                setManualPlanText('')
+              }}
+            >
+              Add manual plan item
+            </Button>
+          </div>
+        )}
         {draft.references.length > 0 && (
           <div className="mt-4 border-t border-neutral-100 pt-3">
             <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-neutral-500">
@@ -1241,22 +1421,36 @@ function EducationCard({ diagnosis }: { diagnosis: string }) {
   const { state, activePatient, saveEducation } = useStore()
   const sheet = state.education[activePatient.id]
   const [busy, setBusy] = useState(false)
+  const [eduError, setEduError] = useState('')
   const subscribed = state.subscription.plan !== 'none'
 
   async function gen() {
     setBusy(true)
-    const vitals = state.vitals[activePatient.id] ?? []
-    const s = await generateEducation(
-      state.settings,
-      {
-        patient: activePatient,
-        latestVitals: vitals[vitals.length - 1],
-        supportive: state.supportive[activePatient.id] ?? [],
-      },
-      diagnosis,
-    )
-    saveEducation(activePatient.id, s)
-    setBusy(false)
+    setEduError('')
+    try {
+      if (!backendEnabled) {
+        throw new Error('AI patient education is unavailable while AI is off. Continue with manual clinical documentation; no fabricated draft was created.')
+      }
+      const health = await api.health()
+      if (health.features?.ai !== true) {
+        throw new Error('AI patient education is unavailable while AI is off. Continue with manual clinical documentation; no fabricated draft was created.')
+      }
+      const vitals = state.vitals[activePatient.id] ?? []
+      const s = await generateEducation(
+        state.settings,
+        {
+          patient: activePatient,
+          latestVitals: vitals[vitals.length - 1],
+          supportive: state.supportive[activePatient.id] ?? [],
+        },
+        diagnosis,
+      )
+      saveEducation(activePatient.id, s)
+    } catch (err) {
+      setEduError(err instanceof Error ? err.message : 'AI education unavailable. Continue with manual clinical documentation.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -1271,6 +1465,11 @@ function EducationCard({ diagnosis }: { diagnosis: string }) {
           </Button>
         }
       />
+      {eduError && (
+        <p role="alert" className="mb-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-900">
+          {eduError}
+        </p>
+      )}
       {!subscribed && (
         <div className="mb-3 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-700">
           Automatic education generation is included in the subscription. You can still try it here.
@@ -1351,18 +1550,29 @@ function EducationDeck({ sheet }: { sheet: import('../../lib/types').EducationSh
   )
 }
 
-function EmptyEMR() {
+function EmptyEMR({ canStartManual, onStartManual }: { canStartManual: boolean; onStartManual: () => void }) {
   return (
     <Card className="mx-auto max-w-md text-center">
       <IconEMR size={40} className="mx-auto text-brand" />
       <h3 className="mt-3 text-lg font-bold">No medical record yet</h3>
       <p className="mt-1 text-sm text-neutral-500">
-        Start an intake in <b>AI Chatbot</b>, then press <b>"Draft AI-EMR"</b> to create a
-        medical record the doctor can verify.
+        Start a manual SOAP note directly (works even when AI is offline), or open <b>AI Chatbot</b> when authorized AI is available.
       </p>
-      <Link to="/chatbot" className="mt-4 inline-block">
-        <Button>Open AI Chatbot</Button>
-      </Link>
+      <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+        {canStartManual && (
+          <button
+            type="button"
+            data-start-manual-soap
+            onClick={onStartManual}
+            className="inline-flex min-h-10 items-center justify-center rounded-xl bg-brand px-4 py-2 text-xs font-bold text-white transition hover:bg-brand-dark"
+          >
+            Start manual SOAP note
+          </button>
+        )}
+        <Link to="/chatbot" className="inline-block">
+          <Button variant={canStartManual ? 'outline' : 'primary'}>Open AI Chatbot</Button>
+        </Link>
+      </div>
     </Card>
   )
 }

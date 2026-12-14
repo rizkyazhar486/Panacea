@@ -29,7 +29,13 @@ export interface VitalSign {
   tempC: number
   spo2: number
   glucose?: number // mg/dL
+  weightKg?: number // kg (optional recorded weight)
   note?: string
+  /** Optional explicit encounter and provenance metadata for longitudinal comparability. */
+  encounterId?: string
+  measurementMethod?: string
+  sourceKind?: 'device' | 'wearable' | 'manual' | 'clinical-system' | 'import' | 'derived'
+  revokedAt?: string
 }
 
 export interface SupportiveResult {
@@ -41,6 +47,12 @@ export interface SupportiveResult {
   unit?: string
   reference?: string
   flag?: 'low' | 'normal' | 'high' | 'critical'
+  /** Optional explicit encounter and provenance metadata for longitudinal comparability. */
+  encounterId?: string
+  measurementMethod?: string
+  sourceKind?: 'device' | 'wearable' | 'manual' | 'clinical-system' | 'import' | 'derived'
+  revokedAt?: string
+  dicatatOleh?: { id: string; klinisi: boolean }
 }
 
 export interface ChatMessage {

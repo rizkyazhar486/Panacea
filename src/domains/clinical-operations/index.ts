@@ -302,3 +302,23 @@ export {
   printClinicalReport,
 } from './ui/clinicalInteropActions'
 
+export {
+  authorizeFollowUpCareTeam,
+  buildClinicalFollowUpState,
+  compareFollowUpVisits,
+  emrSupportiveToLongitudinalEvents,
+  FOLLOW_UP_INCOMPARABILITY_LABEL,
+  formatFollowUpComparisonForSoap,
+  mergeFollowUpSummaryIntoNote,
+  type ComparableFollowUpRow,
+  type FollowUpAccessContext,
+  type FollowUpAccessDecision,
+  type FollowUpComparisonResult,
+  type FollowUpIncomparabilityReason,
+  type FollowUpObservationView,
+  type FollowUpVisitRef,
+  type NotComparableFollowUpRow,
+  type SingleVisitObservationRow,
+  type VisitNarrativeDiff,
+} from './model/followUpVisitComparison'
+
