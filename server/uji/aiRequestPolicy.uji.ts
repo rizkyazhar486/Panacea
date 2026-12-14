@@ -373,3 +373,15 @@ console.log('AI proxy validates bounded content, keeps synthetic RAG out of pati
   assert.ok(dailyBriefing.indexOf('daily_briefing_disabled') < dailyBriefing.indexOf('generateOperatorBriefing()'))
   assert.ok(dailyBriefing.indexOf('daily_briefing_disabled') < dailyBriefing.indexOf('sendEmail('))
 }
+
+{
+  const serverSource = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8')
+  const alertBody = serverSource.match(/^function alertOwner\([\s\S]*?^}/m)?.[0]
+  assert.ok(alertBody, 'incident alert handler exists')
+  const nonPublicGuard = /if \(\(process\.env\.PANACEA_DEPLOYMENT_PROFILE \?\? 'public'\) !== 'public'\)\s*{\s*console\.error\('\[incident\] server error; details withheld by deployment policy'\)\s*return\s*}/
+  const guard = alertBody.match(nonPublicGuard)?.index
+  assert.notEqual(guard, undefined, 'non-public incident logging is constant and stops before alert delivery')
+  for (const sensitiveStep of ['getUserByEmail(', 'detail\n', 'notify(', 'sendEmail(']) {
+    assert.ok(alertBody.indexOf(sensitiveStep) > guard!, `non-public guard precedes ${sensitiveStep.trim()}`)
+  }
+}

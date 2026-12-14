@@ -2554,6 +2554,11 @@ function alertOwner(kind: string, detail: string) {
   const now = Date.now()
   if (now - lastOwnerAlert < 60_000) return // at most one alert/minute
   lastOwnerAlert = now
+  // Non-public deployments keep only a generic local signal, never exception details or outbound alerts.
+  if ((process.env.PANACEA_DEPLOYMENT_PROFILE ?? 'public') !== 'public') {
+    console.error('[incident] server error; details withheld by deployment policy')
+    return
+  }
   const owner = getUserByEmail(config.ownerEmail)
   /* JEJAK RAHASIA DIBUANG DARI ISI PEMBERITAHUAN.
      Kesalahan rute memuat alamat lengkap yang diminta, dan sebagian alamat itu
