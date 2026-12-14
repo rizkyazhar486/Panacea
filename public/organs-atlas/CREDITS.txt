@@ -40,7 +40,7 @@ https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html
 This adaptation is distributed under the same CC BY-SA 2.1 Japan license.
 Source OBJ headers, BodyParts3D 4.0 FMA 3.0 is_a,
 FJ1283, 1288, 1290, 1296, 1300, 1310, 1311, 1312, 1315, 1326,
-1333, 1339, 1341, 1347, 1351, 1361, 1362, 1363, 1366, 1377.
+1333, 1339, 1341, 1347, 1351, 1361, 1362, 1363, 1366, 1377, 1318, 1325, 1330, 1369, 1376, 1381.
 Selected bilateral orbital nerves and ciliary ganglia. Original triangle topology,
 names, FMA and source IDs retained. Millimetres converted to metres with
 (x,y,z) -> (x,z,-y). Display colours added, normals computed by the viewer.

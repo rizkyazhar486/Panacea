@@ -77,19 +77,28 @@ for (const [i, part] of glb.nodes.entries()) {
 }
 
 const orbit = modelRujukan('orbital-nerves')
-assert.equal(orbit?.jumlahBagian, 20)
+assert.equal(orbit?.jumlahBagian, 26)
 assert.match(barisAsal(orbit!), /laki-laki dewasa/)
 const data = readFileSync(new URL('../../public/' + jalurModel(orbit!), import.meta.url))
 const atlas = JSON.parse(data.toString('utf8', 20, 20 + data.readUInt32LE(12)))
 assert.equal(atlas.asset.extras.license, glb.asset.extras.license)
-assert.equal(atlas.nodes.length, 20)
+assert.equal(atlas.nodes.length, 26)
 const concepts = new Set<string>()
-for (const [i, node] of atlas.nodes.entries()) {
-  assert.match(node.name, i < 10 ? /left/i : /right/i)
+const sides = new Set<string>()
+for (const node of atlas.nodes) {
+  assert.match(node.name, /left|right/i)
+  const left = /left/i.test(node.name)
+  sides.add(node.name)
   assert.match(node.extras.concept, /^FMA\d+$/)
   concepts.add(node.extras.concept)
   const position = atlas.meshes[node.mesh].primitives[0].attributes.POSITION
   const bounds = atlas.accessors[position]
-  assert.ok(i < 10 ? bounds.min[0] > 0 : bounds.max[0] < 0)
+  assert.ok(left ? bounds.min[0] > 0 : bounds.max[0] < 0)
 }
-assert.equal(concepts.size, 20)
+assert.equal(concepts.size, 26)
+assert.equal(sides.size, 26)
+for (const name of sides) {
+  const opposite = name.replace(/left|right/gi, side =>
+    ({ Left: 'Right', Right: 'Left', left: 'right', right: 'left' })[side as 'Left' | 'Right' | 'left' | 'right'])
+  assert.ok(sides.has(opposite), opposite)
+}

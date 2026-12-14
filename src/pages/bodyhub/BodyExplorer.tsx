@@ -756,8 +756,9 @@ export function BodyExplorer() {
               <p className="font-semibold">{barisAsal(modelDekat)}</p>
               {modelDekat.id === 'orbital-nerves' ? (
                 <>
-                  <p>Cabang saraf oftalmikus membawa sinyal rasa dari dahi, kelopak mata atas, dan kornea. Model menampilkan sebagian saraf rongga mata serta ganglion siliaris. Biru kehijauan menandai sisi kiri tubuh dan krem sisi kanan.</p>
-                  <a className="inline-flex min-h-11 items-center underline" href="https://www.ncbi.nlm.nih.gov/books/NBK551641/" target="_blank" rel="noopener noreferrer">Fungsi saraf · StatPearls</a>
+                  <p>Cabang saraf oftalmikus membawa sinyal rasa dari dahi, kelopak mata atas, dan kornea. Saraf troklear (IV) menggerakkan otot oblik superior untuk membantu mengarahkan mata. Model mencakup sebagian saraf rongga mata dan ganglion siliaris. Biru kehijauan menandai sisi kiri tubuh dan krem sisi kanan.</p>
+                  <a className="inline-flex min-h-11 items-center underline" title="Ogino &amp; Tadi — Neuroanatomy, Trigeminal Reflexes" href="https://www.ncbi.nlm.nih.gov/books/NBK551641/" target="_blank" rel="noopener noreferrer">Saraf V1 · StatPearls</a>
+                  <a className="ml-3 inline-flex min-h-11 items-center underline" title="Kim, Motlagh &amp; Naqvi — Neuroanatomy, Cranial Nerve 4 (Trochlear)" href="https://www.ncbi.nlm.nih.gov/books/NBK537244/" target="_blank" rel="noopener noreferrer">Saraf IV · StatPearls</a>
                 </>
               ) : (
                 <>
