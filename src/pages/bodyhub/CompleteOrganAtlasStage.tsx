@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import OrganModel3D from '../../components/OrganModel3D'
 import type { BodySystemId } from '../../lib/bodySystemSourceWave'
-import { barisAsal, type OrganModel } from '../../lib/organModels'
+import { barisAsal, jalurModel, modelRujukan, type OrganModel } from '../../lib/organModels'
+
+const MULTISYSTEM_CUT_IDS = ['renal-vascular', 'hepatobiliary-tree', 'endocrine-axis', 'cerebral-arteries', 'thymus-spleen'] as const
 
 export type OrganAtlasGroupId = 'head-ent-thyroid' | 'cardiopulmonary' | 'digestive-renal' | 'neuro-immune-endo' | 'skin-msk-repro'
 
@@ -67,6 +69,16 @@ export default function CompleteOrganAtlasStage({ selectedSystemId }: { selected
     () => COMPLETE_ATLAS_ORGANS.filter((o) => o.group === activeGroup),
     [activeGroup],
   )
+  const multisystemCuts = useMemo(
+    () => MULTISYSTEM_CUT_IDS.map((id) => modelRujukan(id)).filter((m): m is OrganModel => Boolean(m)),
+    [],
+  )
+  const selectedCut: OrganModel = useMemo(
+    () => multisystemCuts.find((m) => m.id === selectedId) ?? activeOrgan,
+    [multisystemCuts, selectedId, activeOrgan],
+  )
+  const activeDisplayName = selectedCut.id === activeOrgan.id ? activeOrgan.bilingualLabel : selectedCut.label
+  const activePath = selectedCut.id === activeOrgan.id ? activeOrgan.berkas : jalurModel(selectedCut)
 
   return (
     <section
@@ -81,11 +93,11 @@ export default function CompleteOrganAtlasStage({ selectedSystemId }: { selected
             3D Multi-Organ GLB Stage · 20 Real Shipped Cuts (Eye · Ear · ENT · Thyroid · Organs)
           </div>
           <p className="mt-0.5 text-xs text-slate-300">
-            {activeOrgan.bilingualLabel} · <i>{activeOrgan.scientificName}</i>
+            {activeDisplayName} · <i>{selectedCut.scientificName}</i>
           </p>
         </div>
         <span className="rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 font-mono text-xs text-slate-200">
-          {barisAsal(activeOrgan)}
+          {barisAsal(selectedCut)}
         </span>
       </div>
 
@@ -132,13 +144,33 @@ export default function CompleteOrganAtlasStage({ selectedSystemId }: { selected
         ))}
       </div>
 
+      {/* Multi-system BodyParts3D 4.0 reference cuts */}
+      <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1 sm:flex-wrap" aria-label="Multi-system reference cuts">
+        <span className="font-mono text-[10px] font-bold uppercase tracking-wider text-cyan-200/70">BP3D 4.0 Multi-System:</span>
+        {multisystemCuts.map((cut) => (
+          <button
+            key={cut.id}
+            type="button"
+            aria-pressed={cut.id === selectedCut.id}
+            onClick={() => setSelectedId(cut.id)}
+            className={`min-h-[40px] shrink-0 whitespace-nowrap rounded-xl border px-3 font-mono text-xs font-bold transition ${
+              cut.id === selectedCut.id
+                ? 'border-emerald-300 bg-emerald-500/20 text-white'
+                : 'border-white/15 bg-slate-900/70 text-slate-300 hover:border-cyan-400/50 hover:text-white'
+            }`}
+          >
+            {cut.label}
+          </button>
+        ))}
+      </div>
+
       {/* Live 3D GLB Viewer */}
       <div className="overflow-hidden rounded-xl border border-white/10" style={{ backgroundColor: '#02060c' }}>
-        <OrganModel3D organ={activeOrgan} tinggiClass="h-80" />
+        <OrganModel3D organ={selectedCut} tinggiClass="h-80" />
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-slate-400">
-        <span>Drag to orbit 360° · Scroll/pinch to inspect {activeOrgan.berkas}</span>
+        <span>Drag to orbit 360° · Scroll/pinch to inspect {activePath}</span>
         <span>clinically_reviewed=false · educational atlas reference</span>
       </div>
     </section>
