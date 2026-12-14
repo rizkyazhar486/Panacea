@@ -389,21 +389,21 @@ export function OrganModel3D({ organ, selected, onSelect, onPartChange, tinggiCl
       } else if (action === 'reset') {
         setIsolated(false)
         setSlicePct(0)
-        desiredTargetRef.current = new THREE.Vector3(0, 0, 0)
-        desiredCamPosRef.current = new THREE.Vector3(0, 0.4, 4.6)
-        if (reducedMotion) {
-          camera.position.set(0, 0.4, 4.6)
-          controls.target.set(0, 0, 0)
-          controls.update()
-        }
+        desiredTargetRef.current = null
+        desiredCamPosRef.current = null
+        camera.position.set(0, 0.4, 4.6)
+        controls.target.set(0, 0, 0)
+        controls.update()
       } else if (action === 'front') {
         const dist = camera.position.distanceTo(controls.target)
-        desiredCamPosRef.current = new THREE.Vector3(0, 0.2, dist)
-        if (reducedMotion) { camera.position.set(0, 0.2, dist); controls.update() }
+        desiredCamPosRef.current = null
+        camera.position.set(0, 0.2, dist)
+        controls.update()
       } else if (action === 'back') {
         const dist = camera.position.distanceTo(controls.target)
-        desiredCamPosRef.current = new THREE.Vector3(0, 0.2, -dist)
-        if (reducedMotion) { camera.position.set(0, 0.2, -dist); controls.update() }
+        desiredCamPosRef.current = null
+        camera.position.set(0, 0.2, -dist)
+        controls.update()
       }
     }
     window.addEventListener('panacea:body3d-camera', onCameraCommand)

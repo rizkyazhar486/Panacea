@@ -959,8 +959,8 @@ export function BodyExplorer() {
             : 'Search or tap a structure. This is reference geometry, and the upstream cut is not pinned to a source commit.'}
         </p>
         <details id="cakupan-tubuh" className="mt-3 rounded-xl border border-neutral-200 dark:border-white/10">
-          <summary className="min-h-11 cursor-pointer list-none px-3 py-2 text-xs font-bold text-neutral-600 dark:text-neutral-300">
-            Cakupan seluruh tubuh &amp; jalur multiskala (13 sistem · 10 skala · usia/jenis kelamin)
+          <summary aria-label="Cakupan seluruh tubuh & jalur multiskala (13 sistem, 10 skala, usia & jenis kelamin)" className="min-h-11 cursor-pointer list-none px-3 py-2 text-sm font-bold text-neutral-600 dark:text-neutral-300">
+            Cakupan
           </summary>
           <div className="border-t border-neutral-100 p-3 dark:border-white/5">
             <Suspense fallback={<p className="text-xs text-neutral-400">Memuat inventaris seluruh tubuh…</p>}>

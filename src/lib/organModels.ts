@@ -235,23 +235,23 @@ const DAFTAR_MODEL_RUJUKAN: OrganModel[] = (() => {
   return [
     ...UTAMA,
     {
-      id: 'pancreas-ducts', focusKey: 'pancreas', label: 'Pankreas & duktus', scientificName: 'Pancreas · Ductus pancreaticus',
+      id: 'pancreas-ducts', focusKey: 'pancreas', label: 'Pankreas', scientificName: 'Pancreas · Ductus pancreaticus',
       accent: '#d8b46e', illustrated: false, hotspots: [], sumber: 'bodyparts3d', jumlahBagian: 8,
     },
     {
-      id: 'brainstem-limbic', focusKey: null, label: 'Batang otak & limbik', scientificName: 'Truncus encephali · Cerebellum · Diencephalon',
+      id: 'brainstem-limbic', focusKey: null, label: 'Batang otak', scientificName: 'Truncus encephali · Cerebellum · Diencephalon',
       accent: '#9a78c2', illustrated: false, hotspots: [], sumber: 'bodyparts3d', jumlahBagian: 18,
     },
     {
-      id: 'intestinal-tract', focusKey: 'small-intestine', label: 'Saluran cerna', scientificName: 'Tractus gastrointestinalis',
+      id: 'intestinal-tract', focusKey: 'small-intestine', label: 'Usus', scientificName: 'Tractus gastrointestinalis',
       accent: '#d78b77', illustrated: false, hotspots: [], sumber: 'bodyparts3d', jumlahBagian: 62,
     },
     {
-      id: 'thymus', focusKey: null, label: 'Timus (imun)', scientificName: 'Thymus',
+      id: 'thymus', focusKey: null, label: 'Timus', scientificName: 'Thymus',
       accent: '#d8b58a', illustrated: false, hotspots: [], sumber: 'bodyparts3d', jumlahBagian: 2,
     },
     {
-      id: 'male-reproductive', focusKey: null, label: 'Reproduksi pria', scientificName: 'Organa genitalia masculina interna',
+      id: 'male-reproductive', focusKey: null, label: 'Prostat–testis', scientificName: 'Organa genitalia masculina interna',
       accent: '#c58f9a', illustrated: false, hotspots: [], sumber: 'bodyparts3d', jumlahBagian: 8,
     },
     {

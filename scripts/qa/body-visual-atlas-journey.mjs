@@ -66,13 +66,13 @@ try {
 
     const checks = vp.name === 'desktop'
       ? [
-          { btn: 'Pankreas & duktus', meshes: 8, pick: 'Pancreatic duct tree', sliceTest: true, shot: 'pancreas' },
-          { btn: 'Batang otak & limbik', meshes: 18, pick: 'Pituitary gland', sliceTest: false, shot: 'brainstem' },
-          { btn: 'Saluran cerna', meshes: 62, pick: 'Stomach', sliceTest: false, shot: 'intestine' },
-          { btn: 'Timus (imun)', meshes: 2, pick: 'Left lobe of thymus', sliceTest: false, shot: 'thymus' },
-          { btn: 'Reproduksi pria', meshes: 8, pick: 'Prostate', sliceTest: false, shot: 'male-repro' },
+          { btn: 'Pankreas', meshes: 8, pick: 'Pancreatic duct tree', sliceTest: true, shot: 'pancreas' },
+          { btn: 'Batang otak', meshes: 18, pick: 'Pituitary gland', sliceTest: false, shot: 'brainstem' },
+          { btn: 'Usus', meshes: 62, pick: 'Stomach', sliceTest: false, shot: 'intestine' },
+          { btn: 'Timus', meshes: 2, pick: 'Left lobe of thymus', sliceTest: false, shot: 'thymus' },
+          { btn: 'Prostat–testis', meshes: 8, pick: 'Prostate', sliceTest: false, shot: 'male-repro' },
         ]
-      : [{ btn: 'Pankreas & duktus', meshes: 8, pick: 'Pancreatic duct tree', sliceTest: true, shot: 'pancreas-mobile' }]
+      : [{ btn: 'Pankreas', meshes: 8, pick: 'Pancreatic duct tree', sliceTest: true, shot: 'pancreas-mobile' }]
 
     for (const c of checks) {
       await row.getByRole('button', { name: c.btn }).click(); await waitMesh(page, c.meshes)
@@ -125,7 +125,7 @@ try {
     HTMLCanvasElement.prototype.getContext = function (type, ...args) { return String(type).includes('webgl') ? null : orig.call(this, type, ...args) }
   })
   await fb.goto(`http://127.0.0.1:${port}/#/body-explorer`, { waitUntil: 'domcontentloaded' })
-  await fb.locator('#organ-dekat').getByRole('button', { name: 'Pankreas & duktus' }).click()
+  await fb.locator('#organ-dekat').getByRole('button', { name: 'Pankreas' }).click()
   const alertText = await fb.locator('#panggung-anatomi [role="alert"]').first().innerText({ timeout: 20000 })
   const fbCard = await fb.locator('[data-organ-usefulness-card="true"]').innerText()
   if (!/WebGL/i.test(alertText) || !/PMID:23637307/.test(fbCard) || fbErr.length) throw new Error(`WebGL fallback failed: ${alertText} ${fbErr.join('; ')}`)
@@ -135,7 +135,7 @@ try {
   net.on('pageerror', (e) => netErr.push(String(e)))
   await net.route('**/*.glb', (route) => route.abort('failed'))
   await net.goto(`http://127.0.0.1:${port}/#/body-explorer`, { waitUntil: 'domcontentloaded' })
-  await net.locator('#organ-dekat').getByRole('button', { name: 'Pankreas & duktus' }).click()
+  await net.locator('#organ-dekat').getByRole('button', { name: 'Pankreas' }).click()
   const netAlert = await net.locator('#panggung-anatomi [role="alert"]').first().innerText({ timeout: 20000 })
   const netCard = await net.locator('[data-organ-usefulness-card="true"]').innerText()
   if (!/Could not load/i.test(netAlert) || !/Lokasi:/i.test(netCard) || !/PMID:23637307/.test(netCard) || netErr.length) throw new Error(`Network fail fallback failed: ${netAlert}`)
