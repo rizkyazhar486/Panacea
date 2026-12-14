@@ -190,8 +190,8 @@ import {
 } from './domains/facility-architect/facilityStore.js'
 import { pasangRuteReviewManusia } from './modules/humanReview/http/routes.js'
 import { parseMeetCoordinates } from './modules/meets/domain/coordinates.js'
-import { repoHasilLab, repoRujukan, pasienDitugaskan, tugaskanStaf, cabutStaf, setStaffRole, STAFF_ROLES, CARE_TEAM_ROLES, dalamTimPerawatan, isiAwalTimPerawatan, daftarStaf, getUser } from './store.js'
-import { aksesSeluruhPasien, bolehAksesPasien, idPasienDiri, idPasienDicadangkan, klinisiAtauPemilik, saringKlinis, statusTautanPasien, terbitkanKodeTaut, tebusKodeTaut, tertautKe, timDariJejakKlinis } from './domains/clinical-records/aksesKlinis.js'
+import { repoHasilLab, repoRujukan, pasienDitugaskan, tugaskanStaf, cabutStaf, setStaffRole, STAFF_ROLES, CARE_TEAM_ROLES, dalamTimPerawatan, isiAwalTimPerawatan, riwayatAksesDarurat, simpanAksesDarurat, daftarStaf, getUser } from './store.js'
+import { aksesSeluruhPasien, bolehAksesPasien, idPasienDiri, idPasienDicadangkan, klinisiAtauPemilik, saringKlinis, statusTautanPasien, terbitkanKodeTaut, tebusKodeTaut, tertautKe, timDariJejakKlinis, bukaAksesDarurat, aksesDaruratBerlaku } from './domains/clinical-records/aksesKlinis.js'
 import { pemeriksaanTetapSama, terapkanSimpanRekam, tandaTanganDitolak, tutupKunjungan } from './domains/clinical-records/rekamKlinis.js'
 import { sambung, protokolKini, susunPenilaian, susunKeselamatan, susunAdjudikasi, susunUsabilitas, type IdentitasPenilai } from './domains/clinical-records/validasiLedger.js'
 import { parseHealthWebhookPayload, extractHeartRateSeries, extractSleepSessions, newestSampleDate } from './domains/push/healthWebhook.js'
@@ -960,7 +960,7 @@ app.post('/api/second-opinion/:id/complete', requireAuth, (req, res) => {
 // --- clinical (patients + EMR + vitals/supportive + education) ---
 // Siapa boleh membaca/menulis rekam klinis pasien tertentu (lihat domains/clinical-records/aksesKlinis.ts).
 // Klinisi hanya melihat pasien dalam tim perawatannya (penugasan eksplisit); pemilik melihat semua, setiap akses diaudit.
-const bolehPasien = (u: User, patientId: string) => bolehAksesPasien(u, patientId, isOwner(u), findUserBySelfPatientId, (pid) => tertautKe(u, pid, getTautan()), (pid) => dalamTimPerawatan(pid, u.id))
+const bolehPasien = (u: User, patientId: string) => bolehAksesPasien(u, patientId, isOwner(u), findUserBySelfPatientId, (pid) => tertautKe(u, pid, getTautan()), (pid) => dalamTimPerawatan(pid, u.id) || aksesDaruratBerlaku(riwayatAksesDarurat(), pid, u.id, new Date()))
 app.get('/api/clinical', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
   addAudit(u, 'clinical.read')
@@ -1087,6 +1087,20 @@ app.delete('/api/clinical/link/:patientId', requireAuth, (req, res) => {
   hapusTautan(pid)
   addAudit(u, 'emr.unlinked', pid)
   res.json({ ok: true })
+})
+
+// Akses darurat (break-glass, EXT-F1-A): dokter terverifikasi membuka satu pasien di luar timnya untuk 4 jam,
+// dengan kode alasan dan catatan; diaudit dan dilaporkan ke pemilik. Maks 5 per dokter per 24 jam.
+app.post('/api/clinical/break-glass', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  const c = getClinical()
+  const h = bukaAksesDarurat((req.body ?? {}) as Record<string, unknown>, u, new Date(), riwayatAksesDarurat(),
+    (pid) => c.patients.some((p) => p?.id === pid) || Object.prototype.hasOwnProperty.call(c.records, pid))
+  if (!h.ok) { addAudit(u, `emr.break_glass.rejected:${h.alasan}`, typeof req.body?.patientId === 'string' ? req.body.patientId.slice(0, 96) : undefined); return res.status(h.status).json({ error: h.alasan }) }
+  simpanAksesDarurat(h.akses)
+  addAudit(u, `emr.break_glass:${h.akses.alasan}`, h.akses.patientId)
+  alertOwner('Break-glass access opened', `${h.akses.alasan} until ${h.akses.berakhir} (audit has the clinician and patient)`)
+  res.json({ ok: true, patientId: h.akses.patientId, reason: h.akses.alasan, expiresAt: h.akses.berakhir })
 })
 
 // Semua encounter pasien (newest first). Akses identik dengan rekam klinis.

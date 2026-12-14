@@ -159,6 +159,7 @@ const SESSION: readonly string[] = [
 ]
 
 const CLINICIAN: readonly string[] = [
+  'POST /api/clinical/break-glass',
   'GET /api/clinical/patient/:patientId/link-status',
   'GET /api/ai/codemax/environment',
   'POST /api/ai/codemax/doctor-emr',

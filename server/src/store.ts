@@ -109,6 +109,8 @@ export interface Clinical {
   penugasanStaf?: Record<string, string[]>
   /** Kapan tim perawatan klinisi diisi awal dari jejak klinis (sekali saja; setelah itu hanya penugasan eksplisit). */
   timPerawatanDiisiPada?: string
+  /** Akses darurat (break-glass) klinisi: append-only, terbatas waktu; lihat aksesKlinis.ts. */
+  aksesDarurat?: import('./domains/clinical-records/aksesKlinis.js').AksesDarurat[]
 }
 
 export interface VisitMembership {
@@ -969,6 +971,8 @@ export function pasienDitugaskan(userId: string): string[] {
 export function daftarStaf(): User[] { return db.users.filter((x) => STAFF_ROLES.includes(x.role)) }
 /** Peran yang boleh masuk tim perawatan pasien lewat penugasan pemilik: klinisi (dokter) dan staf perawat/lab. */
 export const CARE_TEAM_ROLES: readonly Role[] = ['dokter', ...STAFF_ROLES]
+export function riwayatAksesDarurat() { return ensureClinical().aksesDarurat ?? [] }
+export function simpanAksesDarurat(a: import('./domains/clinical-records/aksesKlinis.js').AksesDarurat) { (ensureClinical().aksesDarurat ??= []).push(a); save() }
 export function dalamTimPerawatan(patientId: string, userId: string): boolean {
   const p = ensureClinical().penugasanStaf ?? {}
   return Object.prototype.hasOwnProperty.call(p, patientId) && Boolean(p[patientId]?.includes(userId))
