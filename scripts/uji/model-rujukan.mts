@@ -75,3 +75,21 @@ for (const [i, part] of glb.nodes.entries()) {
   assert.match(part.name, i < 2 ? /^Gingiva of (upper|lower) jaw$/ : / tooth$/)
   assert.equal(part.mesh, i)
 }
+
+const orbit = modelRujukan('orbital-nerves')
+assert.equal(orbit?.jumlahBagian, 20)
+assert.match(barisAsal(orbit!), /laki-laki dewasa/)
+const data = readFileSync(new URL('../../public/' + jalurModel(orbit!), import.meta.url))
+const atlas = JSON.parse(data.toString('utf8', 20, 20 + data.readUInt32LE(12)))
+assert.equal(atlas.asset.extras.license, glb.asset.extras.license)
+assert.equal(atlas.nodes.length, 20)
+const concepts = new Set<string>()
+for (const [i, node] of atlas.nodes.entries()) {
+  assert.match(node.name, i < 10 ? /left/i : /right/i)
+  assert.match(node.extras.concept, /^FMA\d+$/)
+  concepts.add(node.extras.concept)
+  const position = atlas.meshes[node.mesh].primitives[0].attributes.POSITION
+  const bounds = atlas.accessors[position]
+  assert.ok(i < 10 ? bounds.min[0] > 0 : bounds.max[0] < 0)
+}
+assert.equal(concepts.size, 20)

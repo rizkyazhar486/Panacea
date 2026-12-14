@@ -751,11 +751,20 @@ export function BodyExplorer() {
               </button>
             ))}
           </div>
-          {modelDekat?.id === 'dentition' ? (
+          {modelDekat && (modelDekat.id === 'dentition' || modelDekat.id === 'orbital-nerves') ? (
             <div lang="id" className="mt-2 text-xs leading-relaxed text-neutral-700 dark:text-neutral-200">
               <p className="font-semibold">{barisAsal(modelDekat)}</p>
-              <p>28 gigi permanen tanpa gigi bungsu dan dua bagian gusi. Tulang rahang tidak ditampilkan sehingga akar gigi terlihat. Gigi seri memotong, taring merobek, dan geraham menghaluskan makanan.</p>
-              <a className="inline-flex min-h-11 items-center underline" href="https://my.clevelandclinic.org/health/body/24655-teeth" target="_blank" rel="noopener noreferrer">Fungsi gigi · Cleveland Clinic</a>
+              {modelDekat.id === 'orbital-nerves' ? (
+                <>
+                  <p>Cabang saraf oftalmikus membawa sinyal rasa dari dahi, kelopak mata atas, dan kornea. Model menampilkan sebagian saraf rongga mata serta ganglion siliaris. Biru kehijauan menandai sisi kiri tubuh dan krem sisi kanan.</p>
+                  <a className="inline-flex min-h-11 items-center underline" href="https://www.ncbi.nlm.nih.gov/books/NBK551641/" target="_blank" rel="noopener noreferrer">Fungsi saraf · StatPearls</a>
+                </>
+              ) : (
+                <>
+                  <p>28 gigi permanen tanpa gigi bungsu dan dua bagian gusi. Tulang rahang tidak ditampilkan sehingga akar gigi terlihat. Gigi seri memotong, taring merobek, dan geraham menghaluskan makanan.</p>
+                  <a className="inline-flex min-h-11 items-center underline" href="https://my.clevelandclinic.org/health/body/24655-teeth" target="_blank" rel="noopener noreferrer">Fungsi gigi · Cleveland Clinic</a>
+                </>
+              )}
               <a className="ml-3 inline-flex min-h-11 items-center underline" href="/organs-atlas/CREDITS.txt" target="_blank" rel="noopener noreferrer">Sumber &amp; lisensi</a>
             </div>
           ) : modelDekat && (

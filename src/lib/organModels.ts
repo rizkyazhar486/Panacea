@@ -229,6 +229,10 @@ export function daftarModelRujukan(): OrganModel[] {
       id: 'dentition', focusKey: null, label: 'Gigi & gusi', scientificName: 'Dentes et gingiva',
       accent: '#da9086', illustrated: false, hotspots: [], sumber: 'bodyparts3d', jumlahBagian: 30,
     },
+    {
+      id: 'orbital-nerves', focusKey: null, label: 'Saraf orbita', scientificName: 'Nervus ophthalmicus · Ganglion ciliare',
+      accent: '#54dbdf', illustrated: false, hotspots: [], sumber: 'bodyparts3d', jumlahBagian: 20,
+    },
     ...ORGAN_ATLAS.filter((m) => m.sumber === 'bodyparts3d' && !sudah.has(m.focusKey)),
   ]
 }
@@ -239,7 +243,7 @@ export function modelForFocus(focusKey: string): OrganModel | undefined {
 
 /** Satu baris di layar pertama. Lisensi lengkap ada di catatanModel dan di bagian sumber. */
 export function barisAsal(m: OrganModel): string {
-  if (m.id === 'dentition') return 'Model referensi · laki-laki dewasa · BodyParts3D 4.0 · CC BY-SA 2.1 JP'
+  if (m.id === 'dentition' || m.id === 'orbital-nerves') return 'Model referensi · laki-laki dewasa · BodyParts3D 4.0 · CC BY-SA 2.1 JP'
   const n = m.jumlahBagian
   const hitung = n == null ? '' : `${n} structures · `
   if (m.sumber === 'z-anatomy') return `${hitung}Z-Anatomy · not this person · revision unpinned`
@@ -250,7 +254,7 @@ export function barisAsal(m: OrganModel): string {
 
 /** Satu kalimat asal, sesuai berkas yang benar-benar dimuat. */
 export function catatanModel(m: OrganModel): string {
-  if (m.id === 'dentition') return 'Model referensi · laki-laki dewasa · BodyParts3D 4.0 · CC BY-SA 2.1 JP'
+  if (m.id === 'dentition' || m.id === 'orbital-nerves') return 'Model referensi · laki-laki dewasa · BodyParts3D 4.0 · CC BY-SA 2.1 JP'
   const n = m.jumlahBagian
   const hitung = n == null ? '' : n === 1 ? 'One named structure. ' : `${n} named structures. `
   const batas = 'It is not this person’s anatomy, and the source revision of the cut is not pinned.'
