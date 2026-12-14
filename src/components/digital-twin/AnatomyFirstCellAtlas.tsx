@@ -354,7 +354,9 @@ export function AnatomyFirstCellAtlas() {
     }
 
     const mitochondriaMaterial = new THREE.MeshPhysicalMaterial({ color: 0xa85545, roughness: 0.47, clearcoat: 0.08 })
-    const cristaMaterial = new THREE.MeshStandardMaterial({ color: 0xf0ad8f, roughness: 0.56 })
+    // Original educational mesh; profile dimensions are illustrative, not measurements.
+    const cutawayOuterMaterial = new THREE.MeshStandardMaterial({ color: 0xda7858, roughness: 0.55, side: THREE.DoubleSide })
+    const cutawayInnerMaterial = new THREE.MeshStandardMaterial({ color: 0xffd38a, roughness: 0.6, side: THREE.DoubleSide })
     const mitochondria = [
       [-1.22, 0.70, 0.18, -0.35], [1.10, 0.55, -0.34, 0.28], [-1.25, -0.64, -0.18, 0.42],
       [1.12, -0.62, 0.27, -0.24], [0.68, 0.08, 0.73, 0.52], [-0.70, 0.12, -0.73, -0.48],
@@ -369,16 +371,28 @@ export function AnatomyFirstCellAtlas() {
       body.userData.label = 'Mitochondrial outer membrane'
       body.userData.structureId = 'mitochondria'
       group.add(body)
-      for (let c = -2; c <= 2; c += 1) {
-        const points: THREE.Vector3[] = []
-        for (let p = 0; p < 9; p += 1) {
-          const tx = -0.34 + p * 0.085
-          points.push(new THREE.Vector3(tx, Math.sin(p * 1.22 + c) * 0.06 + c * 0.035, 0.20))
+      body.userData.mitoView = 'overview'
+      if (index === 0) {
+        // Outer membrane and the continuous, inward-folded inner membrane are
+        // separate half-shells. The open side shows their spatial relationship.
+        const contour = (inner: boolean) => Array.from({ length: 97 }, (_, step) => {
+          const u = step / 48 - 1
+          const envelope = Math.sqrt(Math.max(0, 1 - u * u))
+          const folds = inner ? [-0.61, -0.36, -0.12, 0.12, 0.36, 0.61].reduce(
+            (sum, centre) => sum + Math.exp(-Math.pow((u - centre) / 0.035, 2)), 0,
+          ) : 0
+          return new THREE.Vector2((inner ? 0.17 : 0.21) * envelope * (1 - 0.63 * folds), u * (inner ? 0.47 : 0.51))
+        })
+        for (const inner of [false, true]) {
+          const material = inner ? cutawayInnerMaterial : cutawayOuterMaterial
+          const shell = new THREE.Mesh(new THREE.LatheGeometry(contour(inner), 32, Math.PI / 2, Math.PI), material)
+          shell.rotation.z = -Math.PI / 2
+          shell.userData.label = inner ? 'Membran dalam dan krista' : 'Membran luar mitokondria'
+          shell.userData.structureId = 'mitochondria'
+          shell.userData.mitoView = 'detail'
+          shell.visible = false
+          group.add(shell)
         }
-        const crista = new THREE.Mesh(tube(points, 0.007, 5), cristaMaterial.clone())
-        crista.userData.label = 'Mitochondrial cristae'
-        crista.userData.structureId = 'mitochondria'
-        group.add(crista)
       }
       root.add(group)
     })
@@ -576,10 +590,21 @@ export function AnatomyFirstCellAtlas() {
     if (!api || !ready) return
     for (const [id, objects] of structureRef.current.entries()) {
       const visible = focus === 'all' || id === focus || (focus !== 'membrane' && focus !== 'cytoplasm' && id === 'membrane')
-      objects.forEach((object) => { object.visible = visible })
+      objects.forEach((object, index) => {
+        const mitoDetail = id === 'mitochondria' && focus === 'mitochondria'
+        object.visible = visible && (!mitoDetail || index === 0)
+        if (id === 'mitochondria') {
+          object.children.forEach((child) => {
+            child.visible = child.userData.mitoView === (mitoDetail ? 'detail' : 'overview')
+          })
+        }
+      })
     }
     if (focus === 'all') fitObject(api.camera, api.controls, api.root, 1.45)
-    else {
+    else if (focus === 'mitochondria') {
+      const exemplar = structureRef.current.get(focus)?.[0]
+      if (exemplar) fitObject(api.camera, api.controls, exemplar, 1.8)
+    } else {
       const objects = structureRef.current.get(focus) ?? []
       const group = new THREE.Group()
       objects.forEach((object) => group.add(object.clone(false)))
@@ -649,6 +674,9 @@ export function AnatomyFirstCellAtlas() {
         <aside className="border-t border-white/10 bg-[#080d12] p-3 xl:border-l xl:border-t-0">
           <div className="text-[8px] font-medium uppercase tracking-[.13em] text-white/35">Anatomical components</div>
           <div aria-live="polite" lang="id" className="mt-2 rounded-xl border border-cyan-300/20 bg-cyan-300/5 p-3">
+            {focus === 'mitochondria' && (
+              <p className="mb-2 text-xs text-white/80">Potongan skematik, bukan ukuran nyata. Jingga: membran luar. Kuning: membran dalam dan lipatannya (krista).</p>
+            )}
             <h3 className="text-xs font-semibold text-cyan-200">{STRUCTURES.find((item) => item.id === explained)?.label}</h3>
             <p className="mt-1 text-xs leading-relaxed text-white/80">{STRUCTURE_EXPLANATIONS[explained]}</p>
             <a
