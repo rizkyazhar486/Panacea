@@ -19,3 +19,11 @@ test('offline preload executes the supplied manifest and reports progress agains
   assert.match(component, /await pages\[i\]\.imp\(\)/, 'all manifest entries are executed')
   assert.match(component, /pages\.length/, 'progress denominator equals supplied manifest')
 })
+
+test('module preload failures cannot be displayed as offline readiness', () => {
+  const component = read('src/components/ui/OfflineReady.tsx')
+  assert.doesNotMatch(component, /pmd_offline_ready_v1|Ready to use offline|Works without internet/)
+  assert.match(component, /await pages\[i\]\.imp\(\)\s*loaded\+\+/)
+  assert.match(component, /failed\.push\(pages\[i\]\.label\)/)
+  assert.match(component, /Akses tanpa internet belum diverifikasi/)
+})
