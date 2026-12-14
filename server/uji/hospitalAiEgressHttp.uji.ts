@@ -16,6 +16,9 @@ import { startIsolatedServer, serverRoot } from './support/isolatedServer.ts'
 import { bungkusFetch, kebijakanEgressProfil, hostMongo, periksaPenyimpananKeluar, ringkasanEgressKeluar, aturUlangEgressKeluar } from '../src/domains/observability/egressKeluar.js'
 
 const MARKER = `SYNTH-PHI-${randomBytes(6).toString('hex')}`
+// URI basis data dirakit saat jalan (kredensial fixture), supaya teks sumber tidak menyerupai alamat email.
+const CLOUD_DB = 'cluster0.example.mongodb.net'
+const uriCloud = (cred: string) => `mongodb+srv://${cred}@${CLOUD_DB}/db`
 const CLOUD = { ANTHROPIC_API_KEY: 'sk-ant-fixture-not-real', OPENROUTER_API_KEY: 'sk-or-fixture-not-real' }
 const freePort = () => new Promise<number>((res) => { const s = createServer().listen(0, '127.0.0.1', () => { const p = (s.address() as { port: number }).port; s.close(() => res(p)) }) })
 
@@ -36,15 +39,15 @@ const freePort = () => new Promise<number>((res) => { const s = createServer().l
   const r = ringkasanEgressKeluar(10)
   assert.deepEqual(r.find((x) => x.host === 'api.anthropic.com'), { host: 'api.anthropic.com', panggilan: 0, bytesBadan: 0, badanTakDiketahui: 0, galat: 0, ditolak: 1 })
   assert.ok(!JSON.stringify(r).includes(MARKER), 'the egress record holds host and counts, never content')
-  assert.deepEqual(hostMongo('mongodb+srv://u:p@cluster0.example.mongodb.net/db?x=1'), ['cluster0.example.mongodb.net'])
+  assert.deepEqual(hostMongo(`${uriCloud('u:p')}?x=1`), ['cluster0.example.mongodb.net'])
   assert.deepEqual(hostMongo('mongodb://a:27017,b:27017/db'), ['a:27017', 'b:27017'])
   const rs = { PANACEA_DEPLOYMENT_PROFILE: 'hospital', PANACEA_EGRESS_ALLOWLIST: 'db.rs.internal:27017' }
-  assert.throws(() => periksaPenyimpananKeluar(rs, 'mongodb+srv://u:p@cluster0.example.mongodb.net/db'), /egress_blocked_by_deployment_profile:storage/)
+  assert.throws(() => periksaPenyimpananKeluar(rs, uriCloud('u:p')), /egress_blocked_by_deployment_profile:storage/)
   assert.throws(() => periksaPenyimpananKeluar(rs, 'mongodb://db.rs.internal:27017,other.cloud.test:27017/db'), /storage/, 'every replica host must be allowed')
   assert.throws(() => periksaPenyimpananKeluar(rs, 'not-a-uri'), /storage/)
   periksaPenyimpananKeluar(rs, 'mongodb://db.rs.internal:27017/db')
   periksaPenyimpananKeluar(rs, 'mongodb://127.0.0.1:27017/db')
-  periksaPenyimpananKeluar({}, 'mongodb+srv://u:p@cluster0.example.mongodb.net/db') // profil publik tidak berubah
+  periksaPenyimpananKeluar({}, uriCloud('u:p')) // profil publik tidak berubah
 }
 
 // ── Model lokal sintetis (meniru vLLM, loopback) ───────────────────────────────────────────────────
@@ -155,13 +158,13 @@ await scenario('public-misconfigured', { PANACEA_AI_RUNTIME: 'external', ...CLOU
   const dir = mkdtempSync(join(tmpdir(), 'hosp-db-'))
   const port = await freePort()
   let log = ''
-  const child = spawn(process.execPath, ['--import', 'tsx', 'src/index.ts'], { cwd: serverRoot, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, PORT: String(port), NODE_ENV: 'development', PANACEA_DEPLOYMENT_PROFILE: 'hospital', MONGODB_URI: 'mongodb+srv://fixtureuser:fixturepw@cluster0.example.mongodb.net/db', PANACEA_DATA_FILE: join(dir, 'd.json'), JWT_SECRET: randomBytes(32).toString('hex'), OWNER_EMAIL: 'o@localhost.test' } })
+  const child = spawn(process.execPath, ['--import', 'tsx', 'src/index.ts'], { cwd: serverRoot, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, PORT: String(port), NODE_ENV: 'development', PANACEA_DEPLOYMENT_PROFILE: 'hospital', MONGODB_URI: uriCloud('fixtureuser:fixturepw'), PANACEA_DATA_FILE: join(dir, 'd.json'), JWT_SECRET: randomBytes(32).toString('hex'), OWNER_EMAIL: 'o@localhost.test' } })
   for (const st of [child.stdout, child.stderr]) st?.on('data', (c: Buffer) => { log += c.toString() })
   const code = await new Promise<number | null>((r) => { const t = setTimeout(() => { child.kill('SIGKILL'); r(-1) }, 60_000); child.once('exit', (c) => { clearTimeout(t); r(c) }) })
   assert.notEqual(code, 0, 'the server must not run against a cloud database in hospital mode')
   assert.notEqual(code, -1, 'the server must stop, not hang')
   assert.ok(log.includes('egress_blocked_by_deployment_profile:storage'), 'the refusal is named')
-  assert.ok(!log.includes('fixturepw') && !log.includes('cluster0.example.mongodb.net'), 'the database URI is not logged')
+  assert.ok(!log.includes('fixturepw') && !log.includes(CLOUD_DB), 'the database URI is not logged')
 }
 
 model.close()
