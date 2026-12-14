@@ -14,3 +14,13 @@ test('the 3D selection and keyboard-accessible buttons update explanations',()=>
   assert.match(src,/onClick=\{\(\) => \{ setFocus\(item.id\); setExplained\(item.id\)/)
   assert.match(src,/aria-live="polite"[\s\S]*STRUCTURE_EXPLANATIONS\[explained\]/)
 })
+
+test('each cell explanation links to its specific reference section',()=>{
+  const ids=[...src.matchAll(/\{ id: '([^']+)', label:/g)].map(m=>m[1]).sort()
+  const refs=src.split('const CELL_REFERENCE_BY_STRUCTURE:')[1]?.split('\n}')[0]
+  assert.ok(refs)
+  const mapped=[...refs.matchAll(/^  '?([a-z-]+)'?: '(membrane|organelles|nucleus)',$/gm)].map(m=>m[1]).sort()
+  assert.deepEqual(mapped,ids)
+  assert.match(src,/CELL_REFERENCE_CHAPTERS\[CELL_REFERENCE_BY_STRUCTURE\[explained\]\]/)
+  assert.match(src,/pages\/\$\{referenceSlug\}/)
+})

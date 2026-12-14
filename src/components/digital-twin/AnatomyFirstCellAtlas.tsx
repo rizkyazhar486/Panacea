@@ -143,6 +143,32 @@ const STRUCTURE_EXPLANATIONS: Record<StructureId, string> = {
   "cytoskeleton": "Jaringan filamen protein membantu sel mempertahankan bentuk, mengatur gerakan, dan mengangkut muatan di dalam sel.",
 }
 
+const CELL_REFERENCE_CHAPTERS = {
+  membrane: ['3.1', '3-1-the-cell-membrane', 'Membran sel'],
+  organelles: ['3.2', '3-2-the-cytoplasm-and-cellular-organelles', 'Sitoplasma dan organel'],
+  nucleus: ['3.3', '3-3-the-nucleus-and-dna-replication', 'Nukleus dan DNA'],
+} as const
+
+const CELL_REFERENCE_BY_STRUCTURE: Record<StructureId, keyof typeof CELL_REFERENCE_CHAPTERS> = {
+  all: 'organelles',
+  membrane: 'membrane',
+  cytoplasm: 'organelles',
+  nucleus: 'nucleus',
+  'nuclear-pore': 'nucleus',
+  chromatin: 'nucleus',
+  nucleolus: 'nucleus',
+  mitochondria: 'organelles',
+  'rough-er': 'organelles',
+  'smooth-er': 'organelles',
+  ribosome: 'organelles',
+  golgi: 'organelles',
+  lysosome: 'organelles',
+  peroxisome: 'organelles',
+  vesicle: 'organelles',
+  centrosome: 'organelles',
+  cytoskeleton: 'organelles',
+}
+
 function structureIdForObject(object: THREE.Object3D): StructureId | null {
   let current: THREE.Object3D | null = object
   while (current) {
@@ -170,6 +196,7 @@ export function AnatomyFirstCellAtlas() {
   const [quality, setQuality] = useState<Quality>('balanced')
   const [selected, setSelected] = useState('Whole-cell anatomy')
   const [explained, setExplained] = useState<StructureId>('all')
+  const [referenceSection, referenceSlug, referenceTitle] = CELL_REFERENCE_CHAPTERS[CELL_REFERENCE_BY_STRUCTURE[explained]]
   const [ready, setReady] = useState(false)
   const [error, setError] = useState('')
 
@@ -624,8 +651,15 @@ export function AnatomyFirstCellAtlas() {
           <div aria-live="polite" lang="id" className="mt-2 rounded-xl border border-cyan-300/20 bg-cyan-300/5 p-3">
             <h3 className="text-xs font-semibold text-cyan-200">{STRUCTURES.find((item) => item.id === explained)?.label}</h3>
             <p className="mt-1 text-xs leading-relaxed text-white/80">{STRUCTURE_EXPLANATIONS[explained]}</p>
+            <a
+              className="mt-2 inline-block text-xs text-cyan-200 underline"
+              href={`https://openstax.org/books/anatomy-and-physiology-2e/pages/${referenceSlug}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Sumber: OpenStax, Anatomi dan Fisiologi 2e §{referenceSection} · {referenceTitle}
+            </a>
           </div>
-          <a className="mt-2 inline-block text-xs text-cyan-200 underline" href="https://openstax.org/books/anatomy-and-physiology-2e/pages/3-introduction" target="_blank" rel="noreferrer">Referensi: OpenStax, bab sel</a>
           <div className="mt-2 max-h-[610px] space-y-1 overflow-y-auto pr-1">
             {STRUCTURES.map((item) => (
               <button
