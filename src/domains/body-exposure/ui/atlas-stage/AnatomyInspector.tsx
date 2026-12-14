@@ -73,7 +73,7 @@ export function StructureCard({ structure, layer, truthClass, isolated = false, 
           <p style={{ margin: 0, color: TONE.ref }}><b>Hormon/Imun:</b> {knowledge.scaleDown.hormoneOrImmuneLink}</p>
         )}
         <div style={{ fontSize: 11, color: TONE.faint }}>Sumber: {knowledge.citations.join(' · ')}</div>
-        {onOpenScale && (
+        {onOpenScale && knowledge.systemId !== 'unknown' && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 2 }}>
             <button type="button" onClick={() => onOpenScale(knowledge.scaleDown.scaleTarget, knowledge.scaleDown.moleculeId ?? null)} className="as-focus as-hover as-fade" style={{ ...subtleButton, minHeight: 34, padding: '0 10px', fontSize: 11 }}>
               Buka Skala Berikutnya ({knowledge.scaleDown.scaleTarget}) →

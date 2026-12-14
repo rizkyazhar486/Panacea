@@ -75,6 +75,9 @@ for (const sample of [
   assert.ok(k.location && k.functionSummary && k.mechanismSummary && k.scaleUp && k.citations.length >= 2, sample)
   assert.match(k.reviewStatus, /clinically_reviewed=false/)
 }
+assert.equal(describeStructureKnowledge('Heart').systemId, 'cardiovascular')
+assert.equal(describeStructureKnowledge('Left adrenal gland').systemId, 'endocrine')
+assert.equal(describeStructureKnowledge('Unmapped geometry').systemId, 'unknown')
 const fallback = describeStructureKnowledge('', 'nervous')
 assert.equal(fallback.systemId, 'nervous')
 
