@@ -267,7 +267,7 @@ app.use('/api/health-webhook', express.json({ limit: '12mb' }))
 
 app.use(cookieParser())
 // CSRF: aksi yang mengubah keadaan dengan cookie sesi wajib datang dari origin aplikasi (lihat shared/csrfOrigin.ts).
-app.use(penjagaCsrf(config.corsOrigins, SESSION_COOKIE_NAME, (req, alasan) => console.log('[csrf] ditolak', req.method, jalurAman(req), alasan)))
+app.use(penjagaCsrf(config.corsOrigins, SESSION_COOKIE_NAME, (_req, alasan) => console.log('[csrf] ditolak', alasan)))
 app.use(
   cors({
     origin: (origin, cb) => {
