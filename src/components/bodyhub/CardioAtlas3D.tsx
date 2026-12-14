@@ -101,6 +101,23 @@ export function CardioAtlas3D(props: CardioProps) {
         )}
       </div>
 
+      <details lang="id" className="rounded-xl border border-neutral-200 p-3 dark:border-white/10">
+        <summary className="cursor-pointer text-sm font-semibold">Dari dinding jantung ke sarkomer</summary>
+        <dl className="mt-3 space-y-2 text-sm leading-relaxed">
+          <div><dt className="font-semibold">Organ · Jantung</dt><dd>Dinding ruang jantung mengandung miokardium. Saat miokardium berkontraksi, tekanan di dalam ruang naik dan mendorong darah melewati katup yang terbuka.</dd></div>
+          <div><dt className="font-semibold">Jaringan · Miokardium</dt><dd>Sel otot yang bercabang saling terhubung di diskus interkalaris. Sambungan mekanis membantu meneruskan tarikan, sedangkan gap junction membantu sinyal listrik menyebar ke sel tetangga.</dd></div>
+          <div><dt className="font-semibold">Sel · Kardiomiosit kontraktil</dt><dd>Sel ini berisi miofibril yang tersusun dari unit-unit berulang bernama sarkomer. Mitokondria membantu memasok ATP untuk kerja kontraksi dan pemulihan sel.</dd></div>
+          <div><dt className="font-semibold">Struktur · Sarkomer</dt><dd>Sarkomer membentang antara dua garis Z. Saat filamen tipis bergeser melewati filamen tebal, kedua garis Z mendekat tanpa filamennya sendiri memendek.</dd></div>
+          <div><dt className="font-semibold">Protein · Aktin dan miosin</dt><dd>Ketika kalsium membuka akses ke tempat ikat pada aktin, kepala miosin dapat menggunakan siklus berbasis ATP untuk menarik filamen tipis. Tarikan dari banyak sarkomer ikut menghasilkan kontraksi jaringan.</dd></div>
+        </dl>
+        <p className="mt-3 text-xs">Peta konsep edukasi: model 3D di atas tidak menampilkan jaringan, sel, atau sarkomer sebagai aset terpisah dan bukan rekonstruksi pasien.</p>
+        <p className="mt-2 text-xs">Bacaan: MedStudentNotes, <cite>Cellular and Molecular Biology Notes</cite>, edisi 2, bagian “Structure of a Typical Cell” dan “Muscle and Nervous Tissue”.</p>
+        <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs">
+          <li><a className="underline" href="https://openstax.org/books/anatomy-and-physiology-2e/pages/19-2-cardiac-muscle-and-electrical-activity" target="_blank" rel="noreferrer">OpenStax §19.2 · Otot jantung</a></li>
+          <li><a className="underline" href="https://openstax.org/books/anatomy-and-physiology-2e/pages/10-3-muscle-fiber-contraction-and-relaxation" target="_blank" rel="noreferrer">OpenStax §10.3 · Mekanisme kontraksi</a></li>
+        </ul>
+      </details>
+
       <p className="sr-only" aria-live="polite">
         {mode === 'atlas' ? 'Circulation atlas 3D active.' : 'Cardiac cycle 3D active.'}
       </p>
