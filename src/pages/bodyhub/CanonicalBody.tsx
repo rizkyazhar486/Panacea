@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
@@ -174,11 +174,14 @@ export function CanonicalBody() {
   const [matrix, setMatrix] = useState<BodyMatrix | null>(null)
   const [error, setError] = useState('')
   const [retryCount, setRetryCount] = useState(0)
-  const [entryId, setEntryId] = useState('HUMAN.ADULT.MALE')
-  const [variantId, setVariantId] = useState<string | null>(null)
+  // A link such as #/body-exposure/canonical?body=HUMAN.ADULT.FEMALE&variant=... opens that body directly
+  // (the Body page's "whose body" picker uses it). An id the matrix does not hold falls back to the default.
+  const [params] = useSearchParams()
+  const [entryId, setEntryId] = useState(() => params.get('body') || 'HUMAN.ADULT.MALE')
+  const [variantId, setVariantId] = useState<string | null>(() => params.get('variant'))
   // default ringan di semua layar: muatan awal tiap tubuh ≤ 80.000 segitiga (gerbang check_web_budget.py)
   const [detail, setDetail] = useState<'light' | 'detailed'>('light')
-  const [enabled, setEnabled] = useState<Set<string>>(DEFAULT_ON)
+  const [enabled, setEnabled] = useState<Set<string>>(() => defaultSystems(params.get('body') ?? ''))
   const [mode, setMode] = useState<Mode>('normal')
   const [section, setSection] = useState<Section>('none')
   const [sectionPos, setSectionPos] = useState(0.5)
@@ -254,6 +257,9 @@ export function CanonicalBody() {
     fetch(`${BASE}respiration_model.json`).then((r) => (r.ok ? r.json() : null)).then((j) => { const p = parseRespiratoryModel(j); setRespModel(p.ok ? p.model : null) }).catch(() => setRespModel(null))
   }, [retryCount])
 
+  useEffect(() => {
+    if (matrix && !matrix.bodies.some((b) => b.body_id === entryId)) { setEntryId('HUMAN.ADULT.MALE'); setVariantId(null) }
+  }, [matrix, entryId])
   const body = matrix?.bodies.find((b) => b.body_id === entryId)
   const hasFiles = (id: string) => (matrix?.files ?? []).some((f) => f.startsWith(fileTag(id) + '.'))
   const variants = (body?.variants ?? []).filter((v) => hasFiles(v.body_id))
