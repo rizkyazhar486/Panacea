@@ -4,11 +4,11 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 const baca = (p: string) => readFileSync(p, 'utf8')
 const idx = baca('server/src/index.ts')
-assert.match(idx, /bolehAksesPasien\(u, patientId, isOwner\(u\), findUserBySelfPatientId, \(pid\) => tertautKe\(u, pid, getTautan\(\)\)\)/, 'tautan tidak ikut dalam pemeriksaan akses')
+assert.match(idx, /bolehAksesPasien\(u, patientId, isOwner\(u\), findUserBySelfPatientId, \(pid\) => tertautKe\(u, pid, getTautan\(\)\), \(pid\) => dalamTimPerawatan\(pid, u\.id\)\)/, 'tautan atau tim perawatan tidak ikut dalam pemeriksaan akses')
 assert.match(idx, /const \{ kodeTaut: _k, \.\.\.tanpaKode \} = c/, 'hash kode tautan dikirim ke klien')
 assert.match(idx, /tanpaKode : saringKlinis\(c,/)
 for (const a of ['emr.link_code_issued', 'emr.linked', 'emr.link_failed', 'emr.unlinked']) assert.ok(idx.includes(`'${a}'`), `peristiwa ${a} tidak diaudit`)
-assert.match(idx, /if \(t\.userId !== u\.id && !klinisiAtauPemilik\(u, isOwner\(u\)\)\) return res\.status\(403\)/, 'pihak lain dapat mencabut tautan')
+assert.match(idx, /if \(t\.userId !== u\.id && !bolehPasien\(u, pid\)\) return res\.status\(403\)/, 'pihak lain (di luar tim perawatan) dapat mencabut tautan')
 assert.match(idx, /app\.get\('\/api\/clinical\/patient\/:patientId\/link-status', requireAuth, \(req, res\) => \{\s*const actor = .*\n\s*if \(!klinisiAtauPemilik\(actor, isOwner\(actor\)\)\) return res\.status\(403\)/, 'status tautan sisi dokter tidak dijaga peran klinisi')
 assert.match(idx, /res\.json\(statusTautanPasien\(String\(req\.params\.patientId\), getTautan\(\)\)\)/, 'status tautan tidak membaca tautan sebenarnya')
 assert.match(baca('server/package.json'), /"uji": [^\n]*uji\/tautanPasien\.uji\.ts/, 'uji kernel tautan tidak dijalankan')
