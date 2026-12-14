@@ -54,6 +54,13 @@ export function aiConfigured(): boolean {
   return Boolean(process.env.ANTHROPIC_API_KEY || OPENROUTER_KEY)
 }
 
+/** Label model aktif untuk jejak klinis bila runtime dibatasi kebijakan; undefined = profil publik/eksternal. */
+export function aiRuntimeModelLabel(): string | undefined {
+  if (aiRuntime.mode === 'local-only') return `local/${aiRuntime.model}`
+  if (aiRuntime.mode === 'disabled') return 'disabled-by-policy'
+  return undefined
+}
+
 // Human-readable summary of the active AI provider/models (for startup logging).
 export function aiStatus(): string {
   if (aiRuntime.mode === 'local-only') return 'local-only (loopback; no external fallback)'

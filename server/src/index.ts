@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { middlewareObservabilitas, ringkasanObservabilitas, jalurAman, egressPerRute } from './domains/observability/observabilitas.js'
 import { pasangHealthRingan } from './domains/observability/healthRingan.js'
-import { bungkusFetch, ringkasanEgressKeluar } from './domains/observability/egressKeluar.js'
+import { bungkusFetch, ringkasanEgressKeluar, kebijakanEgressProfil } from './domains/observability/egressKeluar.js'
 import { bersihkanGalatKlien, catatGalatKlien, ringkasanGalatKlien, daftarGalatKlien } from './domains/observability/galatKlien.js'
 import { existsSync as adaBerkas, readFileSync as bacaBerkas } from 'node:fs'
 import { dirname as folderDari, join as gabungJalur } from 'node:path'
@@ -154,7 +154,7 @@ import {
 import { googleLogin, devLogin, currentUser, clearSession, revokeSessionToken, requireAuth } from './auth.js'
 import { emailOtpStart, emailOtpVerify, emailOtpLive } from './domains/identity/otp.js'
 import { putusanPengingat } from './domains/lifestyle/jadwal.js'
-import { aiMessages, aiConsult, aiVision, aiOperator, reviewApplicationText, draftSecondOpinion, generateOperatorBriefing, aiConfigured, aiStatus } from './ai.js'
+import { aiMessages, aiConsult, aiVision, aiOperator, reviewApplicationText, draftSecondOpinion, generateOperatorBriefing, aiConfigured, aiStatus, aiRuntimeModelLabel } from './ai.js'
 import { allowsSecondOpinionMarketplace } from './domains/clinical-records/secondOpinionPolicy.js'
 import { anatomyOntologyLookup, anatomyStructureLookup } from './domains/anatomy/anatomyOntology.js'
 import { anatomyImageLookup, pathologyImageLookup, histologyImageLookup, xrayImageLookup, ctImageLookup, mriImageLookup, exerciseImageLookup } from './domains/anatomy/anatomyImages.js'
@@ -226,7 +226,8 @@ const app = express()
 // not this API host, so a strict API-side CSP would only add risk of breaking
 // JSON clients without protecting the frontend).
 // Hitung panggilan keluar per host sekali di sini; semua integrasi memakai fetch global.
-globalThis.fetch = bungkusFetch(globalThis.fetch)
+// Profil non-publik (rumah sakit): hanya loopback + PANACEA_EGRESS_ALLOWLIST; selain itu ditolak sebelum koneksi.
+globalThis.fetch = bungkusFetch(globalThis.fetch, kebijakanEgressProfil(process.env))
 app.use(middlewareObservabilitas())
 app.use(helmet({ contentSecurityPolicy: false, crossOriginResourcePolicy: { policy: 'cross-origin' } }))
 app.set('trust proxy', 1) // behind Render's proxy — needed for correct client IPs in rate limiting
@@ -1789,13 +1790,15 @@ app.post('/api/ai/operator', requireAuth, (req, res) => {
 app.get('/api/ai/codemax/environment', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
   if (!klinisiAtauPemilik(u, isOwner(u))) return res.status(403).json({ error: 'not-clinician' })
-  const envStatus = resolveCodeMaxEnvironmentStatus({
-    satusehatReady: satusehatConfigured(),
-    icd11Ready: Boolean(icd11Configured),
-  })
+  const envStatus = statusLingkunganCodeMax()
   return res.json({ ok: true, environment: envStatus, aiStatus: aiStatus() })
 })
 
+// Kesiapan AI mengikuti runtime yang berlaku (profil rumah sakit: lokal atau mati), bukan sekadar adanya kunci cloud.
+function statusLingkunganCodeMax() {
+  const mentah = resolveCodeMaxEnvironmentStatus({ satusehatReady: satusehatConfigured(), icd11Ready: Boolean(icd11Configured) })
+  return { ...mentah, aiProviderConfigured: aiConfigured(), primaryModel: aiRuntimeModelLabel() ?? mentah.primaryModel }
+}
 app.post('/api/ai/codemax/doctor-emr', requireAuth, async (req, res) => {
   const u = (req as express.Request & { user: User }).user
   if (!klinisiAtauPemilik(u, isOwner(u))) return res.status(403).json({ error: 'not-clinician' })
@@ -1803,10 +1806,7 @@ app.post('/api/ai/codemax/doctor-emr', requireAuth, async (req, res) => {
   if (!parsed.ok || !parsed.value) {
     return res.status(400).json({ error: parsed.error ?? 'invalid_codemax_request' })
   }
-  const envStatus = resolveCodeMaxEnvironmentStatus({
-    satusehatReady: satusehatConfigured(),
-    icd11Ready: Boolean(icd11Configured),
-  })
+  const envStatus = statusLingkunganCodeMax()
   const result = await evaluateServerCodeMaxEncounter({
     request: parsed.value,
     clinicianId: u.id,

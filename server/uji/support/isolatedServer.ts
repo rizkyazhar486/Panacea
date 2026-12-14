@@ -25,7 +25,7 @@ function freePort(): Promise<number> {
   })
 }
 
-export async function startIsolatedServer(prefix: string, ownerEmail: string, options: { captureLogs?: boolean } = {}) {
+export async function startIsolatedServer(prefix: string, ownerEmail: string, options: { captureLogs?: boolean; env?: Record<string, string> } = {}) {
   const directory = mkdtempSync(join(tmpdir(), `panacea-${prefix}-`))
   const secret = randomBytes(32).toString('hex')
   const dataFile = join(directory, 'data.json')
@@ -47,6 +47,7 @@ export async function startIsolatedServer(prefix: string, ownerEmail: string, op
         VAPID_PUBLIC_KEY: '', VAPID_PRIVATE_KEY: '', MIDTRANS_SERVER_KEY: '', MIDTRANS_CLIENT_KEY: '',
         IRIS_API_KEY: '', IRIS_CREATOR_KEY: '', ANTHROPIC_API_KEY: '', OPENROUTER_API_KEY: '',
         GENOMICS_WORKER_URL: '', WHO_ICD_CLIENT_ID: '', WHO_ICD_CLIENT_SECRET: '',
+        ...(options.env ?? {}),
       },
     })
     const current = child

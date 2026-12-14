@@ -11,6 +11,7 @@ import { tulisAtomik, amankanBerkasRusak, catatBerhasil, catatGagal, BATAS_DOKUM
 import { dokumenInti, muatIrisan, pasangIrisan, pastikanIndeksIrisan, simpanIrisan, VERSI_IRISAN, statistikTulisIrisan, semaiSidikTulis, semaiSidikInti, kanonLengkap } from './irisanPenyimpanan.js'
 import { ambilEncounter, daftarEncounter, daftarRiwayatEncounter, simpanEncounter } from './domains/clinical-records/rekamEncounter.js'
 import { tambahkanLangganan, type LanggananPush } from './domains/push/pushSubscription.js'
+import { periksaPenyimpananKeluar } from './domains/observability/egressKeluar.js'
 
 // Batas kewajaran masukan teks pos (bukan aturan klinis): cukup longgar untuk teks nyata, cukup ketat agar satu akun tak menggembungkan berkas data.
 export const MAKS_CAPTION_POS = 5000
@@ -520,6 +521,9 @@ export async function initStore() {
     console.log('[store] file mode (set MONGODB_URI for permanent storage)')
     return
   }
+  // Profil rumah sakit: basis data di luar loopback/daftar izin = data pasien keluar. Gagal tertutup sebelum koneksi.
+  // Tanpa URI di log; proses berhenti alih-alih berjalan tanpa penyimpanan.
+  try { periksaPenyimpananKeluar(process.env, uri) } catch (e) { console.error(`[store] ${(e as Error).message}: refusing to start`); process.exit(1) }
   try {
     // Indirect specifier keeps tsc happy even before `npm install` adds the dep.
     const mongo: any = await import('mongodb' as string)
