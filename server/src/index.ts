@@ -133,6 +133,7 @@ import {
   getStats,
   addAudit,
   getAudit,
+  verifikasiJejakAudit,
   initStore,
   flushStore,
   type User,
@@ -2354,6 +2355,14 @@ app.get('/api/audit', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
   if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
   res.json({ entries: getAudit(300) })
+})
+// Bukti jejak audit tidak diubah: verifikasi rantai segel HMAC (hanya hitungan, indeks dan kepala rantai).
+app.get('/api/audit/verify', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
+  const hasil = verifikasiJejakAudit()
+  addAudit(u, hasil.ok ? 'audit.chain.verified' : `audit.chain.broken:${hasil.alasan}`)
+  res.json(hasil)
 })
 
 // --- owner stats dashboard ---
