@@ -61,7 +61,7 @@ const toEntry = (r: Row): KnowledgeEntry => ({
 export function describeStructureKnowledge(rawName: string, layerId?: string | null, extras?: { concept?: string; sourceId?: string }): StructureKnowledge {
   const clean = typeof rawName === 'string' ? rawName.trim() : ''
   const matched = ROWS.find((r) => r[0]?.test(clean))
-  const row = matched ?? (layerId && Object.hasOwn(LAYER_ROW, layerId) ? LAYER_ROW[layerId] : undefined)
+  const row = matched ?? (layerId && Object.prototype.hasOwnProperty.call(LAYER_ROW, layerId) ? LAYER_ROW[layerId] : undefined)
   if (!row) return {
     systemId: 'unknown', systemLabel: 'Sistem belum dipetakan', location: 'Belum dikonfirmasi',
     functionSummary: 'Belum ada penjelasan terverifikasi untuk struktur ini.',

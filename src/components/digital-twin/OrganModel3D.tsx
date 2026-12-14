@@ -222,9 +222,10 @@ export function OrganModel3D({ organ, tools, focusPart, selected, onSelect, ting
 
     const controls = new OrbitControls(camera, renderer.domElement)
     controls.enablePan = false
-    controls.enableDamping = true
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    controls.enableDamping = !reducedMotion
     controls.dampingFactor = 0.08
-    controls.autoRotate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    controls.autoRotate = !reducedMotion
     controls.autoRotateSpeed = 0.7
 
     let motion: { center: THREE.Vector3; end: THREE.Vector3; start: number; from: THREE.Vector3; target: THREE.Vector3 } | null = null
@@ -235,7 +236,7 @@ export function OrganModel3D({ organ, tools, focusPart, selected, onSelect, ting
       const size = bounds.getSize(new THREE.Vector3())
       const distance = Math.max(size.y, size.x / camera.aspect, size.z) * 2.7
       const end = center.clone().addScaledVector(camera.position.clone().sub(controls.target).normalize(), distance)
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (reducedMotion) {
         controls.target.copy(center)
         camera.position.copy(end)
         controls.update()

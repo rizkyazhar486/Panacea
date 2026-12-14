@@ -35,11 +35,23 @@ try {
         if (privateRoute.test(path)) sensitiveRequests++ })
       await page.addInitScript(() => {
         performance.setResourceTimingBufferSize(10000)
+        // Read the entire WebGL buffer after rendering, before compositing. Rounded
+        // CSS corners otherwise include pixels of the animated page behind the canvas.
+        const raf = window.requestAnimationFrame.bind(window)
+        window.requestAnimationFrame = cb => raf(time => {
+          cb(time)
+          if (window.captureFrame && window.drawnCanvas) {
+            window.captureFrame(window.drawnCanvas.toDataURL())
+            window.captureFrame = null
+          }
+          window.drawnCanvas = null
+        })
         const gl = WebGL2RenderingContext.prototype
         for (const method of ['drawElements', 'drawArrays']) {
           const draw = gl[method]
           gl[method] = function (...args) {
             const result = draw.apply(this, args)
+            if (this.canvas.dataset?.organMesh) window.drawnCanvas = this.canvas
             if (this.canvas.dataset?.organMesh && !this.canvas.dataset.firstDraw) this.canvas.dataset.firstDraw = performance.now()
             return result
           }
@@ -115,12 +127,19 @@ try {
         await expect.poll(async () => (await canvas.screenshot()).equals(full)).toBe(false)
         await expect(page.getByRole('link', {name:'Rujukan fungsi'})).toHaveAttribute('href', /^https:/)
         if (prefix) await page.screenshot({ path: prefix + '-focus.png' })
-        const zoomed = await canvas.screenshot()
+        // Match scroll position and focus outline to the return path, including subpixel edges.
+        await stage.evaluate(el => { el.focus({ preventScroll:true }); el.scrollIntoView({ block:'center' }) })
+        const frame = () => page.evaluate(() => new Promise((resolve, reject) => {
+          const timer = setTimeout(() => reject(new Error('Model did not render')), 5000)
+          window.captureFrame = value => { clearTimeout(timer); resolve(value) }
+        }))
+        const zoomed = await frame()
+        expect(zoomed.length).toBeGreaterThan(1000)
         await page.getByRole('button', {name:detail, exact:true}).click()
         await expect(page.getByRole('heading', {name:heading}).first()).toBeVisible({timeout:15000})
         await page.getByRole('button',{name:'Kembali ke struktur'}).click()
         await expect(page.getByRole('button',{name:'Tampilkan semua', exact:true})).toHaveAttribute('aria-pressed','true')
-        expect((await canvas.screenshot()).equals(zoomed)).toBe(true)
+        expect((await frame()) === zoomed).toBe(true)
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
       }
       await page.route('**/atlas/'+id+'.glb', route => route.abort())
