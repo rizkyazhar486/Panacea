@@ -123,6 +123,36 @@ function fitObject(camera: THREE.PerspectiveCamera, controls: OrbitControls, obj
   controls.update()
 }
 
+const STRUCTURE_EXPLANATIONS: Record<StructureId, string> = {
+  "all": "Sel manusia dipisahkan dari lingkungannya oleh membran plasma. Di dalamnya, kompartemen yang berbeda menangani tugas berbeda dan saling bertukar bahan. Model ini skematik, bukan sel pasien; bentuk, jumlah dan proporsinya tidak mewakili semua tipe sel.",
+  "membrane": "Di batas sel, dua lapis lipid menjadi penghalang selektif. Protein kanal dan transporter mengatur lalu lintas zat; reseptor menerima sinyal dari luar.",
+  "cytoplasm": "Wilayah di antara membran plasma dan nukleus mencakup sitosol dan organel. Sitosol menjadi tempat reaksi seperti glikolisis, sementara organel menangani proses lain secara terpisah.",
+  "nucleus": "Nukleus menyimpan sebagian besar DNA sel. Sel menggunakan sebagian informasi DNA sebagai cetakan untuk membuat RNA; RNA tertentu kemudian membawa instruksi ke ribosom.",
+  "nuclear-pore": "Kompleks protein ini melintasi selubung nukleus. Pori mengatur keluar-masuknya molekul, misalnya ekspor RNA dan impor protein yang dibutuhkan nukleus.",
+  "chromatin": "Di dalam nukleus, DNA berasosiasi dengan protein seperti histon. Pengemasan ini membantu mengatur bagian DNA yang dapat diakses untuk ekspresi gen.",
+  "nucleolus": "Daerah padat di nukleus ini membuat dan memproses sebagian besar RNA ribosomal serta mulai merakit subunit ribosom sebelum subunit digunakan di sitoplasma.",
+  "mitochondria": "Organel ini membantu menghasilkan ATP. Lipatan membran dalam menampung mesin yang membangun gradien proton dan memakainya untuk menyintesis ATP.",
+  "rough-er": "Ribosom pada permukaan retikulum endoplasma kasar membuat protein yang akan disekresikan, dipasang pada membran, atau dikirim ke kompartemen tertentu. Banyak di antaranya kemudian menuju Golgi.",
+  "smooth-er": "Retikulum endoplasma halus membantu sintesis lipid. Fungsinya bergantung pada tipe sel; bentuk khususnya pada sel otot membantu mengatur penyimpanan dan pelepasan kalsium.",
+  "ribosome": "Di sitosol atau menempel pada retikulum endoplasma kasar, ribosom membaca urutan mRNA dan menyambungkan asam amino menjadi rantai protein.",
+  "golgi": "Tumpukan kompartemen membran ini menerima muatan dari retikulum endoplasma, memodifikasinya, lalu menyortirnya sesuai tujuan.",
+  "lysosome": "Kompartemen asam ini mengandung enzim yang menguraikan bahan dari luar sel dan komponen sel yang tidak lagi diperlukan. Sebagian hasilnya dapat digunakan kembali.",
+  "peroxisome": "Organel ini membantu menguraikan jenis asam lemak tertentu. Katalase membantu menangani hidrogen peroksida yang terbentuk dari reaksi oksidasi.",
+  "vesicle": "Kantung bermembran membawa muatan antarkompartemen. Kantung bertunas dari satu membran dan dapat menyatu dengan membran tujuan untuk menyerahkan isinya.",
+  "centrosome": "Pusat pengatur mikrotubulus ini membantu menata kerangka sel. Saat banyak jenis sel membelah, sistem ini turut mengatur gelendong yang memisahkan kromosom.",
+  "cytoskeleton": "Jaringan filamen protein membantu sel mempertahankan bentuk, mengatur gerakan, dan mengangkut muatan di dalam sel.",
+}
+
+function structureIdForObject(object: THREE.Object3D): StructureId | null {
+  let current: THREE.Object3D | null = object
+  while (current) {
+    const id = current.userData.structureId
+    if (STRUCTURES.some((item) => item.id === id)) return id as StructureId
+    current = current.parent
+  }
+  return null
+}
+
 function labelForObject(object: THREE.Object3D | null) {
   let current = object
   while (current) {
@@ -139,6 +169,7 @@ export function AnatomyFirstCellAtlas() {
   const [focus, setFocus] = useState<StructureId>('all')
   const [quality, setQuality] = useState<Quality>('balanced')
   const [selected, setSelected] = useState('Whole-cell anatomy')
+  const [explained, setExplained] = useState<StructureId>('all')
   const [ready, setReady] = useState(false)
   const [error, setError] = useState('')
 
@@ -469,7 +500,10 @@ export function AnatomyFirstCellAtlas() {
       raycaster.setFromCamera(pointer, camera)
       const hit = raycaster.intersectObject(root, true).find((item) => item.object.visible)
       if (!hit) return
+      const structureId = structureIdForObject(hit.object)
+      if (!structureId) return
       setSelected(labelForObject(hit.object))
+      setExplained(structureId)
       render()
     }
 
@@ -525,8 +559,9 @@ export function AnatomyFirstCellAtlas() {
       if (objects.length) fitObject(api.camera, api.controls, objects.length === 1 ? objects[0] : api.root, objects.length === 1 ? 1.8 : 1.5)
     }
     setSelected(focusMeta.label)
+    setExplained(focusMeta.id)
     api.render()
-  }, [focus, focusMeta.label, ready])
+  }, [focus, focusMeta.id, focusMeta.label, ready])
 
   useEffect(() => {
     const api = apiRef.current
@@ -546,6 +581,7 @@ export function AnatomyFirstCellAtlas() {
     if (!api) return
     setFocus('all')
     setSelected('Whole-cell anatomy')
+    setExplained('all')
     fitObject(api.camera, api.controls, api.root, 1.45)
     api.render()
   }
@@ -585,12 +621,18 @@ export function AnatomyFirstCellAtlas() {
 
         <aside className="border-t border-white/10 bg-[#080d12] p-3 xl:border-l xl:border-t-0">
           <div className="text-[8px] font-medium uppercase tracking-[.13em] text-white/35">Anatomical components</div>
+          <div aria-live="polite" lang="id" className="mt-2 rounded-xl border border-cyan-300/20 bg-cyan-300/5 p-3">
+            <h3 className="text-xs font-semibold text-cyan-200">{STRUCTURES.find((item) => item.id === explained)?.label}</h3>
+            <p className="mt-1 text-xs leading-relaxed text-white/80">{STRUCTURE_EXPLANATIONS[explained]}</p>
+          </div>
+          <a className="mt-2 inline-block text-xs text-cyan-200 underline" href="https://openstax.org/books/anatomy-and-physiology-2e/pages/3-introduction" target="_blank" rel="noreferrer">Referensi: OpenStax, bab sel</a>
           <div className="mt-2 max-h-[610px] space-y-1 overflow-y-auto pr-1">
             {STRUCTURES.map((item) => (
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setFocus(item.id)}
+                onClick={() => { setFocus(item.id); setExplained(item.id); setSelected(item.label) }}
+                aria-pressed={focus === item.id}
                 className={`w-full rounded-xl border px-2.5 py-2 text-left ${focus === item.id ? 'border-cyan-300/65 bg-cyan-300/10 text-white' : 'border-white/[.07] bg-white/[.025] text-white/68'}`}
               >
                 <span className="block text-[10px] font-semibold">{item.label}</span>
