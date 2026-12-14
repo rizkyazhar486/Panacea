@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { layarBerubah, type TitikLayar } from '../../lib/layarBerubah'
@@ -67,6 +68,8 @@ function namaBagianKena(obj: THREE.Object3D | null): string {
 // Penampil satu organ dari dekat. Nama bagian datang dari ketukan pada mesh.
 
 interface Props {
+  tools?: HTMLDivElement | null
+  focusPart?: { name: string }
   organ: OrganModel
   /** Hotspot yang sedang dipilih, kalau ada. */
   selected?: string | null
@@ -75,7 +78,7 @@ interface Props {
   tinggiClass?: string
 }
 
-export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300px]' }: Props) {
+export function OrganModel3D({ organ, tools, focusPart, selected, onSelect, tinggiClass = 'h-[300px]' }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const [loading, setLoading] = useState(true)
   const [pct, setPct] = useState(0)
@@ -94,6 +97,16 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
   const partsRef = useRef<Array<{ mesh: THREE.Mesh; label: string; baseOpacity: number; baseTransparent: boolean; baseDepthWrite: boolean; baseSide: THREE.Side; extras?: { concept?: string; sourceId?: string } }>>([])
   const organBoundsRef = useRef<THREE.Box3 | null>(null)
   const clipPlaneRef = useRef(new THREE.Plane())
+  const centerPart = useRef<((obj: THREE.Object3D) => void) | null>(null)
+  useEffect(() => {
+    if (!focusPart || loading || fatal) return
+    const part = partsRef.current.find(p => p.label === focusPart.name)
+    if (!part) return
+    setSliceAxis('none')
+    setBagian(part.label)
+    setSelectedExtras(part.extras ?? {})
+    centerPart.current?.(part.mesh)
+  }, [focusPart, loading, fatal])
   const sliceAxisRef = useRef(sliceAxis)
   sliceAxisRef.current = sliceAxis
 
@@ -121,6 +134,7 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
     for (const p of parts) {
       const mats = Array.isArray(p.mesh.material) ? p.mesh.material : [p.mesh.material]
       const matched = Boolean(bagian) && p.label === bagian
+      p.mesh.visible = !isolateActive || matched
       for (const m of mats) {
         if (!m) continue
         m.clippingPlanes = clip ? [clip] : []
@@ -213,6 +227,23 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
     controls.autoRotate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
     controls.autoRotateSpeed = 0.7
 
+    let motion: { center: THREE.Vector3; end: THREE.Vector3; start: number; from: THREE.Vector3; target: THREE.Vector3 } | null = null
+    centerPart.current = obj => {
+      controls.autoRotate = false
+      const bounds = new THREE.Box3().setFromObject(obj)
+      const center = bounds.getCenter(new THREE.Vector3())
+      const size = bounds.getSize(new THREE.Vector3())
+      const distance = Math.max(size.y, size.x / camera.aspect, size.z) * 2.7
+      const end = center.clone().addScaledVector(camera.position.clone().sub(controls.target).normalize(), distance)
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        controls.target.copy(center)
+        camera.position.copy(end)
+        controls.update()
+      } else {
+        motion = { center, end, start: performance.now(), from: camera.position.clone(), target: controls.target.clone() }
+      }
+    }
+    controls.addEventListener('start', () => { motion = null })
     const resize = () => {
       const w = container.clientWidth
       const h = container.clientHeight
@@ -256,10 +287,17 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
         }
         const pilihan = new Map<string, THREE.MeshStandardMaterial>()
         const trackedParts: typeof partsRef.current = []
+        const assigned = new Set<THREE.Material>()
+        const own = (mat: THREE.Material) => {
+          if (assigned.has(mat)) return mat.clone()
+          assigned.add(mat)
+          return mat
+        }
         group.traverse((obj) => {
           const mesh = obj as THREE.Mesh
           if (!mesh.isMesh) return
           if (organ.id !== 'orbital-nerves') {
+            mesh.material = Array.isArray(mesh.material) ? mesh.material.map(own) : own(mesh.material)
             rapikanPermukaan(mesh)
             const raw = String(mesh.userData.originalName || mesh.name || '')
             const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
@@ -312,7 +350,9 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
         const box = new THREE.Box3().setFromObject(group)
         const size = box.getSize(new THREE.Vector3())
         const center = box.getCenter(new THREE.Vector3())
-        const fit = organ.id === 'dentition' || organ.id === 'orbital-nerves' ? 2.3 * Math.min(1, camera.aspect) : 2.6
+        const fit = organ.id === 'paru' || organ.id === 'nefrologi'
+          ? 2.05 * Math.min(1, camera.aspect * Math.max(size.y,size.x,size.z) / Math.max(size.x,0.001))
+          : organ.id === 'dentition' || organ.id === 'orbital-nerves' ? 2.3 * Math.min(1, camera.aspect) : 2.6
         const skala = fit / Math.max(size.x, size.y, size.z, 0.001)
         group.scale.setScalar(skala)
         group.position.set(-center.x * skala, -center.y * skala, -center.z * skala)
@@ -366,10 +406,11 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
       pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1
       raycaster.setFromCamera(pointer, camera)
       const hits = raycaster.intersectObject(group, true).filter((h) => {
-        if (!(h.object as THREE.Mesh).isMesh) return false
+        if (!h.object.visible || !(h.object as THREE.Mesh).isMesh) return false
         return sliceAxisRef.current === 'none' || clipPlaneRef.current.distanceToPoint(h.point) >= 0
       })
-      const kena = hits[0]
+      const kena = hits.find(h => !selubungAtlas(h.object.userData.originalName)) ?? hits[0]
+      if (kena && (organ.id === 'nefrologi' || organ.id === 'paru')) centerPart.current?.(kena.object)
       setBagian(organ.id === 'orbital-nerves'
         ? labelOrbita(kena?.object)
         : namaBagianKena(kena?.object ?? null))
@@ -385,6 +426,12 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
     const v = new THREE.Vector3()
     let layarTerakhir: TitikLayar | null = null
     function animate() {
+      if (motion) {
+        const t = THREE.MathUtils.smoothstep(performance.now() - motion.start, 0, 360)
+        camera.position.lerpVectors(motion.from, motion.end, t)
+        controls.target.lerpVectors(motion.target, motion.center, t)
+        if (t >= 1) motion = null
+      }
       controls.update()
       renderer.render(scene, camera)
       // Proyeksikan tiap hotspot ke koordinat layar.
@@ -423,6 +470,7 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
       const action = custom.detail?.action
       if (!action || !['zoomIn', 'zoomOut', 'reset', 'front', 'back'].includes(action)) return
       controls.autoRotate = false
+      motion = null
       if (action === 'zoomIn') {
         zoomCamera(1 / 1.2)
       } else if (action === 'zoomOut') {
@@ -433,11 +481,11 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
         controls.update()
       } else if (action === 'front') {
         const dist = camera.position.distanceTo(controls.target)
-        camera.position.set(0, 0.2, dist)
+        camera.position.copy(controls.target).add(new THREE.Vector3(0, 0.2, dist))
         controls.update()
       } else if (action === 'back') {
         const dist = camera.position.distanceTo(controls.target)
-        camera.position.set(0, 0.2, -dist)
+        camera.position.copy(controls.target).add(new THREE.Vector3(0, 0.2, -dist))
         controls.update()
       }
     }
@@ -445,6 +493,7 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
     const loopTerjaga = mulaiLoopTerjaga(renderer.domElement.parentElement ?? renderer.domElement, animate)
 
     return () => {
+      centerPart.current = null
       disposed = true
       window.removeEventListener('panacea:body3d-camera', onCameraCommand)
       loopTerjaga.hentikan()
@@ -466,6 +515,7 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
     }
   }, [organ])
 
+  const inTools = (node: React.ReactNode) => tools ? createPortal(node, tools) : node
   return (
     <div
       className={`relative w-full overflow-hidden rounded-2xl bg-gradient-to-b from-neutral-100 to-neutral-200 dark:from-neutral-900 dark:to-neutral-950 ${tinggiClass}`}
@@ -521,15 +571,15 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
           {[...saraf.keys()].map(nama => <option key={nama}>{nama}</option>)}
         </select>
       )}
-      {!loading && !fatal && (
-        <div className="absolute left-2 top-2 z-10 flex max-w-[92%] flex-wrap items-center gap-1 rounded-xl bg-black/75 px-2 py-1 text-[10px] font-bold text-white backdrop-blur-sm">
+      {!loading && !fatal && inTools(
+        <div className={`${tools ? '' : 'absolute left-2 top-2 z-10 max-w-[92%]'} flex flex-wrap items-center gap-1 rounded-xl bg-neutral-900 px-2 py-1 text-xs font-bold text-white`}>
           {(['none', 'axial', 'coronal', 'sagittal'] as const).map((ax) => (
             <button
               key={ax}
               type="button"
               aria-pressed={sliceAxis === ax}
               onClick={() => setSliceAxis(ax)}
-              className={`min-h-[26px] rounded-lg px-2 capitalize ${sliceAxis === ax ? 'bg-brand text-white' : 'text-neutral-300 hover:bg-white/10'}`}
+              className={`min-h-11 rounded-lg px-2 capitalize ${sliceAxis === ax ? 'bg-brand text-white' : 'text-neutral-300 hover:bg-white/10'}`}
             >
               {ax === 'none' ? 'Utuh' : ax}
             </button>
@@ -551,26 +601,28 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
               type="button"
               aria-pressed={isolatedPart}
               onClick={() => setIsolatedPart((v) => !v)}
-              className={`min-h-[26px] rounded-lg px-2 ${isolatedPart ? 'bg-cyan-500 text-black' : 'bg-white/10 text-cyan-200'}`}
+              className={`min-h-11 rounded-lg px-2 ${isolatedPart ? 'bg-cyan-500 text-black' : 'bg-white/10 text-cyan-200'}`}
             >
               {isolatedPart ? 'Tampilkan semua' : 'Isolasi'}
             </button>
           )}
         </div>
       )}
-      {!loading && !fatal && (
+      {!loading && !fatal && (tools && (organ.id === 'paru' || organ.id === 'nefrologi') ? inTools(
+        <p className="text-sm font-semibold" aria-live="polite">{bagian || 'Pilih bagian atau ketuk model untuk memusatkan kamera.'}</p>
+      ) : (
         <p className={organ.id === 'dentition' || organ.id === 'orbital-nerves'
             ? 'pointer-events-none absolute inset-x-2 bottom-20 mx-auto w-fit max-w-[92%] rounded-lg bg-black/80 px-3 py-1 text-center text-xs text-white'
             : bagian
-              ? 'pointer-events-none absolute inset-x-2 bottom-16 mx-auto w-fit max-w-[92%] rounded-lg bg-black/80 px-2.5 py-1 text-center text-xs font-bold text-white'
-              : 'pointer-events-none absolute bottom-1.5 left-0 right-0 text-center text-[10px] text-neutral-500'} aria-live="polite">
+              ? 'pointer-events-none absolute inset-x-2 bottom-20 mx-auto w-fit max-w-[92%] rounded-lg bg-black/80 px-2.5 py-1 text-center text-xs font-bold text-white'
+              : 'pointer-events-none absolute bottom-20 left-0 right-0 text-center text-[10px] text-neutral-500'} aria-live="polite">
           {bagian || (organ.id === 'orbital-nerves' ? 'Pilih dari daftar atau ketuk saraf' : organ.id === 'dentition' ? 'Ketuk gigi atau gusi untuk melihat namanya' : '3D ready · drag to rotate · tap a part to name it')}
         </p>
-      )}
-      {!loading && !fatal && bagian && organ.id !== 'dentition' && organ.id !== 'orbital-nerves' && (() => {
+      ))}
+      {!loading && !fatal && bagian && organ.id !== 'paru' && organ.id !== 'nefrologi' && organ.id !== 'dentition' && organ.id !== 'orbital-nerves' && inTools((() => {
         const info = describeStructureKnowledge(bagian, null, selectedExtras)
         return (
-          <div data-organ-knowledge="true" className="absolute inset-x-2 bottom-1.5 z-10 rounded-xl bg-black/80 px-2.5 py-1.5 text-[10px] leading-snug text-neutral-200 backdrop-blur-sm">
+          <div data-organ-knowledge="true" className={`${tools ? '' : 'absolute inset-x-2 bottom-1.5 z-10'} rounded-xl bg-black/80 px-2.5 py-1.5 text-xs leading-snug text-neutral-200`}>
             <div className="flex flex-wrap items-center justify-between gap-1 font-bold text-cyan-200">
               <span>{info.systemLabel}</span>
               <span className="text-[9px] text-neutral-400">{info.citations[0]}</span>
@@ -578,7 +630,7 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
             <p className="mt-0.5 line-clamp-2 text-neutral-200">{info.functionSummary}</p>
           </div>
         )
-      })()}
+      })())}
     </div>
   )
 }
