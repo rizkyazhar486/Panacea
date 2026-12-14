@@ -751,7 +751,14 @@ export function BodyExplorer() {
               </button>
             ))}
           </div>
-          {modelDekat && (
+          {modelDekat?.id === 'dentition' ? (
+            <div lang="id" className="mt-2 text-xs leading-relaxed text-neutral-700 dark:text-neutral-200">
+              <p className="font-semibold">{barisAsal(modelDekat)}</p>
+              <p>28 gigi permanen tanpa gigi bungsu dan dua bagian gusi. Tulang rahang tidak ditampilkan sehingga akar gigi terlihat. Gigi seri memotong, taring merobek, dan geraham menghaluskan makanan.</p>
+              <a className="inline-flex min-h-11 items-center underline" href="https://my.clevelandclinic.org/health/body/24655-teeth" target="_blank" rel="noopener noreferrer">Fungsi gigi · Cleveland Clinic</a>
+              <a className="ml-3 inline-flex min-h-11 items-center underline" href="/organs-atlas/CREDITS.txt" target="_blank" rel="noopener noreferrer">Sumber &amp; lisensi</a>
+            </div>
+          ) : modelDekat && (
             <p className="mt-1 truncate text-[10px] text-neutral-400">{barisAsal(modelDekat)}</p>
           )}
         </div>

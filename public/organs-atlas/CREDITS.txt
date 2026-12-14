@@ -21,3 +21,14 @@ they name rather than by hand.
 
 This is an adult male reference anatomy. It is educational material, not a
 clinical tool, and it does not represent every anatomical variation.
+
+Exception to the packaging and license above — dentition.glb
+BodyParts3D, (c) The Database Center for Life Science licensed under CC Attribution-Share Alike 2.1 Japan.
+https://creativecommons.org/licenses/by-sa/2.1/jp/
+https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html
+This adaptation is distributed under the same CC BY-SA 2.1 Japan license.
+Source OBJ headers, BodyParts3D 4.0 FMA 3.0 is_a, FJ1252 through FJ1281.
+28 permanent teeth and upper and lower gingiva. Original triangle topology,
+names, FMA and source IDs retained. Millimetres converted to metres with
+(x,y,z) -> (x,z,-y). Display colours added, normals computed by the viewer.
+Each node records the corresponding OBJ SHA-256. Adult male reference only.

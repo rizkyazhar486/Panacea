@@ -172,7 +172,8 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
         const box = new THREE.Box3().setFromObject(group)
         const size = box.getSize(new THREE.Vector3())
         const center = box.getCenter(new THREE.Vector3())
-        const skala = 2.6 / Math.max(size.x, size.y, size.z, 0.001)
+        const fit = organ.id === 'dentition' ? 2.3 * Math.min(1, camera.aspect) : 2.6
+        const skala = fit / Math.max(size.x, size.y, size.z, 0.001)
         group.scale.setScalar(skala)
         group.position.set(-center.x * skala, -center.y * skala, -center.z * skala)
         scene.add(group)
@@ -359,8 +360,10 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
         </div>
       )}
       {!loading && !fatal && (
-        <p className="pointer-events-none absolute bottom-1.5 left-0 right-0 text-center text-[10px] text-neutral-500" aria-live="polite">
-          {bagian || '3D ready · drag to rotate · tap a part to name it'}
+        <p className={organ.id === 'dentition'
+            ? 'pointer-events-none absolute inset-x-2 bottom-16 mx-auto w-fit max-w-[92%] rounded-lg bg-black/80 px-3 py-1 text-center text-xs text-white'
+            : 'pointer-events-none absolute bottom-1.5 left-0 right-0 text-center text-[10px] text-neutral-500'} aria-live="polite">
+          {bagian || (organ.id === 'dentition' ? 'Ketuk gigi atau gusi untuk melihat namanya' : '3D ready · drag to rotate · tap a part to name it')}
         </p>
       )}
     </div>

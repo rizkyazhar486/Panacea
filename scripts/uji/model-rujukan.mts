@@ -54,3 +54,24 @@ assert.match(layar, /barisAsal\(modelDekat\)/, 'the first screen keeps provenanc
 assert.match(readFileSync(new URL('../../src/components/digital-twin/OrganModel3D.tsx', import.meta.url), 'utf8'), /computeVertexNormals/, 'close-up shading follows the mesh instead of flat facets')
 
 console.log('model-rujukan: heart, lungs and liver use shipped atlas cuts; AI meshes do not')
+
+// The dental cut is the direct OBJ adaptation, with its own ShareAlike terms.
+const teeth = modelRujukan('dentition')
+assert.equal(teeth?.sumber, 'bodyparts3d')
+assert.equal(teeth?.jumlahBagian, 30)
+assert.match(barisAsal(teeth!), /laki-laki dewasa/)
+assert.match(catatanModel(teeth!), /CC BY-SA 2.1 JP/)
+const file = readFileSync(new URL('../../public/' + jalurModel(teeth!), import.meta.url))
+assert.equal(file.toString('ascii', 0, 4), 'glTF')
+assert.equal(file.readUInt32LE(8), file.length)
+const glb = JSON.parse(file.toString('utf8', 20, 20 + file.readUInt32LE(12)))
+assert.equal(glb.asset.extras.license, 'https://creativecommons.org/licenses/by-sa/2.1/jp/')
+assert.equal(glb.nodes.length, 30)
+assert.equal(glb.meshes.length, 30)
+for (const [i, part] of glb.nodes.entries()) {
+  assert.equal(part.extras.sourceId, 'FJ' + (1252 + i))
+  assert.match(part.extras.concept, /^FMA\d+$/)
+  assert.match(part.extras.sha256, /^[a-f0-9]{64}$/)
+  assert.match(part.name, i < 2 ? /^Gingiva of (upper|lower) jaw$/ : / tooth$/)
+  assert.equal(part.mesh, i)
+}
