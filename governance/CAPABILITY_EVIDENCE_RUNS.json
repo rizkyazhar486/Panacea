@@ -1,0 +1,81 @@
+{
+  "baselineSha": "f7fa16e8fedc41c8ef4301c471071dc41609bbaf",
+  "ciRun": {
+    "source": "GitHub Actions runs on the baseline SHA, read with gh api repos/rizkyazhar486/Panacea/actions/runs?head_sha=<sha>",
+    "runs": [
+      {
+        "workflow": ".github/workflows/stabilization-acceptance.yml",
+        "name": "Stabilization Acceptance",
+        "runId": 49096420350,
+        "sha": "f7fa16e8fedc41c8ef4301c471071dc41609bbaf",
+        "conclusion": "success"
+      },
+      {
+        "workflow": ".github/workflows/cloudflare-pages.yml",
+        "name": "Deploy to Cloudflare Pages (24/7 Production)",
+        "runId": 49096420370,
+        "sha": "f7fa16e8fedc41c8ef4301c471071dc41609bbaf",
+        "conclusion": "success"
+      },
+      {
+        "workflow": ".github/workflows/deploy.yml",
+        "name": "Deploy to GitHub Pages",
+        "runId": 49096420378,
+        "sha": "f7fa16e8fedc41c8ef4301c471071dc41609bbaf",
+        "conclusion": "success"
+      },
+      {
+        "workflow": ".github/workflows/ux-audit-acceptance.yml",
+        "name": "UX Audit Acceptance (F2)",
+        "runId": 49096420406,
+        "sha": "f7fa16e8fedc41c8ef4301c471071dc41609bbaf",
+        "conclusion": "success"
+      }
+    ]
+  },
+  "production": {
+    "source": "Production browser check run 49171145163 on the baseline SHA (.github/workflows/production-browser-check.yml)",
+    "runId": 49171145163,
+    "conclusion": "failure",
+    "deployedSha": null,
+    "note": "panaceamed.id answered HTTP 403 to the GitHub runner, so the deployed SHA could not be read"
+  },
+  "attestations": [],
+  "localRun": {
+    "sha": "f7fa16e8fedc41c8ef4301c471071dc41609bbaf",
+    "cleanTrackedTree": true,
+    "command": "node scripts/ledger/capability-ledger.mjs --run-local",
+    "at": "2026-12-14T06:54:01.218Z",
+    "results": {
+      "scripts/qa/body-render-backend.test.mjs": "pass",
+      "scripts/qa/for-you-clinical-surface-firewall.test.mjs": "pass",
+      "scripts/qa/for-you-phi-firewall.test.mjs": "pass",
+      "scripts/uji/antropometri-postur-3d.mts": "pass",
+      "scripts/uji/atlasviewer-4k-stability.mts": "pass",
+      "scripts/uji/body-composition-inputs.mts": "pass",
+      "scripts/uji/body-eeg-scalp-studio.mts": "pass",
+      "scripts/uji/body-exposure-anatomy-physiology-provenance.mts": "pass",
+      "scripts/uji/body-exposure-domain-roundtrip.mts": "pass",
+      "scripts/uji/calculator-adversarial-matrix.mts": "pass",
+      "scripts/uji/clinical-claim-maturity.mts": "pass",
+      "scripts/uji/emr-encounter-history.mts": "pass",
+      "scripts/uji/emr-longitudinal.mts": "pass",
+      "scripts/uji/health-import-days.mts": "pass",
+      "scripts/uji/masukan-lab-terjaga.mts": "pass",
+      "scripts/uji/pencitraan-tak-saling-membantah.mts": "pass",
+      "scripts/uji/pencitraan-volumetrik.mts": "pass",
+      "scripts/uji/personal-avatar-camera-contract.mts": "pass",
+      "scripts/uji/trajektori-usia-biologis.mts": "pass",
+      "scripts/uji/universal-biomechanics-trajectory.mts": "pass",
+      "scripts/uji/universal-video-biomechanics-coach.mts": "pass",
+      "server/uji/aiRequestPolicy.uji.ts": "pass",
+      "server/uji/egressTerukur.uji.ts": "pass",
+      "server/uji/healthWebhook.uji.ts": "pass",
+      "server/uji/labFhir.uji.ts": "pass",
+      "server/uji/labLog.uji.ts": "pass",
+      "server/uji/payments.uji.ts": "pass",
+      "server/uji/satusehat.uji.ts": "pass",
+      "server/uji/serviceOrchestration.uji.ts": "pass"
+    }
+  }
+}
