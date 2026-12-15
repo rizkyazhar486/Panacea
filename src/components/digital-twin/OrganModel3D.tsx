@@ -189,13 +189,20 @@ export function OrganModel3D({ organ, guidedStudy = false, selected, onSelect, o
 
     let pmrem: THREE.PMREMGenerator | null = null
     let envRt: THREE.WebGLRenderTarget | null = null
-    try {
-      pmrem = new THREE.PMREMGenerator(renderer)
-      envRt = pmrem.fromScene(new RoomEnvironment(), 0.04)
-      scene.environment = envRt.texture
-    } catch {
-      // Fall back cleanly to direct 3-point lights when PMREM is unavailable.
+    const prepareEnvironment = () => {
+      let room: RoomEnvironment | undefined
+      try {
+        pmrem = new THREE.PMREMGenerator(renderer)
+        room = new RoomEnvironment()
+        envRt = pmrem.fromScene(room, 0.04)
+        scene.environment = envRt.texture
+      } catch {
+        // Keep the direct lights when environment filtering is unavailable.
+      } finally {
+        room?.dispose()
+      }
     }
+    if (!guidedStudy) prepareEnvironment()
 
     scene.add(new THREE.HemisphereLight(0xdce8ff, 0x161b26, 0.32))
     const key = new THREE.DirectionalLight(0xfff4e6, 0.9)
@@ -261,6 +268,9 @@ export function OrganModel3D({ organ, guidedStudy = false, selected, onSelect, o
           disposeOwnedObject3DResources(gltf.scene)
           return
         }
+        // Filter the room only for a live study. Cancelled mounts and failed
+        // GLBs never display a mesh and must not pay for the environment pass.
+        if (guidedStudy) prepareEnvironment()
         group = gltf.scene
         const nodes = gltf.parser.json.nodes as Array<{ name?: string; extras?: Record<string, unknown> }> | undefined
         if (nodes) {
