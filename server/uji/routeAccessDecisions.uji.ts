@@ -187,6 +187,7 @@ const CLINICIAN: readonly string[] = [
 const OWNER: readonly string[] = [
   'GET /api/applications',
   'GET /api/audit',
+  'GET /api/audit/verify',
   'GET /api/connect/tinjau',
   'GET /api/doctors',
   'GET /api/feedback',

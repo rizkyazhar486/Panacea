@@ -265,7 +265,7 @@ try {
     ['alice', 'GET /api/settings'], ['alice', 'PUT /api/settings', (t) => ({ settings: { note: mk(t) } })],
     ['alice', 'GET /api/second-opinion'], ['alice', 'POST /api/second-opinion', (t) => ({ symptoms: mk(t), history: mk(`${t}h`) })], ['doctor', 'POST /api/second-opinion/:id/complete', (t) => ({ answer: mk(t) })],
     ['owner', 'GET /api/owner/staff'], ['owner', 'POST /api/owner/staff-assignments', (t) => ({ userId: mk(t), patientId: mk(`${t}p`) })], ['owner', 'POST /api/owner/staff-role', (t) => ({ userId: mk(t), role: 'perawat' })],
-    ['owner', 'GET /api/audit'], ['alice', 'GET /api/doctors'], ['owner', 'POST /api/doctors/:id/verify', (t) => ({ status: 'verified', note: mk(t) })],
+    ['owner', 'GET /api/audit'], ['owner', 'GET /api/audit/verify'], ['alice', 'GET /api/doctors'], ['owner', 'POST /api/doctors/:id/verify', (t) => ({ status: 'verified', note: mk(t) })],
     ['doctor', 'GET /api/orchestration/providers'], ['owner', 'POST /api/orchestration/providers', (t) => ({ providerId: mk(t), name: mk(`${t}n`), specialty: mk(`${t}s`) })],
     ['doctor', 'GET /api/orchestration/slots'], ['doctor', 'POST /api/orchestration/slots', (t) => ({ slotId: mk(t), providerId: mk(`${t}p`) })],
     ['alice', 'POST /api/orchestration/slots/reserve', (t) => ({ slotId: mk(t), idempotencyKey: mk(`${t}k`) })],
