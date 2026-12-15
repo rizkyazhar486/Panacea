@@ -1,5 +1,6 @@
 // Verification gate for multi-system BodyParts3D 4.0 GLB assets, whole-body 13-system x 10-scale
 // coverage registry, sex/age honesty, scientific quantum schematics, and citation-ledger compliance.
+import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { barisAsal, catatanModel, daftarModelRujukan, jalurModel, modelRujukan } from '../../src/lib/organModels.ts'
@@ -83,6 +84,22 @@ for (const fact of Object.values(REFERENCE_ORGAN_FACTS)) {
   assert.ok(fact.sitasi.length > 0, `${fact.organId} must include citations`)
   for (const c of fact.sitasi) assert.ok(ledgerPmids.has(c.pmid), `${fact.organId}: PMID ${c.pmid} not in ledger`)
 }
+// These two existing models are reused byte-for-byte. A registry entry alone does
+// not establish that its guided structure is actually present in the shipped GLB.
+for (const [id, name, hash, tab] of [
+  ['nefrologi', 'Left renal artery', '51f1713db106b995cdea404a4763b4388fa5f2e8298bceccfece4ba1ab81a865', 'nefron'],
+  ['paru', 'Superior lobe of left lung', 'bbf2f32ec218422c58a27df941f4e5a00f5fdd5246bc56a5cb057f98811fdcf2', 'gas-alveolar'],
+] as const) {
+  const data = readFileSync('public/' + jalurModel(modelRujukan(id)!))
+  assert.equal(createHash('sha256').update(data).digest('hex'), hash)
+  const glb = JSON.parse(data.subarray(20, 20 + data.readUInt32LE(12)).toString())
+  assert.ok(glb.nodes.some((n: { name: string }) => n.name === name))
+  assert.equal(REFERENCE_ORGAN_FACTS[id].scaleDrillTarget.tab, tab)
+  assert.match(REFERENCE_ORGAN_FACTS[id].sourceUrl!, /^https:\/\/www\.(?:niddk|nhlbi)\.nih\.gov\//)
+  assert.notEqual(factForSelectedPart(name, id)?.fungsi, REFERENCE_ORGAN_FACTS[id].fungsi)
+}
+assert.equal(factForSelectedPart('Urethra', 'nefrologi'), null)
+assert.equal(factForSelectedPart('Pleura', 'paru'), null)
 assert.ok(factForSelectedPart('Pancreatic duct tree', 'pancreas-ducts')?.fungsi.includes('bikarbonat'))
 assert.ok(factForSelectedPart('Hypothalamus', 'brainstem-limbic')?.fungsi.includes('neuroendokrin'))
 assert.ok(factForSelectedPart('Left lobe of thymus', 'thymus')?.fungsi.includes('limfosit T'))
