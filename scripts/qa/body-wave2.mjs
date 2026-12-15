@@ -180,11 +180,18 @@ try {
         await row.getByRole('button',{name:tab,exact:true}).click()
         await page.getByRole('heading',{name:heading}).first().waitFor()
         await page.getByRole('button',{name:'Kembali ke struktur'}).click()
+        assert.equal(await page.evaluate(()=>document.activeElement?.id),'panggung-anatomi')
         assert.equal(await picker.inputValue(),part)
         assert.deepEqual(await view(),selectedView)
         if (prefix) await row.screenshot({path:prefix+'-facts.png'})
         assert.equal(await stage.getByRole('button',{name:'Tampilkan semua'}).getAttribute('aria-pressed'),'true')
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true)
+        const clear = {position:{x:6,y:6}}
+        await changed(()=>width===390 ? canvas.tap(clear) : canvas.click(clear))
+        assert.equal(await picker.inputValue(),'')
+        if (id==='paru') await stage.getByRole('checkbox',{name:'Pleura'}).waitFor()
+        await changed(()=>picker.selectOption({label:part}))
+        assert.equal(await stage.getByRole('button',{name:'Isolasi'}).getAttribute('aria-pressed'),'false')
       }
       console.log('offline test')
       await page.route('**/atlas/'+id+'.glb',r=>r.abort())

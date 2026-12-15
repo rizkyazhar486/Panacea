@@ -842,7 +842,7 @@ export function BodyExplorer() {
             <p className="mt-1 truncate text-[10px] text-neutral-400">{barisAsal(modelDekat)}</p>
           )}
         </div>
-        <div id="panggung-anatomi" tabIndex={-1} role="region" aria-label="Reference anatomy viewer" className={kelasPanggung}>
+        <div id="panggung-anatomi" role="region" aria-label="Reference anatomy viewer" tabIndex={-1} className={kelasPanggung}>
           {/* Backdrop Studio Switcher */}
           <div className="absolute right-3 top-3 z-10 flex items-center gap-1 rounded-full border border-white/15 bg-black/60 p-1 text-[11px] font-medium text-white shadow-lg backdrop-blur-md">
             <button

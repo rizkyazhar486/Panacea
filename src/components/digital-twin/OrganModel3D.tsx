@@ -385,7 +385,9 @@ export function OrganModel3D({ organ, guidedStudy = false, selected, onSelect, o
         const m = h.object as THREE.Mesh
         return m.isMesh && m.visible && clipPlaneRef.current.distanceToPoint(h.point) >= 0
       })
-      setBagian(labelStruktur(kena?.object ?? null, organ.id))
+      const picked = labelStruktur(kena?.object ?? null, organ.id)
+      if (guidedStudy && !picked) setIsolated(false)
+      setBagian(picked)
     }
     renderer.domElement.addEventListener('pointerdown', onDown)
     renderer.domElement.addEventListener('pointerup', onUp)
