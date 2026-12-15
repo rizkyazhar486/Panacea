@@ -15,6 +15,19 @@ export function AnatomyExplanationCard({ name }: { name: string }) {
   return (
     <div className="mt-2 space-y-1.5" data-anatomy-explanation={x.id}>
       <p className="text-[13px] leading-relaxed text-ink dark:text-white">{x.paragraph}</p>
+      {x.sections && Object.keys(x.sections).length > 0 && (
+        <details className="text-[12px] text-ink dark:text-white" data-anatomy-sections>
+          <summary className="cursor-pointer font-semibold">More: structure, function, clinical</summary>
+          <dl className="mt-1 space-y-1">
+            {(['structure', 'function', 'clinical'] as const).map((k) => x.sections?.[k] && (
+              <div key={k}>
+                <dt className="font-bold capitalize">{k === 'clinical' ? 'Clinical relevance' : k}</dt>
+                <dd className="leading-relaxed">{x.sections[k]}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+      )}
       <details className="text-[11px] text-neutral-500">
         <summary className="cursor-pointer font-semibold">Sources · reference knowledge, not patient data</summary>
         <ol className="mt-1 list-decimal space-y-1 pl-4">
