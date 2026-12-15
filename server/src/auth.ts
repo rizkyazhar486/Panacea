@@ -10,6 +10,9 @@ import { effectiveRoleForRequest, roleForLogin } from './domains/identity/access
 
 const googleClient = new OAuth2Client(config.googleClientId)
 const COOKIE = 'pmd_session'
+export const SESSION_COOKIE_NAME = COOKIE
+// Algoritme token dipatok: verifikasi tidak pernah menerima alg lain dari header token.
+const JWT_ALG = 'HS256' as const
 const SESSION_COOKIE_ATTRIBUTES = {
   httpOnly: true,
   secure: config.cookieSecure,
@@ -18,7 +21,7 @@ const SESSION_COOKIE_ATTRIBUTES = {
 } as const
 
 function issueToken(userId: string): string {
-  return jwt.sign({ uid: userId }, config.jwtSecret, { expiresIn: '7d', jwtid: randomUUID() }) // jti: tiap sesi unik, agar dapat dicabut satu per satu
+  return jwt.sign({ uid: userId }, config.jwtSecret, { algorithm: JWT_ALG, expiresIn: '7d', jwtid: randomUUID() }) // jti: tiap sesi unik, agar dapat dicabut satu per satu
 }
 
 export function setSession(res: Response, userId: string): string {
@@ -42,7 +45,7 @@ export function revokeSessionToken(req: Request, sekarang = new Date()): boolean
   const token = (auth?.startsWith('Bearer ') ? auth.slice(7) : undefined) || req.cookies?.[COOKIE]
   if (!token) return false
   try {
-    const { exp } = jwt.verify(token, config.jwtSecret) as { exp: number }
+    const { exp } = jwt.verify(token, config.jwtSecret, { algorithms: [JWT_ALG] }) as { exp: number }
     cabutToken(hashToken(token), new Date(exp * 1000).toISOString(), sekarang)
     return true
   } catch { return false } // token tidak sah/kedaluwarsa: tidak ada yang perlu dicabut
@@ -52,7 +55,7 @@ function userFromToken(token: string | undefined): User | undefined {
   if (!token) return undefined
   if (tokenDicabut(hashToken(token))) return undefined
   try {
-    const { uid } = jwt.verify(token, config.jwtSecret) as { uid: string }
+    const { uid } = jwt.verify(token, config.jwtSecret, { algorithms: [JWT_ALG] }) as { uid: string }
     return getUser(uid)
   } catch {
     return undefined

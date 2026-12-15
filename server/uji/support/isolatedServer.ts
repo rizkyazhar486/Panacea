@@ -107,3 +107,11 @@ export async function startIsolatedServer(prefix: string, ownerEmail: string, op
     return { call, stop, restart, dataFile, logs: () => logs, get origin() { return base } }
   } catch (error) { await stop(); throw error }
 }
+
+/** Tim perawatan (2026-12-13): pemilik menugaskan klinisi ke pasien sebelum klinisi boleh membaca/menulis rekamnya. */
+export async function assignCareTeam(call: (method: string, path: string, token?: string, body?: unknown) => Promise<CallResult>, ownerToken: string, clinicianId: string, patientIds: string[]) {
+  for (const patientId of patientIds) {
+    const r = await call('POST', '/api/owner/staff-assignments', ownerToken, { userId: clinicianId, patientId })
+    if (r.status !== 200) throw new Error(`care-team assignment failed for ${patientId}: ${r.status}`)
+  }
+}
