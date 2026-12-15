@@ -2,7 +2,7 @@
 // Real application over HTTP in isolated file mode (no UI, no mocks); synthetic fixtures; doctor verification is a workflow
 // fixture, not clinical approval. The journey records what the product does today; it does not claim clinical validity.
 import assert from 'node:assert/strict'
-import { startIsolatedServer } from './support/isolatedServer.ts'
+import { startIsolatedServer, assignCareTeam } from './support/isolatedServer.ts'
 
 const ownerEmail = 'journey-owner@localhost.test'
 const running = await startIsolatedServer('care-journey', ownerEmail)
@@ -18,6 +18,8 @@ try {
   const alice = await login('journey-alice@localhost.test', 'pasien')
   const bob = await login('journey-bob@localhost.test', 'pasien')
   assert.equal((await call('POST', `/api/doctors/${doctor.user.id}/verify`, owner.token, { status: 'verified' })).status, 200)
+  // Tim perawatan (2026-12-13): dokter hanya membaca/menulis pasien yang ditugaskan pemilik.
+  await assignCareTeam(call, owner.token, doctor.user.id, [alice, bob].map((a) => `self-u-${a.user.id}`))
   const patientId = `self-u-${alice.user.id}`
 
   // ── 1. Identity: one patient, one id, created by the verified clinician.

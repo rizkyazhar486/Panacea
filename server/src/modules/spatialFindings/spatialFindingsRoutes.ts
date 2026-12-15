@@ -13,6 +13,7 @@ import { bolehAksesPasien, idPasienDicadangkan, tertautKe } from '../../domains/
 import {
   addAudit,
   addSpatialFinding,
+  dalamTimPerawatan,
   findSpatialFindingById,
   findSpatialFindingByIdempotencyKey,
   findUserBySelfPatientId,
@@ -53,6 +54,7 @@ function canAccessPatient(u: User, patientId: string): boolean {
     isOwnerUser(u),
     findUserBySelfPatientId,
     (pid) => tertautKe(u, pid, getTautan()),
+    (pid) => dalamTimPerawatan(pid, u.id),
   )
 }
 
