@@ -26,3 +26,20 @@ assert.match(canonical, /useState\(\(\) => params\.get\('body'\) \|\| 'HUMAN\.AD
 assert.match(canonical, /if \(matrix && !matrix\.bodies\.some\(\(b\) => b\.body_id === entryId\)\) \{ setEntryId\('HUMAN\.ADULT\.MALE'\)/, 'an unknown id falls back')
 assert.match(readFileSync('src/app/BodyExposureAtlasRoute.tsx', 'utf8'), /<BodyVariantPicker \/>\s*<BodyAtlasStage \/>/, 'picker sits above the main Body stage')
 console.log(`body-variant-picker: ${BODY_VARIANT_CHOICES.length} bodies, women/men/children/babies/older adults, all with published files, deep links open them`)
+
+// Sex and age notes: every group a choice falls into has a cited, bilingual note,
+// pages stay empty until a doctor checks them, and the picker shows the notes.
+const { VARIANT_NOTES, variantGroup } = await import('../../src/domains/body-exposure/data/bodyVariantNotes.ts')
+const groups = new Set(VARIANT_NOTES.map((n) => n.group))
+for (const c of BODY_VARIANT_CHOICES) assert.ok(groups.has(variantGroup(c.sex, c.age)), `${c.variant} has a note`)
+for (const n of VARIANT_NOTES) {
+  assert.ok(n.text.id.length > 40 && n.text.en.length > 40, `${n.group}: text in both languages`)
+  assert.ok(n.cites.length > 0, `${n.group}: cited`)
+  for (const ct of n.cites) {
+    assert.match(ct.pmid, /^\d{7,9}$/, `${n.group}: PMID format`)
+    assert.equal(ct.page, null, `${n.group}: page waits for a doctor`)
+    assert.equal(ct.status, 'needs-verification')
+  }
+}
+assert.match(readFileSync('src/domains/body-exposure/ui/BodyVariantPicker.tsx', 'utf8'), /VARIANT_NOTES\.map/, 'picker shows the notes')
+console.log(`body-variant-picker: ${VARIANT_NOTES.length} sex/age notes, all cited`)

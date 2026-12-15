@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { VARIANT_NOTES } from '../data/bodyVariantNotes'
 
 // "Whose body?" — every reference body the app ships, one tap away from the
 // main Body page: adult woman and man, newborn, infant, children, adolescents
@@ -93,6 +94,24 @@ export function BodyVariantPicker() {
           </li>
         ))}
       </ul>
+      <details data-variant-notes className="mt-2 rounded-xl border border-neutral-200 p-2 text-[12px] dark:border-white/10">
+        <summary className="cursor-pointer font-bold text-ink dark:text-white">
+          {lang === 'id' ? 'Apa yang berbeda menurut jenis kelamin dan umur?' : 'What differs by sex and age?'}
+        </summary>
+        <ul className="mt-2 space-y-2">
+          {VARIANT_NOTES.map((n) => (
+            <li key={n.group} data-variant-group={n.group}>
+              <p className="font-bold text-ink dark:text-white">{n.heading[lang]}</p>
+              <p className="text-neutral-700 dark:text-neutral-300">{n.text[lang]}</p>
+              <p className="mt-0.5 text-[10px] text-neutral-500">
+                {n.cites.map((c) => `${c.title}, PMID ${c.pmid}`).join('; ')}
+                {' · '}
+                {lang === 'id' ? 'halaman: menunggu cek dokter' : 'page: awaiting doctor check'}
+              </p>
+            </li>
+          ))}
+        </ul>
+      </details>
       <p className="mt-1 text-[11px] text-neutral-500">
         {lang === 'id'
           ? 'Model rujukan pendidikan dari data sumber terbuka, bukan tubuh Anda. Bayi dan anak dari fantom rujukan ICRP; lansia dari satu CT nyata dan hanya sebagian tubuh.'
