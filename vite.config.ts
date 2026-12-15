@@ -61,7 +61,8 @@ export default defineConfig({
       // Dua halaman: aplikasi utama dan Klinik Lapangan offline (Project Nusantara, /nusantara/),
       // yang punya service worker sendiri dan tidak memuat shell aplikasi utama.
       input: {
-        main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        // Kunci 'index' menjaga nama bundel utama (assets/index-*.js/css) yang dirujuk skrip QA dan CI.
+        index: fileURLToPath(new URL('./index.html', import.meta.url)),
         nusantara: fileURLToPath(new URL('./nusantara/index.html', import.meta.url)),
       },
       output: {
