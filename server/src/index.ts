@@ -151,7 +151,7 @@ import {
   modePenyimpanan,
   modeIrisan,
 } from './store.js'
-import { googleLogin, devLogin, currentUser, clearSession, revokeSessionToken, requireAuth } from './auth.js'
+import { googleLogin, devLogin, currentUser, clearSession, revokeSessionToken, requireAuth, SESSION_COOKIE_NAME } from './auth.js'
 import { emailOtpStart, emailOtpVerify, emailOtpLive } from './domains/identity/otp.js'
 import { putusanPengingat } from './domains/lifestyle/jadwal.js'
 import { aiMessages, aiConsult, aiVision, aiOperator, reviewApplicationText, draftSecondOpinion, generateOperatorBriefing, aiConfigured, aiStatus } from './ai.js'
@@ -210,6 +210,7 @@ import { findRelatedDrugs } from './domains/medical-reference/rxnorm.js'
 import { attachRealtime } from './modules/visits/realtime.js'
 import { mountHttpMcp } from './mcp/mount.js'
 import { cronAuthorized } from './shared/secretCompare.js'
+import { penjagaCsrf } from './shared/csrfOrigin.js'
 import { mountVisitRoutes } from './modules/visits/visits.js'
 import { mountOrchestrationRoutes } from './modules/orchestration/httpRoutes.js'
 import { mountScientificFoundationModelRoutes } from './modules/scientificModels/foundationModelBroker.js'
@@ -265,6 +266,8 @@ app.use('/api/health-webhook/:token', webhookLimiter, (req, res, next) => {
 app.use('/api/health-webhook', express.json({ limit: '12mb' }))
 
 app.use(cookieParser())
+// CSRF: aksi yang mengubah keadaan dengan cookie sesi wajib datang dari origin aplikasi (lihat shared/csrfOrigin.ts).
+app.use(penjagaCsrf(config.corsOrigins, SESSION_COOKIE_NAME, (_req, alasan) => console.log('[csrf] ditolak', alasan)))
 app.use(
   cors({
     origin: (origin, cb) => {
