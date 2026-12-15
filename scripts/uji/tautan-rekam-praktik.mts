@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 const baca = (p: string) => readFileSync(p, 'utf8')
 const idx = baca('server/src/index.ts')
-assert.match(idx, /bolehAksesPasien\(u, patientId, isOwner\(u\), findUserBySelfPatientId, \(pid\) => tertautKe\(u, pid, getTautan\(\)\), \(pid\) => dalamTimPerawatan\(pid, u\.id\)\)/, 'tautan atau tim perawatan tidak ikut dalam pemeriksaan akses')
+assert.match(idx, /bolehAksesPasien\(u, patientId, isOwner\(u\), findUserBySelfPatientId, \(pid\) => tertautKe\(u, pid, getTautan\(\)\), \(pid\) => dalamTimPerawatan\(pid, u\.id\) \|\| aksesDaruratBerlaku\(riwayatAksesDarurat\(\), pid, u\.id, new Date\(\)\)\)/, 'tautan, tim perawatan atau akses darurat terbatas waktu tidak ikut dalam pemeriksaan akses')
 assert.match(idx, /const \{ kodeTaut: _k, \.\.\.tanpaKode \} = c/, 'hash kode tautan dikirim ke klien')
 assert.match(idx, /tanpaKode : saringKlinis\(c,/)
 for (const a of ['emr.link_code_issued', 'emr.linked', 'emr.link_failed', 'emr.unlinked']) assert.ok(idx.includes(`'${a}'`), `peristiwa ${a} tidak diaudit`)

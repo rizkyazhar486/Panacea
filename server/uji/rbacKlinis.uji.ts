@@ -32,6 +32,7 @@ const MATRIX: Record<string, { pasien: number; dokterTanpaStr: number }> = {
   'POST /api/clinical/vital': { pasien: 403, dokterTanpaStr: 403 },
   'POST /api/clinical/supportive': { pasien: 403, dokterTanpaStr: 403 },
   'POST /api/clinical/patient': { pasien: 403, dokterTanpaStr: 403 },
+  'POST /api/clinical/break-glass': { pasien: 403, dokterTanpaStr: 403 },
 }
 
 // 1) Kelengkapan: setiap rute klinis di index.ts harus ada di matriks (rute baru memaksa keputusan RBAC eksplisit).
