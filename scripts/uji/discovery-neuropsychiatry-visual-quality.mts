@@ -22,7 +22,7 @@ for (const term of modelTerms) {
 const uiTerms = [
   "from 'three'",
   'OrbitControls',
-  'WebGLRenderer',
+  'buatRendererAman(', // WebGLRenderer via the non-throwing wrapper
   'MeshPhysicalMaterial',
   'TubeGeometry',
   'CatmullRomCurve3',

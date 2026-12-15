@@ -49,23 +49,28 @@ try {
 
   // 2. Link lookups never see inherited properties: no phantom link, nothing to delete.
   for (const id of reserved) {
-    assert.deepEqual((await call('GET', `/api/clinical/patient/${id}/link-status`, doctor.token)).body, { linked: false }, `link-status "${id}"`)
+    // Dokter tidak dalam tim perawatan id ini: ditolak. Pemilik (lihat semua) tidak melihat tautan hantu.
+    assert.equal((await call('GET', `/api/clinical/patient/${id}/link-status`, doctor.token)).status, 403, `link-status "${id}" off-team`)
+    const ls = await call('GET', `/api/clinical/patient/${id}/link-status`, owner.token)
+    assert.ok(ls.status === 403 && ls.body?.linked !== true, `link-status "${id}" refused as a reserved id, never a phantom link`)
     assert.equal((await call('DELETE', `/api/clinical/link/${id}`, doctor.token)).status, 404, `unlink "${id}" has no link to remove`)
     assert.equal((await call('DELETE', `/api/clinical/link/${id}`, alice.token)).status, 404, `a patient cannot unlink "${id}" either`)
   }
 
   // 3. Nothing reserved reached storage, and the server and every other id keep working.
   assert.equal((await call('GET', '/api/health')).status, 200, 'the server is still healthy')
-  const clinical = (await call('GET', '/api/clinical', doctor.token)).body
+  const clinical = (await call('GET', '/api/clinical', owner.token)).body
   assert.deepEqual(clinical.patients, [], 'no patient was created from a reserved id')
   for (const table of ['records', 'vitals', 'supportive', 'education', 'encounters']) {
     assert.deepEqual(Object.keys(clinical[table] ?? {}), [], `${table} holds no reserved key`)
   }
-  assert.deepEqual((await call('GET', '/api/clinical/records/never-created-id', doctor.token)).body, { records: [] }, 'an unrelated id inherits nothing from a reserved one')
+  assert.deepEqual((await call('GET', '/api/clinical/records/never-created-id', owner.token)).body, { records: [] }, 'an unrelated id inherits nothing from a reserved one')
   assert.deepEqual((await call('GET', '/api/lab-results?patientId=constructor', doctor.token)).body.results ?? [], [])
   assert.deepEqual((await call('GET', '/api/referrals?patientId=constructor', doctor.token)).body.referrals ?? [], [])
 
   // 4. Regression guard: ordinary ids, the patient's own primary id, and a name that is merely similar ("prototype") still work.
+  // Rekam diri akun lain hanya lewat penugasan tim perawatan (2026-12-13); id praktik baru otomatis masuk tim pembuatnya.
+  assert.equal((await call('POST', '/api/owner/staff-assignments', owner.token, { userId: doctor.user.id, patientId: `self-u-${alice.user.id}` })).status, 200)
   for (const id of ['synthetic-normal-id', 'prototype', 'constructor-2', `self-u-${alice.user.id}`]) {
     assert.equal((await call('POST', '/api/clinical/patient', doctor.token, patient(id))).status, 200, `patient "${id}"`)
     assert.equal((await call('POST', '/api/clinical/record', doctor.token, record(id))).status, 200, `record "${id}"`)

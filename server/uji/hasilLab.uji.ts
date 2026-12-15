@@ -321,8 +321,9 @@ assert.equal(lanjut.trail.length, 1)
 
 // ── pemetaan pengguna -> aktor (fail closed, owner bukan klinisi) ───────────
 {
-  const dep = { isOwner: (u: { id: string; role: string }) => u.id === 'own' || u.role === 'owner', idPasienDiri: (id: string) => `self-u-${id}`, pasienTertaut: (id: string) => (id === 'u9' ? ['p-clinic-7'] : []) }
-  assert.deepEqual(aktorDariPengguna({ id: 'd1', role: 'dokter' }, dep), { actorId: 'd1', tenantId: T0, role: 'clinician', authorizedClinician: true })
+  const dep = { isOwner: (u: { id: string; role: string }) => u.id === 'own' || u.role === 'owner', idPasienDiri: (id: string) => `self-u-${id}`, pasienTertaut: (id: string) => (id === 'u9' ? ['p-clinic-7'] : []), pasienDitugaskan: (id: string) => (id === 'd1' ? ['p-team-1'] : []) }
+  assert.deepEqual(aktorDariPengguna({ id: 'd1', role: 'dokter' }, dep), { actorId: 'd1', tenantId: T0, role: 'clinician', authorizedClinician: true, patientIds: ['p-team-1', 'self-u-d1'] }, 'a clinician is limited to the care team and own self record')
+  assert.deepEqual(aktorDariPengguna({ id: 'd2', role: 'dokter' }, dep)?.patientIds, ['self-u-d2'], 'a clinician with no care team sees no other patient')
   assert.equal(aktorDariPengguna({ id: 'own', role: 'pasien' }, dep)?.role, 'admin', 'owner dipetakan ke admin, bukan klinisi')
   assert.equal(aktorDariPengguna({ id: 'x', role: 'owner' }, dep)?.role, 'admin')
   assert.equal(aktorDariPengguna({ id: 'x', role: 'admin' }, dep)?.authorizedClinician, undefined)

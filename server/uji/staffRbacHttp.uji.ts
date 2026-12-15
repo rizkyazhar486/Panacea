@@ -54,6 +54,8 @@ try {
   const subject: Record<string, { patientId: string; lab: any; referral: any }> = {}
   for (const [k, acct] of [['alice', alice], ['bob', bob]] as const) {
     const patientId = pid(acct)
+    // Tim perawatan (2026-12-13): dokter menulis untuk rekam diri akun lain hanya setelah pemilik menugaskannya.
+    assert.equal((await call('POST', '/api/owner/staff-assignments', owner.token, { userId: doctor.user.id, patientId })).status, 200)
     assert.equal((await call('POST', '/api/clinical/patient', doctor.token, { patient: { id: patientId, name: 'Synthetic subject' } })).status, 200)
     const l = await call('POST', '/api/lab-results', doctor.token, labInput(patientId)); const r = await call('POST', '/api/referrals', doctor.token, { patientId, kind: 'specialist', reason: 'Synthetic fixture', toFacility: 'Synthetic facility' })
     assert.equal(l.status, 201); assert.equal(r.status, 201)
@@ -96,7 +98,7 @@ try {
   assert.equal((await call('POST', '/api/lab-results', lab.token, labInput(B.patientId))).status, 201); await deny('POST', '/api/lab-results', lab.token, labInput(A.patientId), 403, 'lab intake for an unassigned patient')
   await deny('POST', '/api/referrals', nurse.token, { patientId: A.patientId, kind: 'specialist', reason: 'x', toFacility: 'y' }, 403, 'staff cannot create referrals')
   await deny('POST', `/api/referrals/${A.referral.id}/advance`, nurse.token, { to: 'accepted' }, 403, 'a nurse cannot accept a referral (clinician/admin step)')
-  // Dokter dan pasien tidak terpengaruh: dokter tetap melihat semua; pasien hanya miliknya.
+  // Dokter (ditugaskan ke kedua pasien) dan pasien tidak terpengaruh penugasan staf; pasien hanya miliknya.
   assert.equal((await call('GET', '/api/lab-results', doctor.token)).body.results.length >= 4, true, 'the clinician view is unchanged'); assert.ok((await call('GET', '/api/lab-results', bob.token)).body.results.every((r: any) => r.patientId === B.patientId), 'a patient sees only own results')
   assert.ok(!(await call('GET', '/api/lab-results', bob.token)).body.results.some((r: any) => r.patientId === A.patientId), 'a patient never sees another patient')
 
