@@ -1,3 +1,5 @@
+import { SKELETAL_EXPLANATIONS, SKELETAL_SOURCES } from './skeletalExplanations'
+
 // One-paragraph explanations of what each named anatomy structure does and how
 // it works, for the Body superpage. Reference knowledge, not patient data.
 //
@@ -12,8 +14,6 @@
 //   StatPearls text or figure is reused here.
 // - `names` must match the base names in src/lib/bodyIndex.gen.ts or
 //   src/lib/systemAtlas.gen.ts exactly; scripts/uji/anatomy-explanations.mts checks it.
-
-import { SKELETAL_EXPLANATIONS, SKELETAL_SOURCES } from './skeletalExplanations'
 
 export type SourceKind = 'textbook' | 'statpearls'
 
