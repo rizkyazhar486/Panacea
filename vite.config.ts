@@ -6,6 +6,11 @@ import { minifyStaticUiCss } from './scripts/vite/minifyStaticUiCss.mjs'
 
 // https://vitejs.dev/config/
 export default defineConfig({
+  // Workers branch builds are static demos. Never bake a production backend
+  // override into preview JS, even when the dashboard shares build variables.
+  define: process.env.WORKERS_CI_BRANCH && process.env.WORKERS_CI_BRANCH !== 'main'
+    ? { 'import.meta.env.VITE_API_URL': '""', 'import.meta.env.VITE_STATIC_BODY_PREVIEW': 'true' }
+    : {},
   server: {
     allowedHosts: true,
     proxy: {
