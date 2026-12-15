@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { middlewareObservabilitas, ringkasanObservabilitas, jalurAman, egressPerRute } from './domains/observability/observabilitas.js'
 import { pasangHealthRingan } from './domains/observability/healthRingan.js'
-import { bungkusFetch, ringkasanEgressKeluar } from './domains/observability/egressKeluar.js'
+import { bungkusFetch, ringkasanEgressKeluar, kebijakanEgressProfil } from './domains/observability/egressKeluar.js'
 import { bersihkanGalatKlien, catatGalatKlien, ringkasanGalatKlien, daftarGalatKlien } from './domains/observability/galatKlien.js'
 import { existsSync as adaBerkas, readFileSync as bacaBerkas } from 'node:fs'
 import { dirname as folderDari, join as gabungJalur } from 'node:path'
@@ -133,6 +133,7 @@ import {
   getStats,
   addAudit,
   getAudit,
+  verifikasiJejakAudit,
   initStore,
   flushStore,
   type User,
@@ -151,10 +152,11 @@ import {
   modePenyimpanan,
   modeIrisan,
 } from './store.js'
-import { googleLogin, devLogin, currentUser, clearSession, revokeSessionToken, requireAuth } from './auth.js'
+import { googleLogin, devLogin, currentUser, clearSession, revokeSessionToken, requireAuth, SESSION_COOKIE_NAME } from './auth.js'
 import { emailOtpStart, emailOtpVerify, emailOtpLive } from './domains/identity/otp.js'
 import { putusanPengingat } from './domains/lifestyle/jadwal.js'
-import { aiMessages, aiConsult, aiVision, aiOperator, reviewApplicationText, draftSecondOpinion, generateOperatorBriefing, aiConfigured, aiStatus } from './ai.js'
+import { aiMessages, aiConsult, aiVision, aiOperator, reviewApplicationText, draftSecondOpinion, generateOperatorBriefing, aiConfigured, aiStatus, aiRuntimeModelLabel } from './ai.js'
+import { allowsSecondOpinionMarketplace } from './domains/clinical-records/secondOpinionPolicy.js'
 import { anatomyOntologyLookup, anatomyStructureLookup } from './domains/anatomy/anatomyOntology.js'
 import { anatomyImageLookup, pathologyImageLookup, histologyImageLookup, xrayImageLookup, ctImageLookup, mriImageLookup, exerciseImageLookup } from './domains/anatomy/anatomyImages.js'
 import { cariDiagnosis, icd11Configured } from './domains/medical-reference/icd11.js'
@@ -190,8 +192,8 @@ import {
 } from './domains/facility-architect/facilityStore.js'
 import { pasangRuteReviewManusia } from './modules/humanReview/http/routes.js'
 import { parseMeetCoordinates } from './modules/meets/domain/coordinates.js'
-import { repoHasilLab, repoRujukan, pasienDitugaskan, tugaskanStaf, cabutStaf, setStaffRole, STAFF_ROLES, CARE_TEAM_ROLES, dalamTimPerawatan, isiAwalTimPerawatan, daftarStaf, getUser } from './store.js'
-import { aksesSeluruhPasien, bolehAksesPasien, idPasienDiri, idPasienDicadangkan, klinisiAtauPemilik, saringKlinis, statusTautanPasien, terbitkanKodeTaut, tebusKodeTaut, tertautKe, timDariJejakKlinis } from './domains/clinical-records/aksesKlinis.js'
+import { repoHasilLab, repoRujukan, pasienDitugaskan, tugaskanStaf, cabutStaf, setStaffRole, STAFF_ROLES, CARE_TEAM_ROLES, dalamTimPerawatan, isiAwalTimPerawatan, riwayatAksesDarurat, simpanAksesDarurat, daftarStaf, getUser } from './store.js'
+import { aksesSeluruhPasien, bolehAksesPasien, idPasienDiri, idPasienDicadangkan, klinisiAtauPemilik, saringKlinis, statusTautanPasien, terbitkanKodeTaut, tebusKodeTaut, tertautKe, timDariJejakKlinis, bukaAksesDarurat, aksesDaruratBerlaku } from './domains/clinical-records/aksesKlinis.js'
 import { pemeriksaanTetapSama, terapkanSimpanRekam, tandaTanganDitolak, tutupKunjungan } from './domains/clinical-records/rekamKlinis.js'
 import { sambung, protokolKini, susunPenilaian, susunKeselamatan, susunAdjudikasi, susunUsabilitas, type IdentitasPenilai } from './domains/clinical-records/validasiLedger.js'
 import { parseHealthWebhookPayload, extractHeartRateSeries, extractSleepSessions, newestSampleDate } from './domains/push/healthWebhook.js'
@@ -210,6 +212,7 @@ import { findRelatedDrugs } from './domains/medical-reference/rxnorm.js'
 import { attachRealtime } from './modules/visits/realtime.js'
 import { mountHttpMcp } from './mcp/mount.js'
 import { cronAuthorized } from './shared/secretCompare.js'
+import { penjagaCsrf } from './shared/csrfOrigin.js'
 import { mountVisitRoutes } from './modules/visits/visits.js'
 import { mountOrchestrationRoutes } from './modules/orchestration/httpRoutes.js'
 import { mountScientificFoundationModelRoutes } from './modules/scientificModels/foundationModelBroker.js'
@@ -225,7 +228,8 @@ const app = express()
 // not this API host, so a strict API-side CSP would only add risk of breaking
 // JSON clients without protecting the frontend).
 // Hitung panggilan keluar per host sekali di sini; semua integrasi memakai fetch global.
-globalThis.fetch = bungkusFetch(globalThis.fetch)
+// Profil non-publik (rumah sakit): hanya loopback + PANACEA_EGRESS_ALLOWLIST; selain itu ditolak sebelum koneksi.
+globalThis.fetch = bungkusFetch(globalThis.fetch, kebijakanEgressProfil(process.env))
 app.use(middlewareObservabilitas())
 app.use(helmet({ contentSecurityPolicy: false, crossOriginResourcePolicy: { policy: 'cross-origin' } }))
 app.set('trust proxy', 1) // behind Render's proxy — needed for correct client IPs in rate limiting
@@ -265,6 +269,8 @@ app.use('/api/health-webhook/:token', webhookLimiter, (req, res, next) => {
 app.use('/api/health-webhook', express.json({ limit: '12mb' }))
 
 app.use(cookieParser())
+// CSRF: aksi yang mengubah keadaan dengan cookie sesi wajib datang dari origin aplikasi (lihat shared/csrfOrigin.ts).
+app.use(penjagaCsrf(config.corsOrigins, SESSION_COOKIE_NAME, (_req, alasan) => console.log('[csrf] ditolak', alasan)))
 app.use(
   cors({
     origin: (origin, cb) => {
@@ -914,6 +920,13 @@ app.delete('/api/clubs/:id', requireAuth, (req, res) => {
 
 // --- Second opinion (AI drafts a private analysis for a doctor to review;
 // the patient only ever sees the doctor's finalized opinion) ---
+// Institutional records cannot enter a public clinician discovery queue.
+app.use('/api/second-opinion', (_req, res, next) => {
+  if (!allowsSecondOpinionMarketplace(process.env.PANACEA_DEPLOYMENT_PROFILE)) {
+    return res.status(403).json({ error: 'second_opinion_marketplace_disabled' })
+  }
+  next()
+})
 app.post('/api/second-opinion', requireAuth, async (req, res) => {
   const u = (req as express.Request & { user: User }).user
   const b = req.body as Partial<SecondOpinion>
@@ -960,7 +973,7 @@ app.post('/api/second-opinion/:id/complete', requireAuth, (req, res) => {
 // --- clinical (patients + EMR + vitals/supportive + education) ---
 // Siapa boleh membaca/menulis rekam klinis pasien tertentu (lihat domains/clinical-records/aksesKlinis.ts).
 // Klinisi hanya melihat pasien dalam tim perawatannya (penugasan eksplisit); pemilik melihat semua, setiap akses diaudit.
-const bolehPasien = (u: User, patientId: string) => bolehAksesPasien(u, patientId, isOwner(u), findUserBySelfPatientId, (pid) => tertautKe(u, pid, getTautan()), (pid) => dalamTimPerawatan(pid, u.id))
+const bolehPasien = (u: User, patientId: string) => bolehAksesPasien(u, patientId, isOwner(u), findUserBySelfPatientId, (pid) => tertautKe(u, pid, getTautan()), (pid) => dalamTimPerawatan(pid, u.id) || aksesDaruratBerlaku(riwayatAksesDarurat(), pid, u.id, new Date()))
 app.get('/api/clinical', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
   addAudit(u, 'clinical.read')
@@ -1087,6 +1100,20 @@ app.delete('/api/clinical/link/:patientId', requireAuth, (req, res) => {
   hapusTautan(pid)
   addAudit(u, 'emr.unlinked', pid)
   res.json({ ok: true })
+})
+
+// Akses darurat (break-glass, EXT-F1-A): dokter terverifikasi membuka satu pasien di luar timnya untuk 4 jam,
+// dengan kode alasan dan catatan; diaudit dan dilaporkan ke pemilik. Maks 5 per dokter per 24 jam.
+app.post('/api/clinical/break-glass', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  const c = getClinical()
+  const h = bukaAksesDarurat((req.body ?? {}) as Record<string, unknown>, u, new Date(), riwayatAksesDarurat(),
+    (pid) => c.patients.some((p) => p?.id === pid) || Object.prototype.hasOwnProperty.call(c.records, pid))
+  if (!h.ok) { addAudit(u, `emr.break_glass.rejected:${h.alasan}`, typeof req.body?.patientId === 'string' ? req.body.patientId.slice(0, 96) : undefined); return res.status(h.status).json({ error: h.alasan }) }
+  simpanAksesDarurat(h.akses)
+  addAudit(u, `emr.break_glass:${h.akses.alasan}`, h.akses.patientId)
+  alertOwner('Break-glass access opened', `${h.akses.alasan} until ${h.akses.berakhir} (audit has the clinician and patient)`)
+  res.json({ ok: true, patientId: h.akses.patientId, reason: h.akses.alasan, expiresAt: h.akses.berakhir })
 })
 
 // Semua encounter pasien (newest first). Akses identik dengan rekam klinis.
@@ -1791,13 +1818,15 @@ app.post('/api/ai/operator', requireAuth, (req, res) => {
 app.get('/api/ai/codemax/environment', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
   if (!klinisiAtauPemilik(u, isOwner(u))) return res.status(403).json({ error: 'not-clinician' })
-  const envStatus = resolveCodeMaxEnvironmentStatus({
-    satusehatReady: satusehatConfigured(),
-    icd11Ready: Boolean(icd11Configured),
-  })
+  const envStatus = statusLingkunganCodeMax()
   return res.json({ ok: true, environment: envStatus, aiStatus: aiStatus() })
 })
 
+// Kesiapan AI mengikuti runtime yang berlaku (profil rumah sakit: lokal atau mati), bukan sekadar adanya kunci cloud.
+function statusLingkunganCodeMax() {
+  const mentah = resolveCodeMaxEnvironmentStatus({ satusehatReady: satusehatConfigured(), icd11Ready: Boolean(icd11Configured) })
+  return { ...mentah, aiProviderConfigured: aiConfigured(), primaryModel: aiRuntimeModelLabel() ?? mentah.primaryModel }
+}
 app.post('/api/ai/codemax/doctor-emr', requireAuth, async (req, res) => {
   const u = (req as express.Request & { user: User }).user
   if (!klinisiAtauPemilik(u, isOwner(u))) return res.status(403).json({ error: 'not-clinician' })
@@ -1805,10 +1834,7 @@ app.post('/api/ai/codemax/doctor-emr', requireAuth, async (req, res) => {
   if (!parsed.ok || !parsed.value) {
     return res.status(400).json({ error: parsed.error ?? 'invalid_codemax_request' })
   }
-  const envStatus = resolveCodeMaxEnvironmentStatus({
-    satusehatReady: satusehatConfigured(),
-    icd11Ready: Boolean(icd11Configured),
-  })
+  const envStatus = statusLingkunganCodeMax()
   const result = await evaluateServerCodeMaxEncounter({
     request: parsed.value,
     clinicianId: u.id,
@@ -1824,6 +1850,10 @@ app.post('/api/ai/codemax/doctor-emr', requireAuth, async (req, res) => {
 // secret key (e.g. a free Render Cron Job). No login needed; protected by token.
 app.get('/api/cron/daily-briefing', async (req, res) => {
   if (!cronAuthorized(req, process.env.CRON_SECRET)) return res.status(403).json({ error: 'forbidden' })
+  // Hospital operations stay in the hospital; do not generate or email this public briefing.
+  if ((process.env.PANACEA_DEPLOYMENT_PROFILE ?? 'public') !== 'public') {
+    return res.status(403).json({ error: 'daily_briefing_disabled' })
+  }
   if (!aiConfigured()) return res.status(503).json({ error: 'ai_not_configured' })
   try {
     const { text, pending } = await generateOperatorBriefing()
@@ -2365,6 +2395,14 @@ app.get('/api/audit', requireAuth, (req, res) => {
   if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
   res.json({ entries: getAudit(300) })
 })
+// Bukti jejak audit tidak diubah: verifikasi rantai segel HMAC (hanya hitungan, indeks dan kepala rantai).
+app.get('/api/audit/verify', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
+  const hasil = verifikasiJejakAudit()
+  addAudit(u, hasil.ok ? 'audit.chain.verified' : `audit.chain.broken:${hasil.alasan}`)
+  res.json(hasil)
+})
 
 // --- owner stats dashboard ---
 app.get('/api/stats', requireAuth, (req, res) => {
@@ -2555,6 +2593,11 @@ function alertOwner(kind: string, detail: string) {
   const now = Date.now()
   if (now - lastOwnerAlert < 60_000) return // at most one alert/minute
   lastOwnerAlert = now
+  // Non-public deployments keep only a generic local signal, never exception details or outbound alerts.
+  if ((process.env.PANACEA_DEPLOYMENT_PROFILE ?? 'public') !== 'public') {
+    console.error('[incident] server error; details withheld by deployment policy')
+    return
+  }
   const owner = getUserByEmail(config.ownerEmail)
   /* JEJAK RAHASIA DIBUANG DARI ISI PEMBERITAHUAN.
      Kesalahan rute memuat alamat lengkap yang diminta, dan sebagian alamat itu

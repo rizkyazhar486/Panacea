@@ -155,3 +155,35 @@ export function timDariJejakKlinis(c: Partial<Clinical>, adalahKlinisi: (userId:
   }
   return keluar
 }
+
+// ── Akses darurat (break-glass) ───────────────────────────────────────────────
+// Keputusan EXT-F1-A (DOCS/governance/decisions/EXT_F1_A_RBAC_DECISION.md): klinisi terverifikasi boleh membuka
+// rekam pasien di luar tim perawatannya HANYA dengan kode alasan terstruktur dan catatan, berlaku terbatas waktu,
+// dan setiap pembukaan dicatat di audit serta dilaporkan ke pemilik. Bukan penugasan: aksesnya habis sendiri.
+export const ALASAN_DARURAT = ['EMERGENCY_CONSULTATION', 'SHIFT_CROSS_COVERAGE', 'SUPERVISORY_QUALITY_REVIEW'] as const
+export type AlasanDarurat = typeof ALASAN_DARURAT[number]
+export const MASA_AKSES_DARURAT_MS = 4 * 60 * 60_000
+export const BATAS_AKSES_DARURAT_PER_HARI = 5
+export interface AksesDarurat { patientId: string; userId: string; alasan: AlasanDarurat; catatan: string; dibuka: string; berakhir: string }
+
+export function bukaAksesDarurat(
+  masukan: { patientId?: unknown; reason?: unknown; note?: unknown },
+  aktor: { id: string; role: string },
+  kini: Date,
+  riwayat: readonly AksesDarurat[],
+  pasienAda: (patientId: string) => boolean,
+): { ok: true; akses: AksesDarurat } | { ok: false; status: 400 | 403 | 404 | 429; alasan: string } {
+  if (aktor.role !== 'dokter') return { ok: false, status: 403, alasan: 'verified-clinician-required' }
+  const patientId = typeof masukan.patientId === 'string' ? masukan.patientId.trim() : ''
+  if (!patientId || patientId.length > 96 || idPasienDicadangkan(patientId)) return { ok: false, status: 400, alasan: 'invalid-patient' }
+  if (typeof masukan.reason !== 'string' || !(ALASAN_DARURAT as readonly string[]).includes(masukan.reason)) return { ok: false, status: 400, alasan: 'invalid-reason' }
+  const catatan = typeof masukan.note === 'string' ? masukan.note.trim() : ''
+  if (catatan.length < 10 || catatan.length > 500) return { ok: false, status: 400, alasan: 'note-required' }
+  if (!pasienAda(patientId)) return { ok: false, status: 404, alasan: 'no-patient' }
+  const sehari = kini.getTime() - 24 * 60 * 60_000
+  if (riwayat.filter((a) => a.userId === aktor.id && Date.parse(a.dibuka) > sehari).length >= BATAS_AKSES_DARURAT_PER_HARI) return { ok: false, status: 429, alasan: 'daily-limit' }
+  return { ok: true, akses: { patientId, userId: aktor.id, alasan: masukan.reason as AlasanDarurat, catatan, dibuka: kini.toISOString(), berakhir: new Date(kini.getTime() + MASA_AKSES_DARURAT_MS).toISOString() } }
+}
+
+export const aksesDaruratBerlaku = (riwayat: readonly AksesDarurat[], patientId: string, userId: string, kini: Date): boolean =>
+  riwayat.some((a) => a.patientId === patientId && a.userId === userId && Date.parse(a.dibuka) <= kini.getTime() && kini.getTime() < Date.parse(a.berakhir))

@@ -11,6 +11,8 @@ import { tulisAtomik, amankanBerkasRusak, catatBerhasil, catatGagal, BATAS_DOKUM
 import { dokumenInti, muatIrisan, pasangIrisan, pastikanIndeksIrisan, simpanIrisan, VERSI_IRISAN, statistikTulisIrisan, semaiSidikTulis, semaiSidikInti, kanonLengkap } from './irisanPenyimpanan.js'
 import { ambilEncounter, daftarEncounter, daftarRiwayatEncounter, simpanEncounter } from './domains/clinical-records/rekamEncounter.js'
 import { tambahkanLangganan, type LanggananPush } from './domains/push/pushSubscription.js'
+import { kunciRantaiAudit, segelAudit, verifikasiRantaiAudit } from './domains/observability/rantaiAudit.js'
+import { periksaPenyimpananKeluar } from './domains/observability/egressKeluar.js'
 
 // Batas kewajaran masukan teks pos (bukan aturan klinis): cukup longgar untuk teks nyata, cukup ketat agar satu akun tak menggembungkan berkas data.
 export const MAKS_CAPTION_POS = 5000
@@ -109,6 +111,8 @@ export interface Clinical {
   penugasanStaf?: Record<string, string[]>
   /** Kapan tim perawatan klinisi diisi awal dari jejak klinis (sekali saja; setelah itu hanya penugasan eksplisit). */
   timPerawatanDiisiPada?: string
+  /** Akses darurat (break-glass) klinisi: append-only, terbatas waktu; lihat aksesKlinis.ts. */
+  aksesDarurat?: import('./domains/clinical-records/aksesKlinis.js').AksesDarurat[]
 }
 
 export interface VisitMembership {
@@ -522,6 +526,9 @@ export async function initStore() {
     console.log('[store] file mode (set MONGODB_URI for permanent storage)')
     return
   }
+  // Profil rumah sakit: basis data di luar loopback/daftar izin = data pasien keluar. Gagal tertutup sebelum koneksi.
+  // Tanpa URI di log; proses berhenti alih-alih berjalan tanpa penyimpanan.
+  try { periksaPenyimpananKeluar(process.env, uri) } catch (e) { console.error(`[store] ${(e as Error).message}: refusing to start`); process.exit(1) }
   try {
     // Indirect specifier keeps tsc happy even before `npm install` adds the dep.
     const mongo: any = await import('mongodb' as string)
@@ -969,6 +976,8 @@ export function pasienDitugaskan(userId: string): string[] {
 export function daftarStaf(): User[] { return db.users.filter((x) => STAFF_ROLES.includes(x.role)) }
 /** Peran yang boleh masuk tim perawatan pasien lewat penugasan pemilik: klinisi (dokter) dan staf perawat/lab. */
 export const CARE_TEAM_ROLES: readonly Role[] = ['dokter', ...STAFF_ROLES]
+export function riwayatAksesDarurat() { return ensureClinical().aksesDarurat ?? [] }
+export function simpanAksesDarurat(a: import('./domains/clinical-records/aksesKlinis.js').AksesDarurat) { (ensureClinical().aksesDarurat ??= []).push(a); save() }
 export function dalamTimPerawatan(patientId: string, userId: string): boolean {
   const p = ensureClinical().penugasanStaf ?? {}
   return Object.prototype.hasOwnProperty.call(p, patientId) && Boolean(p[patientId]?.includes(userId))
@@ -1061,11 +1070,20 @@ export interface AuditEntry {
   userEmail: string
   action: string
   target?: string
+  /** Rantai segel (rantaiAudit.ts): segel butir sebelumnya, segel butir ini, id kunci. */
+  prev?: string
+  h?: string
+  k?: string
 }
+// Dihitung saat pertama dipakai (setelah .env dimuat), bukan saat modul diimpor.
+let kunciRantaiCache: ReturnType<typeof kunciRantaiAudit> | undefined
+const kunciRantai = () => (kunciRantaiCache === undefined ? (kunciRantaiCache = kunciRantaiAudit(process.env)) : kunciRantaiCache)
 export function addAudit(user: User, action: string, target?: string) {
   if (!(db as any).audit) (db as any).audit = []
   const audit: AuditEntry[] = (db as any).audit
-  audit.unshift({ id: uid(), at: new Date().toISOString(), userId: user.id, userEmail: user.email, action, target })
+  const butir: AuditEntry = { id: uid(), at: new Date().toISOString(), userId: user.id, userEmail: user.email, action, target }
+  const k = kunciRantai()
+  audit.unshift(k ? { ...butir, ...segelAudit(butir, audit[0]?.h, k) } : butir)
   // Retain the bounded hot set; archive overflow with the existing clinical-audit sink.
   // Retention/deletion periods remain a separate owner-governed policy decision.
   if (audit.length > 5000) {
@@ -1075,6 +1093,8 @@ export function addAudit(user: User, action: string, target?: string) {
   }
   save()
 }
+/** Verifikasi rantai seluruh jejak audit yang masih di set panas; hanya hitungan dan indeks, tanpa isi. */
+export function verifikasiJejakAudit() { return verifikasiRantaiAudit((db as any).audit ?? [], kunciRantai()) }
 export function getAudit(limit = 200): AuditEntry[] {
   return ((db as any).audit ?? []).slice(0, limit)
 }
