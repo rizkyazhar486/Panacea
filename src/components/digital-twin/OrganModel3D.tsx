@@ -87,6 +87,8 @@ export function OrganModel3D({ organ, guidedStudy = false, selected, onSelect, o
   const [layar, setLayar] = useState<Record<string, { x: number; y: number; depan: boolean }>>({})
   const [bagian, setBagian] = useState('')
   const [isolated, setIsolated] = useState(false)
+  const [showPleura, setShowPleura] = useState(true)
+  const pleura = guidedStudy && organ.id === 'paru' ? 'Pleura' : null
   const [slicePct, setSlicePct] = useState(0)
   const [backdrop, setBackdrop] = useState<'studio-dark' | 'clinical-slate'>('studio-dark')
   const [parts, setParts] = useState<Map<string, PartEntry>>(new Map())
@@ -103,7 +105,6 @@ export function OrganModel3D({ organ, guidedStudy = false, selected, onSelect, o
     const entry = bagian ? parts.get(bagian) : undefined
     parts.forEach((p, nama) => {
       const isSelected = nama === bagian
-      for (const mesh of p.meshes) mesh.visible = !isolated || !bagian || isSelected
       for (const material of p.materials) {
         if (material.userData.warnaAsal) material.color.copy(material.userData.warnaAsal)
         if (guidedStudy && !isolated) {
@@ -136,6 +137,15 @@ export function OrganModel3D({ organ, guidedStudy = false, selected, onSelect, o
     onPartChangeRef.current?.(bagian ? { label: bagian, concept: entry?.concept, sourceId: entry?.sourceId } : null)
   }, [bagian, isolated, parts, organ.id])
 
+  // Visibility changes must leave the orbit target and zoom untouched.
+  useEffect(() => {
+    parts.forEach((part, name) => {
+      const visible = isolated && bagian ? name === bagian : name !== pleura || showPleura
+      for (const mesh of part.meshes) mesh.visible = visible
+    })
+    dirty.current = true
+  }, [parts, bagian, isolated, showPleura, pleura])
+
   useEffect(() => {
     dirty.current = true
     let { min, max } = modelBoundsYRef.current
@@ -161,6 +171,7 @@ export function OrganModel3D({ organ, guidedStudy = false, selected, onSelect, o
     setFatal('')
     setBagian('')
     setIsolated(false)
+    setShowPleura(true)
     setSlicePct(0)
     setParts(new Map())
     desiredTargetRef.current = null
@@ -446,7 +457,10 @@ export function OrganModel3D({ organ, guidedStudy = false, selected, onSelect, o
         zoomCamera(1.2)
       } else if (action === 'reset') {
         previousOffset = null
-        if (guidedStudy) setBagian('')
+        if (guidedStudy) {
+          setBagian('')
+          setShowPleura(true)
+        }
         setIsolated(false)
         setSlicePct(0)
         desiredTargetRef.current = null
@@ -454,15 +468,19 @@ export function OrganModel3D({ organ, guidedStudy = false, selected, onSelect, o
         camera.position.set(0, 0.4, 4.6)
         controls.target.set(0, 0, 0)
         controls.update()
-      } else if (action === 'front') {
+      } else if (action === 'front' || action === 'back') {
         const dist = camera.position.distanceTo(controls.target)
+        const z = action === 'front' ? dist : -dist
         desiredCamPosRef.current = null
-        camera.position.set(0, 0.2, dist)
-        controls.update()
-      } else if (action === 'back') {
-        const dist = camera.position.distanceTo(controls.target)
-        desiredCamPosRef.current = null
-        camera.position.set(0, 0.2, -dist)
+        if (guidedStudy) {
+          // Direction commands orbit the selected structure, even off the world origin.
+          if (desiredTargetRef.current) controls.target.copy(desiredTargetRef.current)
+          desiredTargetRef.current = null
+          camera.position.copy(controls.target)
+          camera.position.z += z
+        } else {
+          camera.position.set(0, 0.2, z)
+        }
         controls.update()
       }
     }
@@ -552,15 +570,29 @@ export function OrganModel3D({ organ, guidedStudy = false, selected, onSelect, o
           : organ.id === 'orbital-nerves'
           ? 'absolute inset-x-4 top-16 z-10 mx-auto flex w-2/3 max-w-xs flex-wrap items-center justify-center gap-1.5'
           : 'absolute left-3 top-14 z-10 flex max-w-[66%] flex-wrap items-center gap-1.5 rounded-xl border border-white/15 bg-black/65 p-1.5 text-white shadow-lg backdrop-blur-md'}>
-          <select aria-label={pickerLabel} value={bagian} onChange={(e) => { setBagian(e.target.value); if (!e.target.value) setIsolated(false) }} style={guidedStudy ? { width: "100%", maxWidth: 300 } : undefined} className="min-h-9 max-w-[200px] rounded-lg bg-neutral-900 px-2 text-xs text-white">
+          <select aria-label={pickerLabel} value={bagian} onChange={(e) => {
+            setBagian(e.target.value)
+            if (e.target.value === pleura) setShowPleura(true)
+            if (!e.target.value) setIsolated(false)
+          }} style={guidedStudy ? { width: "100%", maxWidth: 300 } : undefined} className="min-h-9 max-w-[200px] rounded-lg bg-neutral-900 px-2 text-xs text-white">
             <option value="">{pickerLabel}</option>
             {partNames.map((nama) => <option key={nama}>{nama}</option>)}
           </select>
           {bagian && (
-            <button type="button" aria-pressed={isolated} onClick={() => setIsolated((v) => !v)}
+            <button type="button" aria-pressed={isolated} onClick={() => {
+                if (isolated) setShowPleura(true)
+                setIsolated((v) => !v)
+              }}
               className={`min-h-9 rounded-lg border px-2.5 text-[11px] font-bold transition ${isolated ? 'border-emerald-400 bg-emerald-500 text-neutral-950' : 'border-white/25 bg-white/10 text-white hover:bg-white/20'}`}>
               {isolated ? 'Tampilkan semua' : 'Isolasi'}
             </button>
+          )}
+          {pleura && parts.has(pleura) && !isolated && bagian !== pleura && (
+            <label className="flex min-h-9 cursor-pointer items-center gap-1 text-xs">
+              <input type="checkbox" checked={showPleura} className="accent-emerald-400"
+                onChange={(e) => setShowPleura(e.target.checked)} />
+              Pleura
+            </label>
           )}
           {organ.id !== 'orbital-nerves' && (
             <label className="flex items-center gap-1.5 px-1 text-[10px] font-semibold text-white/90">
