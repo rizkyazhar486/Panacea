@@ -3,11 +3,15 @@ import assert from 'node:assert/strict'
 import {
   computeAlveolarGasAndFickDiffusion,
   computeCardiacHemodynamicsAndPciFlow,
+  computeCoupledOrganCascade,
+  computeEndocrineMetabolicHomeostasis,
   computeEnzymeInhibitionKinetics,
   computeGibbsFreeEnergyKjPerMol,
   computeGoldmanHodgkinKatzMv,
   computeNernstPotentialMv,
+  computeReceptorLigandBinding,
   computeRenalGlomerularAndClearance,
+  VERIFIED_COMPUTATIONAL_SOLVER_COUNT,
 } from '../../src/domains/body-exposure/multiscale/biophysicsBiochemistrySolvers.ts'
 import {
   computeMultiscaleCoverageLedger,
@@ -145,8 +149,113 @@ const renalBad = computeRenalGlomerularAndClearance({
 })
 assert.equal(renalBad.ok, false)
 
-// 7. Universal Multiscale Pathway Integrity & Section XVI Explicit Denominator Ledger
-assert.equal(UNIVERSAL_MULTISCALE_PATHWAYS.length, 6)
+// 7. Receptor–Ligand Hill–Langmuir Binding & Immune-Escape Variant Affinity Shift
+{
+  const halfSat = computeReceptorLigandBinding({ ligandConcNm: 2.0, kdNm: 2.0, variantKdFoldShift: 10 })
+  assert.equal(halfSat.ok, true)
+  if (halfSat.ok) {
+    near(halfSat.wildTypeOccupancyPct, 50.0, 0.05, '[L]=Kd must give 50% WT occupancy')
+    near(halfSat.variantKdNm, 20.0, 0.01, '10x escape shift raises Kd 2 -> 20 nM')
+    near(halfSat.variantOccupancyPct, 9.09, 0.05, 'variant occupancy at [L]=2, Kd=20 nM')
+    assert.ok(halfSat.standardDeltaGKjPerMol < -45, 'nanomolar binding must be strongly exergonic')
+    near(halfSat.variantDeltaDeltaGKjPerMol, 5.94, 0.05, '10x Kd shift at 37 C costs +5.94 kJ/mol')
+    assert.equal(halfSat.provenance.clinicallyReviewed, false)
+  }
+  assert.equal(computeReceptorLigandBinding({ ligandConcNm: 5, kdNm: 0 }).ok, false, 'Kd=0 must fail closed')
+  assert.equal(computeReceptorLigandBinding({ ligandConcNm: -1, kdNm: 2 }).ok, false, 'negative [L] must fail closed')
+}
+
+// 8. Endocrine–Metabolic Homeostasis (HOMA-IR, safe HOMA-%B guard, SGLT2 Renal Spillover)
+{
+  const normal = computeEndocrineMetabolicHomeostasis({ fastingGlucoseMgPerDl: 100, fastingInsulinUuPerMl: 10, gfrMlPerMin: 125 })
+  assert.equal(normal.ok, true)
+  if (normal.ok) {
+    near(normal.homaIr, 2.47, 0.02, 'HOMA-IR (100*10/405)')
+    near(normal.homaBetaPct ?? -1, 97.3, 0.1, 'HOMA-%B (360*10/37)')
+    near(normal.filteredGlucoseLoadMgPerMin, 125, 0.1, 'filtered load at GFR=125, G=100')
+    assert.equal(normal.glycosuriaMgPerMin, 0, 'no glycosuria below TmG=375')
+  }
+  const hypoGuard = computeEndocrineMetabolicHomeostasis({ fastingGlucoseMgPerDl: 60, fastingInsulinUuPerMl: 4, gfrMlPerMin: 125 })
+  assert.equal(hypoGuard.ok, true)
+  if (hypoGuard.ok) {
+    assert.equal(hypoGuard.homaBetaPct, null, 'HOMA-%B must be withheld at glucose <= 63 mg/dL to avoid singularity')
+    assert.ok(hypoGuard.homaBetaNote && hypoGuard.homaBetaNote.includes('63 mg/dL'))
+  }
+  const hyperNoDrug = computeEndocrineMetabolicHomeostasis({ fastingGlucoseMgPerDl: 360, fastingInsulinUuPerMl: 18, gfrMlPerMin: 125, sglt2InhibitionFraction01: 0 })
+  const hyperSglt2 = computeEndocrineMetabolicHomeostasis({ fastingGlucoseMgPerDl: 360, fastingInsulinUuPerMl: 18, gfrMlPerMin: 125, sglt2InhibitionFraction01: 0.8 })
+  assert.equal(hyperNoDrug.ok && hyperSglt2.ok, true)
+  if (hyperNoDrug.ok && hyperSglt2.ok) {
+    near(hyperNoDrug.filteredGlucoseLoadMgPerMin, 450, 0.1, 'filtered load 125*3.6=450')
+    near(hyperNoDrug.glycosuriaMgPerMin, 75, 0.1, 'glycosuria 450-375=75 mg/min')
+    assert.ok(hyperSglt2.effectiveTmGMgPerMin < hyperNoDrug.effectiveTmGMgPerMin, 'SGLT2 inhibition lowers effective TmG')
+    assert.ok(hyperSglt2.glycosuriaMgPerMin > hyperNoDrug.glycosuriaMgPerMin, 'SGLT2 inhibition increases glycosuria')
+  }
+  assert.equal(computeEndocrineMetabolicHomeostasis({ fastingGlucoseMgPerDl: -10, fastingInsulinUuPerMl: 8, gfrMlPerMin: 100 }).ok, false, 'negative glucose must fail closed')
+}
+
+// 9. Coupled Cardiopulmonary–Hematologic–Renal–Metabolic Multiscale Cascade
+{
+  const normal = computeCoupledOrganCascade({
+    fio2Fraction: 0.21, barrierThicknessUm: 0.5, edvMl: 120, esvMl: 50, svrDynSecPerCm5: 1280,
+  })
+  assert.equal(normal.ok, true)
+  if (normal.ok) {
+    near(normal.respiratory.alveolarPO2MmHg, 99.73, 0.05, 'normal PAO2')
+    assert.ok(normal.respiratory.capillaryPaO2MmHg > 94 && normal.respiratory.capillaryPaO2MmHg < 100, `normal capillary PaO2 expected 94–100, got ${normal.respiratory.capillaryPaO2MmHg}`)
+    assert.ok(normal.respiratory.hemoglobinSaO2Pct > 95, 'normal SaO2 > 95%')
+    assert.ok(normal.respiratory.arterialCaO2MlPerDl > 19 && normal.respiratory.arterialCaO2MlPerDl < 21, 'canonical CaO2 near 19.8 mL/dL')
+    near(normal.cardiovascular.cardiacOutputLPerMin, 5.04, 0.02, 'normal CO 72*70/1000=5.04')
+    near(normal.cardiovascular.meanArterialPressureMmHg, 84.64, 0.1, 'normal MAP 4 + 5.04*1280/80')
+    assert.equal(normal.renal.autoregulationZone, 'autoregulatory_plateau')
+    assert.ok(normal.renal.coupledGfrMlPerMin > 115 && normal.renal.coupledGfrMlPerMin < 135, `normal coupled GFR expected 115–135, got ${normal.renal.coupledGfrMlPerMin}`)
+    assert.equal(normal.cardiovascular.supplyDependentHypoxiaThresholdCrossed, false)
+    assert.equal(normal.provenance.clinicallyReviewed, false)
+  }
+
+  // Pathological 1: Alveolar fibrosis/edema (barrier 0.5 -> 2.5 um) lowers PaO2, SaO2, CaO2, and DO2 monotonically
+  const edema = computeCoupledOrganCascade({
+    fio2Fraction: 0.21, barrierThicknessUm: 2.5, edvMl: 120, esvMl: 50, svrDynSecPerCm5: 1280,
+  })
+  assert.equal(normal.ok && edema.ok, true)
+  if (normal.ok && edema.ok) {
+    assert.ok(edema.respiratory.capillaryPaO2MmHg < normal.respiratory.capillaryPaO2MmHg - 20, 'alveolar edema must drop capillary PaO2')
+    assert.ok(edema.respiratory.hemoglobinSaO2Pct < normal.respiratory.hemoglobinSaO2Pct - 3, 'alveolar edema must drop SaO2 (not frozen)')
+    assert.ok(edema.cardiovascular.oxygenDeliveryDo2MlPerMin < normal.cardiovascular.oxygenDeliveryDo2MlPerMin, 'hypoxemia must reduce systemic DO2')
+  }
+
+  // Pathological 2: Cardiogenic/hypovolemic shock (EDV 120 -> 70 mL) drops MAP < 80 -> renal hypoperfusion -> GFR drop
+  const shock = computeCoupledOrganCascade({
+    fio2Fraction: 0.21, barrierThicknessUm: 0.5, edvMl: 70, esvMl: 50, svrDynSecPerCm5: 1280,
+  })
+  assert.equal(normal.ok && shock.ok, true)
+  if (normal.ok && shock.ok) {
+    assert.ok(shock.cardiovascular.meanArterialPressureMmHg < 40, 'low EDV shock drops MAP sharply')
+    assert.equal(shock.renal.autoregulationZone, 'hypoperfusion_below_autoregulation')
+    assert.ok(shock.renal.coupledGfrMlPerMin < normal.renal.coupledGfrMlPerMin * 0.2, 'MAP below autoregulation must crash coupled GFR')
+    assert.equal(shock.cardiovascular.supplyDependentHypoxiaThresholdCrossed, true, 'severe shock crosses critical DO2')
+  }
+
+  // Pathological 3: Metabolic acidosis (HCO3 24 -> 12) shifts Bohr P50 rightward and reduces SaO2
+  const acidosis = computeCoupledOrganCascade({
+    fio2Fraction: 0.21, barrierThicknessUm: 1.5, edvMl: 120, esvMl: 50, svrDynSecPerCm5: 1280, hco3MeqPerL: 12,
+  })
+  const normPhSameBarrier = computeCoupledOrganCascade({
+    fio2Fraction: 0.21, barrierThicknessUm: 1.5, edvMl: 120, esvMl: 50, svrDynSecPerCm5: 1280, hco3MeqPerL: 24,
+  })
+  assert.equal(acidosis.ok && normPhSameBarrier.ok, true)
+  if (acidosis.ok && normPhSameBarrier.ok) {
+    assert.ok(acidosis.respiratory.bohrEffectiveP50MmHg > normPhSameBarrier.respiratory.bohrEffectiveP50MmHg + 8, 'metabolic acidosis must right-shift Bohr P50')
+    assert.ok(acidosis.respiratory.hemoglobinSaO2Pct < normPhSameBarrier.respiratory.hemoglobinSaO2Pct, 'right-shifted Bohr P50 lowers SaO2 at same PaO2')
+  }
+
+  // Negative controls: invalid inputs & non-executable ELSO convention must fail closed
+  assert.equal(computeCoupledOrganCascade({ fio2Fraction: 1.5, barrierThicknessUm: 0.5, edvMl: 120, esvMl: 50, svrDynSecPerCm5: 1280 }).ok, false)
+  assert.equal(computeCoupledOrganCascade({ fio2Fraction: 0.21, barrierThicknessUm: 0.5, edvMl: 50, esvMl: 50, svrDynSecPerCm5: 1280 }).ok, false)
+  assert.equal(computeCoupledOrganCascade({ fio2Fraction: 0.21, barrierThicknessUm: 0.5, edvMl: 120, esvMl: 50, svrDynSecPerCm5: 1280, oxygenConventionId: 'elso-vv-2021-verbatim' }).ok, false, 'non-executable ELSO convention must fail closed')
+}
+
+// 10. Universal Multiscale Pathway Integrity & Section XVI Explicit Denominator Ledger
+assert.equal(UNIVERSAL_MULTISCALE_PATHWAYS.length, 9)
 assert.equal(SCIENTIFIC_SCALE_LEVELS.length, 12)
 const validOrganKeys = new Set(ORGAN_FOCUS.map((o) => o.key))
 for (const pathway of UNIVERSAL_MULTISCALE_PATHWAYS) {
@@ -161,10 +270,12 @@ for (const pathway of UNIVERSAL_MULTISCALE_PATHWAYS) {
 
 const ledger = computeMultiscaleCoverageLedger()
 assert.equal(ledger.zAnatomyShippedMeshes, 2187)
-assert.equal(ledger.universalVerticalsImplemented, 6)
-assert.equal(ledger.verifiedComputationalSolvers, 7)
+assert.equal(ledger.zAnatomyBundlesCovered, 6)
+assert.equal(ledger.universalVerticalsImplemented, 9)
+assert.equal(ledger.verifiedComputationalSolvers, VERIFIED_COMPUTATIONAL_SOLVER_COUNT)
+assert.equal(ledger.verifiedComputationalSolvers, 10)
 assert.equal(ledger.provenanceCoveragePct, 100)
 assert.equal(ledger.clinicalValidationStatus, 'C6_DEFERRED_NOT_CLINICALLY_VALIDATED')
 assert.ok(ledger.unmeasuredDenominators.length >= 3)
 
-console.log('multiscale-reality-biophysics: 7 analytical solvers, 6x12 multiscale verticals & explicit Section XVI denominator ledger PASSED')
+console.log('multiscale-reality-biophysics: 10 analytical solvers (incl. coupled cross-system cascade), 9x12 multiscale verticals (6/7 Z-Anatomy bundles) & Section XVI denominator ledger PASSED')
