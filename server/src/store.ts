@@ -175,6 +175,11 @@ interface DB {
   facilityLayouts?: Record<string, import('./domains/facility-architect/facilityStore.js').ServerFacilityLayoutRecord>
   orchestration?: Record<string, unknown> // persistent transactional orchestration runtime state
   spatialFindings?: Record<string, ServerSpatialFindingRecord[]> // persisted Body->EMR 3D volumetric spatial findings per patient
+  /** Project Nusantara: perangkat klinik offline terdaftar dan hasil operasi sinkron (kunci idempoten = sha256). */
+  offlineSync?: {
+    devices: Record<string, import('./modules/offlineSync/service/layananSinkron.js').Perangkat>
+    opResults: Record<string, { digest: string; hasil: import('./modules/offlineSync/domain/sinkronOffline.js').HasilOperasi; at: string }>
+  }
 }
 
 // A real patient/doctor-submitted price for a facility, optionally scoped to
@@ -2300,4 +2305,36 @@ export function reviewSpatialFinding(
     return updated
   }
   return null
+}
+
+// --- Project Nusantara: sinkronisasi offline (modules/offlineSync) ---
+// Hasil operasi disimpan agar unggahan ulang setelah koneksi putus tidak menggandakan tulisan.
+// Batas 20.000 hasil; yang tertua dipangkas lebih dulu. Perangkat tidak pernah dihapus, hanya dicabut.
+const MAKS_HASIL_SINKRON = 20_000
+function simpananSinkron() {
+  return (db.offlineSync ??= { devices: {}, opResults: {} })
+}
+export function ambilPerangkatOffline(id: string) {
+  const d = simpananSinkron().devices
+  return Object.prototype.hasOwnProperty.call(d, id) ? d[id] : undefined
+}
+export function simpanPerangkatOffline(p: import('./modules/offlineSync/service/layananSinkron.js').Perangkat) {
+  simpananSinkron().devices[p.id] = p
+  save()
+}
+export function daftarPerangkatOffline(userId?: string) {
+  return Object.values(simpananSinkron().devices).filter((p) => !userId || p.userId === userId).sort((a, b) => a.enrolledAt.localeCompare(b.enrolledAt))
+}
+export function ambilHasilSinkron(kunci: string) {
+  const r = simpananSinkron().opResults
+  return Object.prototype.hasOwnProperty.call(r, kunci) ? r[kunci] : undefined
+}
+export function simpanHasilSinkron(kunci: string, isi: { digest: string; hasil: import('./modules/offlineSync/domain/sinkronOffline.js').HasilOperasi; at: string }) {
+  const r = simpananSinkron().opResults
+  r[kunci] = isi
+  const kunciSemua = Object.keys(r)
+  if (kunciSemua.length > MAKS_HASIL_SINKRON) {
+    for (const k of kunciSemua.sort((a, b) => r[a]!.at.localeCompare(r[b]!.at)).slice(0, kunciSemua.length - MAKS_HASIL_SINKRON)) delete r[k]
+  }
+  save()
 }
