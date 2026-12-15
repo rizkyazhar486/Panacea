@@ -13,6 +13,8 @@
 // - `names` must match the base names in src/lib/bodyIndex.gen.ts or
 //   src/lib/systemAtlas.gen.ts exactly; scripts/uji/anatomy-explanations.mts checks it.
 
+import { SKELETAL_EXPLANATIONS, SKELETAL_SOURCES } from './skeletalExplanations'
+
 export type SourceKind = 'textbook' | 'statpearls'
 
 export interface ExplanationSource {
@@ -48,6 +50,8 @@ export interface AnatomyExplanation {
   names: readonly string[]
   paragraph: string
   cites: readonly Citation[]
+  /** Deeper sections, each only where the cited source supports it. */
+  sections?: { structure?: string; function?: string; clinical?: string }
   kind: 'reference-knowledge'
 }
 
@@ -366,8 +370,13 @@ export const ANATOMY_EXPLANATIONS: readonly AnatomyExplanation[] = [
 
 const normal = (name: string) => name.replace(/\.(l|r)$/i, '').replace(/^\((.*)\)$/, '$1').trim().toLowerCase()
 
+for (const src of SKELETAL_SOURCES) EXPLANATION_SOURCES[src.id] ??= src
+
+/** Every written explanation: wave 1 (organs) and wave 2 (skeleton). */
+export const ALL_EXPLANATIONS: readonly AnatomyExplanation[] = [...ANATOMY_EXPLANATIONS, ...SKELETAL_EXPLANATIONS]
+
 const BY_NAME = new Map<string, AnatomyExplanation>()
-for (const x of ANATOMY_EXPLANATIONS) for (const n of x.names) BY_NAME.set(normal(n), x)
+for (const x of ALL_EXPLANATIONS) for (const n of x.names) BY_NAME.set(normal(n), x)
 
 /** The explanation for a mesh name (with or without side suffix or brackets), if one exists. */
 export function explanationFor(name: string | undefined | null): AnatomyExplanation | undefined {
