@@ -17,11 +17,14 @@ test('StageFrame and stageTokens inset viewer fallback overlays past the left DE
   assert.match(frame, /data-atlas-viewer-slot="wide"/)
   assert.match(frame, /data-atlas-viewer-slot=\{more \? 'phone-more' : 'phone'\}/)
   assert.match(frame, /data-atlas-phone-top-actions=\{more \? 'more' : 'simple'\}/)
+  assert.match(frame, /data-atlas-phone-search="true"/)
   const wideInset = tokens.match(/\[data-atlas-viewer-slot="wide"\][^{]*\{[^}]*left:\s*(\d+)px/)
   assert.ok(wideInset && Number(wideInset[1]) >= 170, 'wide viewer fallback must clear the 148px DEPTH rail + 14px inset')
   const phoneInset = tokens.match(/\[data-atlas-viewer-slot="phone-more"\][^{]*\{[^}]*left:\s*(\d+)px/)
   assert.ok(phoneInset && Number(phoneInset[1]) >= 70, 'phone-more viewer fallback must clear the 52px DEPTH rail + 10px inset')
   assert.match(tokens, /\[data-atlas-phone-top-actions="more"\]/)
+  // Opening StageSearch on phone-more must expand to full width instead of staying pinned to the 44px icon slot.
+  assert.match(tokens, /\[data-atlas-phone-search\]\s*>\s*div:has\(\[data-atlas-search="v1"\]\)/)
 })
 
 test('StructureFinder supports returning to results without losing search context or keyboard focus', () => {
