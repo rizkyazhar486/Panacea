@@ -37,10 +37,10 @@ Services named in the directive but **not** found as active data stores in this 
 |---|---|---|---|
 | Anonymous internet user | Clinical routes without a session | `requireAuth` on every clinical route; `routeAccessDecisions` test checks all 182 routes against a real server | Enforced |
 | Malicious registered patient | Read another patient's record by id (IDOR/BOLA) | `bolehAksesPasien`, reserved-id refusal, paired own/foreign tests | Enforced |
-| Doctor account | Browse every patient on the platform | **Was open until PR #3323**: any verified doctor read and wrote every patient. Now care team only | Fixed in PR #3323 (awaiting merge) |
+| Doctor account | Browse every patient on the platform | **Was open until PR #3323**: any verified doctor read and wrote every patient. Now care team only | Fixed in PR #3323 (merged 2026-12-15, `bc83074`) |
 | Compromised clinician session | Bulk read | Care-team scope limits blast radius; audit log of reads | Partial (no anomaly alerting) |
-| Malicious website | Cross-site request riding the cookie (CSRF) | **Open until PR #3324**: cookie is `SameSite=None`. Now Origin check on cookie-authenticated writes | Fixed in PR #3324 (awaiting merge) |
-| Token forgery | JWT with another algorithm | **Open until PR #3324**: HS512 token with the server key was accepted. Now HS256 only | Fixed in PR #3324 (awaiting merge) |
+| Malicious website | Cross-site request riding the cookie (CSRF) | **Open until PR #3324**: cookie is `SameSite=None`. Now Origin check on cookie-authenticated writes | Fixed in PR #3324 (merged 2026-12-15, `40be9df`) |
+| Token forgery | JWT with another algorithm | **Open until PR #3324**: HS512 token with the server key was accepted. Now HS256 only | Fixed in PR #3324 (merged 2026-12-15, `40be9df`) |
 | Weak deployment config | Default JWT key | Server refuses to start in production without `JWT_SECRET` | Enforced |
 | Prompt injection / AI disclosure | Exfiltration instructions in clinical text | Regex egress guard, fail closed (403) | Partial (pattern-based) |
 | Supply chain | Malicious dependency | `dependency-audit.yml`, lockfiles | Partial (no SBOM, no signed builds) |
@@ -86,7 +86,7 @@ Indonesian law relevant to a hospital deal includes UU 27/2022 (Pelindungan Data
 
 ## 7. Next engineering steps (in priority order)
 
-1. Merge #3323 and #3324 after review.
+1. Done 2026-12-15: #3323 and #3324 merged to main. Break-glass (#3329) merged too. Cross-hospital isolation is still unproven.
 2. Break-glass access with reason code, expiry and audit (spec already in the EXT-F1-A decision record).
 3. Content-Security-Policy in report-only mode on the web app, then enforced; move the session token out of `localStorage`.
 4. Hospital tenant boundary: an `organizationId` on patients and staff, so one hospital's staff never see another hospital's patients even with owner-made assignments.
