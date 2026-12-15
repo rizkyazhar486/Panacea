@@ -112,7 +112,7 @@ const BROWSER_HOST =
   typeof globalThis !== 'undefined' && 'location' in globalThis
     ? String((globalThis as { location?: { hostname?: string } }).location?.hostname ?? '')
     : ''
-const API = resolveApiOrigin(import.meta.env.VITE_API_URL as string | undefined, BROWSER_HOST)
+const API = import.meta.env.VITE_STATIC_BODY_PREVIEW === true ? '' : resolveApiOrigin(import.meta.env.VITE_API_URL as string | undefined, BROWSER_HOST)
 export const API_BASE = API
 export const backendEnabled = Boolean(API)
 
