@@ -6,17 +6,40 @@ export interface ReferenceOrganFact {
   readonly organId: string; readonly nama: string; readonly sistem: string
   readonly lokasi: string; readonly fungsi: string; readonly caraKerja: string
   readonly skalaAtas: string; readonly skalaBawah: string; readonly batasModel: string
-  readonly scaleDrillTarget: { readonly label: string; readonly route: '/body-exposure' | '/body-explorer'; readonly tab?: 'sel' | 'molekul' | 'genomik' | 'vertikal-molekuler' }
+  readonly sourceUrl?: string
+  readonly scaleDrillTarget: { readonly label: string; readonly route: '/body-exposure' | '/body-explorer'; readonly tab?: 'nefron' | 'gas-alveolar' | 'sel' | 'molekul' | 'genomik' | 'vertikal-molekuler' }
   readonly sitasi: readonly OrganCitationRef[]
 }
 export interface StructurePartFact {
-  readonly pattern: RegExp; readonly lokasi: string; readonly fungsi: string; readonly caraKerja: string
+  readonly organId?: string; readonly pattern: RegExp; readonly lokasi: string; readonly fungsi: string; readonly caraKerja: string
   readonly skalaAtas: string; readonly skalaBawah: string
 }
 
 const pm = (label: string, pmid: string): OrganCitationRef => ({ label, pmid, url: `https://pubmed.ncbi.nlm.nih.gov/${pmid}/` })
 
 export const REFERENCE_ORGAN_FACTS: Readonly<Record<string, ReferenceOrganFact>> = {
+  nefrologi: {
+    organId: 'nefrologi', nama: 'Ginjal dan saluran kemih', sistem: 'Kemih',
+    lokasi: 'Ginjal berada di belakang rongga perut, di kedua sisi tulang belakang.',
+    fungsi: 'Membuang sisa metabolisme dan menjaga keseimbangan air serta garam.',
+    caraKerja: 'Di tiap nefron, glomerulus menyaring darah. Tubulus mengambil kembali air dan zat yang masih dibutuhkan. Cairan yang tersisa menjadi urine.',
+    skalaAtas: 'Sistem kemih', skalaBawah: 'Nefron dan glomerulus (penjelasan fungsi)',
+    batasModel: 'Model referensi laki-laki dewasa, bukan hasil pemeriksaan pasien. Nefron tidak terlihat pada model ini.',
+    scaleDrillTarget: { label: 'Nefron', route: '/body-explorer', tab: 'nefron' },
+    sourceUrl: 'https://www.niddk.nih.gov/health-information/kidney-disease/kidneys-how-they-work',
+    sitasi: [pm('Singh & Thomson · Renal homeostasis', '19864948')],
+  },
+  paru: {
+    organId: 'paru', nama: 'Paru-paru', sistem: 'Pernapasan',
+    lokasi: 'Di dalam dada, di kedua sisi jantung dan di atas diafragma.',
+    fungsi: 'Memasukkan oksigen ke darah dan mengeluarkan karbon dioksida.',
+    caraKerja: 'Udara melewati saluran yang bercabang hingga kantong kecil bernama alveolus. Oksigen menyeberang ke kapiler dan karbon dioksida bergerak ke arah sebaliknya.',
+    skalaAtas: 'Sistem pernapasan', skalaBawah: 'Alveolus dan kapiler (penjelasan fungsi)',
+    batasModel: 'Model referensi, bukan hasil pemeriksaan pasien. Usia dan jenis kelamin belum terverifikasi. Alveolus tidak terlihat pada model ini.',
+    scaleDrillTarget: { label: 'Alveolus', route: '/body-explorer', tab: 'gas-alveolar' },
+    sourceUrl: 'https://www.nhlbi.nih.gov/health/lungs/respiratory-system',
+    sitasi: [pm('Hsia, Hyde & Weibel · Lung Structure', '27065169')],
+  },
   'pancreas-ducts': {
     organId: 'pancreas-ducts', nama: 'Pankreas, Duktus Pankreatikus & Muara Bilier–Duodenum', sistem: 'Endokrin & Pencernaan–Hepatobilier',
     lokasi: 'Retroperitoneal abdomen atas di belakang lambung, melintang dari lengkung duodenum hingga hilus limpa.',
@@ -80,6 +103,8 @@ export const REFERENCE_ORGAN_FACTS: Readonly<Record<string, ReferenceOrganFact>>
 }
 
 const STRUCTURE_PART_RULES: readonly StructurePartFact[] = [
+  { organId: 'nefrologi', pattern: /^(left|right) renal artery$/i, lokasi: 'Arteri ginjal bercabang dari aorta di perut menuju ginjal.', fungsi: 'Membawa darah ke ginjal.', caraKerja: 'Cabang arteri yang semakin kecil mengalirkan darah ke glomerulus untuk disaring.', skalaAtas: 'Sirkulasi ginjal', skalaBawah: 'Pembuluh kecil menuju glomerulus' },
+  { organId: 'paru', pattern: /^(superior|middle|inferior) lobe of (left|right) lung$/i, lokasi: 'Lobus merupakan bagian paru di rongga dada.', fungsi: 'Menampung jaringan tempat pertukaran gas.', caraKerja: 'Cabang bronkus membawa udara ke saluran yang lebih kecil hingga alveolus, tempat oksigen berpindah ke darah.', skalaAtas: 'Paru-paru', skalaBawah: 'Bronkiolus dan alveolus' },
   { pattern: /pancreatic duct/i, lokasi: 'Membentang aksial di dalam parenkim pankreas menuju ampula duodenum.', fungsi: 'Menyalurkan cairan kaya bikarbonat dan zimogen pencernaan ke duodenum.', caraKerja: 'Duktus cabang bergabung ke duktus utama sebelum bermuara bersama duktus koledokus.', skalaAtas: 'Pankreas (Endokrin & Pencernaan)', skalaBawah: 'Epitel duktus & kanal CFTR/Cl⁻–HCO₃⁻' },
   { pattern: /parenchyma of pancreas|pancreas/i, lokasi: 'Retroperitoneal abdomen atas di posterior gaster.', fungsi: 'Kompartemen eksokrin (asinus) dan endokrin (pulau Langerhans).', caraKerja: 'Mengatur sekresi enzim pencernaan serta keseimbangan insulin–glukagon.', skalaAtas: 'Sistem Endokrin & Pencernaan', skalaBawah: 'Pulau Langerhans → Sel beta → Insulin (PDB 3I40)' },
   { pattern: /gallbladder|hepatic duct|cystic duct/i, lokasi: 'Fosa kandung empedu di permukaan inferior hati dan porta hepatis.', fungsi: 'Menyimpan, memekatkan, dan menyalurkan empedu untuk emulsifikasi lemak.', caraKerja: 'Kontraksi dipicu kolesistokinin (CCK) sehingga empedu mengalir melalui duktus sistikus dan hepatikus ke duodenum.', skalaAtas: 'Sistem Hepatobilier', skalaBawah: 'Jaringan hati FIB-SEM (tissue-liver.glb)' },
@@ -95,7 +120,11 @@ export const factForReferenceOrgan = (organId?: string | null): ReferenceOrganFa
 
 export function factForSelectedPart(partName: string, organId?: string | null) {
   const clean = partName.trim()
-  const hit = clean ? STRUCTURE_PART_RULES.find((r) => r.pattern.test(clean)) : undefined
+  const guided = organId === 'nefrologi' || organId === 'paru'
+  const hit = clean ? STRUCTURE_PART_RULES.find((r) =>
+    r.organId === (guided ? organId : undefined) && r.pattern.test(clean),
+  ) : undefined
+  if (guided) return hit ?? null
   const src = hit ?? factForReferenceOrgan(organId)
   return src ? { lokasi: src.lokasi, fungsi: src.fungsi, caraKerja: src.caraKerja, skalaAtas: src.skalaAtas, skalaBawah: src.skalaBawah } : null
 }

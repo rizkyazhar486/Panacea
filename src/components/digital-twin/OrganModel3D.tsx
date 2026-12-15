@@ -73,10 +73,13 @@ interface Props {
   selected?: string | null
   onSelect?: (hotspotId: string | null) => void
   onPartChange?: (part: SelectedOrganPartInfo | null) => void
+  guidedStudy?: boolean
   tinggiClass?: string
 }
 
-export function OrganModel3D({ organ, selected, onSelect, onPartChange, tinggiClass = 'h-[300px]' }: Props) {
+export function OrganModel3D({ organ, guidedStudy = false, selected, onSelect, onPartChange, tinggiClass = 'h-[300px]' }: Props) {
+  const frameSelection = useRef<((box: THREE.Box3 | null) => void) | null>(null)
+  const dirty = useRef(true)
   const containerRef = useRef<HTMLDivElement>(null)
   const [loading, setLoading] = useState(true)
   const [pct, setPct] = useState(0)
@@ -103,6 +106,11 @@ export function OrganModel3D({ organ, selected, onSelect, onPartChange, tinggiCl
       for (const mesh of p.meshes) mesh.visible = !isolated || !bagian || isSelected
       for (const material of p.materials) {
         if (material.userData.warnaAsal) material.color.copy(material.userData.warnaAsal)
+        if (guidedStudy && !isolated) {
+          material.transparent = Boolean(material.userData.baseTransparent)
+          material.opacity = material.userData.baseOpacity ?? 1
+          material.depthWrite = !material.transparent
+        }
         if (isSelected) {
           if (organ.id === 'orbital-nerves') { material.color.setHex(0xff3814); material.emissive.setHex(0xab1600) }
           else { material.emissive.setHex(0x1e6b4f); material.emissiveIntensity = 0.65 }
@@ -119,15 +127,30 @@ export function OrganModel3D({ organ, selected, onSelect, onPartChange, tinggiCl
     if (entry && entry.meshes.length > 0 && organ.id !== 'orbital-nerves') {
       const box = new THREE.Box3()
       for (const m of entry.meshes) box.expandByObject(m)
-      if (!box.isEmpty()) desiredTargetRef.current = box.getCenter(new THREE.Vector3())
+      if (!box.isEmpty()) {
+        desiredTargetRef.current = box.getCenter(new THREE.Vector3())
+        frameSelection.current?.(isolated ? box : null)
+      }
     } else if (!bagian) desiredTargetRef.current = new THREE.Vector3(0, 0, 0)
+    if (!bagian) frameSelection.current?.(null)
     onPartChangeRef.current?.(bagian ? { label: bagian, concept: entry?.concept, sourceId: entry?.sourceId } : null)
   }, [bagian, isolated, parts, organ.id])
 
   useEffect(() => {
-    const { min, max } = modelBoundsYRef.current
-    clipPlaneRef.current.constant = slicePct <= 0 ? max + 5 : max - (slicePct / 100) * Math.max(max - min, 0.2) * 0.85
-  }, [slicePct])
+    dirty.current = true
+    let { min, max } = modelBoundsYRef.current
+    // In isolation the slider spans the visible structure, even for a thin branch.
+    const entry = guidedStudy && isolated && bagian ? parts.get(bagian) : undefined
+    if (entry) {
+      const bounds = new THREE.Box3()
+      for (const mesh of entry.meshes) bounds.expandByObject(mesh)
+      if (!bounds.isEmpty()) {
+        min = bounds.min.y
+        max = bounds.max.y
+      }
+    }
+    clipPlaneRef.current.constant = slicePct <= 0 ? max + 5 : max - (slicePct / 100) * Math.max(max - min, entry ? Number.EPSILON : 0.2) * 0.85
+  }, [slicePct, guidedStudy, isolated, bagian, parts])
 
   useEffect(() => {
     const container = containerRef.current
@@ -186,14 +209,33 @@ export function OrganModel3D({ organ, selected, onSelect, onPartChange, tinggiCl
 
     const controls = new OrbitControls(camera, renderer.domElement)
     controls.enablePan = false
-    controls.enableDamping = true
+    const invalidate = () => { dirty.current = true }
+    controls.addEventListener('change', invalidate)
+    controls.enableDamping = !guidedStudy || !reducedMotion
     controls.dampingFactor = 0.08
-    controls.minDistance = 1.1
+    // Fit a bounding sphere without altering the source transforms or orbit direction.
+    let previousOffset: THREE.Vector3 | null = null
+    if (guidedStudy) frameSelection.current = (box) => {
+      const target = desiredTargetRef.current ?? controls.target
+      if (box) {
+        previousOffset ??= camera.position.clone().sub(controls.target)
+        const halfFov = THREE.MathUtils.degToRad(camera.fov / 2)
+        const limit = Math.atan(Math.tan(halfFov) * Math.min(1, camera.aspect))
+        const distance = box.getBoundingSphere(new THREE.Sphere()).radius * 1.1 / Math.sin(limit)
+        const offset = camera.position.clone().sub(controls.target).setLength(Math.max(distance, controls.minDistance))
+        desiredCamPosRef.current = target.clone().add(offset)
+      } else if (previousOffset) {
+        desiredCamPosRef.current = target.clone().add(previousOffset)
+        previousOffset = null
+      }
+    }
+    controls.minDistance = guidedStudy ? 0.15 : 1.1
     controls.maxDistance = 10
-    controls.autoRotate = !reducedMotion
+    controls.autoRotate = !guidedStudy && !reducedMotion
     controls.autoRotateSpeed = 0.65
 
     const resize = () => {
+      invalidate()
       const w = container.clientWidth
       const h = container.clientHeight
       if (w < 2 || h < 2) return
@@ -263,7 +305,9 @@ export function OrganModel3D({ organ, selected, onSelect, onPartChange, tinggiCl
         const box = new THREE.Box3().setFromObject(group)
         const size = box.getSize(new THREE.Vector3())
         const center = box.getCenter(new THREE.Vector3())
-        const fit = BP3D_DIRECT_SA_IDS.has(organ.id) ? 2.35 * Math.min(1, camera.aspect) : 2.6
+        const fit = guidedStudy
+          ? 2.3 * Math.min(1, camera.aspect * Math.max(size.x, size.y, size.z) / Math.max(size.x, 0.001))
+          : BP3D_DIRECT_SA_IDS.has(organ.id) ? 2.35 * Math.min(1, camera.aspect) : 2.6
         const skala = fit / Math.max(size.x, size.y, size.z, 0.001)
         group.scale.setScalar(skala)
         group.position.set(-center.x * skala, -center.y * skala, -center.z * skala)
@@ -278,6 +322,7 @@ export function OrganModel3D({ organ, selected, onSelect, onPartChange, tinggiCl
         controls.update()
         let jumlahMesh = 0
         group.traverse((o) => { if ((o as THREE.Mesh).isMesh) jumlahMesh += 1 })
+        invalidate()
         renderer.domElement.dataset.organMesh = String(jumlahMesh)
         setLoading(false)
       },
@@ -344,6 +389,9 @@ export function OrganModel3D({ organ, selected, onSelect, onPartChange, tinggiCl
         }
       }
       controls.update()
+      // Keep the shared visibility loop and damping, skip stationary GPU submissions.
+      if (guidedStudy && !dirty.current) return
+      dirty.current = false
       renderer.render(scene, camera)
       if (group) {
         const w = container!.clientWidth
@@ -387,6 +435,8 @@ export function OrganModel3D({ organ, selected, onSelect, onPartChange, tinggiCl
       } else if (action === 'zoomOut') {
         zoomCamera(1.2)
       } else if (action === 'reset') {
+        previousOffset = null
+        if (guidedStudy) setBagian('')
         setIsolated(false)
         setSlicePct(0)
         desiredTargetRef.current = null
@@ -417,6 +467,8 @@ export function OrganModel3D({ organ, selected, onSelect, onPartChange, tinggiCl
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost)
       renderer.domElement.removeEventListener('pointerdown', onDown)
       renderer.domElement.removeEventListener('pointerup', onUp)
+      controls.removeEventListener('change', invalidate)
+      frameSelection.current = null
       controls.dispose()
       envRt?.dispose()
       pmrem?.dispose()
@@ -427,7 +479,7 @@ export function OrganModel3D({ organ, selected, onSelect, onPartChange, tinggiCl
       renderer.forceContextLoss()
       if (renderer.domElement.parentNode === container) container.removeChild(renderer.domElement)
     }
-  }, [organ.id])
+  }, [organ.id, guidedStudy])
 
   const partNames = [...parts.keys()]
   const showPartControls = !loading && !fatal && partNames.length > 1
@@ -444,7 +496,7 @@ export function OrganModel3D({ organ, selected, onSelect, onPartChange, tinggiCl
       aria-label={`${organ.label} source 3D model`}
       aria-busy={loading}
     >
-      <div ref={containerRef} className="h-full w-full touch-none" aria-hidden="true" />
+      <div ref={containerRef} className={guidedStudy ? 'absolute inset-x-0 top-36 bottom-24 touch-none' : 'h-full w-full touch-none'} aria-hidden="true" />
 
       {organ.hotspots.map((spot) => {
         const pos = layar[spot.id]
@@ -481,14 +533,16 @@ export function OrganModel3D({ organ, selected, onSelect, onPartChange, tinggiCl
       )}
       {fatal && (
         <div className="absolute inset-0 flex items-center justify-center p-5" role="alert">
-          <p className="text-center text-xs leading-relaxed text-neutral-500">{fatal}</p>
+          <p className="text-center text-xs leading-relaxed text-neutral-500">{guidedStudy ? 'Model 3D tidak tersedia. Penjelasan dan rujukan tetap tersedia di atas gambar.' : fatal}</p>
         </div>
       )}
       {showPartControls && (
-        <div data-organ-part-controls="true" className={organ.id === 'orbital-nerves'
+        <div data-organ-part-controls="true" className={guidedStudy
+          ? 'absolute inset-x-3 top-14 z-10 flex flex-wrap items-center justify-center gap-1.5 text-white'
+          : organ.id === 'orbital-nerves'
           ? 'absolute inset-x-4 top-16 z-10 mx-auto flex w-2/3 max-w-xs flex-wrap items-center justify-center gap-1.5'
           : 'absolute left-3 top-14 z-10 flex max-w-[66%] flex-wrap items-center gap-1.5 rounded-xl border border-white/15 bg-black/65 p-1.5 text-white shadow-lg backdrop-blur-md'}>
-          <select aria-label={pickerLabel} value={bagian} onChange={(e) => { setBagian(e.target.value); if (!e.target.value) setIsolated(false) }} className="min-h-9 max-w-[200px] rounded-lg bg-neutral-900 px-2 text-xs text-white">
+          <select aria-label={pickerLabel} value={bagian} onChange={(e) => { setBagian(e.target.value); if (!e.target.value) setIsolated(false) }} style={guidedStudy ? { width: "100%", maxWidth: 300 } : undefined} className="min-h-9 max-w-[200px] rounded-lg bg-neutral-900 px-2 text-xs text-white">
             <option value="">{pickerLabel}</option>
             {partNames.map((nama) => <option key={nama}>{nama}</option>)}
           </select>
@@ -507,10 +561,12 @@ export function OrganModel3D({ organ, selected, onSelect, onPartChange, tinggiCl
         </div>
       )}
       {!loading && !fatal && (
-        <p className={BP3D_DIRECT_SA_IDS.has(organ.id)
+        <p className={guidedStudy
+          ? 'pointer-events-none absolute inset-x-1 bottom-[70px] text-center text-xs text-white'
+          : BP3D_DIRECT_SA_IDS.has(organ.id)
           ? 'pointer-events-none absolute inset-x-2 bottom-20 mx-auto w-fit max-w-[92%] rounded-lg bg-black/80 px-3 py-1 text-center text-xs text-white'
           : 'pointer-events-none absolute bottom-1.5 left-0 right-0 text-center text-[10px] text-white/70'} aria-live="polite">
-          {bagian || (organ.id === 'orbital-nerves' ? 'Pilih dari daftar atau ketuk saraf' : organ.id === 'dentition' ? 'Ketuk gigi atau gusi untuk melihat namanya' : '3D ready · drag to rotate · tap a part to name it')}
+          {bagian || (guidedStudy ? 'Geser untuk memutar · Ketuk untuk memilih' : organ.id === 'orbital-nerves' ? 'Pilih dari daftar atau ketuk saraf' : organ.id === 'dentition' ? 'Ketuk gigi atau gusi untuk melihat namanya' : '3D ready · drag to rotate · tap a part to name it')}
         </p>
       )}
     </div>
