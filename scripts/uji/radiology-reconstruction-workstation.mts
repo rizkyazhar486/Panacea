@@ -13,7 +13,8 @@ assert.match(engine, /import \{ RadiologyReconstructionLab \} from '\.\/Radiolog
 assert.match(engine, /<RadiologyReconstructionLab\s*\/>/, 'Imaging 3D must mount the interactive workstation')
 
 // This must be a live WebGL simulation, not a screenshot or decorative picture.
-assert.match(lab, /new THREE\.WebGLRenderer/, 'workstation must own a live WebGL renderer')
+assert.match(lab, /const renderer = buatRendererAman\(/, 'workstation must own a live WebGL renderer (built without throwing)')
+assert.match(lab, /if \(!renderer\) \{\s*return tandaiTanpaWebgl\(mount\)/, 'workstation must explain when WebGL cannot start')
 assert.match(lab, /new OrbitControls/, 'workstation must support orbit navigation')
 assert.match(lab, /data-radiology-reconstruction3d/, 'live reconstruction canvas must expose a stable QA identity')
 assert.doesNotMatch(lab, /<img\b|backgroundImage\s*:/, 'workstation must not substitute a screenshot for the interactive reconstruction')

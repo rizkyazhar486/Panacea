@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import * as THREE from 'three'
+import { buatRendererAman, tandaiTanpaWebgl } from '../../lib/rendererAman'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
@@ -278,7 +279,10 @@ export function CanonicalBody() {
   useEffect(() => {
     const mount = mountRef.current
     if (!mount) return
-    const renderer = new THREE.WebGLRenderer({ antialias: true })
+    const renderer = buatRendererAman({ antialias: true })
+    if (!renderer) {
+      return tandaiTanpaWebgl(mount)
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     renderer.toneMapping = THREE.AgXToneMapping
     mount.appendChild(renderer.domElement)

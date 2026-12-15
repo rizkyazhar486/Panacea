@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { buatRendererAman, tandaiTanpaWebgl } from '../../lib/rendererAman';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import {
   NEUROPSYCHIATRY_VISUAL_PRESETS,
@@ -66,7 +67,10 @@ export default function NeuropsychiatryCircuitStudio3D() {
     const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 80);
     camera.position.set(0, 2.4, 11.5);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+    const renderer = buatRendererAman({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+    if (!renderer) {
+      return tandaiTanpaWebgl(mount);
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
