@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
@@ -57,6 +58,12 @@ export default defineConfig({
     // Preserve the Vite 5 browser baseline when upgrading the build tool.
     target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
     rollupOptions: {
+      // Dua halaman: aplikasi utama dan Klinik Lapangan offline (Project Nusantara, /nusantara/),
+      // yang punya service worker sendiri dan tidak memuat shell aplikasi utama.
+      input: {
+        main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        nusantara: fileURLToPath(new URL('./nusantara/index.html', import.meta.url)),
+      },
       output: {
         // Home's lazy CSS must keep a stable URL across deployments; old tabs
         // must not request deleted Home-<hash>.css. Other assets remain hashed.
