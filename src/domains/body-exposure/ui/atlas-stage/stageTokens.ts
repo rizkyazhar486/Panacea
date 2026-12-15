@@ -138,6 +138,11 @@ export const STAGE_CSS = `
 [data-atlas-stage] .as-scroll { scrollbar-width: none; }
 [data-atlas-stage] .as-scroll::-webkit-scrollbar { display: none; }
 [data-atlas-stage] .as-panel-scroll { scrollbar-width: thin; scrollbar-color: rgba(148, 197, 255, 0.3) transparent; }
+[data-atlas-stage] [data-atlas-viewer-slot="wide"] div.absolute.inset-0 { left: 178px; right: 24px; top: 72px; }
+[data-atlas-stage] [data-atlas-viewer-slot="phone-more"] div.absolute.inset-0 { left: 74px; right: 16px; top: 66px; bottom: 58px; }
+[data-atlas-stage] [data-atlas-viewer-slot] div.absolute.inset-0 > p { max-width: min(44ch, 100%); min-width: 0; }
+[data-atlas-stage] [data-atlas-phone-top-actions="more"] > :first-child > * { max-width: 100%; min-width: 0; }
+[data-atlas-stage] [data-atlas-phone-top-actions="more"] > :first-child button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (prefers-reduced-motion: no-preference) {
   html:not(.reduce-motion) [data-atlas-stage] .as-move { transition: height 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
   html:not(.reduce-motion) [data-atlas-stage] .as-fade { transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease; }

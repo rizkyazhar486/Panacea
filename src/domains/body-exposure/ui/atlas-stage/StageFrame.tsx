@@ -111,7 +111,7 @@ export function WideStage({ plate, depth, viewer, search, rail, regionChips, ref
           <div style={{ display: 'grid', gridTemplateColumns: panelOpen ? 'minmax(0, 1fr) clamp(360px, 30vw, 460px)' : 'minmax(0, 1fr)', minHeight: 0 }}>
             <div style={{ position: 'relative', minWidth: 0, minHeight: 0, background: TONE.bg }}>
               {/* The canvas ends above the bottom strip, so the feet are never underneath a control. */}
-              <div style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: WIDE_STRIP }}>{viewer}</div>
+              <div data-atlas-viewer-slot="wide" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: WIDE_STRIP }}>{viewer}</div>
               <div aria-hidden style={stageGlow} />
               <div style={{ position: 'absolute', top: 14, left: 14, right: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, pointerEvents: 'none' }}>
                 <div style={{ pointerEvents: 'auto', maxWidth: '60%' }}>{search}</div>
@@ -163,7 +163,7 @@ export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, re
   const [spatialHost, setSpatialHost] = useState<HTMLDivElement | null>(null)
   const moreButton = (
     <button type="button" onClick={() => setMore((m) => !m)} aria-pressed={more} data-atlas-more className="as-focus as-fade"
-      style={{ ...glass, minHeight: 44, borderRadius: 9999, padding: '0 16px', color: TONE.text, fontSize: 13, fontWeight: 800, cursor: 'pointer' }}>
+      style={{ ...glass, flexShrink: 0, minHeight: 44, borderRadius: 9999, padding: '0 14px', color: TONE.text, fontSize: 13, fontWeight: 800, cursor: 'pointer', whiteSpace: 'nowrap' }}>
       {more ? 'Simple' : 'More'}
     </button>
   )
@@ -207,13 +207,13 @@ export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, re
       <style>{STAGE_CSS}</style>
       <div className={STAGE_ROOT_CLASS}>
         <div ref={stageRef} style={{ ...rootFrame, height: 'clamp(540px, calc(100dvh - 160px), 720px)', minHeight: 540, position: 'relative', background: TONE.bg }}>
-          <div style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: canvasInset }}><AtlasSpatialControlsHost.Provider value={spatialHost}>{viewer}</AtlasSpatialControlsHost.Provider></div>
+          <div data-atlas-viewer-slot={more ? 'phone-more' : 'phone'} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: canvasInset }}><AtlasSpatialControlsHost.Provider value={spatialHost}>{viewer}</AtlasSpatialControlsHost.Provider></div>
           {/* The HUD layer lies over the canvas; only its controls take pointer events, so taps and drags reach the body. */}
           <div style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: SHEET_PEEK, pointerEvents: 'none' }}>
             <div aria-hidden style={stageGlow} />
             {more && (
               <>
-              <div style={{ position: 'absolute', top: 10, left: 10, right: 150, display: 'flex', alignItems: 'flex-start', gap: 8, pointerEvents: 'none' }}>
+              <div style={{ position: 'absolute', top: 10, left: 10, right: 'calc(100% - 58px)', display: 'flex', alignItems: 'flex-start', gap: 8, pointerEvents: 'none' }}>
                 <div style={{ pointerEvents: 'auto', flex: 1, minWidth: 0, display: 'flex' }}>{search}</div>
               </div>
               <div style={{ position: 'absolute', left: 10, top: 64, bottom: 62, display: 'flex', alignItems: 'center', pointerEvents: 'none' }}>
@@ -223,8 +223,8 @@ export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, re
               <div style={{ position: 'absolute', left: 10, right: 10, bottom: 8, pointerEvents: 'auto' }}>{regionChips}</div>
               </>
             )}
-            <div style={{ position: 'absolute', top: 10, right: 10, display: 'flex', gap: 8, pointerEvents: 'auto' }}>
-              {scaleControl}
+            <div data-atlas-phone-top-actions={more ? 'more' : 'simple'} style={{ position: 'absolute', top: 10, right: 10, maxWidth: more ? 'calc(100% - 66px)' : 'calc(100% - 20px)', display: 'flex', alignItems: 'center', gap: 6, pointerEvents: 'auto' }}>
+              <div style={{ minWidth: 0, flex: '1 1 auto', display: 'flex' }}>{scaleControl}</div>
               {moreButton}
               {resetButton}
             </div>
