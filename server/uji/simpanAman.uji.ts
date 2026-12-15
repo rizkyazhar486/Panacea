@@ -90,7 +90,7 @@ try {
     patientId: 'pat-backup-1',
     createdAt: '2026-12-15T00:00:00.000Z',
     updatedAt: '2026-12-15T00:00:00.000Z',
-    anamnesis: { keluhanUtama: 'chest-tightness-drill' },
+    anamnesis: { keluhanUtama: 'nyeri dada substernal — evaluasi lanjutan' },
     physicalExam: { general: 'alert' },
     problems: [],
     plan: [],
@@ -102,10 +102,14 @@ try {
   const preDisasterClinical = await srv.call('GET', '/api/clinical', doctor.token)
   assert.equal(preDisasterClinical.status, 200)
   assert.ok(preDisasterClinical.body.patients.some((p: { id: string }) => p.id === 'pat-backup-1'))
-  assert.equal(preDisasterClinical.body.records['pat-backup-1'].anamnesis.keluhanUtama, 'chest-tightness-drill')
+  assert.equal(preDisasterClinical.body.records['pat-backup-1'].anamnesis.keluhanUtama, 'nyeri dada substernal — evaluasi lanjutan')
 
-  // 3. Reject creating unencrypted backup unless explicitly opted in; refuse corrupt/invalid source files
+  // 3. Reject creating unencrypted backup unless explicitly opted in; refuse corrupt/invalid source & same-path conflict
   const encryptedArchivePath = join(backupDir, 'panacea-backup.enc.json')
+  assert.throws(
+    () => createBackupArchive({ sourcePath: srv.dataFile, backupPath: srv.dataFile, encryptionKey: keyHex }),
+    /backup_path_conflict/,
+  )
   assert.throws(
     () => createBackupArchive({ sourcePath: srv.dataFile, backupPath: encryptedArchivePath }),
     /backup_encryption_key_required/,
@@ -130,11 +134,18 @@ try {
   assert.equal(statSync(encryptedArchivePath).mode & 0o777, 0o600, 'encrypted archive must have 0o600 permissions')
 
   const rawArchiveText = readFileSync(encryptedArchivePath, 'utf8')
-  for (const sensitive of ['Synthetic Disaster Patient', 'MRN-BACKUP-999', 'chest-tightness-drill', keyHex]) {
+  for (const sensitive of ['Synthetic Disaster Patient', 'MRN-BACKUP-999', 'nyeri dada substernal', keyHex]) {
     assert.ok(!rawArchiveText.includes(sensitive), `encrypted archive must not expose plaintext marker: ${sensitive}`)
   }
 
-  // 5. Negative crypto/integrity tests: wrong key, missing key, ciphertext flip, AAD header tamper, downgrade refusal
+  // 5. Negative crypto/integrity/truncation/path-conflict tests
+  assert.throws(
+    () => restoreBackupArchive({ backupPath: encryptedArchivePath, targetPath: encryptedArchivePath, encryptionKey: keyHex }),
+    /backup_path_conflict/,
+  )
+  const truncatedArchivePath = join(backupDir, 'truncated.enc.json')
+  writeFileSync(truncatedArchivePath, rawArchiveText.slice(0, 60))
+  assert.throws(() => verifyBackupArchive({ backupPath: truncatedArchivePath, encryptionKey: keyHex }), /backup_archive_invalid/)
   assert.throws(() => verifyBackupArchive({ backupPath: encryptedArchivePath }), /backup_key_required/)
   assert.throws(() => verifyBackupArchive({ backupPath: encryptedArchivePath, encryptionKey: wrongKeyHex }), /backup_integrity_failed/)
 
@@ -168,15 +179,52 @@ try {
     /backup_integrity_failed/,
   )
 
-  // Failed restore MUST leave target untouched!
+  // Failed restore (tampered or truncated) MUST leave target untouched!
   const beforeFailedRestore = readFileSync(srv.dataFile, 'utf8')
-  assert.throws(
-    () => restoreBackupArchive({ backupPath: tamperedCipherPath, targetPath: srv.dataFile, encryptionKey: keyHex }),
-    /backup_integrity_failed/,
-  )
-  assert.equal(readFileSync(srv.dataFile, 'utf8'), beforeFailedRestore, 'failed restore must not mutate target store')
+  for (const badArchive of [tamperedCipherPath, truncatedArchivePath]) {
+    assert.throws(
+      () => restoreBackupArchive({ backupPath: badArchive, targetPath: srv.dataFile, encryptionKey: keyHex }),
+    )
+    assert.equal(readFileSync(srv.dataFile, 'utf8'), beforeFailedRestore, 'failed restore must not mutate target store')
+  }
 
-  // 6. Catastrophic wipe drill + fail-closed restore + real server reboot readback over HTTP
+  // Edge-case recovery drills: corrupted non-JSON target, deleted/missing target, & same-millisecond snapshot non-overwrite
+  const corruptTargetPath = join(backupDir, 'corrupt-target.json')
+  writeFileSync(corruptTargetPath, '{"users":[{"broken')
+  const fixedNow = new Date('2026-12-15T05:00:00.000Z')
+  const corruptRestore = restoreBackupArchive({
+    backupPath: encryptedArchivePath,
+    targetPath: corruptTargetPath,
+    encryptionKey: keyHex,
+    now: fixedNow,
+  })
+  assert.equal(corruptRestore.postRestoreVerified, true)
+  assert.ok(corruptRestore.preRestoreBackupPath && existsSync(corruptRestore.preRestoreBackupPath))
+  assert.equal(statSync(corruptRestore.preRestoreBackupPath).mode & 0o777, 0o600, 'pre-restore snapshot must be 0o600')
+  assert.equal(readFileSync(corruptRestore.preRestoreBackupPath, 'utf8'), '{"users":[{"broken')
+
+  const secondSameMsRestore = restoreBackupArchive({
+    backupPath: encryptedArchivePath,
+    targetPath: corruptTargetPath,
+    encryptionKey: keyHex,
+    now: fixedNow,
+  })
+  assert.ok(secondSameMsRestore.preRestoreBackupPath)
+  assert.notEqual(secondSameMsRestore.preRestoreBackupPath, corruptRestore.preRestoreBackupPath, 'same-ms restore must not overwrite earlier snapshot')
+  assert.equal(statSync(secondSameMsRestore.preRestoreBackupPath).mode & 0o777, 0o600)
+  assert.equal(readFileSync(corruptRestore.preRestoreBackupPath, 'utf8'), '{"users":[{"broken')
+
+  const missingTargetPath = join(backupDir, 'deleted-target.json')
+  const missingRestore = restoreBackupArchive({
+    backupPath: encryptedArchivePath,
+    targetPath: missingTargetPath,
+    encryptionKey: keyHex,
+  })
+  assert.equal(missingRestore.preRestoreBackupPath, null)
+  assert.equal(missingRestore.postRestoreVerified, true)
+  assert.equal(statSync(missingTargetPath).mode & 0o777, 0o600)
+
+  // 6. Catastrophic wipe drill + fail-closed restore + rollback drill + real server reboot readback over HTTP
   await srv.restart((data) => {
     data.clinical = { patients: [], vitals: {}, supportive: {}, records: {}, education: {} }
     data.audit = []
@@ -192,16 +240,26 @@ try {
   })
   assert.equal(restoreRes.postRestoreVerified, true)
   assert.ok(restoreRes.preRestoreBackupPath && existsSync(restoreRes.preRestoreBackupPath), 'pre-restore safety snapshot must exist')
+  assert.equal(statSync(restoreRes.preRestoreBackupPath).mode & 0o777, 0o600)
   assert.equal(statSync(srv.dataFile).mode & 0o777, 0o600)
 
   await srv.restart()
   const restoredClinical = await srv.call('GET', '/api/clinical', doctor.token)
   assert.equal(restoredClinical.status, 200)
   assert.ok(restoredClinical.body.patients.some((p: { id: string; mrn: string }) => p.id === 'pat-backup-1' && p.mrn === 'MRN-BACKUP-999'))
-  assert.equal(restoredClinical.body.records['pat-backup-1'].anamnesis.keluhanUtama, 'chest-tightness-drill')
+  assert.equal(restoredClinical.body.records['pat-backup-1'].anamnesis.keluhanUtama, 'nyeri dada substernal — evaluasi lanjutan')
   const restoredAudit = await srv.call('GET', '/api/audit', owner.token)
   assert.equal(restoredAudit.status, 200)
   assert.ok((restoredAudit.body.entries as Array<unknown>).length > 0, 'audit trail must survive wipe+restore')
+
+  // Operator rollback drill from .pre-restore-* snapshot, followed by re-restore
+  tulisAtomik(srv.dataFile, readFileSync(restoreRes.preRestoreBackupPath, 'utf8'), 0o600)
+  await srv.restart()
+  const rolledBackClinical = await srv.call('GET', '/api/clinical', doctor.token)
+  assert.equal(rolledBackClinical.status, 200)
+  assert.equal(rolledBackClinical.body.patients.length, 0, 'rollback from .pre-restore-* must cleanly restore pre-restore state')
+  restoreBackupArchive({ backupPath: encryptedArchivePath, targetPath: srv.dataFile, encryptionKey: keyHex })
+  await srv.restart()
 
   // 7. Operational CLI end-to-end verification (base64 key via env var; zero key or PHI output)
   const cliPath = join(serverRoot, 'src/domains/security/backupRestoreCli.ts')
@@ -224,7 +282,7 @@ try {
     const out = runCli(args, keyBase64)
     assert.equal(out.status, 0, `CLI ${args[0]} failed: ${out.stderr}`)
     const combined = `${out.stdout}\n${out.stderr}`
-    for (const secretOrPhi of [keyBase64, 'Synthetic Disaster Patient', 'MRN-BACKUP-999', 'chest-tightness-drill']) {
+    for (const secretOrPhi of [keyBase64, 'Synthetic Disaster Patient', 'MRN-BACKUP-999', 'nyeri dada substernal']) {
       assert.ok(!combined.includes(secretOrPhi), `CLI output must not leak ${secretOrPhi}`)
     }
     assert.equal(JSON.parse(out.stdout.trim()).ok, true)

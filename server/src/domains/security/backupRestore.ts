@@ -3,7 +3,8 @@
  * Uses AES-256-GCM with canonical manifest AAD binding + SHA-256 verification and pre-restore rollback snapshots.
  */
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from 'node:crypto'
-import { copyFileSync, existsSync, chmodSync, readFileSync } from 'node:fs'
+import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { tulisAtomik } from '../../simpanAman.js'
 
 export const BACKUP_SCHEMA = 'panacea.store-backup/v1' as const
@@ -231,6 +232,9 @@ function extractManifest(env: BackupEnvelope): BackupManifest {
 
 /** Create an integrity-verified (and encrypted unless allowUnencrypted=true) archive from sourcePath. */
 export function createBackupArchive(input: CreateBackupInput): BackupManifest {
+  if (resolve(input.sourcePath) === resolve(input.backupPath)) {
+    throw new Error('backup_path_conflict: sourcePath and backupPath must differ')
+  }
   const hasKey = Boolean(input.encryptionKey?.trim())
   if (!hasKey && input.allowUnencrypted !== true) {
     throw new Error('backup_encryption_key_required: provide PANACEA_BACKUP_KEY or allowUnencrypted=true')
@@ -332,8 +336,29 @@ export function verifyBackupArchive(input: VerifyBackupInput): { manifest: Backu
   return { manifest, payload }
 }
 
+/** Create a mode-0o600 exclusive pre-restore snapshot without overwriting prior same-millisecond snapshots. */
+function createPreRestoreSnapshot(targetPath: string, stamp: string): string {
+  const existingBytes = readFileSync(targetPath)
+  const basePath = `${targetPath}.pre-restore-${stamp}`
+  for (let suffix = 0; suffix <= 100; suffix++) {
+    const candidate = suffix === 0 ? basePath : `${basePath}-${suffix}`
+    try {
+      writeFileSync(candidate, existingBytes, { mode: PRIVATE_FILE_MODE, flag: 'wx' })
+      chmodSync(candidate, PRIVATE_FILE_MODE)
+      return candidate
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException)?.code === 'EEXIST') continue
+      throw err
+    }
+  }
+  throw new Error('backup_snapshot_collision: exhausted pre-restore snapshot attempts')
+}
+
 /** Verify backup before writing, preserve pre-restore target snapshot if present, restore atomically, and re-verify disk hash. */
 export function restoreBackupArchive(input: RestoreBackupInput): RestoreBackupResult {
+  if (resolve(input.backupPath) === resolve(input.targetPath)) {
+    throw new Error('backup_path_conflict: backupPath and targetPath must differ')
+  }
   const { manifest, payload } = verifyBackupArchive({
     backupPath: input.backupPath,
     encryptionKey: input.encryptionKey,
@@ -343,9 +368,7 @@ export function restoreBackupArchive(input: RestoreBackupInput): RestoreBackupRe
   let preRestoreBackupPath: string | null = null
   if (existsSync(input.targetPath)) {
     const stamp = (input.now ?? new Date()).toISOString().replace(/[:.]/g, '-')
-    preRestoreBackupPath = `${input.targetPath}.pre-restore-${stamp}`
-    copyFileSync(input.targetPath, preRestoreBackupPath)
-    chmodSync(preRestoreBackupPath, PRIVATE_FILE_MODE)
+    preRestoreBackupPath = createPreRestoreSnapshot(input.targetPath, stamp)
   }
 
   tulisAtomik(input.targetPath, payload, PRIVATE_FILE_MODE)
