@@ -23,7 +23,10 @@ test('StageFrame and stageTokens inset viewer fallback overlays past the left DE
   const phoneInset = tokens.match(/\[data-atlas-viewer-slot="phone-more"\][^{]*\{[^}]*left:\s*(\d+)px/)
   assert.ok(phoneInset && Number(phoneInset[1]) >= 70, 'phone-more viewer fallback must clear the 52px DEPTH rail + 10px inset')
   assert.match(tokens, /\[data-atlas-phone-top-actions="more"\]/)
-  // Opening StageSearch on phone-more must expand to full width instead of staying pinned to the 44px icon slot.
+  // Closed phone search stays bounded to the 48px icon slot below top actions (so it never intercepts Scale/Reset at 320px),
+  // and expands above top actions only when StageSearch ([data-atlas-search="v1"]) is actually opened.
+  assert.match(tokens, /\[data-atlas-phone-search\]\s*\{[^}]*right:\s*calc\(100%\s*-\s*58px\)[^}]*z-index:\s*4/)
+  assert.match(tokens, /\[data-atlas-phone-search\]:has\(\[data-atlas-search="v1"\]\)\s*\{[^}]*right:\s*10px[^}]*z-index:\s*6/)
   assert.match(tokens, /\[data-atlas-phone-search\]\s*>\s*div:has\(\[data-atlas-search="v1"\]\)/)
 })
 

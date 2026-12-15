@@ -143,7 +143,10 @@ export const STAGE_CSS = `
 [data-atlas-stage] [data-atlas-viewer-slot] div.absolute.inset-0 > p { max-width: min(44ch, 100%); min-width: 0; }
 [data-atlas-stage] [data-atlas-phone-top-actions="more"] > :first-child > * { max-width: 100%; min-width: 0; }
 [data-atlas-stage] [data-atlas-phone-top-actions="more"] > :first-child button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-[data-atlas-stage] [data-atlas-phone-search] > div:has([data-atlas-search="v1"]) { flex: 1 1 auto; width: 100%; }
+[data-atlas-stage] [data-atlas-phone-search] { left: 10px; right: calc(100% - 58px); z-index: 4; }
+[data-atlas-stage] [data-atlas-phone-search] > div { overflow: hidden; }
+[data-atlas-stage] [data-atlas-phone-search]:has([data-atlas-search="v1"]) { right: 10px; z-index: 6; }
+[data-atlas-stage] [data-atlas-phone-search] > div:has([data-atlas-search="v1"]) { flex: 1 1 auto; width: 100%; overflow: visible; }
 [data-atlas-stage] [data-atlas-phone-search]:has([data-atlas-search="v1"]) ~ [data-atlas-phone-top-actions="more"] { opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: no-preference) {
   html:not(.reduce-motion) [data-atlas-stage] .as-move { transition: height 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); }
