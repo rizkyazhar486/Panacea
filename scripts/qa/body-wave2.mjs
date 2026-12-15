@@ -26,6 +26,7 @@ try {
       performance.setResourceTimingBufferSize(10000)
       const gl = WebGL2RenderingContext.prototype
       window.draws = []
+      window.setupCanvases = new Set()
       const views = new WeakSet()
       const location = gl.getUniformLocation
       gl.getUniformLocation = function(program,name) {
@@ -41,6 +42,9 @@ try {
       for (const key of ['drawArrays','drawElements']) {
         const original = gl[key]
         gl[key] = function(...args) {
+          if (this.canvas.dataset?.organModel3d && !this.canvas.dataset.organMesh) {
+            window.setupCanvases.add(this.canvas)
+          }
           const result = original.apply(this,args)
           if (this.canvas.dataset?.organMesh && !window.inFrame) {
             window.draws.push(performance.now())
@@ -98,7 +102,11 @@ try {
     assert.ok(times.length>=10)
     console.log(JSON.stringify({id,width,trial,...metrics,idle,samples:times.length,p95:+times[Math.ceil(.95*times.length)-1].toFixed(2)}))
     if (prefix) await writeFile(prefix+'.webm',Buffer.from(await page.evaluate(()=>{window.finish();return window.video})))
-    if (!before) assert.equal(idle,0)
+    if (!before) {
+      assert.equal(idle,0)
+      const stale = await canvas.evaluate(el=>[...window.setupCanvases].some(c=>c!==el))
+      assert.equal(stale,false,'discarded viewer submitted setup draws')
+    }
     if (trial===1 && !process.env.PERF_ONLY) {
       console.log('interact',part)
       const view = ()=>page.evaluate(()=>window.view)
@@ -146,7 +154,10 @@ try {
       await stage.getByRole('alert').waitFor()
       const refs = await row.getByRole('link',{name:'Rujukan fungsi'}).count()
       console.log('fallback',id,width,refs)
-      if(!before) assert.equal(refs,1)
+      if (!before) {
+        assert.equal(refs,1)
+        assert.equal(await page.evaluate(()=>window.setupCanvases.size),0,'failed GLB submitted setup draws')
+      }
     }
     assert.equal(clinicalRequests,0)
     await page.close()
