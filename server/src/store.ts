@@ -13,6 +13,7 @@ import { ambilEncounter, daftarEncounter, daftarRiwayatEncounter, simpanEncounte
 import { tambahkanLangganan, type LanggananPush } from './domains/push/pushSubscription.js'
 import { kunciRantaiAudit, segelAudit, verifikasiRantaiAudit } from './domains/observability/rantaiAudit.js'
 import { periksaPenyimpananKeluar } from './domains/observability/egressKeluar.js'
+import { bukaTeks, galatKunci, kunciDataDiam, periksaKunciProfil, segelTeks, type KunciDiam } from './domains/security/enkripsiDiam.js'
 
 // Batas kewajaran masukan teks pos (bukan aturan klinis): cukup longgar untuk teks nyata, cukup ketat agar satu akun tak menggembungkan berkas data.
 export const MAKS_CAPTION_POS = 5000
@@ -373,12 +374,23 @@ export function statistikTulisMongo() {
   return { irisan: { ...statistikTulisIrisan }, inti: { ...statistikTulisInti } }
 }
 
+// Kunci enkripsi saat disimpan (PANACEA_DATA_KEY), dibaca sekali. Kunci rusak = berhenti, bukan diam-diam menulis polos.
+let kunciDiamCache: KunciDiam | null | undefined
+function kunciDiam(): KunciDiam | null {
+  if (kunciDiamCache === undefined) {
+    try { kunciDiamCache = kunciDataDiam(process.env) } catch (e) { console.error(`[store] ${(e as Error).message}: refusing to start`); process.exit(1) }
+  }
+  return kunciDiamCache ?? null
+}
+
 function loadFile() {
   if (existsSync(DB_PATH)) {
     try {
-      db = JSON.parse(readFileSync(DB_PATH, 'utf-8'))
+      db = JSON.parse(bukaTeks(readFileSync(DB_PATH, 'utf-8'), kunciDiam(), 'data').teks)
       muatConnect(db.connect)
     } catch (e) {
+      // Berkas terenkripsi tanpa kunci yang cocok: jangan pindahkan, jangan timpa dengan keadaan kosong.
+      if (galatKunci(e)) { console.error(`[store] ${(e as Error).message}: refusing to start`); process.exit(1) }
       // Jangan biarkan simpan berikutnya menimpa berkas rusak dengan keadaan kosong.
       const ke = amankanBerkasRusak(DB_PATH)
       console.error(`[store] data file unreadable (${(e as Error).message}); moved to ${ke ?? '(move failed)'}; starting empty`)
@@ -421,8 +433,9 @@ function simpanSekarang() {
   try { db.connect = isiConnect() } catch { /* modul belum siap */ }
   // Local file (harmless; ephemeral on hosts like Render).
   const teks = JSON.stringify(db, null, 2)
+  const kunci = kunciDiam()
   try {
-    tulisAtomik(DB_PATH, teks)
+    tulisAtomik(DB_PATH, kunci ? segelTeks(teks, kunci, 'data') : teks, kunci ? 0o600 : undefined)
     if (!mongoCol) catatBerhasil(Buffer.byteLength(teks))
   } catch (e) {
     if (!mongoCol) { catatGagal(e); console.error('[store] file save failed:', (e as Error).message) }
@@ -448,7 +461,7 @@ export function arsipkan(nama: 'audit' | 'labAudit' | 'labReviews' | 'careReport
     })
     return true // scheduled, NOT a durability acknowledgement: Mongo async write failures remain an E4 limitation
   }
-  try { mkdirSync(ARSIP_DIR, { recursive: true }); appendFileSync(join(ARSIP_DIR, `${nama}.jsonl`), baris.map((b) => JSON.stringify(b)).join('\n') + '\n'); return true }
+  try { mkdirSync(ARSIP_DIR, { recursive: true }); appendFileSync(join(ARSIP_DIR, `${nama}.jsonl`), baris.map((b) => { const t = JSON.stringify(b); const k = kunciDiam(); return k ? segelTeks(t, k, 'arsip') : t }).join('\n') + '\n'); return true }
   catch (e) { catatGagal(e); console.error(`[store] archive ${nama} failed:`, (e as Error).message); return false }
 }
 
@@ -520,6 +533,9 @@ export async function initStore() {
   // benar-benar sampai ke penyimpanan, bukan hanya yang kebetulan juga
   // menulis catatan audit.
   pasangPenyimpan(save)
+  // Profil rumah sakit wajib mengenkripsi berkas data; kunci rusak menghentikan proses di kunciDiam().
+  try { periksaKunciProfil(process.env) } catch (e) { console.error(`[store] ${(e as Error).message}: refusing to start`); process.exit(1) }
+  kunciDiam()
   const uri = process.env.MONGODB_URI
   if (!uri) {
     loadFile()

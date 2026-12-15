@@ -16,6 +16,8 @@ import { startIsolatedServer, serverRoot } from './support/isolatedServer.ts'
 import { bungkusFetch, kebijakanEgressProfil, hostMongo, periksaPenyimpananKeluar, ringkasanEgressKeluar, aturUlangEgressKeluar } from '../src/domains/observability/egressKeluar.js'
 
 const MARKER = `SYNTH-PHI-${randomBytes(6).toString('hex')}`
+// Profil rumah sakit wajib punya kunci enkripsi berkas data (enkripsiDiam); kunci sintetis per jalan uji.
+const DATA_KEY = randomBytes(32).toString('hex')
 // URI basis data dirakit saat jalan (kredensial fixture), supaya teks sumber tidak menyerupai alamat email.
 const CLOUD_DB = 'cluster0.example.mongodb.net'
 const uriCloud = (cred: string) => `mongodb+srv://${cred}@${CLOUD_DB}/db`
@@ -68,7 +70,7 @@ const modelPort = await new Promise<number>((r) => model.listen(0, '127.0.0.1', 
 type Who = { token: string; user: { id: string } }
 async function scenario(label: string, env: Record<string, string>, run: (ctx: { call: (m: string, p: string, t?: string, b?: unknown) => Promise<{ status: number; body: any }>, owner: Who, doctor: Who, patient: Who, unverified: Who }) => Promise<void>) {
   const ownerEmail = `hosp-${label}-owner@localhost.test`
-  const s = await startIsolatedServer(`hosp-${label}`, ownerEmail, { captureLogs: true, env: { PANACEA_DEPLOYMENT_PROFILE: 'hospital', ...env } })
+  const s = await startIsolatedServer(`hosp-${label}`, ownerEmail, { captureLogs: true, env: { PANACEA_DEPLOYMENT_PROFILE: 'hospital', PANACEA_DATA_KEY: DATA_KEY, ...env } })
   try {
     const login = async (email: string, role: string) => { const r = await s.call('POST', '/api/auth/dev-login', undefined, { email, role, name: email }); assert.equal(r.status, 200); return r.body as Who }
     const owner = await login(ownerEmail, 'pasien')
@@ -158,7 +160,7 @@ await scenario('public-misconfigured', { PANACEA_AI_RUNTIME: 'external', ...CLOU
   const dir = mkdtempSync(join(tmpdir(), 'hosp-db-'))
   const port = await freePort()
   let log = ''
-  const child = spawn(process.execPath, ['--import', 'tsx', 'src/index.ts'], { cwd: serverRoot, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, PORT: String(port), NODE_ENV: 'development', PANACEA_DEPLOYMENT_PROFILE: 'hospital', MONGODB_URI: uriCloud('fixtureuser:fixturepw'), PANACEA_DATA_FILE: join(dir, 'd.json'), JWT_SECRET: randomBytes(32).toString('hex'), OWNER_EMAIL: 'o@localhost.test' } })
+  const child = spawn(process.execPath, ['--import', 'tsx', 'src/index.ts'], { cwd: serverRoot, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, PORT: String(port), NODE_ENV: 'development', PANACEA_DEPLOYMENT_PROFILE: 'hospital', PANACEA_DATA_KEY: DATA_KEY, MONGODB_URI: uriCloud('fixtureuser:fixturepw'), PANACEA_DATA_FILE: join(dir, 'd.json'), JWT_SECRET: randomBytes(32).toString('hex'), OWNER_EMAIL: 'o@localhost.test' } })
   for (const st of [child.stdout, child.stderr]) st?.on('data', (c: Buffer) => { log += c.toString() })
   const code = await new Promise<number | null>((r) => { const t = setTimeout(() => { child.kill('SIGKILL'); r(-1) }, 60_000); child.once('exit', (c) => { clearTimeout(t); r(c) }) })
   assert.notEqual(code, 0, 'the server must not run against a cloud database in hospital mode')
