@@ -213,6 +213,8 @@ try {
       const nmLabDokter = `Troponin-dokter-${vp.name}`
       const seedDokter = await call('POST', '/api/lab-results', owner.token, { patientId: `p-f1-dokter-${vp.name}`, item: { name: nmLabDokter, value: 0.02, unit: 'ng/mL', collectedAt: '2026-10-09' }, source: 'lab-intake' })
       assert.equal(seedDokter.status, 201, 'seed hasil lab untuk tinjauan dokter')
+      // Tim perawatan (2026-12-13): dokter hanya melihat hasil pasien yang ditugaskan pemilik.
+      assert.equal((await call('POST', '/api/owner/staff-assignments', owner.token, { userId: dokter.user.id, patientId: `p-f1-dokter-${vp.name}` })).status, 200, 'pemilik menugaskan dokter ke pasien tinjauan')
       assert.equal((await call('POST', `/api/lab-results/${seedDokter.json.id}/advance`, owner.token, { to: 'pending_review' })).status, 200, 'hasil lab siap ditinjau dokter')
       await ctx.addInitScript(([s, t, k1, k2]) => {
         if (sessionStorage.getItem('__f1_dokter_init')) return
