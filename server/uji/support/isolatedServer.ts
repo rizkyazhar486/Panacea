@@ -25,7 +25,7 @@ function freePort(): Promise<number> {
   })
 }
 
-export async function startIsolatedServer(prefix: string, ownerEmail: string, options: { captureLogs?: boolean } = {}) {
+export async function startIsolatedServer(prefix: string, ownerEmail: string, options: { captureLogs?: boolean; env?: Record<string, string> } = {}) {
   const directory = mkdtempSync(join(tmpdir(), `panacea-${prefix}-`))
   const secret = randomBytes(32).toString('hex')
   const dataFile = join(directory, 'data.json')
@@ -47,6 +47,7 @@ export async function startIsolatedServer(prefix: string, ownerEmail: string, op
         VAPID_PUBLIC_KEY: '', VAPID_PRIVATE_KEY: '', MIDTRANS_SERVER_KEY: '', MIDTRANS_CLIENT_KEY: '',
         IRIS_API_KEY: '', IRIS_CREATOR_KEY: '', ANTHROPIC_API_KEY: '', OPENROUTER_API_KEY: '',
         GENOMICS_WORKER_URL: '', WHO_ICD_CLIENT_ID: '', WHO_ICD_CLIENT_SECRET: '',
+        ...(options.env ?? {}),
       },
     })
     const current = child
@@ -105,4 +106,12 @@ export async function startIsolatedServer(prefix: string, ownerEmail: string, op
     await launch()
     return { call, stop, restart, dataFile, logs: () => logs, get origin() { return base } }
   } catch (error) { await stop(); throw error }
+}
+
+/** Tim perawatan (2026-12-13): pemilik menugaskan klinisi ke pasien sebelum klinisi boleh membaca/menulis rekamnya. */
+export async function assignCareTeam(call: (method: string, path: string, token?: string, body?: unknown) => Promise<CallResult>, ownerToken: string, clinicianId: string, patientIds: string[]) {
+  for (const patientId of patientIds) {
+    const r = await call('POST', '/api/owner/staff-assignments', ownerToken, { userId: clinicianId, patientId })
+    if (r.status !== 200) throw new Error(`care-team assignment failed for ${patientId}: ${r.status}`)
+  }
 }

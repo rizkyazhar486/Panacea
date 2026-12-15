@@ -1,0 +1,330 @@
+{
+  "schema": "panacea-capability-evidence-seed/v1",
+  "doc": "docs/governance/CAPABILITY_EVIDENCE_LEDGER.md",
+  "purpose": "Curated list of capabilities with the code and tests that back them. Levels are NOT written here: scripts/ledger/capability-ledger.mjs computes them from evidence into governance/CAPABILITY_EVIDENCE_LEDGER.json.",
+  "levels": {
+    "L0": "Concept only: a listed module is missing.",
+    "L1": "Implementation exists: every listed module exists at the baseline SHA.",
+    "L2": "Reproducible local functionality: L1, reachable from a registered route or server entry, every listed test exists, and a recorded local run of exactly those tests passed at the baseline SHA.",
+    "L3": "Integrated and exact-head CI verified: L2, every listed test is executed by a CI workflow, and that workflow succeeded on the baseline SHA.",
+    "L4": "Production verified end-to-end: L3 and a production check proves the deployed SHA equals the baseline and the flow works there.",
+    "L5": "Independently validated for intended use: L4 and an attestation by a named independent reviewer.",
+    "L6": "Clinical and regulatory readiness demonstrated where applicable: L5 and the applicable authorization on file."
+  },
+  "capabilities": [
+    {
+      "id": "digital-twin.body-exposure",
+      "name": "Reality Digital Twin: Body Exposure (anatomy + patient signals overlay)",
+      "weight": 5,
+      "modules": [
+        "src/domains/body-exposure/ui/BodyExposureLocalHub.tsx"
+      ],
+      "tests": [
+        "scripts/uji/body-exposure-anatomy-physiology-provenance.mts",
+        "scripts/uji/body-exposure-domain-roundtrip.mts"
+      ],
+      "intendedUse": "consumer wellness and education; generic anatomy with the user's own logged signals, not patient-specific internal anatomy",
+      "competitor": {
+        "name": "Longevium DIGITAL TWIN",
+        "claim": "A personalised digital health model that uses AI to support health management",
+        "source": "longevium Instagram post, GITEX LIVX exhibition 8-10 Dec 2026 (screenshot sent by the founder)"
+      },
+      "externalBlockers": [
+        "Anatomy is a generic atlas; no patient-specific anatomy from imaging (no PACS or DICOMweb feed)",
+        "No validated state-update or prediction function (counterfactuals stay research-only)"
+      ]
+    },
+    {
+      "id": "body-reconstruction.camera-avatar",
+      "name": "Body surface avatar from the phone camera",
+      "weight": 4,
+      "modules": [
+        "src/pages/bodyhub/PersonalAvatarCameraCapture.tsx"
+      ],
+      "tests": [
+        "scripts/uji/personal-avatar-camera-contract.mts"
+      ],
+      "intendedUse": "consumer wellness; external surface only, no internal anatomy or body composition inferred",
+      "competitor": {
+        "name": "Longevium ORBIT",
+        "claim": "A robotic system that scans your body in 3D and creates your digital avatar",
+        "source": "longevium Instagram post, GITEX LIVX 2026 (screenshot sent by the founder)"
+      },
+      "externalBlockers": [
+        "No measurement agreement study against direct anthropometry, DXA or a reference 3D scanner"
+      ]
+    },
+    {
+      "id": "body-reconstruction.anthropometry-posture",
+      "name": "Anthropometry and static posture 3D studio",
+      "weight": 3,
+      "modules": [
+        "src/lib/pencitraan/antropometriPostur3d.ts",
+        "src/components/digital-twin/AntropometriPostur3D.tsx"
+      ],
+      "tests": [
+        "scripts/uji/antropometri-postur-3d.mts",
+        "scripts/uji/body-composition-inputs.mts"
+      ],
+      "intendedUse": "consumer wellness; morphs a model from typed measurements, does not measure the body",
+      "competitor": {
+        "name": "Longevium Longevity Check-up",
+        "claim": "Body composition & posture analysis",
+        "source": "longevium Instagram post 'Longevity Day', 1 May 2026 (screenshot sent by the founder)"
+      },
+      "externalBlockers": [
+        "No validation against DXA or a motion-capture reference"
+      ]
+    },
+    {
+      "id": "neuro.eeg",
+      "name": "EEG viewer on open datasets (CHB-MIT, OpenNeuro)",
+      "weight": 3,
+      "modules": [
+        "src/components/digital-twin/BrainEegSourceGate.tsx"
+      ],
+      "tests": [
+        "scripts/uji/body-eeg-scalp-studio.mts"
+      ],
+      "intendedUse": "education on public research datasets; no acquisition from a person's own EEG device",
+      "competitor": {
+        "name": "Longevium AI BRAIN STATION",
+        "claim": "Technology that records and analyses brain activity using EEG",
+        "source": "longevium Instagram post, GITEX LIVX 2026 (screenshot sent by the founder)"
+      },
+      "externalBlockers": [
+        "No EEG headset integration or signal acquisition from a user",
+        "No signal-quality or artifact-rejection validation"
+      ]
+    },
+    {
+      "id": "vitals.rppg",
+      "name": "Camera pulse (rPPG) heart rate",
+      "weight": 2,
+      "modules": [
+        "src/pages/bodyhub/RppgHeartRate.tsx"
+      ],
+      "tests": [
+        "scripts/uji/clinical-claim-maturity.mts"
+      ],
+      "intendedUse": "consumer wellness estimate",
+      "competitor": null,
+      "externalBlockers": [
+        "No agreement study against ECG or a pulse oximeter"
+      ]
+    },
+    {
+      "id": "longitudinal.lab-trajectory",
+      "name": "Lab results to personal trend and PhenoAge trajectory",
+      "weight": 5,
+      "modules": [
+        "src/components/growth/LongevityPanel.tsx",
+        "server/src/domains/clinical-records/labFhir.ts"
+      ],
+      "tests": [
+        "scripts/uji/trajektori-usia-biologis.mts",
+        "scripts/uji/masukan-lab-terjaga.mts",
+        "server/uji/labLog.uji.ts",
+        "server/uji/labFhir.uji.ts"
+      ],
+      "intendedUse": "consumer wellness tracking and clinician review; PhenoAge (Levine 2018) is a research biological-age estimate",
+      "competitor": {
+        "name": "Longevium Longevity Check-up",
+        "claim": "Key biomarker analysis (hormones, metabolism, deficiencies); biological age",
+        "source": "longevium Instagram post 'Longevity Day', 1 May 2026 (screenshot sent by the founder)"
+      },
+      "externalBlockers": [
+        "No hospital lab feed",
+        "No prospective clinician validation (study software ready, reviewers not assigned)"
+      ]
+    },
+    {
+      "id": "devices.wearable-sync",
+      "name": "Apple Health Auto Export webhook sync",
+      "weight": 4,
+      "modules": [
+        "src/domains/devices/engine/healthWebhookUrl.ts",
+        "src/components/sync/DeviceQuickSyncCard.tsx"
+      ],
+      "tests": [
+        "server/uji/healthWebhook.uji.ts",
+        "scripts/uji/health-import-days.mts"
+      ],
+      "intendedUse": "consumer wellness",
+      "competitor": null,
+      "externalBlockers": [
+        "Real iPhone push not verified end to end on a device"
+      ]
+    },
+    {
+      "id": "sports.video-biomechanics",
+      "name": "Video biomechanics coach (running, tennis)",
+      "weight": 3,
+      "modules": [
+        "src/domains/personal-health/engine/universalBiomechanicsEngine.ts",
+        "src/components/fitness/UniversalVideoCoachAnalyzer.tsx"
+      ],
+      "tests": [
+        "scripts/uji/universal-video-biomechanics-coach.mts",
+        "scripts/uji/universal-biomechanics-trajectory.mts"
+      ],
+      "intendedUse": "consumer sports feedback; measured movement only, forces and injury risk are not inferred",
+      "competitor": null,
+      "externalBlockers": [
+        "No validation against a motion-capture reference"
+      ]
+    },
+    {
+      "id": "emr.soap",
+      "name": "AI-EMR encounter, SOAP and longitudinal history",
+      "weight": 5,
+      "modules": [
+        "src/pages/clinical/EMR.tsx"
+      ],
+      "tests": [
+        "scripts/uji/emr-encounter-history.mts",
+        "scripts/uji/emr-longitudinal.mts"
+      ],
+      "intendedUse": "clinician documentation; AI drafts need physician review",
+      "competitor": {
+        "name": "Longevium physician consultation",
+        "claim": "Consultation with a longevity physician; individualized program",
+        "source": "longevium Instagram post 'Longevity Day', 1 May 2026 (screenshot sent by the founder)"
+      },
+      "externalBlockers": [
+        "Clinical AI must stay off external providers in hospital mode (P0, 14 Dec 2026); local runtime not verified"
+      ]
+    },
+    {
+      "id": "cds.calculators",
+      "name": "Clinical calculators (54 engines)",
+      "weight": 4,
+      "modules": [
+        "src/pages/clinical/ClinicalCalculators.tsx"
+      ],
+      "tests": [
+        "scripts/uji/calculator-adversarial-matrix.mts"
+      ],
+      "intendedUse": "clinician decision support",
+      "competitor": null,
+      "externalBlockers": [
+        "clinically_reviewed is false on every clinical content entry; no credentialed reviewer sign-off"
+      ]
+    },
+    {
+      "id": "care.booking-queue",
+      "name": "Booking, slot lock and department queue",
+      "weight": 3,
+      "modules": [
+        "server/src/modules/orchestration/bookingQueueEngine.ts"
+      ],
+      "tests": [
+        "server/uji/serviceOrchestration.uji.ts"
+      ],
+      "intendedUse": "clinic operations",
+      "competitor": null,
+      "externalBlockers": [
+        "No onboarded facility or provider data"
+      ]
+    },
+    {
+      "id": "interop.satusehat",
+      "name": "SATUSEHAT FHIR R4 encounter export",
+      "weight": 4,
+      "modules": [
+        "server/src/domains/clinical-records/satusehat.ts"
+      ],
+      "tests": [
+        "server/uji/satusehat.uji.ts"
+      ],
+      "intendedUse": "regulated clinical interoperability",
+      "competitor": null,
+      "externalBlockers": [
+        "SATUSEHAT production OAuth2 credentials and facility registration"
+      ]
+    },
+    {
+      "id": "billing.payments",
+      "name": "Payments (Midtrans)",
+      "weight": 2,
+      "modules": [
+        "server/src/domains/payments/payments.ts"
+      ],
+      "tests": [
+        "server/uji/payments.uji.ts"
+      ],
+      "intendedUse": "commerce",
+      "competitor": null,
+      "externalBlockers": [
+        "Midtrans production merchant key"
+      ]
+    },
+    {
+      "id": "visual.body-3d-atlas",
+      "name": "Body 3D organ atlas (WebGL2, WebGPU probe)",
+      "weight": 4,
+      "modules": [
+        "src/components/bodyhub/AtlasViewer3D.tsx",
+        "src/components/bodyhub/render/createBodyRenderer.ts"
+      ],
+      "tests": [
+        "scripts/qa/body-render-backend.test.mjs",
+        "scripts/uji/atlasviewer-4k-stability.mts"
+      ],
+      "intendedUse": "education; generic anatomy",
+      "competitor": null,
+      "externalBlockers": []
+    },
+    {
+      "id": "imaging.dicom-volume",
+      "name": "DICOM volume and cross-plane viewer",
+      "weight": 3,
+      "modules": [
+        "src/components/digital-twin/VolumeDicom3D.tsx",
+        "src/components/digital-twin/DicomCrossplanes3D.tsx"
+      ],
+      "tests": [
+        "scripts/uji/pencitraan-volumetrik.mts",
+        "scripts/uji/pencitraan-tak-saling-membantah.mts"
+      ],
+      "intendedUse": "education and research viewing; not a diagnostic viewer",
+      "competitor": null,
+      "externalBlockers": [
+        "No PACS or DICOMweb integration"
+      ]
+    },
+    {
+      "id": "privacy.for-you-firewall",
+      "name": "For You social space kept out of clinical records",
+      "weight": 4,
+      "modules": [
+        "src/components/clinical/ConsultChat.tsx",
+        "src/lib/useLongitudinalState.ts"
+      ],
+      "tests": [
+        "scripts/qa/for-you-phi-firewall.test.mjs",
+        "scripts/qa/for-you-clinical-surface-firewall.test.mjs"
+      ],
+      "intendedUse": "privacy boundary",
+      "competitor": null,
+      "externalBlockers": []
+    },
+    {
+      "id": "ai.clinical-egress-guard",
+      "name": "Clinical AI request policy and egress guard",
+      "weight": 5,
+      "modules": [
+        "server/src/domains/security/clinicalAiEgressGuard.ts"
+      ],
+      "tests": [
+        "server/uji/aiRequestPolicy.uji.ts",
+        "server/uji/egressTerukur.uji.ts"
+      ],
+      "intendedUse": "privacy boundary for clinical AI; owned by the security task thread",
+      "competitor": null,
+      "externalBlockers": [
+        "Network-level egress restriction not proven in an isolated staging environment (P0, 14 Dec 2026)"
+      ]
+    }
+  ]
+}

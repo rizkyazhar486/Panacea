@@ -9,6 +9,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { buatRendererAman } from '../../lib/rendererAman'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
@@ -364,7 +365,7 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
   const relayout = useRef<(() => void) | null>(null)
   const controller = useRef<Controller | null>(null)
   const rulerRef = useRef<SVGSVGElement | null>(null)
-  const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
+  const [status, setStatus] = useState<'loading' | 'ready' | 'failed' | 'no-webgl'>('loading')
   const [hud, setHud] = useState<Hud>(EMPTY_HUD)
 
   useEffect(() => {
@@ -373,7 +374,11 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
     let disposed = false
     setStatus('loading')
     setHud(EMPTY_HUD)
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+    const renderer = buatRendererAman({ antialias: true, alpha: true })
+    if (!renderer) {
+      setStatus('no-webgl')
+      return
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
     renderer.outputColorSpace = THREE.SRGBColorSpace
     // Neutral tone mapping keeps the CPK and chain colours true while the highlights roll off softly.
@@ -851,8 +856,12 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
         <circle r={6} className="sv-ruler-end" />
       </svg>
       {status !== 'ready' && (
-        <div role={status === 'failed' ? 'alert' : 'status'} style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', padding: 24, textAlign: 'center', fontSize: 13, color: '#9fb3c8', pointerEvents: 'none' }}>
-          {status === 'failed' ? 'This specimen could not be loaded, so nothing is drawn in its place.' : `Loading ${specimen.label}…`}
+        <div role={status === 'loading' ? 'status' : 'alert'} style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', padding: 24, textAlign: 'center', fontSize: 13, color: '#9fb3c8', pointerEvents: 'none' }}>
+          {status === 'failed'
+            ? 'This specimen could not be loaded, so nothing is drawn in its place.'
+            : status === 'no-webgl'
+              ? '3D view unavailable on this device (WebGL could not start). The rest of this page still works.'
+              : `Loading ${specimen.label}…`}
         </div>
       )}
       {status === 'ready' && (

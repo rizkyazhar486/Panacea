@@ -26,6 +26,14 @@
     {
       "pathPrefix": "src/domains/body-exposure/data/uberonAnatomyRelations.json",
       "generatorScript": "scripts/bangun/ambil-relasi-uberon.mjs"
+    },
+    {
+      "pathPrefix": "governance/CAPABILITY_EVIDENCE_LEDGER.json",
+      "generatorScript": "scripts/ledger/capability-ledger.mjs"
+    },
+    {
+      "pathPrefix": "docs/governance/CAPABILITY_EVIDENCE_LEDGER.md",
+      "generatorScript": "scripts/ledger/capability-ledger.mjs"
     }
   ]
 }
