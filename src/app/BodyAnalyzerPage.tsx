@@ -7,6 +7,7 @@ import { lazy, Suspense, useCallback, useRef } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { BodyAtlasStage } from './BodyExposureAtlasRoute'
 import { YourSystemsBoard } from '../domains/body-exposure/ui/YourSystemsBoard.tsx'
+import { BodyTimeline } from '../domains/body-exposure/ui/BodyTimeline.tsx'
 import { parseSystemParam } from '../domains/body-exposure/engine/systemBoard.ts'
 import type { BodySystemId } from '../domains/body-exposure/data/bodySystems'
 import { PusatTubuh } from '../pages/PusatTubuh'
@@ -38,6 +39,7 @@ export default function BodyAnalyzerPage() {
         </div>
       </div>
       <YourSystemsBoard selected={system} onSelect={selectSystem} />
+      <BodyTimeline />
       <PusatTubuh tanpaTubuh />
       <details id="body-exposure-local-hub-fold" className="rounded-xl border border-neutral-200 px-3 py-2 dark:border-white/10">
         <summary className="min-h-[44px] cursor-pointer text-[13px] font-black text-ink dark:text-white">Device passes &amp; wearable hub</summary>
