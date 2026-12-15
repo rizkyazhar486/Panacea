@@ -26,6 +26,7 @@ try {
       performance.setResourceTimingBufferSize(10000)
       const gl = WebGL2RenderingContext.prototype
       window.draws = []
+      window.indices = []
       window.setupCanvases = new Set()
       const views = new WeakSet()
       const location = gl.getUniformLocation
@@ -47,10 +48,12 @@ try {
           }
           const result = original.apply(this,args)
           if (this.canvas.dataset?.organMesh && !window.inFrame) {
+            window.indices.push(0)
             window.draws.push(performance.now())
             window.inFrame = true
             requestAnimationFrame(()=>{window.inFrame=false})
           }
+          if (this.canvas.dataset?.organMesh && key==='drawElements') window.indices[window.indices.length-1]+=args[1]
           return result
         }
       }
@@ -107,6 +110,30 @@ try {
       const stale = await canvas.evaluate(el=>[...window.setupCanvases].some(c=>c!==el))
       assert.equal(stale,false,'discarded viewer submitted setup draws')
     }
+    if (prefix) await canvas.screenshot({path:prefix+'-orbit.png'})
+    if (!before && id==='paru') {
+      const toggle=stage.getByRole('checkbox',{name:'Pleura'})
+      assert.ok(await toggle.isChecked())
+      const full=await page.evaluate(()=>window.indices.at(-1))
+      await stage.getByRole('button',{name:'Reset View'}).click()
+      await toggle.uncheck()
+      await page.waitForFunction(n=>window.indices.at(-1)<n,full)
+      const light=await page.evaluate(()=>window.indices.at(-1))
+      if (prefix) await stage.screenshot({path:prefix+'-lobes.png'})
+      await page.mouse.move(x,y)
+      await page.mouse.down()
+      const from=await frameCount()
+      await page.mouse.move(x+80,y+30,{steps:40})
+      await page.mouse.up()
+      const orbit=await page.evaluate(i=>window.draws.slice(i),from)
+      const intervals=orbit.slice(1).map((t,i)=>t-orbit[i]).sort((a,b)=>a-b)
+      assert.ok(intervals.length>=10)
+      console.log('lobes',width,trial,full,light,intervals.length,intervals[Math.ceil(.95*intervals.length)-1])
+      const pose=await page.evaluate(()=>window.view)
+      await toggle.check()
+      await page.waitForFunction(n=>window.indices.at(-1)===n,full)
+      assert.deepEqual(await page.evaluate(()=>window.view),pose,'pleura toggle moved camera')
+    }
     if (trial===1 && !process.env.PERF_ONLY) {
       console.log('interact',part)
       const view = ()=>page.evaluate(()=>window.view)
@@ -129,6 +156,18 @@ try {
       assert.deepEqual(await view(),initial,'reset did not restore view')
       await changed(()=>picker.selectOption({label:part}))
       await changed(()=>action('Isolasi'))
+      if (!before) {
+        await changed(()=>action('Pandangan Depan (Anterior)'))
+        const front=await view()
+        await changed(()=>action('Pandangan Belakang (Posterior)'))
+        const back=await view()
+        await changed(()=>action('Pandangan Depan (Anterior)'))
+        const again=await view()
+        assert.ok(front[0]>0.9999 && back[0]<-0.9999,'align to the selected target')
+        assert.ok(Math.abs(front[12]+back[12])<1e-5 && Math.abs(front[13]-back[13])<1e-5)
+        assert.ok(front.every((v,i)=>Math.abs(v-again[i])<1e-5),'front/back drifted from target')
+        if (prefix) await stage.screenshot({path:prefix+'-front.png'})
+      }
       const slider=stage.getByLabel('Potongan melintang')
       if (prefix) await stage.screenshot({path:prefix+'-isolated.png'})
       const whole=await canvas.screenshot()
