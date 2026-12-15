@@ -24,6 +24,34 @@ for (const kueri of ['femur', 'tibia', 'aorta', 'heart', 'lung']) {
   }
 }
 
+// ── 1b. Kueri Bahasa Indonesia memetakan hanya ke mesh nyata ──────────────
+{
+  const kasusId: Array<[string, RegExp]> = [
+    ['hati', /^Liver$/i],
+    ['ginjal', /^Kidney$/i],
+    ['lambung', /^Stomach$/i],
+    ['pankreas', /^Pancreas$/i],
+    ['kandung kemih', /^Urinary bladder$/i],
+    ['usus buntu', /appendix/i],
+    ['paru-paru', /lung/i],
+    ['tulang paha', /^Femur$/i],
+  ]
+  for (const [kueri, harap] of kasusId) {
+    const h = cariTubuh(kueri, {}, 5)
+    assert.ok(h.length > 0, `Bahasa Indonesia query "${kueri}" returned no structures`)
+    assert.ok(harap.test(h[0].struktur.b), `Bahasa Indonesia query "${kueri}" ranked "${h[0].struktur.b}" first, expected ${harap}`)
+    for (const x of h) {
+      assert.ok(namaGeometri.has(x.struktur.n), `"${kueri}" returned ${x.struktur.n}, which is not a name in the geometry`)
+    }
+  }
+  const ginjalKiri = cariTubuh('ginjal kiri', {}, 3)
+  assert.ok(ginjalKiri.length > 0 && ginjalKiri[0].struktur.b === 'Kidney' && ginjalKiri[0].struktur.s === 'kiri',
+    'Bahasa Indonesia sided query "ginjal kiri" must resolve to left Kidney')
+  // Negative control: nonexistent Indonesian terms must stay empty (never invent a substitute).
+  assert.deepEqual(cariTubuh('bukan organ nyata', {}, 5), [], 'nonexistent Indonesian query must return empty')
+  assert.deepEqual(cariTubuh('struktur fiktif', {}, 5), [], 'fictional structure query must return empty')
+}
+
 // ── 2. Awal nama menang atas tengah nama ──────────────────────────────────
 // Yang mengetik "tibia" mencari tulangnya, bukan "Anterior tibial artery".
 {

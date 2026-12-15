@@ -23,8 +23,17 @@ export function AnatomyExplanationCard({ name }: { name: string }) {
           {x.cites.map((c, i) => {
             const s = sourceOf(c)
             return (
-              <li key={i}>
-                {s.authors}. <a href={s.url} target="_blank" rel="noreferrer" className="underline">{s.title}</a>
+              <li key={i} className="min-w-0 break-words">
+                {s.authors}.{' '}
+                <a
+                  href={s.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline whitespace-normal break-words overflow-visible underline"
+                  style={{ whiteSpace: 'normal', overflow: 'visible', overflowWrap: 'anywhere' }}
+                >
+                  {s.title}
+                </a>
                 {s.edition ? ` ${s.edition} ed.` : ''} {s.publisher}; {s.year}.{s.pmid ? ` PMID ${s.pmid}.` : ''}
                 {c.section ? ` ${c.section}.` : ''} Page: awaiting doctor check.
               </li>

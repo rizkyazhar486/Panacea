@@ -5,8 +5,10 @@
 //    state and restores keyboard focus, while AnatomyExplanationCard keeps a >=44px focusable Sources toggle.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 
+const rootDir = new URL('../..', import.meta.url).pathname
 const read = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8')
 
 test('StageFrame and stageTokens inset viewer fallback overlays past the left DEPTH rail', () => {
@@ -34,8 +36,21 @@ test('StructureFinder supports returning to results without losing search contex
   assert.doesNotMatch(returnBlock, /setKueri\(|setSaring\(/, 'kembaliKeDaftar must preserve search query and filters')
 })
 
-test('AnatomyExplanationCard keeps a 44px focus-visible Sources toggle with zero network calls', () => {
+test('AnatomyExplanationCard keeps a 44px focus-visible Sources toggle, wraps citation links, and makes zero network calls', () => {
   const card = read('src/domains/body-exposure/ui/AnatomyExplanationCard.tsx')
   assert.match(card, /<summary[^>]*min-h-11[^>]*focus-visible:outline/)
+  // Unlayered main :where(button, a, ...) sets white-space: nowrap + overflow: hidden and outranks @layer utilities;
+  // citation links must override wrapping via inline style so 320-430px viewports never clip source titles.
+  assert.match(card, /whiteSpace:\s*'normal'/)
+  assert.match(card, /overflow:\s*'visible'/)
   assert.doesNotMatch(card, /fetch\(|import\(/)
+})
+
+test('Bahasa Indonesia anatomical search resolves exact geometry names and rejects nonexistent terms', () => {
+  const out = execFileSync(
+    process.execPath,
+    ['--import=./scripts/uji/typescript-resolver.mjs', 'scripts/uji/cari-struktur-cepat.mts'],
+    { cwd: rootDir, encoding: 'utf8' },
+  )
+  assert.match(out, /cari-struktur-cepat: ok/)
 })

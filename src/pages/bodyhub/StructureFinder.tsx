@@ -149,7 +149,7 @@ export function StructureFinder({ onSorot, onLapisan }: StructureFinderProps) {
         ref={searchInputRef}
         value={kueri}
         onChange={(e) => setKueri(e.target.value)}
-        placeholder="Search — e.g. tibial artery, left femur, vagus, cochlea"
+        placeholder="Search — e.g. liver/hati, kidney/ginjal, tibial artery, left femur"
         aria-label="Search structures"
         className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-brand dark:border-white/10 dark:bg-white/5"
       />
