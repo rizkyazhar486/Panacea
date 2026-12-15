@@ -13,6 +13,7 @@ import { ScaleViewer } from '../components/bodyhub/ScaleViewer'
 // directly, as src/app may (only domain-to-domain imports must go through an index).
 import { SearchableSelect } from '../components/ui/SearchableSelect'
 import { BodyExposureAtlasHome } from '../domains/body-exposure/ui/BodyExposureAtlasHome.tsx'
+import { BodyVariantPicker } from '../domains/body-exposure/ui/BodyVariantPicker'
 import type { AtlasCameraCommand, AtlasViewerProps } from '../domains/body-exposure/engine/atlas-stage/viewerContract.ts'
 import type { LatestLab } from '../domains/body-exposure/engine/scale/scaleViewerContract.ts'
 import type { BodySystemId } from '../domains/body-exposure/data/bodySystems'
@@ -74,6 +75,7 @@ export function BodyAtlasStage({ focusSystem = null }: { focusSystem?: BodySyste
 export default function BodyExposureAtlasRoute() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <BodyVariantPicker />
       <BodyAtlasStage />
       <Suspense fallback={null}>
         <BodyExposureLocalHub />
