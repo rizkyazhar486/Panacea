@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { CLINICAL_INDEX_COUNTS } from '../../domains/medstudyhub/data/clinicalIndexCounts.gen'
 import { Link } from 'react-router-dom'
 import type { Pratinjau } from '../../lib/pratinjauBeranda'
 import { hitungRangkaian, PERINGATAN_RANGKAIAN } from '../../lib/rangkaian'
@@ -281,61 +282,19 @@ export function UbinRangkaian({ tanggal }: { tanggal: string[] }) {
 /**
  * Ubin isi klinis: berapa banyak yang benar-benar ada di dalam aplikasi.
  *
- * Angkanya DIHITUNG dari berkas datanya, tidak ditulis tangan. Angka yang
- * ditulis tangan akan menjadi salah pada penambahan data berikutnya, dan angka
- * yang salah di beranda merusak kepercayaan pada seluruh angka lain di sini.
+ * Angkanya DIHITUNG dari berkas datanya, tidak ditulis tangan: CLINICAL_INDEX_COUNTS
+ * dibuat oleh scripts/bangun/gen-clinical-index-counts.mjs dari data yang sama, dan
+ * scripts/qa/clinical-index-counts.test.mjs gagal bila angkanya tidak lagi cocok.
  *
- * Berkas datanya berukuran ratusan kilobyte dan tidak boleh ikut terunduh oleh
- * orang yang hanya membuka beranda. Kartu tetap menempati tempat yang sama,
- * tetapi ketiga sumber baru diminta ketika kartu mendekati viewport; pada mode
- * low-memory kami menunggu sampai kartu benar-benar terlihat.
+ * Dulu ubin ini mengunduh skdiDiseaseNotes (3,6 MB mentah, ~1,1 MB gzip), referensi
+ * terapi dan riwayat OSCE hanya untuk menghitung panjangnya, setiap kali beranda
+ * digulir mendekatinya. Di ponsel itu berarti ~1,2 MB data seluler dan main thread
+ * yang tersumbat demi tiga angka.
  */
 export function UbinKlinis() {
-  const ref = useRef<HTMLDivElement>(null)
-  const [siap, setSiap] = useState(false)
-  const [n, setN] = useState<{ penyakit: number; obat: number; stasiun: number } | null>(null)
-
-  useEffect(() => {
-    if (siap) return
-    const node = ref.current
-    if (!node || typeof IntersectionObserver === 'undefined') {
-      setSiap(true)
-      return
-    }
-
-    const lowMemory = document.documentElement.classList.contains('pmd-low-memory')
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return
-      observer.disconnect()
-      setSiap(true)
-    }, { rootMargin: lowMemory ? '0px' : '140px 0px' })
-
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [siap])
-
-  useEffect(() => {
-    if (!siap) return
-    let batal = false
-    Promise.all([
-      import('../../lib/skdiDiseaseNotes'),
-      import('../../lib/skdiTherapyReference'),
-      import('../../lib/osceUkmppdRiwayat'),
-    ])
-      .then(([d, t, o]) => {
-        if (batal) return
-        setN({
-          penyakit: Object.keys(d.SKDI_DISEASE_NOTES).length,
-          obat: t.SKDI_ENTRIES.length,
-          stasiun: o.RIWAYAT_OSCE.length,
-        })
-      })
-      .catch(() => { /* ubin tetap menampilkan keadaan memuat, tanpa angka palsu */ })
-    return () => { batal = true }
-  }, [siap])
-
+  const n = CLINICAL_INDEX_COUNTS
   return (
-    <div ref={ref} data-pmd-unclamped="true" data-pmd-liquid="off">
+    <div data-pmd-unclamped="true" data-pmd-liquid="off">
       <div className="mb-2 flex min-h-[30px] items-center justify-between gap-2">
         <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Clinical Index</h2>
         <Link to="/med-study" className="text-[11px] font-semibold text-[#00a857] hover:underline dark:text-emerald-400">Open library →</Link>
@@ -345,22 +304,18 @@ export function UbinKlinis() {
         className="pmd-surface-card block px-4 py-3 transition hover:border-emerald-500/40 active:scale-[0.99]"
         style={{ borderRadius: '18px' }}
       >
-        {n ? (
-          /* Tiga angka katalog dalam grid 3 kolom seimbang di dalam kartu separuh layar (tanpa spasi kosong melebar). */
-          <div className="grid grid-cols-3 divide-x divide-black/8 dark:divide-white/10">
-            <div className="pr-3">
-              <Angka label="diseases" nilai={String(n.penyakit)} />
-            </div>
-            <div className="px-3">
-              <Angka label="drugs" nilai={String(n.obat)} />
-            </div>
-            <div className="pl-3">
-              <Angka label="stations" nilai={String(n.stasiun)} />
-            </div>
+        {/* Tiga angka katalog dalam grid 3 kolom seimbang di dalam kartu separuh layar (tanpa spasi kosong melebar). */}
+        <div className="grid grid-cols-3 divide-x divide-black/8 dark:divide-white/10">
+          <div className="pr-3">
+            <Angka label="diseases" nilai={String(n.penyakit)} />
           </div>
-        ) : (
-          <p className="text-xs text-slate-400">{siap ? 'Calculating…' : 'Loads when visible.'}</p>
-        )}
+          <div className="px-3">
+            <Angka label="drugs" nilai={String(n.obat)} />
+          </div>
+          <div className="pl-3">
+            <Angka label="stations" nilai={String(n.stasiun)} />
+          </div>
+        </div>
       </Link>
     </div>
   )

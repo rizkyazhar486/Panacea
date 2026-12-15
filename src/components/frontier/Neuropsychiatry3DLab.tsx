@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { buatRendererAman, tandaiTanpaWebgl } from '../../lib/rendererAman'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import {
   DISCOVERY_NEURO_3D_BOUNDARY,
@@ -35,7 +36,10 @@ export default function Neuropsychiatry3DLab() {
     const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100)
     camera.position.set(0, 4.5, 10)
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' })
+    const renderer = buatRendererAman({ antialias: true, alpha: false, powerPreference: 'high-performance' })
+    if (!renderer) {
+      return tandaiTanpaWebgl(mount)
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
     renderer.outputColorSpace = THREE.SRGBColorSpace
     mount.replaceChildren(renderer.domElement)

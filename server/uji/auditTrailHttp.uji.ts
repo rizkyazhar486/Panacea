@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { startIsolatedServer } from './support/isolatedServer.ts'
+import { startIsolatedServer, assignCareTeam } from './support/isolatedServer.ts'
 
 const ownerEmail = 'audit-owner@localhost.test'
 const running = await startIsolatedServer('audit-trail', ownerEmail)
@@ -20,6 +20,8 @@ try {
   const alice = await login('audit-alice@localhost.test', 'pasien')
   const bob = await login('audit-bob@localhost.test', 'pasien')
   assert.equal((await call('POST', `/api/doctors/${doctor.user.id}/verify`, owner.token, { status: 'verified' })).status, 200)
+  // Tim perawatan (2026-12-13): dokter hanya membaca/menulis pasien yang ditugaskan pemilik.
+  await assignCareTeam(call, owner.token, doctor.user.id, [alice, bob].map((a) => `self-u-${a.user.id}`))
 
   type Entry = { id: string; at: string; userId: string; userEmail: string; action: string; target?: string }
   const entries = async () => (await call('GET', '/api/audit', owner.token)).body.entries as Entry[]
@@ -126,9 +128,11 @@ try {
   assert.equal((await entries()).filter(e => e.userId === bob.user.id && e.action === 'emr.save').length, 0, 'a refused EMR save is not recorded as a save')
   assert.equal((await entries()).length, sawBefore + 0, 'KNOWN LIMIT: a refused EMR write adds no audit entry at all')
   //    b. An entry names who did what to which patient; it does not store the before/after content (signed versions live in record-history).
-  assert.ok(all.every(e => Object.keys(e).every(k => ['id', 'at', 'userId', 'userEmail', 'action', 'target'].includes(k))), 'KNOWN LIMIT: entries carry no content diff')
-  //    c. The log is a plain array in the data file (newest 5000 kept, newest 300 returned): it is not hash-chained or tamper-evident.
-  //    This test does not claim tamper evidence or long-term retention.
+  assert.ok(all.every(e => Object.keys(e).every(k => ['id', 'at', 'userId', 'userEmail', 'action', 'target', 'prev', 'h', 'k'].includes(k))), 'KNOWN LIMIT: entries carry no content diff (prev/h/k are the chain seal, not content)')
+  //    c. Since 2026-12-14 each entry is sealed in a keyed HMAC chain (uji/auditChainHttp.uji.ts proves edit/delete/insert detection).
+  //       Still a limit: cutting the NEWEST entries is not detectable without an external anchor of the chain head, and this test
+  //       does not claim long-term retention.
+  assert.ok(all.every(e => typeof (e as { h?: unknown }).h === 'string'), 'every entry written by this server is sealed')
 
   // 9. Route guard: every state-changing clinical route must write an audit entry, so a new route cannot ship unaudited.
   const root = fileURLToPath(new URL('..', import.meta.url))
