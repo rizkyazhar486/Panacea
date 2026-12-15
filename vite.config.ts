@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { publicBodyAssets } from './scripts/vite/publicBodyAssets.mjs'
 import { buildMarker } from './scripts/vite/buildMarker.mjs'
 import { minifyStaticUiCss } from './scripts/vite/minifyStaticUiCss.mjs'
 
@@ -52,7 +53,7 @@ export default defineConfig({
   },
   // Relative base so the build works under any path (e.g. GitHub Pages subfolder).
   base: './',
-  plugins: [react(), tailwindcss(), buildMarker(), minifyStaticUiCss()],
+  plugins: [react(), tailwindcss(), publicBodyAssets(), buildMarker(), minifyStaticUiCss()],
   build: {
     // Preserve the Vite 5 browser baseline when upgrading the build tool.
     target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
