@@ -440,7 +440,7 @@ export function PencarianGlobal({ buka, tutup }: { buka: boolean; tutup: () => v
                     {[
                       { to: '/chatbot', label: 'Ask Panacea (AI Co-Physician)', desc: 'AI clinical intake, symptom summary & consultation', Icon: IconChat },
                       { to: '/tubuh', label: 'Body Explorer 3D', desc: 'Interactive 3D anatomy & organ physiology explorer', Icon: IconActivity },
-                      { to: '/kalkulator', label: 'Clinical Calculators & NEWS2', desc: 'Triage scoring, dosing & risk stratification', Icon: IconGauge },
+                      { to: '/calculator-hub', label: 'Clinical Calculators & NEWS2', desc: 'Triage scoring, dosing & risk stratification', Icon: IconGauge },
                     ].map(({ to, label, desc, Icon }) => (
                       <button
                         key={to}
