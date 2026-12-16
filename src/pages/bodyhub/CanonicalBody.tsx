@@ -1040,8 +1040,7 @@ export function CanonicalBody() {
 
       {withheld && (
         <p role="status" lang="id" className="rounded-xl border p-4">
-          Model 3D untuk usia ini belum dapat ditampilkan karena izin distribusi ICRP 156
-          belum terverifikasi. Tidak ada model dewasa yang digunakan sebagai pengganti.
+          Model 3D untuk usia ini menunggu verifikasi izin distribusi ICRP 156 dan tidak digantikan dengan model dewasa.
         </p>
       )}
       <div hidden={withheld} className="space-y-4">
