@@ -61,7 +61,7 @@ export function NusantaraApp({ apiBase }: { apiBase: string }) {
   useEffect(() => {
     const r = oc.lastReport
     if (!r) return
-    const map: Partial<Record<typeof r.outcome, string>> = { needs_login: s.needsLogin, device_revoked_wiped: s.revokedWiped, server_error: s.serverError, not_enrolled: s.notEnrolled }
+    const map: Partial<Record<typeof r.outcome, string>> = { needs_login: s.needsLogin, device_revoked_wiped: s.revokedWiped, server_error: s.serverError, not_enrolled: s.notEnrolled, wrong_account: s.wrongAccount, device_unknown: s.deviceUnknown }
     setNotice(map[r.outcome] ?? null)
   }, [oc.lastReport, s])
 

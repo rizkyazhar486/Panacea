@@ -13,12 +13,12 @@ export type TransportResponse =
   | { kind: 'timeout' }
 
 export interface SyncTransport {
-  deviceStatus(deviceId: string): Promise<{ kind: 'ok'; revoked: boolean } | { kind: 'http'; status: number } | { kind: 'network' } | { kind: 'timeout' }>
+  deviceStatus(deviceId: string): Promise<{ kind: 'ok'; revoked: boolean } | { kind: 'other_account' } | { kind: 'unknown' } | { kind: 'http'; status: number } | { kind: 'network' } | { kind: 'timeout' }>
   sendBatch(deviceId: string, ops: Record<string, unknown>[]): Promise<TransportResponse>
 }
 
 export interface SyncReport {
-  outcome: 'complete' | 'offline' | 'not_enrolled' | 'needs_login' | 'device_revoked_wiped' | 'server_error' | 'locked'
+  outcome: 'complete' | 'offline' | 'not_enrolled' | 'needs_login' | 'device_revoked_wiped' | 'wrong_account' | 'device_unknown' | 'server_error' | 'locked'
   sent: number
   applied: number
   conflicts: number
@@ -102,6 +102,9 @@ export async function runSync(
   const status = await transport.deviceStatus(deviceId)
   if (status.kind === 'network' || status.kind === 'timeout') return { ...report, outcome: 'offline' }
   if (status.kind === 'http') return { ...report, outcome: status.status === 401 ? 'needs_login' : 'server_error' }
+  // Akun lain sedang masuk: jangan kirim apa pun dan jangan hapus apa pun; antrean menunggu akun pemiliknya.
+  if (status.kind === 'other_account') return { ...report, outcome: 'wrong_account' }
+  if (status.kind === 'unknown') return { ...report, outcome: 'device_unknown' }
   if (status.revoked) {
     // Perangkat dilaporkan hilang/dicuri: hapus seluruh data klinis lokal begitu tersambung.
     await repo.vault.wipe()

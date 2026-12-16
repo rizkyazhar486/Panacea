@@ -65,6 +65,10 @@ try {
   assert.equal((await call('POST', `/api/offline-sync/devices/${deviceId}/revoke`, patient.token)).status, 403)
   assert.equal((await call('POST', `/api/offline-sync/devices/${deviceId}/revoke`, owner.token)).status, 200, 'pemilik bisa mencabut')
   assert.deepEqual((await call('GET', `/api/offline-sync/devices/${deviceId}/status`, doctor.token)).body.revoked, true)
+  // Pemisahan akun: akun lain di peramban yang sama mendapat 403 device_other_account, bukan "dicabut".
+  const statusLain = await call('GET', `/api/offline-sync/devices/${deviceId}/status`, patient.token)
+  assert.deepEqual([statusLain.status, statusLain.body.error], [403, 'device_other_account'])
+  assert.deepEqual([(await call('GET', '/api/offline-sync/devices/dev-tidak-ada-0001/status', doctor.token)).status], [404])
   const revoked = await batch(doctor.token, [{ ...op, opId: `${deviceId}:emr-off-http-0001:3` }])
   assert.deepEqual([revoked.status, revoked.body.error], [403, 'device_revoked'])
 
