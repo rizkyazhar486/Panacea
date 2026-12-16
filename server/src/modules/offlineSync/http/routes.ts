@@ -51,7 +51,10 @@ export function pasangRuteSinkronOffline(app: Express, d: DepRuteSinkron): void 
   app.get('/api/offline-sync/devices/:id/status', d.requireAuth, (req: Request, res: Response) => {
     const u = pengguna(req)
     const p = d.repo.ambilPerangkat(String(req.params.id))
-    if (!p || p.userId !== u.id) return res.status(404).json({ error: 'device_unknown' })
+    if (!p) return res.status(404).json({ error: 'device_unknown' })
+    // Perangkat milik akun lain: dibedakan dari "dicabut" supaya klien tidak menghapus brankas
+    // milik akun pertama hanya karena akun lain sedang masuk di peramban yang sama.
+    if (p.userId !== u.id) return res.status(403).json({ error: 'device_other_account' })
     return res.json({ revoked: Boolean(p.revokedAt), revokedAt: p.revokedAt ?? null })
   })
 
