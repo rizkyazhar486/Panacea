@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
@@ -174,11 +174,13 @@ export function CanonicalBody() {
   const [matrix, setMatrix] = useState<BodyMatrix | null>(null)
   const [error, setError] = useState('')
   const [retryCount, setRetryCount] = useState(0)
-  const [entryId, setEntryId] = useState('HUMAN.ADULT.MALE')
-  const [variantId, setVariantId] = useState<string | null>(null)
+  const [params] = useSearchParams()
+  const requested = params.get('body') || 'HUMAN.ADULT.MALE'
+  const [entryId, setEntryId] = useState(() => Object.prototype.hasOwnProperty.call(BODY_LABEL, requested) ? requested : 'HUMAN.ADULT.MALE')
+  const [variantId, setVariantId] = useState<string | null>(() => params.get('variant'))
   // default ringan di semua layar: muatan awal tiap tubuh ≤ 80.000 segitiga (gerbang check_web_budget.py)
   const [detail, setDetail] = useState<'light' | 'detailed'>('light')
-  const [enabled, setEnabled] = useState<Set<string>>(DEFAULT_ON)
+  const [enabled, setEnabled] = useState<Set<string>>(() => defaultSystems(entryId))
   const [mode, setMode] = useState<Mode>('normal')
   const [section, setSection] = useState<Section>('none')
   const [sectionPos, setSectionPos] = useState(0.5)
@@ -267,12 +269,14 @@ export function CanonicalBody() {
     fetch(`${BASE}ontology.${fileTag(bodyId)}.json`).then((r) => (r.ok ? r.json() : null)).then((j) => { if (live && j?.map) setOntology(j) }).catch(() => {})
     return () => { live = false }
   }, [bodyId])
+  const withheld = bodyId.startsWith('PEDIATRIC.') && bodyId !== 'PEDIATRIC.TODDLER'
   const activeVariant = variants.find((v) => v.body_id === bodyId)
   const lod = detail === 'detailed' ? 'LOD2' : (matrix?.light_lod?.[fileTag(bodyId)] ?? 'LOD3')
   const systems = useMemo(() => {
+    if (withheld) return []
     const tag = fileTag(bodyId)
     return (matrix?.files ?? []).filter((f) => f.startsWith(tag + '.')).map((f) => f.slice(tag.length + 1))
-  }, [matrix, bodyId])
+  }, [matrix, bodyId, withheld])
 
   // ── siapkan renderer satu kali ──────────────────────────────────────────────
   useEffect(() => {
@@ -595,7 +599,7 @@ export function CanonicalBody() {
   const pendingSelect = useRef<string | null>(null)
   useEffect(() => {
     const s = sceneRef.current
-    if (!s || !systems.length) return
+    if (!s) return
     const L = loadState.current
     const key = `${bodyId}|${lod}`
     const reset = L.key !== key
@@ -953,7 +957,7 @@ export function CanonicalBody() {
             ))}
           </div>
         )}
-        {body && (
+        {body && !withheld && (
           <div className="mt-3 flex flex-wrap items-center gap-2 text-[12px] text-neutral-600 dark:text-neutral-300">
             <Badge tone={statusTone(activeVariant?.status ?? body.status)}>{(activeVariant?.status ?? body.status).replaceAll('_', ' ')}</Badge>
             <span>{(activeVariant?.structures ?? body.structures).toLocaleString('en')} structures</span>
@@ -978,6 +982,12 @@ export function CanonicalBody() {
         </details>
       </Card>
 
+      {withheld && (
+        <p role="status" lang="id" className="rounded-xl border p-4">
+          Model 3D untuk usia ini menunggu verifikasi izin distribusi ICRP 156 dan tidak digantikan dengan model dewasa.
+        </p>
+      )}
+      <div hidden={withheld} className="space-y-4">
       <div className="relative overflow-hidden rounded-[28px] border border-white/10 bg-[#07080b]">
         <div className="flex flex-wrap items-start gap-2 border-b border-white/10 p-3" role="group" aria-label="Anatomy viewer tools" data-testid="canonical-body-tools">
           <div className="pointer-events-auto flex rounded-full border border-white/15 bg-black/50 p-1 backdrop-blur">
@@ -1251,6 +1261,7 @@ export function CanonicalBody() {
       </Card>
 
       <FetalGrowthPanel baseUrl={BASE} />
+      </div>
       <PerfusionChainPanel />
       <CoronaryTerritoryPanel />
       <Card>

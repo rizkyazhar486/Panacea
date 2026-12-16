@@ -1,11 +1,17 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { publicBodyAssets } from './scripts/vite/publicBodyAssets.mjs'
 import { buildMarker } from './scripts/vite/buildMarker.mjs'
 import { minifyStaticUiCss } from './scripts/vite/minifyStaticUiCss.mjs'
 
 // https://vitejs.dev/config/
 export default defineConfig({
+  // Workers branch builds are static demos. Never bake a production backend
+  // override into preview JS, even when the dashboard shares build variables.
+  define: process.env.WORKERS_CI_BRANCH && process.env.WORKERS_CI_BRANCH !== 'main'
+    ? { 'import.meta.env.VITE_API_URL': '""', 'import.meta.env.VITE_STATIC_BODY_PREVIEW': 'true' }
+    : {},
   server: {
     allowedHosts: true,
     proxy: {
@@ -52,7 +58,7 @@ export default defineConfig({
   },
   // Relative base so the build works under any path (e.g. GitHub Pages subfolder).
   base: './',
-  plugins: [react(), tailwindcss(), buildMarker(), minifyStaticUiCss()],
+  plugins: [react(), tailwindcss(), publicBodyAssets(), buildMarker(), minifyStaticUiCss()],
   build: {
     // Preserve the Vite 5 browser baseline when upgrading the build tool.
     target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],

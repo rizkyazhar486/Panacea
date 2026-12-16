@@ -138,6 +138,7 @@ export function LifeOrganization3DStage() {
     }
   }, [])
 
+  const withheld = activeSpecimen.glbPath?.startsWith('bodyexposure/pediatric_')
   useEffect(() => {
     const scene = sceneRef.current
     if (!scene) return
@@ -146,6 +147,7 @@ export function LifeOrganization3DStage() {
       builtRef.current.dispose()
       builtRef.current = null
     }
+    if (withheld) { setLoadingAsset(false); return }
     let alive = true
     const built = buildLifeSpecimenScene(
       levelId,
@@ -159,7 +161,7 @@ export function LifeOrganization3DStage() {
     scene.add(built.root)
     builtRef.current = built
     return () => { alive = false }
-  }, [levelId, activeSpecimen])
+  }, [levelId, activeSpecimen, withheld])
 
   const patchControls = (patch: Partial<LifeContinuumControls>) => {
     setControls((prev) => ({ ...prev, ...patch }))
@@ -245,7 +247,12 @@ export function LifeOrganization3DStage() {
             style={{ background: 'radial-gradient(circle at 50% 42%, #13233b 0%, #050914 78%)' }}
           >
             <div ref={hostRef} className="h-96 w-full sm:h-[460px]" />
-            {loadingAsset && (
+            {withheld && (
+              <p role="status" className="absolute inset-0 grid place-items-center bg-slate-950 p-4 text-sm text-white">
+                Model ICRP 156 belum tersedia untuk distribusi publik.
+              </p>
+            )}
+            {!withheld && loadingAsset && (
               <div className="pointer-events-none absolute inset-0 grid place-items-center bg-slate-950/60 text-xs font-bold text-cyan-200">
                 Loading source-backed 3D structure…
               </div>
