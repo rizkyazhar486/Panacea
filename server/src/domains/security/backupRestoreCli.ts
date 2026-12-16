@@ -3,6 +3,7 @@
  * Reads PANACEA_BACKUP_KEY strictly from environment variables (never CLI flags) and outputs non-PHI JSON.
  */
 import { createBackupArchive, restoreBackupArchive, verifyBackupArchive } from './backupRestore.js'
+import { bukaTeks, kunciDataDiam, segelTeks } from './enkripsiDiam.js'
 
 function readFlag(args: string[], name: string): string | undefined {
   const idx = args.indexOf(name)
@@ -20,12 +21,16 @@ function runCli(): void {
   const [, , command, ...rest] = process.argv
   const encryptionKey = process.env.PANACEA_BACKUP_KEY
   const allowUnencrypted = hasFlag(rest, '--allow-unencrypted')
+  // Data file encrypted at rest (PANACEA_DATA_KEY): read it decrypted, restore it re-encrypted. Never plain on disk.
+  const dataKey = kunciDataDiam(process.env)
+  const decode = (raw: string) => bukaTeks(raw, dataKey, 'data').teks
+  const encode = dataKey ? (payload: string) => segelTeks(payload, dataKey, 'data') : undefined
 
   if (command === 'backup') {
     const sourcePath = readFlag(rest, '--source')
     const backupPath = readFlag(rest, '--out')
     if (!sourcePath || !backupPath) throw new Error('usage: backup --source <path> --out <path> [--allow-unencrypted]')
-    const manifest = createBackupArchive({ sourcePath, backupPath, encryptionKey, allowUnencrypted })
+    const manifest = createBackupArchive({ sourcePath, backupPath, encryptionKey, allowUnencrypted, decodeSource: decode })
     console.log(JSON.stringify({ ok: true, command, manifest }))
     return
   }
@@ -42,7 +47,7 @@ function runCli(): void {
     const backupPath = readFlag(rest, '--backup')
     const targetPath = readFlag(rest, '--target')
     if (!backupPath || !targetPath) throw new Error('usage: restore --backup <path> --target <path> [--allow-unencrypted]')
-    const result = restoreBackupArchive({ backupPath, targetPath, encryptionKey, allowUnencrypted })
+    const result = restoreBackupArchive({ backupPath, targetPath, encryptionKey, allowUnencrypted, encodeTarget: encode, decodeTarget: encode ? decode : undefined })
     console.log(JSON.stringify({ ok: true, command, ...result }))
     return
   }

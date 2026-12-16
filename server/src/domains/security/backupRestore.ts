@@ -52,6 +52,8 @@ export interface CreateBackupInput {
   readonly encryptionKey?: string
   readonly allowUnencrypted?: boolean
   readonly now?: Date
+  /** Turns the on-disk source into plain store JSON (e.g. data file encrypted at rest). */
+  readonly decodeSource?: (raw: string) => string
 }
 
 export interface VerifyBackupInput {
@@ -66,6 +68,9 @@ export interface RestoreBackupInput {
   readonly encryptionKey?: string
   readonly allowUnencrypted?: boolean
   readonly now?: Date
+  /** Encode the restored store JSON for disk (e.g. encrypt at rest) and decode it back for the post-write check. */
+  readonly encodeTarget?: (payload: string) => string
+  readonly decodeTarget?: (raw: string) => string
 }
 
 export interface RestoreBackupResult {
@@ -240,7 +245,8 @@ export function createBackupArchive(input: CreateBackupInput): BackupManifest {
     throw new Error('backup_encryption_key_required: provide PANACEA_BACKUP_KEY or allowUnencrypted=true')
   }
   const key = hasKey ? parseBackupEncryptionKey(input.encryptionKey!) : null
-  const rawPayload = readFileSync(input.sourcePath, 'utf8')
+  const rawSource = readFileSync(input.sourcePath, 'utf8')
+  const rawPayload = input.decodeSource ? input.decodeSource(rawSource) : rawSource
   const recordCounts = validateStorePayload(rawPayload)
   const payloadBuf = Buffer.from(rawPayload, 'utf8')
   const manifest: BackupManifest = {
@@ -371,9 +377,10 @@ export function restoreBackupArchive(input: RestoreBackupInput): RestoreBackupRe
     preRestoreBackupPath = createPreRestoreSnapshot(input.targetPath, stamp)
   }
 
-  tulisAtomik(input.targetPath, payload, PRIVATE_FILE_MODE)
+  tulisAtomik(input.targetPath, input.encodeTarget ? input.encodeTarget(payload) : payload, PRIVATE_FILE_MODE)
 
-  const diskBuf = readFileSync(input.targetPath)
+  const diskRaw = readFileSync(input.targetPath)
+  const diskBuf = input.decodeTarget ? Buffer.from(input.decodeTarget(diskRaw.toString('utf8')), 'utf8') : diskRaw
   const diskSha = sha256Hex(diskBuf)
   if (!timingSafeHexEqual(diskSha, manifest.payloadSha256)) {
     throw new Error('backup_restore_verification_failed: target SHA-256 mismatch after write')
