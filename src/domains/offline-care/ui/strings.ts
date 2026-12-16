@@ -30,6 +30,8 @@ const en = {
   installHint: 'Install: use your browser menu → “Add to Home screen”.', offlineReady: 'Ready offline', offlineNotReady: 'Open once with internet to make this page available offline.',
   needsLogin: 'Please sign in to PanaceaMed in this browser, then sync again.', revokedWiped: 'This device was revoked. Local records were erased.',
   serverError: 'The server had a problem. The device will retry automatically.', notEnrolled: 'Link this device to sync.',
+  wrongAccount: 'This device belongs to another account. Sign in with the account that linked it; nothing was sent or erased.',
+  deviceUnknown: 'The server does not recognise this device. Nothing was sent or erased; link it again or contact the clinic owner.',
   invalid: 'Check this field', required: 'Required', impossible: 'This value is not possible — check for a typo', diastolic: 'Must be lower than systolic',
   back: 'Back', field: 'Field',
 }
@@ -65,6 +67,8 @@ const id: Strings = {
   installHint: 'Pasang: menu peramban → “Tambahkan ke layar utama”.', offlineReady: 'Siap offline', offlineNotReady: 'Buka sekali dengan internet agar halaman ini tersedia offline.',
   needsLogin: 'Masuk ke PanaceaMed di peramban ini, lalu sinkronkan lagi.', revokedWiped: 'Perangkat ini dicabut. Rekam lokal sudah dihapus.',
   serverError: 'Server bermasalah. Perangkat akan mencoba lagi otomatis.', notEnrolled: 'Tautkan perangkat ini untuk sinkron.',
+  wrongAccount: 'Perangkat ini milik akun lain. Masuk dengan akun yang menautkannya; tidak ada yang dikirim atau dihapus.',
+  deviceUnknown: 'Server tidak mengenali perangkat ini. Tidak ada yang dikirim atau dihapus; tautkan ulang atau hubungi pemilik klinik.',
   invalid: 'Periksa isian ini', required: 'Wajib diisi', impossible: 'Nilai ini tidak mungkin — periksa salah ketik', diastolic: 'Harus lebih rendah dari sistolik',
   back: 'Kembali', field: 'Kolom',
 }
