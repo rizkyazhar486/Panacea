@@ -49,8 +49,10 @@ export function createHttpTransport(o: HttpTransportOptions): SyncTransport & {
       const r = await call(`/api/offline-sync/devices/${encodeURIComponent(deviceId)}/status`, { method: 'GET' }, base)
       if (r.kind !== 'ok') return r
       if (r.status === 200) return { kind: 'ok', revoked: Boolean(r.body?.revoked) }
-      // Perangkat tidak dikenal untuk akun ini sama dengan dicabut: data lokal tidak boleh dipakai akun lain.
-      if (r.status === 404) return { kind: 'ok', revoked: true }
+      // Hanya "revoked: true" dari pemilik perangkat yang boleh memicu penghapusan brankas. Perangkat milik
+      // akun lain (akun berbeda masuk di peramban yang sama) atau tidak dikenal server: berhenti tanpa menghapus.
+      if (r.status === 403 && r.body?.error === 'device_other_account') return { kind: 'other_account' }
+      if (r.status === 404) return { kind: 'unknown' }
       return { kind: 'http', status: r.status }
     },
     async sendBatch(deviceId, ops): Promise<TransportResponse> {
