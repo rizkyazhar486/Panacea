@@ -54,6 +54,7 @@ const PencarianGlobal = lazy(() => import('../PencarianGlobal').then((m) => ({ d
 const FabNavigasi = lazy(() => import('../FabNavigasi').then((m) => ({ default: m.FabNavigasi })))
 const ContactService = lazy(() => import('../ContactService').then((m) => ({ default: m.ContactService })))
 const NotificationBell = lazy(() => import('../NotificationBell').then((m) => ({ default: m.NotificationBell })))
+const EdenPanel = lazy(() => import('../EdenPanel').then((m) => ({ default: m.EdenPanel })))
 const InstallBanner = lazy(() => import('../InstallApp').then((m) => ({ default: m.InstallBanner })))
 const PeringatanPenyimpanan = lazy(() => import('../PeringatanPenyimpanan').then((m) => ({ default: m.PeringatanPenyimpanan })))
 const DailyQuoteBanner = lazy(() => import('../DailyQuoteBanner').then((m) => ({ default: m.DailyQuoteBanner })))
@@ -68,6 +69,7 @@ import { ambilTersembunyi, saring, langgananFitur } from '../../lib/fiturTersemb
 import { autoIsiDariPerangkat } from '../../lib/autoIsi'
 import { useCommandBar } from '../useCommandBar'
 import { SUPER_PAGES, activeSuperPageForLocation, isSpatialSurface, navigationHierarchyForRoute, type SuperPageId } from '../../lib/superPages'
+import { edenAvailableOn } from '../../domains/one-os/engine/edenAvailability'
 import { judulRute } from '../../lib/judulRute'
 import '../../styles/command-bar.css'
 import '../../styles/superpage-convergence.css'
@@ -635,6 +637,10 @@ export function Shell({ children }: { children: ReactNode }) {
   const judul = judulHalaman
   const ruteAktif = ruteNavAktif
   const superPageAktif = activeSuperPageForLocation(loc.pathname, loc.search, ruteAktif?.group ?? '')
+  const edenBoleh = edenAvailableOn(superPageAktif)
+  const [edenBuka, setEdenBuka] = useState(false)
+  // Moving into For You closes Eden: the firewall keeps the clinical chat out of it.
+  useEffect(() => { if (!edenBoleh) setEdenBuka(false) }, [edenBoleh])
   const judulBilah = loc.pathname === '/'
     ? judul
     : navigationHierarchyForRoute(loc.pathname, ruteAktif?.group ?? '', judul).join(' › ')
@@ -796,6 +802,19 @@ export function Shell({ children }: { children: ReactNode }) {
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
             {/* Pesan, dukungan, tema, dan QR pass di ponsel sudah tersedia lewat menu akun agar bilah 390px muat tanpa terpotong. */}
+            {edenBoleh && (
+              <button
+                type="button"
+                onClick={() => setEdenBuka(true)}
+                className="header-icon-btn grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink"
+                aria-label="Open Eden AI assistant"
+                data-testid="header-eden-btn"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" />
+                </svg>
+              </button>
+            )}
             <Suspense fallback={null}>
               <NotificationBell />
             </Suspense>
@@ -1059,6 +1078,11 @@ export function Shell({ children }: { children: ReactNode }) {
         {cariBuka && (
           <Suspense fallback={null}>
             <PencarianGlobal buka={cariBuka} tutup={() => setCariBuka(false)} />
+          </Suspense>
+        )}
+        {edenBuka && edenBoleh && (
+          <Suspense fallback={null}>
+            <EdenPanel open onClose={() => setEdenBuka(false)} />
           </Suspense>
         )}
 
