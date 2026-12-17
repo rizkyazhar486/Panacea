@@ -22,8 +22,12 @@ try {
   const patA = await login('patient-a@example.test', 'pasien', 'Patient A')
   const patB = await login('patient-b@example.test', 'pasien', 'Patient B')
   const docUser = await login('doctor-unverified@example.test', 'dokter', 'dr. Unverified')
+  const docOutsider = await login('doctor-outsider@example.test', 'dokter', 'dr. Outsider')
+  const nurseAccount = await login('nurse-outsider@example.test', 'pasien', 'Nurse Outsider')
   const verUser = await login('verifier-1@example.test', 'verifikator', 'Verifikator 1')
   const adminAccount = await login('admin-ops@example.test', 'pasien', 'Admin Ops')
+
+  assert.equal((await srv.call('POST', '/api/owner/staff-role', owner.token, { userId: nurseAccount.user.id, role: 'perawat' })).status, 200)
 
   // 2. Owner registers verified provider & exclusive slot (capacity = 1)
   const regProv = await srv.call('POST', '/api/orchestration/providers', owner.token, {
@@ -132,11 +136,57 @@ try {
   })
   assert.equal(spoofedReview.status, 403)
 
-  // Owner verifies doctor & verifier STR status in server settings
+  // Owner verifies doctors & verifier STR status in server settings
   assert.equal((await srv.call('POST', `/api/doctors/${docUser.user.id}/verify`, owner.token, { status: 'verified' })).status, 200)
+  assert.equal((await srv.call('POST', `/api/doctors/${docOutsider.user.id}/verify`, owner.token, { status: 'verified' })).status, 200)
   assert.equal((await srv.call('POST', `/api/doctors/${verUser.user.id}/verify`, owner.token, { status: 'verified' })).status, 200)
 
-  // Verified dokter authorizes lab order; patient B cannot see patient A's orders
+  const assertCareTeamDenied = (res: { status: number; body: any }, label: string) => {
+    assert.equal(res.status, 403, `${label}: expected 403, got ${res.status} (${JSON.stringify(res.body)})`)
+    assert.equal(res.body?.error, 'no access to this patient record', `${label}: unexpected error payload`)
+  }
+
+  // RISK-04: Verified clinician NOT on patA's care team must be refused on all orchestration & visit writes, plus reserved IDs
+  assertCareTeamDenied(await srv.call('POST', '/api/orchestration/orders', docUser.token, {
+    idempotencyKey: 'ord_offteam_pre', organizationId: 'rs_nusantara', episodeId: 'ep_1', encounterId: 'enc_1',
+    patientUserId: patA.user.id, orderType: 'lab', description: 'Troponin I',
+  }), 'unassigned doctor POST /orders')
+  assertCareTeamDenied(await srv.call('POST', '/api/orchestration/handovers', docUser.token, {
+    organizationId: 'rs_nusantara', episodeId: 'ep_1', encounterId: 'enc_1',
+    patientUserId: patA.user.id, sbarSummary: 'Off-team SBAR attempt',
+  }), 'unassigned doctor POST /handovers')
+  assertCareTeamDenied(await srv.call('POST', '/api/orchestration/surgeries', docUser.token, {
+    organizationId: 'rs_nusantara', patientUserId: patA.user.id, procedureName: 'Arthroscopy', operatingRoomId: 'OR-2',
+    surgeonUserId: docUser.user.id, anesthesiologistUserId: 'anes_1', startMs: 1_800_000_000_000, endMs: 1_800_003_600_000,
+    surgeonPrivileged: true, anesthesiologistPrivileged: true, equipmentAvailable: true, sterileInstrumentsReady: true, postOpBedAvailable: true,
+  }), 'unassigned doctor POST /surgeries')
+  assertCareTeamDenied(await srv.call('POST', '/api/orchestration/surgeries/emergency-proposals', docUser.token, {
+    organizationId: 'rs_nusantara', patientUserId: patA.user.id, procedureName: 'Emergency', operatingRoomId: 'OR-2',
+    surgeonUserId: docUser.user.id, anesthesiologistUserId: 'anes_1', startMs: 1_800_000_000_000, endMs: 1_800_003_600_000,
+  }), 'unassigned doctor POST /surgeries/emergency-proposals')
+  assertCareTeamDenied(await srv.call('POST', `/api/orchestration/appointments/${apptId}/transition`, docUser.token, {
+    nextState: 'CANCELLED',
+  }), 'unassigned doctor POST /appointments/:id/transition')
+  assertCareTeamDenied(await srv.call('POST', '/api/orchestration/queues/specialist_clinic/checkin', docUser.token, {
+    organizationId: 'rs_nusantara', patientUserId: patA.user.id,
+  }), 'unassigned doctor POST /queues/:dept/checkin for patA')
+  assertCareTeamDenied(await srv.call('POST', '/api/visits', docUser.token, {
+    patientUserId: patA.user.id, visitId: 'visit_offteam_pre',
+  }), 'unassigned doctor POST /visits for patA')
+  assertCareTeamDenied(await srv.call('POST', '/api/orchestration/orders', docUser.token, {
+    idempotencyKey: 'ord_proto', organizationId: 'rs_nusantara', episodeId: 'ep_1', encounterId: 'enc_1',
+    patientUserId: 'constructor', orderType: 'lab', description: 'Reserved ID attempt',
+  }), 'reserved patientUserId POST /orders')
+  assertCareTeamDenied(await srv.call('POST', '/api/visits', docUser.token, {
+    patientUserId: '__proto__', visitId: 'visit_proto',
+  }), 'reserved patientUserId POST /visits')
+
+  // Owner explicitly assigns docUser (and NOT docOutsider / nurseAccount) to patA's care team
+  assert.equal((await srv.call('POST', '/api/owner/staff-assignments', owner.token, {
+    userId: docUser.user.id, patientId: patA.user.id,
+  })).status, 200)
+
+  // Verified care-team dokter authorizes lab order; patient B cannot see patient A's orders
   const verifiedOrder = await srv.call('POST', '/api/orchestration/orders', docUser.token, {
     idempotencyKey: 'ord_lab_1',
     organizationId: 'rs_nusantara',
@@ -147,8 +197,25 @@ try {
     description: 'High-sensitivity Troponin I',
   })
   assert.equal(verifiedOrder.status, 201)
+  const orderTaskId = verifiedOrder.body.task.taskId as string
   assert.equal((await srv.call('GET', '/api/orchestration/orders', patA.token)).body.orders.length, 1)
   assert.equal((await srv.call('GET', '/api/orchestration/orders', patB.token)).body.orders.length, 0)
+
+  // Verified care-team dokter creates handover and visit membership for patA
+  const handoverRes = await srv.call('POST', '/api/orchestration/handovers', docUser.token, {
+    organizationId: 'rs_nusantara', episodeId: 'ep_1', encounterId: 'enc_1',
+    patientUserId: patA.user.id, fromDepartment: 'outpatient', toDepartment: 'ward', sbarSummary: 'Stable chest pain workup',
+  })
+  assert.equal(handoverRes.status, 201)
+  const handoverId = handoverRes.body.handover.handoverId as string
+
+  const visitId = 'visit_pat_a_care_team'
+  const createdVisit = await srv.call('POST', '/api/visits', docUser.token, {
+    patientUserId: patA.user.id, visitId, startsAt: '2026-12-05T09:00:00Z', endsAt: '2026-12-05T10:00:00Z',
+  })
+  assert.equal(createdVisit.status, 201)
+  assert.equal((await srv.call('POST', `/api/visits/${visitId}/activate`, docUser.token)).status, 200)
+  assert.equal((await srv.call('GET', '/api/visits', docUser.token)).body.visits.some((v: { id: string }) => v.id === visitId), true)
 
   // Verified reviewer passes even with strSipVerified: false in client payload because server derives from getSettings(u.id).strStatus
   const serverDerivedReview = await srv.call('POST', `/api/orchestration/manuscripts/${manuscriptId}/reviews`, verUser.token, {
@@ -226,12 +293,98 @@ try {
   assert.equal(completeNoId.status, 200)
   assert.equal(completeNoId.body.ticket.status, 'COMPLETED')
 
+  // Emergency proposal for patA created by care-team docUser
+  const propRes = await srv.call('POST', '/api/orchestration/surgeries/emergency-proposals', docUser.token, {
+    organizationId: 'rs_nusantara', patientUserId: patA.user.id, procedureName: 'Emergency Appendectomy', operatingRoomId: 'OR-2',
+    surgeonUserId: docUser.user.id, anesthesiologistUserId: 'anes_1', nurseUserIds: ['rn_1'],
+    startMs: 1_800_000_900_000, endMs: 1_800_002_700_000,
+  })
+  assert.equal(propRes.status, 201)
+  const proposalId = propRes.body.proposal.proposalId as string
+
+  // Care-team docUser sees patA's records across orders, handovers, and surgeries
+  assert.equal((await srv.call('GET', '/api/orchestration/orders?organizationId=rs_nusantara&department=laboratory', docUser.token)).body.orders.length, 1)
+  assert.equal((await srv.call('GET', '/api/orchestration/handovers?organizationId=rs_nusantara', docUser.token)).body.handovers.length, 1)
+  const docSurg = await srv.call('GET', '/api/orchestration/surgeries?organizationId=rs_nusantara', docUser.token)
+  assert.equal(docSurg.body.cases.length, 1)
+  assert.equal(docSurg.body.proposals.length, 1)
+
+  // Outsider verified doctor & outsider nurse receive ZERO records on worklists and 403 on every patient-scoped read/write
+  for (const [label, token] of [['docOutsider', docOutsider.token], ['nurseOutsider', nurseAccount.token]] as const) {
+    const wlOrders = await srv.call('GET', '/api/orchestration/orders?organizationId=rs_nusantara&department=laboratory', token)
+    assert.equal(wlOrders.status, 200)
+    assert.equal(wlOrders.body.orders.length, 0, `${label}: worklist orders must filter out off-team patients`)
+    assertCareTeamDenied(await srv.call('GET', `/api/orchestration/orders?patientUserId=${patA.user.id}`, token), `${label} GET /orders?patientUserId`)
+    assertCareTeamDenied(await srv.call('POST', `/api/orchestration/orders/${orderTaskId}/transition`, token, { nextState: 'RESULT_VERIFIED', resultSummary: 'Normal' }), `${label} POST /orders/:id/transition`)
+
+    const wlHandovers = await srv.call('GET', '/api/orchestration/handovers?organizationId=rs_nusantara', token)
+    assert.equal(wlHandovers.status, 200)
+    assert.equal(wlHandovers.body.handovers.length, 0, `${label}: handovers must filter out off-team patients`)
+    assertCareTeamDenied(await srv.call('GET', `/api/orchestration/handovers?patientUserId=${patA.user.id}`, token), `${label} GET /handovers?patientUserId`)
+    assertCareTeamDenied(await srv.call('POST', `/api/orchestration/handovers/${handoverId}/transition`, token, { nextState: 'RECEIVED' }), `${label} POST /handovers/:id/transition`)
+
+    const wlSurg = await srv.call('GET', '/api/orchestration/surgeries?organizationId=rs_nusantara', token)
+    assert.equal(wlSurg.status, 200)
+    assert.equal(wlSurg.body.cases.length, 0, `${label}: surgical cases must filter out off-team patients`)
+    assert.equal(wlSurg.body.proposals.length, 0, `${label}: emergency proposals must filter out off-team patients`)
+    assertCareTeamDenied(await srv.call('GET', `/api/orchestration/surgeries?patientUserId=${patA.user.id}`, token), `${label} GET /surgeries?patientUserId`)
+    assertCareTeamDenied(await srv.call('POST', `/api/orchestration/surgeries/${surgId}/readiness`, token, {
+      preopWorkupComplete: true, anesthesiaCleared: true, informedConsentSigned: true, whoSignInComplete: true,
+    }), `${label} POST /surgeries/:id/readiness`)
+    assertCareTeamDenied(await srv.call('POST', `/api/orchestration/surgeries/${surgId}/who-checklist`, token, {
+      stage: 'sign_in', verifiedItems: ['patient_identity_site_consent'],
+    }), `${label} POST /surgeries/:id/who-checklist`)
+  }
+  assertCareTeamDenied(await srv.call('POST', `/api/orchestration/surgeries/emergency-proposals/${proposalId}/confirm`, docOutsider.token), 'docOutsider confirm emergency proposal')
+  assertCareTeamDenied(await srv.call('POST', '/api/visits', docOutsider.token, { patientUserId: patA.user.id, visitId: 'visit_outsider' }), 'docOutsider POST /visits')
+
+  // Assigning nurseAccount via self-u-<id> grants scoped patient read + task/handover transitions while preserving role caps
+  assert.equal((await srv.call('POST', '/api/owner/staff-assignments', owner.token, {
+    userId: nurseAccount.user.id, patientId: `self-u-${patA.user.id}`,
+  })).status, 200)
+  const nurseAssignedOrders = await srv.call('GET', `/api/orchestration/orders?patientUserId=${patA.user.id}`, nurseAccount.token)
+  assert.equal(nurseAssignedOrders.status, 200)
+  assert.equal(nurseAssignedOrders.body.orders.length, 1)
+  assert.equal((await srv.call('POST', `/api/orchestration/handovers/${handoverId}/transition`, nurseAccount.token, { nextState: 'RECEIVED' })).status, 200)
+  assert.equal((await srv.call('POST', '/api/orchestration/orders', nurseAccount.token, {
+    idempotencyKey: 'nurse_bad_order', organizationId: 'rs_nusantara', episodeId: 'ep_1', encounterId: 'enc_1',
+    patientUserId: patA.user.id, orderType: 'lab', description: 'Nurse cannot authorize doctor order',
+  })).status, 403)
+  assertCareTeamDenied(await srv.call('GET', `/api/orchestration/orders?patientUserId=${patB.user.id}`, nurseAccount.token), 'assigned nurse still refused off-team patB')
+  assert.equal((await srv.call('POST', '/api/owner/staff-assignments', owner.token, {
+    userId: nurseAccount.user.id, patientId: `self-u-${patA.user.id}`, revoke: true,
+  })).status, 200)
+  assertCareTeamDenied(await srv.call('GET', `/api/orchestration/orders?patientUserId=${patA.user.id}`, nurseAccount.token), 'revoked nurse immediate 403')
+
+  // Owner revokes docUser from patA's care team before server restart
+  assert.equal((await srv.call('POST', '/api/owner/staff-assignments', owner.token, {
+    userId: docUser.user.id, patientId: patA.user.id, revoke: true,
+  })).status, 200)
+
   // 5. Mutate adminAccount to stored role='admin' & verify FULL restart survivability on same PANACEA_DATA_FILE
   await srv.restart((data) => {
     const u = (data.users as Array<{ id: string; role: string }>).find((x) => x.id === adminAccount.user.id)
     assert.ok(u, 'admin test account must exist in data file')
     u.role = 'admin'
   })
+
+  // Revocation survives restart: docUser no longer sees or mutates patA across orchestration or visits
+  assert.equal((await srv.call('GET', '/api/orchestration/orders?organizationId=rs_nusantara&department=laboratory', docUser.token)).body.orders.length, 0)
+  assert.equal((await srv.call('GET', '/api/orchestration/handovers?organizationId=rs_nusantara', docUser.token)).body.handovers.length, 0)
+  const docSurgAfter = await srv.call('GET', '/api/orchestration/surgeries?organizationId=rs_nusantara', docUser.token)
+  assert.equal(docSurgAfter.body.cases.length, 0)
+  assert.equal(docSurgAfter.body.proposals.length, 0)
+  assertCareTeamDenied(await srv.call('GET', `/api/orchestration/orders?patientUserId=${patA.user.id}`, docUser.token), 'revoked docUser GET /orders?patientUserId after restart')
+  assertCareTeamDenied(await srv.call('POST', '/api/orchestration/orders', docUser.token, {
+    idempotencyKey: 'ord_after_revoke', organizationId: 'rs_nusantara', episodeId: 'ep_1', encounterId: 'enc_1',
+    patientUserId: patA.user.id, orderType: 'lab', description: 'Post-revoke attempt',
+  }), 'revoked docUser POST /orders after restart')
+  assertCareTeamDenied(await srv.call('POST', `/api/orchestration/surgeries/${surgId}/readiness`, docUser.token, {
+    preopWorkupComplete: true, anesthesiaCleared: true, informedConsentSigned: true, whoSignInComplete: true,
+  }), 'revoked docUser POST /surgeries/:id/readiness after restart')
+  assertCareTeamDenied(await srv.call('POST', `/api/visits/${visitId}/end`, docUser.token), 'revoked docUser POST /visits/:id/end after restart')
+  assert.equal((await srv.call('GET', '/api/visits', docUser.token)).body.visits.some((v: { id: string }) => v.id === visitId), false)
+  assert.equal((await srv.call('GET', '/api/visits', patA.token)).body.visits.some((v: { id: string }) => v.id === visitId), true)
 
   // 'admin' role must NEVER gain clinical/surgical privileges
   assert.equal((await srv.call('POST', '/api/orchestration/queues/specialist_clinic/staff-action', adminAccount.token, { organizationId: 'rs_nusantara', action: 'call_next' })).status, 403)
@@ -249,6 +402,7 @@ try {
   assert.equal(myServicesAfter.body.appointments[0].appointmentId, apptId)
   assert.equal(myServicesAfter.body.queueTickets.length, 1)
   assert.equal(myServicesAfter.body.careTasks.length, 1)
+  assert.equal(myServicesAfter.body.handovers.length, 1)
   assert.equal(myServicesAfter.body.surgicalCases.length, 1)
   assert.equal(myServicesAfter.body.surgicalCases[0].whoChecklist.complianceStatus, 'FULL_3STAGE_WHO_COMPLETE')
 
@@ -265,7 +419,7 @@ try {
   assert.equal(msAfter.body.manuscripts[0].state, 'PUBLISHED')
   assert.equal(msAfter.body.manuscripts[0].reviews.length, 1)
 
-  console.log('orchestrationPersistenceAndSecurity.uji: ALL RBAC, anti-IDOR, STR-verification, and restart survivability checks PASSED')
+  console.log('orchestrationPersistenceAndSecurity.uji: ALL RBAC, care-team isolation, anti-IDOR, STR-verification, and restart survivability checks PASSED')
 } finally {
   await srv.stop()
 }
