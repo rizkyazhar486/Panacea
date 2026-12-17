@@ -171,4 +171,46 @@ const angle = (f: PoseFrame, id: string, w = 1000, h = 1000) => computeFrameJoin
   assert.equal(computeRigPoseTarget({ timestampSec: 0, image: null, world: null }).pelvis, null)
 }
 
+
+// 9. Negative and boundary cases (paired: each differs only in the condition under test).
+{
+  const base = { [L.leftHip]: { x: 0.5, y: 0.3 }, [L.leftKnee]: { x: 0.5, y: 0.5 }, [L.leftAnkle]: { x: 0.7, y: 0.5 } }
+  // Visibility exactly at the threshold is accepted; one step below is refused.
+  assert.equal(angle(frame(0, { ...base, [L.leftAnkle]: { x: 0.7, y: 0.5, visibility: 0.5 } }), 'leftKnee').image2dDeg, 90)
+  assert.equal(angle(frame(0, { ...base, [L.leftAnkle]: { x: 0.7, y: 0.5, visibility: 0.49 } }), 'leftKnee').image2dDeg, null)
+  // Non-finite coordinates are refused, not coerced.
+  assert.equal(angle(frame(0, { ...base, [L.leftAnkle]: { x: Number.NaN, y: 0.5 } }), 'leftKnee').image2dDeg, null)
+  assert.equal(angle(frame(0, { ...base, [L.leftAnkle]: { x: Infinity, y: 0.5 } }), 'leftKnee').image2dDeg, null)
+  // Missing or invalid video size refuses the 2D angle (cannot correct the aspect ratio).
+  for (const [w, h] of [[0, 1080], [1920, Number.NaN], [-5, 10]] as const) {
+    assert.equal(angle(frame(0, base), 'leftKnee', w, h).image2dDeg, null)
+  }
+  assert.equal(angle(frame(0, base), 'leftKnee', 1000, 1000).image2dDeg, 90, 'same frame with a valid size is accepted')
+  // Degenerate geometry (two landmarks at one point) abstains.
+  assert.equal(angle(frame(0, { ...base, [L.leftAnkle]: { x: 0.5, y: 0.5 } }), 'leftKnee').image2dDeg, null)
+  // Time lookups reject non-finite time.
+  assert.equal(nearestFrameIndex([{ timestampSec: 0, image: null, world: null }], Number.NaN), -1)
+  // Sync window boundary: half a period (0.05 s at 10/s) + 0.02 s tolerance.
+  const track: PoseTrack = { frames: [{ timestampSec: 1, image: null, world: null }], sampleFps: 10, videoWidthPx: 1, videoHeightPx: 1, durationSec: 1, source: SOURCE }
+  assert.equal(frameAtTime(track, 1.069)?.timestampSec, 1)
+  assert.equal(frameAtTime(track, 1.071), null)
+}
+
+// 10. Angular velocity is not computed across a gap in detection longer than two sample periods.
+{
+  const knee = (t: number, flex: number) => {
+    const rad = (flex * Math.PI) / 180
+    return frame(t, { [L.leftHip]: { x: 0.5, y: 0.3 }, [L.leftKnee]: { x: 0.5, y: 0.5 }, [L.leftAnkle]: { x: 0.5 + 0.2 * Math.sin(rad), y: 0.5 + 0.2 * Math.cos(rad) } })
+  }
+  const gap: PoseTrack = { frames: [knee(0, 0), knee(0.1, 10), knee(1.0, 90)], sampleFps: 10, videoWidthPx: 1000, videoHeightPx: 1000, durationSec: 1, source: SOURCE }
+  const j = summarizePoseTrack(gap).joints.find((x) => x.id === 'leftKnee')!
+  assert.equal(j.peakAngularVelocityDegPerSec, 100, 'only the 0→0.1 s pair counts; the 0.9 s gap is skipped')
+  assert.equal(j.romDeg, 90, 'range still uses every valid sample')
+  const empty: PoseTrack = { frames: [], sampleFps: 10, videoWidthPx: 1, videoHeightPx: 1, durationSec: 0, source: SOURCE }
+  const es = summarizePoseTrack(empty)
+  assert.equal(es.detectedFraction, 0)
+  assert.ok(es.joints.every((x) => x.validSamples === 0 && x.romDeg === null && x.peakAngularVelocityDegPerSec === null))
+  assert.deepEqual(toPoseKeyframes(empty, 'left'), [])
+}
+
 console.log('pose video kinematics: aspect-correct 2D angles, 3D estimates, abstention, sync window, ROM/ω, engine reuse, rig retarget frame')
