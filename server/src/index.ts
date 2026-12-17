@@ -184,6 +184,8 @@ import { susunRencana, susunLaporan, laporanKeBundelFhir, signCarePlan, isSigned
 import { putusanPengingatCek, PESAN_PENGINGAT_CEK } from './domains/push/pengingatCek.js'
 import { penyimpananSehat, status as statusSimpan } from './simpanAman.js'
 import { pasangRuteHasilLab } from './modules/labResults/http/routes.js'
+import { pasangRuteSinkronOffline } from './modules/offlineSync/http/routes.js'
+import { ambilPerangkatOffline, simpanPerangkatOffline, daftarPerangkatOffline, ambilHasilSinkron, simpanHasilSinkron } from './store.js'
 import {
   applyServerBedTransition,
   canReadFacilityLayouts,
@@ -1060,6 +1062,34 @@ pasangRuteHasilLab(app, {
   pasienDitugaskan,
   konteks: () => ({ hasil: repoHasilLab(), rujukan: repoRujukan(), now: () => new Date(), newId: (p) => `${p}-${randomUUID()}` }),
   audit: (u, aksi, target) => addAudit(u as User, aksi, target),
+})
+
+// Project Nusantara: sinkronisasi kunjungan offline (Puskesmas/daerah tanpa internet). Aturan simpan
+// rekam dan akses pasien SAMA dengan /api/clinical/record; perangkat offline tidak bisa menandatangani.
+pasangRuteSinkronOffline(app, {
+  requireAuth,
+  repo: {
+    ambilRekam: (pid, rid) => getRecord(pid, rid),
+    simpanRekam: (pid, rekam, arsip) => saveRecord(pid, rekam, arsip),
+    pasienAda: (pid) => getClinical().patients.some((p) => p?.id === pid),
+    tambahPasien: (p) => addPatient(p),
+    ambilHasil: ambilHasilSinkron,
+    simpanHasil: simpanHasilSinkron,
+    ambilPerangkat: ambilPerangkatOffline,
+    simpanPerangkat: simpanPerangkatOffline,
+  },
+  aturan: { pemeriksaanTetapSama, terapkanSimpanRekam },
+  daftarPerangkat: daftarPerangkatOffline,
+  daftarRekam: (pid) => getRecords(pid),
+  bolehPasien: (u, pid) => bolehPasien(u as User, pid),
+  // Sama dengan POST /api/clinical/patient: hanya dokter, id baru, bukan id diri/cadangan.
+  bolehBuatPasienBaru: (u, pid) => u.role === 'dokter' && pid.length > 0 && pid.length <= 96 && !pid.startsWith('self-')
+    && !idPasienDicadangkan(pid) && !getClinical().patients.some((p) => p?.id === pid),
+  masukkanKeTim: (pid, userId) => { tugaskanStaf(pid, userId) },
+  isOwner: (u) => isOwner(u as User),
+  audit: (u, aksi, target) => addAudit(u as User, aksi, target),
+  now: () => new Date(),
+  newId: (p) => `${p}-${randomUUID()}`,
 })
 
 // Tautan pasien praktik -> akun pasien, disetujui pasien lewat kode sekali pakai.
