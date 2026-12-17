@@ -147,6 +147,11 @@ export interface Health {
    * bukan berarti aman.
    */
   penyimpanan?: 'mongo' | 'berkas'
+  /**
+   * Profil deployment server. 'hospital' berarti transkrip klinis tidak boleh
+   * disimpan atau diekspor dari peramban. Tidak ada pada server versi lama.
+   */
+  deploymentProfile?: 'public' | 'hospital'
   aiConsultPnc?: number
   tokenToIdr: number
   midtransClientKey: string | null

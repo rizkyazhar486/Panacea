@@ -321,6 +321,9 @@ app.get('/api/health', (_req, res) => {
     // deploy ulang berikutnya — aplikasi mengatakannya, bukan menunggu orang
     // menemukannya sendiri saat gagal masuk.
     penyimpanan: modePenyimpanan(),
+    // Profil deployment (bukan data pasien). Selain 'public' dilaporkan 'hospital' — sama
+    // dengan kebijakan egress — supaya frontend berhenti menyimpan transkrip klinis di peramban.
+    deploymentProfile: (process.env.PANACEA_DEPLOYMENT_PROFILE ?? 'public') === 'public' ? 'public' : 'hospital',
     irisan: modeIrisan(),
     // Kesehatan simpan: tanpa pesan galat (bisa memuat nama host) di endpoint publik.
     penyimpananSehat: penyimpananSehat(),
