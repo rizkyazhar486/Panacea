@@ -1,14 +1,13 @@
-import { lazy, Suspense, useEffect, useRef } from 'react'
+import { Suspense, useEffect, useRef, type ComponentType } from 'react'
 import { createPortal } from 'react-dom'
-
-const Chatbot = lazy(() => import('../pages/clinical/Chatbot').then((m) => ({ default: m.Chatbot })))
 
 /**
  * Eden as a floating panel over the current superpage (blueprint: no separate
  * chat destination). It reuses the existing chat unchanged: same AI calls,
  * same patient-context rules, same disclaimers.
  */
-export function EdenPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
+// The chat itself is handed in by the composition root (src/main.tsx): a component may not import a page.
+export function EdenPanel({ open, onClose, Chat }: { open: boolean; onClose: () => void; Chat: ComponentType }) {
   const closeRef = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (!open) return
@@ -35,7 +34,7 @@ export function EdenPanel({ open, onClose }: { open: boolean; onClose: () => voi
         </header>
         <div className="min-h-0 flex-1 overflow-hidden p-3">
           <Suspense fallback={<p className="p-4 text-sm text-neutral-500">Loading Eden…</p>}>
-            <Chatbot embedded />
+            <Chat />
           </Suspense>
         </div>
       </section>

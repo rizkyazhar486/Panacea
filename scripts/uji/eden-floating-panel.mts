@@ -22,13 +22,17 @@ assert.equal(edenAvailableOn(activeSuperPageForLocation('/', '')), true, 'Home')
 
 // The Shell only mounts the panel behind the rule, and closes it on entering For You.
 const shell = readFileSync('src/components/layout/Shell.tsx', 'utf8')
-assert.match(shell, /const edenBoleh = edenAvailableOn\(superPageAktif\)/)
+assert.match(shell, /const edenBoleh = Boolean\(edenChat\) && edenAvailableOn\(superPageAktif\)/)
 assert.match(shell, /\{edenBuka && edenBoleh && \(/)
 assert.match(shell, /if \(!edenBoleh\) setEdenBuka\(false\)/)
-// The panel reuses the existing chat; it does not open a new AI path.
+// The panel reuses the existing chat, handed in by the composition root; it does not open a new AI path.
 const panel = readFileSync('src/components/EdenPanel.tsx', 'utf8')
-assert.match(panel, /import\('\.\.\/pages\/clinical\/Chatbot'\)/)
+assert.doesNotMatch(panel, /pages\//, 'a component may not import a page')
 assert.doesNotMatch(panel, /fetch\(|aiConsult|sendChat|api\./)
+const root = readFileSync('src/main.tsx', 'utf8')
+assert.match(root, /const EdenChat = lazy\(\(\) => import\('\.\/pages\/clinical\/Chatbot'\)/)
+assert.match(root, /<m\.Chatbot embedded \/>/)
+assert.match(root, /<Shell edenChat=\{EdenChat\}>/)
 
 // Negative control: a rule that allowed everything must fail the For You check.
 assert.throws(() => { for (const r of routes) { const sp = activeSuperPageForLocation(r); if (sp === 'for-you') assert.equal(true, false) } })

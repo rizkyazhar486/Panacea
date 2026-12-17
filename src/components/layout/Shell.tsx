@@ -4,7 +4,7 @@ import { pasangKilau } from '../../lib/kilau'
 import { buatAlurKembali } from '../../lib/alurHalaman'
 import { tr } from '../../lib/i18n'
 import { useBahasa } from '../../lib/useBahasa'
-import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef, lazy, Suspense, type ReactNode } from 'react'
+import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef, lazy, Suspense, type ComponentType, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { LogoMark } from '../Logo'
 import { kirimRingkasan } from '../../lib/ringkasan'
@@ -336,7 +336,7 @@ const SUPERPAGE_ICONS = {
   'for-you': IconUser,
 } satisfies Record<SuperPageId, typeof IconHome>
 
-export function Shell({ children }: { children: ReactNode }) {
+export function Shell({ children, edenChat }: { children: ReactNode; edenChat?: ComponentType }) {
   useBahasa() // menggambar ulang saat bahasanya berganti
   const { state, activePatient, setActivePatient, logout, setMode } = useStore()
   const loc = useLocation()
@@ -637,7 +637,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const judul = judulHalaman
   const ruteAktif = ruteNavAktif
   const superPageAktif = activeSuperPageForLocation(loc.pathname, loc.search, ruteAktif?.group ?? '')
-  const edenBoleh = edenAvailableOn(superPageAktif)
+  const edenBoleh = Boolean(edenChat) && edenAvailableOn(superPageAktif)
   const [edenBuka, setEdenBuka] = useState(false)
   // Moving into For You closes Eden: the firewall keeps the clinical chat out of it.
   useEffect(() => { if (!edenBoleh) setEdenBuka(false) }, [edenBoleh])
@@ -806,7 +806,8 @@ export function Shell({ children }: { children: ReactNode }) {
               <button
                 type="button"
                 onClick={() => setEdenBuka(true)}
-                className="header-icon-btn grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink"
+                // Desktop and tablet only: the 390px bar has no room left (its own note above); on a phone Eden stays one tap away in the menu.
+                className="header-icon-btn hidden h-10 w-10 shrink-0 place-items-center rounded-full text-ink sm:grid"
                 aria-label="Open Eden AI assistant"
                 data-testid="header-eden-btn"
               >
@@ -1082,7 +1083,7 @@ export function Shell({ children }: { children: ReactNode }) {
         )}
         {edenBuka && edenBoleh && (
           <Suspense fallback={null}>
-            <EdenPanel open onClose={() => setEdenBuka(false)} />
+            {edenChat && <EdenPanel open onClose={() => setEdenBuka(false)} Chat={edenChat} />}
           </Suspense>
         )}
 
