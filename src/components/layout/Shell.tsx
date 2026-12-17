@@ -217,7 +217,7 @@ const KATALOG: Nav[] = [
   { to: '/evidence', label: 'Clinical Evidence', icon: IconStethoscope, roles: ['pasien', 'dokter', 'owner'], group: 'Clinical & AI' },
   { to: '/chatbot', label: 'AI Chatbot', icon: IconChat, roles: ['pasien', 'dokter'], group: 'Clinical & AI' },
   { to: '/second-opinion', label: 'Second Opinion', icon: IconStethoscope, roles: ['pasien', 'dokter', 'owner'], group: 'Clinical & AI' },
-  { to: '/clinical', label: 'Clinical Data', icon: IconHeart, roles: ['dokter'], group: 'Clinical & AI' },
+  { to: '/clinical/patients', label: 'Clinical Data', icon: IconHeart, roles: ['dokter'], group: 'Clinical & AI' },
   { to: '/emr', label: 'AI-EMR', icon: IconEMR, roles: ['dokter'], group: 'Clinical & AI' },
   { to: '/poli', label: 'Poli Flow', icon: IconStethoscope, roles: ['dokter', 'owner'], group: 'Clinical & AI' },
   { to: '/clinical-calculators', label: 'Clinical Calculators', icon: IconStethoscope, roles: ['pasien', 'dokter', 'owner'], group: 'Calculators & Labs' },
@@ -307,7 +307,7 @@ const SEMUA_NAV: Nav[] = [...nav, ...KATALOG]
 
 // Pages that show the active-patient context. Patients see only their own data
 // (no selector); doctors manage patients via the selector.
-const PATIENT_PAGES = ['/clinical', '/chatbot', '/emr', '/planning', '/poli']
+const PATIENT_PAGES = ['/clinical/patients', '/chatbot', '/emr', '/planning', '/poli']
 
 const roleLabel: Record<Role, string> = {
   pasien: 'Customer/Patient',
