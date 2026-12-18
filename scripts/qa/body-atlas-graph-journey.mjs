@@ -6,6 +6,9 @@
 // It fails on a missing Key facts card, a Related list that names the place itself, an address that does not
 // follow the place, a Back that does not return, a page error, or text cut off at 390 px.
 //
+// Buttons are pressed with the element's own click(): on the software renderer a pointer click at the element's
+// centre can land on the stage's overlay layer while it is still settling.
+//
 // Evidence written to ATLAS_QA_OUTPUT:
 //   ours-<screen>-<place>.png        the stage at each place
 //   ref-<screen>-<place>.png         the reference at the same place and screen (skipped with a reason if unreachable)
@@ -173,9 +176,9 @@ async function journey(browser, screen) {
   const result = { screen: screen.name, steps: [], regression: [], cards: [] }
   const go = async (id) => {
     if (screen.isMobile) {
-      await page.locator('[data-atlas-explore]').click({ force: true })
-      await page.locator(`[data-atlas-node-link="${id}"]`).first().click({ force: true })
-    } else await page.locator(`[data-atlas-node-link="${id}"]`).first().click({ force: true })
+      await page.locator('[data-atlas-explore]').evaluate((el) => el.click())
+      await page.locator(`[data-atlas-node-link="${id}"]`).first().evaluate((el) => el.click())
+    } else await page.locator(`[data-atlas-node-link="${id}"]`).first().evaluate((el) => el.click())
   }
   try {
     const t0 = Date.now()
@@ -196,22 +199,25 @@ async function journey(browser, screen) {
     if (!(await dialog.count())) { await page.locator('[data-atlas-stage] button').first().focus(); await page.keyboard.press('/') }
     dialog = page.locator('[data-atlas-search-dialog]')
     assert.equal(await dialog.count(), 1, 'search dialog opens from the keyboard')
-    await page.keyboard.type('kidney')
-    await page.keyboard.press('Enter')
+    // Software rendering can delay the dialog's own focus by seconds, so the query goes straight into its field.
+    const field = page.locator('[data-atlas-search-dialog] input')
+    await field.fill('kidney')
+    await page.waitForFunction(() => document.querySelector('[data-atlas-search-hit]')?.getAttribute('data-atlas-search-hit') === 'kidney')
+    await field.press('Enter')
     await expectPlace(page, 'kidney', screen, result.steps, 'search → Kidney')
     const sources = page.locator('[data-atlas-key-facts="kidney"] button[aria-expanded]')
-    await sources.click({ force: true })
+    await sources.evaluate((el) => el.click())
     assert.ok((await page.locator('[data-atlas-sources] li').count()) >= 1, 'Kidney lists its sources')
     if (screen.isMobile) {
-      await page.locator('[data-atlas-explore]').click({ force: true })
+      await page.locator('[data-atlas-explore]').evaluate((el) => el.click())
       assert.ok(await page.locator('[data-atlas-node-link="kidney-cortex-nephron"]').count(), 'Explore lists the step below the kidney')
-      await page.locator('[data-atlas-explore]').click({ force: true })
+      await page.locator('[data-atlas-explore]').evaluate((el) => el.click())
     }
     await page.screenshot({ animations: 'disabled', path: `${OUT}/ours-${screen.name}-kidney.png` })
     result.cards.push(await cardShot(page, screen, 'kidney', result.regression))
 
     // Next, browser Back, Backspace, Whole body.
-    await page.locator('[data-atlas-next="kidney-cortex-nephron"]').click({ force: true })
+    await page.locator('[data-atlas-next="kidney-cortex-nephron"]').evaluate((el) => el.click())
     await expectPlace(page, 'kidney-cortex-nephron', screen, result.steps, 'next → cortex and nephron')
     await page.goBack()
     await expectPlace(page, 'kidney', screen, result.steps, 'browser Back → Kidney')
@@ -224,7 +230,7 @@ async function journey(browser, screen) {
     await expectPlace(page, 'system-urinary', screen, result.steps, 'Back → urinary system')
     await page.screenshot({ animations: 'disabled', path: `${OUT}/ours-${screen.name}-system-urinary.png` })
     result.cards.push(await cardShot(page, screen, 'system-urinary', result.regression))
-    await page.locator('[data-atlas-node-bar] button', { hasText: 'Whole body' }).click({ force: true })
+    await page.locator('[data-atlas-node-bar] button', { hasText: 'Whole body' }).evaluate((el) => el.click())
     await expectPlace(page, 'body', screen, result.steps, 'Whole body')
     await go('system-digestive')
     await expectPlace(page, 'system-digestive', screen, result.steps, 'list → digestive system')
@@ -232,13 +238,13 @@ async function journey(browser, screen) {
     // The whole body, not one organ: every system opens from the whole body and lists what is inside it.
     result.systems = []
     for (const system of ['cardiovascular', 'nervous', 'respiratory', 'digestive', 'urinary', 'endocrine', 'reproductive', 'lymphatic-immune', 'musculoskeletal', 'sensory-ent', 'integumentary-surface']) {
-      await page.locator('[data-atlas-node-bar] button', { hasText: 'Whole body' }).click({ force: true })
+      await page.locator('[data-atlas-node-bar] button', { hasText: 'Whole body' }).evaluate((el) => el.click())
       await expectPlace(page, 'body', screen, result.steps, `Whole body before ${system}`)
       await go(`system-${system}`)
       await expectPlace(page, `system-${system}`, screen, result.steps, `whole body → ${system}`)
-      if (screen.isMobile) await page.locator('[data-atlas-explore]').click({ force: true })
+      if (screen.isMobile) await page.locator('[data-atlas-explore]').evaluate((el) => el.click())
       const inside = await page.locator('[data-atlas-node-link]').count()
-      if (screen.isMobile) await page.locator('[data-atlas-explore]').click({ force: true })
+      if (screen.isMobile) await page.locator('[data-atlas-explore]').evaluate((el) => el.click())
       assert.ok(inside > 0, `${system}: lists the places inside it`)
       result.systems.push({ system, listed: inside })
       if (system === 'cardiovascular') {
