@@ -273,3 +273,21 @@ export function pace4Status(workouts: readonly CanonicalWorkout[], targetKm: num
   const gap = prediction.gapToTargetSecPerKm
   return { ...base, weeksToTarget: { low: Math.ceil(gap / fast), high: Math.ceil(gap / slow) } }
 }
+
+export const PACE4_DISTANCES_KM = [5, 10, 21.1] as const
+
+/**
+ * Jarak target otomatis supaya pengguna tidak perlu mengisi apa pun:
+ * jarak standar terdekat yang masih dekat dengan lari luar ruang terpanjang
+ * dalam 6 minggu (>= 15 km -> 21,1; >= 7 km -> 10; selain itu 5). Pengguna
+ * tetap bisa memilih jarak lain; pilihan itu yang dipakai.
+ */
+export function autoTargetKm(workouts: readonly CanonicalWorkout[], nowMs: number): (typeof PACE4_DISTANCES_KM)[number] {
+  if (!Number.isFinite(nowMs)) throw new RangeError('autoTargetKm: nowMs must be finite')
+  let longest = 0
+  for (const w of workouts) {
+    if (!isOutdoorRun(w) || w.startMs > nowMs || nowMs - w.startMs > 42 * DAY_MS) continue
+    longest = Math.max(longest, (w.metrics.distance?.value ?? 0) / 1000)
+  }
+  return longest >= 15 ? 21.1 : longest >= 7 ? 10 : 5
+}

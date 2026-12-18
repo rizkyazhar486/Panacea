@@ -9,7 +9,7 @@ import {
 } from '../../domains/personal-health/engine/workout/canonicalWorkout'
 import { parseStoredWorkouts, workoutsStorageKey } from '../../domains/personal-health/engine/workout/gpsRecording'
 import {
-  aerobicDecoupling, effortPoints, hrAtMatchedPace, pace4Status, PACE4_SEC_PER_KM,
+  aerobicDecoupling, autoTargetKm, effortPoints, hrAtMatchedPace, pace4Status, PACE4_DISTANCES_KM, PACE4_SEC_PER_KM,
 } from '../../domains/personal-health/engine/workout/paceGoal'
 
 // Pace 4: satu layar untuk tujuan 4:00/km (Invictus Athletica).
@@ -17,7 +17,7 @@ import {
 // di perangkat ini, sesi Apple Health, dan ringkasan GPS lama. Tidak ada
 // tanggal pencapaian bila datanya belum cukup.
 
-const DISTANCES = [5, 10, 21.1] as const
+const DISTANCES = PACE4_DISTANCES_KM
 
 function fmtPace(sec?: number) {
   if (!sec || !Number.isFinite(sec)) return '—'
@@ -33,13 +33,14 @@ function readLocal(key: string): string | null {
 export function Pace4Panel() {
   const { account, state } = useStore()
   const goalKey = account ? `panacea.athletica.pace4.v1:${encodeURIComponent(account.id || account.email)}` : null
-  const [targetKm, setTargetKm] = useState<number | null>(null)
+  /** Pilihan pengguna; null = pakai jarak otomatis dari lari terpanjang. */
+  const [chosenKm, setChosenKm] = useState<number | null>(null)
   const [rev, setRev] = useState(0)
 
   useEffect(() => {
     if (!goalKey) return
     const v = Number(readLocal(goalKey))
-    setTargetKm(DISTANCES.includes(v as (typeof DISTANCES)[number]) ? v : null)
+    setChosenKm(DISTANCES.includes(v as (typeof DISTANCES)[number]) ? v : null)
   }, [goalKey])
 
   useEffect(() => {
@@ -59,8 +60,10 @@ export function Pace4Panel() {
     return dedupeWorkouts([local, device, legacy])
   }, [account, state.gpsActivities, rev])
 
-  const nowMs = Date.now()
-  const status = useMemo(() => (targetKm ? pace4Status(workouts, targetKm, nowMs) : null), [workouts, targetKm, nowMs])
+  const nowMs = useMemo(() => Date.now(), [workouts])
+  const autoKm = useMemo(() => autoTargetKm(workouts, nowMs), [workouts, nowMs])
+  const targetKm = chosenKm ?? autoKm
+  const status = useMemo(() => pace4Status(workouts, targetKm, nowMs), [workouts, targetKm, nowMs])
   const points = useMemo(() => effortPoints(workouts), [workouts])
   const referencePace = useMemo(() => {
     if (points.length < 2) return null
@@ -72,7 +75,7 @@ export function Pace4Panel() {
   const decoupling = useMemo(() => (lastRun ? aerobicDecoupling(lastRun) : null), [lastRun])
 
   function chooseTarget(km: number) {
-    setTargetKm(km)
+    setChosenKm(km)
     if (goalKey) { try { localStorage.setItem(goalKey, String(km)) } catch { /* penyimpanan penuh: tujuan tetap untuk sesi ini */ } }
   }
 
@@ -87,7 +90,7 @@ export function Pace4Panel() {
 
       <Card className="!p-4">
         <div className="text-[10px] font-black uppercase tracking-[.16em] text-neutral-400">Goal</div>
-        <p className="mt-1 text-sm text-neutral-600">Run {fmtPace(PACE4_SEC_PER_KM)}/km for:</p>
+        <p className="mt-1 text-sm text-neutral-600">Run {fmtPace(PACE4_SEC_PER_KM)}/km for {targetKm} km.{chosenKm == null ? ' Chosen from your longest recent run; tap another distance to change it.' : ''}</p>
         <div className="mt-2 flex gap-2">
           {DISTANCES.map((km) => (
             <button key={km} onClick={() => chooseTarget(km)}
