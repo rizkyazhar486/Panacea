@@ -60,6 +60,16 @@ export interface RoutePoint {
   /** Ganti segmen = ada celah sinyal panjang; jangan ditarik garis lurus. */
   segment: number
   altitudeM?: number
+  /** Jarak kumulatif yang diterima sampai titik ini (m), bila perekam mencatatnya. */
+  cumM?: number
+}
+
+/** Lap manual dari perekam: kapan ditekan (jam dinding) dan posisi jarak/waktu bergerak saat itu. */
+export interface WorkoutLap {
+  n: number
+  atS: number
+  distanceM: number
+  movingS: number
 }
 
 export interface WorkoutSplit {
@@ -83,6 +93,7 @@ export interface CanonicalWorkout {
   hr: HrSample[]
   route: RoutePoint[]
   splits: WorkoutSplit[]
+  laps: WorkoutLap[]
   quality: {
     gps: DataQuality
     hr: DataQuality
@@ -198,6 +209,7 @@ export interface FromGpsTrackOptions {
   hr?: readonly HrSample[]
   /** Seluruh rute yang disimpan perangkat; default = track.points (bisa terpotong). */
   fullRoute?: readonly RoutePoint[]
+  laps?: readonly WorkoutLap[]
 }
 
 export function fromGpsTrack(track: GpsTrackState, sport: GpsTrackSport, opts: FromGpsTrackOptions): CanonicalWorkout {
@@ -237,8 +249,10 @@ export function fromGpsTrack(track: GpsTrackState, sport: GpsTrackSport, opts: F
   // HR berjalan di jam dinding (detik sejak mulai), sedangkan split berjalan di
   // waktu bergerak. Jendela HR per km diambil dari titik rute yang melewati
   // batas km itu, supaya jeda auto-pause tidak menggeser jendela.
+  const withCum = opts.fullRoute?.length && opts.fullRoute.every((p) => typeof p.cumM === 'number') ? opts.fullRoute : undefined
   const crossingS = (km: number): number | undefined => {
     if (km <= 0) return 0
+    if (withCum) return withCum.find((x) => (x.cumM as number) >= km * 1000)?.tS
     const p = track.points.find((x) => x.cumulativeM >= km * 1000)
     return p ? (p.timestampMs - startMs) / 1000 : undefined
   }
@@ -271,6 +285,7 @@ export function fromGpsTrack(track: GpsTrackState, sport: GpsTrackSport, opts: F
     hr: samples,
     route,
     splits,
+    laps: [...(opts.laps ?? [])],
     quality: { gps: gpsQuality(route, rejectedFixes), hr: hrQuality(coverage, samples.length), hrCoverage: coverage, issues },
     limitations: [
       'Browser GPS records only while the page stays open in the foreground.',
@@ -328,6 +343,7 @@ export function fromImportedWorkout(w: ImportedWorkout): CanonicalWorkout | null
     // Server membuang rute dari ekspor (store.ROUTE_KEYS); jalur ini tidak membawa koordinat.
     route: [],
     splits: [],
+    laps: [],
     quality: { gps: 'none', hr: hrQuality(coverage, samples.length), hrCoverage: coverage, issues },
     limitations: [
       'Apple Watch heart rate during workouts is sampled every few seconds, not beat to beat.',
@@ -371,6 +387,7 @@ export function fromLegacyGpsActivity(a: GpsActivity): CanonicalWorkout | null {
     hr: samples,
     route: [],
     splits: [],
+    laps: [],
     quality: { gps: 'none', hr: hrQuality(coverage, samples.length), hrCoverage: coverage, issues: rejected ? [`${rejected} heart-rate sample(s) rejected`] : [] },
     limitations: ['Only a summary was saved for this session: no route, splits or raw GPS fixes.'],
   }
