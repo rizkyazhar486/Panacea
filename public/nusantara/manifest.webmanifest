@@ -1,0 +1,16 @@
+{
+  "name": "Klinik Lapangan PanaceaMed",
+  "short_name": "Klinik Lapangan",
+  "description": "Pencatatan kunjungan dan SOAP yang tetap berjalan tanpa internet. Rekam terenkripsi di perangkat dan tersinkron saat sinyal kembali.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0d10",
+  "theme_color": "#0b0d10",
+  "lang": "id",
+  "icons": [
+    { "src": "../logo-mark.png", "sizes": "any", "type": "image/png", "purpose": "any" }
+  ]
+}
