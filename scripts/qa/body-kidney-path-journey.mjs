@@ -70,7 +70,9 @@ async function waitAtlas(page) {
 
 async function shot(page, file) { await page.screenshot({ path: `${OUT}/${file}.png` }) }
 
-async function pickKidney(page) {
+async function pickKidney(page, vp) {
+  // On a phone the search sits inside the inspector sheet, which starts at its peek height.
+  await openInspector(page, vp)
   const search = page.locator('[data-atlas-search] input[role="searchbox"], button[aria-label="Search a structure"]').first()
   if ((await search.getAttribute('role')) !== 'searchbox') await search.click()
   const box = page.locator('[data-atlas-search] input[role="searchbox"]')
@@ -116,7 +118,7 @@ async function run(build, base, vp, { webgl = true, fullPath = false } = {}) {
     await shot(page, `${tag}-01-body`)
 
     // Adegan yang sama untuk sebelum dan sesudah: pilih ginjal kiri, lalu turun tingkat.
-    await pickKidney(page)
+    await pickKidney(page, vp)
     await shot(page, `${tag}-02-kidney`)
     for (const [value, n] of [['tissue', '03'], ['cell', '04'], ['organelle', '05'], ['molecule', '06']]) {
       const seen = await level(page, value)
