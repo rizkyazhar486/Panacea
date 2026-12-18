@@ -18,7 +18,7 @@ assert.equal(QA_CRASH_KEY, 'panacea:qa-crash-route')
 // 2. Posisi di pohon: Shell > RouteErrorBoundary > (QaCrashProbe, Suspense > Routes)
 const main = readFileSync(new URL('../../src/main.tsx', import.meta.url), 'utf8')
 const i = (s: string) => { const n = main.indexOf(s); assert.ok(n >= 0, `main.tsx tidak memuat ${s}`); return n }
-assert.ok(i('<Shell>') < i('<RouteErrorBoundary>'), 'batas rute di DALAM Shell (Shell harus selamat)')
+assert.ok(i('<Shell') < i('<RouteErrorBoundary>'), 'batas rute di DALAM Shell (Shell harus selamat)')
 assert.ok(i('<RouteErrorBoundary>') < i('<QaCrashProbe />') && i('<QaCrashProbe />') < i('<Suspense fallback={<PageLoader />}>'), 'kait QA di dalam batas')
 assert.ok(i('</Routes>') < i('</RouteErrorBoundary>') && i('</RouteErrorBoundary>') < i('</Shell>'), 'batas membungkus seluruh Routes')
 

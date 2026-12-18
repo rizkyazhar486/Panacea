@@ -571,6 +571,13 @@ export function Shell({ children, edenChat }: { children: ReactNode; edenChat?: 
 
 
 
+  // Eden's state lives above every early return so hook order never changes.
+  const superPageAktif = activeSuperPageForLocation(loc.pathname, loc.search, ruteNavAktif?.group ?? '')
+  const edenBoleh = Boolean(edenChat) && edenAvailableOn(superPageAktif)
+  const [edenBuka, setEdenBuka] = useState(false)
+  // Moving into For You closes Eden: the firewall keeps the clinical chat out of it.
+  useEffect(() => { if (!edenBoleh) setEdenBuka(false) }, [edenBoleh])
+
   // Halaman demo mandiri: butuh kanvas penuh sendiri (video layar penuh,
   // tanpa header/nav aplikasi), dan harus dapat diakses lewat URL langsung
   // tanpa login. `fixed inset-0` di dalamnya tidak akan menutupi header/nav
@@ -636,11 +643,6 @@ export function Shell({ children, edenChat }: { children: ReactNode; edenChat?: 
   const items = itemsNav
   const judul = judulHalaman
   const ruteAktif = ruteNavAktif
-  const superPageAktif = activeSuperPageForLocation(loc.pathname, loc.search, ruteAktif?.group ?? '')
-  const edenBoleh = Boolean(edenChat) && edenAvailableOn(superPageAktif)
-  const [edenBuka, setEdenBuka] = useState(false)
-  // Moving into For You closes Eden: the firewall keeps the clinical chat out of it.
-  useEffect(() => { if (!edenBoleh) setEdenBuka(false) }, [edenBoleh])
   const judulBilah = loc.pathname === '/'
     ? judul
     : navigationHierarchyForRoute(loc.pathname, ruteAktif?.group ?? '', judul).join(' › ')
