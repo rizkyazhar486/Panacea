@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react'
 import { api, backendEnabled } from '../../lib/api'
 import { useStore } from '../../lib/store'
 import type { EMRRecord } from '../../lib/types'
+import { SinceLastVisitPanel } from './SinceLastVisitPanel'
 
 type Tertutup = EMRRecord & { encounterId: string; closedAt: string; closedBy?: string }
 
@@ -14,7 +15,7 @@ export function bolehTutupKunjungan(r: Pick<EMRRecord, 'signedAt' | 'signedById'
 }
 
 export function KunjunganEmr({ record, dirty, klinisi }: { record: EMRRecord; dirty: boolean; klinisi: boolean }) {
-  const { terapkanRekamServer } = useStore()
+  const { state, terapkanRekamServer } = useStore()
   const [daftar, setDaftar] = useState<Tertutup[] | null>(null)
   const [status, setStatus] = useState<'idle' | 'busy' | 'error'>('idle')
   const [galat, setGalat] = useState('')
@@ -56,6 +57,7 @@ export function KunjunganEmr({ record, dirty, klinisi }: { record: EMRRecord; di
       {klinisi && !boleh && <p className="mt-1 text-xs text-neutral-500">Sign and save this record on the server before closing it.</p>}
       {status === 'error' && <p role="alert" className="mt-1 text-xs text-red-600">{galat}</p>}
       {record.previousEncounterId && <p className="mt-1 text-xs text-neutral-500">New encounter — problem list carried from the previous visit; diagnosis and plan start empty.</p>}
+      {daftar && daftar.length > 0 && <SinceLastVisitPanel encounters={daftar} current={record} vitals={state.vitals[pid] ?? []} />}
       {daftar && daftar.length > 0 && (
         <ol className="mt-2 space-y-1">
           {daftar.slice().reverse().map((k) => (

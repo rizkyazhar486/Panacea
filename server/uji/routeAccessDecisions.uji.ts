@@ -159,6 +159,7 @@ const SESSION: readonly string[] = [
 ]
 
 const CLINICIAN: readonly string[] = [
+  'POST /api/clinical/break-glass',
   'GET /api/clinical/patient/:patientId/link-status',
   'GET /api/ai/codemax/environment',
   'POST /api/ai/codemax/doctor-emr',
@@ -186,6 +187,7 @@ const CLINICIAN: readonly string[] = [
 const OWNER: readonly string[] = [
   'GET /api/applications',
   'GET /api/audit',
+  'GET /api/audit/verify',
   'GET /api/connect/tinjau',
   'GET /api/doctors',
   'GET /api/feedback',
@@ -274,8 +276,11 @@ try {
     for (const [who, account] of [['patient', patient], ['unverified doctor', unverified]] as const) {
       assert.equal(await status(key, account.token), 403, `${who} ${key}`)
     }
-    const passed = await status(key, doctor.token)
-    assert.ok(passed !== 401 && passed !== 403, `verified doctor must pass the role gate of ${key} (got ${passed})`)
+    const { method, path, body } = concrete(key)
+    const r = await call(method, path, doctor.token, body)
+    // Care team (2026-12-13): a verified doctor passes the ROLE gate, then may be refused for a patient outside the care team.
+    const careTeamRefusal = r.status === 403 && (r.body as { error?: string } | undefined)?.error === 'no access to this patient record'
+    assert.ok(r.status !== 401 && (r.status !== 403 || careTeamRefusal), `verified doctor must pass the role gate of ${key} (got ${r.status})`)
   }
 
   // 6. HANDLER_AUTH routes that can be probed anonymously refuse without credentials.

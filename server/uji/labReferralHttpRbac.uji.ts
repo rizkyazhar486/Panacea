@@ -8,6 +8,7 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { assignCareTeam } from './support/isolatedServer.ts'
 
 const directory = mkdtempSync(join(tmpdir(), 'panacea-lab-rbac-'))
 const dataFile = join(directory, 'data.json')
@@ -91,6 +92,8 @@ try {
   const unverified = await login('lab-rbac-unverified@localhost.test', 'dokter')
   assert.equal((await call('POST', `/api/doctors/${doctor.user.id}/verify`, alice.token, { status: 'verified' })).status, 403)
   assert.equal((await call('POST', `/api/doctors/${doctor.user.id}/verify`, owner.token, { status: 'verified' })).status, 200)
+  // Tim perawatan (2026-12-13): dokter hanya membaca/menulis pasien yang ditugaskan pemilik.
+  await assignCareTeam(call, owner.token, doctor.user.id, [alice, bob, unverified].map((a) => `self-u-${a.user.id}`))
   const pid = (u: { user: { id: string } }) => `self-u-${u.user.id}`
   const item = { name: 'Synthetic private observation', valueText: 'fixture only', collectedAt: '2026-01-01' }
   const labInput = (patientId: string) => ({ patientId, item, source: 'lab-intake' })

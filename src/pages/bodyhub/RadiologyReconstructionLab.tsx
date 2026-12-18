@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Prosa } from '../../components/Prosa'
 import * as THREE from 'three'
+import { buatRendererAman, tandaiTanpaWebgl } from '../../lib/rendererAman'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 
 type TissueKey = 'skin' | 'bone' | 'soft' | 'lung' | 'vessel' | 'detail'
@@ -117,7 +118,10 @@ export function RadiologyReconstructionLab() {
     const scene = new THREE.Scene()
     const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 50)
     camera.position.set(4.8, 2.7, 6.7)
-    const renderer = new THREE.WebGLRenderer({ antialias: quality === 'full', alpha: true, powerPreference: quality === 'light' ? 'low-power' : 'high-performance' })
+    const renderer = buatRendererAman({ antialias: quality === 'full', alpha: true, powerPreference: quality === 'light' ? 'low-power' : 'high-performance' })
+    if (!renderer) {
+      return tandaiTanpaWebgl(mount)
+    }
     renderer.localClippingEnabled = true
     renderer.outputColorSpace = THREE.SRGBColorSpace
     renderer.setClearColor(0x05070a, 1)
