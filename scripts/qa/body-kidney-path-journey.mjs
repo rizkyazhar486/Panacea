@@ -66,7 +66,6 @@ async function waitAtlas(page) {
     return Boolean(stage && (stage.querySelector('canvas') || /could not start 3D|could not be prepared/.test(stage.textContent ?? '')))
   }, null, { timeout: 90_000 })
   await page.waitForFunction(() => ![...document.querySelectorAll('[role="status"]')].some((n) => /Loading anatomy/.test(n.textContent ?? '')), null, { timeout: 120_000 })
-  return Date.now() - t0
 }
 
 async function shot(page, file) { await page.screenshot({ path: `${OUT}/${file}.png` }) }
