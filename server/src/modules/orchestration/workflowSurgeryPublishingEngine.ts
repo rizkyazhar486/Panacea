@@ -613,6 +613,10 @@ export class SurgerySchedulerManager {
   getCase(caseId: string): SurgicalCase | undefined {
     return this.cases.get(caseId)
   }
+
+  getProposal(proposalId: string): EmergencyDisplacementProposal | undefined {
+    return this.proposals.get(proposalId)
+  }
 }
 
 // ── Scientific Publishing, Verifier Center & Rights-Gated Journal Marketplace ─

@@ -86,6 +86,9 @@ try {
 
   // 6. Owner verifies doctor STR -> verified doctor creates practice-patient finding
   assert.equal((await srv.call('POST', `/api/doctors/${doc.user.id}/verify`, owner.token, { status: 'verified' })).status, 200)
+  // Tim perawatan (2026-12-13): sebelum ditugaskan, dokter terverifikasi pun ditolak untuk pasien praktik ini.
+  assert.equal((await srv.call('POST', '/api/clinical/spatial-findings', doc.token, validBody('pat_ct_01', 'Off-team', 'idem-off-team'))).status, 403, 'off-team clinician refused')
+  assert.equal((await srv.call('POST', '/api/owner/staff-assignments', owner.token, { userId: doc.user.id, patientId: 'pat_ct_01' })).status, 200)
 
   assert.equal((await srv.call('POST', '/api/clinical/spatial-findings', doc.token, { ...validBody('pat_ct_01'), voxelCount: 0 })).status, 400)
   assert.equal((await srv.call('POST', '/api/clinical/spatial-findings', doc.token, { ...validBody('pat_ct_01'), voxelCoord: [null, 0, 0] })).status, 400)

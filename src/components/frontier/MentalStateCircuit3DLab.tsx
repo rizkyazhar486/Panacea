@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { buatRendererAman, tandaiTanpaWebgl } from '../../lib/rendererAman';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import {
   DISCOVERY_MENTAL_STATE_BOUNDARY,
@@ -34,7 +35,10 @@ export default function MentalStateCircuit3DLab() {
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 100);
     camera.position.set(0, 1.8, 9);
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    const renderer = buatRendererAman({ antialias: true, alpha: true });
+    if (!renderer) {
+      return tandaiTanpaWebgl(mount);
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     mount.appendChild(renderer.domElement);
 

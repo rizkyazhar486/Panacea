@@ -1,0 +1,796 @@
+{
+  "schema": "panacea-capability-evidence-ledger/v1",
+  "generatedBy": "scripts/ledger/capability-ledger.mjs",
+  "baselineSha": "f7fa16e8fedc41c8ef4301c471071dc41609bbaf",
+  "maturityScore": {
+    "formula": "M = 100 * sum(w * L / 6) / sum(w)",
+    "value": 50
+  },
+  "levelCounts": {
+    "L0": 0,
+    "L1": 0,
+    "L2": 0,
+    "L3": 17,
+    "L4": 0,
+    "L5": 0,
+    "L6": 0
+  },
+  "evidence": {
+    "localRun": {
+      "sha": "f7fa16e8fedc41c8ef4301c471071dc41609bbaf",
+      "command": "node scripts/ledger/capability-ledger.mjs --run-local",
+      "at": "2026-12-14T06:54:01.218Z"
+    },
+    "ciRun": {
+      "source": "GitHub Actions runs on the baseline SHA, read with gh api repos/rizkyazhar486/Panacea/actions/runs?head_sha=<sha>",
+      "runs": [
+        {
+          "workflow": ".github/workflows/stabilization-acceptance.yml",
+          "name": "Stabilization Acceptance",
+          "runId": 49096420350,
+          "sha": "f7fa16e8fedc41c8ef4301c471071dc41609bbaf",
+          "conclusion": "success"
+        },
+        {
+          "workflow": ".github/workflows/cloudflare-pages.yml",
+          "name": "Deploy to Cloudflare Pages (24/7 Production)",
+          "runId": 49096420370,
+          "sha": "f7fa16e8fedc41c8ef4301c471071dc41609bbaf",
+          "conclusion": "success"
+        },
+        {
+          "workflow": ".github/workflows/deploy.yml",
+          "name": "Deploy to GitHub Pages",
+          "runId": 49096420378,
+          "sha": "f7fa16e8fedc41c8ef4301c471071dc41609bbaf",
+          "conclusion": "success"
+        },
+        {
+          "workflow": ".github/workflows/ux-audit-acceptance.yml",
+          "name": "UX Audit Acceptance (F2)",
+          "runId": 49096420406,
+          "sha": "f7fa16e8fedc41c8ef4301c471071dc41609bbaf",
+          "conclusion": "success"
+        }
+      ]
+    },
+    "production": {
+      "source": "Production browser check run 49171145163 on the baseline SHA (.github/workflows/production-browser-check.yml)",
+      "runId": 49171145163,
+      "conclusion": "failure",
+      "deployedSha": null,
+      "note": "panaceamed.id answered HTTP 403 to the GitHub runner, so the deployed SHA could not be read"
+    }
+  },
+  "capabilities": [
+    {
+      "id": "digital-twin.body-exposure",
+      "name": "Reality Digital Twin: Body Exposure (anatomy + patient signals overlay)",
+      "weight": 5,
+      "level": 3,
+      "nextLevelBlockedBy": [
+        "production not verified: failure; deployed SHA unknown; panaceamed.id answered HTTP 403 to the GitHub runner, so the deployed SHA could not be read"
+      ],
+      "routes": [
+        "/body-exposure",
+        "/clinical-hub",
+        "/fitness-hub",
+        "/health-data",
+        "/profile",
+        "/tubuh"
+      ],
+      "serverReachable": false,
+      "modules": [
+        "src/domains/body-exposure/ui/BodyExposureLocalHub.tsx"
+      ],
+      "tests": [
+        {
+          "path": "scripts/uji/body-exposure-anatomy-physiology-provenance.mts",
+          "ciWorkflows": [
+            ".github/workflows/cloudflare-pages.yml",
+            ".github/workflows/deploy.yml",
+            ".github/workflows/stabilization-acceptance.yml",
+            ".github/workflows/validate-pr.yml"
+          ],
+          "local": "pass"
+        },
+        {
+          "path": "scripts/uji/body-exposure-domain-roundtrip.mts",
+          "ciWorkflows": [
+            ".github/workflows/cloudflare-pages.yml",
+            ".github/workflows/deploy.yml",
+            ".github/workflows/stabilization-acceptance.yml",
+            ".github/workflows/validate-pr.yml"
+          ],
+          "local": "pass"
+        }
+      ],
+      "intendedUse": "consumer wellness and education; generic anatomy with the user's own logged signals, not patient-specific internal anatomy",
+      "competitor": {
+        "name": "Longevium DIGITAL TWIN",
+        "claim": "A personalised digital health model that uses AI to support health management",
+        "source": "longevium Instagram post, GITEX LIVX exhibition 8-10 Dec 2026 (screenshot sent by the founder)"
+      },
+      "externalBlockers": [
+        "Anatomy is a generic atlas; no patient-specific anatomy from imaging (no PACS or DICOMweb feed)",
+        "No validated state-update or prediction function (counterfactuals stay research-only)"
+      ]
+    },
+    {
+      "id": "body-reconstruction.camera-avatar",
+      "name": "Body surface avatar from the phone camera",
+      "weight": 4,
+      "level": 3,
+      "nextLevelBlockedBy": [
+        "production not verified: failure; deployed SHA unknown; panaceamed.id answered HTTP 403 to the GitHub runner, so the deployed SHA could not be read"
+      ],
+      "routes": [
+        "/clinical-hub",
+        "/fitness-hub",
+        "/profile",
+        "/tubuh"
+      ],
+      "serverReachable": false,
+      "modules": [
+        "src/pages/bodyhub/PersonalAvatarCameraCapture.tsx"
+      ],
+      "tests": [
+        {
+          "path": "scripts/uji/personal-avatar-camera-contract.mts",
+          "ciWorkflows": [
+            ".github/workflows/cloudflare-pages.yml",
+            ".github/workflows/deploy.yml",
+            ".github/workflows/stabilization-acceptance.yml",
+            ".github/workflows/validate-pr.yml"
+          ],
+          "local": "pass"
+        }
+      ],
+      "intendedUse": "consumer wellness; external surface only, no internal anatomy or body composition inferred",
+      "competitor": {
+        "name": "Longevium ORBIT",
+        "claim": "A robotic system that scans your body in 3D and creates your digital avatar",
+        "source": "longevium Instagram post, GITEX LIVX 2026 (screenshot sent by the founder)"
+      },
+      "externalBlockers": [
+        "No measurement agreement study against direct anthropometry, DXA or a reference 3D scanner"
+      ]
+    },
+    {
+      "id": "body-reconstruction.anthropometry-posture",
+      "name": "Anthropometry and static posture 3D studio",
+      "weight": 3,
+      "level": 3,
+      "nextLevelBlockedBy": [
+        "production not verified: failure; deployed SHA unknown; panaceamed.id answered HTTP 403 to the GitHub runner, so the deployed SHA could not be read"
+      ],
+      "routes": [
+        "/body",
+        "/fitness-hub",
+        "/learn",
+        "/settings"
+      ],
+      "serverReachable": false,
+      "modules": [
+        "src/lib/pencitraan/antropometriPostur3d.ts",
+        "src/components/digital-twin/AntropometriPostur3D.tsx"
+      ],
+      "tests": [
+        {
+          "path": "scripts/uji/antropometri-postur-3d.mts",
+          "ciWorkflows": [
+            ".github/workflows/cloudflare-pages.yml",
+            ".github/workflows/deploy.yml",
+            ".github/workflows/stabilization-acceptance.yml",
+            ".github/workflows/validate-pr.yml"
+          ],
+          "local": "pass"
+        },
+        {
+          "path": "scripts/uji/body-composition-inputs.mts",
+          "ciWorkflows": [
+            ".github/workflows/cloudflare-pages.yml",
+            ".github/workflows/deploy.yml",
+            ".github/workflows/stabilization-acceptance.yml",
+            ".github/workflows/validate-pr.yml"
+          ],
+          "local": "pass"
+        }
+      ],
+      "intendedUse": "consumer wellness; morphs a model from typed measurements, does not measure the body",
+      "competitor": {
+        "name": "Longevium Longevity Check-up",
+        "claim": "Body composition & posture analysis",
+        "source": "longevium Instagram post 'Longevity Day', 1 May 2026 (screenshot sent by the founder)"
+      },
+      "externalBlockers": [
+        "No validation against DXA or a motion-capture reference"
+      ]
+    },
+    {
+      "id": "neuro.eeg",
+      "name": "EEG viewer on open datasets (CHB-MIT, OpenNeuro)",
+      "weight": 3,
+      "level": 3,
+      "nextLevelBlockedBy": [
+        "production not verified: failure; deployed SHA unknown; panaceamed.id answered HTTP 403 to the GitHub runner, so the deployed SHA could not be read"
+      ],
+      "routes": [
+        "/body-explorer",
+        "/clinical-hub",
+        "/fitness-hub",
+        "/learn",
+        "/profile",
+        "/tubuh"
+      ],
+      "serverReachable": false,
+      "modules": [
+        "src/components/digital-twin/BrainEegSourceGate.tsx"
+      ],
+      "tests": [
+        {
+          "path": "scripts/uji/body-eeg-scalp-studio.mts",
+          "ciWorkflows": [
+            ".github/workflows/cloudflare-pages.yml",
+            ".github/workflows/deploy.yml",
+            ".github/workflows/stabilization-acceptance.yml",
+            ".github/workflows/validate-pr.yml"
+          ],
+          "local": "pass"
+        }
+      ],
+      "intendedUse": "education on public research datasets; no acquisition from a person's own EEG device",
+      "competitor": {
+        "name": "Longevium AI BRAIN STATION",
+        "claim": "Technology that records and analyses brain activity using EEG",
+        "source": "longevium Instagram post, GITEX LIVX 2026 (screenshot sent by the founder)"
+      },
+      "externalBlockers": [
+        "No EEG headset integration or signal acquisition from a user",
+        "No signal-quality or artifact-rejection validation"
+      ]
+    },
+    {
+      "id": "vitals.rppg",
+      "name": "Camera pulse (rPPG) heart rate",
+      "weight": 2,
+      "level": 3,
+      "nextLevelBlockedBy": [
+        "production not verified: failure; deployed SHA unknown; panaceamed.id answered HTTP 403 to the GitHub runner, so the deployed SHA could not be read"
+      ],
+      "routes": [
+        "/rppg-heart-rate"
+      ],
+      "serverReachable": false,
+      "modules": [
+        "src/pages/bodyhub/RppgHeartRate.tsx"
+      ],
+      "tests": [
+        {
+          "path": "scripts/uji/clinical-claim-maturity.mts",
+          "ciWorkflows": [
+            ".github/workflows/cloudflare-pages.yml",
+            ".github/workflows/deploy.yml",
+            ".github/workflows/stabilization-acceptance.yml",
+            ".github/workflows/validate-pr.yml"
+          ],
+          "local": "pass"
+        }
+      ],
+      "intendedUse": "consumer wellness estimate",
+      "competitor": null,
+      "externalBlockers": [
+        "No agreement study against ECG or a pulse oximeter"
+      ]
+    },
+    {
+      "id": "longitudinal.lab-trajectory",
+      "name": "Lab results to personal trend and PhenoAge trajectory",
+      "weight": 5,
+      "level": 3,
+      "nextLevelBlockedBy": [
+        "production not verified: failure; deployed SHA unknown; panaceamed.id answered HTTP 403 to the GitHub runner, so the deployed SHA could not be read"
+      ],
+      "routes": [
+        "/catatan"
+      ],
+      "serverReachable": true,
+      "modules": [
+        "src/components/growth/LongevityPanel.tsx",
+        "server/src/domains/clinical-records/labFhir.ts"
+      ],
+      "tests": [
+        {
+          "path": "scripts/uji/trajektori-usia-biologis.mts",
+          "ciWorkflows": [
+            ".github/workflows/cloudflare-pages.yml",
+            ".github/workflows/deploy.yml",
+            ".github/workflows/stabilization-acceptance.yml",
+            ".github/workflows/validate-pr.yml"
+          ],
+          "local": "pass"
+        },
+        {
+          "path": "scripts/uji/masukan-lab-terjaga.mts",
+          "ciWorkflows": [
+            ".github/workflows/cloudflare-pages.yml",
+            ".github/workflows/deploy.yml",
+            ".github/workflows/stabilization-acceptance.yml",
+            ".github/workflows/validate-pr.yml"
+          ],
+          "local": "pass"
+        },
+        {
+          "path": "server/uji/labLog.uji.ts",
+          "ciWorkflows": [
+            ".github/workflows/stabilization-acceptance.yml",
+            ".github/workflows/validate-pr.yml"
+          ],
+          "local": "pass"
+        },
+        {
+          "path": "server/uji/labFhir.uji.ts",
+          "ciWorkflows": [
+            ".github/workflows/stabilization-acceptance.yml",
+            ".github/workflows/validate-pr.yml"
+          ],
+          "local": "pass"
+        }
+      ],
+      "intendedUse": "consumer wellness tracking and clinician review; PhenoAge (Levine 2018) is a research biological-age estimate",
+      "competitor": {
+        "name": "Longevium Longevity Check-up",
+        "claim": "Key biomarker analysis (hormones, metabolism, deficiencies); biological age",
+        "source": "longevium Instagram post 'Longevity Day', 1 May 2026 (screenshot sent by the founder)"
+      },
+      "externalBlockers": [
+        "No hospital lab feed",
+        "No prospective clinician validation (study software ready, reviewers not assigned)"
+      ]
+    },
+    {
+      "id": "devices.wearable-sync",
+      "name": "Apple Health Auto Export webhook sync",
+      "weight": 4,
+      "level": 3,
+      "nextLevelBlockedBy": [
+        "production not verified: failure; deployed SHA unknown; panaceamed.id answered HTTP 403 to the GitHub runner, so the deployed SHA could not be read"
+      ],
+      "routes": [
+        "/fitness-hub",
+        "/health-data",
+        "/health-data/tutorial",
+        "/sync"
+      ],
+      "serverReachable": false,
+      "modules": [
+        "src/domains/devices/engine/healthWebhookUrl.ts",
+        "src/components/sync/DeviceQuickSyncCard.tsx"
+      ],
+      "tests": [
+        {
+          "path": "server/uji/healthWebhook.uji.ts",
+          "ciWorkflows": [
+            ".github/workflows/stabilization-acceptance.yml",
+            ".github/workflows/validate-pr.yml"
+          ],
+          "local": "pass"
+        },
+        {
+          "path": "scripts/uji/health-import-days.mts",
+          "ciWorkflows": [
+            ".github/workflows/cloudflare-pages.yml",
+            ".github/workflows/deploy.yml",
+            ".github/workflows/stabilization-acceptance.yml",
+            ".github/workflows/validate-pr.yml"
+          ],
+          "local": "pass"
+        }
+      ],
+      "intendedUse": "consumer wellness",
+      "competitor": null,
+      "externalBlockers": [
+        "Real iPhone push not verified end to end on a device"
+      ]
+    },
+    {
+      "id": "sports.video-biomechanics",
+      "name": "Video biomechanics coach (running, tennis)",
+      "weight": 3,
+      "level": 3,
+      "nextLevelBlockedBy": [
+        "production not verified: failure; deployed SHA unknown; panaceamed.id answered HTTP 403 to the GitHub runner, so the deployed SHA could not be read"
+      ],
+      "routes": [
+        "/fitness-hub",
+        "/latihan"
+      ],
+      "serverReachable": false,
+      "modules": [
+        "src/domains/personal-health/engine/universalBiomechanicsEngine.ts",
+        "src/components/fitness/UniversalVideoCoachAnalyzer.tsx"
+      ],
+      "tests": [
+        {
+          "path": "scripts/uji/universal-video-biomechanics-coach.mts",
+          "ciWorkflows": [
+            ".github/workflows/cloudflare-pages.yml",
+            ".github/workflows/deploy.yml",
+            ".github/workflows/stabilization-acceptance.yml",
+            ".github/workflows/validate-pr.yml"
+          ],
+          "local": "pass"
+        },
+        {
+          "path": "scripts/uji/universal-biomechanics-trajectory.mts",
+          "ciWorkflows": [
+            ".github/workflows/cloudflare-pages.yml",
+            ".github/workflows/deploy.yml",
+            ".github/workflows/stabilization-acceptance.yml",
+            ".github/workflows/validate-pr.yml"
+          ],
+          "local": "pass"
+        }
+      ],
+      "intendedUse": "consumer sports feedback; measured movement only, forces and injury risk are not inferred",
+      "competitor": null,
+      "externalBlockers": [
+        "No validation against a motion-capture reference"
+      ]
+    },
+    {
+      "id": "emr.soap",
+      "name": "AI-EMR encounter, SOAP and longitudinal history",
+      "weight": 5,
+      "level": 3,
+      "nextLevelBlockedBy": [
+        "production not verified: failure; deployed SHA unknown; panaceamed.id answered HTTP 403 to the GitHub runner, so the deployed SHA could not be read"
+      ],
+      "routes": [
+        "/emr"
+      ],
+      "serverReachable": false,
+      "modules": [
+        "src/pages/clinical/EMR.tsx"
+      ],
+      "tests": [
+        {
+          "path": "scripts/uji/emr-encounter-history.mts",
+          "ciWorkflows": [
+            ".github/workflows/cloudflare-pages.yml",
+            ".github/workflows/deploy.yml",
+            ".github/workflows/stabilization-acceptance.yml",
+            ".github/workflows/validate-pr.yml"
+          ],
+          "local": "pass"
+        },
+        {
+          "path": "scripts/uji/emr-longitudinal.mts",
+          "ciWorkflows": [
+            ".github/workflows/cloudflare-pages.yml",
+            ".github/workflows/deploy.yml",
+            ".github/workflows/stabilization-acceptance.yml",
+            ".github/workflows/validate-pr.yml"
+          ],
+          "local": "pass"
+        }
+      ],
+      "intendedUse": "clinician documentation; AI drafts need physician review",
+      "competitor": {
+        "name": "Longevium physician consultation",
+        "claim": "Consultation with a longevity physician; individualized program",
+        "source": "longevium Instagram post 'Longevity Day', 1 May 2026 (screenshot sent by the founder)"
+      },
+      "externalBlockers": [
+        "Clinical AI must stay off external providers in hospital mode (P0, 14 Dec 2026); local runtime not verified"
+      ]
+    },
+    {
+      "id": "cds.calculators",
+      "name": "Clinical calculators (54 engines)",
+      "weight": 4,
+      "level": 3,
+      "nextLevelBlockedBy": [
+        "production not verified: failure; deployed SHA unknown; panaceamed.id answered HTTP 403 to the GitHub runner, so the deployed SHA could not be read"
+      ],
+      "routes": [
+        "/clinical-calculators",
+        "/learn"
+      ],
+      "serverReachable": false,
+      "modules": [
+        "src/pages/clinical/ClinicalCalculators.tsx"
+      ],
+      "tests": [
+        {
+          "path": "scripts/uji/calculator-adversarial-matrix.mts",
+          "ciWorkflows": [
+            ".github/workflows/cloudflare-pages.yml",
+            ".github/workflows/deploy.yml",
+            ".github/workflows/stabilization-acceptance.yml",
+            ".github/workflows/validate-pr.yml"
+          ],
+          "local": "pass"
+        }
+      ],
+      "intendedUse": "clinician decision support",
+      "competitor": null,
+      "externalBlockers": [
+        "clinically_reviewed is false on every clinical content entry; no credentialed reviewer sign-off"
+      ]
+    },
+    {
+      "id": "care.booking-queue",
+      "name": "Booking, slot lock and department queue",
+      "weight": 3,
+      "level": 3,
+      "nextLevelBlockedBy": [
+        "production not verified: failure; deployed SHA unknown; panaceamed.id answered HTTP 403 to the GitHub runner, so the deployed SHA could not be read"
+      ],
+      "routes": [],
+      "serverReachable": true,
+      "modules": [
+        "server/src/modules/orchestration/bookingQueueEngine.ts"
+      ],
+      "tests": [
+        {
+          "path": "server/uji/serviceOrchestration.uji.ts",
+          "ciWorkflows": [
+            ".github/workflows/stabilization-acceptance.yml",
+            ".github/workflows/validate-pr.yml"
+          ],
+          "local": "pass"
+        }
+      ],
+      "intendedUse": "clinic operations",
+      "competitor": null,
+      "externalBlockers": [
+        "No onboarded facility or provider data"
+      ]
+    },
+    {
+      "id": "interop.satusehat",
+      "name": "SATUSEHAT FHIR R4 encounter export",
+      "weight": 4,
+      "level": 3,
+      "nextLevelBlockedBy": [
+        "production not verified: failure; deployed SHA unknown; panaceamed.id answered HTTP 403 to the GitHub runner, so the deployed SHA could not be read"
+      ],
+      "routes": [],
+      "serverReachable": true,
+      "modules": [
+        "server/src/domains/clinical-records/satusehat.ts"
+      ],
+      "tests": [
+        {
+          "path": "server/uji/satusehat.uji.ts",
+          "ciWorkflows": [
+            ".github/workflows/stabilization-acceptance.yml",
+            ".github/workflows/validate-pr.yml"
+          ],
+          "local": "pass"
+        }
+      ],
+      "intendedUse": "regulated clinical interoperability",
+      "competitor": null,
+      "externalBlockers": [
+        "SATUSEHAT production OAuth2 credentials and facility registration"
+      ]
+    },
+    {
+      "id": "billing.payments",
+      "name": "Payments (Midtrans)",
+      "weight": 2,
+      "level": 3,
+      "nextLevelBlockedBy": [
+        "production not verified: failure; deployed SHA unknown; panaceamed.id answered HTTP 403 to the GitHub runner, so the deployed SHA could not be read"
+      ],
+      "routes": [],
+      "serverReachable": true,
+      "modules": [
+        "server/src/domains/payments/payments.ts"
+      ],
+      "tests": [
+        {
+          "path": "server/uji/payments.uji.ts",
+          "ciWorkflows": [
+            ".github/workflows/stabilization-acceptance.yml",
+            ".github/workflows/validate-pr.yml"
+          ],
+          "local": "pass"
+        }
+      ],
+      "intendedUse": "commerce",
+      "competitor": null,
+      "externalBlockers": [
+        "Midtrans production merchant key"
+      ]
+    },
+    {
+      "id": "visual.body-3d-atlas",
+      "name": "Body 3D organ atlas (WebGL2, WebGPU probe)",
+      "weight": 4,
+      "level": 3,
+      "nextLevelBlockedBy": [
+        "production not verified: failure; deployed SHA unknown; panaceamed.id answered HTTP 403 to the GitHub runner, so the deployed SHA could not be read"
+      ],
+      "routes": [
+        "/body-explorer",
+        "/clinical-hub",
+        "/fitness-hub",
+        "/learn",
+        "/profile",
+        "/tubuh"
+      ],
+      "serverReachable": false,
+      "modules": [
+        "src/components/bodyhub/AtlasViewer3D.tsx",
+        "src/components/bodyhub/render/createBodyRenderer.ts"
+      ],
+      "tests": [
+        {
+          "path": "scripts/qa/body-render-backend.test.mjs",
+          "ciWorkflows": [
+            ".github/workflows/cloudflare-pages.yml",
+            ".github/workflows/deploy.yml",
+            ".github/workflows/organ-3d-acceptance.yml",
+            ".github/workflows/server-ci.yml",
+            ".github/workflows/stabilization-acceptance.yml",
+            ".github/workflows/validate-pr.yml"
+          ],
+          "local": "pass"
+        },
+        {
+          "path": "scripts/uji/atlasviewer-4k-stability.mts",
+          "ciWorkflows": [
+            ".github/workflows/cloudflare-pages.yml",
+            ".github/workflows/deploy.yml",
+            ".github/workflows/stabilization-acceptance.yml",
+            ".github/workflows/validate-pr.yml"
+          ],
+          "local": "pass"
+        }
+      ],
+      "intendedUse": "education; generic anatomy",
+      "competitor": null,
+      "externalBlockers": []
+    },
+    {
+      "id": "imaging.dicom-volume",
+      "name": "DICOM volume and cross-plane viewer",
+      "weight": 3,
+      "level": 3,
+      "nextLevelBlockedBy": [
+        "production not verified: failure; deployed SHA unknown; panaceamed.id answered HTTP 403 to the GitHub runner, so the deployed SHA could not be read"
+      ],
+      "routes": [
+        "/body-explorer",
+        "/clinical-hub",
+        "/fitness-hub",
+        "/learn",
+        "/profile",
+        "/radiology"
+      ],
+      "serverReachable": false,
+      "modules": [
+        "src/components/digital-twin/VolumeDicom3D.tsx",
+        "src/components/digital-twin/DicomCrossplanes3D.tsx"
+      ],
+      "tests": [
+        {
+          "path": "scripts/uji/pencitraan-volumetrik.mts",
+          "ciWorkflows": [
+            ".github/workflows/cloudflare-pages.yml",
+            ".github/workflows/deploy.yml",
+            ".github/workflows/stabilization-acceptance.yml",
+            ".github/workflows/validate-pr.yml"
+          ],
+          "local": "pass"
+        },
+        {
+          "path": "scripts/uji/pencitraan-tak-saling-membantah.mts",
+          "ciWorkflows": [
+            ".github/workflows/cloudflare-pages.yml",
+            ".github/workflows/deploy.yml",
+            ".github/workflows/stabilization-acceptance.yml",
+            ".github/workflows/validate-pr.yml"
+          ],
+          "local": "pass"
+        }
+      ],
+      "intendedUse": "education and research viewing; not a diagnostic viewer",
+      "competitor": null,
+      "externalBlockers": [
+        "No PACS or DICOMweb integration"
+      ]
+    },
+    {
+      "id": "privacy.for-you-firewall",
+      "name": "For You social space kept out of clinical records",
+      "weight": 4,
+      "level": 3,
+      "nextLevelBlockedBy": [
+        "production not verified: failure; deployed SHA unknown; panaceamed.id answered HTTP 403 to the GitHub runner, so the deployed SHA could not be read"
+      ],
+      "routes": [
+        "/",
+        "/body-exposure",
+        "/care-episode",
+        "/clinical-hub",
+        "/consult",
+        "/emr"
+      ],
+      "serverReachable": false,
+      "modules": [
+        "src/components/clinical/ConsultChat.tsx",
+        "src/lib/useLongitudinalState.ts"
+      ],
+      "tests": [
+        {
+          "path": "scripts/qa/for-you-phi-firewall.test.mjs",
+          "ciWorkflows": [
+            ".github/workflows/cloudflare-pages.yml",
+            ".github/workflows/deploy.yml",
+            ".github/workflows/organ-3d-acceptance.yml",
+            ".github/workflows/server-ci.yml",
+            ".github/workflows/stabilization-acceptance.yml",
+            ".github/workflows/validate-pr.yml"
+          ],
+          "local": "pass"
+        },
+        {
+          "path": "scripts/qa/for-you-clinical-surface-firewall.test.mjs",
+          "ciWorkflows": [
+            ".github/workflows/cloudflare-pages.yml",
+            ".github/workflows/deploy.yml",
+            ".github/workflows/organ-3d-acceptance.yml",
+            ".github/workflows/server-ci.yml",
+            ".github/workflows/stabilization-acceptance.yml",
+            ".github/workflows/validate-pr.yml"
+          ],
+          "local": "pass"
+        }
+      ],
+      "intendedUse": "privacy boundary",
+      "competitor": null,
+      "externalBlockers": []
+    },
+    {
+      "id": "ai.clinical-egress-guard",
+      "name": "Clinical AI request policy and egress guard",
+      "weight": 5,
+      "level": 3,
+      "nextLevelBlockedBy": [
+        "production not verified: failure; deployed SHA unknown; panaceamed.id answered HTTP 403 to the GitHub runner, so the deployed SHA could not be read"
+      ],
+      "routes": [],
+      "serverReachable": true,
+      "modules": [
+        "server/src/domains/security/clinicalAiEgressGuard.ts"
+      ],
+      "tests": [
+        {
+          "path": "server/uji/aiRequestPolicy.uji.ts",
+          "ciWorkflows": [
+            ".github/workflows/stabilization-acceptance.yml",
+            ".github/workflows/validate-pr.yml"
+          ],
+          "local": "pass"
+        },
+        {
+          "path": "server/uji/egressTerukur.uji.ts",
+          "ciWorkflows": [
+            ".github/workflows/stabilization-acceptance.yml",
+            ".github/workflows/validate-pr.yml"
+          ],
+          "local": "pass"
+        }
+      ],
+      "intendedUse": "privacy boundary for clinical AI; owned by the security task thread",
+      "competitor": null,
+      "externalBlockers": [
+        "Network-level egress restriction not proven in an isolated staging environment (P0, 14 Dec 2026)"
+      ]
+    }
+  ]
+}

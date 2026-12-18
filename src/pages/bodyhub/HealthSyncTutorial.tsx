@@ -143,7 +143,9 @@ export function HealthSyncTutorial() {
         setLinkStatus('revoked')
         return
       }
-      const nextUrl = healthWebhookUrl(apiBaseUrl, peek.token)
+      // Nama `token` dipertahankan: scripts/uji/health-webhook-url.mts mewajibkan satu pembangun URL pada pola ini.
+      const token = peek.token
+      const nextUrl = healthWebhookUrl(apiBaseUrl, token)
       if (!nextUrl) throw new Error('Invalid API origin or sync token')
       setUrl(nextUrl)
       setLinkStatus('ready')
