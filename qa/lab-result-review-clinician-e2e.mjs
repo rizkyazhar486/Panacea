@@ -19,6 +19,8 @@ assert.equal(seed.status, 201); const id = seed.json.id
 assert.equal((await call('POST', `/api/lab-results/${id}/advance`, dokter.token, { to: 'pending_review', expectedStatus: 'received' })).status >= 400, true, 'dokter belum terverifikasi tidak boleh memajukan hasil')
 assert.equal((await call('POST', `/api/doctors/${dokter.user.id}/verify`, dokter.token, { status: 'verified' })).status, 403, 'dokter tidak boleh memverifikasi dirinya sendiri')
 assert.equal((await call('POST', `/api/doctors/${dokter.user.id}/verify`, owner.token, { status: 'verified' })).status, 200, 'pemilik memverifikasi STR')
+// Tim perawatan (#3323): dokter terverifikasi hanya melihat pasien yang ditugaskan; pemilik menugaskannya ke pasien praktik ini.
+assert.equal((await call('POST', '/api/owner/staff-assignments', owner.token, { userId: dokter.user.id, patientId: 'p-e2e-1' })).status, 200, 'pemilik menugaskan dokter ke tim perawatan p-e2e-1')
 const dokter2 = await login('dokter-qa@example.com', 'dokter')  // sesi baru setelah verifikasi
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, headless: true, args: ['--no-sandbox'] })

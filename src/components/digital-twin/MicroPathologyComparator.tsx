@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { buatRendererAman, tandaiTanpaWebgl } from '../../lib/rendererAman'
 import { mulaiLoopTerjaga } from '../../lib/loopRenderTerjaga'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
@@ -408,7 +409,10 @@ export function MicroPathologyComparator() {
     scene.background = new THREE.Color(0x05070b)
     scene.fog = new THREE.FogExp2(0x05070b, 0.028)
     const camera = new THREE.PerspectiveCamera(34, 1, 0.01, 120)
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
+    const renderer = buatRendererAman({ antialias: true, powerPreference: 'high-performance' })
+    if (!renderer) {
+      return tandaiTanpaWebgl(mount)
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     renderer.outputColorSpace = THREE.SRGBColorSpace
     renderer.toneMapping = THREE.ACESFilmicToneMapping

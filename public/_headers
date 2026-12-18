@@ -7,3 +7,9 @@
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: SAMEORIGIN
   Content-Security-Policy: frame-ancestors 'self'
+
+# Klinik Lapangan (Project Nusantara): service worker dan shell selalu dicek ulang supaya rilis baru langsung dipakai.
+/nusantara/sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+/nusantara/
+  Cache-Control: no-cache, must-revalidate

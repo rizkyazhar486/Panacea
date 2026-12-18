@@ -1,5 +1,6 @@
 import { config, features } from '../../config.js'
 import { listPushSubs, removePushSub, addNotification, getSettings } from '../../store.js'
+import { profilPublik } from '../observability/egressKeluar.js'
 
 // Web Push sender. The `web-push` package is imported indirectly so the project
 // type-checks even before `npm install` adds it; pushes are no-ops unless VAPID
@@ -59,6 +60,9 @@ export interface PushPayload {
 
 // Send a notification to every device a user has subscribed; prune dead ones.
 export async function sendPush(userId: string, payload: PushPayload): Promise<number> {
+  // Web Push memakai transport https sendiri (bukan fetch global) menuju layanan push vendor peramban.
+  // Profil rumah sakit: tidak ada push keluar; notifikasi dalam aplikasi tetap tersimpan lokal.
+  if (!profilPublik(process.env)) return 0
   if (!(await ensure())) return 0
   const subs = listPushSubs(userId)
   if (subs.length === 0) console.log(`[push] no subscriptions on file for user ${userId} — device needs to (re)enable push`)

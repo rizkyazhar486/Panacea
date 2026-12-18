@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict'
+import { allowsSecondOpinionMarketplace } from '../src/domains/clinical-records/secondOpinionPolicy.js'
+import { createServer } from 'node:http'
+import { once } from 'node:events'
+import { callLoopbackModel, dispatchAiRuntime, resolveAiRuntime } from '../src/domains/ai/localRuntime.js'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -277,4 +281,107 @@ console.log('AI proxy validates bounded content, keeps synthetic RAG out of pati
   // Defense-in-depth: BOTH callOpenRouter and callAnthropic must invoke inspectExternalAiEgress
   const egressCalls = aiSource.match(/inspectExternalAiEgress\(system,\s*messages\)/g) ?? []
   assert.ok(egressCalls.length >= 2, `Expected >= 2 inspectExternalAiEgress calls (callOpenRouter + callAnthropic), found ${egressCalls.length}`)
+}
+
+{
+  const hospital = { PANACEA_DEPLOYMENT_PROFILE: 'hospital' }
+  assert.deepEqual(resolveAiRuntime({ ...hospital, OPENROUTER_API_KEY: 'fixture-not-a-key' }), { mode: 'disabled' })
+  assert.deepEqual(resolveAiRuntime({ ...hospital, PANACEA_AI_RUNTIME: 'external' }), { mode: 'disabled' })
+  assert.deepEqual(resolveAiRuntime({ ...hospital, PANACEA_AI_RUNTIME: 'local-only' }), { mode: 'disabled' })
+  assert.deepEqual(resolveAiRuntime({ ...hospital, PANACEA_AI_RUNTIME: 'local-only', PANACEA_LOCAL_AI_MODEL: 'fixture-model', PANACEA_LOCAL_AI_PORT: '70000' }), { mode: 'disabled' })
+  assert.deepEqual(resolveAiRuntime({ PANACEA_DEPLOYMENT_PROFILE: 'unknown' }), { mode: 'disabled' })
+  assert.deepEqual(resolveAiRuntime({}), { mode: 'external' })
+  const source = readFileSync(new URL('../src/ai.ts', import.meta.url), 'utf8')
+  assert.match(source, /return dispatchAiRuntime\(aiRuntime,[\s\S]*?callLoopbackModel\(local/)
+  assert.equal((source.match(/if \(aiRuntime\.mode !== 'external'\) throw new Error\('ai_runtime_disabled'\)/g) ?? []).length, 2)
+
+  let requests = 0
+  let cloudCalls = 0
+  let redirect = false
+  const transport = createServer(async (incoming, outgoing) => {
+    requests++
+    const chunks: Buffer[] = []
+    for await (const chunk of incoming) chunks.push(chunk as Buffer)
+    const payload = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { model: string }
+    if (redirect) {
+      outgoing.writeHead(302, { location: '/redirect-must-not-be-followed' }).end()
+      return
+    }
+    if (incoming.url !== '/v1/chat/completions' || incoming.headers.authorization || payload.model !== 'fixture-model') {
+      outgoing.writeHead(400).end()
+      return
+    }
+    outgoing.writeHead(200, { 'content-type': 'application/json' })
+      .end(JSON.stringify({ choices: [{ message: { content: 'Synthetic local draft' } }] }))
+  })
+  transport.listen(0, '127.0.0.1')
+  await once(transport, 'listening')
+  try {
+    const address = transport.address()
+    assert.ok(address && typeof address !== 'string')
+    const runtime = resolveAiRuntime({
+      ...hospital, PANACEA_AI_RUNTIME: 'local-only', PANACEA_LOCAL_AI_MODEL: 'fixture-model', PANACEA_LOCAL_AI_PORT: String(address.port),
+    })
+    assert.equal(runtime.mode, 'local-only')
+    const local = (settings: Extract<ReturnType<typeof resolveAiRuntime>, { mode: 'local-only' }>) =>
+      callLoopbackModel(settings, 'Educational synthetic fixture', [{ role: 'user', content: 'Make a draft' }], 64, false)
+    const external = async () => { cloudCalls++; return 'unexpected external call' }
+    assert.equal(await dispatchAiRuntime(runtime, local, external), 'Synthetic local draft')
+    redirect = true
+    await assert.rejects(dispatchAiRuntime(runtime, local, external), /local_ai_unavailable/)
+    assert.equal(requests, 2, 'redirect is not followed')
+    await assert.rejects(dispatchAiRuntime({ mode: 'disabled' }, local, external), /ai_runtime_disabled/)
+    assert.equal(cloudCalls, 0)
+  } finally {
+    await new Promise<void>((resolve) => transport.close(() => resolve()))
+  }
+}
+
+{
+  const client = readFileSync(new URL('../../src/lib/ai.ts', import.meta.url), 'utf8')
+  const draft = client.split('export async function draftEMR(')[1]?.split('// AI verification')[0]
+  assert.ok(draft, 'clinical draft adapter is present')
+  assert.doesNotMatch(draft, /demoDraft\s*\(/, 'clinical AI outage must not generate a fabricated draft')
+  assert.match(draft, /if \(!aiAvailable\(\)\) throw new Error\(unavailable\)/)
+  assert.match(draft, /catch\s*{\s*throw new Error\(unavailable\)/)
+}
+
+{
+  const client = readFileSync(new URL('../../src/lib/ai.ts', import.meta.url), 'utf8')
+  assert.doesNotMatch(client, /demoChatReply\s*\(/, 'clinical chat does not synthesize an outage reply')
+  assert.match(client, /typeof raw\.keluhanUtama !== 'string'[\s\S]*?typeof raw\.rps !== 'string'/, 'empty or malformed structured draft fails closed')
+}
+
+{
+  assert.equal(allowsSecondOpinionMarketplace('hospital'), false)
+  assert.equal(allowsSecondOpinionMarketplace('invalid-profile'), false)
+  assert.equal(allowsSecondOpinionMarketplace('public'), true)
+  assert.equal(allowsSecondOpinionMarketplace(undefined), true)
+  const serverSource = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8')
+  assert.match(serverSource, /app\.use\('\/api\/second-opinion',[\s\S]*?allowsSecondOpinionMarketplace\(process\.env\.PANACEA_DEPLOYMENT_PROFILE\)[\s\S]*?second_opinion_marketplace_disabled[\s\S]*?next\(\)/)
+  const middleware = serverSource.indexOf("app.use('/api/second-opinion'")
+  const routes = [...serverSource.matchAll(/app\.(?:get|post|put|patch|delete)\('\/api\/second-opinion(?:\/[^']*)?'/g)]
+  assert.ok(routes.length >= 3, 'creation, listing and completion are present')
+  assert.ok(routes.every((route) => (route.index ?? 0) > middleware), 'marketplace guard must precede all case routes')
+}
+
+{
+  const serverSource = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8')
+  const dailyBriefing = serverSource.split("app.get('/api/cron/daily-briefing'")[1]?.split('\n})')[0]
+  assert.ok(dailyBriefing, 'daily briefing route is present')
+  assert.match(dailyBriefing, /if \(\(process\.env\.PANACEA_DEPLOYMENT_PROFILE \?\? 'public'\) !== 'public'\)\s*{\s*return res\.status\(403\)\.json\(\{ error: 'daily_briefing_disabled' \}\)\s*}/)
+  assert.ok(dailyBriefing.indexOf('daily_briefing_disabled') < dailyBriefing.indexOf('generateOperatorBriefing()'))
+  assert.ok(dailyBriefing.indexOf('daily_briefing_disabled') < dailyBriefing.indexOf('sendEmail('))
+}
+
+{
+  const serverSource = readFileSync(new URL('../src/index.ts', import.meta.url), 'utf8')
+  const alertBody = serverSource.match(/^function alertOwner\([\s\S]*?^}/m)?.[0]
+  assert.ok(alertBody, 'incident alert handler exists')
+  const nonPublicGuard = /if \(\(process\.env\.PANACEA_DEPLOYMENT_PROFILE \?\? 'public'\) !== 'public'\)\s*{\s*console\.error\('\[incident\] server error; details withheld by deployment policy'\)\s*return\s*}/
+  const guard = alertBody.match(nonPublicGuard)?.index
+  assert.notEqual(guard, undefined, 'non-public incident logging is constant and stops before alert delivery')
+  for (const sensitiveStep of ['getUserByEmail(', 'detail\n', 'notify(', 'sendEmail(']) {
+    assert.ok(alertBody.indexOf(sensitiveStep) > guard!, `non-public guard precedes ${sensitiveStep.trim()}`)
+  }
 }
