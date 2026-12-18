@@ -4,10 +4,10 @@
 // daftar terkait dibatasi delapan dan menyebut sisanya; jalur ginjal di bawah organ berurutan; pencarian bekerja.
 import assert from 'node:assert/strict'
 import {
-  BODY_NODE_ID, RELATED_LIMIT, STRUCTURE_MESH, atlasGraph, childrenOf, leadSentences, nextAfter, relatedTo, resolveNode,
+  BODY_NODE_ID, RELATED_LIMIT, STRUCTURE_MESH, TARGET_MESH, atlasGraph, childrenOf, leadSentences, nextAfter, relatedTo, resolveNode,
   searchNodes, systemNodeId, trailTo,
 } from '../../src/domains/body-exposure/engine/atlas-graph/atlasGraph.ts'
-import { ANATOMY_EXPLANATIONS } from '../../src/domains/body-exposure/data/anatomyExplanations.ts'
+import { ANATOMY_EXPLANATIONS, explanationFor } from '../../src/domains/body-exposure/data/anatomyExplanations.ts'
 import { BODY_SYSTEM_SOURCE_WAVE } from '../../src/domains/body-exposure/data/bodySystems.ts'
 import { INDEKS_TUBUH } from '../../src/lib/bodyIndex.gen.ts'
 
@@ -21,10 +21,36 @@ for (const [id, target] of Object.entries(STRUCTURE_MESH)) {
   assert.equal(meshes.get(target.mesh), target.layer, `${id}: mesh "${target.mesh}" harus ada di lapisan ${target.layer}`)
 }
 
-// 2. Jumlah tempat: tubuh + sistem + struktur + lima langkah ginjal di bawah organ.
-const kinds = { body: 0, system: 0, structure: 0, scale: 0 }
+// 1b. Setiap kelompok organ dari setiap sistem punya entri; mesh-nya ada di berkas target; jumlah bagian dihitung ulang.
+const targets = BODY_SYSTEM_SOURCE_WAVE.flatMap((s) => s.targets.map((t) => ({ key: `${s.id}/${t.id}`, layer: t.file.replace(/\.glb$/, ''), hints: t.hints })))
+assert.deepEqual(Object.keys(TARGET_MESH).sort(), targets.map((t) => t.key).sort(), 'satu entri per kelompok organ')
+for (const t of targets) {
+  const entry = TARGET_MESH[t.key]!
+  const parts = INDEKS_TUBUH.filter((s) => s.l === t.layer && t.hints.some((h) => s.n.toLowerCase().includes(h.toLowerCase()))).length
+  assert.equal(entry.parts, parts, `${t.key}: jumlah bagian`)
+  if (entry.mesh) assert.equal(meshes.get(entry.mesh), t.layer, `${t.key}: mesh "${entry.mesh}" ada di lapisan ${t.layer}`)
+  else assert.equal(parts, 0, `${t.key}: tanpa mesh hanya bila berkas memang tidak memuatnya`)
+}
+
+// 2. Jumlah tempat: tubuh + sistem + kelompok organ tanpa halaman bersitasi + struktur bersitasi + lima langkah ginjal.
+const kinds = { body: 0, system: 0, organ: 0, structure: 0, scale: 0 }
 for (const id of graph.order) kinds[graph.nodes.get(id)!.kind] += 1
-assert.deepEqual(kinds, { body: 1, system: BODY_SYSTEM_SOURCE_WAVE.length, structure: ANATOMY_EXPLANATIONS.length, scale: 5 })
+assert.equal(kinds.body, 1); assert.equal(kinds.system, BODY_SYSTEM_SOURCE_WAVE.length)
+assert.equal(kinds.structure, ANATOMY_EXPLANATIONS.length); assert.equal(kinds.scale, 5)
+// Setiap kelompok organ sampai ke satu tempat: halaman bersitasinya, atau tempatnya sendiri tanpa halaman.
+for (const sys of BODY_SYSTEM_SOURCE_WAVE) for (const t of sys.targets) {
+  const mesh = TARGET_MESH[`${sys.id}/${t.id}`]!.mesh
+  const page = mesh ? explanationFor(mesh) : undefined
+  const reached = page ? graph.nodes.get(page.id)?.kind === 'structure'
+    : childrenOf(systemNodeId(sys.id)).some((n) => n.kind === 'organ' && n.title === t.label)
+  assert.ok(reached, `${sys.id}/${t.id}: tidak ada tempat`)
+}
+// Seluruh tubuh, bukan satu organ: setiap sistem bisa dibuka dan punya isi.
+for (const s of BODY_SYSTEM_SOURCE_WAVE) assert.ok(childrenOf(systemNodeId(s.id)).length > 0, `${s.id}: punya tempat di dalamnya`)
+// Kelompok organ yang punya halaman bersitasi tidak muncul dua kali.
+assert.ok(!graph.nodes.has('kidneys') && !graph.nodes.has('hepatobiliary'), 'ginjal dan hati hanya lewat halaman bersitasinya')
+assert.equal(resolveNode('heart').kind, 'structure'); assert.equal(resolveNode('heart').parent, systemNodeId('cardiovascular'))
+assert.deepEqual(resolveNode('uterus').action, { kind: 'absent', system: 'reproductive', layer: 'visceral' })
 assert.equal(new Set(graph.order).size, graph.order.length, 'alamat unik')
 for (const id of graph.order) assert.match(id, /^[a-z0-9]+(?:-[a-z0-9]+)*$/, `alamat ${id}`)
 
@@ -69,8 +95,15 @@ assert.equal(relatedTo('kidney').items[0]!.id, 'kidney-cortex-nephron')
 // Pankreas dibaca sebagai pencernaan dan endokrin oleh aturan klik 3D; ia muncul di keduanya.
 assert.ok(childrenOf(systemNodeId('endocrine')).some((n) => n.id === 'pancreas'))
 assert.ok(childrenOf(systemNodeId('digestive')).some((n) => n.id === 'pancreas'))
-// Sistem tanpa struktur bersitasi punya daftar kosong yang jujur, bukan isian.
-assert.deepEqual(childrenOf(systemNodeId('cardiovascular')), [])
+// Sistem kardiovaskular: jantung bersitasi di samping kelompok pembuluh dari atlas.
+assert.ok(childrenOf(systemNodeId('cardiovascular')).some((n) => n.id === 'heart' && n.kind === 'structure'))
+assert.ok(childrenOf(systemNodeId('cardiovascular')).some((n) => n.kind === 'organ'))
+// Cakupan per sistem: berapa tempat bersitasi dan berapa kelompok organ tanpa halaman.
+const coverage = BODY_SYSTEM_SOURCE_WAVE.map((s) => {
+  const kids = childrenOf(systemNodeId(s.id))
+  return `${s.id} ${kids.filter((n) => n.kind === 'structure').length}+${kids.filter((n) => n.kind === 'organ').length}`
+})
+console.log(`atlas-graph cakupan (bersitasi+tanpa halaman): ${coverage.join(', ')}`)
 
 // 7. Pencarian: judul cocok lebih dulu; kueri kosong tidak mengembalikan apa pun.
 assert.equal(searchNodes('kid')[0]!.id, 'kidney')
@@ -84,4 +117,4 @@ assert.equal(leadSentences('One. Two! Three? Four.'), 'One. Two!')
 assert.equal(leadSentences('No full stop'), 'No full stop')
 for (const x of ANATOMY_EXPLANATIONS) assert.ok(x.paragraph.startsWith(leadSentences(x.paragraph)), x.id)
 
-console.log(`atlas-graph OK: ${graph.order.length} tempat (${kinds.system} sistem, ${kinds.structure} struktur, ${kinds.scale} langkah ginjal)`)
+console.log(`atlas-graph OK: ${graph.order.length} tempat (${kinds.system} sistem, ${kinds.organ} kelompok organ, ${kinds.structure} struktur bersitasi, ${kinds.scale} langkah ginjal)`)

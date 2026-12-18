@@ -39,6 +39,8 @@ const PLACES = [
   { ours: '', ref: '#body', name: 'body' },
   { ours: 'system-urinary', ref: '#system-urinary', name: 'system-urinary' },
   { ours: 'kidney', ref: '#kidney', name: 'kidney' },
+  { ours: 'system-cardiovascular', ref: '#system-cardiovascular', name: 'system-cardiovascular' },
+  { ours: 'heart', ref: '#heart', name: 'heart' },
 ]
 
 const session = () => {
@@ -226,6 +228,28 @@ async function journey(browser, screen) {
     await expectPlace(page, 'body', screen, result.steps, 'Whole body')
     await go('system-digestive')
     await expectPlace(page, 'system-digestive', screen, result.steps, 'list → digestive system')
+
+    // The whole body, not one organ: every system opens from the whole body and lists what is inside it.
+    result.systems = []
+    for (const system of ['cardiovascular', 'nervous', 'respiratory', 'digestive', 'urinary', 'endocrine', 'reproductive', 'lymphatic-immune', 'musculoskeletal', 'sensory-ent', 'integumentary-surface']) {
+      await page.locator('[data-atlas-node-bar] button', { hasText: 'Whole body' }).click({ force: true })
+      await expectPlace(page, 'body', screen, result.steps, `Whole body before ${system}`)
+      await go(`system-${system}`)
+      await expectPlace(page, `system-${system}`, screen, result.steps, `whole body → ${system}`)
+      if (screen.isMobile) await page.locator('[data-atlas-explore]').click({ force: true })
+      const inside = await page.locator('[data-atlas-node-link]').count()
+      if (screen.isMobile) await page.locator('[data-atlas-explore]').click({ force: true })
+      assert.ok(inside > 0, `${system}: lists the places inside it`)
+      result.systems.push({ system, listed: inside })
+      if (system === 'cardiovascular') {
+        await page.screenshot({ animations: 'disabled', path: `${OUT}/ours-${screen.name}-system-cardiovascular.png` })
+        await go('heart')
+        await expectPlace(page, 'heart', screen, result.steps, 'cardiovascular → Heart')
+        await page.waitForTimeout(1000)
+        await page.screenshot({ animations: 'disabled', path: `${OUT}/ours-${screen.name}-heart.png` })
+        result.cards.push(await cardShot(page, screen, 'heart', result.regression))
+      }
+    }
 
     // Addresses opened directly.
     await page.goto(`${BASE}/#/tubuh?node=kidney-organelle`, { waitUntil: 'domcontentloaded' })
