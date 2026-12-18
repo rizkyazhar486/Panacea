@@ -74,13 +74,13 @@ async function pickKidney(page, vp) {
   // On a phone the stage starts simple; the search appears once "More" is pressed.
   if (vp.isMobile) {
     const more = page.locator('[data-atlas-more]')
-    if ((await more.count()) && (await more.getAttribute('aria-pressed')) !== 'true') await more.click({ force: true })
+    if ((await more.count()) && (await more.getAttribute('aria-pressed')) !== 'true') await more.evaluate((el) => el.click())
   }
   const search = page.locator('[data-atlas-search] input[role="searchbox"], button[aria-label="Search a structure"]').first()
-  if ((await search.getAttribute('role')) !== 'searchbox') await search.click({ force: true })
+  if ((await search.getAttribute('role')) !== 'searchbox') await search.evaluate((el) => el.click())
   const box = page.locator('[data-atlas-search] input[role="searchbox"]')
   await box.fill('Kidney')
-  await page.locator('[role="group"][aria-label="Matching structures"] button').filter({ hasText: /Kidney.*left/i }).first().click({ force: true })
+  await page.locator('[role="group"][aria-label="Matching structures"] button').filter({ hasText: /Kidney.*left/i }).first().evaluate((el) => el.click())
   await page.waitForTimeout(1500)
 }
 
@@ -137,8 +137,8 @@ async function run(build, base, vp, { webgl = true, fullPath = false } = {}) {
     if (fullPath) {
       // Ginjal masih terpilih dari adegan sebelumnya, jadi panel jalur sudah tampil; langkah 1 adalah titik mulai.
       await openInspector(page, vp)
-      if (await page.locator('[data-renal-path-begin]').count()) await page.locator('[data-renal-path-begin]').click({ force: true })
-      else await page.locator('[data-renal-step="tubuh"]').click({ force: true })
+      if (await page.locator('[data-renal-path-begin]').count()) await page.locator('[data-renal-path-begin]').evaluate((el) => el.click())
+      else await page.locator('[data-renal-step="tubuh"]').evaluate((el) => el.click())
       await openInspector(page, vp)
       const ids = await page.locator('[data-renal-step]').evaluateAll((ns) => ns.map((n) => n.getAttribute('data-renal-step')))
       assert.deepEqual(ids, ['tubuh', 'sistem-urinaria', 'ginjal', 'korteks-nefron', 'jaringan', 'sel', 'organel', 'molekul'])
@@ -148,7 +148,7 @@ async function run(build, base, vp, { webgl = true, fullPath = false } = {}) {
       let i = 10
       for (const id of ids) {
         await openInspector(page, vp)
-        await page.locator(`[data-renal-step="${id}"]`).click({ force: true })
+        await page.locator(`[data-renal-step="${id}"]`).evaluate((el) => el.click())
         await page.waitForTimeout(1800)
         const viewer = page.locator('[data-scale-viewer]')
         if (await viewer.count()) await page.waitForFunction(() => document.querySelector('[data-scale-viewer]')?.getAttribute('data-scale-status') !== 'loading', null, { timeout: 60_000 })
@@ -164,7 +164,7 @@ async function run(build, base, vp, { webgl = true, fullPath = false } = {}) {
         await shot(page, `${tag}-${i}-path-${id}`); i += 1
       }
       await openInspector(page, vp)
-      await page.locator('[data-renal-back]').click({ force: true })
+      await page.locator('[data-renal-back]').evaluate((el) => el.click())
       await page.waitForTimeout(1500)
       result.backToBody = {
         level: await page.locator('select[data-scale-picker]').inputValue(),
