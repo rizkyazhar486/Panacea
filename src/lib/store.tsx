@@ -7,6 +7,7 @@ import { hariIni } from './tanggal'
 import { api, backendEnabled, type BackendPost } from './api'
 import { kirimAtauAntre, kurasAntrean, PERISTIWA_SINKRON, type JenisOperasi, type OperasiKlinis, type TerimaBalasan } from './antreanKlinis'
 import { buildPersistedSnapshot } from './state/storePersistScope'
+import { catatProfilServer, snapshotTanpaTranskripBaru, stateSaatDimuat, stateSaatGantiPasien, stateSaatSesiBerakhir } from './governance/transkripKlinisBrowser'
 import { createListenerSet } from './state/storeSnapshotScope'
 import type {
   AppState,
@@ -341,7 +342,8 @@ function loadSession(): Account | null {
 function load(): AppState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    const base = raw ? { ...seed(), ...JSON.parse(raw) } : seed()
+    // Mode RS: transkrip klinis tersimpan tidak dibaca (lihat governance/transkripKlinisBrowser).
+    const base = raw ? stateSaatDimuat({ ...seed(), ...JSON.parse(raw) }) : seed()
     // Restore a remembered login (<=7 days) OR auto-resume onboarded personal vault without forcing re-login.
     let account = loadSession()
     if (!account) {
@@ -570,6 +572,13 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
     return () => window.removeEventListener('online', on)
   }, [])
 
+  // Profil deployment dari server (pertahanan berlapis untuk VITE_PANACEA_DEPLOYMENT_PROFILE):
+  // bila server melapor 'hospital', transkrip klinis berhenti disimpan di peramban ini.
+  useEffect(() => {
+    if (!backendEnabled) return
+    api.health().then((h) => catatProfilServer(h.deploymentProfile)).catch(() => {})
+  }, [])
+
   // Persist everything EXCEPT the session account, so each visit starts at the
   // public landing and the role can be chosen freely (fixes role being "stuck").
   // Heavy media (uploaded photo/video data URLs) is stripped up front rather than
@@ -579,7 +588,7 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
   useEffect(() => {
     const flush = () => {
       const { account: _account, ...rest } = stateRef.current
-      const persist = buildPersistedSnapshot(rest)
+      const persist = buildPersistedSnapshot(snapshotTanpaTranskripBaru(rest))
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(persist))
       } catch {
@@ -722,17 +731,16 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
       activePatient,
       currentUser,
       account: state.account,
-      setActivePatient: (id) => setState((st) => ({ ...st, activePatientId: id })),
+      setActivePatient: (id) => setState((st) => stateSaatGantiPasien(st, id)),
       addPatient: (p) => {
         sinkronKlinis('patient', p.id, p)
-        setState((st) => ({
+        setState((st) => stateSaatGantiPasien({
           ...st,
           patients: [...st.patients, p],
           vitals: { ...st.vitals, [p.id]: [] },
           supportive: { ...st.supportive, [p.id]: [] },
           chats: { ...st.chats, [p.id]: [] },
-          activePatientId: p.id,
-        }))
+        }, p.id))
       },
       addVital: (patientId, vital) => {
         sinkronKlinis('vital', patientId, vital)
@@ -847,7 +855,9 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
         })),
       login: (account) => {
         try { localStorage.removeItem('panacea.explicit_logout.v1') } catch { /* ignore */ }
-        return setState((st) => {
+        return setState((stSebelum) => {
+          // Mode RS: sesi baru dimulai tanpa percakapan sementara sesi sebelumnya.
+          const st = stateSaatSesiBerakhir(stSebelum)
           const identifiedAccount = normalizeLocalHealthIdentity(account)
           // A patient gets their OWN record, built from registration details
           // (no dummy data). Existing self-patient records retain all previously
@@ -894,7 +904,7 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
       logout: () => {
         clearSession()
         try { localStorage.setItem('panacea.explicit_logout.v1', '1') } catch { /* ignore */ }
-        return setState((st) => ({ ...st, account: null }))
+        return setState((st) => stateSaatSesiBerakhir({ ...st, account: null }))
       },
       syncWalletBalance: (balance) =>
         setState((st) => (st.wallet.balance === balance ? st : { ...st, wallet: { ...st.wallet, balance } })),
