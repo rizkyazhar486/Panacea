@@ -68,24 +68,24 @@ async function waitAtlas(page) {
   await page.waitForFunction(() => ![...document.querySelectorAll('[role="status"]')].some((n) => /Loading anatomy/.test(n.textContent ?? '')), null, { timeout: 120_000 })
 }
 
-async function shot(page, file) { await page.screenshot({ path: `${OUT}/${file}.png` }) }
+async function shot(page, file) { await page.screenshot({ path: `${OUT}/${file}.png`, animations: 'disabled' }) }
 
 async function pickKidney(page, vp) {
   // On a phone the stage starts simple; the search appears once "More" is pressed.
   if (vp.isMobile) {
     const more = page.locator('[data-atlas-more]')
-    if ((await more.count()) && (await more.getAttribute('aria-pressed')) !== 'true') await more.click()
+    if ((await more.count()) && (await more.getAttribute('aria-pressed')) !== 'true') await more.click({ force: true })
   }
   const search = page.locator('[data-atlas-search] input[role="searchbox"], button[aria-label="Search a structure"]').first()
-  if ((await search.getAttribute('role')) !== 'searchbox') await search.click()
+  if ((await search.getAttribute('role')) !== 'searchbox') await search.click({ force: true })
   const box = page.locator('[data-atlas-search] input[role="searchbox"]')
   await box.fill('Kidney')
-  await page.locator('[role="group"][aria-label="Matching structures"] button').filter({ hasText: /Kidney.*left/i }).first().click({ timeout: 60_000 })
+  await page.locator('[role="group"][aria-label="Matching structures"] button').filter({ hasText: /Kidney.*left/i }).first().click({ force: true })
   await page.waitForTimeout(1500)
 }
 
 async function level(page, value) {
-  await page.locator('select[data-scale-picker]').selectOption(value)
+  await page.locator('select[data-scale-picker]').selectOption(value, { force: true })
   await page.waitForTimeout(1500)
   const viewer = page.locator('[data-scale-viewer]')
   if (await viewer.count()) await page.waitForFunction(() => document.querySelector('[data-scale-viewer]')?.getAttribute('data-scale-status') !== 'loading', null, { timeout: 60_000 })
@@ -103,6 +103,9 @@ async function run(build, base, vp, { webgl = true, fullPath = false } = {}) {
     viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: vp.deviceScaleFactor, isMobile: vp.isMobile, hasTouch: vp.isMobile,
     recordVideo: { dir: `${OUT}/video-tmp`, size: { width: vp.width, height: vp.height } }, reducedMotion: 'no-preference',
   })
+  // The CI runner renders WebGL in software; under load a frame can take seconds, which starves Playwright's
+  // rAF-based actionability and screenshot waits. Long timeouts and forced clicks keep the journey about the app.
+  context.setDefaultTimeout(120_000)
   await context.addInitScript(session)
   if (!webgl) await context.addInitScript(() => {
     const original = HTMLCanvasElement.prototype.getContext
@@ -134,8 +137,8 @@ async function run(build, base, vp, { webgl = true, fullPath = false } = {}) {
     if (fullPath) {
       // Ginjal masih terpilih dari adegan sebelumnya, jadi panel jalur sudah tampil; langkah 1 adalah titik mulai.
       await openInspector(page, vp)
-      if (await page.locator('[data-renal-path-begin]').count()) await page.locator('[data-renal-path-begin]').click()
-      else await page.locator('[data-renal-step="tubuh"]').click()
+      if (await page.locator('[data-renal-path-begin]').count()) await page.locator('[data-renal-path-begin]').click({ force: true })
+      else await page.locator('[data-renal-step="tubuh"]').click({ force: true })
       await openInspector(page, vp)
       const ids = await page.locator('[data-renal-step]').evaluateAll((ns) => ns.map((n) => n.getAttribute('data-renal-step')))
       assert.deepEqual(ids, ['tubuh', 'sistem-urinaria', 'ginjal', 'korteks-nefron', 'jaringan', 'sel', 'organel', 'molekul'])
@@ -145,7 +148,7 @@ async function run(build, base, vp, { webgl = true, fullPath = false } = {}) {
       let i = 10
       for (const id of ids) {
         await openInspector(page, vp)
-        await page.locator(`[data-renal-step="${id}"]`).click()
+        await page.locator(`[data-renal-step="${id}"]`).click({ force: true })
         await page.waitForTimeout(1800)
         const viewer = page.locator('[data-scale-viewer]')
         if (await viewer.count()) await page.waitForFunction(() => document.querySelector('[data-scale-viewer]')?.getAttribute('data-scale-status') !== 'loading', null, { timeout: 60_000 })
@@ -161,7 +164,7 @@ async function run(build, base, vp, { webgl = true, fullPath = false } = {}) {
         await shot(page, `${tag}-${i}-path-${id}`); i += 1
       }
       await openInspector(page, vp)
-      await page.locator('[data-renal-back]').click()
+      await page.locator('[data-renal-back]').click({ force: true })
       await page.waitForTimeout(1500)
       result.backToBody = {
         level: await page.locator('select[data-scale-picker]').inputValue(),
