@@ -8,6 +8,7 @@ import {
 import { cariStrukturAtlas, cakupanStrukturAtlas, type StrukturAtlasCari } from '../../lib/anatomyStructureSearch'
 import { ATLAS_MODULE_INFO, partsForModule } from '../../lib/systemAtlas.gen'
 import { WILAYAH } from '../../lib/dissection'
+import { AnatomyExplanationCard } from '../../domains/body-exposure/ui/AnatomyExplanationCard'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // SATU PENCARI STRUKTUR, DUA KELUARGA GEOMETRI.
@@ -253,6 +254,7 @@ export function StructureFinder({ onSorot, onLapisan }: StructureFinderProps) {
               Paired structure — both sides highlighted together.
             </div>
           )}
+          <AnatomyExplanationCard name={dipilih.b} />
         </div>
       )}
 
@@ -264,6 +266,7 @@ export function StructureFinder({ onSorot, onLapisan }: StructureFinderProps) {
               Specialty atlas · {atlasDipilih.moduleLabel} · {atlasDipilih.kind}
               {atlasDipilih.region ? ` · ${atlasDipilih.region}` : ''}
             </div>
+            <AnatomyExplanationCard name={atlasDipilih.name} />
           </div>
           {atlasDipilih.module === 'cardio' ? (
             <CardioAtlas3D dipilih={atlasDipilih.name} />
