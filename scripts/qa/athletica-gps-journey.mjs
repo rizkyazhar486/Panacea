@@ -103,6 +103,15 @@ try {
     return { trkpt: pts, trkseg: segs, file: dl.suggestedFilename() }
   })
 
+  await step('kartu berbagi hanya terbuka saat diminta dan bisa dibuka lagi', async () => {
+    assert.equal(await page.getByRole('button', { name: 'Close' }).count(), 0, 'kartu berbagi terbuka sendiri')
+    await page.getByRole('button', { name: 'Share card' }).click()
+    await page.getByText('Include privacy-trimmed route').waitFor({ timeout: 5000 })
+    await page.getByRole('button', { name: 'Close' }).click()
+    await page.getByRole('button', { name: 'Share card' }).waitFor({ timeout: 5000 })
+    return { reopenable: true }
+  })
+
   await step('reload di tengah rekaman: rekaman bisa dilanjutkan', async () => {
     await page.getByRole('button', { name: 'New activity' }).click()
     await page.getByRole('button', { name: /^Start .*Run$/ }).click()
