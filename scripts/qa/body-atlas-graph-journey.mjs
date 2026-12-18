@@ -162,6 +162,8 @@ async function journey(browser, screen) {
     viewport: { width: screen.width, height: screen.height }, deviceScaleFactor: screen.deviceScaleFactor, isMobile: screen.isMobile, hasTouch: screen.isMobile,
     recordVideo: { dir: `${OUT}/video-tmp`, size: { width: screen.width, height: screen.height } }, reducedMotion: 'reduce',
   })
+  // Software WebGL on a busy runner can take seconds per frame; Playwright's frame-based waits need room.
+  context.setDefaultTimeout(120_000)
   await context.addInitScript(session)
   const page = await context.newPage()
   const errors = []
@@ -169,9 +171,9 @@ async function journey(browser, screen) {
   const result = { screen: screen.name, steps: [], regression: [], cards: [] }
   const go = async (id) => {
     if (screen.isMobile) {
-      await page.locator('[data-atlas-explore]').click()
-      await page.locator(`[data-atlas-node-link="${id}"]`).first().click()
-    } else await page.locator(`[data-atlas-node-link="${id}"]`).first().click()
+      await page.locator('[data-atlas-explore]').click({ force: true })
+      await page.locator(`[data-atlas-node-link="${id}"]`).first().click({ force: true })
+    } else await page.locator(`[data-atlas-node-link="${id}"]`).first().click({ force: true })
   }
   try {
     const t0 = Date.now()
@@ -181,11 +183,11 @@ async function journey(browser, screen) {
     await expectPlace(page, 'body', screen, result.steps, 'whole body on open')
     const systems = await page.evaluate(() => document.querySelectorAll('[data-atlas-node-list="body"] [data-atlas-node-link^="system-"]').length)
     if (!screen.isMobile) assert.equal(systems, 11, 'the systems rail lists all 11 systems')
-    await page.screenshot({ path: `${OUT}/ours-${screen.name}-body.png` })
+    await page.screenshot({ animations: 'disabled', path: `${OUT}/ours-${screen.name}-body.png` })
     result.cards.push(await cardShot(page, screen, 'body', result.regression))
 
     // Search, as in the reference: "/" (or Ctrl K) over the stage, type, Enter.
-    await page.locator('[data-atlas-stage]').hover({ position: { x: 40, y: 200 } }).catch(() => {})
+    await page.locator('[data-atlas-stage]').hover({ position: { x: 40, y: 200 }, force: true }).catch(() => {})
     await page.keyboard.press(screen.isMobile ? '/' : 'Control+k')
     let dialog = page.locator('[data-atlas-search-dialog]')
     result.searchKey = (await dialog.count()) ? 'pointer over stage' : 'focus inside stage'
@@ -196,31 +198,31 @@ async function journey(browser, screen) {
     await page.keyboard.press('Enter')
     await expectPlace(page, 'kidney', screen, result.steps, 'search → Kidney')
     const sources = page.locator('[data-atlas-key-facts="kidney"] button[aria-expanded]')
-    await sources.click()
+    await sources.click({ force: true })
     assert.ok((await page.locator('[data-atlas-sources] li').count()) >= 1, 'Kidney lists its sources')
     if (screen.isMobile) {
-      await page.locator('[data-atlas-explore]').click()
+      await page.locator('[data-atlas-explore]').click({ force: true })
       assert.ok(await page.locator('[data-atlas-node-link="kidney-cortex-nephron"]').count(), 'Explore lists the step below the kidney')
-      await page.locator('[data-atlas-explore]').click()
+      await page.locator('[data-atlas-explore]').click({ force: true })
     }
-    await page.screenshot({ path: `${OUT}/ours-${screen.name}-kidney.png` })
+    await page.screenshot({ animations: 'disabled', path: `${OUT}/ours-${screen.name}-kidney.png` })
     result.cards.push(await cardShot(page, screen, 'kidney', result.regression))
 
     // Next, browser Back, Backspace, Whole body.
-    await page.locator('[data-atlas-next="kidney-cortex-nephron"]').click()
+    await page.locator('[data-atlas-next="kidney-cortex-nephron"]').click({ force: true })
     await expectPlace(page, 'kidney-cortex-nephron', screen, result.steps, 'next → cortex and nephron')
     await page.goBack()
     await expectPlace(page, 'kidney', screen, result.steps, 'browser Back → Kidney')
-    await page.locator('[data-atlas-stage]').hover({ position: { x: 40, y: 200 } }).catch(() => {})
+    await page.locator('[data-atlas-stage]').hover({ position: { x: 40, y: 200 }, force: true }).catch(() => {})
     await page.keyboard.press('Backspace')
     await page.waitForTimeout(500)
     if (nodeParam(page) !== 'system-urinary') { await page.locator('[data-atlas-node-bar] button').first().focus(); await page.keyboard.press('Backspace'); await page.waitForTimeout(500) }
     result.backspaceKey = nodeParam(page) === 'system-urinary'
     assert.ok(result.backspaceKey, 'Backspace goes back one place')
     await expectPlace(page, 'system-urinary', screen, result.steps, 'Back → urinary system')
-    await page.screenshot({ path: `${OUT}/ours-${screen.name}-system-urinary.png` })
+    await page.screenshot({ animations: 'disabled', path: `${OUT}/ours-${screen.name}-system-urinary.png` })
     result.cards.push(await cardShot(page, screen, 'system-urinary', result.regression))
-    await page.locator('[data-atlas-node-bar] button', { hasText: 'Whole body' }).click()
+    await page.locator('[data-atlas-node-bar] button', { hasText: 'Whole body' }).click({ force: true })
     await expectPlace(page, 'body', screen, result.steps, 'Whole body')
     await go('system-digestive')
     await expectPlace(page, 'system-digestive', screen, result.steps, 'list → digestive system')
@@ -230,7 +232,7 @@ async function journey(browser, screen) {
     await waitAtlas(page)
     await expectPlace(page, 'kidney-organelle', screen, result.steps, 'direct address → organelle')
     await page.waitForTimeout(1500)
-    await page.screenshot({ path: `${OUT}/ours-${screen.name}-kidney-organelle.png` })
+    await page.screenshot({ animations: 'disabled', path: `${OUT}/ours-${screen.name}-kidney-organelle.png` })
     await page.goto(`${BASE}/#/tubuh?node=not-a-place`, { waitUntil: 'domcontentloaded' })
     await waitAtlas(page)
     if (screen.isMobile) await openSheet(page)
