@@ -1,6 +1,6 @@
 name: Athletica GPS journey
 # Invictus Athletica: real browser + real app + real API, synthetic runner.
-# Runs on every PR that touches the GPS recorder or the workout engine,
+# Runs on every PR that touches the GPS recorder, workout engine or Pace 4,
 # including stacked PRs, so each merge has browser evidence for its own change.
 on:
   pull_request:
@@ -9,6 +9,8 @@ on:
       - 'src/components/fitness/RouteMap.tsx'
       - 'src/lib/gpsTracking.ts'
       - 'src/domains/personal-health/engine/workout/**'
+      - 'src/pages/fitness/Pace4Panel.tsx'
+      - 'src/pages/fitness/PusatLatihan.tsx'
       - 'scripts/qa/athletica-gps-journey.mjs'
       - '.github/workflows/athletica-journey.yml'
   push:
@@ -16,6 +18,7 @@ on:
     paths:
       - 'src/components/fitness/GpsTracker.tsx'
       - 'src/domains/personal-health/engine/workout/**'
+      - 'src/pages/fitness/Pace4Panel.tsx'
       - 'scripts/qa/athletica-gps-journey.mjs'
 permissions:
   contents: read
@@ -39,7 +42,7 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Build frontend against the local API
         run: VITE_API_URL=http://127.0.0.1:18790 npx vite build
-      - name: GPS run, pause, lap, GPX and reload recovery in the browser
+      - name: GPS run, pause, lap, GPX, reload recovery and Pace 4 in the browser
         env:
           QA_OUT: ${{ runner.temp }}/athletica-gps-journey-evidence.json
         run: |
