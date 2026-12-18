@@ -164,6 +164,16 @@ async function run(build, base, vp, { webgl = true, fullPath = false } = {}) {
       }
       await shot(page, `${tag}-${i}-back`)
     }
+  } catch (error) {
+    // Rekam apa yang benar-benar tampil, supaya kegagalan bisa dibaca dari log tanpa mengunduh artefak.
+    result.failure = String(error?.message ?? error).split('\n').slice(0, 3).join(' | ')
+    result.failurePage = await page.evaluate(() => ({
+      url: location.href,
+      atlas: [...document.querySelectorAll('[data-atlas-stage],[data-atlas-search],[data-atlas-sheet],[data-scale-picker],[data-renal-path]')].map((n) => n.tagName + ' ' + [...n.attributes].filter((a) => a.name.startsWith('data-')).map((a) => `${a.name}=${a.value}`).join(' ')),
+      buttons: [...document.querySelectorAll('button[aria-label]')].slice(0, 40).map((n) => n.getAttribute('aria-label')),
+      text: (document.body.innerText || '').replace(/\s+/g, ' ').slice(0, 1200),
+    })).catch((e) => ({ unavailable: String(e) }))
+    await shot(page, `${tag}-99-failure`).catch(() => {})
   } finally {
     result.pageErrors = errors
     const video = page.video()
@@ -184,8 +194,12 @@ await writeFile(`${OUT}/kidney-path-evidence.json`, JSON.stringify(evidence, nul
 
 // Penilaian setelah semua rekaman tersimpan, agar bukti tetap ada walau gagal.
 for (const r of evidence) {
+  if (r.failure) console.log(`kidney-path FAILURE ${r.build} ${r.viewport} webgl=${r.webgl}: ${JSON.stringify({ failure: r.failure, page: r.failurePage })}`)
+}
+for (const r of evidence) {
   console.log(`kidney-path: ${r.build} ${r.viewport} webgl=${r.webgl} firstAssetMs=${r.firstAssetMs} p95Body=${r.frameBody?.p95?.toFixed?.(1)} p95Organelle=${r.frameOrganelle?.p95?.toFixed?.(1)} errors=${r.pageErrors.length}`)
   if (r.build !== 'after') continue
+  assert.equal(r.failure, undefined, `${r.viewport} webgl=${r.webgl}: ${r.failure}`)
   assert.deepEqual(r.pageErrors, [], `${r.viewport}: galat halaman`)
   const picker = Object.fromEntries(r.steps.filter((s) => s.scene === 'picker').map((s) => [s.level, s]))
   assert.equal(picker.tissue.empty, 'jaringan', `${r.viewport}: jaringan ginjal harus kosong, bukan ${picker.tissue.specimen}`)
