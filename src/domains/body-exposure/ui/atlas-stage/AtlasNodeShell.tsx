@@ -13,6 +13,7 @@ import {
 import { sourceOf } from '../../data/anatomyExplanations'
 import type { PhysiologyMechanism } from '../../engine/system-physiology/physiologySources'
 import { SystemGlyph } from '../SystemGlyph'
+import { ATLAS_LAYERS } from '../../engine/atlasHomeConfig'
 import { TONE, TOUCH, glass } from './stageTokens'
 
 /** The reference's copper accent and serif title, on the stage's dark glass. */
@@ -114,7 +115,7 @@ type SystemText = { status: 'loading' } | { status: 'none' } | { status: 'ready'
 /** A system's first sourced mechanism, loaded with the physiology catalog only when a system place is opened. */
 function useSystemText(node: AtlasNode): SystemText | null {
   const [text, setText] = useState<SystemText | null>(null)
-  const system = node.kind === 'system' ? node.systems[0] : undefined
+  const system = node.kind === 'system' || node.kind === 'organ' ? node.systems[0] : undefined
   useEffect(() => {
     if (!system) { setText(null); return }
     let alive = true
@@ -168,6 +169,12 @@ export function AtlasKeyFacts({ node, onGo, onPhysiology, inline = false }: Atla
     body = node.step.note
     sources = node.step.ontology.map((o) => ({ key: o.id, label: `${o.id} · ${o.label}` }))
     status = node.step.status === 'tersedia' ? 'Shown on the stage from an open, licensed source.' : 'Empty on purpose: no licensed geometry for this level yet.'
+  } else if (node.organ) {
+    const layer = ATLAS_LAYERS.find((l) => l.id === node.organ!.layer)
+    body = node.action.kind === 'structure'
+      ? `${node.organ.parts} named ${node.organ.parts === 1 ? 'part' : 'parts'} in the ${layer?.short ?? node.organ.layer} layer of the atlas model (Z-Anatomy, CC BY-SA 4.0). The highlighted mesh is “${node.action.mesh}”.`
+      : 'The shipped atlas model has no mesh for this organ (its reproductive organs are male), so nothing is drawn for it. The stage opens the system’s depth instead.'
+    status = 'No cited page for this structure yet; the system physiology below is cited.'
   } else if (node.kind === 'system') {
     if (systemText?.status === 'ready') {
       body = systemText.mechanism.summary.slice(0, 2).join(' ')
@@ -193,6 +200,15 @@ export function AtlasKeyFacts({ node, onGo, onPhysiology, inline = false }: Atla
         <ol data-atlas-sources style={{ margin: '8px 0 0', paddingLeft: 18, fontSize: 12, lineHeight: 1.5, color: TONE.dim }}>
           {sources.map((s) => <li key={s.key}>{s.href ? <a href={s.href} target="_blank" rel="noreferrer noopener" style={sourceLink}>{s.label}</a> : s.label}</li>)}
         </ol>
+      )}
+      {node.kind === 'organ' && systemText?.status === 'ready' && (
+        <section aria-label="How the system works" style={{ marginTop: 12, paddingTop: 10, borderTop: `1px solid ${TONE.line}` }}>
+          <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: TONE.faint }}>{systemText.mechanism.label}</div>
+          <p style={{ margin: '6px 0 0', fontSize: 13, lineHeight: 1.5, color: TONE.dim }}>{systemText.mechanism.summary.slice(0, 2).join(' ')}</p>
+          <ol style={{ margin: '6px 0 0', paddingLeft: 18, fontSize: 12, lineHeight: 1.5 }}>
+            {systemText.mechanism.citations.map((c) => <li key={c.id}><a href={c.url} target="_blank" rel="noreferrer noopener" style={sourceLink}>{c.kind === 'pubmed' ? 'PMID' : 'NCBI Bookshelf'} {c.id}</a></li>)}
+          </ol>
+        </section>
       )}
       {next && (
         <button type="button" data-atlas-next={next.id} className="as-focus as-hover as-fade" style={{ ...listButton, marginTop: 12, border: `1px solid ${TONE.line}`, justifyContent: 'space-between' }} onClick={() => onGo(next.id)}>

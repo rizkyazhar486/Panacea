@@ -8,18 +8,20 @@
 // mesh table against src/lib/bodyIndex.gen.ts). Its system comes from the same rule a 3D pick uses
 // (structureSystem.ts). A system without cited structures is a place with an honest empty list, not filler.
 
-import { ANATOMY_EXPLANATIONS, type AnatomyExplanation } from '../../data/anatomyExplanations.ts'
+import { ANATOMY_EXPLANATIONS, explanationFor, type AnatomyExplanation } from '../../data/anatomyExplanations.ts'
 import { BODY_SYSTEM_SOURCE_WAVE, type BodySystemId } from '../../data/bodySystems.ts'
 import { systemsForStructure } from '../system-physiology/structureSystem.ts'
 import { RENAL_PATH, type RenalStep, type RenalStepId } from '../scale/renalPath.ts'
 import type { AtlasLayerId } from '../atlas-stage/stageLayers.ts'
 
-export type AtlasNodeKind = 'body' | 'system' | 'structure' | 'scale'
+export type AtlasNodeKind = 'body' | 'system' | 'organ' | 'structure' | 'scale'
 
 export type AtlasNodeAction =
   | { kind: 'body' }
   | { kind: 'system'; system: BodySystemId }
   | { kind: 'structure'; mesh: string; layer: AtlasLayerId }
+  /** An organ group with no single mesh in the shipped model: open its system's depth instead. */
+  | { kind: 'absent'; system: BodySystemId; layer: AtlasLayerId }
   | { kind: 'renal'; step: RenalStepId }
 
 export interface AtlasNode {
@@ -36,6 +38,8 @@ export interface AtlasNode {
   explanation: AnatomyExplanation | null
   /** The kidney-path step, for a place below the organ. */
   step: RenalStep | null
+  /** For an organ group without a cited page: what the shipped atlas holds for it. */
+  organ: { layer: AtlasLayerId; parts: number } | null
   action: AtlasNodeAction
 }
 
@@ -90,6 +94,108 @@ export const STRUCTURE_MESH: Readonly<Record<string, { mesh: string; layer: Atla
   'soft-palate': { mesh: 'Soft palate', layer: 'visceral' },
   gingiva: { mesh: 'Gingiva', layer: 'visceral' },
   'nasal-mucosa': { mesh: 'Mucosa of nasal cavity', layer: 'visceral' },
+  heart: { mesh: 'Left ventricle', layer: 'cardiovascular' },
+  aorta: { mesh: 'Ascending aorta', layer: 'cardiovascular' },
+  'coronary-arteries': { mesh: 'Right coronary artery', layer: 'cardiovascular' },
+  'pulmonary-arteries': { mesh: 'Pulmonary trunk', layer: 'cardiovascular' },
+  'cerebral-cortex': { mesh: 'Precentral gyrus.l', layer: 'nervous' },
+  thalamus: { mesh: 'Thalamus.l', layer: 'nervous' },
+  brainstem: { mesh: 'Pons.l', layer: 'nervous' },
+  cerebellum: { mesh: 'Biventral lobule.l', layer: 'nervous' },
+  'spinal-cord': { mesh: 'White matter of spinal cord', layer: 'nervous' },
+  spleen: { mesh: 'Spleen', layer: 'lymphoid' },
+  thymus: { mesh: 'Left lobe of thymus', layer: 'lymphoid' },
+  'lymph-nodes': { mesh: 'Anterior axillary nodes.l', layer: 'lymphoid' },
+  eyeball: { mesh: 'Anterior segment of eyeball.l', layer: 'nervous' },
+  'inner-ear': { mesh: 'Cochlea.l', layer: 'nervous' },
+  'frontal-bone': { mesh: 'Frontal bone', layer: 'skeletal' },
+}
+
+/**
+ * Every organ group of every body system (data/bodySystems.ts targets) gets a place, opened on one representative
+ * mesh. `parts` is how many named meshes in the target's file contain one of its hints; scripts/uji/atlas-graph.mts
+ * recomputes both from the shipped index. A null mesh means the shipped model has
+ * none (the atlas body is male, so the female organs are absent) and the place says so.
+ */
+export const TARGET_MESH: Readonly<Record<string, { mesh: string | null; parts: number }>> = {
+  'cardiovascular/heart': { mesh: 'Left ventricle', parts: 11 },
+  'cardiovascular/aorta': { mesh: 'Ascending aorta', parts: 3 },
+  'cardiovascular/vena-cava': { mesh: 'Superior vena cava', parts: 3 },
+  'cardiovascular/pulmonary-vessels': { mesh: 'Pulmonary trunk', parts: 6 },
+  'cardiovascular/coronary': { mesh: 'Right coronary artery', parts: 7 },
+  'cardiovascular/heart-valves': { mesh: 'Inferior leaflet of right atrioventricular valve', parts: 13 },
+  'cardiovascular/head-neck-vessels': { mesh: 'Right common carotid artery', parts: 30 },
+  'cardiovascular/renal-vessels': { mesh: 'Left renal vein', parts: 14 },
+  'cardiovascular/splanchnic-vessels': { mesh: 'Superior mesenteric artery', parts: 5 },
+  'cardiovascular/limb-vessels': { mesh: 'Right subclavian artery', parts: 50 },
+  'nervous/brain': { mesh: 'Corpus callosum', parts: 77 },
+  'nervous/cerebral-cortex': { mesh: 'Superior frontal gyrus.l', parts: 56 },
+  'nervous/limbic': { mesh: 'Hippocampus.l', parts: 7 },
+  'nervous/basal-ganglia': { mesh: 'Caudate nucleus.l', parts: 10 },
+  'nervous/diencephalon': { mesh: 'Thalamus.l', parts: 7 },
+  'nervous/brainstem': { mesh: 'Pons.l', parts: 10 },
+  'nervous/cerebellum': { mesh: 'Biventral lobule.l', parts: 25 },
+  'nervous/ventricles': { mesh: 'Lateral ventricle.l', parts: 7 },
+  'nervous/spinal-cord': { mesh: 'White matter of spinal cord', parts: 5 },
+  'nervous/cranial-nerves': { mesh: 'Vagus nerve (X).l', parts: 22 },
+  'nervous/autonomic': { mesh: 'Sympathetic trunk.l', parts: 10 },
+  'nervous/brachial-plexus': { mesh: 'Roots of brachial plexus.l', parts: 22 },
+  'nervous/peripheral-nerves': { mesh: 'Sciatic nerve.l', parts: 240 },
+  'respiratory/trachea': { mesh: 'Trachea', parts: 1 },
+  'respiratory/bronchi': { mesh: 'Right main bronchus', parts: 28 },
+  'respiratory/upper-airway': { mesh: 'Mucosa of nasal cavity', parts: 2 },
+  'respiratory/lungs': { mesh: 'Superior lobe of left lung', parts: 25 },
+  'respiratory/pleura': { mesh: 'Pleura', parts: 1 },
+  'respiratory/diaphragm': { mesh: 'Diaphragm', parts: 1 },
+  'digestive/esophagus': { mesh: 'Oesophagus', parts: 1 },
+  'digestive/stomach': { mesh: 'Stomach', parts: 2 },
+  'digestive/small-bowel': { mesh: 'Jejunum', parts: 2 },
+  'digestive/colon': { mesh: 'Descending colon', parts: 8 },
+  'digestive/appendix': { mesh: 'Vermiform appendix', parts: 2 },
+  'digestive/hepatobiliary': { mesh: 'Liver', parts: 11 },
+  'digestive/pancreas': { mesh: 'Pancreas', parts: 3 },
+  'digestive/salivary-glands': { mesh: 'Parotid gland.l', parts: 12 },
+  'digestive/gingiva': { mesh: 'Gingiva', parts: 1 },
+  'digestive/omentum': { mesh: 'Greater omentum', parts: 2 },
+  'urinary/kidneys': { mesh: 'Kidney.l', parts: 2 },
+  'urinary/renal-pelvis': { mesh: 'Renal pelvis.l', parts: 2 },
+  'urinary/ureters': { mesh: 'Ureter.l', parts: 2 },
+  'urinary/bladder': { mesh: 'Urinary bladder', parts: 2 },
+  'urinary/urethra': { mesh: 'Urethra', parts: 1 },
+  'endocrine/thyroid': { mesh: 'Thyroid gland', parts: 5 },
+  'endocrine/parathyroid': { mesh: 'Superior parathyroid gland.l', parts: 4 },
+  'endocrine/adrenal': { mesh: 'Suprarenal gland.l', parts: 2 },
+  'endocrine/pituitary': { mesh: 'Adenohypophysis', parts: 2 },
+  'endocrine/pineal': { mesh: 'Pineal gland', parts: 1 },
+  'endocrine/pancreas': { mesh: 'Pancreas', parts: 1 },
+  'reproductive/uterus': { mesh: null, parts: 0 },
+  'reproductive/ovary': { mesh: null, parts: 0 },
+  'reproductive/vagina': { mesh: null, parts: 0 },
+  'reproductive/penis': { mesh: 'Glans penis', parts: 3 },
+  'reproductive/erectile-tissue': { mesh: 'Corpus cavernosum of penis', parts: 2 },
+  'reproductive/testis': { mesh: 'Testis.l', parts: 2 },
+  'reproductive/epididymis': { mesh: 'Epididymis.l', parts: 2 },
+  'reproductive/deferent-duct': { mesh: 'Ductus deferens.l', parts: 2 },
+  'reproductive/ejaculatory-duct': { mesh: 'Ejaculatory duct.l', parts: 2 },
+  'reproductive/seminal-vesicle': { mesh: 'Seminal gland.l', parts: 2 },
+  'reproductive/prostate': { mesh: 'Prostate', parts: 1 },
+  'lymphatic-immune/spleen': { mesh: 'Spleen', parts: 1 },
+  'lymphatic-immune/thymus': { mesh: 'Left lobe of thymus', parts: 2 },
+  'lymphatic-immune/lymph-nodes': { mesh: 'Anterior axillary nodes.l', parts: 158 },
+  'lymphatic-immune/tonsils': { mesh: 'Palatine tonsil.l', parts: 2 },
+  'musculoskeletal/skeleton': { mesh: 'Body of sternum', parts: 70 },
+  'musculoskeletal/skull': { mesh: 'Frontal bone', parts: 7 },
+  'musculoskeletal/muscles': { mesh: 'Rectus abdominis muscle.l', parts: 303 },
+  'musculoskeletal/shoulder': { mesh: 'Scapula.l', parts: 6 },
+  'musculoskeletal/hip': { mesh: 'Hip bone.l', parts: 2 },
+  'musculoskeletal/knee': { mesh: 'Patella.l', parts: 6 },
+  'sensory-ent/eye-globe': { mesh: 'Anterior segment of eyeball.l', parts: 20 },
+  'sensory-ent/optic-nerve': { mesh: 'Optic nerve (II).l', parts: 2 },
+  'sensory-ent/ocular-motor': { mesh: 'Superior oblique muscle.l', parts: 14 },
+  'sensory-ent/ear': { mesh: 'Cochlea.l', parts: 14 },
+  'sensory-ent/tongue': { mesh: 'Tongue', parts: 1 },
+  'sensory-ent/pharynx': { mesh: 'Soft palate', parts: 5 },
+  'integumentary-surface/surface': { mesh: 'Angle of mouth.l', parts: 8 },
 }
 
 /** Kidney-path steps below the organ, with the address each one gets. */
@@ -115,7 +221,7 @@ const SYSTEM_LABEL = new Map<BodySystemId, string>(BODY_SYSTEM_SOURCE_WAVE.map((
 
 export interface AtlasGraph {
   nodes: ReadonlyMap<string, AtlasNode>
-  /** Body, then systems in atlas order, then structures, then the scale steps: the order search and lists use. */
+  /** Body, systems, organ groups, cited structures, then the scale steps: the order search and lists use. */
   order: readonly string[]
   /** Explanations whose mesh is missing from STRUCTURE_MESH or whose system cannot be read; a test requires none. */
   dropped: readonly string[]
@@ -127,9 +233,26 @@ function build(): AtlasGraph {
   const dropped: string[] = []
   const add = (node: AtlasNode) => { nodes.set(node.id, node); order.push(node.id) }
 
-  add({ id: BODY_NODE_ID, kind: 'body', title: 'Human body', eyebrow: 'Whole body', parent: null, systems: [], explanation: null, step: null, action: { kind: 'body' } })
+  add({ id: BODY_NODE_ID, kind: 'body', title: 'Human body', eyebrow: 'Whole body', parent: null, systems: [], explanation: null, step: null, organ: null, action: { kind: 'body' } })
   for (const system of BODY_SYSTEM_SOURCE_WAVE) {
-    add({ id: systemNodeId(system.id), kind: 'system', title: `${system.label} system`, eyebrow: 'Body system', parent: BODY_NODE_ID, systems: [system.id], explanation: null, step: null, action: { kind: 'system', system: system.id } })
+    add({ id: systemNodeId(system.id), kind: 'system', title: `${system.label} system`, eyebrow: 'Body system', parent: BODY_NODE_ID, systems: [system.id], explanation: null, step: null, organ: null, action: { kind: 'system', system: system.id } })
+  }
+  const explained = new Set(ANATOMY_EXPLANATIONS.filter((x) => STRUCTURE_MESH[x.id]).map((x) => x.id))
+  for (const system of BODY_SYSTEM_SOURCE_WAVE) {
+    for (const target of system.targets) {
+      const entry = TARGET_MESH[`${system.id}/${target.id}`]
+      const layer = target.file.replace(/\.glb$/, '') as AtlasLayerId
+      if (!entry) { dropped.push(`${system.id}/${target.id}`); continue }
+      // A target whose mesh has a cited page is that page; it is not listed twice.
+      const page = entry.mesh ? explanationFor(entry.mesh) : undefined
+      if (page && explained.has(page.id)) continue
+      const id = nodes.has(target.id) || explained.has(target.id) ? `${system.id}-${target.id}` : target.id
+      add({
+        id, kind: 'organ', title: target.label, eyebrow: system.label, parent: systemNodeId(system.id), systems: [system.id],
+        explanation: null, step: null, organ: { layer, parts: entry.parts },
+        action: entry.mesh ? { kind: 'structure', mesh: entry.mesh, layer } : { kind: 'absent', system: system.id, layer },
+      })
+    }
   }
   for (const explanation of ANATOMY_EXPLANATIONS) {
     const target = STRUCTURE_MESH[explanation.id]
@@ -138,7 +261,7 @@ function build(): AtlasGraph {
     const home = read.systems[0]!
     add({
       id: explanation.id, kind: 'structure', title: explanation.title, eyebrow: SYSTEM_LABEL.get(home) ?? home,
-      parent: systemNodeId(home), systems: read.systems, explanation, step: null,
+      parent: systemNodeId(home), systems: read.systems, explanation, step: null, organ: null,
       action: { kind: 'structure', mesh: target.mesh, layer: target.layer },
     })
   }
@@ -146,7 +269,7 @@ function build(): AtlasGraph {
   for (const step of RENAL_PATH) {
     const id = RENAL_BELOW_ORGAN[step.id]
     if (!id) continue
-    add({ id, kind: 'scale', title: step.label, eyebrow: SCALE_EYEBROW[step.id] ?? 'Kidney', parent, systems: ['urinary'], explanation: null, step, action: { kind: 'renal', step: step.id } })
+    add({ id, kind: 'scale', title: step.label, eyebrow: SCALE_EYEBROW[step.id] ?? 'Kidney', parent, systems: ['urinary'], explanation: null, step, organ: null, action: { kind: 'renal', step: step.id } })
     parent = id
   }
   return { nodes, order, dropped }
@@ -174,7 +297,7 @@ export function childrenOf(id: string, graph: AtlasGraph = atlasGraph()): AtlasN
   if (!node) return []
   return graph.order
     .map((other) => graph.nodes.get(other)!)
-    .filter((other) => other.id !== id && (other.parent === id || (node.kind === 'system' && other.kind === 'structure' && other.systems.includes(node.systems[0]!))))
+    .filter((other) => other.id !== id && (other.parent === id || (node.kind === 'system' && (other.kind === 'structure' || other.kind === 'organ') && other.systems.includes(node.systems[0]!))))
 }
 
 /**

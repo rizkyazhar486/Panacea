@@ -322,10 +322,10 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
   nodeAction.current = (place) => {
     const action = place.action
     if (action.kind === 'body') { setSelectedStructure(null); setCouplingContext(null); setRenalStep(null); setSystemFocus(null); resetView(); return }
-    if (action.kind === 'system') {
+    if (action.kind === 'system' || action.kind === 'absent') {
       setScale('body'); setSelectedStructure(null); setCouplingContext(null); setRenalStep(null)
       const file = BODY_SYSTEM_SOURCE_WAVE.find((s) => s.id === action.system)?.targets[0]?.file
-      const spec = layerSpec((file?.replace(/\.glb$/, '') ?? null) as AtlasLayerId | null)
+      const spec = layerSpec(action.kind === 'absent' ? action.layer : (file?.replace(/\.glb$/, '') ?? null) as AtlasLayerId | null)
       if (spec) changeDepth(spec.peelRank)
       setFocusName(null); setRegionId('all'); sendCamera({ action: 'reset' })
       openSystem(action.system)
