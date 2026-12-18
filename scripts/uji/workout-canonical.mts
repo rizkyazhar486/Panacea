@@ -9,7 +9,7 @@ import { advanceGpsTrack, newGpsTrack, type GpsTrackState } from '../../src/lib/
 import { parseWorkouts, type ImportedWorkout } from '../../src/lib/workoutImport.ts'
 import type { GpsActivity } from '../../src/lib/types.ts'
 import {
-  classifySport, cleanHrSeries, forExternalModel, fromGpsTrack, fromImportedWorkout, fromLegacyGpsActivity,
+  classifySport, cleanHrSeries, dedupeWorkouts, forExternalModel, fromGpsTrack, fromImportedWorkout, fromLegacyGpsActivity,
   hrCoverage, nearestHr, toGpx, validateCanonicalWorkout, workoutId, WORKOUT_SCHEMA, type HrSample,
 } from '../../src/domains/personal-health/engine/workout/canonicalWorkout.ts'
 
@@ -224,6 +224,20 @@ await gagal('validasi_menolak_bentuk_rusak', () => {
 await gagal('id_deterministik', () => {
   assert.equal(workoutId('browser_gps', 1000.4, 'walk'), 'browser_gps:walk:1000')
   assert.throws(() => workoutId('browser_gps', Number.POSITIVE_INFINITY, 'run'), RangeError)
+})
+
+await gagal('gabung_sumber_pilih_yang_terkaya', () => {
+  const kaya = wGps
+  const ringkas = fromLegacyGpsActivity({ ...lama, at: new Date(T0 + 30_000).toISOString(), durSec: 600 })!
+  const lain = fromLegacyGpsActivity({ ...lama, at: new Date(T0 + 86_400_000).toISOString() })!
+  const sepeda = { ...ringkas, sport: 'cycle' as const, id: 'x' }
+  const hasil = dedupeWorkouts([[ringkas, lain], [kaya], [sepeda]])
+  assert.deepEqual(hasil.map((w) => w.id), [lain.id, kaya.id, 'x'].sort((a, b) => hasil.find((w) => w.id === b)!.startMs - hasil.find((w) => w.id === a)!.startMs))
+  assert.ok(hasil[0].startMs >= hasil[1].startMs && hasil[1].startMs >= hasil[2].startMs)
+  assert.ok(hasil.some((w) => w.id === kaya.id))
+  assert.ok(!hasil.some((w) => w.id === ringkas.id))
+  assert.equal(hasil.length, 3)
+  assert.deepEqual(dedupeWorkouts([]), [])
 })
 
 console.log('workout-canonical: semua lulus')
