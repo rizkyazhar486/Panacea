@@ -45,8 +45,9 @@ catatBerhasil(100)
 // store.ts: tidak lagi menelan kegagalan MongoDB, dan berkas rusak diamankan saat muat.
 const store = readFileSync('src/store.ts', 'utf8')
 assert.ok(!/updateOne\([^)]*\)[^\n]*\.catch\(\(\) => \{\}\)/.test(store), 'simpan MongoDB kembali menelan galat')
-assert.match(store, /catch \(e\) \{\s*\/\/[^\n]*\n\s*const ke = amankanBerkasRusak\(DB_PATH\)/, 'muat berkas rusak tidak mengamankan berkas')
-assert.match(store, /tulisAtomik\(DB_PATH, teks\)/, 'simpan berkas tidak atomik')
+// Berkas terenkripsi tanpa kunci yang cocok berhenti dulu (enkripsiDiam); berkas yang memang rusak tetap diamankan.
+assert.match(store, /catch \(e\) \{\s*(?:\/\/[^\n]*\n\s*if \(galatKunci\(e\)\)[^\n]*\n\s*)?\/\/[^\n]*\n\s*const ke = amankanBerkasRusak\(DB_PATH\)/, 'muat berkas rusak tidak mengamankan berkas')
+assert.match(store, /tulisAtomik\(DB_PATH, kunci \? segelTeks\(teks, kunci, 'data'\) : teks/, 'simpan berkas tidak atomik')
 console.log('simpanAman: tulis atomik, berkas rusak diamankan, kegagalan & ukuran tampak')
 
 // ── SEC-DATA-01 / SEC-DATA-02: Authenticated encrypted backup, tamper rejection, & real-server restore drill ──
