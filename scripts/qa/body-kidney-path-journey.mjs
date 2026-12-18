@@ -71,8 +71,11 @@ async function waitAtlas(page) {
 async function shot(page, file) { await page.screenshot({ path: `${OUT}/${file}.png` }) }
 
 async function pickKidney(page, vp) {
-  // On a phone the search sits inside the inspector sheet, which starts at its peek height.
-  await openInspector(page, vp)
+  // On a phone the stage starts simple; the search appears once "More" is pressed.
+  if (vp.isMobile) {
+    const more = page.locator('[data-atlas-more]')
+    if ((await more.count()) && (await more.getAttribute('aria-pressed')) !== 'true') await more.click()
+  }
   const search = page.locator('[data-atlas-search] input[role="searchbox"], button[aria-label="Search a structure"]').first()
   if ((await search.getAttribute('role')) !== 'searchbox') await search.click()
   const box = page.locator('[data-atlas-search] input[role="searchbox"]')
