@@ -15,6 +15,8 @@ import { STAGE_CSS, STAGE_ROOT_CLASS, TONE, eyebrow, glass, rootFrame, stageGlow
 export const SHEET_PEEK = 148
 /** Height of the strip under the wide canvas that carries the region chips (px). */
 const WIDE_STRIP = 66
+/** Room kept at the canvas's right edge for the viewer's own Spatial button, so the Key facts card never covers it (px). */
+const SPATIAL_GUTTER = 96
 /** A press that travels less than this is a tap on the handle, not a drag (px). */
 const TAP_SLOP = 6
 
@@ -125,12 +127,13 @@ export function WideStage({ plate, depth, viewer, search, rail, regionChips, ref
                 <div style={{ pointerEvents: 'auto', maxWidth: '60%', display: 'flex', alignItems: 'center', gap: 8 }}>{nodeBar}{search}</div>
                 <div style={{ pointerEvents: 'auto', display: 'flex', gap: 6 }}>{scaleControl}{cameraButtons}</div>
               </div>
-              <div style={{ position: 'absolute', left: 14, top: 72, bottom: WIDE_STRIP + 8, display: 'flex', flexDirection: 'column', justifyContent: nodeNav ? 'flex-start' : 'center', gap: 10, pointerEvents: 'none' }}>
-                {nodeNav && <div style={{ pointerEvents: 'auto', minHeight: 0, flex: '0 1 auto', display: 'flex' }}>{nodeNav}</div>}
-                <div style={{ pointerEvents: 'auto' }}>{rail}</div>
+              {/* The place list and the depth rail sit side by side, so neither squeezes the other to a sliver. */}
+              <div style={{ position: 'absolute', left: 14, top: 72, bottom: WIDE_STRIP + 8, display: 'flex', alignItems: nodeNav ? 'flex-start' : 'center', gap: 10, pointerEvents: 'none' }}>
+                {nodeNav && <div style={{ pointerEvents: 'auto', maxHeight: '100%', display: 'flex' }}>{nodeNav}</div>}
+                <div style={{ pointerEvents: 'auto', alignSelf: 'center' }}>{rail}</div>
               </div>
               {nodeFacts && (
-                <div className="as-panel-scroll" style={{ position: 'absolute', right: 14, top: 72, maxHeight: `calc(100% - ${72 + WIDE_STRIP + 16}px)`, overflowY: 'auto', pointerEvents: 'auto' }}>{nodeFacts}</div>
+                <div className="as-panel-scroll" style={{ position: 'absolute', right: SPATIAL_GUTTER, top: 72, maxHeight: `calc(100% - ${72 + WIDE_STRIP + 16}px)`, overflowY: 'auto', pointerEvents: 'auto' }}>{nodeFacts}</div>
               )}
               {overlay}
               <div style={{ position: 'absolute', left: 14, right: 14, bottom: 14, display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, pointerEvents: 'none' }}>
@@ -237,7 +240,7 @@ export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, re
               </>
             )}
             {!more && (nodeNav || nodeBar) && (
-              <div data-atlas-phone-nav style={{ position: 'absolute', top: 10, left: 10, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6, pointerEvents: 'auto' }}>
+              <div data-atlas-phone-nav style={{ position: 'absolute', top: 62, left: 10, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6, pointerEvents: 'auto' }}>
                 {nodeNav}
                 {nodeBar}
               </div>

@@ -80,6 +80,19 @@ async function expectPlace(page, id, screen, steps, label) {
   steps.push({ label, place: id, title, textChars: text.length })
 }
 
+async function noOverlap(page, label) {
+  const overlaps = await page.evaluate(() => {
+      const box = (el) => el.getBoundingClientRect()
+      const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+      const mine = [...document.querySelectorAll('[data-atlas-explore], [data-atlas-node-bar] button, [data-atlas-key-facts]')]
+      const theirs = [...document.querySelectorAll('[data-atlas-stage] select[data-scale-picker], [data-atlas-more], [data-spatial-hand-controls] button, button[aria-label="Reset to whole body"]')]
+      const found = []
+      for (const a of mine) for (const b of theirs) if (box(a).width && box(b).width && hit(box(a), box(b))) found.push(`${a.textContent?.trim().slice(0, 20)} × ${b.textContent?.trim().slice(0, 20) || b.getAttribute('aria-label')}`)
+      return found
+    })
+  assert.deepEqual(overlaps, [], `${label}: controls overlap: ${overlaps.join('; ')}`)
+}
+
 async function openSheet(page) {
   const sheet = page.locator('[data-atlas-sheet]')
   for (let i = 0; i < 3 && (await sheet.getAttribute('data-atlas-sheet')) === 'peek'; i += 1) {
@@ -253,6 +266,7 @@ async function journey(browser, screen) {
         await expectPlace(page, 'heart', screen, result.steps, 'cardiovascular → Heart')
         await page.waitForTimeout(1000)
         await page.screenshot({ animations: 'disabled', path: `${OUT}/ours-${screen.name}-heart.png` })
+        await noOverlap(page, 'Heart')
         result.cards.push(await cardShot(page, screen, 'heart', result.regression))
       }
     }
@@ -267,6 +281,10 @@ async function journey(browser, screen) {
     await waitAtlas(page)
     if (screen.isMobile) await openSheet(page)
     assert.equal(await page.locator('[data-atlas-key-facts="body"]').count(), 1, 'unknown address falls back to the whole body')
+
+    // Nothing the shell adds sits under another control (the first run on CI found Explore under the scale picker,
+    // and the Key facts card under the viewer's Spatial button).
+    await noOverlap(page, 'whole body')
 
     // Nothing the shell adds is cut off on a phone.
     if (screen.isMobile) {
