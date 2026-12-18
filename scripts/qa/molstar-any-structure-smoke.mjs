@@ -27,9 +27,28 @@ const metrics = { ok: false }
 try {
   const res = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60_000 })
   if (res && !res.ok()) throw new Error(`Body Explorer returned HTTP ${res.status()}`)
+  // Open the tab the way a person does, so any lazily revealed container opens too.
+  await page.getByRole('button', { name: 'Genome atlas', exact: true }).click()
   const panel = page.locator('section[aria-labelledby="molstar-open-title"]')
-  await panel.waitFor({ state: 'visible', timeout: 60_000 })
+  await panel.waitFor({ state: 'attached', timeout: 60_000 })
   await panel.scrollIntoViewIfNeeded()
+  try {
+    await panel.waitFor({ state: 'visible', timeout: 20_000 })
+  } catch (e) {
+    // Say which ancestor hides it instead of failing with "hidden".
+    const why = await panel.evaluate((el) => {
+      const chain = []
+      for (let n = el; n instanceof Element; n = n.parentElement) {
+        const cs = getComputedStyle(n)
+        const r = n.getBoundingClientRect()
+        if (cs.display === 'none' || cs.visibility === 'hidden' || cs.contentVisibility === 'hidden' || r.width === 0 || r.height === 0) {
+          chain.push(`${n.tagName.toLowerCase()}.${n.className}: display=${cs.display} visibility=${cs.visibility} contentVisibility=${cs.contentVisibility} box=${Math.round(r.width)}x${Math.round(r.height)}`)
+        }
+      }
+      return chain.slice(0, 5)
+    })
+    throw new Error(`panel stayed hidden; hiding ancestors: ${why.join(' || ') || 'none found'} (${e instanceof Error ? e.message : e})`)
+  }
 
   // Gene symbol is refused, and no structure source is contacted.
   await panel.getByLabel('PDB ID or UniProt accession').fill('TP53')
