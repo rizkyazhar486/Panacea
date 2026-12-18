@@ -5,7 +5,8 @@
 //   2. Jeda: perpindahan 300 m selama jeda TIDAK menambah jarak; lanjut, lap, selesai & simpan.
 //   3. GPX yang diunduh berisi titik rute dan segmen terpisah setelah jeda.
 //   4. Reload di tengah rekaman menampilkan "Continue recording", dan rekaman bisa dilanjutkan.
-//   5. Tidak ada galat halaman tak tertangani.
+//   5. Tab Pace 4 membaca lari tadi tanpa teks rusak (NaN/undefined).
+//   6. Tidak ada galat halaman tak tertangani.
 // Batas yang dicatat: GPS di sini disetel uji (bukan satelit), dan HR tidak diuji karena browser tidak punya sensornya.
 //
 // Jalankan seperti user-journey-e2e.mjs (server dev-login + vite preview), lalu:
@@ -119,6 +120,17 @@ try {
     assert.ok((await distance()) > before, 'rekaman tidak bertambah setelah dilanjutkan')
     await page.getByRole('button', { name: 'Finish & save' }).click()
     await page.getByText('Saved from accepted device GPS fixes').waitFor({ timeout: 10000 })
+  })
+
+  await step('Pace 4 membaca lari tadi tanpa teks rusak', async () => {
+    await page.goto(`${APP}#/latihan?t=pace4`)
+    await page.getByRole('button', { name: '5 km' }).waitFor({ timeout: 60000 })
+    await page.getByRole('button', { name: '5 km' }).click()
+    await page.getByText(/Last outdoor run/).waitFor({ timeout: 10000 })
+    await page.getByText('Stop running and get medical help').waitFor({ timeout: 5000 })
+    const text = await page.evaluate(() => document.body.innerText)
+    const bad = ['NaN', 'undefined', '[object Object]'].filter((x) => text.includes(x))
+    assert.deepEqual(bad, [])
   })
 
   await step('tanpa galat halaman tak tertangani', async () => { assert.deepEqual(errors, []) })
