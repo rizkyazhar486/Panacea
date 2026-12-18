@@ -105,6 +105,8 @@ export function GpsTracker() {
   const [message, setMessage] = useState('')
   const [tick, setTick] = useState(0)
   const [shareData, setShareData] = useState<ActivityShareData | null>(null)
+  // The share card opens only when asked; the route stays private by default.
+  const [shareOpen, setShareOpen] = useState(false)
   const [saved, setSaved] = useState(false)
   const [finished, setFinished] = useState<CanonicalWorkout | null>(null)
   const [recovery, setRecovery] = useState<Recovery>(null)
@@ -202,6 +204,7 @@ export function GpsTracker() {
     setMessage('')
     setSaved(false)
     setShareData(null)
+    setShareOpen(false)
     setFinished(null)
     if (!account) { setMessage('Sign in before recording an activity.'); return }
     if (!navigator.geolocation) { setMessage('This browser does not expose device geolocation.'); return }
@@ -294,6 +297,7 @@ export function GpsTracker() {
     setMessage('')
     setSaved(false)
     setShareData(null)
+    setShareOpen(false)
     setFinished(null)
   }
 
@@ -403,7 +407,7 @@ export function GpsTracker() {
             {active && <button onClick={() => finish()} className="flex-1 rounded-2xl bg-rose-600 py-3 text-sm font-black text-white active:scale-[.99]">Finish & save</button>}
             {phase === 'stopped' && <button onClick={reset} className="flex-1 rounded-2xl bg-neutral-100 py-3 text-sm font-black text-neutral-700 dark:bg-white/10 dark:text-white">New activity</button>}
             {phase === 'stopped' && finished && finished.route.length > 0 && <button onClick={downloadGpx} className="flex-1 rounded-2xl bg-neutral-100 py-3 text-sm font-black text-neutral-700 dark:bg-white/10 dark:text-white">Download GPX</button>}
-            {phase === 'stopped' && shareData && <button onClick={() => setShareData({ ...shareData })} className="flex-1 rounded-2xl bg-ink py-3 text-sm font-black text-white dark:bg-white dark:text-neutral-950">Share card</button>}
+            {phase === 'stopped' && shareData && <button onClick={() => setShareOpen(true)} className="flex-1 rounded-2xl bg-ink py-3 text-sm font-black text-white dark:bg-white dark:text-neutral-950">Share card</button>}
           </div>
         </div>
       </Card>
@@ -444,8 +448,8 @@ export function GpsTracker() {
 
       <GpsCompetition />
 
-      {shareData && phase === 'stopped' && (
-        <ActivityShareCard data={shareData} onClose={() => setShareData(null)} />
+      {shareData && shareOpen && phase === 'stopped' && (
+        <ActivityShareCard data={shareData} onClose={() => setShareOpen(false)} />
       )}
     </div>
   )
