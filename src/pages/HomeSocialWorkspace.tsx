@@ -8,6 +8,7 @@ import { HomeEssentialTools } from '../components/HomeEssentialTools'
 import { HomeVisualLanding } from '../components/HomeVisualLanding'
 import { RelWidgetRumah } from '../components/RelWidgetRumah'
 import { SuperPageLauncher } from '../components/SuperPageLauncher'
+import { HomeRoleEntry } from '../components/dashboard/HomeRoleEntry'
 import { PanaceaImageSlider } from '../components/PanaceaImageSlider'
 import { ThinkingOrb } from '../components/ThinkingOrb'
 import { SimpleModeInvite } from '../domains/simple-mode'
@@ -257,6 +258,7 @@ export function HomeSocialWorkspace() {
                   <HomeEssentialTools />
                 </div>
                 <SuperPageLauncher />
+                <HomeRoleEntry />
               </div>
             </div>
           </div>
