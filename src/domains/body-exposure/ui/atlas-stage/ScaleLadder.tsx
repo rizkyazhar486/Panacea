@@ -5,7 +5,7 @@
 
 import type { CSSProperties } from 'react'
 import {
-  MOLECULE_CHOICES, ORGANELLE_STYLE, SCALE_LEVELS, SPECIMENS,
+  MOLECULE_CHOICES, ORGANELLE_STYLE, SCALE_LEVELS, SPECIMENS, isComputed,
   type ScaleLevelId, type ScaleSpecimen,
 } from '../../engine/scale/scaleLadder'
 import { clinicalTests } from '../../engine/scale/clinicalLinks'
@@ -87,7 +87,7 @@ export function ScaleSource({ specimen, atomStyle, latestLab }: { specimen: Scal
   return (
     <div data-scale-source={specimen.id} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div>
-        <div style={eyebrow}>Real specimen</div>
+        <div style={eyebrow}>{isComputed(specimen) ? 'Computed structure' : 'Real specimen'}</div>
         <div style={{ fontSize: 16, fontWeight: 800, color: TONE.text, marginTop: 4 }}>{specimen.label}</div>
         <p style={paragraph}>{specimen.relation}</p>
       </div>

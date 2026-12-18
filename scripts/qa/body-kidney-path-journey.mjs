@@ -1,0 +1,204 @@
+// Your Body (/tubuh): jalur ginjal dari seluruh tubuh sampai molekul dan kembali, direkam di browser nyata.
+//
+// Dua build dari SHA yang berbeda dilayani bersamaan: BEFORE_URL (main) dan AFTER_URL (cabang ini). Untuk
+// perbandingan yang adil keduanya menjalani adegan yang SAMA dengan perangkat, ukuran layar dan kamera yang sama:
+// cari "Kidney", pilih ginjal kiri, lalu turun lewat pemilih tingkat (Tissue, Cell, Organelle, Molecule).
+// Build AFTER juga menjalani jalur lengkap lewat tombol langkahnya, lalu kembali ke seluruh tubuh, dan sekali
+// lagi tanpa WebGL (fallback).
+//
+// Yang diukur, per perangkat:
+//   firstAssetMs  — dari navigasi sampai kanvas atlas ada dan status "Loading anatomy…" hilang
+//   frame p95     — selang requestAnimationFrame selama 3 s pada seluruh tubuh dan pada organel (perangkat lunak
+//                   SwiftShader di runner CI; bukan angka GPU ponsel)
+// Gagal bila: langkah ginjal menampilkan spesimen organ lain, langkah kosong tidak menjelaskan alasannya,
+// label langkah terpotong pada 390 px, kembali tidak memulihkan seluruh tubuh, atau halaman melempar galat.
+import assert from 'node:assert/strict'
+import { mkdir, rename, writeFile } from 'node:fs/promises'
+
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || '@playwright/test')
+const OUT = process.env.KIDNEY_QA_OUTPUT || '/tmp/panacea-kidney-path'
+const BEFORE_URL = process.env.BEFORE_URL || ''
+const AFTER_URL = process.env.AFTER_URL || 'http://127.0.0.1:5180'
+await mkdir(OUT, { recursive: true })
+
+const ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-webgl', '--enable-unsafe-swiftshader']
+const VIEWPORTS = [
+  { name: 'desktop-1440x900', width: 1440, height: 900, isMobile: false, deviceScaleFactor: 1 },
+  { name: 'mobile-390x844', width: 390, height: 844, isMobile: true, deviceScaleFactor: 3 },
+]
+
+const session = () => {
+  const account = { email: 'body-kidney-qa@localhost.test', name: 'Body Kidney QA', role: 'pasien', isSubscriber: false, loggedAt: new Date().toISOString(), sex: 'L', dob: '1990-01-01' }
+  localStorage.setItem('panaceamed.session.v1', JSON.stringify({ account, loginAt: Date.now() }))
+  localStorage.setItem('panacea_onboarded_v1', '1')
+  localStorage.setItem('panacea_assessment_prompt_v1', '1')
+  const today = new Date()
+  localStorage.setItem('pmd-quote-seen-date', `${today.getFullYear()}-${today.getMonth() + 1}-${today.getDate()}`)
+}
+
+async function frameP95(page, ms = 3000) {
+  return page.evaluate((duration) => new Promise((resolve) => {
+    const gaps = []
+    let last = performance.now()
+    const start = last
+    const tick = (t) => {
+      gaps.push(t - last); last = t
+      if (t - start < duration) requestAnimationFrame(tick)
+      else { gaps.sort((a, b) => a - b); resolve({ frames: gaps.length, p50: gaps[Math.floor(gaps.length * 0.5)], p95: gaps[Math.floor(gaps.length * 0.95)] }) }
+    }
+    requestAnimationFrame(tick)
+  }), ms)
+}
+
+async function openInspector(page, vp) {
+  if (!vp.isMobile) return
+  const sheet = page.locator('[data-atlas-sheet]')
+  for (let i = 0; i < 3 && (await sheet.getAttribute('data-atlas-sheet')) !== 'full'; i += 1) {
+    await sheet.locator('button[aria-expanded]').first().focus()
+    await page.keyboard.press('Enter')
+    await page.waitForTimeout(400)
+  }
+}
+
+async function waitAtlas(page) {
+  await page.waitForFunction(() => {
+    const stage = document.querySelector('[data-atlas-stage]')
+    return Boolean(stage && (stage.querySelector('canvas') || /could not start 3D|could not be prepared/.test(stage.textContent ?? '')))
+  }, null, { timeout: 90_000 })
+  await page.waitForFunction(() => ![...document.querySelectorAll('[role="status"]')].some((n) => /Loading anatomy/.test(n.textContent ?? '')), null, { timeout: 120_000 })
+  return Date.now() - t0
+}
+
+async function shot(page, file) { await page.screenshot({ path: `${OUT}/${file}.png` }) }
+
+async function pickKidney(page) {
+  const search = page.locator('[data-atlas-search] input[role="searchbox"], button[aria-label="Search a structure"]').first()
+  if ((await search.getAttribute('role')) !== 'searchbox') await search.click()
+  const box = page.locator('[data-atlas-search] input[role="searchbox"]')
+  await box.fill('Kidney')
+  await page.locator('[role="group"][aria-label="Matching structures"] button').filter({ hasText: /Kidney.*left/i }).first().click({ timeout: 60_000 })
+  await page.waitForTimeout(1500)
+}
+
+async function level(page, value) {
+  await page.locator('select[data-scale-picker]').selectOption(value)
+  await page.waitForTimeout(1500)
+  const viewer = page.locator('[data-scale-viewer]')
+  if (await viewer.count()) await page.waitForFunction(() => document.querySelector('[data-scale-viewer]')?.getAttribute('data-scale-status') !== 'loading', null, { timeout: 60_000 })
+  return {
+    specimen: (await viewer.count()) ? await viewer.getAttribute('data-scale-viewer') : null,
+    status: (await viewer.count()) ? await viewer.getAttribute('data-scale-status') : null,
+    empty: (await page.locator('[data-renal-empty]').count()) ? await page.locator('[data-renal-empty]').getAttribute('data-renal-empty') : null,
+  }
+}
+
+async function run(build, base, vp, { webgl = true, fullPath = false } = {}) {
+  const tag = `${build}-${vp.name}${webgl ? '' : '-nowebgl'}`
+  const browser = await chromium.launch({ headless: true, args: ARGS, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}) })
+  const context = await browser.newContext({
+    viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: vp.deviceScaleFactor, isMobile: vp.isMobile, hasTouch: vp.isMobile,
+    recordVideo: { dir: `${OUT}/video-tmp`, size: { width: vp.width, height: vp.height } }, reducedMotion: 'no-preference',
+  })
+  await context.addInitScript(session)
+  if (!webgl) await context.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (type, ...rest) { return /webgl/.test(String(type)) ? null : original.call(this, type, ...rest) }
+  })
+  const page = await context.newPage()
+  const errors = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  const result = { build, viewport: vp.name, webgl, steps: [] }
+  try {
+    const t0 = Date.now()
+    await page.goto(`${base}/#/tubuh`, { waitUntil: 'domcontentloaded' })
+    await waitAtlas(page)
+    result.firstAssetMs = Date.now() - t0
+    if (webgl) result.frameBody = await frameP95(page)
+    await shot(page, `${tag}-01-body`)
+
+    // Adegan yang sama untuk sebelum dan sesudah: pilih ginjal kiri, lalu turun tingkat.
+    await pickKidney(page)
+    await shot(page, `${tag}-02-kidney`)
+    for (const [value, n] of [['tissue', '03'], ['cell', '04'], ['organelle', '05'], ['molecule', '06']]) {
+      const seen = await level(page, value)
+      result.steps.push({ scene: 'picker', level: value, ...seen })
+      if (webgl && value === 'organelle' && seen.status === 'ready') result.frameOrganelle = await frameP95(page)
+      await shot(page, `${tag}-${n}-${value}`)
+    }
+    await level(page, 'body')
+
+    if (fullPath) {
+      // Ginjal masih terpilih dari adegan sebelumnya, jadi panel jalur sudah tampil; langkah 1 adalah titik mulai.
+      await openInspector(page, vp)
+      if (await page.locator('[data-renal-path-begin]').count()) await page.locator('[data-renal-path-begin]').click()
+      else await page.locator('[data-renal-step="tubuh"]').click()
+      await openInspector(page, vp)
+      const ids = await page.locator('[data-renal-step]').evaluateAll((ns) => ns.map((n) => n.getAttribute('data-renal-step')))
+      assert.deepEqual(ids, ['tubuh', 'sistem-urinaria', 'ginjal', 'korteks-nefron', 'jaringan', 'sel', 'organel', 'molekul'])
+      // Label langkah tidak terpotong.
+      const clipped = await page.locator('[data-renal-step] span span').evaluateAll((ns) => ns.filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent))
+      result.clippedLabels = clipped
+      let i = 10
+      for (const id of ids) {
+        await openInspector(page, vp)
+        await page.locator(`[data-renal-step="${id}"]`).click()
+        await page.waitForTimeout(1800)
+        const viewer = page.locator('[data-scale-viewer]')
+        if (await viewer.count()) await page.waitForFunction(() => document.querySelector('[data-scale-viewer]')?.getAttribute('data-scale-status') !== 'loading', null, { timeout: 60_000 })
+        const step = {
+          scene: 'path', id,
+          active: await page.locator('[data-renal-step][aria-current="step"]').getAttribute('data-renal-step'),
+          specimen: (await viewer.count()) ? await viewer.getAttribute('data-scale-viewer') : null,
+          status: (await viewer.count()) ? await viewer.getAttribute('data-scale-status') : null,
+          empty: (await page.locator('[data-renal-empty]').count()) ? await page.locator('[data-renal-empty]').getAttribute('data-renal-empty') : null,
+          note: await page.locator('[data-renal-step-note]').getAttribute('data-renal-step-note'),
+        }
+        result.steps.push(step)
+        await shot(page, `${tag}-${i}-path-${id}`); i += 1
+      }
+      await openInspector(page, vp)
+      await page.locator('[data-renal-back]').click()
+      await page.waitForTimeout(1500)
+      result.backToBody = {
+        level: await page.locator('select[data-scale-picker]').inputValue(),
+        pathPanel: await page.locator('[data-renal-path]').count(),
+      }
+      await shot(page, `${tag}-${i}-back`)
+    }
+  } finally {
+    result.pageErrors = errors
+    const video = page.video()
+    await context.close()
+    await browser.close()
+    if (video) await rename(await video.path(), `${OUT}/${tag}.webm`).catch(() => {})
+  }
+  return result
+}
+
+const evidence = []
+for (const vp of VIEWPORTS) {
+  if (BEFORE_URL) evidence.push(await run('before', BEFORE_URL, vp))
+  evidence.push(await run('after', AFTER_URL, vp, { fullPath: true }))
+  evidence.push(await run('after', AFTER_URL, vp, { fullPath: true, webgl: false }))
+}
+await writeFile(`${OUT}/kidney-path-evidence.json`, JSON.stringify(evidence, null, 2))
+
+// Penilaian setelah semua rekaman tersimpan, agar bukti tetap ada walau gagal.
+for (const r of evidence) {
+  console.log(`kidney-path: ${r.build} ${r.viewport} webgl=${r.webgl} firstAssetMs=${r.firstAssetMs} p95Body=${r.frameBody?.p95?.toFixed?.(1)} p95Organelle=${r.frameOrganelle?.p95?.toFixed?.(1)} errors=${r.pageErrors.length}`)
+  if (r.build !== 'after') continue
+  assert.deepEqual(r.pageErrors, [], `${r.viewport}: galat halaman`)
+  const picker = Object.fromEntries(r.steps.filter((s) => s.scene === 'picker').map((s) => [s.level, s]))
+  assert.equal(picker.tissue.empty, 'jaringan', `${r.viewport}: jaringan ginjal harus kosong, bukan ${picker.tissue.specimen}`)
+  assert.equal(picker.cell.empty, 'sel', `${r.viewport}: sel ginjal harus kosong, bukan ${picker.cell.specimen}`)
+  if (r.webgl) {
+    assert.equal(picker.organelle.specimen, 'organelle-kidney-cortex')
+    assert.equal(picker.molecule.specimen, 'atp')
+  }
+  const path = r.steps.filter((s) => s.scene === 'path')
+  for (const s of path) assert.equal(s.active, s.id === 'tubuh' ? 'tubuh' : s.id, `${r.viewport}: langkah aktif ${s.id}`)
+  for (const s of path.filter((x) => ['jaringan', 'sel'].includes(x.id))) assert.equal(s.empty, s.id)
+  assert.deepEqual(r.clippedLabels, [], `${r.viewport}: label terpotong`)
+  assert.deepEqual(r.backToBody, { level: 'body', pathPanel: 0 }, `${r.viewport}: kembali ke seluruh tubuh`)
+}
+console.log(JSON.stringify({ runs: evidence.length, output: OUT }))

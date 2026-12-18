@@ -10,6 +10,7 @@
 import jumlahAtlas from '../../../data/jumlahAtlas.json' with { type: 'json' }
 import { ORGAN_FOCUS } from '../../../lib/organFocus'
 import { MULTISCALE_CAUSAL_EDGES, MULTISCALE_ENTITY_REGISTRY } from '../../../engines/reality-view/multiscaleRealityGraph'
+import { summarizeBodyScaleCoverage, type BodyScaleCoverageSummary } from './bodyScaleCoverageMatrix'
 
 export type ScientificScaleLevelId =
   | 'L01_PARTICLE'
@@ -229,6 +230,8 @@ export interface MultiscaleCoverageLedger {
   readonly provenanceCoveragePct: number
   readonly clinicalValidationStatus: 'C6_DEFERRED_NOT_CLINICALLY_VALIDATED'
   readonly unmeasuredDenominators: readonly string[]
+  /** Yang bisa DILIHAT di stage Your Body: sistem × skala dengan penyebut eksplisit (bodyScaleCoverageMatrix.ts). */
+  readonly viewableSystemScale: BodyScaleCoverageSummary
 }
 
 /**
@@ -264,5 +267,6 @@ export function computeMultiscaleCoverageLedger(): MultiscaleCoverageLedger {
       'Whole-body cell-atlas geometric registration (UNKNOWN — conceptual ontology bridge only)',
       'Prospective human clinical validation (C6_DEFERRED)',
     ],
+    viewableSystemScale: summarizeBodyScaleCoverage(),
   }
 }
