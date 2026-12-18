@@ -6,7 +6,7 @@
 //   - prediksi Riegel dalam rentang; tanpa tren membaik tidak ada perkiraan waktu.
 import assert from 'node:assert/strict'
 import {
-  aerobicDecoupling, effortPoints, efficiencyOf, hrAtMatchedPace, linearTrend, pace4Status, predictTargetPace,
+  aerobicDecoupling, autoTargetKm, effortPoints, efficiencyOf, hrAtMatchedPace, linearTrend, pace4Status, predictTargetPace,
   PACE4_SEC_PER_KM, type EffortPoint,
 } from '../../src/domains/personal-health/engine/workout/paceGoal.ts'
 import type { CanonicalWorkout, MetricValue, RoutePoint } from '../../src/domains/personal-health/engine/workout/canonicalWorkout.ts'
@@ -139,6 +139,16 @@ await gagal('status_membaik_memberi_rentang_minggu', () => {
 await gagal('status_sudah_mencapai_target', () => {
   const s = pace4Status([run({ day: 2, km: 5, pace: 230, hr: 170 })], 5, NOW)
   assert.deepEqual(s.weeksToTarget, { low: 0, high: 0 })
+})
+
+await gagal('target_otomatis_dari_lari_terpanjang', () => {
+  assert.equal(autoTargetKm([], NOW), 5)
+  assert.equal(autoTargetKm([run({ day: 3, km: 8, pace: 330 })], NOW), 10)
+  assert.equal(autoTargetKm([run({ day: 3, km: 16, pace: 360 })], NOW), 21.1)
+  assert.equal(autoTargetKm([run({ day: 50, km: 16, pace: 360 })], NOW), 5) // di luar 6 minggu
+  assert.equal(autoTargetKm([run({ day: 3, km: 16, pace: 360, env: 'indoor' })], NOW), 5)
+  assert.equal(autoTargetKm([run({ day: 3, km: 6.99, pace: 330 })], NOW), 5)
+  assert.throws(() => autoTargetKm([], Number.NaN), RangeError)
 })
 
 console.log('pace-goal: semua lulus')
