@@ -357,7 +357,7 @@ export function GpsTracker() {
               <h2 className="mt-1 text-lg font-black text-ink dark:text-white">Track the route, not a guessed workout</h2>
               <p className="mt-1 text-[12px] leading-relaxed text-neutral-500">Coordinates and GPS accuracy come from the device. Distance, moving time, pace and splits are derived from accepted fixes. Poor fixes and impossible jumps are discarded.</p>
             </div>
-            <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-black ${phase === 'recording' ? 'bg-rose-100 text-rose-700' : phase === 'paused' ? 'bg-amber-100 text-amber-800' : 'bg-neutral-100 text-neutral-500 dark:bg-white/10'}`}>
+            <span data-testid="gps-phase" data-phase={phase} className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-black ${phase === 'recording' ? 'bg-rose-100 text-rose-700' : phase === 'paused' ? 'bg-amber-100 text-amber-800' : 'bg-neutral-100 text-neutral-500 dark:bg-white/10'}`}>
               {phase === 'recording' ? '● RECORDING' : phase === 'paused' ? 'PAUSED' : phase === 'stopped' ? 'FINISHED' : 'READY'}
             </span>
           </div>
@@ -376,7 +376,7 @@ export function GpsTracker() {
 
         <div className="p-4">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            <Metric label="Distance" value={distKm ? distKm.toFixed(2) : '0.00'} unit="km" provenance="Derived" />
+            <Metric testId="gps-distance-km" label="Distance" value={distKm ? distKm.toFixed(2) : '0.00'} unit="km" provenance="Derived" />
             <Metric label="Moving time" value={fmtDuration(movingSec)} provenance="Derived" />
             <Metric label={phase === 'recording' ? 'Live pace' : 'Avg pace'} value={fmtPace(phase === 'recording' ? livePace : avgPace)} unit="/km" provenance="Derived" />
             <Metric label="Time" value={fmtDuration(elapsedSec)} provenance="Clock, pauses excluded" />
@@ -451,9 +451,9 @@ export function GpsTracker() {
   )
 }
 
-function Metric({ label, value, unit, provenance }: { label: string; value: string; unit?: string; provenance: string }) {
+function Metric({ label, value, unit, provenance, testId }: { label: string; value: string; unit?: string; provenance: string; testId?: string }) {
   return (
-    <div className="rounded-2xl bg-neutral-50 p-3 dark:bg-white/[.05]">
+    <div data-testid={testId} data-value={value} className="rounded-2xl bg-neutral-50 p-3 dark:bg-white/[.05]">
       <div className="text-[9px] font-black uppercase tracking-wide text-neutral-500">{label}</div>
       <div className="mt-2 flex items-baseline gap-1"><span className="text-2xl font-black tabular-nums text-ink dark:text-white">{value}</span>{unit && <span className="text-[10px] font-bold text-neutral-400">{unit}</span>}</div>
       <div className="mt-1 text-[9px] font-bold text-neutral-400">{provenance}</div>
