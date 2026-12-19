@@ -82,6 +82,7 @@ async function scenario(label: string, env: Record<string, string>, run: (ctx: {
     await run({ call: s.call, owner, doctor, patient, unverified })
     // Bukti jaringan dari sisi server: tidak ada satu pun panggilan fetch yang benar-benar keluar.
     const health = (await s.call('GET', '/api/health')).body
+    assert.equal(health.deploymentProfile, 'hospital', `${label}: /api/health tells the browser it is a hospital deployment`)
     const vendor = (health.egress?.vendor ?? []) as Array<{ host: string; panggilan: number; ditolak?: number }>
     assert.deepEqual(vendor.filter((v) => v.panggilan > 0), [], `${label}: no outbound fetch left the server`)
     assert.ok(!vendor.some((v) => /anthropic|openrouter|openai/.test(v.host)), `${label}: public AI was never even attempted`)
