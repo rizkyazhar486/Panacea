@@ -172,6 +172,14 @@ async function run(build, base, vp, { webgl = true, fullPath = false } = {}) {
     if (fullPath) {
       // Ginjal masih terpilih dari adegan sebelumnya, jadi panel jalur sudah tampil; langkah 1 adalah titik mulai.
       await openInspector(page, vp)
+      // The path belongs to Anatomy. A mobile inspector can reopen on Physiology
+      // after returning from the scale picker (including the no-WebGL fallback).
+      const anatomy = page.getByRole('tablist', { name: 'Atlas stage' }).getByRole('tab', { name: '1. Anatomy', exact: true })
+      if (await anatomy.getAttribute('aria-selected') !== 'true') {
+        await press(page, anatomy, vp, 'open anatomy for kidney path')
+      }
+      await page.locator('[data-renal-path-begin], [data-renal-step="tubuh"]').first().waitFor({ state: 'visible' })
+      assert.equal(await anatomy.getAttribute('aria-selected'), 'true', 'expected Anatomy before the kidney path')
       if (await page.locator('[data-renal-path-begin]').count()) await press(page, page.locator('[data-renal-path-begin]'), vp, 'begin path')
       else await press(page, page.locator('[data-renal-step="tubuh"]'), vp, 'step tubuh')
       await openInspector(page, vp)
