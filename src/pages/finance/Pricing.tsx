@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useStore } from '../../lib/store'
 import { Card, SectionTitle, Badge, Button } from '../../components/ui'
 import { IconWallet, IconStethoscope, IconHeart } from '../../components/icons'
 import { MANUAL_BANK } from '../../lib/payment'
@@ -6,11 +8,9 @@ import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 
 // In-app pricing page (mirrors the public landing page's "Layanan & Harga"
 // section, but for already-logged-in users browsing under Layanan). Each
-// tier links to the concrete feature that actually carries its price today
-// — there's no separate "subscribe to Plus/Pro" billing flow yet, so this
-// routes people to Nutrition (Longevity sub), Billing (chronic sub), and
-// Clinical Calculators (its own paywall) rather than promising a purchase
-// button this page can't fulfill.
+// paid tier buys from the server PNC wallet (POST /api/subscriptions/purchase-pnc):
+// the wallet is funded by an owner-approved bank transfer in Billing, so the
+// money is real and the server alone writes the plan expiry.
 type Tier = {
   name: string
   tagline: string
@@ -19,6 +19,7 @@ type Tier = {
   features: string[]
   cta: string
   to: string
+  plan?: 'plus' | 'pro'
   highlight?: boolean
 }
 
@@ -47,8 +48,9 @@ const TIERS: Tier[] = [
       '2× In-depth AI Consultations per month (worth Rp98,000)',
       'Full access to Clinical Calculators (beyond the free quota)',
     ],
-    cta: 'Subscribe in Nutrition',
-    to: '/nutrition',
+    cta: 'Subscribe with 49 PNC',
+    to: '/billing',
+    plan: 'plus',
   },
   {
     name: 'Pro',
@@ -61,17 +63,35 @@ const TIERS: Tier[] = [
       'Unlimited In-depth AI Consultations',
       'Priority support',
     ],
-    cta: 'Subscribe in Billing',
+    cta: 'Subscribe with 199 PNC',
     to: '/billing',
+    plan: 'pro',
   },
 ]
 
 export function Pricing() {
   const navigate = useNavigate()
+  const { buySubscription } = useStore()
+  const [busy, setBusy] = useState<string | null>(null)
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  async function choose(t: Tier) {
+    if (!t.plan) { navigate(t.to); return }
+    setBusy(t.plan); setMsg(null)
+    const r = await buySubscription(t.plan)
+    setBusy(null)
+    setMsg(r.ok ? { ok: true, text: `${t.name} is active for 30 days.` } : { ok: false, text: r.reason ?? 'Payment failed.' })
+  }
   return (
     <div className="mx-auto max-w-2xl space-y-4 p-4">
       <SectionTitle icon={<IconWallet size={20} />} title="Services & Pricing" subtitle="Three simple plans — pick what fits, move up or down at any time" />
       <BatasKlaimKesehatan permukaan="care.pricing" />
+
+      {msg && (
+        <div role="status" className={`rounded-xl px-4 py-3 text-sm ${msg.ok ? 'bg-brand-50 text-brand-dark' : 'bg-red-50 text-red-700'}`}>
+          {msg.text}
+          {!msg.ok && <button type="button" className="ml-2 font-bold underline" onClick={() => navigate('/billing')}>Top up in Billing</button>}
+        </div>
+      )}
 
       <div className="grid gap-4">
         {TIERS.map((t) => (
@@ -97,8 +117,8 @@ export function Pricing() {
                 </li>
               ))}
             </ul>
-            <Button className="mt-4 w-full" variant={t.highlight ? 'primary' : 'outline'} onClick={() => navigate(t.to)}>
-              {t.cta}
+            <Button className="mt-4 w-full" variant={t.highlight ? 'primary' : 'outline'} disabled={busy !== null} onClick={() => void choose(t)}>
+              {busy === t.plan && t.plan ? 'Processing…' : t.cta}
             </Button>
           </Card>
         ))}
