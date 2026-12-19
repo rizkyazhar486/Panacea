@@ -608,6 +608,7 @@
    "acceptance": "SHA yang berjalan di staging/produksi sama dengan SHA main dan smoke perjalanan kritis lulus",
    "status": "REPORTED",
    "evidence": [
+    "2026-12-20 WIB. Main a4cdf478. Pages 50459947656 failed by 9 gzip bytes. Both public markers read a4cdf478 via proxy, API f3f16157 has identical server and render.yaml. Challenge on #3388 run 50507559404 unresolved. No controlled live write/readback.",
     "Workflow Vercel Prebuilt Production hijau, tetapi belum diverifikasi independen (catatan awal)",
     "Penanda build: scripts/vite/buildMarker.mjs menulis build.json (SHA 40-heksadesimal atau null, tidak pernah dikarang) pada tiap build (#2581); alat baca-saja scripts/qa/verify-deployed-sha.mjs membandingkan SHA frontend (build.json) dan backend (/api/health build.commit) dengan main, dengan klasifikasi setara/ancestor (#2609).",
     "Rilis produksi memverifikasi dirinya: langkah 'Verify deployed build marker equals the built commit' (scripts/qa/verify-build-marker.mjs, #2610) membandingkan build.json artefak yang dideploy dengan github.sha; status DEPLOYED_SMOKE_VERIFIED mensyaratkannya; harness scripts/qa/vercel-release-outcomes.test.mjs (15 kasus) dan scripts/uji/verify-build-marker.mts (HTTP nyata lokal + mutan) menjaganya.",
@@ -664,6 +665,7 @@
    "acceptance": "Audit dan perbaiki halaman aktif yang masuk cakupan perjalanan kritis serta navigasi global dengan desain adaptif yang konsisten: tipografi, token warna PanaceaMed, hirarki visual, fokus dan keyboard, label semantik, kontras WCAG 2.2 AA, target sentuh sekurangnya 44px sesuai standar repo, responsivitas 390x844 dan desktop tanpa overflow, state kosong atau loading atau error, pembatalan atau pemulihan, dan reduced motion. Lampirkan inventaris halaman, hasil audit aksesibilitas otomatis ditambah pemeriksaan manual terarah, regresi screenshot lintas viewport dan tema, serta pengukuran performa yang metodologinya tercatat. Temuan kritis harus dituntaskan atau tetap berstatus belum VERIFIED; hindari klaim validasi pengguna yang tidak diuji.",
    "status": "REPORTED",
    "evidence": [
+    "2026-12-20 WIB. #3386 db54b537 job 155708110198 Home mobile 79/83 requests with TBT 213 ms versus 200 ms target. Desktop 78/81. Candidate remains unmerged.",
     "scripts/qa/ux-audit.mjs + governance/UX_AUDIT_BASELINE.json (CI `ux-audit`, fail-closed tanpa baseline): overflow halaman 0, kontrol tanpa nama 0, target sentuh <44px mobile 0 (src/styles/touch-targets.css, #2568), animasi berjalan di bawah reduced-motion 0 (#2574); blok teks <24px 0 (panel Body Exposure 78px di 1440 diperbaiki dengan container query; ratchet 8 -> 0).",
     "scripts/qa/kontras-wcag.mjs + governance/KONTRAS_BASELINE.json (#2570): kontras diukur dan tidak boleh naik dari baseline.",
     "scripts/qa/theme-parity.mjs + governance/THEME_PARITY_BASELINE.json (#2573): paritas terang/gelap lintas halaman (teks sama 0 beda, tanpa layar kosong/overflow).",

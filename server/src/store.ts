@@ -1,5 +1,6 @@
 // Minimal file-backed persistence (no native deps). For production swap for a
 // real database (Postgres/SQLite). Suitable for the demo backend.
+import { decidePurchase, entitlementsFrom, type PlanId } from './domains/payments/subscriptions.js'
 import { isSignedCarePlan } from './domains/clinical-records/carePlan.js'
 import { readFileSync, existsSync, appendFileSync, mkdirSync } from 'node:fs'
 import { isiConnect, muatConnect, pasangPenyimpan } from './connect.js'
@@ -132,7 +133,12 @@ function seedPatients(): any[] {
   return []
 }
 
+type SubscriptionReceipt = ReturnType<typeof entitlementsFrom> & {
+  ok: true; purchaseId: string; plan: PlanId; expires: string; balance: number
+}
+
 interface DB {
+  subscriptionReceipts?: Record<string, SubscriptionReceipt>
   users: User[]
   wallets: Record<string, number> // userId -> PNC balance
   txs: Tx[]
@@ -775,6 +781,59 @@ export function txsFor(userId: string): Tx[] {
   return db.txs.filter((t) => t.userId === userId).slice(0, 100)
 }
 
+// Only the isolated, single-writer file fixture has a synchronous commit point.
+// The normal Mongo queue spans collections and cannot acknowledge this operation.
+// Never fall back from Mongo or production to a local wallet.
+export function settleSubscription(user: User, plan: unknown, purchaseId: unknown, rate: number) {
+  if (typeof purchaseId !== 'string' || !/^[A-Za-z0-9_-]{16,96}$/.test(purchaseId)) {
+    return { status: 400, body: { error: 'invalid_purchase_id' } }
+  }
+  if (mongoCol || process.env.MONGODB_URI || process.env.NODE_ENV !== 'development' ||
+      process.env.PNC_SUBSCRIPTION_MODE !== 'isolated-file' || !process.env.PANACEA_DATA_FILE) {
+    return { status: 503, body: { error: 'atomic_subscription_storage_required' } }
+  }
+  const key = JSON.stringify([user.id, purchaseId])
+  const receipt = db.subscriptionReceipts?.[key]
+  if (receipt) return receipt.plan === plan
+    ? { status: 200, body: receipt }
+    : { status: 409, body: { error: 'purchase_id_conflict' } }
+
+  const now = new Date()
+  const decision = decidePurchase({ plan, balancePnc: balance(user.id), tokenToIdr: rate, settings: getSettings(user.id), now })
+  if (!decision.ok) {
+    const { ok: _ok, status, ...body } = decision
+    return { status, body }
+  }
+  // No await or external callbacks between reading the balance and committing.
+  // Stage only the collections touched by the canonical mutators. A queued
+  // microtask can only observe the committed snapshot or the restored original.
+  const previous = db
+  const pending = simpanTertunda
+  const { pricePnc, newExpiry, plan: selected } = decision
+  try {
+    db = { ...previous, wallets: { ...previous.wallets }, txs: [...previous.txs],
+      settings: { ...previous.settings }, subscriptionReceipts: { ...previous.subscriptionReceipts } }
+    ;(db as any).audit = [...((previous as any).audit ?? [])]
+    saveSettings(user.id, { [selected.settingKey]: newExpiry })
+    credit(user.id, -pricePnc, 'purchase', `Langganan ${selected.name} ${selected.days} hari (${pricePnc} PNC)`, purchaseId)
+    // Archive rotation is external I/O. Defer it to the next normal audit.
+    appendAudit(user, 'subscription.purchase', `${selected.id} · ${pricePnc} PNC · ${newExpiry} · ${purchaseId}`, false)
+    const body: SubscriptionReceipt = { ok: true, plan: selected.id, purchaseId, expires: newExpiry,
+      ...entitlementsFrom(getSettings(user.id), now), balance: balance(user.id) }
+    db.subscriptionReceipts![key] = body
+    db.connect = isiConnect()
+    const json = JSON.stringify(db, null, 2)
+    const k = kunciDiam()
+    tulisAtomik(DB_PATH, k ? segelTeks(json, k, 'data') : json, 0o600)
+    simpanTertunda = false
+    return { status: 200, body }
+  } catch {
+    db = previous
+    simpanTertunda = pending
+    return { status: 503, body: { error: 'subscription_commit_failed' } }
+  }
+}
+
 export function credit(userId: string, amountPnc: number, type: TxType, note: string, ref?: string) {
   db.wallets[userId] = (db.wallets[userId] ?? 0) + amountPnc
   db.txs.unshift({ id: uid(), userId, type, amountPnc, note, at: new Date().toISOString(), ref })
@@ -1100,6 +1159,9 @@ export interface AuditEntry {
 let kunciRantaiCache: ReturnType<typeof kunciRantaiAudit> | undefined
 const kunciRantai = () => (kunciRantaiCache === undefined ? (kunciRantaiCache = kunciRantaiAudit(process.env)) : kunciRantaiCache)
 export function addAudit(user: User, action: string, target?: string) {
+  appendAudit(user, action, target, true)
+}
+function appendAudit(user: User, action: string, target: string | undefined, rotate: boolean) {
   if (!(db as any).audit) (db as any).audit = []
   const audit: AuditEntry[] = (db as any).audit
   const butir: AuditEntry = { id: uid(), at: new Date().toISOString(), userId: user.id, userEmail: user.email, action, target }
@@ -1107,7 +1169,7 @@ export function addAudit(user: User, action: string, target?: string) {
   audit.unshift(k ? { ...butir, ...segelAudit(butir, audit[0]?.h, k) } : butir)
   // Retain the bounded hot set; archive overflow with the existing clinical-audit sink.
   // Retention/deletion periods remain a separate owner-governed policy decision.
-  if (audit.length > 5000) {
+  if (rotate && audit.length > 5000) {
     const evicted = audit.slice(5000)
     // File-mode append failure must not destroy the only copy of the audit history.
     if (arsipkan('audit', evicted)) audit.splice(5000)

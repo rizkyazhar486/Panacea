@@ -1,6 +1,8 @@
 // Plus / Pro subscriptions over real HTTP, paid from the PNC wallet.
 // Money path: exact debit, refusal changes nothing, renewal stacks onto paid days, no cross-account grant,
 // and the client can still not write the expiry itself. Synthetic accounts; top-ups use the owner-approval route.
+import { randomUUID } from 'node:crypto'
+import { readFileSync, mkdirSync, rmSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { startIsolatedServer } from './support/isolatedServer.ts'
 import { decidePurchase, entitlementsFrom, extendExpiry, planPricePnc, SUBSCRIPTION_PLANS } from '../src/domains/payments/subscriptions.ts'
@@ -46,7 +48,7 @@ for (const plan of ['plus','pro'] as const) {
 
 // --- real HTTP ------------------------------------------------------------
 const ownerEmail = 'subs-owner@localhost.test'
-const running = await startIsolatedServer('subscriptions', ownerEmail)
+const running = await startIsolatedServer('subscriptions', ownerEmail, { env: { PNC_SUBSCRIPTION_MODE: 'isolated-file' } })
 try {
   const { call } = running
   const login = async (email: string) => {
@@ -58,7 +60,8 @@ try {
   const buyer = await login('subs-buyer@localhost.test')
   const other = await login('subs-other@localhost.test')
   const me = async (t: string) => (await call('GET', '/api/subscriptions/me', t)).body
-  const buy = (t: string, plan: unknown) => call('POST', '/api/subscriptions/purchase-pnc', t, { plan })
+  const buy = (t: string, plan: unknown, purchaseId: string = randomUUID()) =>
+    call('POST', '/api/subscriptions/purchase-pnc/v2', t, { plan, purchaseId })
   const wallet = async (t: string) => JSON.stringify((await call('GET', '/api/wallet', t)).body)
   const topUp = async (t: string, amountPnc: number) => {
     const req = await call('POST', '/api/wallet/topup-request', t, { amountPnc })
@@ -105,6 +108,55 @@ try {
     assert.equal((await me(full.token)).tier,'free')
   }
 
+  const retryId = randomUUID()
+  const a = await login('retry-a@localhost.test')
+  const b = await login('retry-b@localhost.test')
+  for (const account of [a,b]) await topUp(account.token, 200)
+  const attempts = await Promise.all(Array.from({ length: 8 }, () => buy(a.token,'plus',retryId)))
+  assert.equal(attempts[0].status,200)
+  assert.equal((await me(a.token)).balance, 176, 'concurrent retries debit 49 once')
+  for (const result of attempts) assert.deepEqual(result, attempts[0])
+  assert.deepEqual(await buy(a.token,'plus',retryId), attempts[0])
+  assert.equal((await buy(a.token,'pro',retryId)).status,409)
+  assert.equal((await buy(b.token,'plus',retryId)).body.balance,176)
+  assert.equal((await buy(a.token,'plus','')).status,400)
+  assert.equal((await call('POST','/api/subscriptions/purchase-pnc',a.token,{ plan:'plus' })).status,400)
+  const disk = () => JSON.parse(readFileSync(running.dataFile,'utf8'))
+  const snapshot = disk()
+  assert.equal(snapshot.txs.filter((t: any) => t.userId === a.user.id && t.type === 'purchase').length,1)
+  assert.equal(snapshot.audit.filter((t: any) => t.userId === a.user.id && t.action === 'subscription.purchase').length,1)
+  // Force a real write failure after staging the debit. No special fault endpoint.
+  const blocked = running.dataFile + "." + running.pid + ".tmp"
+  const prior = await wallet(a.token)
+  const failedId = randomUUID()
+  mkdirSync(blocked)
+  try {
+    assert.equal((await buy(a.token,'plus',failedId)).status,503)
+    assert.equal(await wallet(a.token),prior)
+    assert.equal((await me(a.token)).plus.expires,attempts[0].body.expires)
+  } finally { rmSync(blocked,{recursive:true}) }
+  assert.equal((await buy(a.token,'plus',failedId)).body.balance,127)
+  // Drop the first result and restart before reading it again.
+  const lost = randomUUID()
+  await buy(b.token,'plus',lost)
+  await running.restart()
+  assert.equal((await buy(b.token,'plus',lost)).body.balance,127)
+  assert.equal((await me(b.token)).balance,127)
+  assert.deepEqual(await buy(a.token,'plus',retryId),attempts[0])
+  assert.equal((await me(a.token)).balance,127)
+
+  const legacy = await fetch(running.origin + '/api/subscriptions/purchase-pnc', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + a.token, 'Idempotency-Key': retryId },
+    body: JSON.stringify({ plan: 'plus' }),
+  })
+  assert.deepEqual(await legacy.json(), attempts[0].body)
+  assert.equal((await call('POST','/api/subscriptions/purchase-pnc/v2',a.token,
+    { plan:'plus', purchaseId:randomUUID(), accountId:b.user.id })).status,409)
+  await running.restart(data => { data.settings[a.user.id].longevitySubExpires = '2000-01-01T00:00:00.000Z' })
+  assert.equal((await me(a.token)).tier,'free')
+  assert.equal((await buy(a.token,'plus')).body.balance,78)
+  assert.equal((await me(a.token)).tier,'plus')
+
   // 5. Top up to exactly 49 PNC: Plus is bought once, the wallet is debited exactly, Plus is active ~30 days.
   assert.equal(await topUp(buyer.token, 49 - WELCOME_PNC), 49)
   const t0 = Date.now()
@@ -144,3 +196,15 @@ try {
 } finally {
   await running.stop()
 }
+
+// Fail closed unless the isolated fixture opts in.
+const disabled = await startIsolatedServer('subscriptions-disabled', ownerEmail, { env: { PNC_SUBSCRIPTION_MODE: '' } })
+try {
+  const user = await disabled.call('POST','/api/auth/dev-login',undefined,{ email:ownerEmail, role:'pasien', name:'Owner' })
+  const read = async () => (await disabled.call('GET','/api/wallet',user.body.token)).body
+  const before = await read()
+  const result = await disabled.call('POST','/api/subscriptions/purchase-pnc/v2',user.body.token,{ plan:'plus', purchaseId:randomUUID() })
+  assert.equal(result.status,503)
+  assert.equal(result.body.error,'atomic_subscription_storage_required')
+  assert.deepEqual(await read(),before)
+} finally { await disabled.stop() }
