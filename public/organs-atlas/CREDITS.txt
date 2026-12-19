@@ -21,3 +21,30 @@ they name rather than by hand.
 
 This is an adult male reference anatomy. It is educational material, not a
 clinical tool, and it does not represent every anatomical variation.
+
+Exception to the packaging and license above — dentition.glb
+BodyParts3D, (c) The Database Center for Life Science licensed under CC Attribution-Share Alike 2.1 Japan.
+https://creativecommons.org/licenses/by-sa/2.1/jp/
+https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html
+This adaptation is distributed under the same CC BY-SA 2.1 Japan license.
+Source OBJ headers, BodyParts3D 4.0 FMA 3.0 is_a, FJ1252 through FJ1281.
+28 permanent teeth and upper and lower gingiva. Original triangle topology,
+names, FMA and source IDs retained. Millimetres converted to metres with
+(x,y,z) -> (x,z,-y). Display colours added, normals computed by the viewer.
+Each node records the corresponding OBJ SHA-256. Adult male reference only.
+
+Exception to the packaging and license above — orbital-nerves.glb
+BodyParts3D, (c) The Database Center for Life Science licensed under CC Attribution-Share Alike 2.1 Japan.
+https://creativecommons.org/licenses/by-sa/2.1/jp/
+https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html
+This adaptation is distributed under the same CC BY-SA 2.1 Japan license.
+Source OBJ headers, BodyParts3D 4.0 FMA 3.0 is_a,
+FJ1283, 1288, 1290, 1296, 1300, 1310, 1311, 1312, 1315, 1326,
+1333, 1339, 1341, 1347, 1351, 1361, 1362, 1363, 1366, 1377, 1318, 1325, 1330, 1369, 1376, 1381, 1319, 1370.
+FJ1319 and FJ1370 share the label Short ciliary nerve, BP6623 and FMA7041.
+Side inferred from X relative to the other 26 labeled orbital meshes
+(positive left, negative right). No side-specific FMA assignment.
+Selected bilateral orbital nerves and ciliary ganglia. Original triangle topology,
+names, FMA and source IDs retained. Millimetres converted to metres with
+(x,y,z) -> (x,z,-y). Display colours added, normals computed by the viewer.
+Each node records the corresponding OBJ SHA-256. Adult male reference only.

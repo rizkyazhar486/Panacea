@@ -751,7 +751,24 @@ export function BodyExplorer() {
               </button>
             ))}
           </div>
-          {modelDekat && (
+          {modelDekat && (modelDekat.id === 'dentition' || modelDekat.id === 'orbital-nerves') ? (
+            <div lang="id" className="mt-2 text-xs leading-relaxed text-neutral-700 dark:text-neutral-200">
+              <p className="font-semibold">{barisAsal(modelDekat)}</p>
+              {modelDekat.id === 'orbital-nerves' ? (
+                <>
+                  <p>Cabang saraf oftalmikus membawa sinyal rasa dari dahi, kelopak mata atas, dan kornea. Saraf troklear (IV) menggerakkan otot oblik superior untuk membantu mengarahkan mata. Model mencakup sebagian saraf rongga mata dan ganglion siliaris. Biru kehijauan menandai sisi kiri tubuh dan krem sisi kanan. Untuk saraf siliaris pendek, sisi diperkirakan dari posisi model karena sumber tidak mencantumkannya.</p>
+                  <a className="inline-flex min-h-11 items-center underline" title="Ogino &amp; Tadi — Neuroanatomy, Trigeminal Reflexes" href="https://www.ncbi.nlm.nih.gov/books/NBK551641/" target="_blank" rel="noopener noreferrer">Saraf V1 · StatPearls</a>
+                  <a className="ml-3 inline-flex min-h-11 items-center underline" title="Kim, Motlagh &amp; Naqvi — Neuroanatomy, Cranial Nerve 4 (Trochlear)" href="https://www.ncbi.nlm.nih.gov/books/NBK537244/" target="_blank" rel="noopener noreferrer">Saraf IV · StatPearls</a>
+                </>
+              ) : (
+                <>
+                  <p>28 gigi permanen tanpa gigi bungsu dan dua bagian gusi. Tulang rahang tidak ditampilkan sehingga akar gigi terlihat. Gigi seri memotong, taring merobek, dan geraham menghaluskan makanan.</p>
+                  <a className="inline-flex min-h-11 items-center underline" href="https://my.clevelandclinic.org/health/body/24655-teeth" target="_blank" rel="noopener noreferrer">Fungsi gigi · Cleveland Clinic</a>
+                </>
+              )}
+              <a className="ml-3 inline-flex min-h-11 items-center underline" href="/organs-atlas/CREDITS.txt" target="_blank" rel="noopener noreferrer">Sumber &amp; lisensi</a>
+            </div>
+          ) : modelDekat && (
             <p className="mt-1 truncate text-[10px] text-neutral-400">{barisAsal(modelDekat)}</p>
           )}
         </div>

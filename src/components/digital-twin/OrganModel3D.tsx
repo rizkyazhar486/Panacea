@@ -43,6 +43,14 @@ function rapikanPermukaan(mesh: THREE.Mesh) {
   }
 }
 
+function labelOrbita(obj?: THREE.Object3D): string {
+  if (!obj) return ''
+  const { originalName, inferredSide, sourceId } = obj.userData
+  if (!inferredSide) return originalName
+  const sisi = inferredSide === 'left' ? 'Kiri' : inferredSide === 'right' ? 'Kanan' : 'Tidak diketahui'
+  return `${sisi} (inferensi) · ${originalName} · ${sourceId}`
+}
+
 function namaBagianKena(obj: THREE.Object3D | null): string {
   let cur = obj
   while (cur) {
@@ -75,6 +83,14 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
   // ponsel tanpa ikut membesar saat model diperbesar.
   const [layar, setLayar] = useState<Record<string, { x: number; y: number; depan: boolean }>>({})
   const [bagian, setBagian] = useState('')
+  const [saraf, setSaraf] = useState<Map<string, THREE.MeshStandardMaterial>>(new Map())
+  useEffect(() => {
+    saraf.forEach((material, nama) => {
+      material.color.copy(material.userData.warnaAsal)
+      if (nama === bagian) material.color.setHex(0xff3814)
+      material.emissive.setHex(nama === bagian ? 0xab1600 : 0)
+    })
+  }, [bagian, saraf])
   const onSelectRef = useRef(onSelect)
   onSelectRef.current = onSelect
 
@@ -88,6 +104,7 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
     setPct(0)
     setFatal('')
     setBagian('')
+    setSaraf(new Map())
 
     const scene = new THREE.Scene()
     const camera = new THREE.PerspectiveCamera(38, 1, 0.01, 100)
@@ -163,16 +180,29 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
             }
           })
         }
+        const pilihan = new Map<string, THREE.MeshStandardMaterial>()
         group.traverse((obj) => {
-          if ((obj as THREE.Mesh).isMesh) rapikanPermukaan(obj as THREE.Mesh)
+          const mesh = obj as THREE.Mesh
+          if (!mesh.isMesh) return
+          if (organ.id !== 'orbital-nerves') return rapikanPermukaan(mesh)
+          // Pertahankan titik cabang kecil tanpa penggabungan vertex.
+          mesh.geometry.computeVertexNormals()
+          if (mesh.material instanceof THREE.MeshStandardMaterial) {
+            const material = mesh.material.clone()
+            material.userData.warnaAsal = material.color.clone()
+            mesh.material = material
+            pilihan.set(labelOrbita(mesh), material)
+          }
         })
+        if (pilihan.size) setSaraf(pilihan)
         // Model dinormalkan ke ukuran & titik pusat yang sama, karena berkas
         // aslinya tidak sepakat soal skala — tanpa ini ginjal bisa datang
         // sebesar otak.
         const box = new THREE.Box3().setFromObject(group)
         const size = box.getSize(new THREE.Vector3())
         const center = box.getCenter(new THREE.Vector3())
-        const skala = 2.6 / Math.max(size.x, size.y, size.z, 0.001)
+        const fit = organ.id === 'dentition' || organ.id === 'orbital-nerves' ? 2.3 * Math.min(1, camera.aspect) : 2.6
+        const skala = fit / Math.max(size.x, size.y, size.z, 0.001)
         group.scale.setScalar(skala)
         group.position.set(-center.x * skala, -center.y * skala, -center.z * skala)
         scene.add(group)
@@ -223,7 +253,9 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
       pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1
       raycaster.setFromCamera(pointer, camera)
       const kena = raycaster.intersectObject(group, true).find((h) => (h.object as THREE.Mesh).isMesh)
-      setBagian(namaBagianKena(kena?.object ?? null))
+      setBagian(organ.id === 'orbital-nerves'
+        ? labelOrbita(kena?.object)
+        : namaBagianKena(kena?.object ?? null))
     }
     renderer.domElement.addEventListener('pointerdown', onDown)
     renderer.domElement.addEventListener('pointerup', onUp)
@@ -358,9 +390,18 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
           <p className="text-center text-xs leading-relaxed text-neutral-500">{fatal}</p>
         </div>
       )}
+      {!loading && !fatal && organ.id === 'orbital-nerves' && (
+        <select aria-label="Pilih struktur orbita" value={bagian} onChange={e => setBagian(e.target.value)}
+          className="absolute inset-x-4 top-16 mx-auto min-h-11 w-2/3 max-w-xs rounded-lg bg-neutral-900 px-2 text-xs text-white">
+          <option value="">Pilih struktur orbita</option>
+          {[...saraf.keys()].map(nama => <option key={nama}>{nama}</option>)}
+        </select>
+      )}
       {!loading && !fatal && (
-        <p className="pointer-events-none absolute bottom-1.5 left-0 right-0 text-center text-[10px] text-neutral-500" aria-live="polite">
-          {bagian || '3D ready · drag to rotate · tap a part to name it'}
+        <p className={organ.id === 'dentition' || organ.id === 'orbital-nerves'
+            ? 'pointer-events-none absolute inset-x-2 bottom-20 mx-auto w-fit max-w-[92%] rounded-lg bg-black/80 px-3 py-1 text-center text-xs text-white'
+            : 'pointer-events-none absolute bottom-1.5 left-0 right-0 text-center text-[10px] text-neutral-500'} aria-live="polite">
+          {bagian || (organ.id === 'orbital-nerves' ? 'Pilih dari daftar atau ketuk saraf' : organ.id === 'dentition' ? 'Ketuk gigi atau gusi untuk melihat namanya' : '3D ready · drag to rotate · tap a part to name it')}
         </p>
       )}
     </div>
