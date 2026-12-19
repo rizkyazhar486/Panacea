@@ -10,6 +10,9 @@ on:
       - 'src/lib/gpsTracking.ts'
       - 'src/domains/personal-health/engine/workout/**'
       - 'src/pages/fitness/Pace4Panel.tsx'
+      - 'src/pages/fitness/RunReview.tsx'
+      - 'scripts/uji/run-review.mts'
+      - 'scripts/uji/pair-run.mts'
       - 'src/pages/fitness/PusatLatihan.tsx'
       - 'scripts/qa/athletica-gps-journey.mjs'
       - '.github/workflows/athletica-journey.yml'
@@ -19,6 +22,9 @@ on:
       - 'src/components/fitness/GpsTracker.tsx'
       - 'src/domains/personal-health/engine/workout/**'
       - 'src/pages/fitness/Pace4Panel.tsx'
+      - 'src/pages/fitness/RunReview.tsx'
+      - 'scripts/uji/run-review.mts'
+      - 'scripts/uji/pair-run.mts'
       - 'scripts/qa/athletica-gps-journey.mjs'
 permissions:
   contents: read
@@ -54,6 +60,12 @@ jobs:
             sleep 1
           done
           QA_URL=http://localhost:5190/ node scripts/qa/athletica-gps-journey.mjs
+      - name: Check workout matching and recovery cases
+        run: server/node_modules/.bin/tsx --test scripts/uji/pair-run.mts scripts/uji/run-review.mts
+      - name: Restore locked dependencies after the temporary Playwright install
+        run: npm ci
+      - name: Verify full release build and bundle limits
+        run: npm run build
       - uses: actions/upload-artifact@v4
         if: always()
         with:
