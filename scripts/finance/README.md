@@ -1,0 +1,38 @@
+# Manual institutional reconciliation
+
+For the authorized finance operator of a coronary education pilot. This offline tool reuses the Knowledge Bridge text draft. It checks arithmetic, records invoice terms and matches one independently verified IDR credit to one invoice. It cannot query a bank, confirm authority, deliver a licence or issue a tax document.
+
+## Deployment boundary
+
+The CTO owns workstation access, backups, restore tests and release. Run Node 24 on an approved encrypted Linux volume outside the checkout. Use one authoritative ledger under a dedicated finance account. The database is plain SQLite protected by filesystem access. Anyone with write access can alter it. Keep raw bank statements, account numbers, patient information and contact details out of the ledger. Use stable opaque references from the controlled finance register. Keep the mapping and supporting evidence separately.
+
+The example uses synthetic inputs. Run from the repository root. Set PANACEA_FINANCE_DIR to a fresh 0700 directory owned by the current user for this exercise. Initialize once. A missing ledger on an existing deployment requires recovery from backup, never a fresh initialization.
+
+```sh
+export PANACEA_FINANCE_DIR="$(mktemp -d)"
+node scripts/finance/institutional.mjs init
+```
+
+1. In Knowledge Bridge open the coronary consultation and download the institution draft. For the example use five seats, three months and 10000 IDR per seat per month.
+2. Check contract, service scope, institution, authorized signatory, dates, tax and official payment instructions independently. The approval reference must identify that decision. Supply the tax amount explicitly, including zero where approved. The tool uses WIB calendar dates. Total IDR = seats × months × monthly IDR + approved tax IDR.
+3. Issue once. Reprint by invoice reference after any interruption. Finance must review, complete any required issuer details and release documents through its approved channel. No automatic sending occurs.
+
+```sh
+node scripts/finance/institutional.mjs issue /path/to/draft.txt <<'JSON'
+{"invoice":"INV-A","institution":"DEMO","contract":"TEST-A","start":"2027-01-01","due":"2027-01-31","tax":0,"approval":"DOC-A"}
+JSON
+echo '{"invoice":"INV-A"}' | node scripts/finance/institutional.mjs print
+```
+
+4. A second reviewer checks an actual posted bank credit and payer against the approved invoice. Use the stable bank transaction reference and review record. Replace the example booking day with the actual day. References must use 3–48 uppercase ASCII letters, digits, underscores or hyphens and start with a letter or digit. Never invent a replacement reference to clear a conflict.
+
+```sh
+node scripts/finance/institutional.mjs match <<'JSON'
+{"invoice":"INV-A","institution":"DEMO","bankRef":"BANK-A","booked":"2026-12-19","amount":150000,"review":"CHECK-A"}
+JSON
+node scripts/finance/institutional.mjs report
+```
+
+5. Compare matched and outstanding totals to the finance register. Values are decimal strings. Matched amounts include applicable tax. They do not measure recognized revenue or MRR. Duplicate attempts with identical credit details are harmless. Resolve partial payments, withholding, reversals, refunds and corrections outside this pilot before proceeding. There is no automatic provisioning. Retain an independent authorization step for any future access grant.
+
+Acceptance requires a retained invoice, accurate reprint, exactly one matched credit across retries and restart, and no access mutation. Run `node --test scripts/uji/institutional-finance.mts`. No new package or hosted service is required. Budget for operator time, controlled storage and backups. To roll back, stop using the tool and retain the ledger under the finance retention policy.
