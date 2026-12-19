@@ -213,9 +213,6 @@ export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, re
             <div aria-hidden style={stageGlow} />
             {more && (
               <>
-              <div style={{ position: 'absolute', top: 10, left: 10, right: 150, display: 'flex', alignItems: 'flex-start', gap: 8, pointerEvents: 'none' }}>
-                <div style={{ pointerEvents: 'auto', flex: 1, minWidth: 0, display: 'flex' }}>{search}</div>
-              </div>
               <div style={{ position: 'absolute', left: 10, top: 64, bottom: 62, display: 'flex', alignItems: 'center', pointerEvents: 'none' }}>
                 <div style={{ pointerEvents: 'auto' }}>{rail}</div>
               </div>
@@ -223,10 +220,14 @@ export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, re
               <div style={{ position: 'absolute', left: 10, right: 10, bottom: 8, pointerEvents: 'auto' }}>{regionChips}</div>
               </>
             )}
-            <div style={{ position: 'absolute', top: 10, right: 10, display: 'flex', gap: 8, pointerEvents: 'auto' }}>
-              {scaleControl}
-              {moreButton}
-              {resetButton}
+            {/* One row, so the search can never sit under the level picker and buttons (a real tap found it did). */}
+            <div style={{ position: 'absolute', top: 10, left: 10, right: 10, display: 'flex', alignItems: 'flex-start', gap: 8, pointerEvents: 'none' }}>
+              {more && <div style={{ pointerEvents: 'auto', flex: 1, minWidth: 0, display: 'flex' }}>{search}</div>}
+              <div data-atlas-phone-controls style={{ marginLeft: 'auto', flex: 'none', display: 'flex', gap: 8, pointerEvents: 'auto' }}>
+                {scaleControl}
+                {moreButton}
+                {resetButton}
+              </div>
             </div>
           </div>
 
