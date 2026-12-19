@@ -3,6 +3,9 @@ import { Link } from 'react-router-dom'
 import { Card, SectionTitle } from '../../components/ui'
 import { IconRun } from '../../components/icons'
 import { useStore } from '../../lib/store'
+import { readPersonalHealthStorageScope } from '../../domains/personal-health/index'
+import { matchesPersonalHealthAccount } from '../../shared/kernel/personalHealthStorageScope'
+import { pairRuns } from '../../domains/personal-health/engine/workout/pairRun'
 import { getWorkouts } from '../../lib/workoutStore'
 import {
   dedupeWorkouts, fromImportedWorkout, fromLegacyGpsActivity, type CanonicalWorkout,
@@ -35,6 +38,9 @@ export function Pace4Panel() {
   const goalKey = account ? `panacea.athletica.pace4.v1:${encodeURIComponent(account.id || account.email)}` : null
   /** Pilihan pengguna; null = pakai jarak otomatis dari lari terpanjang. */
   const [chosenKm, setChosenKm] = useState<number | null>(null)
+  const [pairedFor, setPairedFor] = useState<string | null>(null)
+  const sessionKey = account?.id && account.patientId ? JSON.stringify([account.id,account.patientId,account.loggedAt]) : null
+  const pairing = !!sessionKey && pairedFor === sessionKey
   const [rev, setRev] = useState(0)
 
   useEffect(() => {
@@ -54,11 +60,12 @@ export function Pace4Panel() {
     void rev
     if (!account) return []
     const local = parseStoredWorkouts(readLocal(workoutsStorageKey(account)))
-    const device = getWorkouts().map(fromImportedWorkout).filter((w): w is CanonicalWorkout => w != null)
+    const owned = matchesPersonalHealthAccount(readPersonalHealthStorageScope(), account)
+    const device = owned ? getWorkouts().map(fromImportedWorkout).filter((w): w is CanonicalWorkout => w != null) : []
     const legacy = (state.gpsActivities ?? []).filter((a) => a.email === account.email)
       .map(fromLegacyGpsActivity).filter((w): w is CanonicalWorkout => w != null)
-    return dedupeWorkouts([local, device, legacy])
-  }, [account, state.gpsActivities, rev])
+    return dedupeWorkouts([pairing && owned ? pairRuns(local,device) : local, device, legacy])
+  }, [account, state.gpsActivities, rev, pairing])
 
   const nowMs = useMemo(() => Date.now(), [workouts])
   const autoKm = useMemo(() => autoTargetKm(workouts, nowMs), [workouts, nowMs])
@@ -100,6 +107,13 @@ export function Pace4Panel() {
           ))}
         </div>
       </Card>
+
+      {sessionKey && matchesPersonalHealthAccount(readPersonalHealthStorageScope(),account) && (
+        <label className="flex min-h-11 items-center gap-3 text-sm">
+          <input type="checkbox" checked={pairing} onChange={e => setPairedFor(e.target.checked ? sessionKey : null)} />
+          Match Apple Health heart rate to GPS runs locally. Estimated by time and distance. Includes pauses.
+        </label>
+      )}
 
       {status && (
         <Card className="!p-4">
@@ -165,6 +179,7 @@ export function Pace4Panel() {
               ? `Heart rate drift second half vs first: ${decoupling.pct}% (${decoupling.interpretation === 'coupled' ? 'steady' : decoupling.interpretation === 'mild_drift' ? 'some drift' : 'large drift'}).`
               : 'Drift needs a steady run of at least 30 minutes recorded here with heart rate.'}
           </p>
+          {lastRun.metrics.hrr1 && <p>One-minute heart rate recovery from source: {lastRun.metrics.hrr1.value} bpm</p>}
           <p className="mt-1 text-[11px] text-neutral-400">Source: {lastRun.source.label}</p>
         </Card>
       )}
