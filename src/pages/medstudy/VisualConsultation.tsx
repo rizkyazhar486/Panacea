@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api, backendEnabled, GalatApi } from '../../lib/api'
 import { useStoreSelector } from '../../lib/store'
-import { approvedUntil, coronaryLesson, draftId } from '../../domains/clinical/coronaryApproval'
+import { approvedUntil, confirmedRevocation, coronaryLesson, draftId } from '../../domains/clinical/coronaryApproval'
 import { DEFAULT_TEACH_BACK } from '../../lib/knowledgeBridge'
 import { canShare, handoutPath, prompts, publicHandout } from '../../domains/clinical/visualConsultation'
 import { InstitutionalQuote } from './InstitutionalQuote'
@@ -19,8 +19,9 @@ function ConsultationSession({ owner }: { owner?: string }) {
   const [busy, setBusy] = useState(false)
   const [seatDenied, setSeatDenied] = useState(false)
   const [uncertain, setUncertain] = useState(false)
+  const [access, setAccess] = useState<'open' | 'confirm' | 'unknown' | 'revoked' | 'hidden'>('open')
   const ids = DEFAULT_TEACH_BACK.map(item => item.id)
-  const complete = canShare(ids, understood, until > Date.now(), window.location.origin)
+  const complete = access === 'open' && canShare(ids, understood, until > Date.now(), window.location.origin)
   const production = window.location.origin === new URL(publicHandout).origin
 
   const ready = production && backendEnabled && !!owner && ids.every(id => understood.includes(id))
@@ -28,8 +29,15 @@ function ConsultationSession({ owner }: { owner?: string }) {
   useEffect(() => {
     if (!until) return
     // Hide a displayed code after two minutes even if the server record lasts longer.
-    const timer = window.setTimeout(() => reset(), Math.min(120000, until - Date.now()))
-    return () => window.clearTimeout(timer)
+    const hide = () => setAccess(previous => previous === 'open' ? 'hidden' : previous)
+    const background = () => { if (document.hidden) hide() }
+    const timer = window.setTimeout(hide, Math.min(120000, until - Date.now()))
+    document.addEventListener('visibilitychange', background)
+    background()
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', background)
+    }
   }, [until])
 
   async function submit() {
@@ -51,7 +59,21 @@ function ConsultationSession({ owner }: { owner?: string }) {
     }
   }
 
+  async function revoke() {
+    if (!owner || !draft || !until || busy || (access !== 'confirm' && access !== 'unknown')) return
+    setBusy(true)
+    try {
+      const result = await api.visualConsultRevoke(draft)
+      setAccess(confirmedRevocation(result, owner, draft, Date.now()) ? 'revoked' : 'unknown')
+    } catch {
+      setAccess('unknown')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   function reset() {
+    setAccess('open')
     setUnderstood([])
     setDraft('')
     setUntil(0)
@@ -102,12 +124,27 @@ function ConsultationSession({ owner }: { owner?: string }) {
                 <a href={publicHandout} rel="noreferrer" className="break-all text-teal-200 underline">{publicHandout}</a>
               </div>
             ) : <p>{!production ? 'Mode pratinjau. QR publik dinonaktifkan.'
+              : access === 'revoked' ? 'Server mengonfirmasi pencabutan akses sesi. Materi umum tetap tersedia.'
+              : access === 'unknown' ? 'Pencabutan belum terkonfirmasi. Coba lagi sebelum membersihkan layar.'
+              : access === 'confirm' ? 'Cabut akses sesi ini? Catatan dokter tetap tersimpan.'
+              : access === 'hidden' ? 'QR disembunyikan. Akses sesi belum dicabut.'
               : seatDenied ? 'Lisensi institusi belum terkonfirmasi. Hubungi pengelola institusi, lalu coba lagi.'
               : uncertain ? 'Status belum terkonfirmasi. Periksa catatan di server sebelum mengulangi. QR disembunyikan.'
                 : !owner || !backendEnabled ? 'Masuk dengan akun dokter terverifikasi untuk melanjutkan.'
                   : draft ? 'Draf tersimpan. Tinjau materi sebelum menyetujui.'
                     : 'Selesaikan tiga pertanyaan sebelum menyimpan draf.'}</p>}
           </div>
+          {!!until && access !== 'revoked' && (
+            <div className="space-y-2">
+              <p>Kontrol ini berlaku untuk akses sesi di server. QR hanya berisi tautan umum yang tidak dapat dicabut.</p>
+              <button type="button" disabled={busy} className="min-h-12 rounded-xl border border-rose-300 px-4 text-rose-100"
+                onClick={() => access === 'confirm' || access === 'unknown' ? void revoke() : setAccess('confirm')}>
+                {busy ? 'Menunggu server…' : access === 'confirm' ? 'Ya, cabut akses sesi'
+                  : access === 'unknown' ? 'Coba cabut lagi' : 'Cabut akses sesi'}
+              </button>
+              {access === 'confirm' && <button type="button" className="min-h-12 px-4" onClick={() => setAccess('hidden')} disabled={busy}>Batal</button>}
+            </div>
+          )}
           <button type="button" className="min-h-11 rounded-xl bg-teal-200 px-4 font-bold text-slate-950" disabled={busy} onClick={reset}>Bersihkan layar</button>
           <p className="text-sm text-slate-300">QR hanya membuka materi publik dan disembunyikan setelah dua menit. Membersihkan layar tidak menghapus catatan server.</p>
         </div>

@@ -248,6 +248,8 @@ function toAccount(u: BackendUser): Account {
 export const api = {
   visualConsultDraft: (lesson: typeof import('../domains/clinical/coronaryApproval').coronaryLesson) =>
     req<unknown>('/api/visual-consult/sessions', { method: 'POST', body: JSON.stringify(lesson) }),
+  visualConsultRevoke: (id: string) =>
+    req<unknown>(`/api/visual-consult/sessions/${encodeURIComponent(id)}/revoke`, { method: 'POST', body: '{}' }),
   visualConsultApprove: (id: string) =>
     req<unknown>(`/api/visual-consult/sessions/${encodeURIComponent(id)}/approve`, { method: 'POST', body: '{}' }),
   // Hasil lab (B7): kontrak server adalah otoritas; body advance dibangun oleh domains/lab-results.

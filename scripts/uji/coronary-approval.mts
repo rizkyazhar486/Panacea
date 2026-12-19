@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { coronaryLesson, draftId, approvedUntil } from '../../src/domains/clinical/coronaryApproval.ts'
+import { coronaryLesson, draftId, approvedUntil, confirmedRevocation } from '../../src/domains/clinical/coronaryApproval.ts'
 
 const draft = { ...coronaryLesson, language:'id', id:'demo', clinicianId:'owner', status:'draft' }
 const approved = { ...draft, status:'approved', approvedAt:'2026-12-19T00:00:00Z', expiresAt:'2027-01-18T00:00:00Z' }
@@ -25,4 +25,15 @@ test('approval rejects mismatches, local flags, revoked and expired results', ()
     {organKey:'lungs'}, {procedures:[]}, {approvedAt:'invalid'}, {expiresAt:approved.approvedAt}]) {
     assert.throws(() => check({ok:true,session:{...approved,...change}}))
   }
+})
+test('revocation requires the approved lesson, owner, session and plausible server time', () => {
+  const revoked = {...approved,status:'revoked',revokedAt:approved.approvedAt}
+  const check = (session: unknown) => confirmedRevocation({ok:true,session},'owner','demo',now)
+  assert.equal(check(revoked),true)
+  for (const change of [{id:'other'},{clinicianId:'other'},{summary:'edited'},{status:'approved'},
+    {revokedAt:'invalid'},{revokedAt:approved.expiresAt},{revokedAt:'2020-01-01'},{approvedAt:undefined}]) {
+    assert.equal(check({...revoked,...change}),false)
+  }
+  assert.equal(confirmedRevocation({ok:false,session:revoked},'owner','demo',now),false)
+  assert.equal(check(null),false)
 })

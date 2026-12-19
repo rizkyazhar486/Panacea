@@ -51,3 +51,14 @@ export function approvedUntil(response: unknown, owner: string, id: string, now:
   }
   return expires
 }
+
+// A successful transport alone cannot confirm revocation. Keep no token or answers.
+export function confirmedRevocation(value: unknown, owner: string, id: string, now: number): boolean {
+  const result = value as { ok?: boolean; session?: Session & { revokedAt?: string } }
+  const row = result?.session
+  if (result?.ok !== true || !row || row.status !== 'revoked' || !id ||
+      row.id !== id || !sameLesson(row, owner) || typeof row.revokedAt !== 'string') return false
+  const revoked = Date.parse(row.revokedAt)
+  const approved = Date.parse(row.approvedAt ?? '')
+  return Number.isFinite(now) && approved <= revoked && revoked <= now + 60000
+}
