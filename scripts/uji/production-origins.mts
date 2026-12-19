@@ -30,3 +30,28 @@ test('failures retain only bounded routing evidence',async()=>{
     if(response.status===403) assert.equal(result.chain[0].edge,'challenge')
   }
 })
+
+test('health evidence is tied to the requested service and excludes response details', async () => {
+  const { readHealth } = await import('../qa/production-origins.mjs')
+  for (const response of [
+    Response.redirect('https://example.invalid/private'),
+    Response.json({ok:false,build:{commit}}),
+    Response.json({build:{commit}}),
+    new Response('private',{status:503}),
+    Response.json({ok:true,build:{commit:'private'}}),
+  ]) {
+    const result = await readHealth('https://example.invalid',async () => response)
+    assert.ok(result.galat)
+    assert.equal(result.build,undefined)
+    assert.ok(!JSON.stringify(result).includes('private'))
+  }
+  const result = await readHealth('https://example.invalid',async (url:string, options:RequestInit) => {
+    assert.equal(url,'https://example.invalid/api/health')
+    assert.equal(options.redirect,'manual')
+    assert.equal(options.credentials,'omit')
+    return Response.json({ok:true,build:{commit},extra:'private',simpan:{extra:'private'}})
+  })
+  assert.equal(result.build?.commit,commit)
+  assert.ok(!JSON.stringify(result).includes('private'))
+  assert.ok(Number.isFinite(result.elapsedMs))
+})

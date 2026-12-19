@@ -1,3 +1,4 @@
+import { galatHttp } from './deploy-equivalence.mjs'
 // Validate public build markers without logging bodies, redirect targets or cookies.
 export const origins = ['https://panaceamed.id', 'https://www.panaceamed.id']
 const marker = '/build.json'
@@ -31,5 +32,38 @@ export async function readMarker(origin, request = fetch) {
     return fail('redirect loop or unapproved origin')
   } catch (e) {
     return fail(signal.aborted ? 'timeout' : e?.cause?.code === 'ENOTFOUND' ? 'DNS lookup failed' : 'network or JSON failure')
+  }
+}
+
+// Never attribute another service's revision to a redirected health endpoint.
+export async function readHealth(origin, request = fetch) {
+  const started = performance.now()
+  const signal = AbortSignal.timeout(60000)
+  const elapsed = () => Math.round(performance.now() - started)
+  let code = null
+  const fail = galat => ({ code, elapsedMs:elapsed(), galat })
+  try {
+    const response = await request(origin.replace(/\/$/, '') + '/api/health', {
+      redirect:'manual', credentials:'omit', cache:'no-store', signal,
+    })
+    code = response.status
+    if (code !== 200) return fail(galatHttp(code, response.headers.get('x-render-routing')))
+    const body = await response.json()
+    if (body?.ok !== true) return fail('service health unconfirmed')
+    const commit = body.build?.commit
+    if (typeof commit !== 'string' || !/^[0-9a-f]{40}$/.test(commit)) return fail('invalid backend marker')
+    const flag = value => typeof value === 'boolean' ? value : undefined
+    const failures = body.simpan?.gagalBeruntun
+    return {
+      code, elapsedMs:elapsed(), ok:true, build:{commit},
+      penyimpanan:['mongo','berkas'].includes(body.penyimpanan) ? body.penyimpanan : undefined,
+      penyimpananSehat:flag(body.penyimpananSehat),
+      simpan:{
+        gagalBeruntun:Number.isSafeInteger(failures) ? failures : undefined,
+        mendekatiBatas:flag(body.simpan?.mendekatiBatas),
+      },
+    }
+  } catch {
+    return fail(signal.aborted ? 'timeout' : 'network or JSON failure')
   }
 }
