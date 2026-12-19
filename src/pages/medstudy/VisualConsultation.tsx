@@ -20,6 +20,7 @@ function ConsultationSession({ owner }: { owner?: string }) {
   const [seatDenied, setSeatDenied] = useState(false)
   const [uncertain, setUncertain] = useState(false)
   const [access, setAccess] = useState<'open' | 'confirm' | 'unknown' | 'revoked' | 'hidden'>('open')
+  const approvalUnknown = uncertain && !!draft && !until
   const ids = DEFAULT_TEACH_BACK.map(item => item.id)
   const complete = access === 'open' && canShare(ids, understood, until > Date.now(), window.location.origin)
   const production = window.location.origin === new URL(publicHandout).origin
@@ -60,11 +61,11 @@ function ConsultationSession({ owner }: { owner?: string }) {
   }
 
   async function revoke() {
-    if (!owner || !draft || !until || busy || (access !== 'confirm' && access !== 'unknown')) return
+    if (!owner || !draft || (!until && !approvalUnknown) || busy || (access !== 'confirm' && access !== 'unknown')) return
     setBusy(true)
     try {
       const result = await api.visualConsultRevoke(draft)
-      setAccess(confirmedRevocation(result, owner, draft, Date.now()) ? 'revoked' : 'unknown')
+      setAccess(confirmedRevocation(result, owner, draft, Date.now(), approvalUnknown) ? 'revoked' : 'unknown')
     } catch {
       setAccess('unknown')
     } finally {
@@ -127,6 +128,7 @@ function ConsultationSession({ owner }: { owner?: string }) {
               : access === 'revoked' ? 'Server mengonfirmasi pencabutan akses sesi. Materi umum tetap tersedia.'
               : access === 'unknown' ? 'Pencabutan belum terkonfirmasi. Coba lagi sebelum membersihkan layar.'
               : access === 'confirm' ? 'Cabut akses sesi ini? Catatan dokter tetap tersimpan.'
+              : approvalUnknown ? 'Persetujuan belum terkonfirmasi. QR disembunyikan. Anda dapat membatalkan sesi ini meski masih berupa draf.'
               : access === 'hidden' ? 'QR disembunyikan. Akses sesi belum dicabut.'
               : seatDenied ? 'Lisensi institusi belum terkonfirmasi. Hubungi pengelola institusi, lalu coba lagi.'
               : uncertain ? 'Status belum terkonfirmasi. Periksa catatan di server sebelum mengulangi. QR disembunyikan.'
@@ -134,7 +136,7 @@ function ConsultationSession({ owner }: { owner?: string }) {
                   : draft ? 'Draf tersimpan. Tinjau materi sebelum menyetujui.'
                     : 'Selesaikan tiga pertanyaan sebelum menyimpan draf.'}</p>}
           </div>
-          {!!until && access !== 'revoked' && (
+          {(!!until || approvalUnknown) && access !== 'revoked' && (
             <div className="space-y-2">
               <p>Kontrol ini berlaku untuk akses sesi di server. QR hanya berisi tautan umum yang tidak dapat dicabut.</p>
               <button type="button" disabled={busy} className="min-h-12 rounded-xl border border-rose-300 px-4 text-rose-100"

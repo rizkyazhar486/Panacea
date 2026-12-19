@@ -53,12 +53,18 @@ export function approvedUntil(response: unknown, owner: string, id: string, now:
 }
 
 // A successful transport alone cannot confirm revocation. Keep no token or answers.
-export function confirmedRevocation(value: unknown, owner: string, id: string, now: number): boolean {
-  const result = value as { ok?: boolean; session?: Session & { revokedAt?: string } }
+export function confirmedRevocation(value: unknown, owner: string, id: string, now: number, approvalUnknown = false): boolean {
+  const result = value as { ok?: boolean; session?: Session & { revokedAt?: string; createdAt?: string; shareToken?: string } }
   const row = result?.session
   if (result?.ok !== true || !row || row.status !== 'revoked' || !id ||
       row.id !== id || !sameLesson(row, owner) || typeof row.revokedAt !== 'string') return false
   const revoked = Date.parse(row.revokedAt)
+  // A lost approval response leaves two possible server states. A revoked
+  // draft must have never issued a link. Never relax the known approval path.
+  if (approvalUnknown && row.approvedAt === undefined && row.expiresAt === undefined &&
+      row.shareToken === undefined && typeof row.createdAt === 'string') {
+    return Number.isFinite(now) && Date.parse(row.createdAt) <= revoked && revoked <= now + 60000
+  }
   const approved = Date.parse(row.approvedAt ?? '')
   return Number.isFinite(now) && approved <= revoked && revoked <= now + 60000
 }

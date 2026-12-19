@@ -37,3 +37,14 @@ test('revocation requires the approved lesson, owner, session and plausible serv
   assert.equal(confirmedRevocation({ok:false,session:revoked},'owner','demo',now),false)
   assert.equal(check(null),false)
 })
+
+test('lost approval reply permits explicit cancellation of the known draft only', () => {
+  const session = {...draft,status:'revoked',createdAt:'2026-12-18T00:00:00Z',revokedAt:approved.approvedAt}
+  const check = (change:object) => confirmedRevocation({ok:true,session:{...session,...change}},'owner','demo',now,true)
+  assert.equal(check({}),true)
+  assert.equal(confirmedRevocation({ok:true,session},'owner','demo',now),false)
+  for (const change of [{status:'draft'},{id:'other'},{clinicianId:'other'},{createdAt:undefined},
+    {createdAt:'2027-01-01'},{approvedAt:'invalid'},{expiresAt:approved.expiresAt},{shareToken:'unexpected'}]) {
+    assert.equal(check(change),false)
+  }
+})
