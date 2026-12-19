@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { RunReview } from './RunReview'
 import { Link } from 'react-router-dom'
 import { Card, SectionTitle } from '../../components/ui'
 import { IconRun } from '../../components/icons'
@@ -115,6 +116,8 @@ export function Pace4Panel() {
         </label>
       )}
 
+      <RunReview key={JSON.stringify([sessionKey, lastRun?.id])} workouts={workouts} last={lastRun} />
+
       {status && (
         <Card className="!p-4">
           <div className="text-[10px] font-black uppercase tracking-[.16em] text-neutral-400">Where you are now</div>
@@ -184,9 +187,9 @@ export function Pace4Panel() {
         </Card>
       )}
 
-      <div className="grid grid-cols-2 gap-2">
+      <div>
         <Link to="/latihan?t=fisiologi" className="rounded-2xl bg-neutral-100 py-3 text-center text-sm font-black text-ink dark:bg-white/10 dark:text-white">Today’s readiness</Link>
-        <Link to="/latihan?t=gps" className="rounded-2xl bg-brand py-3 text-center text-sm font-black text-white">Start a GPS run</Link>
+
       </div>
 
       <Card className="!p-4">

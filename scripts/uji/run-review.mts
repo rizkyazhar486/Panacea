@@ -1,0 +1,32 @@
+import assert from 'node:assert/strict'
+import { runReview, trace } from '../../src/domains/personal-health/engine/workout/runReview.ts'
+import type { CanonicalWorkout } from '../../src/domains/personal-health/engine/workout/canonicalWorkout.ts'
+const now = Date.UTC(2026,11,19)
+function session(days:number,minutes:number):CanonicalWorkout {
+  const endMs = now-days*86400000
+  return {
+    schema:'panacea.workout/v1', sport:'run', environment:'outdoor',id:String(days),
+    startMs:endMs-minutes*60000,endMs,
+    source:{kind:'browser_gps',label:'Synthetic'},laps:[],splits:[],limitations:[],
+    route:[0,10].map(tS=>({lat:0,lng:0,tS,accuracyM:3,segment:0})),
+    metrics:{movingTime:{value:minutes*60,unit:'s',method:'test',provenance:'derived'},
+      distance:{value:3000,unit:'m',method:'test',provenance:'derived'}},
+    quality:{gps:'good',hr:'good',issues:[]},
+    hr:Array.from({length:minutes*2},(_,i)=>({tS:i*30,bpm:140})),
+  }
+}
+const runs = [session(2,20),session(5,30),session(7,25)]
+assert.equal(runReview(runs,now,'rested').minutes,20)
+assert.equal(runReview([session(2,60),session(5,50),session(7,55)],now,'rested').minutes,30)
+for(const check of ['unknown','symptoms','tired'] as const) assert.equal(runReview(runs,now,check).minutes,undefined)
+for(const bad of [session(-1,20),session(0,20),{...runs[0],hr:[]},{...runs[0],route:[]},
+  {...runs[0],hr:runs[0].hr.slice(0,30)},{...runs[0],endMs:NaN}]) {
+  assert.equal(runReview([bad,...runs.slice(1)],now,'rested').minutes,undefined)
+}
+assert.equal(runReview(runs,now+8*86400000,'rested').minutes,undefined)
+assert.equal(trace({...runs[0],hr:[]})?.covered,0)
+assert.equal(trace({...runs[0],endMs:Infinity}),null)
+const series=trace({...runs[0],hr:[...runs[0].hr,{tS:1200,bpm:120},{tS:1,bpm:999}]})
+assert.equal(series?.excluded,2)
+assert.equal(series?.covered,20)
+assert.equal(series?.bins.reduce((n,b)=>n+b.count,0),20)
