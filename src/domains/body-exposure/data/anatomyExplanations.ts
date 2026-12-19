@@ -13,7 +13,7 @@
 // - `names` must match the base names in src/lib/bodyIndex.gen.ts or
 //   src/lib/systemAtlas.gen.ts exactly; scripts/uji/anatomy-explanations.mts checks it.
 
-export type SourceKind = 'textbook' | 'statpearls'
+export type SourceKind = 'textbook' | 'statpearls' | 'journal'
 
 export interface ExplanationSource {
   id: string
