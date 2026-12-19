@@ -1031,8 +1031,9 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
         } catch (e) {
           const msg = String((e as Error).message)
           if (/insufficient_balance/i.test(msg)) return { ok: false, reason: 'Your PNC balance is not enough. Top up by bank transfer in Billing first.' }
+          if (/pro_already_covers_plus/i.test(msg)) return { ok: false, reason: 'Your Pro access already includes Plus. No charge was made.' }
           if (/lifetime_already_covers_pro/i.test(msg)) return { ok: false, reason: 'Your lifetime account already includes Pro.' }
-          return { ok: false, reason: 'Payment failed. Nothing was charged. Please try again.' }
+          return { ok: false, reason: 'Payment status unknown. Check your balance and subscription before retrying.' }
         }
       },
       toggleFollow: (email) =>

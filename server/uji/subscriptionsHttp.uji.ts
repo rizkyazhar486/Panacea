@@ -27,6 +27,12 @@ assert.deepEqual(decidePurchase({ plan: 'plus', balancePnc: 48, tokenToIdr: 1000
 assert.deepEqual(decidePurchase({ plan: 'pro', balancePnc: 999, tokenToIdr: 1000, settings: { chronicLifetime: true }, now }), { ok: false, status: 409, error: 'lifetime_already_covers_pro' })
 assert.equal(decidePurchase({ plan: 'plus', balancePnc: 49, tokenToIdr: 1000, settings: {}, now }).ok, true, 'exact balance is enough')
 
+for (const settings of [{ chronicLifetime: true }, { chronicSubExpires: '2027-02-10T00:00:00.000Z' }, { chronicSubExpires: '2027-01-10T00:00:00.001Z' }]) {
+  assert.deepEqual(decidePurchase({ plan: 'plus', balancePnc: 49, tokenToIdr: 1000, settings, now }),
+    { ok: false, status: 409, error: 'pro_already_covers_plus' })
+}
+assert.equal(decidePurchase({ plan: 'plus', balancePnc: 49, tokenToIdr: 1000, settings: { chronicSubExpires: now.toISOString() }, now }).ok, true)
+
 // --- real HTTP ------------------------------------------------------------
 const ownerEmail = 'subs-owner@localhost.test'
 const running = await startIsolatedServer('subscriptions', ownerEmail)
@@ -92,6 +98,12 @@ try {
   await topUp(buyer.token, 1)
   const pro = await buy(buyer.token, 'pro')
   assert.equal(pro.status, 200); assert.equal(pro.body.tier, 'pro'); assert.equal(pro.body.plus.active, true); assert.equal(pro.body.balance, 0)
+
+  const covered = await buy(buyer.token, 'plus')
+  assert.equal(covered.status, 409)
+  assert.equal(covered.body.error, 'pro_already_covers_plus')
+  assert.deepEqual((await me(buyer.token)).plus, pro.body.plus)
+  assert.equal((await me(buyer.token)).balance, 0)
 
   // 8. Nothing leaked to another account.
   const o = await me(other.token)

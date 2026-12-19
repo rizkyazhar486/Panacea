@@ -84,7 +84,7 @@ export function entitlementsFrom(settings: Record<string, unknown>, now: Date): 
 
 export type PurchaseDecision =
   | { ok: true; plan: SubscriptionPlan; pricePnc: number; newExpiry: string }
-  | { ok: false; status: 400 | 402 | 409 | 500; error: 'unknown_plan' | 'insufficient_balance' | 'lifetime_already_covers_pro' | 'price_misconfigured'; pricePnc?: number; balance?: number }
+  | { ok: false; status: 400 | 402 | 409 | 500; error: 'pro_already_covers_plus' | 'unknown_plan' | 'insufficient_balance' | 'lifetime_already_covers_pro' | 'price_misconfigured'; pricePnc?: number; balance?: number }
 
 /**
  * Decide a wallet-funded purchase. Never mutates: the caller debits and writes
@@ -104,6 +104,10 @@ export function decidePurchase(input: {
   // A lifetime chronic account already has Pro for life; charging it monthly would be taking money for nothing.
   if (plan.id === 'pro' && input.settings.chronicLifetime === true) {
     return { ok: false, status: 409, error: 'lifetime_already_covers_pro' }
+  }
+  // Do not sell overlapping access. A downgrade can be purchased after Pro expires.
+  if (plan.id === 'plus' && entitlementsFrom(input.settings, input.now).pro.active) {
+    return { ok: false, status: 409, error: 'pro_already_covers_plus' }
   }
   if (!(input.balancePnc >= pricePnc)) {
     return { ok: false, status: 402, error: 'insufficient_balance', pricePnc, balance: input.balancePnc }
