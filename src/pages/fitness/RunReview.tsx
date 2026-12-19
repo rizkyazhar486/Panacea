@@ -32,6 +32,10 @@ export function RunReview({workouts, last}: {workouts: CanonicalWorkout[]; last?
           {last.limitations.map((limit,i) => <p key={i}>{limit}</p>)}
         </details>}
         {signal ? <>
+          {signal.observation ? <p>
+            Last recorded HR · {signal.observation.bpm} bpm · {new Date(signal.observation.atMs).toLocaleString(undefined,{timeZoneName:'short'})}
+            <br />Observed range · {signal.observation.low}–{signal.observation.high} bpm · HR quality flag · {last.quality.hr}
+          </p> : <p>No valid heart-rate samples during this run.</p>}
           <div aria-hidden="true" className="my-2 flex h-8 items-end gap-px">
             {signal.bins.map(({count,width},index) => <span key={index} className="flex h-full flex-1 items-end border-b border-slate-400 bg-slate-800">
               <span className="block w-full bg-teal-300" style={{height:(100*count/width)+'%'}} />

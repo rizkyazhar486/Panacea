@@ -43,3 +43,20 @@ const imported = timing({...runs[0],source:{kind:'apple_health_export',label:'te
 assert.equal(imported.basis,'Apple Health duration')
 assert.equal(imported.moving,'Unknown')
 assert.equal(imported.imported,undefined)
+
+// Repeated or overlapping recordings must not qualify as independent exercise.
+for (const extra of [runs[0], {...runs[0],id:'other'},
+  {...runs[0],id:'offset',startMs:runs[0].startMs+180000,endMs:runs[0].endMs+180000},
+  {...runs[2],id:runs[0].id}]) {
+  const plan = runReview([runs[0],runs[1],extra],now,'rested')
+  assert.equal(plan.minutes,undefined)
+  assert.ok(plan.count < 3)
+}
+for (const hr of ['poor','none','fair'] as const) {
+  const latest = {...runs[0],quality:{...runs[0].quality,hr}}
+  assert.equal(runReview([latest,...runs.slice(1)],now,'rested').minutes,undefined)
+}
+assert.deepEqual(trace(sparse)?.observation,{atMs:sparse.startMs+240000,bpm:146,low:146,high:150})
+assert.equal(trace({...sparse,hr:[]})?.observation,null)
+assert.equal(series?.observation?.bpm,140)
+assert.equal(runReview([runs[0],runs[0]],now,'symptoms').reason.startsWith('Stop'),true)
