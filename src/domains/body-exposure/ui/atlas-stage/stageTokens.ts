@@ -119,7 +119,7 @@ export const STAGE_CSS = `
 [data-atlas-stage] .as-root { min-height: 0; height: auto; }
 [data-atlas-stage] button, [data-atlas-stage] input { font: inherit; }
 [data-atlas-stage] .as-focus:focus-visible { outline: 2px solid ${TONE.ref}; outline-offset: 2px; }
-[data-atlas-projection="phone"] select[data-scale-picker] { max-width: 132px; text-overflow: ellipsis; }
+[data-atlas-projection="phone"] .as-scale-pick { max-width: 132px; text-overflow: ellipsis; }
 [data-atlas-stage] .as-root input.as-search-input { background-color: transparent !important; border-color: transparent !important; }
 [data-atlas-stage] .as-field:focus-within { border-color: ${TONE.ref}; box-shadow: 0 0 0 2px rgba(92, 214, 255, 0.3); }
 [data-atlas-stage] .as-hover:hover { border-color: ${TONE.lineStrong}; background: rgba(148, 197, 255, 0.12); }

@@ -26,7 +26,7 @@ export function ScalePicker({ level, onLevel }: { level: ScaleLevelId; onLevel: 
         data-scale-picker
         value={level}
         onChange={(event) => onLevel(event.target.value as ScaleLevelId)}
-        className="as-focus"
+        className="as-focus as-scale-pick"
         style={{ ...glass, appearance: 'none', WebkitAppearance: 'none', borderRadius: 9999, color: TONE.text, fontSize: 13, fontWeight: 800, minHeight: TOUCH, padding: '0 30px 0 14px', cursor: 'pointer' }}
       >
         {SCALE_LEVELS.map((l) => <option key={l.id} value={l.id}>{l.label} · {l.typicalSize}</option>)}
