@@ -30,6 +30,21 @@ export const COMPLETE_ATLAS_ORGANS: readonly AtlasOrganEntry[] = [
   { id: 'bilier', focusKey: 'liver', label: 'Liver & Biliary', bilingualLabel: 'Hati & Empedu (Liver/Biliary)', scientificName: 'Hepar & Vesica biliaris', accent: '#b45309', illustrated: false, hotspots: [], sumber: 'hubmap', jumlahBagian: 40, berkas: 'atlas/bilier.glb', group: 'digestive-renal', defaultSystems: [] },
   { id: 'gastro', focusKey: 'stomach', label: 'GI & Stomach', bilingualLabel: 'Lambung & Saluran Cerna (GI)', scientificName: 'Tractus digestorius', accent: '#f97316', illustrated: false, hotspots: [], sumber: 'z-anatomy', berkas: 'atlas/gastro.glb', group: 'digestive-renal', defaultSystems: ['digestive'] },
   { id: 'nefrologi', focusKey: 'kidneys', label: 'Kidney', bilingualLabel: 'Ginjal (Kidney · Ren)', scientificName: 'Ren', accent: '#a855f7', illustrated: false, hotspots: [], sumber: 'bodyparts3d', jumlahBagian: 14, berkas: 'atlas/nefrologi.glb', group: 'digestive-renal', defaultSystems: ['urinary'] },
+  ...(['female', 'male'] as const).map((sex): AtlasOrganEntry => {
+    const prefix = sex === 'female' ? 'VH_F' : 'VH_M'
+    return {
+      id: `renal-cortex-left-${sex}`, focusKey: null,
+      label: `Left renal cortex (${sex} reference)`,
+      bilingualLabel: sex === 'female' ? 'Korteks kiri · perempuan' : 'Korteks kiri · laki-laki',
+      scientificName: 'Cortex renalis sinister', accent: '#a855f7',
+      illustrated: false, hotspots: [], sumber: 'hubmap', jumlahBagian: 2,
+      berkas: `atlas/renal-cortex-left-${sex}.glb`,
+      group: 'digestive-renal', defaultSystems: [],
+      visibleSourceNodes: [`${prefix}_outer_cortex_of_kidney_L`, `${prefix}_renal_column_L`],
+      referenceLabel: `HuBMAP HRA v1.2 · adult ${sex} reference · CC BY 4.0`,
+      referenceDetails: 'Source meshes: outer renal cortex and renal column. Displayed separately from the whole-body model. No nephron geometry, no patient-specific anatomy, no clinical measurements.',
+    }
+  }),
   { id: 'urogenital', focusKey: 'urogenital', label: 'Urinary Tract', bilingualLabel: 'Saluran Kemih (Urinary)', scientificName: 'Systema urinarium', accent: '#c084fc', illustrated: false, hotspots: [], sumber: 'z-anatomy', berkas: 'atlas/urogenital.glb', group: 'digestive-renal', defaultSystems: [] },
   { id: 'neurologi', focusKey: 'neurologi', label: 'Brain & Cranial Nerves', bilingualLabel: 'Otak & Saraf Kranial (Brain)', scientificName: 'Encephalon', accent: '#60a5fa', illustrated: false, hotspots: [], sumber: 'z-anatomy', berkas: 'atlas/neurologi.glb', group: 'neuro-immune-endo', defaultSystems: ['nervous'] },
   { id: 'medula-spinalis', focusKey: 'spine', label: 'Spinal Cord', bilingualLabel: 'Medula Spinalis (Spine)', scientificName: 'Medulla spinalis', accent: '#38bdf8', illustrated: false, hotspots: [], sumber: 'z-anatomy', berkas: 'atlas/medula-spinalis.glb', group: 'neuro-immune-endo', defaultSystems: [] },
@@ -71,14 +86,14 @@ export default function CompleteOrganAtlasStage({ selectedSystemId }: { selected
   return (
     <section
       data-complete-organ-atlas="v1"
-      aria-label="Complete 20-Organ 3D Anatomical Cut Stage"
+      aria-label="3D anatomical reference atlas"
       className="space-y-3 rounded-2xl border border-cyan-400/25 p-3 text-white"
       style={{ backgroundColor: '#040a12' }}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
         <div>
           <div className="font-mono text-xs font-black uppercase tracking-wider text-cyan-200">
-            3D Multi-Organ GLB Stage · 20 Real Shipped Cuts (Eye · Ear · ENT · Thyroid · Organs)
+            3D Anatomy Atlas · source reference models
           </div>
           <p className="mt-0.5 text-xs text-slate-300">
             {activeOrgan.bilingualLabel} · <i>{activeOrgan.scientificName}</i>
@@ -131,6 +146,14 @@ export default function CompleteOrganAtlasStage({ selectedSystemId }: { selected
           </button>
         ))}
       </div>
+
+      {activeOrgan.referenceDetails && (
+        <p className="text-sm text-slate-300">
+          Korteks adalah bagian luar ginjal; kolom ginjal merupakan bagian korteks yang memanjang di antara piramida.
+          {' '}{activeOrgan.referenceDetails}{' '}
+          <a className="underline" href={`${import.meta.env.BASE_URL}atlas/CREDITS.txt`}>Sumber dan lisensi</a>
+        </p>
+      )}
 
       {/* Live 3D GLB Viewer */}
       <div className="overflow-hidden rounded-xl border border-white/10" style={{ backgroundColor: '#02060c' }}>
