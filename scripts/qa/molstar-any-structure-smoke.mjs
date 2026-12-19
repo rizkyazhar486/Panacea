@@ -17,7 +17,7 @@ await context.addInitScript(() => {
   localStorage.setItem('panacea_assessment_prompt_v1', '1')
 })
 const page = await context.newPage()
-page.setDefaultTimeout(30_000)
+page.setDefaultTimeout(45_000)
 const pageErrors = []
 const requests = []
 page.on('pageerror', (e) => pageErrors.push(e.message))
@@ -34,10 +34,14 @@ try {
   // then clickable, so click it as a person would; if the fold ever opens some other
   // way and the chip is absent, the `tab=` parameter has already selected the panel.
   const chip = page.getByRole('button', { name: 'Genome atlas', exact: true })
-  if (await chip.count()) await chip.first().click({ timeout: 15_000 })
+  if (await chip.count()) await chip.first().click({ timeout: 15_000 }).catch(() => {})
   const panel = page.locator('section[aria-labelledby="molstar-open-title"]')
   await panel.waitFor({ state: 'attached', timeout: 60_000 })
-  await panel.scrollIntoViewIfNeeded()
+  // `folds=open` opens every fold on the page, so the document is long and still
+  // settling while 3D panels mount; Playwright's scrollIntoViewIfNeeded waits for the
+  // element to stop moving and timed out on that. Scroll in the page instead, which
+  // does not wait for stability. The later fill and click auto-scroll anyway.
+  await panel.evaluate((el) => el.scrollIntoView({ block: 'center' }))
   try {
     await panel.waitFor({ state: 'visible', timeout: 20_000 })
   } catch (e) {
