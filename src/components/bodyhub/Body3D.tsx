@@ -381,6 +381,10 @@ function shadeTissue(material: THREE.Material): THREE.Material {
   return fisik
 }
 
+/** Opacity of the skin while it lies over a deeper system (Rizky's spec: baseOpacity 0.12 for 'surface'). */
+export const SKIN_VEIL_OPACITY = 0.12
+/** Raycast stand-in for the veiled skin: it reports no hits, so taps reach the structures under it. */
+const tanpaRaycast: THREE.Mesh['raycast'] = () => {}
 /** Cosmetic nodes of the Z-Anatomy surface file; the regions of the skin are everything else. */
 const SKIN_DRESSING = /^(Hairs of head|Pubic hairs|Eyelashes|Hairs of eyebrow|Take a picture)/
 /** One matte, neutral skin tone for the whole surface, as on a plaster surface-anatomy model. */
@@ -1203,7 +1207,10 @@ export function Body3D({
       const group = groupsRef.current[def.key]
       if (!group) continue
       const kunci = def.key as KunciLapisan
-      const buram = keburaman(kunci, dissect)
+      // Skin over deeper systems is a faint veil (12 %) that taps go straight through, so the organs under it
+      // read clearly and are what a tap selects. When skin itself is the depth on show it stays solid and pickable.
+      const kulitTipis = kunci === 'surface' && keburaman(kunci, dissect) < 1
+      const buram = kulitTipis ? Math.min(keburaman(kunci, dissect), SKIN_VEIL_OPACITY) : keburaman(kunci, dissect)
       const dalam = KEDALAMAN[kunci]
 
       group.traverse((obj) => {
@@ -1226,6 +1233,7 @@ export function Body3D({
         }
 
         if (obj instanceof THREE.Mesh) {
+          if (kunci === 'surface') obj.raycast = kulitTipis ? tanpaRaycast : THREE.Mesh.prototype.raycast
           const entry = highlightedMeshesRef.current.get(obj)
           const active = Array.isArray(obj.material) ? obj.material : [obj.material]
           const daftar = entry && entry.baseMaterial !== obj.material
