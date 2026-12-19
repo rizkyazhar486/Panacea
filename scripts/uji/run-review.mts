@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { runReview, trace } from '../../src/domains/personal-health/engine/workout/runReview.ts'
+import { runReview, trace, timing } from '../../src/domains/personal-health/engine/workout/runReview.ts'
 import type { CanonicalWorkout } from '../../src/domains/personal-health/engine/workout/canonicalWorkout.ts'
 const now = Date.UTC(2026,11,19)
 function session(days:number,minutes:number):CanonicalWorkout {
@@ -30,3 +30,16 @@ const series=trace({...runs[0],hr:[...runs[0].hr,{tS:1200,bpm:120},{tS:1,bpm:999
 assert.equal(series?.excluded,2)
 assert.equal(series?.covered,20)
 assert.equal(series?.bins.reduce((n,b)=>n+b.count,0),20)
+const sparse = {...runs[0],hr:[{tS:60,bpm:150},{tS:61,bpm:148},{tS:240,bpm:146}]}
+assert.deepEqual(trace(sparse)?.gaps,[{first:1,last:1},{first:3,last:4},{first:6,last:20}])
+assert.deepEqual(series?.gaps,[])
+assert.deepEqual(trace({...runs[0],hr:[]})?.gaps,[{first:1,last:20}])
+assert.equal(trace({...sparse,endMs:sparse.startMs+60500})?.covered,1)
+assert.equal(runReview([{...runs[0],startMs:NaN},...runs],now,'rested').minutes,undefined)
+assert.equal(timing({...runs[0],startMs:runs[0].startMs-60000}).elapsed,'21 min 00 s')
+assert.equal(timing(runs[0]).moving,'20 min 00 s')
+assert.equal(timing({...runs[0],source:{kind:'legacy_gps_summary',label:'test'}}).elapsed,'Unknown')
+const imported = timing({...runs[0],source:{kind:'apple_health_export',label:'test'},metrics:{}})
+assert.equal(imported.basis,'Apple Health duration')
+assert.equal(imported.moving,'Unknown')
+assert.equal(imported.imported,undefined)
