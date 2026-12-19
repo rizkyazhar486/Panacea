@@ -33,6 +33,17 @@ for (const settings of [{ chronicLifetime: true }, { chronicSubExpires: '2027-02
 }
 assert.equal(decidePurchase({ plan: 'plus', balancePnc: 49, tokenToIdr: 1000, settings: { chronicSubExpires: now.toISOString() }, now }).ok, true)
 
+// Mirror the store's serialized settings limit. The expiry must fit before a debit.
+for (const plan of ['plus','pro'] as const) {
+  const input = { plan, balancePnc: 199, tokenToIdr: 1000, now }
+  const empty = { memo:'', [SUBSCRIPTION_PLANS[plan].settingKey]:extendExpiry(undefined,now,30) }
+  const exact = 'x'.repeat(256 * 1024 - JSON.stringify(empty).length)
+  assert.equal(decidePurchase({ ...input, settings:{ memo:exact } }).ok,true)
+  assert.deepEqual(decidePurchase({ ...input, settings:{ memo:exact+'x' } }),
+    { ok:false, status:409, error:'subscription_settings_full' })
+  assert.equal(decidePurchase({ ...input, settings:{ ...empty, memo:exact } }).ok,true)
+}
+
 // --- real HTTP ------------------------------------------------------------
 const ownerEmail = 'subs-owner@localhost.test'
 const running = await startIsolatedServer('subscriptions', ownerEmail)
@@ -77,6 +88,22 @@ try {
   assert.equal(short.status, 402); assert.deepEqual(short.body, { error: 'insufficient_balance', pricePnc: 49, balance: WELCOME_PNC })
   assert.equal(await wallet(buyer.token), before, 'refusal writes no transaction')
   assert.equal((await me(buyer.token)).tier, 'free')
+
+  // A valid settings record may have no room for a new entitlement.
+  const full = await login('subs-full@localhost.test')
+  await topUp(full.token, 199)
+  const initial = (await call('GET', '/api/settings', full.token)).body.settings ?? {}
+  const room = 256 * 1024 - JSON.stringify({ ...initial, memo:'' }).length
+  const filled = await call('PUT','/api/settings',full.token,{ settings:{ memo:'x'.repeat(room) } })
+  assert.equal(filled.status,200)
+  const untouched = await wallet(full.token)
+  for (const plan of ['plus','pro']) {
+    const rejected = await buy(full.token,plan)
+    assert.equal(rejected.status,409)
+    assert.equal(rejected.body.error,'subscription_settings_full')
+    assert.equal(await wallet(full.token), untouched)
+    assert.equal((await me(full.token)).tier,'free')
+  }
 
   // 5. Top up to exactly 49 PNC: Plus is bought once, the wallet is debited exactly, Plus is active ~30 days.
   assert.equal(await topUp(buyer.token, 49 - WELCOME_PNC), 49)
