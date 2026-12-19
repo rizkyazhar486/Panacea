@@ -116,6 +116,13 @@ const API = import.meta.env?.VITE_STATIC_BODY_PREVIEW === true ? '' : resolveApi
 export const API_BASE = API
 export const backendEnabled = Boolean(API)
 
+export interface SubscriptionStatus {
+  tier: 'free' | 'plus' | 'pro'
+  plus: { active: boolean; expires: string | null }
+  pro: { active: boolean; expires: string | null; lifetime: boolean }
+  plans?: { id: 'plus' | 'pro'; name: string; priceIdr: number; pricePnc: number | null; days: number }[]
+  balance: number
+}
 export interface IzinLabKlien { id: string; dokterEmail: string; dibuat: string; berakhir: string; dicabut?: string }
 export interface FhirObservasiLab {
   id: string
@@ -239,6 +246,10 @@ function toAccount(u: BackendUser): Account {
 }
 
 export const api = {
+  visualConsultDraft: (lesson: typeof import('../domains/clinical/coronaryApproval').coronaryLesson) =>
+    req<unknown>('/api/visual-consult/sessions', { method: 'POST', body: JSON.stringify(lesson) }),
+  visualConsultApprove: (id: string) =>
+    req<unknown>(`/api/visual-consult/sessions/${encodeURIComponent(id)}/approve`, { method: 'POST', body: '{}' }),
   // Hasil lab (B7): kontrak server adalah otoritas; body advance dibangun oleh domains/lab-results.
   labResultsList: (patientId?: string) => req<unknown>(`/api/lab-results${patientId ? `?patientId=${encodeURIComponent(patientId)}` : ''}`),
   labResultAdvance: (id: string, body: { to: string; expectedStatus: string; communication?: { channel: string; note: string } }) =>
@@ -647,6 +658,9 @@ export const api = {
   getSportsLeagues: () => req<{ leagues: { id: string; label: string }[]; unavailable: { leagueId: string; label: string; unavailable: true; reason: string }[] }>('/api/sports/leagues'),
   getClinicalCalcAccess: () =>
     req<{ unlocked: boolean; free: boolean; limit: number; slotsLeft: number; pricePnc: number; priceIdr: number }>('/api/clinical-calculators/access'),
+  getSubscriptions: () => req<SubscriptionStatus>('/api/subscriptions/me'),
+  purchaseSubscription: (plan: 'plus' | 'pro') =>
+    req<SubscriptionStatus & { ok: true; plan: 'plus' | 'pro'; expires: string }>('/api/subscriptions/purchase-pnc', { method: 'POST', body: JSON.stringify({ plan }) }),
   unlockClinicalCalcPnc: () =>
     req<{ ok: boolean; unlocked: boolean; balance: number }>('/api/clinical-calculators/unlock-pnc', { method: 'POST' }),
   getSportsScores: (league: string, dates?: string) =>

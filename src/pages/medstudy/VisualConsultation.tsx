@@ -1,18 +1,57 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { api, backendEnabled } from '../../lib/api'
+import { useStoreSelector } from '../../lib/store'
+import { approvedUntil, coronaryLesson, draftId } from '../../domains/clinical/coronaryApproval'
 import { DEFAULT_TEACH_BACK } from '../../lib/knowledgeBridge'
 import { canShare, handoutPath, prompts, publicHandout } from '../../domains/clinical/visualConsultation'
 import { InstitutionalQuote } from './InstitutionalQuote'
 
 export function VisualConsultation() {
+  const account = useStoreSelector(state => state.account)
+  const owner = account?.role === 'dokter' && account.strStatus === 'verified' ? account.id : undefined
+  return <ConsultationSession key={JSON.stringify([account?.id, account?.loggedAt, owner])} owner={owner} />
+}
+
+function ConsultationSession({ owner }: { owner?: string }) {
   const [understood, setUnderstood] = useState<string[]>([])
-  const [reviewed, setReviewed] = useState(false)
+  const [draft, setDraft] = useState('')
+  const [until, setUntil] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const [uncertain, setUncertain] = useState(false)
   const ids = DEFAULT_TEACH_BACK.map(item => item.id)
-  const complete = canShare(ids, understood, reviewed, window.location.origin)
+  const complete = canShare(ids, understood, until > Date.now(), window.location.origin)
   const production = window.location.origin === new URL(publicHandout).origin
+
+  const ready = production && backendEnabled && !!owner && ids.every(id => understood.includes(id))
+
+  useEffect(() => {
+    if (!until) return
+    // Hide a displayed code after two minutes even if the server record lasts longer.
+    const timer = window.setTimeout(() => reset(), Math.min(120000, until - Date.now()))
+    return () => window.clearTimeout(timer)
+  }, [until])
+
+  async function submit() {
+    if (!ready || !owner || busy || uncertain || until) return
+    setBusy(true)
+    try {
+      if (!draft) {
+        setDraft(draftId(await api.visualConsultDraft(coronaryLesson), owner))
+      } else {
+        setUntil(approvedUntil(await api.visualConsultApprove(draft), owner, draft, Date.now()))
+      }
+    } catch {
+      setUncertain(true)
+    } finally {
+      setBusy(false)
+    }
+  }
 
   function reset() {
     setUnderstood([])
-    setReviewed(false)
+    setDraft('')
+    setUntil(0)
+    setUncertain(false)
   }
 
   return (
@@ -31,35 +70,40 @@ export function VisualConsultation() {
           <a className="inline-block py-3 text-teal-200 underline" href="#/body-explorer" target="_blank" rel="noopener noreferrer">Lihat anatomi 3D</a>
         </div>
         <div className="space-y-4">
-          <fieldset>
+          <fieldset disabled={busy || !!draft || uncertain}>
             <legend className="font-bold">Minta pasien menjelaskan kembali</legend>
             <p className="my-2 text-slate-300">Centang setelah pasien menjawab dengan kata sendiri. Jika belum jelas, ulangi penjelasan.</p>
             {DEFAULT_TEACH_BACK.map(({ id, prompt }) => (
               <label key={id} className="flex min-h-12 items-start gap-3 border-b border-white/15 py-3">
                 <input className="mt-1 size-5 shrink-0" type="checkbox" checked={understood.includes(id)}
                   onChange={e => {
-                    setReviewed(false)
                     setUnderstood(e.target.checked ? [...understood, id] : understood.filter(key => key !== id))
                   }} />
                 {prompts[id] ?? prompt}
               </label>
             ))}
           </fieldset>
-          <label className="flex gap-3">
-            <input type="checkbox" className="mt-1 size-5 shrink-0" checked={reviewed}
-              disabled={ids.some(id => !understood.includes(id))} onChange={e => setReviewed(e.target.checked)} />
-            Dokter pendamping telah meninjau materi umum ini dan menyetujui pembagiannya.
-          </label>
-          <p className="text-sm text-slate-300">Konfirmasi lokal saja. Bukan tanda tangan elektronik atau persetujuan tindakan.</p>
+          <p className="text-sm text-slate-300">Hanya dokter terverifikasi yang dapat menyimpan draf lalu menyetujui materi umum. Server mencatat materi dan persetujuan dokter. Jawaban pasien tetap di perangkat.</p>
+          {production && backendEnabled && owner && !uncertain && !until && (
+            <button type="button" className="min-h-11 rounded-xl bg-teal-200 px-4 font-bold text-slate-950 disabled:opacity-50"
+              disabled={!ready || busy} onClick={submit}>
+              {busy ? 'Menunggu server…' : draft ? 'Saya sudah meninjau dan menyetujui materi ini' : 'Simpan draf materi untuk ditinjau'}
+            </button>
+          )}
           <div aria-live="polite">
             {complete ? (
               <div>
                 <img src={handoutPath + 'qr.svg'} width="196" height="196" alt="Kode QR materi umum jantung koroner" />
                 <a href={publicHandout} rel="noreferrer" className="break-all text-teal-200 underline">{publicHandout}</a>
               </div>
-            ) : <p>{production ? 'QR tersedia setelah penjelasan dan tinjauan dokter.' : 'Mode pratinjau. QR publik dinonaktifkan.'}</p>}
+            ) : <p>{!production ? 'Mode pratinjau. QR publik dinonaktifkan.'
+              : uncertain ? 'Status belum terkonfirmasi. Periksa catatan di server sebelum mengulangi. QR disembunyikan.'
+                : !owner || !backendEnabled ? 'Masuk dengan akun dokter terverifikasi untuk melanjutkan.'
+                  : draft ? 'Draf tersimpan. Tinjau materi sebelum menyetujui.'
+                    : 'Selesaikan tiga pertanyaan sebelum menyimpan draf.'}</p>}
           </div>
-          <button type="button" className="min-h-11 rounded-xl bg-teal-200 px-4 font-bold text-slate-950" onClick={reset}>Akhiri dan bersihkan sesi</button>
+          <button type="button" className="min-h-11 rounded-xl bg-teal-200 px-4 font-bold text-slate-950" disabled={busy} onClick={reset}>Bersihkan layar</button>
+          <p className="text-sm text-slate-300">QR hanya membuka materi publik dan disembunyikan setelah dua menit. Membersihkan layar tidak menghapus catatan server.</p>
         </div>
       </div>
       <InstitutionalQuote />

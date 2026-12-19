@@ -5,6 +5,7 @@ import {
   ALPHA_GENOME_SOURCES,
 } from '../../lib/alphaGenomeAtlas';
 import { StructureViewer3D, type StructureStats } from './structure/StructureViewer3D';
+import { MolstarStructurePanel } from './structure/MolstarStructurePanel';
 import type { ColourScheme } from './structure/cartoon';
 import { buildAlphaGenomeCrossScaleChain, validateAlphaGenomeVariantInput, type AlphaGenomeAssembly } from '../../domains/scientific-foundation-models';
 import { runAlphaGenomePrediction, type BrokerApiOutcome } from '../../shared/api/scientificFoundationModelsClient';
@@ -377,6 +378,8 @@ export default function AlphaGenomeAtlas() {
           );
         })()}
       </details>
+
+      <MolstarStructurePanel />
 
       <details className="rounded-2xl border border-white/[.06] bg-white/[.02] px-3 py-2">
         <summary className="min-h-11 cursor-pointer content-center text-[12px] font-black text-white/70">Sources and boundary</summary>
