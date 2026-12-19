@@ -5,7 +5,7 @@ import { readFileSync, realpathSync, lstatSync, writeFileSync, renameSync } from
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { memberCode } from '../../server/src/visualSeat.ts'
+import { memberCode } from '../../server/src/domains/identity/visualSeat.ts'
 
 export function project(db, institution, at) {
   memberCode(institution,'validate')

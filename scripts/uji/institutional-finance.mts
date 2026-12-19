@@ -97,7 +97,7 @@ test('seat allocations enforce tenant, credit, term, capacity and idempotent rev
 
 test('dedicated roster checks verified account, tenant, freshness, expiry and revocation', async () => {
   const { project } = await import('../finance/roster.mjs')
-  const { memberCode, allowsVisualWrite } = await import('../../server/src/visualSeat.ts')
+  const { memberCode, allowsVisualWrite } = await import('../../server/src/domains/identity/visualSeat.ts')
   const db = new DatabaseSync(':memory:')
   const dir = mkdtempSync(join(tmpdir(),'pilot-'))
   const path = join(dir,'test.json')

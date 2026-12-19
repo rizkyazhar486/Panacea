@@ -1,4 +1,4 @@
-import { allowsVisualWrite } from './visualSeat.js'
+import { allowsVisualWrite } from './domains/identity/visualSeat.js'
 import type { Request, Response, NextFunction } from 'express'
 import type { IncomingMessage } from 'node:http'
 import jwt from 'jsonwebtoken'
