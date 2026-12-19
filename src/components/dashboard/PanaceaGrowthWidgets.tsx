@@ -302,9 +302,9 @@ export function UbinSharePanacea({ compact = false }: { compact?: boolean }) {
 const SPOTLIGHTS = [
   { emoji: '🫀', title: 'Reference Anatomy', line: 'Explore a stable 3D body instead of a decorative model.', to: '/body-explorer', tag: '3D' },
   { emoji: '🪪', title: 'Human Passport', line: 'Turn longitudinal records into one coherent health identity.', to: '/health-data', tag: 'Identity' },
-  { emoji: '🧬', title: 'Genomics Lab', line: 'Move from sequence and variants toward interpretable molecular context.', to: '/genomics-lab', tag: 'DNA' },
-  { emoji: '🔬', title: 'Biomedical Engine', line: 'Connect disease mechanisms, targets and therapeutic thinking.', to: '/biomedical-engine-lab', tag: 'Research' },
-  { emoji: '🏃', title: 'Workout 4D', line: 'See exercise as movement plus physiology, not a flat workout log.', to: '/workout-4d-lab', tag: 'Motion' },
+  { emoji: '🧬', title: 'Genomics Lab', line: 'Move from sequence and variants toward interpretable molecular context.', to: '/body-explorer?tab=genomik', tag: 'DNA' },
+  { emoji: '🔬', title: 'Biomedical Engine', line: 'Connect disease mechanisms, targets and therapeutic thinking.', to: '/body-explorer?tab=mesin', tag: 'Research' },
+  { emoji: '🏃', title: 'Workout 4D', line: 'See exercise as movement plus physiology, not a flat workout log.', to: '/body-explorer?tab=workout-sim', tag: 'Motion' },
   { emoji: '🧠', title: 'Knowledge Bridge', line: 'Move from simple explanation to technical depth without losing the thread.', to: '/knowledge-bridge', tag: 'Explain' },
   { emoji: '🩻', title: 'Radiology', line: 'Imaging tools and education connected to the rest of Panacea.', to: '/radiology', tag: 'Imaging' },
   { emoji: '✨', title: 'Frontier Health OS', line: 'See the experimental edge of Panacea in one place.', to: '/frontier-health', tag: 'Frontier' },
