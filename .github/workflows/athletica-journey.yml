@@ -62,6 +62,8 @@ jobs:
           QA_URL=http://localhost:5190/ node scripts/qa/athletica-gps-journey.mjs
       - name: Check workout matching and recovery cases
         run: server/node_modules/.bin/tsx --test scripts/uji/pair-run.mts scripts/uji/run-review.mts
+      - name: Restore locked dependencies after the temporary Playwright install
+        run: npm ci
       - name: Verify full release build and bundle limits
         run: npm run build
       - uses: actions/upload-artifact@v4
