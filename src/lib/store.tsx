@@ -458,8 +458,8 @@ interface Store {
   updateQuestProgress: (patientId: string, id: string, progressCurrent: number) => void
   setQuestStatus: (patientId: string, id: string, status: Quest['status']) => void
   removeQuest: (patientId: string, id: string) => void
-  buyLongevitySub: () => { ok: boolean; reason?: string }
-  buyChronicSub: (plan: 'monthly' | 'lifetime') => { ok: boolean; reason?: string }
+  /** Buy Plus or Pro from the server PNC wallet. The server is the only writer of the expiry. */
+  buySubscription: (plan: 'plus' | 'pro') => Promise<{ ok: boolean; reason?: string }>
   addFood: (f: FoodEntry) => void
   /**
    * Menghapus satu entri makanan.
@@ -660,6 +660,8 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
             // restore it so access persists across devices/reloads.
             if (remote.chronicLifetime) next.chronicLifetime = true
             if (remote.chronicSubExpires) next.chronicSubExpires = remote.chronicSubExpires as string
+            // Server is the only writer of plan expiries: a locally-set Plus date from an older build is not honoured.
+            next.longevitySubExpires = (remote.longevitySubExpires as string | undefined) || undefined
             return next
           })
         }
@@ -1013,55 +1015,25 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
           ...st,
           posts: st.posts.map((p) => (p.id === id ? { ...p, bookmarkedByMe: !p.bookmarkedByMe } : p)),
         })),
-      buyLongevitySub: () => {
-        const now = new Date()
-        const expires = new Date(now.getTime() + 30 * 86400000).toISOString()
-        if (backendEnabled) api.saveSettings({ longevitySubExpires: expires }).catch(() => {})
-        setState((st) => ({
-          ...st,
-          longevitySubExpires: expires,
-          orders: [
-            { id: uid(), category: 'Langganan' as const, title: 'AI Longevity subscription, 30 days', detail: 'AI-powered Longevity score', amountIdr: 49000, status: 'Selesai' as const, at: now.toISOString() },
-            ...st.orders,
-          ],
-          wallet: {
-            balance: st.wallet.balance,
-            transactions: [
-              {
-                id: uid(),
-                type: 'subscription' as TxType,
-                amount: 0,
-                note: 'AI Longevity subscription, 30 days — Rp49,000 (paid)',
-                at: now.toISOString(),
-              },
-              ...st.wallet.transactions,
-            ],
-          },
-        }))
-        return { ok: true }
-      },
-      buyChronicSub: (plan) => {
-        const now = new Date()
-        const lifetime = plan === 'lifetime'
-        const priceIdr = lifetime ? 19900000 : 199000
-        const expires = lifetime ? undefined : new Date(now.getTime() + 30 * 86400000).toISOString()
-        setState((st) => ({
-          ...st,
-          chronicLifetime: lifetime ? true : st.chronicLifetime,
-          chronicSubExpires: lifetime ? st.chronicSubExpires : expires,
-          orders: [
-            { id: uid(), category: 'Langganan' as const, title: lifetime ? 'Chronic Monitoring — Lifetime' : 'Chronic Monitoring, 30 days', detail: 'Daily vital-sign monitoring for chronic and longevity patients', amountIdr: priceIdr, status: 'Selesai' as const, at: now.toISOString() },
-            ...st.orders,
-          ],
-          wallet: {
-            balance: st.wallet.balance,
-            transactions: [
-              { id: uid(), type: 'subscription' as TxType, amount: 0, note: `${lifetime ? 'Chronic Monitoring Lifetime' : 'Chronic Monitoring, 30 days'} — Rp${priceIdr.toLocaleString('en-GB')} (paid)`, at: now.toISOString() },
-              ...st.wallet.transactions,
-            ],
-          },
-        }))
-        return { ok: true }
+      buySubscription: async (plan) => {
+        // No backend (static demo): there is no wallet to charge, so nothing is granted.
+        if (!backendEnabled) return { ok: false, reason: 'Subscriptions need a signed-in account on panaceamed.id.' }
+        try {
+          const r = await api.purchaseSubscription(plan)
+          setState((st) => ({
+            ...st,
+            longevitySubExpires: r.plus.expires ?? st.longevitySubExpires,
+            chronicSubExpires: r.pro.expires ?? st.chronicSubExpires,
+            chronicLifetime: r.pro.lifetime || st.chronicLifetime,
+            wallet: { ...st.wallet, balance: r.balance },
+          }))
+          return { ok: true }
+        } catch (e) {
+          const msg = String((e as Error).message)
+          if (/insufficient_balance/i.test(msg)) return { ok: false, reason: 'Your PNC balance is not enough. Top up by bank transfer in Billing first.' }
+          if (/lifetime_already_covers_pro/i.test(msg)) return { ok: false, reason: 'Your lifetime account already includes Pro.' }
+          return { ok: false, reason: 'Payment failed. Nothing was charged. Please try again.' }
+        }
       },
       toggleFollow: (email) =>
         setState((st) => ({
