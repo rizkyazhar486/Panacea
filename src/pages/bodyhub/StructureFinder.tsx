@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import AtlasViewer3D, { type PartMeta } from '../../components/AtlasViewer3D'
 import CardioAtlas3D from '../../components/CardioAtlas3D'
 import {
@@ -55,6 +55,15 @@ export function StructureFinder({ onSorot, onLapisan }: StructureFinderProps) {
   const [dipilih, setDipilih] = useState<StrukturTubuh | null>(null)
   const [atlasDipilih, setAtlasDipilih] = useState<StrukturAtlasCari | null>(null)
   const [dibandingkan, setDibandingkan] = useState<CompareItem[]>([])
+  const [restoreFocusSeq, setRestoreFocusSeq] = useState(0)
+  const lastTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const searchInputRef = useRef<HTMLInputElement | null>(null)
+
+  useEffect(() => {
+    if (restoreFocusSeq === 0) return
+    if (lastTriggerRef.current?.isConnected) lastTriggerRef.current.focus()
+    else searchInputRef.current?.focus()
+  }, [restoreFocusSeq])
 
   const cakupan = useMemo(() => cakupanTubuh(), [])
   const cakupanAtlas = useMemo(() => cakupanStrukturAtlas(), [])
@@ -65,7 +74,8 @@ export function StructureFinder({ onSorot, onLapisan }: StructureFinderProps) {
     return partsForModule(atlasDipilih.module).map((p) => ({ name: p.name, kind: p.kind, group: p.kind }))
   }, [atlasDipilih?.module])
 
-  function pilih(s: StrukturTubuh) {
+  function pilih(s: StrukturTubuh, trigger?: HTMLButtonElement | null) {
+    if (trigger) lastTriggerRef.current = trigger
     setAtlasDipilih(null)
     setDipilih(s)
     // Lapisannya dinyalakan lebih dulu: menyorot struktur di lapisan yang
@@ -74,12 +84,20 @@ export function StructureFinder({ onSorot, onLapisan }: StructureFinderProps) {
     onSorot(pasangan(s))
   }
 
-  function pilihAtlas(s: StrukturAtlasCari) {
+  function pilihAtlas(s: StrukturAtlasCari, trigger?: HTMLButtonElement | null) {
+    if (trigger) lastTriggerRef.current = trigger
     setDipilih(null)
     setAtlasDipilih(s)
     // Jangan meninggalkan highlight whole-body yang tampak seolah berkaitan
     // dengan mesh specialty yang baru dipilih.
     onSorot([])
+  }
+
+  function kembaliKeDaftar() {
+    setDipilih(null)
+    setAtlasDipilih(null)
+    onSorot([])
+    setRestoreFocusSeq((n) => n + 1)
   }
 
   function toggleBandingWhole(s: StrukturTubuh) {
@@ -128,9 +146,10 @@ export function StructureFinder({ onSorot, onLapisan }: StructureFinderProps) {
       </p>
 
       <input
+        ref={searchInputRef}
         value={kueri}
         onChange={(e) => setKueri(e.target.value)}
-        placeholder="Search — e.g. tibial artery, left femur, vagus, cochlea"
+        placeholder="Search — e.g. liver/hati, kidney/ginjal, tibial artery, left femur"
         aria-label="Search structures"
         className="w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-brand dark:border-white/10 dark:bg-white/5"
       />
@@ -242,12 +261,27 @@ export function StructureFinder({ onSorot, onLapisan }: StructureFinderProps) {
       </div>
 
       {dipilih && (
-        <div className="rounded-xl border border-brand/30 bg-brand/[0.04] p-3">
-          <div className="text-sm font-black text-ink dark:text-white">{namaTampil(dipilih)}</div>
-          <div className="mt-0.5 text-[11px] text-neutral-500">
-            Whole-body · {LAPISAN.find((l) => l.k === dipilih.l)?.label} ·{' '}
-            {WILAYAH.find((w) => w.kunci === dipilih.w)?.label ?? dipilih.w} ·{' '}
-            {Math.round(dipilih.y * 100)}% of body height · {dipilih.t.toLocaleString()} triangles
+        <div
+          className="rounded-xl border border-brand/30 bg-brand/[0.04] p-3"
+          onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); kembaliKeDaftar() } }}
+        >
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-black text-ink dark:text-white">{namaTampil(dipilih)}</div>
+              <div className="mt-0.5 text-[11px] text-neutral-500">
+                Whole-body · {LAPISAN.find((l) => l.k === dipilih.l)?.label} ·{' '}
+                {WILAYAH.find((w) => w.kunci === dipilih.w)?.label ?? dipilih.w} ·{' '}
+                {Math.round(dipilih.y * 100)}% of body height · {dipilih.t.toLocaleString()} triangles
+              </div>
+            </div>
+            <button
+              type="button"
+              data-structure-finder-return="true"
+              onClick={kembaliKeDaftar}
+              className="min-h-11 shrink-0 rounded-full border border-neutral-300 bg-white px-3 text-xs font-bold text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:border-white/15 dark:bg-white/10 dark:text-white"
+            >
+              Kembali ke daftar
+            </button>
           </div>
           {pasangan(dipilih).length > 1 && (
             <div className="mt-1 text-[11px] text-neutral-500">
@@ -259,12 +293,27 @@ export function StructureFinder({ onSorot, onLapisan }: StructureFinderProps) {
       )}
 
       {atlasDipilih && (
-        <div className="space-y-2 rounded-xl border border-brand/30 bg-brand/[0.04] p-3">
+        <div
+          className="space-y-2 rounded-xl border border-brand/30 bg-brand/[0.04] p-3"
+          onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); kembaliKeDaftar() } }}
+        >
           <div>
-            <div className="text-sm font-black text-ink dark:text-white">{atlasDipilih.name}</div>
-            <div className="mt-0.5 text-[11px] text-neutral-500">
-              Specialty atlas · {atlasDipilih.moduleLabel} · {atlasDipilih.kind}
-              {atlasDipilih.region ? ` · ${atlasDipilih.region}` : ''}
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <div className="text-sm font-black text-ink dark:text-white">{atlasDipilih.name}</div>
+                <div className="mt-0.5 text-[11px] text-neutral-500">
+                  Specialty atlas · {atlasDipilih.moduleLabel} · {atlasDipilih.kind}
+                  {atlasDipilih.region ? ` · ${atlasDipilih.region}` : ''}
+                </div>
+              </div>
+              <button
+                type="button"
+                data-structure-finder-return="true"
+                onClick={kembaliKeDaftar}
+                className="min-h-11 shrink-0 rounded-full border border-neutral-300 bg-white px-3 text-xs font-bold text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand dark:border-white/15 dark:bg-white/10 dark:text-white"
+              >
+                Kembali ke daftar
+              </button>
             </div>
             <AnatomyExplanationCard name={atlasDipilih.name} />
           </div>
@@ -294,8 +343,9 @@ export function StructureFinder({ onSorot, onLapisan }: StructureFinderProps) {
               return (
                 <div key={`${struktur.l}-${struktur.n}`} className="flex items-stretch gap-1.5">
                   <button
-                    onClick={() => pilih(struktur)}
-                    className={`flex min-w-0 flex-1 items-baseline justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left active:scale-[0.99] ${
+                    type="button"
+                    onClick={(e) => pilih(struktur, e.currentTarget)}
+                    className={`flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand active:scale-[0.99] ${
                       dipilih?.n === struktur.n && dipilih?.l === struktur.l
                         ? 'bg-brand text-white'
                         : 'bg-neutral-100/60 dark:bg-white/5'
@@ -334,8 +384,9 @@ export function StructureFinder({ onSorot, onLapisan }: StructureFinderProps) {
               return (
                 <div key={`${struktur.module}-${struktur.name}`} className="flex items-stretch gap-1.5">
                   <button
-                    onClick={() => pilihAtlas(struktur)}
-                    className={`flex min-w-0 flex-1 items-baseline justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left active:scale-[0.99] ${
+                    type="button"
+                    onClick={(e) => pilihAtlas(struktur, e.currentTarget)}
+                    className={`flex min-h-11 min-w-0 flex-1 items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand active:scale-[0.99] ${
                       atlasDipilih?.module === struktur.module && atlasDipilih?.name === struktur.name
                         ? 'bg-brand text-white'
                         : 'bg-neutral-100/60 dark:bg-white/5'

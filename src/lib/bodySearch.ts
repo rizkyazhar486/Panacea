@@ -50,13 +50,82 @@ export interface HasilCari {
   skor: number
 }
 
+// Padanan istilah anatomi Bahasa Indonesia (dan ejaan klinis lazim) ke nama
+// berbahasa Inggris yang benar-benar ada di berkas geometri. Hanya menerjemahkan
+// kueri sebelum dicocokkan ke INDEKS_TUBUH; tidak pernah membuat struktur palsu
+// atau fallback ke struktur lain bila mesh-nya memang tidak ada.
+const FRASA_ANATOMI_ID: ReadonlyArray<readonly [RegExp, string]> = [
+  [/\busus\s+dua\s+belas\s+jari\b/g, 'duodenum'],
+  [/\bbatang\s+tenggorokan\b/g, 'trachea'],
+  [/\bkelenjar\s+parotis\b/g, 'parotid gland'],
+  [/\bkelenjar\s+tiroid\b/g, 'thyroid gland'],
+  [/\bkandung\s+empedu\b/g, 'gallbladder'],
+  [/\bkantong\s+empedu\b/g, 'gallbladder'],
+  [/\bsaluran\s+empedu\b/g, 'bile duct'],
+  [/\bkandung\s+kemih\b/g, 'urinary bladder'],
+  [/\bkantong\s+kemih\b/g, 'urinary bladder'],
+  [/\btulang\s+belakang\b/g, 'vertebra'],
+  [/\btulang\s+kering\b/g, 'tibia'],
+  [/\btulang\s+rusuk\b/g, 'rib'],
+  [/\btulang\s+paha\b/g, 'femur'],
+  [/\banak\s+ginjal\b/g, 'suprarenal'],
+  [/\busus\s+buntu\b/g, 'appendix'],
+  [/\busus\s+besar\b/g, 'colon'],
+  [/\blangit[-\s]langit\b/g, 'palate'],
+  [/\bparu[-\s]paru\b/g, 'lung'],
+]
+
+const ISTILAH_ANATOMI_ID: Readonly<Record<string, string>> = {
+  hati: 'liver',
+  ginjal: 'kidney',
+  paru: 'lung',
+  lambung: 'stomach',
+  pankreas: 'pancreas',
+  empedu: 'gallbladder',
+  kerongkongan: 'oesophagus',
+  esofagus: 'oesophagus',
+  esophagus: 'oesophagus',
+  kolon: 'colon',
+  kemih: 'bladder',
+  uretra: 'urethra',
+  adrenal: 'suprarenal',
+  prostat: 'prostate',
+  trakea: 'trachea',
+  bronkus: 'bronchus',
+  tiroid: 'thyroid',
+  paratiroid: 'parathyroid',
+  hipofisis: 'adenohypophysis',
+  lidah: 'tongue',
+  faring: 'pharynx',
+  tenggorokan: 'pharynx',
+  epiglotis: 'epiglottis',
+  palatum: 'palate',
+  gusi: 'gingiva',
+  hidung: 'nasal',
+  limpa: 'spleen',
+  jantung: 'heart',
+  otak: 'brain',
+  rusuk: 'rib',
+  arteri: 'artery',
+  vena: 'vein',
+  saraf: 'nerve',
+  otot: 'muscle',
+}
+
+function normalisasiKueriTubuh(kueri: string): string[] {
+  let q = kueri.toLowerCase().trim()
+  if (!q) return []
+  for (const [pola, ganti] of FRASA_ANATOMI_ID) q = q.replace(pola, ganti)
+  return q.split(/\s+/).filter(Boolean)
+}
+
 /**
  * Mencari struktur. Beberapa kata dicocokkan sebagai DAN, bukan ATAU: "left
  * femoral artery" harus menyempit ke satu struktur, bukan melebar ke setiap
  * struktur yang memuat kata "left".
  */
 export function cariTubuh(kueri: string, saring: SaringTubuh = {}, maks = 40): HasilCari[] {
-  const kata = kueri.toLowerCase().trim().split(/\s+/).filter(Boolean)
+  const kata = normalisasiKueriTubuh(kueri)
   const hasil: HasilCari[] = []
   for (const s of INDEKS_TUBUH) {
     if (saring.lapisan && s.l !== saring.lapisan) continue
@@ -70,7 +139,8 @@ export function cariTubuh(kueri: string, saring: SaringTubuh = {}, maks = 40): H
       // berkas ia hanya berupa akhiran ".l" yang tidak akan pernah diketik.
       if ((k === 'left' || k === 'kiri') && s.s === 'kiri') { total += 60; continue }
       if ((k === 'right' || k === 'kanan') && s.s === 'kanan') { total += 60; continue }
-      const skor = skorTeks(s.b, k)
+      const padanan = ISTILAH_ANATOMI_ID[k]
+      const skor = padanan ? Math.max(skorTeks(s.b, k), skorTeks(s.b, padanan)) : skorTeks(s.b, k)
       if (skor <= 0) { semuaCocok = false; break }
       total += skor
     }
