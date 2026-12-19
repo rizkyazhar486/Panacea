@@ -2,6 +2,7 @@
 // Kriteria ('sama' atau 'setara' = lulus) ada di deploy-equivalence.mjs. Pakai: node scripts/qa/verify-deployed-sha.mjs [shaMain]
 import { execFileSync } from 'node:child_process'
 import { klasifikasiDeploy, galatHttp, STATUS_LULUS, JALUR_FRONTEND, JALUR_BACKEND } from './deploy-equivalence.mjs'
+import { origins, readMarker } from './production-origins.mjs'
 import { storageVerdict } from './storage-verdict.mjs'
 const FRONT = process.env.FRONT_URL || 'https://www.panaceamed.id'
 const BACK = process.env.BACK_URL || 'https://panaceamed-backend.onrender.com'
@@ -18,14 +19,20 @@ const ambil = async (url) => {
 const leluhur = (sha) => { try { git('merge-base', '--is-ancestor', sha, main); return true } catch { return false } }
 const berubah = (sha, jalur) => { try { return git('diff', '--name-only', `${sha}..${main}`, '--', ...jalur).split('\n').filter(Boolean) } catch { return ['(git diff gagal: SHA terdeploy tidak ada di klon ini)'] } }
 
-const front = await ambil(`${FRONT}/build.json`)
+const publicCheck = origins.includes(FRONT.replace(/\/$/, ''))
+const fronts = publicCheck ? await Promise.all(origins.map(origin => readMarker(origin))) : [await ambil(`${FRONT}/build.json`)]
+if (publicCheck) for (const f of fronts) console.log('Routing ' + JSON.stringify(f.chain))
 const back = await ambil(`${BACK}/api/health`)
 const storage = storageVerdict(back)
 const strict = process.env.PANACEA_REQUIRE_STORAGE === '1'
 console.log('Observed UTC ' + new Date().toISOString())
 console.log('Storage ' + storage + (strict ? ' (required)' : ' (informational)'))
-const hasil = [['frontend', front.commit ?? null, front.galat, JALUR_FRONTEND], ['backend', back.build?.commit ?? null, back.galat, JALUR_BACKEND]]
+const hasil = [...fronts.map((front,i) => [publicCheck ? origins[i] : 'frontend', front.commit ?? null, front.galat, JALUR_FRONTEND]), ['backend', back.build?.commit ?? null, back.galat, JALUR_BACKEND]]
 let gagal = strict && storage !== 'healthy'
+if (publicCheck && fronts[0].commit && fronts[1].commit && fronts[0].commit !== fronts[1].commit) {
+  console.log('Production aliases serve different revisions')
+  gagal = true
+}
 for (const [nama, sha, galat, jalur] of hasil) {
   const ada = typeof sha === 'string' && /^[0-9a-f]{40}$/.test(sha)
   const r = klasifikasiDeploy({ deployedSha: sha, mainSha: main, adalahLeluhur: ada && leluhur(sha), jalurBerubah: ada && leluhur(sha) ? berubah(sha, jalur) : [] })
