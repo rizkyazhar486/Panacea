@@ -54,8 +54,7 @@ async function openInspector(page, vp) {
   if (!vp.isMobile) return
   const sheet = page.locator('[data-atlas-sheet]')
   for (let i = 0; i < 3 && (await sheet.getAttribute('data-atlas-sheet')) !== 'full'; i += 1) {
-    await sheet.locator('button[aria-expanded]').first().focus()
-    await page.keyboard.press('Enter')
+    await press(page, sheet.locator('button[aria-expanded]'), vp, 'sheet handle')
     await page.waitForTimeout(400)
   }
 }
@@ -70,20 +69,48 @@ async function waitAtlas(page) {
 
 async function shot(page, file) { await page.screenshot({ path: `${OUT}/${file}.png`, animations: 'disabled' }) }
 
+// Genuine input only: a real touch (Input.dispatchTouchEvent) on the phone and a real mouse click on desktop,
+// at the centre of the element, and only after a hit test shows that this element, not an overlay, is what the
+// finger or pointer lands on. No element.click(), no dispatchEvent, no forced clicks.
+const presses = []
+async function press(page, locator, vp, label) {
+  const target = locator.first()
+  await target.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }))
+  const box = await target.boundingBox()
+  if (!box) throw new Error(`press ${label}: not on screen`)
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  const hit = await target.evaluate((el, [px, py]) => {
+    const top = document.elementFromPoint(px, py)
+    return { ok: Boolean(top && (top === el || el.contains(top))), top: top ? top.outerHTML.slice(0, 140) : null }
+  }, [x, y])
+  if (!hit.ok) throw new Error(`press ${label}: covered at ${Math.round(x)},${Math.round(y)} by ${hit.top}`)
+  if (vp.isMobile) await page.touchscreen.tap(x, y)
+  else await page.mouse.click(x, y)
+  presses.push({ viewport: vp.name, label, input: vp.isMobile ? 'touch' : 'mouse', x: Math.round(x), y: Math.round(y) })
+}
+
 async function pickKidney(page, vp) {
   // On a phone the stage starts simple; the search appears once "More" is pressed.
   if (vp.isMobile) {
     const more = page.locator('[data-atlas-more]')
-    if ((await more.count()) && (await more.getAttribute('aria-pressed')) !== 'true') await more.evaluate((el) => el.click())
+    if ((await more.count()) && (await more.getAttribute('aria-pressed')) !== 'true') await press(page, more, vp, 'More')
   }
   const search = page.locator('[data-atlas-search] input[role="searchbox"], button[aria-label="Search a structure"]').first()
-  if ((await search.getAttribute('role')) !== 'searchbox') await search.evaluate((el) => el.click())
+  if ((await search.getAttribute('role')) !== 'searchbox') await press(page, search, vp, 'open search')
   const box = page.locator('[data-atlas-search] input[role="searchbox"]')
-  await box.fill('Kidney')
-  await page.locator('[role="group"][aria-label="Matching structures"] button').filter({ hasText: /Kidney.*left/i }).first().evaluate((el) => el.click())
+  await box.waitFor({ state: 'visible' })
+  await press(page, box, vp, 'search field')
+  // Typed as real key events into the focused field.
+  await page.keyboard.type('Kidney', { delay: 30 })
+  const hit = page.locator('[role="group"][aria-label="Matching structures"] button').filter({ hasText: /Kidney.*left/i })
+  await hit.first().waitFor({ state: 'visible' })
+  await press(page, hit, vp, 'Kidney (left)')
   await page.waitForTimeout(1500)
 }
 
+// The level picker is a native <select>; selectOption sets it directly. That scene only checks which specimen each
+// level shows. The path proof below uses press() alone.
 async function level(page, value) {
   await page.locator('select[data-scale-picker]').selectOption(value, { force: true })
   await page.waitForTimeout(1500)
@@ -104,7 +131,8 @@ async function run(build, base, vp, { webgl = true, fullPath = false } = {}) {
     recordVideo: { dir: `${OUT}/video-tmp`, size: { width: vp.width, height: vp.height } }, reducedMotion: 'no-preference',
   })
   // The CI runner renders WebGL in software; under load a frame can take seconds, which starves Playwright's
-  // rAF-based actionability and screenshot waits. Long timeouts and forced clicks keep the journey about the app.
+  // rAF-based actionability and screenshot waits. Long timeouts, and presses at measured coordinates (see press),
+  // keep the journey about the app without falling back to programmatic clicks.
   context.setDefaultTimeout(120_000)
   await context.addInitScript(session)
   if (!webgl) await context.addInitScript(() => {
@@ -137,8 +165,8 @@ async function run(build, base, vp, { webgl = true, fullPath = false } = {}) {
     if (fullPath) {
       // Ginjal masih terpilih dari adegan sebelumnya, jadi panel jalur sudah tampil; langkah 1 adalah titik mulai.
       await openInspector(page, vp)
-      if (await page.locator('[data-renal-path-begin]').count()) await page.locator('[data-renal-path-begin]').evaluate((el) => el.click())
-      else await page.locator('[data-renal-step="tubuh"]').evaluate((el) => el.click())
+      if (await page.locator('[data-renal-path-begin]').count()) await press(page, page.locator('[data-renal-path-begin]'), vp, 'begin path')
+      else await press(page, page.locator('[data-renal-step="tubuh"]'), vp, 'step tubuh')
       await openInspector(page, vp)
       const ids = await page.locator('[data-renal-step]').evaluateAll((ns) => ns.map((n) => n.getAttribute('data-renal-step')))
       assert.deepEqual(ids, ['tubuh', 'sistem-urinaria', 'ginjal', 'korteks-nefron', 'jaringan', 'sel', 'organel', 'molekul'])
@@ -148,7 +176,7 @@ async function run(build, base, vp, { webgl = true, fullPath = false } = {}) {
       let i = 10
       for (const id of ids) {
         await openInspector(page, vp)
-        await page.locator(`[data-renal-step="${id}"]`).evaluate((el) => el.click())
+        await press(page, page.locator(`[data-renal-step="${id}"]`), vp, `step ${id}`)
         await page.waitForTimeout(1800)
         const viewer = page.locator('[data-scale-viewer]')
         if (await viewer.count()) await page.waitForFunction(() => document.querySelector('[data-scale-viewer]')?.getAttribute('data-scale-status') !== 'loading', null, { timeout: 60_000 })
@@ -164,7 +192,7 @@ async function run(build, base, vp, { webgl = true, fullPath = false } = {}) {
         await shot(page, `${tag}-${i}-path-${id}`); i += 1
       }
       await openInspector(page, vp)
-      await page.locator('[data-renal-back]').evaluate((el) => el.click())
+      await press(page, page.locator('[data-renal-back]'), vp, 'back')
       await page.waitForTimeout(1500)
       result.backToBody = {
         level: await page.locator('select[data-scale-picker]').inputValue(),
@@ -198,7 +226,7 @@ for (const vp of VIEWPORTS) {
   evidence.push(await run('after', AFTER_URL, vp, { fullPath: true }))
   evidence.push(await run('after', AFTER_URL, vp, { fullPath: true, webgl: false }))
 }
-await writeFile(`${OUT}/kidney-path-evidence.json`, JSON.stringify(evidence, null, 2))
+await writeFile(`${OUT}/kidney-path-evidence.json`, JSON.stringify({ evidence, presses }, null, 2))
 
 // Penilaian setelah semua rekaman tersimpan, agar bukti tetap ada walau gagal.
 for (const r of evidence) {
@@ -222,4 +250,6 @@ for (const r of evidence) {
   assert.deepEqual(r.clippedLabels, [], `${r.viewport}: label terpotong`)
   assert.deepEqual(r.backToBody, { level: 'body', pathPanel: 0 }, `${r.viewport}: kembali ke seluruh tubuh`)
 }
-console.log(JSON.stringify({ runs: evidence.length, output: OUT }))
+const byInput = presses.reduce((acc, p) => ({ ...acc, [p.input]: (acc[p.input] ?? 0) + 1 }), {})
+assert.ok(byInput.touch > 0 && byInput.mouse > 0, 'the path is pressed by touch on the phone and by mouse on desktop')
+console.log(JSON.stringify({ runs: evidence.length, output: OUT, presses: byInput }))
