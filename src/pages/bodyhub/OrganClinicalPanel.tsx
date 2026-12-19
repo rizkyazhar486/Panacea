@@ -270,6 +270,11 @@ export function OrganClinicalPanel({ organKey, organLabel, onLocate, audienceLua
 
   return (
     <div className="space-y-3">
+      {organKey === 'heart' && (
+        <a className="block rounded-xl bg-slate-950 p-3 font-bold text-teal-200" href="#/knowledge-bridge?session=koroner">
+          Konsultasi visual · Jantung koroner →
+        </a>
+      )}
       {!audienceLuar && (
       <div>
         <div className="-mx-1 flex gap-1 overflow-x-auto rounded-xl bg-neutral-100 p-1 dark:bg-white/5">
