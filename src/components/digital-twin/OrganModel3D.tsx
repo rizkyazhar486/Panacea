@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { visibleOrganBounds } from './visibleOrganBounds'
 import { layarBerubah, type TitikLayar } from '../../lib/layarBerubah'
 import { mulaiLoopTerjaga } from '../../lib/loopRenderTerjaga'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -185,7 +186,18 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
         // Model dinormalkan ke ukuran & titik pusat yang sama, karena berkas
         // aslinya tidak sepakat soal skala — tanpa ini ginjal bisa datang
         // sebesar otak.
-        const box = new THREE.Box3().setFromObject(group)
+        if (sourceNodes) {
+          // Keep the source scene transform intact; normalize a separate display group.
+          group = new THREE.Group().add(group)
+        }
+        const box = sourceNodes ? visibleOrganBounds(group) : new THREE.Box3().setFromObject(group)
+        if (sourceNodes && box.isEmpty()) {
+          disposeOwnedObject3DResources(group)
+          group = null
+          setFatal('The selected structures contain no visible geometry.')
+          setLoading(false)
+          return
+        }
         const size = box.getSize(new THREE.Vector3())
         const center = box.getCenter(new THREE.Vector3())
         const skala = 2.6 / Math.max(size.x, size.y, size.z, 0.001)
