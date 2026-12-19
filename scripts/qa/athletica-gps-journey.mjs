@@ -142,6 +142,23 @@ try {
     assert.deepEqual(bad, [])
   })
 
+  await step('Pace 4 mobile coverage, gaps and recovery controls', async () => {
+    const panel = page.locator('section').filter({has:page.getByRole('heading',{name:'Next easy session'})}).last()
+    await panel.getByText(/Heart rate recorded in 0\//).waitFor({timeout:10000})
+    await panel.getByText(/Server delivery unverified/).waitFor()
+    const recorder = panel.getByRole('link',{name:'Open GPS recorder'})
+    await recorder.waitFor()
+    await panel.getByRole('radio',{name:/Chest pressure/}).check()
+    await panel.getByText(/Seek urgent medical help/).waitFor()
+    assert.equal(await recorder.count(),0)
+    await panel.getByRole('radio',{name:/Fatigued/}).check()
+    await panel.getByText(/Recovery day/).waitFor()
+    assert.equal(await recorder.count(),0)
+    await panel.getByText('Coverage from start to finish').click()
+    await panel.getByText(/Block 1 · 0\//).waitFor()
+    assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'monitor overflows on mobile')
+  })
+
   await step('tanpa galat halaman tak tertangani', async () => { assert.deepEqual(errors, []) })
   await ctx.close()
 } catch (e) {
