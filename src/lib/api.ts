@@ -655,8 +655,8 @@ export const api = {
   getClinicalCalcAccess: () =>
     req<{ unlocked: boolean; free: boolean; limit: number; slotsLeft: number; pricePnc: number; priceIdr: number }>('/api/clinical-calculators/access'),
   getSubscriptions: () => req<SubscriptionStatus>('/api/subscriptions/me'),
-  purchaseSubscription: (plan: 'plus' | 'pro') =>
-    req<SubscriptionStatus & { ok: true; plan: 'plus' | 'pro'; expires: string }>('/api/subscriptions/purchase-pnc', { method: 'POST', body: JSON.stringify({ plan }) }),
+  purchaseSubscription: (plan: 'plus' | 'pro', purchaseId: string, accountId: string) =>
+    req<SubscriptionStatus & { ok: true; purchaseId: string; plan: 'plus' | 'pro'; expires: string }>('/api/subscriptions/purchase-pnc/v2', { method: 'POST', body: JSON.stringify({ plan, purchaseId, accountId }) }),
   unlockClinicalCalcPnc: () =>
     req<{ ok: boolean; unlocked: boolean; balance: number }>('/api/clinical-calculators/unlock-pnc', { method: 'POST' }),
   getSportsScores: (league: string, dates?: string) =>

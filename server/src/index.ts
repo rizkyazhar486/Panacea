@@ -23,6 +23,7 @@ import {
   balance,
   txsFor,
   credit,
+  settleSubscription,
   listPosts,
   addPost,
   listFacilityPrices,
@@ -174,7 +175,7 @@ import {
   evaluateServerCodeMaxEncounter,
 } from './domains/clinical-records/codemaxDoctorSdkRuntime.js'
 import { createPayment, confirmPayment, paymentWebhook, orderStatus, normalizeTopUpPnc } from './domains/payments/payments.js'
-import { SUBSCRIPTION_PLANS, planPricePnc, entitlementsFrom, decidePurchase } from './domains/payments/subscriptions.js'
+import { SUBSCRIPTION_PLANS, planPricePnc, entitlementsFrom } from './domains/payments/subscriptions.js'
 import { disburse, irisLive } from './iris.js'
 import { KATALOG, KATEGORI } from './domains/push/healthMetrics.js'
 import { validasiLogLab, validasiCapWaktu, terimaTulisan } from './domains/clinical-records/labLog.js'
@@ -547,19 +548,17 @@ app.get('/api/subscriptions/me', requireAuth, (req, res) => {
   const plans = Object.values(SUBSCRIPTION_PLANS).map((p) => ({ id: p.id, name: p.name, priceIdr: p.priceIdr, pricePnc: planPricePnc(p, config.tokenToIdr) ?? null, days: p.days }))
   res.json({ ...entitlementsFrom(getSettings(u.id), new Date()), plans, balance: balance(u.id) })
 })
-app.post('/api/subscriptions/purchase-pnc', requireAuth, (req, res) => {
+app.post(['/api/subscriptions/purchase-pnc', '/api/subscriptions/purchase-pnc/v2'], requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
-  const now = new Date()
-  const decision = decidePurchase({ plan: (req.body as { plan?: unknown })?.plan, balancePnc: balance(u.id), tokenToIdr: config.tokenToIdr, settings: getSettings(u.id), now })
-  if (!decision.ok) {
-    const { ok: _ok, status, ...body } = decision
-    res.status(status).json(body); return
+  const header = req.get('Idempotency-Key')
+  if (header !== undefined && req.body?.purchaseId !== undefined && header !== req.body.purchaseId) {
+    res.status(400).json({ error: 'conflicting_purchase_ids' }); return
   }
-  const { plan, pricePnc, newExpiry } = decision
-  credit(u.id, -pricePnc, 'purchase', `Langganan ${plan.name} ${plan.days} hari (${pricePnc} PNC)`)
-  saveSettings(u.id, { [plan.settingKey]: newExpiry })
-  addAudit(u, 'subscription.purchase', `${plan.id} · ${pricePnc} PNC · s.d. ${newExpiry}`)
-  res.json({ ok: true, plan: plan.id, expires: newExpiry, ...entitlementsFrom(getSettings(u.id), now), balance: balance(u.id) })
+  if (req.body?.accountId !== undefined && req.body.accountId !== u.id) {
+    res.status(409).json({ error: 'subscription_account_changed' }); return
+  }
+  const result = settleSubscription(u, req.body?.plan, header ?? req.body?.purchaseId, config.tokenToIdr)
+  res.status(result.status).json(result.body)
 })
 
 // --- auth ---
