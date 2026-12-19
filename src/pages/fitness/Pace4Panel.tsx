@@ -6,10 +6,11 @@ import { IconRun } from '../../components/icons'
 import { useStore } from '../../lib/store'
 import { readPersonalHealthStorageScope } from '../../domains/personal-health/index'
 import { matchesPersonalHealthAccount } from '../../shared/kernel/personalHealthStorageScope'
+import { runHistories } from '../../domains/personal-health/engine/workout/runReview'
 import { pairRuns } from '../../domains/personal-health/engine/workout/pairRun'
 import { getWorkouts } from '../../lib/workoutStore'
 import {
-  dedupeWorkouts, fromImportedWorkout, fromLegacyGpsActivity, type CanonicalWorkout,
+  fromImportedWorkout, fromLegacyGpsActivity, type CanonicalWorkout,
 } from '../../domains/personal-health/engine/workout/canonicalWorkout'
 import { parseStoredWorkouts, workoutsStorageKey } from '../../domains/personal-health/engine/workout/gpsRecording'
 import {
@@ -57,15 +58,15 @@ export function Pace4Panel() {
     return () => { window.removeEventListener('panacea:health-updated', refresh); window.removeEventListener('focus', refresh) }
   }, [])
 
-  const workouts = useMemo<CanonicalWorkout[]>(() => {
+  const { workouts, reviewWorkouts } = useMemo(() => {
     void rev
-    if (!account) return []
+    if (!account) return runHistories([], [], [])
     const local = parseStoredWorkouts(readLocal(workoutsStorageKey(account)))
     const owned = matchesPersonalHealthAccount(readPersonalHealthStorageScope(), account)
     const device = owned ? getWorkouts().map(fromImportedWorkout).filter((w): w is CanonicalWorkout => w != null) : []
     const legacy = (state.gpsActivities ?? []).filter((a) => a.email === account.email)
       .map(fromLegacyGpsActivity).filter((w): w is CanonicalWorkout => w != null)
-    return dedupeWorkouts([pairing && owned ? pairRuns(local,device) : local, device, legacy])
+    return runHistories(pairing && owned ? pairRuns(local,device) : local, device, legacy)
   }, [account, state.gpsActivities, rev, pairing])
 
   const nowMs = useMemo(() => Date.now(), [workouts])
@@ -116,7 +117,7 @@ export function Pace4Panel() {
         </label>
       )}
 
-      <RunReview key={JSON.stringify([sessionKey, lastRun?.id])} workouts={workouts} last={lastRun} />
+      <RunReview key={JSON.stringify([sessionKey, lastRun?.id])} workouts={reviewWorkouts} last={lastRun} />
 
       {status && (
         <Card className="!p-4">

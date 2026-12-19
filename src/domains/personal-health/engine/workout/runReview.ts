@@ -1,4 +1,4 @@
-import { validateCanonicalWorkout, cleanHrSeries, type CanonicalWorkout } from './canonicalWorkout'
+import { dedupeWorkouts, validateCanonicalWorkout, cleanHrSeries, type CanonicalWorkout } from './canonicalWorkout'
 import { isOutdoorRun } from './paceGoal'
 
 const day = 86400000
@@ -53,6 +53,18 @@ export function timing(w: CanonicalWorkout) {
     moving: moving?.unit === 's' && moving.value <= Math.round(span) ? duration(moving.value) : 'Unknown',
     imported: w.source.kind === 'apple_health_export' && reported?.unit === 's' ? duration(reported.value) : undefined,
   }
+}
+
+// Display deduplication can hide repeated IDs and near-simultaneous GPS
+// recordings. Keep every local GPS row for the conflict check, while counting
+// an Apple Health export or legacy summary of the same run only once.
+export function runHistories(local: CanonicalWorkout[], device: CanonicalWorkout[], legacy: CanonicalWorkout[]) {
+  const workouts = dedupeWorkouts([local, device, legacy])
+  const reviewWorkouts = [
+    ...local.filter(w => w.source.kind === 'browser_gps'),
+    ...workouts.filter(w => w.source.kind !== 'browser_gps'),
+  ]
+  return { workouts, reviewWorkouts }
 }
 
 // Conservative product heuristic for repeating a familiar easy session.
