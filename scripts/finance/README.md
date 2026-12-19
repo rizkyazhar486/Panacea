@@ -36,3 +36,15 @@ node scripts/finance/institutional.mjs report
 5. Compare matched and outstanding totals to the finance register. Values are decimal strings. Matched amounts include applicable tax. They do not measure recognized revenue or MRR. Duplicate attempts with identical credit details are harmless. Resolve partial payments, withholding, reversals, refunds and corrections outside this pilot before proceeding. There is no automatic provisioning. Retain an independent authorization step for any future access grant.
 
 Acceptance requires a retained invoice, accurate reprint, exactly one matched credit across retries and restart, and no access mutation. Run `node --test scripts/uji/institutional-finance.mts`. No new package or hosted service is required. Budget for operator time, controlled storage and backups. To roll back, stop using the tool and retain the ledger under the finance retention policy.
+
+## Commercial seat register
+
+After credit matching, obtain separate provisioning approval and verify institution membership against the institution roster. The ledger checks references only. Use a pseudonymous member code scoped to the institution. Never use an email, name, national ID or patient number. Each new action requires a unique approval record.
+
+```sh
+echo '{"invoice":"INV-A","institution":"DEMO","member":"MEM-A","authorization":"GRANT-A"}' | node scripts/finance/institutional.mjs allocate
+echo '{"invoice":"INV-A","institution":"DEMO","member":"MEM-A"}' | node scripts/finance/institutional.mjs seat
+echo '{"invoice":"INV-A","institution":"DEMO","member":"MEM-A","authorization":"STOP-A"}' | node scripts/finance/institutional.mjs revoke
+```
+
+Seats are available from the service start through the day before the calendar-month anniversary in WIB, clamped to the last day of a shorter month. Confirm this convention in the contract before use. Out-of-term grants fail. Retrying an old approval returns current status without repeating the action. Revoke individual seats when authorization ends. This operator register has no connection to login, clinical permissions or the application server. It cannot authenticate the operator or independently verify approvals.

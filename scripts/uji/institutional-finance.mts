@@ -67,3 +67,30 @@ test('private CLI persists invoice and credit across restarts', () => {
     assert.equal(JSON.parse(call('report').stdout).matchedIdr,'150100')
   } finally { rmSync(folder,{recursive:true,force:true}) }
 })
+
+test('seat allocations enforce tenant, credit, term, capacity and idempotent revocation', () => {
+  const db = new DatabaseSync(':memory:')
+  try {
+    const start = '2027-01-31'
+    run(db,'issue',{...invoice,start},draft,today)
+    const member = { invoice: invoice.invoice, institution: invoice.institution, member:'MEM-A' }
+    const grant = { ...member, authorization:'GRANT-A' }
+    const op = (action:string,input:object,at=start) => JSON.parse(run(db,action,input,'',at))
+    assert.throws(() => op('allocate',grant))
+    run(db,'match',payment,'',today)
+    assert.throws(() => op('allocate',grant,today))
+    assert.throws(() => op('allocate',{...grant,institution:'OTHER'}))
+    assert.throws(() => op('allocate',{...grant,authorization:payment.review}))
+    assert.equal(op('allocate',grant).untilExclusive,'2027-04-30')
+    assert.equal(op('allocate',grant).allocated,true)
+    for (const id of ['B','C','D','E']) op('allocate',{...grant,member:'MEM-'+id,authorization:'GRANT-'+id})
+    const next = {...grant,member:'MEM-F',authorization:'GRANT-F'}
+    assert.throws(() => op('allocate',next))
+    assert.throws(() => op('revoke',{...grant,authorization:'GRANT-B'}))
+    assert.equal(op('revoke',{...grant,authorization:'REVOKE-A'}).allocated,false)
+    assert.equal(op('allocate',grant).allocated,false)
+    assert.equal(op('allocate',next).allocated,true)
+    assert.equal(op('seat',{...member,member:'MEM-F'},'2027-04-30').allocated,false)
+    assert.equal(db.prepare('SELECT count(*) n FROM seat_events').get()?.n,7)
+  } finally { db.close() }
+})
