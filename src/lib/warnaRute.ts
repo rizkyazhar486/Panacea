@@ -1,4 +1,4 @@
-import { FITUR_DARI_HUB } from './katalogFitur'
+import type { FITUR_DARI_HUB as KatalogHub } from './katalogFitur'
 import { WIDGETS } from './homeWidgets'
 import { NAV_UNTUK_PENGATURAN } from '../data/navPengaturan'
 import { rupa, type Rupa } from './kategoriRupa'
@@ -25,11 +25,21 @@ import { rupa, type Rupa } from './kategoriRupa'
 // halamannya dipasang, dan halaman dipasang saat berpindah.
 // ─────────────────────────────────────────────────────────────────────────────
 
+// KATALOG DIMUAT TERPISAH. katalogFitur besar (~30 KB sumber) dan ui.tsx ada
+// di bundel awal, jadi impor langsung menarik seluruh katalog ke muatan awal
+// dan melewati anggaran F2 (scripts/qa/bundle-budget.mjs). Katalog diminta
+// begitu modul ini dimuat; sampai tiba, peta memakai menu dan widget saja,
+// lalu dibangun ulang sekali setelah katalog datang.
+let katalog: typeof KatalogHub | null = null
 let peta: Map<string, string> | null = null
+
+if (typeof window !== 'undefined') {
+  void import('./katalogFitur').then((m) => { katalog = m.FITUR_DARI_HUB; peta = null }).catch(() => {})
+}
 
 function bangunPeta(): Map<string, string> {
   const m = new Map<string, string>()
-  for (const f of FITUR_DARI_HUB) m.set(f.to, f.grup)
+  for (const f of katalog ?? []) m.set(f.to, f.grup)
   // Menu didahulukan atas katalog hub: bila sebuah alamat ada di keduanya,
   // grup menu yang dipakai, sebab itu yang dilihat orang di navigasi.
   for (const n of NAV_UNTUK_PENGATURAN) m.set(n.to, n.group)
