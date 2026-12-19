@@ -11,8 +11,20 @@
 //   has no server-side fallback, so the field is never sent for it.
 // Older IDs that clients still send (saved settings, older builds) map to the
 // current model of the same tier.
+//
+// Clinical calls (images, consults, second opinions, clinical evidence) use
+// Claude Fable 5.2, the most capable model, on the owner's yes of 2026-12-13.
+// Its terms differ from Opus 5.5 and are accepted, not hidden:
+// - price $8 / $40 per million input / output tokens, twice Opus 5.5's $4 / $20;
+// - it requires 30-day data retention; an organization on zero data retention
+//   gets HTTP 400, and the call then retries once on Opus 5.5
+//   (clinicalRetryModel below) so a clinician is never left without an answer;
+// - thinking is always on (no `thinking` field is sent) and effort starts at
+//   "high", where Anthropic recommends starting for this model;
+// - single turns can run longer than on Opus.
 
 export const CLAUDE_MODELS = Object.freeze({
+  clinical: 'claude-fable-5-2',
   reasoning: 'claude-opus-5-5',
   standard: 'claude-sonnet-5-5',
   light: 'claude-haiku-5-5',
@@ -39,9 +51,19 @@ export function resolveClaudeModel(requested: string | undefined): ClaudeModelId
   return CLAUDE_MODELS.standard
 }
 
-/** Clinical reasoning and images get the deepest setting; the rest stay at the balanced default. */
+/** Clinical and reasoning calls get the deep setting; the rest stay at the balanced default. */
 export function effortFor(model: ClaudeModelId): ClaudeEffort {
-  return model === CLAUDE_MODELS.reasoning ? 'high' : 'medium'
+  return model === CLAUDE_MODELS.clinical || model === CLAUDE_MODELS.reasoning ? 'high' : 'medium'
+}
+
+/**
+ * The one model to retry on after an upstream error, or null for no retry. Only a clinical
+ * (Fable 5.2) call that got HTTP 400 is retried, once, on Opus 5.5: that is how the API answers
+ * an organization whose data-retention setting does not allow Fable 5.2. Other statuses and
+ * other models are not retried here (rate limits and outages are not fixed by switching).
+ */
+export function clinicalRetryModel(model: string, status: number): ClaudeModelId | null {
+  return model === CLAUDE_MODELS.clinical && status === 400 ? CLAUDE_MODELS.reasoning : null
 }
 
 export const SERVER_FALLBACK_BETA = 'server-side-fallback-2026-07-01'

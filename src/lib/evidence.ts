@@ -315,11 +315,11 @@ export async function askClinicalEvidence(question: string, filters: EvidenceFil
   // Satu permintaan, dan bila bentuknya meleset, SATU perbaikan.
   const minta = (pesan: { role: 'user' | 'assistant'; content: string }[]) =>
     api.aiMessages({
-      // 'opus' marks this as a reasoning-grade request, and `json` tells the
-      // server the reply will be machine-parsed — both are required for the
-      // answer to come back as a bare object rather than chatty prose. The old
-      // value here was an OpenRouter-style slug that matched no route at all.
-      model: 'claude-opus-5-5',
+      // Clinical evidence uses the clinical model (Claude Fable 5.2), and `json`
+      // tells the server the reply will be machine-parsed, so on the OpenRouter
+      // path too it goes to the reasoning model rather than the chat model. The
+      // old value here was an OpenRouter-style slug that matched no route at all.
+      model: 'claude-fable-5-2',
       json: true,
       system: EVIDENCE_SYSTEM,
       messages: pesan,
