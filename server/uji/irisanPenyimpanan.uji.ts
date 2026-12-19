@@ -48,7 +48,7 @@ const keadaan = {
 
 const inti = dokumenInti(keadaan)
 assert.deepEqual(inti, {}, 'dokumen inti masih membawa akun, dompet, rekam, atau lab')
-for (const kunci of ['users', 'wallets', 'clinical', 'posts', 'settings', 'connect', 'orders', 'notifications', 'txs', 'hrSeries', 'sleepSeries', 'deviceWorkouts', 'hrNotifications', 'webhookDeliveries', 'healthProfiles', 'ringkasan', 'reminders', 'sportsFavorites', 'pushSubs', 'healthWebhookTokens', 'creatorSubs', 'manualTopups', 'applications', 'validasiLedger', 'feedback', 'meets', 'clubs', 'secondOpinions', 'facilityPrices', 'visitMemberships', 'audit', 'labLogs', 'labShares', 'labReviews', 'labAudit', 'carePlans', 'careReports']) {
+for (const kunci of ['users', 'wallets', 'clinical', 'posts', 'settings', 'connect', 'orders', 'notifications', 'txs', 'hrSeries', 'sleepSeries', 'deviceWorkouts', 'hrNotifications', 'webhookDeliveries', 'healthProfiles', 'ringkasan', 'reminders', 'sportsFavorites', 'pushSubs', 'healthWebhookTokens', 'creatorSubs', 'manualTopups', 'visualConsults', 'applications', 'validasiLedger', 'feedback', 'meets', 'clubs', 'secondOpinions', 'facilityPrices', 'visitMemberships', 'audit', 'labLogs', 'labShares', 'labReviews', 'labAudit', 'carePlans', 'careReports']) {
   assert.equal(kunci in inti, false, `${kunci} tertinggal di dokumen inti`)
 }
 
@@ -90,6 +90,7 @@ assert.deepEqual(muat!.data, {
   healthWebhookTokens: {},
   creatorSubs: [],
   manualTopups: [],
+  visualConsults: [],
   applications: [],
   validasiLedger: [],
   feedback: [],
@@ -371,6 +372,7 @@ const sisa = {
     { subscriberId: 'u1', authorEmail: 'b@x.id', at: '2026-09-02T00:00:00.000Z', expires: '2026-10-02T00:00:00.000Z' },
   ],
   manualTopups: [{ id: 'top-1', userId: 'u1', email: 'a@x.id', name: 'A', amountPnc: 10, amountIdr: 10000, status: 'pending', at: '2026-09-08T00:00:00.000Z' }],
+  visualConsults: [{ id: 'vc-1', clinicianId: 'd1', clinicianName: 'dr. Uji', conditionId: 'heart_failure', organKey: 'heart', language: 'id', summary: 'sintetis', medications: [], procedures: [], status: 'approved', createdAt: '2026-09-08T00:00:00.000Z', shareToken: 'tok', expiresAt: '2026-10-08T00:00:00.000Z', responses: [] }],
   applications: [{ id: 'lam-1', userId: 'u2', email: 'b@x.id', name: 'B', role: 'dokter', status: 'pending', at: '2026-09-08T00:00:00.000Z' }],
   validasiLedger: bukuValidasi,
   feedback: [{ id: 'fb-1', userId: 'u1', userEmail: 'a@x.id', userName: 'A', kind: 'Suggestion', text: 'tambah', at: '2026-09-08T00:00:00.000Z', read: false }],
@@ -386,6 +388,7 @@ const muatSisa = await muatIrisan(dbSisa)
 assert.equal(muatSisa?.lengkap, true)
 assert.deepEqual(muatSisa?.data.creatorSubs, sisa.creatorSubs, 'langganan kreator dua penulis bercampur')
 assert.deepEqual(muatSisa?.data.manualTopups, sisa.manualTopups)
+assert.deepEqual(muatSisa?.data.visualConsults, sisa.visualConsults)
 assert.deepEqual(muatSisa?.data.applications, sisa.applications)
 assert.deepEqual(muatSisa?.data.validasiLedger, bukuValidasi, 'rantai buku validasi berubah')
 assert.deepEqual(muatSisa?.data.feedback, sisa.feedback)

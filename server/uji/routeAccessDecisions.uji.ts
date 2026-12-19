@@ -38,6 +38,8 @@ const PUBLIC: readonly string[] = [
   'GET /api/posts',
   'GET /api/push/key',
   'GET /api/sports/f1',
+  'GET /api/visual-consult/shared/:token',
+  'POST /api/visual-consult/shared/:token/teach-back',
   'GET /api/sports/leagues',
   'GET /api/sports/motogp',
   'GET /api/sports/scores',
@@ -159,6 +161,12 @@ const SESSION: readonly string[] = [
 ]
 
 const CLINICIAN: readonly string[] = [
+  'GET /api/visual-consult/catalog',
+  'GET /api/visual-consult/sessions',
+  'POST /api/visual-consult/sessions',
+  'POST /api/visual-consult/sessions/:id/approve',
+  'POST /api/visual-consult/sessions/:id/revoke',
+  'POST /api/visual-consult/sessions/:id/responses/:rid/review',
   'POST /api/clinical/break-glass',
   'GET /api/clinical/patient/:patientId/link-status',
   'GET /api/ai/codemax/environment',
@@ -270,6 +278,9 @@ try {
       assert.equal(await status(key, account.token), 403, `${who} ${key}`)
     }
   }
+
+  // The global limiter allows 300 API calls per minute per process; a restart on the same data file resets it and keeps every account.
+  await running.restart()
 
   // 5. CLINICIAN routes refuse patients and unverified doctors; a verified doctor passes the role gate (any other outcome, e.g. 400/404 for the empty body).
   for (const key of CLINICIAN) {
