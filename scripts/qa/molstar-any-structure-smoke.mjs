@@ -2,11 +2,11 @@
 // 1. the panel renders on a phone viewport; 2. a gene name is refused with a
 // reason and nothing is fetched; 3. haemoglobin 4HHB opens from RCSB PDB in
 // Mol*: the vendored viewer script loads, a WebGL canvas appears, no error.
-// Run against a built app:  MOLSTAR_QA_URL='http://127.0.0.1:4173/#/body-explorer?tab=genom-alfa' node scripts/qa/molstar-any-structure-smoke.mjs
+// Run against a built app:  MOLSTAR_QA_URL='http://127.0.0.1:4173/#/body-explorer?tab=genom-alfa&folds=open' node scripts/qa/molstar-any-structure-smoke.mjs
 import { mkdir, writeFile } from 'node:fs/promises'
 import { chromium } from '@playwright/test'
 
-const url = process.env.MOLSTAR_QA_URL || 'http://127.0.0.1:4173/#/body-explorer?tab=genom-alfa'
+const url = process.env.MOLSTAR_QA_URL || 'http://127.0.0.1:4173/#/body-explorer?tab=genom-alfa&folds=open'
 await mkdir('artifacts', { recursive: true })
 const browser = await chromium.launch({ headless: true, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-webgl', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
 const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
@@ -27,8 +27,14 @@ const metrics = { ok: false }
 try {
   const res = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60_000 })
   if (res && !res.ok()) throw new Error(`Body Explorer returned HTTP ${res.status()}`)
-  // Open the tab the way a person does, so any lazily revealed container opens too.
-  await page.getByRole('button', { name: 'Genome atlas', exact: true }).click()
+  // Body Exposure keeps every panel inside a closed <details> (src/shared/ui/Fold.tsx),
+  // so the panel renders into the DOM but stays invisible until the fold opens. The
+  // component's own escape hatch for shared links and QA is `folds=open` in the hash
+  // (src/shared/ui/foldsPreference.ts), which the URL above carries. The tab chip is
+  // then clickable, so click it as a person would; if the fold ever opens some other
+  // way and the chip is absent, the `tab=` parameter has already selected the panel.
+  const chip = page.getByRole('button', { name: 'Genome atlas', exact: true })
+  if (await chip.count()) await chip.first().click({ timeout: 15_000 })
   const panel = page.locator('section[aria-labelledby="molstar-open-title"]')
   await panel.waitFor({ state: 'attached', timeout: 60_000 })
   await panel.scrollIntoViewIfNeeded()
