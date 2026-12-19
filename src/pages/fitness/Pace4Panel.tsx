@@ -9,7 +9,7 @@ import {
 } from '../../domains/personal-health/engine/workout/canonicalWorkout'
 import { parseStoredWorkouts, workoutsStorageKey } from '../../domains/personal-health/engine/workout/gpsRecording'
 import {
-  aerobicDecoupling, autoTargetKm, effortPoints, hrAtMatchedPace, pace4Status, PACE4_DISTANCES_KM, PACE4_SEC_PER_KM,
+  aerobicDecoupling, autoTargetKm, effortPoints, hrAtMatchedPace, isOutdoorRun, pace4Status, PACE4_DISTANCES_KM, PACE4_SEC_PER_KM,
 } from '../../domains/personal-health/engine/workout/paceGoal'
 
 // Pace 4: satu layar untuk tujuan 4:00/km (Invictus Athletica).
@@ -71,7 +71,7 @@ export function Pace4Panel() {
     return Math.round(sorted[Math.floor(sorted.length / 2)] / 5) * 5
   }, [points])
   const matched = useMemo(() => (referencePace ? hrAtMatchedPace(points, referencePace).slice(-6) : []), [points, referencePace])
-  const lastRun = workouts.find((w) => w.sport === 'run' && w.environment !== 'indoor')
+  const lastRun = workouts.find(isOutdoorRun)
   const decoupling = useMemo(() => (lastRun ? aerobicDecoupling(lastRun) : null), [lastRun])
 
   function chooseTarget(km: number) {

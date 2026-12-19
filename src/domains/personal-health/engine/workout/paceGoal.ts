@@ -31,8 +31,8 @@ export interface EffortPoint {
 
 const DAY_MS = 86_400_000
 
-function isOutdoorRun(w: CanonicalWorkout): boolean {
-  return w.sport === 'run' && w.environment !== 'indoor'
+export function isOutdoorRun(w: CanonicalWorkout): boolean {
+  return w.sport === 'run' && w.environment === 'outdoor' && Number.isFinite(w.startMs)
 }
 
 export function efficiencyOf(paceSecPerKm: number, avgHrBpm: number): number {
@@ -196,18 +196,21 @@ export interface PacePrediction {
  * dasar ditolak karena ketidakpastiannya terlalu lebar.
  */
 export function predictTargetPace(workouts: readonly CanonicalWorkout[], targetKm: number, nowMs: number, windowDays = 42): PacePrediction | null {
-  if (!(targetKm > 0) || !Number.isFinite(nowMs)) throw new RangeError('predictTargetPace: targetKm must be positive and nowMs finite')
+  if (!Number.isFinite(targetKm) || !(targetKm > 0) || !Number.isFinite(nowMs)) throw new RangeError('predictTargetPace: targetKm must be positive and nowMs finite')
   let best: PacePrediction | null = null
   for (const w of workouts) {
     if (!isOutdoorRun(w) || w.startMs > nowMs || nowMs - w.startMs > windowDays * DAY_MS) continue
     const dKm = (w.metrics.distance?.value ?? 0) / 1000
     const t = w.metrics.movingTime?.value ?? w.metrics.elapsedTime?.value
-    if (dKm < 3 || !t || targetKm / dKm > 4) continue
+    if (!Number.isFinite(dKm) || dKm < 3 || !t || !Number.isFinite(t) || t <= 0 || targetKm / dKm > 4) continue
     const at = (k: number) => Math.round((t * (targetKm / dKm) ** k) / targetKm)
+    // For shorter targets the larger exponent produces the faster time.
+    const low = at(RIEGEL_K.low)
+    const high = at(RIEGEL_K.high)
     const p: PacePrediction = {
       targetKm,
       basedOn: { workoutId: w.id, distanceKm: Math.round(dKm * 100) / 100, timeS: Math.round(t), atMs: w.startMs },
-      paceSecPerKm: { best: at(RIEGEL_K.low), mid: at(RIEGEL_K.mid), worst: at(RIEGEL_K.high) },
+      paceSecPerKm: { best: Math.min(low, high), mid: at(RIEGEL_K.mid), worst: Math.max(low, high) },
       gapToTargetSecPerKm: 0,
     }
     p.gapToTargetSecPerKm = p.paceSecPerKm.mid - PACE4_SEC_PER_KM
@@ -261,7 +264,7 @@ export function pace4Status(workouts: readonly CanonicalWorkout[], targetKm: num
   const weekly: { atMs: number; value: number }[] = []
   for (let wk = 0; wk < 12; wk++) {
     const end = nowMs - wk * 7 * DAY_MS
-    const p = predictTargetPace(workouts.filter((w) => w.startMs <= end && end - w.startMs <= 7 * DAY_MS), targetKm, end, 7)
+    const p = predictTargetPace(workouts.filter((w) => w.startMs <= end && end - w.startMs < 7 * DAY_MS), targetKm, end, 7)
     if (p) weekly.push({ atMs: end, value: p.paceSecPerKm.mid })
   }
   const paceTrend = linearTrend(weekly, false)
@@ -291,3 +294,4 @@ export function autoTargetKm(workouts: readonly CanonicalWorkout[], nowMs: numbe
   }
   return longest >= 15 ? 21.1 : longest >= 7 ? 10 : 5
 }
+

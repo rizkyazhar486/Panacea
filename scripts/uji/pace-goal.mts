@@ -151,4 +151,27 @@ await gagal('target_otomatis_dari_lari_terpanjang', () => {
   assert.throws(() => autoTargetKm([], Number.NaN), RangeError)
 })
 
+await gagal('unknown environment is not evidence of an outdoor run', () => {
+  const unknown = run({day: 1, km: 16, pace: 300, hr: 150, env: 'unknown'})
+  assert.deepEqual(effortPoints([unknown]), [])
+  assert.equal(predictTargetPace([unknown], 10, NOW), null)
+  assert.equal(autoTargetKm([unknown], NOW), 5)
+  assert.equal(aerobicDecoupling({...steadyRun(40, 150, 150), environment: 'unknown'}), null)
+})
+
+await gagal('Riegel endpoints stay ordered in both directions', () => {
+  const w = run({day: 1, km: 10, pace: 300})
+  for (const target of [5, 10, 21.1]) {
+    const p = predictTargetPace([w], target, NOW)!.paceSecPerKm
+    assert.ok(p.best <= p.mid && p.mid <= p.worst)
+  }
+  assert.deepEqual(predictTargetPace([w], 5, NOW)!.paceSecPerKm, {best: 284, mid: 288, worst: 292})
+  assert.equal(predictTargetPace([{...w, startMs: NaN}], 5, NOW), null)
+  assert.throws(() => predictTargetPace([w], Infinity, NOW), RangeError)
+  for (const bad of [-1, Infinity, NaN]) {
+    assert.equal(predictTargetPace([{...w, metrics: {...w.metrics, movingTime: m(bad, 's')}}], 5, NOW), null)
+  }
+})
+
 console.log('pace-goal: semua lulus')
+
