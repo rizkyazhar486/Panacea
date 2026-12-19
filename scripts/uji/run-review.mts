@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { runReview, trace, timing } from '../../src/domains/personal-health/engine/workout/runReview.ts'
+import { runHistories, runReview, trace, timing } from '../../src/domains/personal-health/engine/workout/runReview.ts'
 import type { CanonicalWorkout } from '../../src/domains/personal-health/engine/workout/canonicalWorkout.ts'
 const now = Date.UTC(2026,11,19)
 function session(days:number,minutes:number):CanonicalWorkout {
@@ -60,3 +60,23 @@ assert.deepEqual(trace(sparse)?.observation,{atMs:sparse.startMs+240000,bpm:146,
 assert.equal(trace({...sparse,hr:[]})?.observation,null)
 assert.equal(series?.observation?.bpm,140)
 assert.equal(runReview([runs[0],runs[0]],now,'symptoms').reason.startsWith('Stop'),true)
+
+// Reproduce the panel path with three valid runs plus a hidden GPS conflict.
+for (const extra of [runs[0], {...runs[0],id:'other',startMs:runs[0].startMs+30000},
+  {...session(10,20),id:runs[0].id}]) {
+  const {workouts,reviewWorkouts} = runHistories([...runs,extra],[],[])
+  assert.equal(workouts.length,3)
+  const result = runReview(reviewWorkouts,now,'rested')
+  assert.equal(result.minutes,undefined)
+  assert.match(result.reason,/duplicate or overlapping/)
+  assert.ok(runReview(reviewWorkouts,now,'symptoms').reason.startsWith('Stop'))
+}
+
+// An Apple export and legacy summary are different views of the same session.
+const apple = {...runs[0],id:'watch',route:[],source:{kind:'apple_health_export' as const,label:'Test'}}
+const legacy = {...apple,id:'legacy',source:{kind:'legacy_gps_summary' as const,label:'Test'}}
+const mixed = runHistories(runs,[apple],[legacy])
+assert.equal(mixed.reviewWorkouts.length,3)
+assert.equal(runReview(mixed.reviewWorkouts,now,'rested').minutes,20)
+const recent = {...apple,startMs:now-3600000,endMs:now-1000}
+assert.equal(runReview(runHistories(runs,[recent],[]).reviewWorkouts,now,'rested').minutes,undefined)
