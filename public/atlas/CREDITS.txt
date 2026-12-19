@@ -67,3 +67,19 @@ as one file per module.
 The library's placenta object was deliberately LEFT OUT: it is modelled apart
 from the uterus rather than inside it, and a placenta floating twenty
 centimetres above the womb would teach a false anatomy.
+
+LEFT RENAL CORTEX VIEWS (TWO ADULT REFERENCE BODIES)
+==================================================
+HuBMAP Consortium, Human Reference Atlas CCF 3D Reference Object Library,
+Visible Human female and male (National Library of Medicine), release v1.2.
+CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+Publisher: https://humanatlas.io/3d-reference-library
+Pinned files (unmodified GLB; Panacea filters visible meshes at runtime):
+  https://github.com/hubmapconsortium/ccf-releases/blob/b036a91aaf7234f462b1249d4a5f4fb0e982f412/v1.2/models/VH_F_Kidney_L.glb
+  https://github.com/hubmapconsortium/ccf-releases/blob/b036a91aaf7234f462b1249d4a5f4fb0e982f412/v1.2/models/VH_M_Kidney_L.glb
+SHA-256:
+  renal-cortex-left-female.glb 8ac1228e4db8c07cbf9f6c6dc7ca522c5b8d61f641927233a29ae6609b577403
+  renal-cortex-left-male.glb   733eef9ec169796196470e538dc248c4397bce0ff7ed679f7b7eb0bb9f185612
+Anatomy reference: https://openstax.org/books/anatomy-and-physiology-2e/pages/25-3-gross-anatomy-of-the-kidney
+The cortical meshes stay in their own coordinate space. No nephron geometry,
+no cross-reference registration, no patient reconstruction.
