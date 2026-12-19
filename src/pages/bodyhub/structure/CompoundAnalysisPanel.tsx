@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { checkSmiles, propsFromDescriptors, ruleOfFive, type CompoundProps } from '../../../lib/discovery/compound'
+import { bersihkanSvg } from '../../../lib/discovery/svgSanitize'
 
 // Analyse any compound the user pastes as SMILES, in the browser, with RDKit
 // MinimalLib (BSD-3, vendored by scripts/bangun/ambil-rdkit.mjs). Nothing is
@@ -62,7 +63,25 @@ export function CompoundAnalysisPanel() {
   const [error, setError] = useState<string | null>(null)
   const [result, setResult] = useState<Result | null>(null)
   const alive = useRef(true)
+  const drawing = useRef<HTMLDivElement | null>(null)
   useEffect(() => () => { alive.current = false }, [])
+
+  // RDKit's drawing is markup, and markup from a string the user typed does not
+  // go into the page as HTML. It is parsed and rebuilt node by node against an
+  // allow-list (src/lib/discovery/svgSanitize.ts), so a script, a foreignObject
+  // or an event handler cannot survive the trip even if RDKit ever emitted one.
+  useEffect(() => {
+    const host = drawing.current
+    if (!host) return
+    host.replaceChildren()
+    if (!result) return
+    const clean = bersihkanSvg(result.svg, document, (markup) => {
+      const parsed = new DOMParser().parseFromString(markup, 'image/svg+xml')
+      if (parsed.querySelector('parsererror')) return null
+      return parsed.documentElement as unknown as import('../../../lib/discovery/svgSanitize').SimpulDom
+    })
+    if (clean) host.appendChild(clean)
+  }, [result])
 
   async function analyse(raw: string) {
     const checked = checkSmiles(raw)
@@ -117,7 +136,7 @@ export function CompoundAnalysisPanel() {
       {error && <p role="alert" className="mt-3 text-sm text-amber-300">{error}</p>}
       {result && (
         <div data-compound-result="v1" className="mt-4 grid gap-4 md:grid-cols-2">
-          <div className="rounded-xl bg-white p-2" aria-label="Structure drawing" dangerouslySetInnerHTML={{ __html: result.svg }} />
+          <div ref={drawing} className="rounded-xl bg-white p-2" aria-label="Structure drawing" />
           <div>
             <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
               {ROWS.map((r) => {

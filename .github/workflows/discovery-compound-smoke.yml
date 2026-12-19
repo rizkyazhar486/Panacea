@@ -31,7 +31,7 @@ jobs:
         run: |
           npx vite preview --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/preview.log" 2>&1 &
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
-          COMPOUND_QA_URL='http://127.0.0.1:4173/#/body-explorer?tab=molekul' node scripts/qa/compound-analysis-smoke.mjs
+          COMPOUND_QA_URL='http://127.0.0.1:4173/#/body-explorer?tab=molekul&folds=open' node scripts/qa/compound-analysis-smoke.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

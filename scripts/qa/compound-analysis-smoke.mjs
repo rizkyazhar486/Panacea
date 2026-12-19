@@ -2,11 +2,11 @@
 // 1. a bad SMILES is refused with a reason; 2. aspirin is drawn and its
 // computed properties match the values RDKit already recorded for it in
 // src/lib/molecules.gen.ts; 3. nothing is uploaded while analysing.
-// Run:  COMPOUND_QA_URL='http://127.0.0.1:4173/#/body-explorer?tab=molekul' node scripts/qa/compound-analysis-smoke.mjs
+// Run:  COMPOUND_QA_URL='http://127.0.0.1:4173/#/body-explorer?tab=molekul&folds=open' node scripts/qa/compound-analysis-smoke.mjs
 import { mkdir, writeFile, readFile } from 'node:fs/promises'
 import { chromium } from '@playwright/test'
 
-const url = process.env.COMPOUND_QA_URL || 'http://127.0.0.1:4173/#/body-explorer?tab=molekul'
+const url = process.env.COMPOUND_QA_URL || 'http://127.0.0.1:4173/#/body-explorer?tab=molekul&folds=open'
 await mkdir('artifacts', { recursive: true })
 
 const gen = await readFile(new URL('../../src/lib/molecules.gen.ts', import.meta.url), 'utf8')
@@ -26,7 +26,7 @@ await context.addInitScript(() => {
   localStorage.setItem('panacea_assessment_prompt_v1', '1')
 })
 const page = await context.newPage()
-page.setDefaultTimeout(30_000)
+page.setDefaultTimeout(45_000)
 const pageErrors = []
 const posts = []
 page.on('pageerror', (e) => pageErrors.push(e.message))
@@ -38,7 +38,14 @@ try {
   if (res && !res.ok()) throw new Error(`Body Explorer returned HTTP ${res.status()}`)
   const panel = page.locator('section[aria-labelledby="compound-title"]')
   await panel.waitFor({ state: 'visible', timeout: 60_000 })
-  await panel.scrollIntoViewIfNeeded()
+  // Body Exposure keeps every panel inside a closed <details> (src/shared/ui/Fold.tsx),
+  // so the panel renders into the DOM but stays invisible until the fold opens; the
+  // component's own escape hatch for shared links and QA is `folds=open` in the hash
+  // (src/shared/ui/foldsPreference.ts), which the URL above carries. That opens every
+  // fold, so the document is long and still settling while 3D panels mount, and
+  // scrollIntoViewIfNeeded -- which waits for the element to stop moving -- times out.
+  // Scroll in the page instead; the later fill and click auto-scroll on their own.
+  await panel.evaluate((el) => el.scrollIntoView({ block: 'center' }))
 
   await panel.getByLabel('SMILES').fill('C1CC(')
   await panel.getByRole('button', { name: 'Analyse', exact: true }).click()
