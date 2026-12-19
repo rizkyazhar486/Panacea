@@ -177,7 +177,8 @@ function autoObjective(messages: ChatMessage[], latest?: PatientContext['latestV
 
 const QUICK_REPLIES = ['Explain in more detail', 'Provide alternative management options', 'What supporting tests are recommended?', 'What red flags should I watch for?']
 
-export function Chatbot() {
+/** `embedded`: rendered inside the floating Eden panel, so it fills the panel instead of the page. */
+export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
   const store = useStore()
   const { state, activePatient, setChat, saveRecord } = store
   const nav = useNavigate()
@@ -382,7 +383,7 @@ export function Chatbot() {
   const lastMsgIsAi = messages.length > 0 && messages[messages.length - 1].role === 'assistant'
 
   return (
-    <div className="flex h-[calc(100vh-140px)] min-h-[500px] flex-col">
+    <div className={embedded ? 'flex h-full min-h-0 flex-col' : 'flex h-[calc(100vh-140px)] min-h-[500px] flex-col'}>
       <div className="flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-[12px] leading-snug text-amber-800">
         <span className="mt-0.5 shrink-0">⚕️</span>
         <span><b>Important:</b> This AI is <b>educational &amp; supportive</b>, not a replacement for a doctor. In an emergency, use <b>Emergency SOS</b> immediately.</span>
