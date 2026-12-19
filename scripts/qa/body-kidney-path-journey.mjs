@@ -75,8 +75,15 @@ async function shot(page, file) { await page.screenshot({ path: `${OUT}/${file}.
 const presses = []
 async function press(page, locator, vp, label) {
   const target = locator.first()
-  await target.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }))
-  const box = await target.boundingBox()
+  await target.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }))
+  // Wait until the element stops moving (smooth scroll, an opening sheet), so the press lands where it was measured.
+  let box = await target.boundingBox()
+  for (let i = 0; i < 40; i += 1) {
+    await page.waitForTimeout(150)
+    const next = await target.boundingBox()
+    if (box && next && Math.abs(next.x - box.x) < 0.5 && Math.abs(next.y - box.y) < 0.5) break
+    box = next
+  }
   if (!box) throw new Error(`press ${label}: not on screen`)
   const x = box.x + box.width / 2
   const y = box.y + box.height / 2
