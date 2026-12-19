@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { draftTotal } from '../../lib/visualConsultation'
+import { draftTotal } from '../../domains/clinical/visualConsultation'
 
 export function InstitutionalQuote() {
   const [seats, setSeats] = useState('')

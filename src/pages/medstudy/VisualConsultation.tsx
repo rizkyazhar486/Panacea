@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { DEFAULT_TEACH_BACK } from '../../lib/knowledgeBridge'
-import { canShare, handoutPath, prompts, publicHandout } from '../../lib/visualConsultation'
+import { canShare, handoutPath, prompts, publicHandout } from '../../domains/clinical/visualConsultation'
 import { InstitutionalQuote } from './InstitutionalQuote'
 
 export function VisualConsultation() {

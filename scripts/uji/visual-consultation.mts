@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { DEFAULT_TEACH_BACK } from '../../src/lib/knowledgeBridge.ts'
-import { canShare, draftTotal, publicHandout, prompts } from '../../src/lib/visualConsultation.ts'
+import { canShare, draftTotal, publicHandout, prompts } from '../../src/domains/clinical/visualConsultation.ts'
 
 const ids = DEFAULT_TEACH_BACK.map(item => item.id)
 const origin = 'https://panaceamed.id'
