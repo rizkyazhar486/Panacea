@@ -1,6 +1,7 @@
 // Visual Consultation — the first institutional product (constitution art. 85).
 //
-// Flow: a verified clinician picks a cardiovascular condition, writes or edits
+// Flow: a verified clinician picks an organ on the shared twin (any system;
+// cardiology is one case), names the condition, writes or edits
 // the patient explanation (Indonesian), lists the medicines and procedures to
 // explain, and APPROVES it. Only an approved session gets a share link that a
 // patient opens without an account (QR on the clinician's screen). The patient
@@ -18,41 +19,53 @@
 //
 // Pure functions (no I/O, `now` and randomness injected) so they test offline.
 
-export type ConditionId =
-  | 'hypertension'
-  | 'coronary_artery_disease'
-  | 'acute_coronary_syndrome'
-  | 'heart_failure'
-  | 'atrial_fibrillation'
-  | 'valvular_heart_disease'
-
-export interface CatalogCondition {
-  id: ConditionId
-  organKey: 'heart'
+/**
+ * Whole body, not one system (owner, 2026-12-19): every organ that the shared
+ * twin and the Organ Clinical Panel already know (src/lib/organClinical.ts PETA).
+ * Labels and the SKDI system only; the condition itself is the clinician's words.
+ */
+export interface CatalogOrgan {
+  organKey: string
   labelId: string
-  labelEn: string
-  /** Common procedures a clinician may choose to explain (names only, no claims). */
-  procedures: string[]
+  system: string
 }
 
-/** Cardiology first, per the owner's commercial override (2026-12-18). Labels only. */
-export const CARDIO_CATALOG: readonly CatalogCondition[] = Object.freeze([
-  { id: 'hypertension', organKey: 'heart', labelId: 'Hipertensi', labelEn: 'Hypertension', procedures: ['Pengukuran tekanan darah di rumah', 'EKG', 'Ekokardiografi'] },
-  { id: 'coronary_artery_disease', organKey: 'heart', labelId: 'Penyakit jantung koroner', labelEn: 'Coronary artery disease', procedures: ['Treadmill test', 'Angiografi koroner', 'PCI (pemasangan stent)', 'CABG (bedah pintas koroner)'] },
-  { id: 'acute_coronary_syndrome', organKey: 'heart', labelId: 'Sindrom koroner akut', labelEn: 'Acute coronary syndrome', procedures: ['EKG', 'Pemeriksaan troponin', 'Angiografi koroner', 'PCI (pemasangan stent)'] },
-  { id: 'heart_failure', organKey: 'heart', labelId: 'Gagal jantung', labelEn: 'Heart failure', procedures: ['Ekokardiografi', 'Pemeriksaan NT-proBNP', 'Pemantauan berat badan harian'] },
-  { id: 'atrial_fibrillation', organKey: 'heart', labelId: 'Fibrilasi atrium', labelEn: 'Atrial fibrillation', procedures: ['EKG', 'Holter monitor', 'Kardioversi', 'Ablasi kateter'] },
-  { id: 'valvular_heart_disease', organKey: 'heart', labelId: 'Penyakit katup jantung', labelEn: 'Valvular heart disease', procedures: ['Ekokardiografi', 'Penggantian katup (bedah atau TAVI)'] },
+export const ORGAN_CATALOG: readonly CatalogOrgan[] = Object.freeze([
+  { organKey: 'heart', labelId: 'Jantung', system: 'Kardiovaskular' },
+  { organKey: 'lungs', labelId: 'Paru', system: 'Respirasi' },
+  { organKey: 'larynx', labelId: 'Laring dan faring', system: 'Respirasi' },
+  { organKey: 'external-nose', labelId: 'Hidung dan sinus', system: 'Indera' },
+  { organKey: 'liver', labelId: 'Hati', system: 'Gastrointestinal & Hepatobilier' },
+  { organKey: 'gallbladder', labelId: 'Kandung empedu', system: 'Gastrointestinal & Hepatobilier' },
+  { organKey: 'stomach', labelId: 'Lambung dan esofagus', system: 'Gastrointestinal & Hepatobilier' },
+  { organKey: 'small-intestine', labelId: 'Usus halus', system: 'Gastrointestinal & Hepatobilier' },
+  { organKey: 'large-intestine', labelId: 'Usus besar', system: 'Gastrointestinal & Hepatobilier' },
+  { organKey: 'pancreas', labelId: 'Pankreas', system: 'Endokrin & Metabolik' },
+  { organKey: 'thyroid', labelId: 'Tiroid', system: 'Endokrin & Metabolik' },
+  { organKey: 'adrenal', labelId: 'Kelenjar adrenal', system: 'Endokrin & Metabolik' },
+  { organKey: 'pituitary', labelId: 'Hipofisis', system: 'Endokrin & Metabolik' },
+  { organKey: 'kidneys', labelId: 'Ginjal', system: 'Ginjal & Saluran Kemih' },
+  { organKey: 'bladder', labelId: 'Kandung kemih', system: 'Ginjal & Saluran Kemih' },
+  { organKey: 'prostate', labelId: 'Prostat', system: 'Ginjal & Saluran Kemih' },
+  { organKey: 'breast', labelId: 'Payudara', system: 'Reproduksi & Obstetri' },
+  { organKey: 'testis', labelId: 'Testis', system: 'Reproduksi & Obstetri' },
+  { organKey: 'spleen', labelId: 'Limpa', system: 'Hematologi & Imunologi' },
+  { organKey: 'lymph-nodes', labelId: 'Kelenjar getah bening', system: 'Hematologi & Imunologi' },
+  { organKey: 'brain', labelId: 'Otak', system: 'Saraf (Neurologi)' },
+  { organKey: 'spinal-cord', labelId: 'Sumsum tulang belakang dan saraf tepi', system: 'Saraf (Neurologi)' },
+  { organKey: 'eye', labelId: 'Mata', system: 'Indera' },
+  { organKey: 'ear', labelId: 'Telinga', system: 'Indera' },
 ])
 
-/** Generic teach-back questions (Indonesian); the same three for every condition. */
+/** Generic teach-back questions (Indonesian); the same three for every organ and condition. */
 export const TEACH_BACK_PROMPTS: readonly { id: string; prompt: string }[] = Object.freeze([
-  { id: 'problem', prompt: 'Dengan kata-kata Anda sendiri, apa yang terjadi pada jantung Anda?' },
+  { id: 'problem', prompt: 'Dengan kata-kata Anda sendiri, apa yang terjadi pada tubuh Anda?' },
   { id: 'medicine', prompt: 'Obat apa yang Anda minum, dan apa gunanya?' },
   { id: 'safety', prompt: 'Keadaan apa yang membuat Anda harus segera ke IGD atau menghubungi dokter?' },
 ])
 
 export const LIMITS = Object.freeze({
+  conditionChars: 120,
   summaryChars: 4000,
   itemChars: 300,
   items: 12,
@@ -76,8 +89,9 @@ export interface VisualConsultSession {
   id: string
   clinicianId: string
   clinicianName: string
-  conditionId: ConditionId
-  organKey: 'heart'
+  organKey: string
+  /** The clinician's own name for the condition, e.g. "Gagal jantung". */
+  condition: string
   language: 'id'
   summary: string
   medications: MedicationNote[]
@@ -110,14 +124,16 @@ function cleanText(v: unknown, max: number): string | undefined {
 }
 
 export type DraftResult =
-  | { ok: true; draft: Pick<VisualConsultSession, 'conditionId' | 'organKey' | 'language' | 'summary' | 'medications' | 'procedures'> }
-  | { ok: false; error: 'unknown_condition' | 'invalid_summary' | 'invalid_medications' | 'invalid_procedures' | 'identifier_in_text' }
+  | { ok: true; draft: Pick<VisualConsultSession, 'organKey' | 'condition' | 'language' | 'summary' | 'medications' | 'procedures'> }
+  | { ok: false; error: 'unknown_organ' | 'invalid_condition' | 'invalid_summary' | 'invalid_medications' | 'invalid_procedures' | 'identifier_in_text' }
 
 /** Validate a clinician's draft. Refuses, never trims silently, so nothing shared differs from what they wrote. */
 export function validateDraft(body: unknown): DraftResult {
   const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>
-  const condition = CARDIO_CATALOG.find((c) => c.id === b.conditionId)
-  if (!condition) return { ok: false, error: 'unknown_condition' }
+  const organ = ORGAN_CATALOG.find((o) => o.organKey === b.organKey)
+  if (!organ) return { ok: false, error: 'unknown_organ' }
+  const condition = cleanText(b.condition, LIMITS.conditionChars)
+  if (!condition || condition.includes('\n')) return { ok: false, error: 'invalid_condition' }
   const summary = cleanText(b.summary, LIMITS.summaryChars)
   if (!summary) return { ok: false, error: 'invalid_summary' }
 
@@ -141,9 +157,9 @@ export function validateDraft(body: unknown): DraftResult {
     procedures.push(t)
   }
 
-  const allText = [summary, ...medications.flatMap((m) => [m.name, m.mechanism]), ...procedures].join('\n')
+  const allText = [condition, summary, ...medications.flatMap((m) => [m.name, m.mechanism]), ...procedures].join('\n')
   if (looksLikePhi(allText)) return { ok: false, error: 'identifier_in_text' }
-  return { ok: true, draft: { conditionId: condition.id, organKey: 'heart', language: 'id', summary, medications, procedures } }
+  return { ok: true, draft: { organKey: organ.organKey, condition, language: 'id', summary, medications, procedures } }
 }
 
 /** Approve: only the session's own clinician, only from draft. Returns the frozen session with its link token. */
@@ -174,9 +190,10 @@ export function isShareable(s: VisualConsultSession | undefined, now: Date): s i
 
 /** What a patient sees through the link: education only, no ids, no responses, no clinician contact. */
 export function publicView(s: VisualConsultSession) {
-  const c = CARDIO_CATALOG.find((x) => x.id === s.conditionId)!
+  const organ = ORGAN_CATALOG.find((o) => o.organKey === s.organKey)
   return {
-    condition: { id: c.id, label: c.labelId, organKey: c.organKey },
+    condition: s.condition,
+    organ: { key: s.organKey, label: organ?.labelId ?? s.organKey, system: organ?.system ?? null },
     summary: s.summary,
     medications: s.medications,
     procedures: s.procedures,

@@ -1,13 +1,26 @@
-// Visual Consultation over real HTTP: MD gate, non-PHI share link, teach-back, revoke/expiry, ownership.
+// Visual Consultation over real HTTP for every organ system: MD gate, non-PHI share link, teach-back, revoke/expiry, ownership.
 // Synthetic accounts and synthetic education text only.
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { startIsolatedServer } from './support/isolatedServer.ts'
-import { approveSession, isShareable, looksLikePhi, validateAnswers, validateDraft, LIMITS, type VisualConsultSession } from '../src/domains/visualConsult/visualConsult.ts'
+import { approveSession, isShareable, looksLikePhi, validateAnswers, validateDraft, LIMITS, ORGAN_CATALOG, type VisualConsultSession } from '../src/domains/visualConsult/visualConsult.ts'
 
 // --- pure rules ---------------------------------------------------------
-const good = { conditionId: 'heart_failure', summary: 'Teks edukasi sintetis untuk uji.', medications: [{ name: 'Obat A', mechanism: 'Mekanisme sintetis' }], procedures: ['Ekokardiografi'] }
+const good = { organKey: 'heart', condition: 'Gagal jantung', summary: 'Teks edukasi sintetis untuk uji.', medications: [{ name: 'Obat A', mechanism: 'Mekanisme sintetis' }], procedures: ['Ekokardiografi'] }
 assert.equal(validateDraft(good).ok, true)
-assert.deepEqual(validateDraft({ ...good, conditionId: 'cancer' }), { ok: false, error: 'unknown_condition' })
+// Whole body, not one system: every organ on the twin's organ map is accepted, and nothing else.
+const petaSrc = readFileSync(fileURLToPath(new URL('../../src/lib/organClinical.ts', import.meta.url)), 'utf8')
+const petaBlock = petaSrc.slice(petaSrc.indexOf('const PETA'), petaSrc.indexOf('\n}\n', petaSrc.indexOf('const PETA')))
+const petaKeys = [...petaBlock.matchAll(/^  '?([a-z-]+)'?: \{/gm)].map((m) => m[1]).filter((k) => k !== 'external-ear')
+assert.ok(petaKeys.length >= 20, 'organ map parsed')
+assert.deepEqual([...ORGAN_CATALOG.map((o) => o.organKey)].sort(), [...petaKeys].sort(), 'catalog covers every organ on the twin (external ear folds into ear)')
+assert.ok(new Set(ORGAN_CATALOG.map((o) => o.system)).size >= 9, 'spans every organ system')
+for (const o of ORGAN_CATALOG) assert.equal(validateDraft({ ...good, organKey: o.organKey, condition: 'Kondisi sintetis' }).ok, true, `organ ${o.organKey} accepted`)
+assert.deepEqual(validateDraft({ ...good, organKey: 'spleen-x' }), { ok: false, error: 'unknown_organ' })
+assert.deepEqual(validateDraft({ ...good, condition: '' }), { ok: false, error: 'invalid_condition' })
+assert.deepEqual(validateDraft({ ...good, condition: 'a\nb' }), { ok: false, error: 'invalid_condition' })
+assert.deepEqual(validateDraft({ ...good, condition: 'Kontrol pak 081234567890' }), { ok: false, error: 'identifier_in_text' }, 'condition field is screened too')
 assert.deepEqual(validateDraft({ ...good, summary: '' }), { ok: false, error: 'invalid_summary' })
 assert.deepEqual(validateDraft({ ...good, summary: 'x'.repeat(LIMITS.summaryChars + 1) }), { ok: false, error: 'invalid_summary' }, 'too long is refused, not cut')
 assert.deepEqual(validateDraft({ ...good, medications: [{ name: 'Obat A' }] }), { ok: false, error: 'invalid_medications' })
@@ -18,7 +31,7 @@ for (const leak of ['hubungi budi@contoh.test', 'telepon 0812 3456 7890', 'NIK 3
 }
 assert.equal(looksLikePhi('Tekanan darah target di bawah 130/80 mmHg, minum obat 2 kali sehari.'), false, 'ordinary clinical numbers are not identifiers')
 const now = new Date('2027-01-10T00:00:00.000Z')
-const base: VisualConsultSession = { id: 's1', clinicianId: 'd1', clinicianName: 'dr. Uji', conditionId: 'heart_failure', organKey: 'heart', language: 'id', summary: 'x', medications: [], procedures: [], status: 'draft', createdAt: now.toISOString(), responses: [] }
+const base: VisualConsultSession = { id: 's1', clinicianId: 'd1', clinicianName: 'dr. Uji', organKey: 'heart', condition: 'Gagal jantung', language: 'id', summary: 'x', medications: [], procedures: [], status: 'draft', createdAt: now.toISOString(), responses: [] }
 assert.deepEqual(approveSession(base, 'd2', now, 't'), { ok: false, status: 403, error: 'not_your_session' })
 const appr = approveSession(base, 'd1', now, 'tok')
 assert.ok(appr.ok); assert.equal(appr.session.expiresAt, '2027-02-09T00:00:00.000Z')
@@ -54,7 +67,7 @@ try {
   assert.equal((await call('GET', '/api/visual-consult/catalog', patient.token)).status, 403)
   assert.equal((await call('GET', '/api/visual-consult/catalog', unverified.token)).status, 403)
   const cat = await call('GET', '/api/visual-consult/catalog', doc.token)
-  assert.equal(cat.status, 200); assert.ok(cat.body.conditions.length >= 6); assert.equal(cat.body.teachBack.length, 3)
+  assert.equal(cat.status, 200); assert.equal(cat.body.organs.length, ORGAN_CATALOG.length); assert.equal(cat.body.teachBack.length, 3)
   assert.equal((await call('POST', '/api/visual-consult/sessions', patient.token, good)).status, 403)
 
   // 2. Draft with an identifier is refused; a clean draft is stored but not shareable.
@@ -73,7 +86,12 @@ try {
   // 4. The patient opens the link without an account and sees education only.
   const view = await call('GET', `/api/visual-consult/shared/${token}`)
   assert.equal(view.status, 200)
-  assert.equal(view.body.summary, good.summary); assert.equal(view.body.condition.label, 'Gagal jantung')
+  assert.equal(view.body.summary, good.summary); assert.equal(view.body.condition, 'Gagal jantung'); assert.deepEqual(view.body.organ, { key: 'heart', label: 'Jantung', system: 'Kardiovaskular' })
+  // A non-cardiac organ goes through the same flow.
+  const kid = await call('POST', '/api/visual-consult/sessions', doc.token, { ...good, organKey: 'kidneys', condition: 'Penyakit ginjal kronik', procedures: ['Hemodialisis'] })
+  assert.equal(kid.status, 200)
+  const kidTok = (await call('POST', `/api/visual-consult/sessions/${kid.body.session.id}/approve`, doc.token)).body.session.shareToken
+  assert.equal((await call('GET', `/api/visual-consult/shared/${kidTok}`)).body.organ.system, 'Ginjal & Saluran Kemih')
   for (const k of ['id', 'clinicianId', 'shareToken', 'responses']) assert.equal(k in view.body, false, `public view hides ${k}`)
   assert.equal((await call('GET', '/api/visual-consult/shared/not-a-real-token')).status, 404)
 
@@ -81,9 +99,10 @@ try {
   assert.equal((await call('POST', `/api/visual-consult/shared/${token}/teach-back`, undefined, { answers: [] })).status, 400)
   assert.equal((await call('POST', `/api/visual-consult/shared/${token}/teach-back`, undefined, ans)).status, 200)
   const mine = (await call('GET', '/api/visual-consult/sessions', doc.token)).body.sessions
-  assert.equal(mine.length, 1); assert.equal(mine[0].responses.length, 1)
+  const vc = mine.find((x: { id: string }) => x.id === sid)
+  assert.equal(mine.length, 2); assert.equal(vc.responses.length, 1)
   assert.equal((await call('GET', '/api/visual-consult/sessions', doc2.token)).body.sessions.length, 0, 'no cross-clinician read')
-  const rid = mine[0].responses[0].id as string
+  const rid = vc.responses[0].id as string
   assert.equal((await call('POST', `/api/visual-consult/sessions/${sid}/responses/${rid}/review`, doc2.token, { understood: true })).status, 404)
   assert.equal((await call('POST', `/api/visual-consult/sessions/${sid}/responses/${rid}/review`, doc.token, {})).status, 400)
   const rev = await call('POST', `/api/visual-consult/sessions/${sid}/responses/${rid}/review`, doc.token, { understood: false, note: 'Ulang edukasi obat' })
@@ -97,7 +116,7 @@ try {
   assert.equal((await call('GET', `/api/visual-consult/shared/${token}`)).status, 404)
   assert.equal((await call('POST', `/api/visual-consult/shared/${token}/teach-back`, undefined, ans)).status, 404)
 
-  console.log('visualConsultHttp: draft validation and identifier refusal, MD gate (owner-only approve, frozen after), public non-PHI view, teach-back stored and reviewed by owning clinician only, survives restart, revoke kills link; passed')
+  console.log('visualConsultHttp: every twin organ accepted (catalog = organ map), draft validation and identifier refusal, MD gate (owner-only approve, frozen after), public non-PHI view, teach-back stored and reviewed by owning clinician only, survives restart, revoke kills link; passed')
 } finally {
   await running.stop()
 }

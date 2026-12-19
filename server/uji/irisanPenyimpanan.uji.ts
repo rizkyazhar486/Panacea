@@ -372,7 +372,7 @@ const sisa = {
     { subscriberId: 'u1', authorEmail: 'b@x.id', at: '2026-09-02T00:00:00.000Z', expires: '2026-10-02T00:00:00.000Z' },
   ],
   manualTopups: [{ id: 'top-1', userId: 'u1', email: 'a@x.id', name: 'A', amountPnc: 10, amountIdr: 10000, status: 'pending', at: '2026-09-08T00:00:00.000Z' }],
-  visualConsults: [{ id: 'vc-1', clinicianId: 'd1', clinicianName: 'dr. Uji', conditionId: 'heart_failure', organKey: 'heart', language: 'id', summary: 'sintetis', medications: [], procedures: [], status: 'approved', createdAt: '2026-09-08T00:00:00.000Z', shareToken: 'tok', expiresAt: '2026-10-08T00:00:00.000Z', responses: [] }],
+  visualConsults: [{ id: 'vc-1', clinicianId: 'd1', clinicianName: 'dr. Uji', organKey: 'kidneys', condition: 'Penyakit ginjal kronik', language: 'id', summary: 'sintetis', medications: [], procedures: [], status: 'approved', createdAt: '2026-09-08T00:00:00.000Z', shareToken: 'tok', expiresAt: '2026-10-08T00:00:00.000Z', responses: [] }],
   applications: [{ id: 'lam-1', userId: 'u2', email: 'b@x.id', name: 'B', role: 'dokter', status: 'pending', at: '2026-09-08T00:00:00.000Z' }],
   validasiLedger: bukuValidasi,
   feedback: [{ id: 'fb-1', userId: 'u1', userEmail: 'a@x.id', userName: 'A', kind: 'Suggestion', text: 'tambah', at: '2026-09-08T00:00:00.000Z', read: false }],

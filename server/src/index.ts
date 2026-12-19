@@ -174,7 +174,7 @@ import {
   evaluateServerCodeMaxEncounter,
 } from './domains/clinical-records/codemaxDoctorSdkRuntime.js'
 import { createPayment, confirmPayment, paymentWebhook, orderStatus, normalizeTopUpPnc } from './domains/payments/payments.js'
-import { CARDIO_CATALOG, TEACH_BACK_PROMPTS, validateDraft, approveSession, isShareable, publicView, validateAnswers, type VisualConsultSession } from './domains/visualConsult/visualConsult.js'
+import { ORGAN_CATALOG, TEACH_BACK_PROMPTS, validateDraft, approveSession, isShareable, publicView, validateAnswers, type VisualConsultSession } from './domains/visualConsult/visualConsult.js'
 import { addVisualConsult, getVisualConsult, getVisualConsultByToken, listVisualConsultsFor, putVisualConsult } from './store.js'
 import { disburse, irisLive } from './iris.js'
 import { KATALOG, KATEGORI } from './domains/push/healthMetrics.js'
@@ -540,7 +540,7 @@ app.post('/api/clinical-calculators/unlock-pnc', requireAuth, (req, res) => {
   res.json({ ok: true, unlocked: true, balance: balance(u.id) })
 })
 
-// --- Visual Consultation (cardiology first) ---
+// --- Visual Consultation (every organ system on the shared twin) ---
 // Verified clinician drafts and approves; the patient opens the approved text by
 // link/QR without an account and answers teach-back. See domains/visualConsult.
 const visualConsultPublicLimiter = rateLimit({ windowMs: 15 * 60_000, max: 60, standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' } })
@@ -551,7 +551,7 @@ const wajibDokter = (u: User, res: express.Response): boolean => {
 app.get('/api/visual-consult/catalog', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
   if (!wajibDokter(u, res)) return
-  res.json({ conditions: CARDIO_CATALOG, teachBack: TEACH_BACK_PROMPTS })
+  res.json({ organs: ORGAN_CATALOG, teachBack: TEACH_BACK_PROMPTS })
 })
 app.get('/api/visual-consult/sessions', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
@@ -565,7 +565,7 @@ app.post('/api/visual-consult/sessions', requireAuth, (req, res) => {
   if (!v.ok) { res.status(400).json({ error: v.error }); return }
   const row: VisualConsultSession = { id: uid(), clinicianId: u.id, clinicianName: u.name, ...v.draft, status: 'draft', createdAt: new Date().toISOString(), responses: [] }
   addVisualConsult(row)
-  addAudit(u, 'visual_consult.draft', `${row.id} · ${row.conditionId}`)
+  addAudit(u, 'visual_consult.draft', `${row.id} · ${row.organKey}`)
   res.json({ ok: true, session: row })
 })
 app.post('/api/visual-consult/sessions/:id/approve', requireAuth, (req, res) => {
