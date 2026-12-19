@@ -67,3 +67,10 @@ assert.deepEqual(auditGoogleAuthWiring({ api: apiSource, login: loginSource }), 
 }
 
 console.log('google-auth-live-origin: production edge origin resolution, anti-spoofing, GIS recovery, and Login wiring PASS')
+
+// Workers preview must stay static even if the build inherited a live URL.
+for (const host of ['astra-body-wave2-guided-panacea.example.workers.dev', '1234abcd-panacea.example.workers.dev.']) {
+  assert.equal(isProductionEdgeHost(host), false)
+  assert.equal(resolveApiOrigin(undefined, host), '')
+  assert.equal(resolveApiOrigin(PRODUCTION_API_ORIGIN, host), '')
+}
