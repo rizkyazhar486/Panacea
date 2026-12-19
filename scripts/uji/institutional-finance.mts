@@ -94,3 +94,43 @@ test('seat allocations enforce tenant, credit, term, capacity and idempotent rev
     assert.equal(db.prepare('SELECT count(*) n FROM seat_events').get()?.n,7)
   } finally { db.close() }
 })
+
+test('dedicated roster checks verified account, tenant, freshness, expiry and revocation', async () => {
+  const { project } = await import('../finance/roster.mjs')
+  const { memberCode, allowsVisualWrite } = await import('../../server/src/visualSeat.ts')
+  const db = new DatabaseSync(':memory:')
+  const dir = mkdtempSync(join(tmpdir(),'pilot-'))
+  const path = join(dir,'test.json')
+  const env = { PANACEA_VISUAL_INSTITUTION:'DEMO', PANACEA_VISUAL_ROSTER:path }
+  const now = Date.parse('2027-01-02T00:00:00Z')
+  const approve = '/api/visual-consult/sessions/:id/approve'
+  const check = (id='synthetic',time=now,role='dokter',route=approve) =>
+    allowsVisualWrite('POST',route,id,role,env,time)
+  const publish = () => writeFileSync(path,JSON.stringify(project(db,'DEMO',now)),{mode:0o600})
+  try {
+    assert.equal(check(),false)
+    run(db,'issue',invoice,draft,today)
+    run(db,'match',payment,'',today)
+    publish()
+    assert.equal(check(),false)
+    const key = {invoice:'INV-A', institution:'DEMO', member:memberCode('DEMO','synthetic')}
+    run(db,'allocate',{...key,authorization:'GRANT'},'','2027-01-01')
+    publish()
+    assert.equal(check(),true)
+    assert.equal(check('synthetic',now,'dokter','/api/visual-consult/sessions'),true)
+    assert.equal(check('other'),false)
+    assert.equal(check('synthetic',now,'pasien'),false)
+    assert.equal(check('synthetic',now+300000),false)
+    assert.equal(check('synthetic',now-1),false)
+    assert.deepEqual(project(db,'DEMO',Date.parse('2027-03-31T17:00:00Z')).members,[])
+    env.PANACEA_VISUAL_INSTITUTION='OTHER'
+    assert.equal(check(),false)
+    env.PANACEA_VISUAL_INSTITUTION='DEMO'
+    run(db,'revoke',{...key,authorization:'STOP'},'','2027-01-02')
+    publish()
+    assert.equal(check(),false)
+    assert.equal(check('synthetic',now,'dokter','/api/visual-consult/sessions/:id/revoke'),true)
+    writeFileSync(path,'{')
+    assert.equal(check(),false)
+  } finally { db.close(); rmSync(dir,{recursive:true,force:true}) }
+})

@@ -43,7 +43,7 @@ function printInvoice(row) {
   ].join('\n')
 }
 
-function serviceEnd(start, months) {
+export function serviceEnd(start, months) {
   const date = new Date(day(start))
   const original = date.getUTCDate()
   requireValue(Number.isSafeInteger(months) && months > 0 && months < 1200, 'Invalid term')

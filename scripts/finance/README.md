@@ -48,3 +48,13 @@ echo '{"invoice":"INV-A","institution":"DEMO","member":"MEM-A","authorization":"
 ```
 
 Seats are available from the service start through the day before the calendar-month anniversary in WIB, clamped to the last day of a shorter month. Confirm this convention in the contract before use. Out-of-term grants fail. Retrying an old approval returns current status without repeating the action. Revoke individual seats when authorization ends. This operator register has no connection to login, clinical permissions or the application server. It cannot authenticate the operator or independently verify approvals.
+
+## Dedicated Visual Consultation pilot
+
+Use only on an isolated instance for one contracted institution. The operator and CTO must approve the single-tenant deployment, covered session scope and roster mapping. This controls all session creation and approval in the pilot, including any other organ content exposed by its session API. It does not restrict the free public lesson, follow-up or revocation. Requires the Visual Consultation routes from #3383. The clinician screen currently requires the production origin.
+
+1. Verify clinician identity and membership independently. Set PANACEA_VISUAL_INSTITUTION on both hosts to the same contracted reference. On the finance host, pipe a JSON object containing the verified immutable server userId through stdin to node scripts/finance/roster.mjs member. Use its output as member for allocate and revoke. Existing arbitrary seat codes require reviewed reassignment. Protect even pseudonymous roster data.
+2. Use a separate private directory PANACEA_ROSTER_DIR on the finance host. Run node scripts/finance/roster.mjs publish every minute and immediately after revocation. Use one publisher. Provide only the resulting institution JSON via an integrity-protected, read-only mount to the server at PANACEA_VISUAL_ROSTER (absolute path, regular 0600 file owned by root or service UID). Keep the ledger inaccessible to the server. Require synchronized clocks.
+3. The CTO must verify both variables before enabling traffic. With both absent the shared service retains existing behavior. Either variable alone denies writes. Require a negative unlicensed test and positive licensed test on the isolated instance. Monitor publish failures. The snapshot expires after five minutes or at WIB midnight, whichever comes first. Revoke, republish and verify denial before declaring access withdrawn. Stop pilot traffic on configuration loss or rollback.
+
+No new vendor service. Operating costs include protected storage, roster supervision, publishing and review. Acceptance requires independent approval records and a real reconciled credit. A seat is not evidence of usage, collected revenue or clinical authorization.

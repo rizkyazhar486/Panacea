@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, backendEnabled } from '../../lib/api'
+import { api, backendEnabled, GalatApi } from '../../lib/api'
 import { useStoreSelector } from '../../lib/store'
 import { approvedUntil, coronaryLesson, draftId } from '../../domains/clinical/coronaryApproval'
 import { DEFAULT_TEACH_BACK } from '../../lib/knowledgeBridge'
@@ -17,6 +17,7 @@ function ConsultationSession({ owner }: { owner?: string }) {
   const [draft, setDraft] = useState('')
   const [until, setUntil] = useState(0)
   const [busy, setBusy] = useState(false)
+  const [seatDenied, setSeatDenied] = useState(false)
   const [uncertain, setUncertain] = useState(false)
   const ids = DEFAULT_TEACH_BACK.map(item => item.id)
   const complete = canShare(ids, understood, until > Date.now(), window.location.origin)
@@ -33,6 +34,7 @@ function ConsultationSession({ owner }: { owner?: string }) {
 
   async function submit() {
     if (!ready || !owner || busy || uncertain || until) return
+    setSeatDenied(false)
     setBusy(true)
     try {
       if (!draft) {
@@ -40,8 +42,10 @@ function ConsultationSession({ owner }: { owner?: string }) {
       } else {
         setUntil(approvedUntil(await api.visualConsultApprove(draft), owner, draft, Date.now()))
       }
-    } catch {
-      setUncertain(true)
+    } catch (error) {
+      if (error instanceof GalatApi && error.status === 403 && error.message === 'visual_seat_required') {
+        setSeatDenied(true)
+      } else setUncertain(true)
     } finally {
       setBusy(false)
     }
@@ -51,6 +55,7 @@ function ConsultationSession({ owner }: { owner?: string }) {
     setUnderstood([])
     setDraft('')
     setUntil(0)
+    setSeatDenied(false)
     setUncertain(false)
   }
 
@@ -97,6 +102,7 @@ function ConsultationSession({ owner }: { owner?: string }) {
                 <a href={publicHandout} rel="noreferrer" className="break-all text-teal-200 underline">{publicHandout}</a>
               </div>
             ) : <p>{!production ? 'Mode pratinjau. QR publik dinonaktifkan.'
+              : seatDenied ? 'Lisensi institusi belum terkonfirmasi. Hubungi pengelola institusi, lalu coba lagi.'
               : uncertain ? 'Status belum terkonfirmasi. Periksa catatan di server sebelum mengulangi. QR disembunyikan.'
                 : !owner || !backendEnabled ? 'Masuk dengan akun dokter terverifikasi untuk melanjutkan.'
                   : draft ? 'Draf tersimpan. Tinjau materi sebelum menyetujui.'
