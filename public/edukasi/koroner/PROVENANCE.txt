@@ -1,0 +1,17 @@
+PanaceaMed coronary education handout, version 1, 2026-12-19
+
+qr.svg is a locally generated encoding of https://panaceamed.id/edukasi/koroner/
+using libqrencode (QRcode_encodeString8bit, automatic version, error correction M)
+and original SVG paths with a four-module quiet zone. The payload is constant.
+No external QR service, tracking parameters, personal data, logos, encoder code
+or third-party graphics are embedded. Checked offline with ZBar.
+
+index.html contains an original schematic drawn with SVG primitives for this
+handout. It illustrates narrowing, without anatomical scale or patient geometry.
+The explanatory text is original Indonesian prose. Factual references only:
+https://www.nhs.uk/conditions/coronary-heart-disease/
+https://www.nhs.uk/conditions/statins/
+https://www.nhs.uk/tests-and-treatments/coronary-angioplasty/what-happens/
+No third-party illustrations or fonts were imported. No new licence is granted
+for these project files. This record does not attest clinical review or rights
+to any separate 3D model.
