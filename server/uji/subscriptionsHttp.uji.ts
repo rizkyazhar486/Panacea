@@ -29,7 +29,9 @@ assert.equal(decidePurchase({ plan: 'plus', balancePnc: 49, tokenToIdr: 1000, se
 
 // --- real HTTP ------------------------------------------------------------
 const ownerEmail = 'subs-owner@localhost.test'
-const running = await startIsolatedServer('subscriptions', ownerEmail)
+const running = await startIsolatedServer('subscriptions', ownerEmail, {
+  env: { PNC_SUBSCRIPTION_MODE: 'legacy-http-test' },
+})
 try {
   const { call } = running
   const login = async (email: string) => {
@@ -104,4 +106,29 @@ try {
   console.log('subscriptionsHttp: pure pricing/expiry rules, 401 anonymous, settings self-grant ignored, 400/402 refusals change nothing, exact debit, renewal stacks, Pro includes Plus, no cross-account grant, survives restart; passed')
 } finally {
   await running.stop()
+}
+
+// Default deployment policy. Even a retry with a fresh ID cannot reach billing.
+const held = await startIsolatedServer('subscriptions-held', ownerEmail, {
+  env: { PNC_SUBSCRIPTION_MODE: '' },
+})
+try {
+  const login = await held.call('POST', '/api/auth/dev-login', undefined, {
+    email: 'held@localhost.test', role: 'pasien', name: 'Synthetic buyer',
+  })
+  assert.equal(login.status, 200)
+  const token = login.body.token
+  const status = () => held.call('GET', '/api/subscriptions/me', token)
+  const before = await status()
+  assert.equal(before.status, 200)
+  for (const plan of ['plus', 'plus', 'pro']) {
+    const result = await held.call('POST', '/api/subscriptions/purchase-pnc', token, { plan })
+    assert.equal(result.status, 503)
+    assert.equal(result.body.error, 'atomic_subscription_storage_required')
+  }
+  assert.deepEqual(await status(), before)
+  await held.restart()
+  assert.deepEqual(await status(), before)
+} finally {
+  await held.stop()
 }

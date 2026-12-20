@@ -631,6 +631,14 @@ app.get('/api/subscriptions/me', requireAuth, (req, res) => {
   res.json({ ...entitlementsFrom(getSettings(u.id), new Date()), plans, balance: balance(u.id) })
 })
 app.post('/api/subscriptions/purchase-pnc', requireAuth, (req, res) => {
+  // The legacy debit and expiry writes are not atomic. Keep the existing
+  // purchase tests runnable only in an explicitly isolated development fixture.
+  if (process.env.NODE_ENV !== 'development' ||
+      process.env.PNC_SUBSCRIPTION_MODE !== 'legacy-http-test' ||
+      !process.env.PANACEA_DATA_FILE?.trim() || process.env.MONGODB_URI) {
+    res.status(503).json({ error: 'atomic_subscription_storage_required' })
+    return
+  }
   const u = (req as express.Request & { user: User }).user
   const now = new Date()
   const decision = decidePurchase({ plan: (req.body as { plan?: unknown })?.plan, balancePnc: balance(u.id), tokenToIdr: config.tokenToIdr, settings: getSettings(u.id), now })

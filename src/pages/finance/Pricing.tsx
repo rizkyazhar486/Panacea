@@ -7,10 +7,7 @@ import { MANUAL_BANK } from '../../lib/payment'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 
 // In-app pricing page (mirrors the public landing page's "Layanan & Harga"
-// section, but for already-logged-in users browsing under Layanan). Each
-// paid tier buys from the server PNC wallet (POST /api/subscriptions/purchase-pnc):
-// the wallet is funded by an owner-approved bank transfer in Billing, so the
-// money is real and the server alone writes the plan expiry.
+// section for signed-in users). Keep purchases paused until settlement is durable.
 type Tier = {
   name: string
   tagline: string
@@ -22,6 +19,8 @@ type Tier = {
   plan?: 'plus' | 'pro'
   highlight?: boolean
 }
+
+const purchasesPaused = true
 
 const TIERS: Tier[] = [
   {
@@ -76,6 +75,7 @@ export function Pricing() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   async function choose(t: Tier) {
     if (!t.plan) { navigate(t.to); return }
+    if (purchasesPaused || busy !== null) return
     setBusy(t.plan); setMsg(null)
     const r = await buySubscription(t.plan)
     setBusy(null)
@@ -83,13 +83,18 @@ export function Pricing() {
   }
   return (
     <div className="mx-auto max-w-2xl space-y-4 p-4">
-      <SectionTitle icon={<IconWallet size={20} />} title="Services & Pricing" subtitle="Three simple plans — pick what fits, move up or down at any time" />
+      <SectionTitle icon={<IconWallet size={20} />} title="Services & Pricing" subtitle="Compare plans and services" />
       <BatasKlaimKesehatan permukaan="care.pricing" />
+
+      {purchasesPaused && <p className="rounded-xl bg-neutral-50 px-4 py-3 text-sm text-ink">
+        Plus and Pro purchases are paused. Existing access is unchanged.
+        Please do not transfer money for these plans.
+      </p>}
 
       {msg && (
         <div role="status" className={`rounded-xl px-4 py-3 text-sm ${msg.ok ? 'bg-brand-50 text-brand-dark' : 'bg-red-50 text-red-700'}`}>
           {msg.text}
-          {!msg.ok && <button type="button" className="ml-2 font-bold underline" onClick={() => navigate('/billing')}>Top up in Billing</button>}
+          {!msg.ok && <button type="button" className="ml-2 font-bold underline" onClick={() => navigate('/billing')}>Review wallet</button>}
         </div>
       )}
 
@@ -117,8 +122,8 @@ export function Pricing() {
                 </li>
               ))}
             </ul>
-            <Button className="mt-4 w-full" variant={t.highlight ? 'primary' : 'outline'} disabled={busy !== null} onClick={() => void choose(t)}>
-              {busy === t.plan && t.plan ? 'Processing…' : t.cta}
+            <Button className="mt-4 w-full" variant={t.highlight ? 'primary' : 'outline'} disabled={(!!t.plan && purchasesPaused) || busy !== null} onClick={() => void choose(t)}>
+              {t.plan && purchasesPaused ? 'Purchases paused' : busy === t.plan && t.plan ? 'Processing…' : t.cta}
             </Button>
           </Card>
         ))}
