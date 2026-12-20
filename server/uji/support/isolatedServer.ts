@@ -85,6 +85,13 @@ export async function startIsolatedServer(prefix: string, ownerEmail: string, op
   const stop = async () => {
     try { await terminate() } finally { rmSync(directory, { recursive: true, force: true }) }
   }
+  // Run disk operations only once the isolated writer has exited.
+  const restartWithStoreOffline = async <T>(operation: (path: string) => T | Promise<T>): Promise<T> => {
+    await terminate()
+    const result = await operation(dataFile)
+    await launch()
+    return result
+  }
   // mutate: mengubah isi berkas data selagi proses berhenti (mis. memundurkan tanggal berakhir), agar waktu dapat diatur tanpa jam palsu.
   const restart = async (mutate?: (data: any) => void) => {
     await terminate()
@@ -104,7 +111,7 @@ export async function startIsolatedServer(prefix: string, ownerEmail: string, op
   }
   try {
     await launch()
-    return { call, stop, restart, dataFile, logs: () => logs, get origin() { return base } }
+    return { call, stop, restart, restartWithStoreOffline, dataFile, logs: () => logs, get origin() { return base } }
   } catch (error) { await stop(); throw error }
 }
 
