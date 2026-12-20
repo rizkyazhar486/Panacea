@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import Molecule3D from '../../components/Molecule3D'
+import { CompoundAnalysisPanel } from './structure/CompoundAnalysisPanel'
 import { DRUG_TARGETS, moleculeOf, type DrugTarget } from '../../lib/drugTargets'
 import { semuaObat, dosisSkdi } from '../../lib/obatKatalog'
 import { ORGAN_FOCUS } from '../../lib/organFocus'
@@ -227,6 +228,8 @@ export function MolecularLab({ onBukaOrgan, awal = null }: Props) {
           Educational material, not prescribing advice.
         </p>
       </section>
+
+      <CompoundAnalysisPanel />
     </div>
   )
 }

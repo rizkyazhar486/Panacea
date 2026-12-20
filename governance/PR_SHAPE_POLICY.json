@@ -34,6 +34,14 @@
     {
       "pathPrefix": "docs/governance/CAPABILITY_EVIDENCE_LEDGER.md",
       "generatorScript": "scripts/ledger/capability-ledger.mjs"
+    },
+    {
+      "pathPrefix": "public/vendor/molstar/",
+      "generatorScript": "scripts/bangun/ambil-molstar.mjs"
+    },
+    {
+      "pathPrefix": "public/vendor/rdkit/",
+      "generatorScript": "scripts/bangun/ambil-rdkit.mjs"
     }
   ]
 }
