@@ -94,7 +94,7 @@ async function press(page, locator, vp, label) {
   if (!hit.ok) throw new Error(`press ${label}: covered at ${Math.round(x)},${Math.round(y)} by ${hit.top}`)
   if (vp.isMobile) await page.touchscreen.tap(x, y)
   else await page.mouse.click(x, y)
-  presses.push({ viewport: vp.name, label, input: vp.isMobile ? 'touch' : 'mouse', x: Math.round(x), y: Math.round(y) })
+  presses.push({ viewport: vp.name, label, input: vp.isMobile ? 'touch' : 'mouse', x: Math.round(x), y: Math.round(y), hit: hit.top?.slice(0, 90) })
 }
 
 async function pickKidney(page, vp) {
@@ -215,7 +215,10 @@ async function run(build, base, vp, { webgl = true, fullPath = false } = {}) {
       atlas: [...document.querySelectorAll('[data-atlas-stage],[data-atlas-search],[data-atlas-sheet],[data-scale-picker],[data-renal-path]')].map((n) => n.tagName + ' ' + [...n.attributes].filter((a) => a.name.startsWith('data-')).map((a) => `${a.name}=${a.value}`).join(' ')),
       buttons: [...document.querySelectorAll('button[aria-label]')].slice(0, 40).map((n) => n.getAttribute('aria-label')),
       text: (document.body.innerText || '').replace(/\s+/g, ' ').slice(0, 1200),
+      renal: [...document.querySelectorAll('[data-renal-path],[data-renal-step],[data-renal-path-begin]')].map((n) => n.tagName + ' ' + [...n.attributes].filter((a) => a.name.startsWith('data-')).map((a) => `${a.name}=${a.value}`).join(' ')),
+      tabs: [...document.querySelectorAll('[role="tab"][aria-selected="true"]')].map((n) => n.textContent),
     })).catch((e) => ({ unavailable: String(e) }))
+    result.lastPresses = presses.filter((p) => p.viewport === vp.name).slice(-6)
     await shot(page, `${tag}-99-failure`).catch(() => {})
   } finally {
     result.pageErrors = errors
@@ -237,7 +240,7 @@ await writeFile(`${OUT}/kidney-path-evidence.json`, JSON.stringify({ evidence, p
 
 // Penilaian setelah semua rekaman tersimpan, agar bukti tetap ada walau gagal.
 for (const r of evidence) {
-  if (r.failure) console.log(`kidney-path FAILURE ${r.build} ${r.viewport} webgl=${r.webgl}: ${JSON.stringify({ failure: r.failure, page: r.failurePage })}`)
+  if (r.failure) console.log(`kidney-path FAILURE ${r.build} ${r.viewport} webgl=${r.webgl}: ${JSON.stringify({ failure: r.failure, lastPresses: r.lastPresses, page: r.failurePage })}`)
 }
 for (const r of evidence) {
   console.log(`kidney-path: ${r.build} ${r.viewport} webgl=${r.webgl} firstAssetMs=${r.firstAssetMs} p95Body=${r.frameBody?.p95?.toFixed?.(1)} p95Organelle=${r.frameOrganelle?.p95?.toFixed?.(1)} errors=${r.pageErrors.length}`)
