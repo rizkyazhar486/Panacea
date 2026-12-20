@@ -248,6 +248,10 @@ export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, re
               onPointerMove={onHandleMove}
               onPointerUp={onHandleUp}
               onPointerCancel={() => { drag.current = null }}
+              // The sheet resizes on pointerup, before the browser sends the click a tap ends with; that click
+              // then lands on whatever moved under the finger (a real tap switched the inspector to Physiology).
+              // The handle acts on pointer events alone, so the tap's click is cancelled here.
+              onTouchEnd={(event) => event.preventDefault()}
               onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onSheet(nextSnap(sheet)) } }}
               className="as-focus"
               style={{ flex: 'none', height: 28, width: '100%', display: 'grid', placeItems: 'center', background: 'transparent', border: 'none', cursor: 'grab', touchAction: 'none' }}
