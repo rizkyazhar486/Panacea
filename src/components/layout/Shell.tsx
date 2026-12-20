@@ -1,4 +1,5 @@
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { isVisualConsultSharePath } from '../../lib/clinical/visualConsultRoute'
 import { useGestur } from '../../lib/useGestur'
 import { pasangKilau } from '../../lib/kilau'
 import { buatAlurKembali } from '../../lib/alurHalaman'
@@ -614,7 +615,7 @@ export function Shell({ children }: { children: ReactNode }) {
   }
 
   // A person must be able to read privacy/control details before sign-in or consent.
-  if (!account && loc.pathname === '/legal') return (
+  if (!account && (loc.pathname === '/legal' || isVisualConsultSharePath(loc.pathname))) return (
     <div className={`pmd-surface-canvas min-h-screen ${theme === 'dark' ? 'dark' : ''}`} data-pmd-unclamped="true" data-pmd-liquid="off">
       <header className="mx-auto flex max-w-5xl items-center justify-between px-4 py-5 sm:px-6">
         <Link

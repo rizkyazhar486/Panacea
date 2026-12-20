@@ -116,6 +116,51 @@ const API = import.meta.env?.VITE_STATIC_BODY_PREVIEW === true ? '' : resolveApi
 export const API_BASE = API
 export const backendEnabled = Boolean(API)
 
+export interface VisualConsultOrgan { organKey: string; labelId: string; system: string }
+export interface VisualConsultPrompt { id: string; prompt: string }
+export interface VisualConsultMedication { name: string; mechanism: string }
+export interface VisualConsultResponse {
+  id: string
+  at: string
+  answers: { promptId: string; text: string }[]
+  review?: { at: string; understood: boolean; note?: string }
+}
+export interface VisualConsultSession {
+  id: string
+  organKey: string
+  condition: string
+  summary: string
+  medications: VisualConsultMedication[]
+  procedures: string[]
+  status: 'draft' | 'approved' | 'revoked'
+  createdAt: string
+  approvedAt?: string
+  revokedAt?: string
+  shareToken?: string
+  expiresAt?: string
+  responses: VisualConsultResponse[]
+}
+export interface VisualConsultDraftInput {
+  organKey: string
+  condition: string
+  summary: string
+  medications: VisualConsultMedication[]
+  procedures: string[]
+}
+/** What a patient sees behind a share link: no ids, no token, no other answers. */
+export interface VisualConsultPublicView {
+  condition: string
+  organ: { key: string; label: string; system: string | null }
+  summary: string
+  medications: VisualConsultMedication[]
+  procedures: string[]
+  teachBack: VisualConsultPrompt[]
+  approvedBy: string
+  approvedAt?: string
+  expiresAt?: string
+  notice: string
+}
+
 export interface SubscriptionStatus {
   tier: 'free' | 'plus' | 'pro'
   plus: { active: boolean; expires: string | null }
@@ -657,6 +702,24 @@ export const api = {
   getSubscriptions: () => req<SubscriptionStatus>('/api/subscriptions/me'),
   purchaseSubscription: (plan: 'plus' | 'pro') =>
     req<SubscriptionStatus & { ok: true; plan: 'plus' | 'pro'; expires: string }>('/api/subscriptions/purchase-pnc', { method: 'POST', body: JSON.stringify({ plan }) }),
+  getVisualConsultCatalog: () =>
+    req<{ organs: VisualConsultOrgan[]; teachBack: VisualConsultPrompt[] }>('/api/visual-consult/catalog'),
+  listVisualConsults: () => req<{ sessions: VisualConsultSession[] }>('/api/visual-consult/sessions'),
+  createVisualConsult: (draft: VisualConsultDraftInput) =>
+    req<{ ok: true; session: VisualConsultSession }>('/api/visual-consult/sessions', { method: 'POST', body: JSON.stringify(draft) }),
+  approveVisualConsult: (id: string) =>
+    req<{ ok: true; session: VisualConsultSession; sharePath: string }>(`/api/visual-consult/sessions/${encodeURIComponent(id)}/approve`, { method: 'POST' }),
+  revokeVisualConsult: (id: string) =>
+    req<{ ok: true; session: VisualConsultSession }>(`/api/visual-consult/sessions/${encodeURIComponent(id)}/revoke`, { method: 'POST' }),
+  reviewVisualConsultResponse: (id: string, responseId: string, understood: boolean, note?: string) =>
+    req<{ ok: true; response: VisualConsultResponse }>(
+      `/api/visual-consult/sessions/${encodeURIComponent(id)}/responses/${encodeURIComponent(responseId)}/review`,
+      { method: 'POST', body: JSON.stringify({ understood, ...(note ? { note } : {}) }) },
+    ),
+  getSharedVisualConsult: (token: string) =>
+    req<VisualConsultPublicView>(`/api/visual-consult/shared/${encodeURIComponent(token)}`),
+  submitVisualConsultTeachBack: (token: string, answers: { promptId: string; text: string }[]) =>
+    req<{ ok: true }>(`/api/visual-consult/shared/${encodeURIComponent(token)}/teach-back`, { method: 'POST', body: JSON.stringify({ answers }) }),
   unlockClinicalCalcPnc: () =>
     req<{ ok: boolean; unlocked: boolean; balance: number }>('/api/clinical-calculators/unlock-pnc', { method: 'POST' }),
   getSportsScores: (league: string, dates?: string) =>
