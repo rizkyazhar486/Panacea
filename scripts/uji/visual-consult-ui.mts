@@ -72,6 +72,23 @@ chk('unknown error keeps its message', ui.visualConsultErrorText(new Error('HTTP
   chk('qr for a share url has a valid size', n >= 21 && (n - 17) % 4 === 0)
 }
 
+// 3D model per body part: twin organs keep their own model; new parts reuse atlas modules that contain them.
+{
+  const { visualConsultModel } = await import('../../src/lib/clinical/visualConsultModel.ts')
+  const { existsSync } = await import('node:fs')
+  const { jalurModel } = await import('../../src/lib/organModels.ts')
+  chk('heart keeps its own model', visualConsultModel('heart')?.focusKey === 'heart')
+  chk('skin has a model', visualConsultModel('skin')?.focusKey === 'skin')
+  for (const k of ['skeleton', 'joints', 'muscles']) chk(`${k} uses the musculoskeletal module`, visualConsultModel(k)?.berkas === 'atlas/ortopedi.glb')
+  for (const k of ['uterus', 'ovary']) chk(`${k} uses the female pelvis module`, visualConsultModel(k)?.id === 'obgin')
+  chk('blood vessels have no close-up model (text only)', visualConsultModel('blood-vessels') === undefined)
+  chk('unknown key has no model', visualConsultModel('not-an-organ') === undefined)
+  for (const k of ['skin', 'skeleton', 'uterus', 'heart']) {
+    const m = visualConsultModel(k)
+    chk(`${k} model file exists in public/`, !!m && existsSync(`public/${jalurModel(m)}`))
+  }
+}
+
 // Wiring.
 const main = readFileSync('src/main.tsx', 'utf8')
 chk('patient route is registered', main.includes('path="/konsultasi-visual/:token"'))

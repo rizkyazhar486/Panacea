@@ -1,7 +1,8 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { api, type VisualConsultPublicView } from '../../lib/api'
-import { barisAsal, modelForFocus } from '../../lib/organModels'
+import { barisAsal } from '../../lib/organModels'
+import { visualConsultModel } from '../../lib/clinical/visualConsultModel'
 import { VISUAL_CONSULT_LIMITS, visualConsultErrorText } from '../../lib/clinical/visualConsultUi'
 
 const OrganModel3D = lazy(() => import('../../components/OrganModel3D'))
@@ -29,7 +30,7 @@ export function VisualConsultShared() {
     return () => { live = false }
   }, [token])
 
-  const model = useMemo(() => (load.state === 'ready' ? modelForFocus(load.view.organ.key) : undefined), [load])
+  const model = useMemo(() => (load.state === 'ready' ? visualConsultModel(load.view.organ.key) : undefined), [load])
 
   if (load.state === 'loading') return <p className="py-10 text-center text-sm text-neutral-500">Memuat materi dari dokter Anda…</p>
   if (load.state === 'error') {
