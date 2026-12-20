@@ -16,6 +16,17 @@ const petaKeys = [...petaBlock.matchAll(/^  '?([a-z-]+)'?: \{/gm)].map((m) => m[
 assert.ok(petaKeys.length >= 20, 'organ map parsed')
 assert.deepEqual([...ORGAN_CATALOG.map((o) => o.organKey)].sort(), [...petaKeys].sort(), 'catalog covers every organ on the twin (external ear folds into ear)')
 assert.ok(new Set(ORGAN_CATALOG.map((o) => o.system)).size >= 9, 'spans every organ system')
+{
+  // Whole body: every SKDI organ system with a body part, including skin, musculoskeletal and female reproductive organs.
+  const systems = new Set(ORGAN_CATALOG.map((o) => o.system))
+  for (const s of ['Kardiovaskular', 'Respirasi', 'Gastrointestinal & Hepatobilier', 'Ginjal & Saluran Kemih', 'Reproduksi & Obstetri', 'Endokrin & Metabolik', 'Hematologi & Imunologi', 'Saraf (Neurologi)', 'Indera', 'Muskuloskeletal', 'Integumen']) {
+    assert.ok(systems.has(s), `organ system ${s} covered`)
+  }
+  for (const k of ['skin', 'skeleton', 'joints', 'muscles', 'blood-vessels', 'uterus', 'ovary']) {
+    assert.ok(ORGAN_CATALOG.some((o) => o.organKey === k), `${k} in catalog`)
+  }
+  assert.equal(new Set(ORGAN_CATALOG.map((o) => o.organKey)).size, ORGAN_CATALOG.length, 'no duplicate organ keys')
+}
 for (const o of ORGAN_CATALOG) assert.equal(validateDraft({ ...good, organKey: o.organKey, condition: 'Kondisi sintetis' }).ok, true, `organ ${o.organKey} accepted`)
 assert.deepEqual(validateDraft({ ...good, organKey: 'spleen-x' }), { ok: false, error: 'unknown_organ' })
 assert.deepEqual(validateDraft({ ...good, condition: '' }), { ok: false, error: 'invalid_condition' })
