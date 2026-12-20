@@ -54,7 +54,11 @@ chk('empty medicines is an empty list', (() => { const r = ui.parseMedicationLin
 // Server codes become plain Indonesian; unknown text passes through.
 chk('identifier refusal is explained', ui.visualConsultErrorText(new Error('identifier_in_text')).includes('rekam medis'))
 chk('expired link is explained', ui.visualConsultErrorText(new Error('not_found_or_expired')).includes('30 hari'))
-chk('unknown error keeps its message', ui.visualConsultErrorText(new Error('HTTP 502')) === 'HTTP 502')
+chk('unknown error keeps its message', ui.visualConsultErrorText(new Error('HTTP 418')) === 'HTTP 418')
+chk('bare 404 reads as an expired or unknown link', ui.visualConsultErrorText(new Error('HTTP 404')).includes('30 hari'))
+chk('server down is explained, not shown raw', ui.visualConsultErrorText(new Error('HTTP 502')).includes('tidak bisa dihubungi'))
+chk('network failure is explained', ui.visualConsultErrorText(new TypeError('Failed to fetch')).includes('tidak bisa dihubungi'))
+chk('HTTP 4040 is not taken for 404', !ui.visualConsultErrorText(new Error('HTTP 4040')).includes('30 hari'))
 
 // QR path: one unit square per dark module, nothing for light ones.
 {

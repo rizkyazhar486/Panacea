@@ -88,6 +88,11 @@ export function visualConsultErrorText(error: unknown): string {
   for (const [code, text] of Object.entries(SERVER_ERRORS)) {
     if (raw.includes(code)) return text
   }
+  // A bare status, with no code from the server (proxy, static host, cold start).
+  if (/^HTTP 404$/.test(raw)) return SERVER_ERRORS.not_found_or_expired
+  if (/^HTTP 5\d\d$|Failed to fetch|NetworkError|Load failed/i.test(raw)) {
+    return 'Server sedang tidak bisa dihubungi. Coba lagi beberapa saat lagi.'
+  }
   return raw || 'Terjadi kesalahan. Coba lagi.'
 }
 
