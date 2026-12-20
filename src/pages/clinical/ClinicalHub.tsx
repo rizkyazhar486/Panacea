@@ -19,6 +19,7 @@ const ClinicalInteropSection = lazy(() => import('./ClinicalInteropSection'))
 const ClinicalToClaimShieldWorkbench = lazy(() => import('../../components/clinical/ClinicalToClaimShieldWorkbench'))
 const ClinicalMedSciStudyStudio = lazy(() => import('../../components/clinical/ClinicalMedSciStudyStudio'))
 const ClinicalVisualAtlasDeck = lazy(() => import('../../components/clinical/ClinicalVisualAtlasDeck'))
+const VisualConsultWorkbench = lazy(() => import('../../components/clinical/VisualConsultWorkbench'))
 
 export const GROUPS = [
   {
@@ -322,6 +323,16 @@ export function ClinicalHub() {
           </Suspense>
         </WhenOpened>
         </Fold>
+
+        {account?.role === 'dokter' && (
+          <Fold label="Visual Consultation" subtitle="Organ 3D · link & QR · teach-back">
+          <WhenOpened>
+            <Suspense fallback={<div className="py-4 text-xs text-white/50">Loading Visual Consultation…</div>}>
+              <VisualConsultWorkbench key={JSON.stringify([account.id, activePatient?.id])} />
+            </Suspense>
+          </WhenOpened>
+          </Fold>
+        )}
 
         <Fold label="Claim Shield" subtitle="BPJS · iDRG">
         <WhenOpened>

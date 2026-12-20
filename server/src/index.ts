@@ -545,6 +545,12 @@ app.post('/api/clinical-calculators/unlock-pnc', requireAuth, (req, res) => {
 // --- Visual Consultation (every organ system on the shared twin) ---
 // Verified clinician drafts and approves; the patient opens the approved text by
 // link/QR without an account and answers teach-back. See domains/visualConsult.
+// Keep approvals, teach-back and link responses out of shared caches.
+app.use('/api/visual-consult', (_req, res, next) => {
+  res.setHeader('Cache-Control', 'private, no-store')
+  res.setHeader('Referrer-Policy', 'no-referrer')
+  next()
+})
 const visualConsultPublicLimiter = rateLimit({ windowMs: 15 * 60_000, max: 60, standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' } })
 const wajibDokter = (u: User, res: express.Response): boolean => {
   if (u.role === 'dokter') return true

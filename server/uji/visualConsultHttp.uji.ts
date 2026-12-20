@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { startIsolatedServer } from './support/isolatedServer.ts'
-import { approveSession, isShareable, looksLikePhi, validateAnswers, validateDraft, LIMITS, ORGAN_CATALOG, type VisualConsultSession } from '../src/domains/visualConsult/visualConsult.ts'
+import { publicView, approveSession, isShareable, looksLikePhi, validateAnswers, validateDraft, LIMITS, ORGAN_CATALOG, type VisualConsultSession } from '../src/domains/visualConsult/visualConsult.ts'
 
 // --- pure rules ---------------------------------------------------------
 const good = { organKey: 'heart', condition: 'Gagal jantung', summary: 'Teks edukasi sintetis untuk uji.', medications: [{ name: 'Obat A', mechanism: 'Mekanisme sintetis' }], procedures: ['Ekokardiografi'] }
@@ -16,6 +16,17 @@ const petaKeys = [...petaBlock.matchAll(/^  '?([a-z-]+)'?: \{/gm)].map((m) => m[
 assert.ok(petaKeys.length >= 20, 'organ map parsed')
 assert.deepEqual([...ORGAN_CATALOG.map((o) => o.organKey)].sort(), [...petaKeys].sort(), 'catalog covers every organ on the twin (external ear folds into ear)')
 assert.ok(new Set(ORGAN_CATALOG.map((o) => o.system)).size >= 9, 'spans every organ system')
+{
+  // Whole body: every SKDI organ system with a body part, including skin, musculoskeletal and female reproductive organs.
+  const systems = new Set(ORGAN_CATALOG.map((o) => o.system))
+  for (const s of ['Kardiovaskular', 'Respirasi', 'Gastrointestinal & Hepatobilier', 'Ginjal & Saluran Kemih', 'Reproduksi & Obstetri', 'Endokrin & Metabolik', 'Hematologi & Imunologi', 'Saraf (Neurologi)', 'Indera', 'Muskuloskeletal', 'Integumen']) {
+    assert.ok(systems.has(s), `organ system ${s} covered`)
+  }
+  for (const k of ['skin', 'skeleton', 'joints', 'muscles', 'blood-vessels', 'uterus', 'ovary']) {
+    assert.ok(ORGAN_CATALOG.some((o) => o.organKey === k), `${k} in catalog`)
+  }
+  assert.equal(new Set(ORGAN_CATALOG.map((o) => o.organKey)).size, ORGAN_CATALOG.length, 'no duplicate organ keys')
+}
 for (const o of ORGAN_CATALOG) assert.equal(validateDraft({ ...good, organKey: o.organKey, condition: 'Kondisi sintetis' }).ok, true, `organ ${o.organKey} accepted`)
 assert.deepEqual(validateDraft({ ...good, organKey: 'spleen-x' }), { ok: false, error: 'unknown_organ' })
 assert.deepEqual(validateDraft({ ...good, condition: '' }), { ok: false, error: 'invalid_condition' })
@@ -42,6 +53,19 @@ assert.equal(isShareable(appr.session, new Date('2027-02-10T00:00:00.000Z')), fa
 assert.equal(isShareable({ ...appr.session, status: 'revoked' }, now), false)
 const ans = { answers: [{ promptId: 'problem', text: 'a' }, { promptId: 'medicine', text: 'b' }, { promptId: 'safety', text: 'c' }] }
 assert.equal(validateAnswers(ans, 0, now).ok, true)
+const contactAnswer = { answers: ans.answers.map((answer, i) => i === 1 ? { ...answer, text: 'uji@example.test' } : answer) }
+assert.deepEqual(validateAnswers(contactAnswer, 0, now), { ok: false, status: 400, error: 'invalid_answers' })
+const approval = appr.session
+for (const invalid of [
+  { revokedAt: now.toISOString() }, { approvedAt: undefined }, { shareToken: '' },
+  { approvedAt: 'invalid' }, { approvedAt: '2027-01-11T00:00:00.000Z' },
+  { createdAt: '2027-01-11T00:00:00.000Z' }, { expiresAt: '2028-01-10T00:00:00.000Z' },
+]) assert.equal(isShareable({ ...approval, ...invalid }, now), false, 'inconsistent approval must fail closed')
+assert.equal(isShareable(approval, new Date(approval.expiresAt!)), false, 'exact expiry closes the link')
+const internalMedication = { ...good.medications[0], privateNote: 'internal' }
+const projection = publicView({ ...approval, clinicianName: 'uji@example.test', medications: [internalMedication] })
+assert.deepEqual(projection.medications, good.medications)
+assert.equal(JSON.stringify(projection).includes('uji@example.test'), false, 'profile contact stays private')
 assert.deepEqual(validateAnswers({ answers: ans.answers.slice(0, 2) }, 0, now), { ok: false, status: 400, error: 'invalid_answers' })
 assert.deepEqual(validateAnswers(ans, LIMITS.responses, now), { ok: false, status: 429, error: 'response_limit_reached' })
 
@@ -86,6 +110,7 @@ try {
   // 4. The patient opens the link without an account and sees education only.
   const view = await call('GET', `/api/visual-consult/shared/${token}`)
   assert.equal(view.status, 200)
+  assert.equal(JSON.stringify(view.body).includes('vc-doc@localhost.test'), false, 'account name may itself be a contact')
   assert.equal(view.body.summary, good.summary); assert.equal(view.body.condition, 'Gagal jantung'); assert.deepEqual(view.body.organ, { key: 'heart', label: 'Jantung', system: 'Kardiovaskular' })
   // A non-cardiac organ goes through the same flow.
   const kid = await call('POST', '/api/visual-consult/sessions', doc.token, { ...good, organKey: 'kidneys', condition: 'Penyakit ginjal kronik', procedures: ['Hemodialisis'] })
@@ -97,6 +122,7 @@ try {
 
   // 5. Teach-back: incomplete refused, complete stored, only the owning clinician sees and reviews it.
   assert.equal((await call('POST', `/api/visual-consult/shared/${token}/teach-back`, undefined, { answers: [] })).status, 400)
+  assert.equal((await call('POST', `/api/visual-consult/shared/${token}/teach-back`, undefined, contactAnswer)).status, 400)
   assert.equal((await call('POST', `/api/visual-consult/shared/${token}/teach-back`, undefined, ans)).status, 200)
   const mine = (await call('GET', '/api/visual-consult/sessions', doc.token)).body.sessions
   const vc = mine.find((x: { id: string }) => x.id === sid)

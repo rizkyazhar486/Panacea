@@ -102,6 +102,15 @@ const PETA: Record<string, PetaOrgan> = {
   'external-ear': { systems: ['Indera'], kata: ['telinga', 'otitis eksterna', 'serumen'], obat: [] },
   'external-nose': { systems: ['Indera', 'Respirasi'], kata: ['hidung', 'rinitis', 'sinusitis', 'epistaksis', 'polip'], obat: ['hidung', 'alergi'] },
   larynx: { systems: ['Respirasi', 'Indera'], kata: ['laring', 'faring', 'tonsil', 'suara', 'epiglot', 'trakea'], obat: ['batuk'] },
+  // Seluruh tubuh untuk Visual Consultation: kulit, muskuloskeletal, pembuluh
+  // darah dan reproduksi perempuan. Draf pemetaan, menunggu tinjauan dokter.
+  skin: { systems: ['Integumen'], obat: ['kulit', 'dermat', 'jamur', 'antihistamin', 'jerawat'] },
+  skeleton: { systems: ['Muskuloskeletal'], kata: ['fraktur', 'tulang', 'osteo', 'osteosarkoma', 'ewing', 'akondroplasia', 'displasia fibrosa', 'spondil', 'kifosis', 'nekrosis kaput'], obat: ['osteoporosis', 'kalsium'] },
+  joints: { systems: ['Muskuloskeletal'], kata: ['artritis', 'sendi', 'dislokasi', 'meniskus', 'ligamen', 'tenosinovitis', 'ganglion', 'tumit', 'panggul'], obat: ['artritis', 'gout', 'asam urat', 'antiinflamasi'] },
+  muscles: { systems: ['Muskuloskeletal', 'Saraf (Neurologi)'], kata: ['rhabdomio', 'leiomio', 'tendinitis', 'tendon', 'miastenia', 'miopati', 'distrofi otot'], obat: ['relaksan otot', 'antiinflamasi'] },
+  'blood-vessels': { systems: ['Kardiovaskular'], kata: ['arteri', 'aorta', 'vena', 'varises', 'aterosklerosis', 'raynaud', 'buerger', 'klaudikasio', 'tromboflebitis', 'subclavian', 'hipertensi', 'emboli'], obat: ['antihipertensi', 'antikoagulan', 'antiplatelet', 'statin'] },
+  uterus: { systems: ['Reproduksi & Obstetri'], kata: ['uter', 'endometri', 'mioma', 'adenomiosis', 'serviks', 'servisitis', 'mola', 'koriokarsinoma', 'plasenta', 'aborsi', 'kehamilan', 'persalinan', 'partus'], obat: ['kontrasepsi', 'hormon'] },
+  ovary: { systems: ['Reproduksi & Obstetri', 'Endokrin & Metabolik'], kata: ['ovari', 'tubo', 'salping', 'ektopik', 'menopause', 'infertilitas'], obat: ['hormon', 'kontrasepsi'] },
 }
 
 /** Level SKDI 4A lebih dulu — itu yang wajib dituntaskan sendiri oleh dokter

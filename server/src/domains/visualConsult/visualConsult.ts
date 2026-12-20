@@ -55,6 +55,13 @@ export const ORGAN_CATALOG: readonly CatalogOrgan[] = Object.freeze([
   { organKey: 'spinal-cord', labelId: 'Sumsum tulang belakang dan saraf tepi', system: 'Saraf (Neurologi)' },
   { organKey: 'eye', labelId: 'Mata', system: 'Indera' },
   { organKey: 'ear', labelId: 'Telinga', system: 'Indera' },
+  { organKey: 'skin', labelId: 'Kulit', system: 'Integumen' },
+  { organKey: 'skeleton', labelId: 'Tulang', system: 'Muskuloskeletal' },
+  { organKey: 'joints', labelId: 'Sendi', system: 'Muskuloskeletal' },
+  { organKey: 'muscles', labelId: 'Otot dan tendon', system: 'Muskuloskeletal' },
+  { organKey: 'blood-vessels', labelId: 'Pembuluh darah (arteri dan vena)', system: 'Kardiovaskular' },
+  { organKey: 'uterus', labelId: 'Rahim dan leher rahim', system: 'Reproduksi & Obstetri' },
+  { organKey: 'ovary', labelId: 'Ovarium dan saluran telur', system: 'Reproduksi & Obstetri' },
 ])
 
 /** Generic teach-back questions (Indonesian); the same three for every organ and condition. */
@@ -185,7 +192,14 @@ export function approveSession(
 
 /** The link resolves only for an approved, unexpired, unrevoked session. */
 export function isShareable(s: VisualConsultSession | undefined, now: Date): s is VisualConsultSession {
-  return !!s && s.status === 'approved' && !!s.expiresAt && Date.parse(s.expiresAt) > now.getTime()
+  // Read persisted status together with the approval record. A stale status
+  // must never override a recorded revocation or extend the original window.
+  if (!s || s.status !== 'approved' || s.revokedAt !== undefined ||
+      !s.shareToken || !s.approvedAt || !s.expiresAt) return false
+  const approved = Date.parse(s.approvedAt)
+  const expires = Date.parse(s.expiresAt)
+  return Date.parse(s.createdAt) <= approved && approved <= now.getTime() &&
+    now.getTime() < expires && expires <= approved + LIMITS.linkDays * 86_400_000
 }
 
 /** What a patient sees through the link: education only, no ids, no responses, no clinician contact. */
@@ -195,10 +209,12 @@ export function publicView(s: VisualConsultSession) {
     condition: s.condition,
     organ: { key: s.organKey, label: organ?.labelId ?? s.organKey, system: organ?.system ?? null },
     summary: s.summary,
-    medications: s.medications,
+    medications: s.medications.map(({ name, mechanism }) => ({ name, mechanism })),
     procedures: s.procedures,
     teachBack: TEACH_BACK_PROMPTS,
-    approvedBy: s.clinicianName,
+    // A profile's display name can be its login email or phone. Attribution
+    // by account remains in the clinician's private record and audit.
+    approvedBy: 'Dokter yang menyetujui materi',
     approvedAt: s.approvedAt,
     expiresAt: s.expiresAt,
     notice: 'Materi edukasi yang disetujui dokter Anda. Bukan pengganti konsultasi; hubungi layanan darurat bila keadaan memburuk.',
@@ -218,7 +234,7 @@ export function validateAnswers(body: unknown, existing: number, now: Date): Ans
   for (const p of TEACH_BACK_PROMPTS) {
     const a = raw.find((x) => x && typeof x === 'object' && (x as Record<string, unknown>).promptId === p.id) as Record<string, unknown> | undefined
     const text = cleanText(a?.text, LIMITS.answerChars)
-    if (!text) return { ok: false, status: 400, error: 'invalid_answers' }
+    if (!text || looksLikePhi(text)) return { ok: false, status: 400, error: 'invalid_answers' }
     answers.push({ promptId: p.id, text })
   }
   return { ok: true, response: { at: now.toISOString(), answers } }
