@@ -26,6 +26,7 @@ import { kursorKeKotak, type KursorVoksel } from '../../lib/sinkronMpr3d'
 import { lapisanAwalCt, lapisanAwalRelatif, type LapisanVolume } from '../../lib/lapisanVolume'
 import { BIDANG_AWAL, type BidangMiring } from '../../lib/bidangPotong'
 import { buatResep, bacaResep, cocokkanResep, sha256Hex, BATAS_RESEP } from '../../lib/resepRender'
+import { Prosa } from '../../components/ui/Prosa'
 import { bacaDicom, urutkanSeri, JENDELA_CT, type Citra } from '../../lib/dicom'
 import { buatVolumeMpr, ambilIrisanMpr, labelBidangMpr, type VolumeMpr } from '../../lib/dicomMpr'
 import {
@@ -305,7 +306,9 @@ export function VolumeDicomBagian() {
     setPesanSesi(`Restored saved Slice-AR session (${sesi.pengukuran.length} measurement(s), ${sesi.pose.dasar} plane).`)
   }, [])
 
-  const muat = useCallback(async (berkas: FileList | null) => {
+  // Menerima FileList dari pemilih berkas, dan juga File[] untuk seri contoh
+  // sintetis, yang dibangkitkan di browser dan tidak pernah lewat pemilih.
+  const muat = useCallback(async (berkas: FileList | readonly File[] | null) => {
     if (!berkas || berkas.length === 0) return
     setKeadaan({ tahap: 'membaca', jumlah: berkas.length })
 
@@ -445,6 +448,26 @@ export function VolumeDicomBagian() {
     })
     setPesanResep(null)
   }, [terapkanSesi, aktifTemuan])
+
+  // Seri contoh: fantom CT sintetis yang dibangkitkan di sini dari rumus
+  // (src/lib/pencitraan/fantomCt.ts), lalu dialirkan lewat jalur yang sama
+  // dengan berkas unggahan — pengurai, penyusun volume dan ray-cast yang sama.
+  // Gunanya satu: siapa pun bisa membuka penampil ini tanpa folder DICOM
+  // sendiri. Isinya bukan pasien dan bukan anatomi, jadi tidak boleh dibaca
+  // sebagai citra klinis.
+  const muatContoh = useCallback(async () => {
+    setKeadaan({ tahap: 'membaca', jumlah: 48 })
+    try {
+      // Dimuat saat ditekan, bukan saat halaman dibuka, supaya pembangkitnya
+      // tidak ikut masuk ke berkas JS pertama dan menekan anggaran muat awal.
+      const { seriFantomCt, CONTOH_FANTOM } = await import('../../lib/pencitraan/fantomCt')
+      const irisan = seriFantomCt(CONTOH_FANTOM)
+      const berkas = irisan.map((x) => new File([x.isi], x.nama, { type: 'application/dicom' }))
+      await muat(berkas)
+    } catch {
+      setKeadaan({ tahap: 'gagal', alasan: 'The synthetic sample study could not be built in this browser.' })
+    }
+  }, [muat])
 
   const siap = keadaan.tahap === 'siap' ? keadaan : null
   const volumeAktif = useMemo(() => {
@@ -767,12 +790,23 @@ export function VolumeDicomBagian() {
         </button>
         <button
           type="button"
+          onClick={() => void muatContoh()}
+          disabled={keadaan.tahap === 'membaca'}
+          className="min-h-11 rounded-xl border border-neutral-300/70 dark:border-white/15 px-4 text-xs font-bold text-neutral-700 dark:text-neutral-200 disabled:opacity-60"
+        >
+          {keadaan.tahap === 'membaca' ? 'Building…' : 'Load a synthetic sample study'}
+        </button>
+        <button
+          type="button"
           onClick={() => setPacsOpen((v) => !v)}
           className="min-h-11 rounded-xl border border-neutral-300/70 dark:border-white/15 px-4 text-xs font-bold text-neutral-700 dark:text-neutral-200"
         >
           {pacsOpen ? 'Close PACS Query' : 'Query PACS / DICOMweb'}
         </button>
       </div>
+      <Prosa kelas="mt-1.5 text-[10.5px] leading-relaxed text-amber-700 dark:text-amber-200">
+        {'The sample study is a synthetic phantom computed from a formula: air, one soft-tissue ellipsoid and one bone cylinder. It is not a patient, not anatomy and not a clinical image. It exists so the viewer can be opened without a DICOM folder.'}
+      </Prosa>
 
       {pacsOpen && (
         <div className="mt-3 rounded-xl border border-neutral-200/70 dark:border-white/10 bg-white/5 p-3 text-[11px] space-y-2.5">
@@ -827,7 +861,11 @@ export function VolumeDicomBagian() {
       )}
 
       {keadaan.tahap === 'siap' && (
-        <div className="mt-3">
+        <div
+          className="mt-3"
+          data-volume-study="v1"
+          data-volume-dims={`${keadaan.volume.kolom}x${keadaan.volume.baris}x${keadaan.volume.kedalaman}`}
+        >
           <div className="mb-2.5 flex flex-wrap gap-2">
             {MODE_RENDER.map((m) => (
               <button key={m.id} type="button" onClick={() => setMode(m.id)} aria-pressed={mode === m.id}
