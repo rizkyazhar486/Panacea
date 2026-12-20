@@ -8,11 +8,25 @@ work (status, PR, SHA). Do not create parallel task lists or checkpoint essays.
 
 Evidence snapshot `106fe679`, 2026-10-25 (all H0, H1, H2 engineering criteria 32/32 PASS on main).
 
+## Release handoff · 2026-12-20
+
+Refresh main, active PR heads, Actions and both build.json markers before claiming a row. The lane owns the listed scope until review, supersession or a change of head. Recheck ownership before editing. Use [the entrypoint](AGENT_ENTRYPOINT.md), [North Star](NORTH_STAR_PROTOCOL.md) and [constitution](../PANACEAMED_OS_CONSTITUTION.md). Track capabilities and journeys in [FEATURE_REGISTRY](../../governance/FEATURE_REGISTRY.yaml) and [evidence](../../governance/CAPABILITY_EVIDENCE_LEDGER.json), risks in [RISK_REGISTRY](../../governance/RISK_REGISTRY.yaml), assets in [provenance](../../governance/PUBLIC_ASSET_PROVENANCE_BASELINE.json) and [scientific inventory](../../governance/SCIENTIFIC_CAPABILITY_INVENTORY.json). Keep production and independent acceptance separate.
+
+Both frontend hosts reported `13779f55d933e453f5a004c238ba683636463286`. Backend `55c56cc51c80124423f49a42795fa4126f7804a8` was equivalent by scripts/qa/verify-deployed-sha.mjs. Anonymous mobile probes of /, /for-you, /body-exposure and /clinical showed public entry only. #3403 is superseded for review by #3404 → #3407 and independent #3405 and #3406. Do not merge both sets. After exact-head checks and review, retest the combined tree, then verify release markers and authenticated synthetic journeys. Target Dec 31 core, Jan 31 device evidence, May 31 independently assessed maturity.
+
+### Expenditure and outcomes
+
+| Scope | Metered cost and currency | Accepted implementations | Verified customer outcomes | Unit costs | Commercial evidence |
+|---|---|---|---|---|---|
+| #3404–3407 | Unknown, no additional purchases authorized | Pending | Unmeasured | Unknown | Synthetic checks only, no revenue inferred |
+
+Record attributable agent, inference, hosting, network, database, storage, API, asset, maintenance, review and engineering costs when available. Divide same-period spend by accepted implementations or verified outcomes respectively. Leave unknown for missing inputs or zero denominators.
+
 ## Now (H0)
 
 | ID | Task | Criterion | Lane | Status | PR / evidence |
 |---|---|---|---|---|---|
-| T-VC-3403 | P0 · Educational Visual Consultation, #3393/#3399/#3401 | Privacy and routing | Codex → review | IN_REVIEW | `codex/consult-review` stacked on #3404 `a72fa3fafc049fdf1a74290cdfddd3db43f8c6fd`. Local HTTP authorization, restart, review, expiry, revoke and UI checks passed. Vite consultation requests went to 4040, now 8787 in dev and preview. Only fictional content. Transferable links lack recipient verification. Next check synthetic browser handoff and cross-session recovery. |
+| T-VC-3403 | P0 · Educational Visual Consultation, #3393/#3399/#3401 | Privacy and routing | Codex → review | IN_REVIEW | `codex/consult-review` stacked on #3404 `a72fa3fafc049fdf1a74290cdfddd3db43f8c6fd`. Local HTTP authorization, restart, review, expiry, revoke and UI checks passed. Vite consultation requests went to 4040, now 8787 in dev and preview. Only fictional content. Transferable links lack recipient verification. 390×844 Chromium with synthetic API passed anonymous GET, teach-back, expiry and revocation on resume. Run scripts/qa/visual-consult-share-browser.mjs against local Vite. Next verify integrated clinician-to-recipient handoff. |
 | T-SKIN-3403 | P1 · Skin loading and selection | Body | Codex → review | IN_REVIEW | #3405 `cd2475859c5b410f7cbc4bc8b4ebfa8104a254eb` on main baseline. 57 local tests including 30 surface decodes. Next inspect device pixels, failure recovery and frame timing. No clinical acceptance. |
 | T-RENAL-3403 | P1 · Kidney return path | Body | Codex → review | IN_REVIEW | #3406 `783bc0f930e5a9625b1745040a711672d5a9c4e5` on main baseline. Local ladder and source checks passed. Assets 5/8, 3 absent. Next review browser evidence and provenance. |
 | T-PNC-3403 | P0 · Keep subscriptions paused. Reconcile #3384/#3394/#3396 from #3403 without exceeding WP-2. | Transaction integrity | Codex, hand off at review | IN_REVIEW | `codex/pnc-route-recovery` on `13779f55d933e453f5a004c238ba683636463286`. #3403 (`4a091c33`) failed route inventory, flatLib and size. Both POST paths now explicitly require sessions. Local 195-route HTTP suite, isolated restart/replay/write failure, reconciliation and retry checks passed. Production remains baseline. Next verify exact-head CI and independent review. No Mongo settlement, live sales or clinical approval. Cost unknown. |

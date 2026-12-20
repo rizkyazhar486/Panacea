@@ -30,12 +30,34 @@ function Consultation({ token }: { token: string }) {
   const [sendError, setSendError] = useState('')
 
   useEffect(() => {
-    let live = true
-    setLoad({ state: 'loading' })
-    api.getSharedVisualConsult(token)
-      .then((view) => { if (live) setLoad({ state: 'ready', view }) })
-      .catch((e) => { if (live) setLoad({ state: 'error', message: visualConsultErrorText(e) }) })
-    return () => { live = false }
+    let generation = 0
+    const refresh = async () => {
+      const current = ++generation
+      setLoad({ state: 'loading' })
+      // Skip a discarded mount before spending a public request.
+      await Promise.resolve()
+      if (generation !== current) return
+      try {
+        const view = await api.getSharedVisualConsult(token)
+        if (generation === current) setLoad({ state: 'ready', view })
+      } catch (e) {
+        if (generation !== current) return
+        setAnswers({})
+        setLoad({ state: 'error', message: visualConsultErrorText(e) })
+      }
+    }
+    const visibility = () => {
+      if (document.hidden) {
+        generation++
+        setLoad({ state: 'loading' })
+      } else void refresh()
+    }
+    document.addEventListener('visibilitychange', visibility)
+    visibility()
+    return () => {
+      generation++
+      document.removeEventListener('visibilitychange', visibility)
+    }
   }, [token])
 
   // Recheck long-lived links in chunks below the browser timer limit.
@@ -111,7 +133,7 @@ function Consultation({ token }: { token: string }) {
 
       {view.medications.length > 0 && (
         <section className="space-y-2">
-          <h2 className="text-sm font-black">Obat Anda</h2>
+          <h2 className="text-sm font-black">Contoh obat dalam materi edukasi</h2>
           <ul className="space-y-1 text-sm">
             {view.medications.map((m) => (
               <li key={`${m.name}-${m.mechanism}`}><strong>{m.name}</strong>: {m.mechanism}</li>
@@ -122,7 +144,7 @@ function Consultation({ token }: { token: string }) {
 
       {view.procedures.length > 0 && (
         <section className="space-y-2">
-          <h2 className="text-sm font-black">Tindakan dan anjuran</h2>
+          <h2 className="text-sm font-black">Contoh tindakan dalam materi edukasi</h2>
           <ul className="list-disc space-y-1 pl-5 text-sm">
             {view.procedures.map((p) => <li key={p}>{p}</li>)}
           </ul>
