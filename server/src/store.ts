@@ -1,6 +1,7 @@
 // Minimal file-backed persistence (no native deps). For production swap for a
 // real database (Postgres/SQLite). Suitable for the demo backend.
 import { isSignedCarePlan } from './domains/clinical-records/carePlan.js'
+import type { VisualConsultSession } from './domains/visualConsult/visualConsult.js'
 import { readFileSync, existsSync, appendFileSync, mkdirSync } from 'node:fs'
 import { isiConnect, muatConnect, pasangPenyimpan } from './connect.js'
 import { fileURLToPath } from 'node:url'
@@ -145,6 +146,7 @@ interface DB {
   notifications: Record<string, Notif[]> // userId -> in-app notification inbox
   creatorSubs: { subscriberId: string; authorEmail: string; at: string; expires: string }[]
   manualTopups?: ManualTopup[] // bank-transfer top-up requests awaiting owner approval
+  visualConsults?: VisualConsultSession[] // clinician-approved patient education sessions (no patient identity)
   applications?: Application[] // professional onboarding applications (doctor/writer/verifier)
   healthProfiles?: Record<string, Record<string, any>> // email -> health data blob (manual/wearable)
   labShares?: { id: string; pasienEmail: string; dokterEmail: string; dibuat: string; berakhir: string; dicabut?: string }[]
@@ -1703,6 +1705,31 @@ export function activeCreatorSubs(subscriberId: string): string[] {
   return (db.creatorSubs ?? [])
     .filter((s) => s.subscriberId === subscriberId && new Date(s.expires).getTime() > now)
     .map((s) => s.authorEmail)
+}
+
+// ── Visual Consultation sessions ────────────────────────────────────────────
+// No patient identity is stored; the share token is the only key a patient holds.
+export function addVisualConsult(row: VisualConsultSession): VisualConsultSession {
+  if (!db.visualConsults) db.visualConsults = []
+  db.visualConsults.unshift(row)
+  save()
+  return row
+}
+export function getVisualConsult(id: string): VisualConsultSession | undefined {
+  return db.visualConsults?.find((s) => s.id === id)
+}
+export function getVisualConsultByToken(token: string): VisualConsultSession | undefined {
+  if (!token) return undefined
+  return db.visualConsults?.find((s) => !!s.shareToken && s.shareToken === token)
+}
+export function listVisualConsultsFor(clinicianId: string): VisualConsultSession[] {
+  return (db.visualConsults ?? []).filter((s) => s.clinicianId === clinicianId).slice(0, 200)
+}
+export function putVisualConsult(row: VisualConsultSession): void {
+  const i = (db.visualConsults ?? []).findIndex((s) => s.id === row.id)
+  if (i < 0) throw new Error('visual consult not found')
+  db.visualConsults![i] = row
+  save()
 }
 
 // ── Manual bank-transfer top-ups ────────────────────────────────────────────

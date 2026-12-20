@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { randomUUID, randomBytes } from 'node:crypto'
 import { middlewareObservabilitas, ringkasanObservabilitas, jalurAman, egressPerRute } from './domains/observability/observabilitas.js'
 import { pasangHealthRingan } from './domains/observability/healthRingan.js'
 import { bungkusFetch, ringkasanEgressKeluar, kebijakanEgressProfil } from './domains/observability/egressKeluar.js'
@@ -174,6 +174,8 @@ import {
   evaluateServerCodeMaxEncounter,
 } from './domains/clinical-records/codemaxDoctorSdkRuntime.js'
 import { createPayment, confirmPayment, paymentWebhook, orderStatus, normalizeTopUpPnc } from './domains/payments/payments.js'
+import { ORGAN_CATALOG, TEACH_BACK_PROMPTS, validateDraft, approveSession, isShareable, publicView, validateAnswers, type VisualConsultSession } from './domains/visualConsult/visualConsult.js'
+import { addVisualConsult, getVisualConsult, getVisualConsultByToken, listVisualConsultsFor, putVisualConsult } from './store.js'
 import { SUBSCRIPTION_PLANS, planPricePnc, entitlementsFrom, decidePurchase } from './domains/payments/subscriptions.js'
 import { disburse, irisLive } from './iris.js'
 import { KATALOG, KATEGORI } from './domains/push/healthMetrics.js'
@@ -537,6 +539,87 @@ app.post('/api/clinical-calculators/unlock-pnc', requireAuth, (req, res) => {
   credit(u.id, -CLINICAL_CALC_PRICE_PNC, 'purchase', 'Buka akses Kalkulator Klinis (500 PNC)')
   saveSettings(u.id, { clinicalCalcUnlocked: true })
   res.json({ ok: true, unlocked: true, balance: balance(u.id) })
+})
+
+// --- Visual Consultation (every organ system on the shared twin) ---
+// Verified clinician drafts and approves; the patient opens the approved text by
+// link/QR without an account and answers teach-back. See domains/visualConsult.
+const visualConsultPublicLimiter = rateLimit({ windowMs: 15 * 60_000, max: 60, standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' } })
+const wajibDokter = (u: User, res: express.Response): boolean => {
+  if (u.role === 'dokter') return true
+  res.status(403).json({ error: 'verified clinician role required' }); return false
+}
+app.get('/api/visual-consult/catalog', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  if (!wajibDokter(u, res)) return
+  res.json({ organs: ORGAN_CATALOG, teachBack: TEACH_BACK_PROMPTS })
+})
+app.get('/api/visual-consult/sessions', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  if (!wajibDokter(u, res)) return
+  res.json({ sessions: listVisualConsultsFor(u.id) })
+})
+app.post('/api/visual-consult/sessions', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  if (!wajibDokter(u, res)) return
+  const v = validateDraft(req.body)
+  if (!v.ok) { res.status(400).json({ error: v.error }); return }
+  const row: VisualConsultSession = { id: uid(), clinicianId: u.id, clinicianName: u.name, ...v.draft, status: 'draft', createdAt: new Date().toISOString(), responses: [] }
+  addVisualConsult(row)
+  addAudit(u, 'visual_consult.draft', `${row.id} · ${row.organKey}`)
+  res.json({ ok: true, session: row })
+})
+app.post('/api/visual-consult/sessions/:id/approve', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  if (!wajibDokter(u, res)) return
+  const s = getVisualConsult(String(req.params.id))
+  if (!s) { res.status(404).json({ error: 'not_found' }); return }
+  const r = approveSession(s, u.id, new Date(), randomBytes(24).toString('base64url'))
+  if (!r.ok) { res.status(r.status).json({ error: r.error }); return }
+  putVisualConsult(r.session)
+  addAudit(u, 'visual_consult.approve', r.session.id)
+  res.json({ ok: true, session: r.session, sharePath: `/#/konsultasi-visual/${r.session.shareToken}` })
+})
+app.post('/api/visual-consult/sessions/:id/revoke', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  if (!wajibDokter(u, res)) return
+  const s = getVisualConsult(String(req.params.id))
+  if (!s || s.clinicianId !== u.id) { res.status(404).json({ error: 'not_found' }); return }
+  if (s.status === 'revoked') { res.json({ ok: true, session: s }); return }
+  const next: VisualConsultSession = { ...s, status: 'revoked', revokedAt: new Date().toISOString() }
+  putVisualConsult(next)
+  addAudit(u, 'visual_consult.revoke', s.id)
+  res.json({ ok: true, session: next })
+})
+app.post('/api/visual-consult/sessions/:id/responses/:rid/review', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  if (!wajibDokter(u, res)) return
+  const s = getVisualConsult(String(req.params.id))
+  if (!s || s.clinicianId !== u.id) { res.status(404).json({ error: 'not_found' }); return }
+  const i = s.responses.findIndex((r) => r.id === String(req.params.rid))
+  if (i < 0) { res.status(404).json({ error: 'not_found' }); return }
+  const b = req.body as { understood?: unknown; note?: unknown }
+  if (typeof b?.understood !== 'boolean') { res.status(400).json({ error: 'understood_required' }); return }
+  const note = typeof b.note === 'string' ? b.note.trim().slice(0, 500) : undefined
+  const responses = s.responses.map((r, j) => (j === i ? { ...r, review: { at: new Date().toISOString(), understood: b.understood as boolean, ...(note ? { note } : {}) } } : r))
+  putVisualConsult({ ...s, responses })
+  addAudit(u, 'visual_consult.review', `${s.id} · ${b.understood ? 'understood' : 'needs_review'}`)
+  res.json({ ok: true, response: responses[i] })
+})
+app.get('/api/visual-consult/shared/:token', visualConsultPublicLimiter, (req, res) => {
+  const s = getVisualConsultByToken(String(req.params.token))
+  if (!isShareable(s, new Date())) { res.status(404).json({ error: 'not_found_or_expired' }); return }
+  res.setHeader('Cache-Control', 'no-store')
+  res.json(publicView(s))
+})
+app.post('/api/visual-consult/shared/:token/teach-back', visualConsultPublicLimiter, (req, res) => {
+  const s = getVisualConsultByToken(String(req.params.token))
+  const now = new Date()
+  if (!isShareable(s, now)) { res.status(404).json({ error: 'not_found_or_expired' }); return }
+  const v = validateAnswers(req.body, s.responses.length, now)
+  if (!v.ok) { res.status(v.status).json({ error: v.error }); return }
+  putVisualConsult({ ...s, responses: [...s.responses, { id: uid(), ...v.response }] })
+  res.json({ ok: true })
 })
 
 // Plus / Pro subscriptions, paid from the PNC wallet (funded by an owner-approved
