@@ -142,7 +142,7 @@ export function Pricing() {
         </div>
         <div className="flex items-center justify-between py-2 text-sm">
           <span className="text-neutral-500">Equivalent bank transfer</span>
-          <span className="font-extrabold text-brand-dark">Rp500,000</span>
+          <span className="font-extrabold text-brand-dark">{purchasesPaused ? 'Paused' : 'Rp500,000'}</span>
         </div>
         <Button className="mt-3 w-full" variant="outline" onClick={() => navigate('/clinical-calculators')}>Open Clinical Calculators</Button>
       </Card>
@@ -161,23 +161,34 @@ export function Pricing() {
         </div>
       </Card>
 
-      <Card className="!border-brand/20 bg-brand-50/50">
-        <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wide text-brand-dark">
-          <IconWallet size={14} /> How to Pay
-        </div>
-        <p className="mt-2 text-sm text-neutral-600">
-          All payments are made via <b>bank transfer</b> to Panaceamed.id's official account:
-        </p>
-        <div className="mt-3 rounded-xl bg-white p-4">
-          <div className="text-sm font-black text-ink">{MANUAL_BANK.bank}</div>
-          <div className="mt-0.5 text-lg font-black tracking-wide text-brand-dark">{MANUAL_BANK.number}</div>
-          <div className="text-xs text-neutral-500">Account holder: {MANUAL_BANK.holder}</div>
-        </div>
-        <p className="mt-2 text-[11px] leading-relaxed text-neutral-500">
-          After transferring, upload your proof on the Billing page — PNC balance is added once the proof is verified (1 PNC = Rp1,000).
-        </p>
-        <Button className="mt-3 w-full" variant="outline" onClick={() => navigate('/billing')}>Top Up Balance in Billing</Button>
-      </Card>
+      {purchasesPaused ? (
+        <Card className="!border-amber-200 bg-amber-50/70">
+          <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wide text-amber-800">
+            <IconWallet size={14} /> How to Pay — Paused
+          </div>
+          <p role="status" className="mt-2 text-sm text-amber-900">
+            New plan purchases and bank-transfer top-ups are paused while durable server settlement is finalized. Existing access is unchanged — please do not transfer money right now.
+          </p>
+        </Card>
+      ) : (
+        <Card className="!border-brand/20 bg-brand-50/50">
+          <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wide text-brand-dark">
+            <IconWallet size={14} /> How to Pay
+          </div>
+          <p className="mt-2 text-sm text-neutral-600">
+            All payments are made via <b>bank transfer</b> to Panaceamed.id's official account:
+          </p>
+          <div className="mt-3 rounded-xl bg-white p-4">
+            <div className="text-sm font-black text-ink">{MANUAL_BANK.bank}</div>
+            <div className="mt-0.5 text-lg font-black tracking-wide text-brand-dark">{MANUAL_BANK.number}</div>
+            <div className="text-xs text-neutral-500">Account holder: {MANUAL_BANK.holder}</div>
+          </div>
+          <p className="mt-2 text-[11px] leading-relaxed text-neutral-500">
+            After transferring, upload your proof on the Billing page — PNC balance is added once the proof is verified (1 PNC = Rp1,000).
+          </p>
+          <Button className="mt-3 w-full" variant="outline" onClick={() => navigate('/billing')}>Top Up Balance in Billing</Button>
+        </Card>
+      )}
 
       <p className="text-center text-[11px] leading-relaxed text-neutral-500">
         AI-EMR and clinician decision support for licensed clinicians and institutions: contact us for subscription pricing. This product is not clinically validated.
