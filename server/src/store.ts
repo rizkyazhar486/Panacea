@@ -2,6 +2,20 @@
 // real database (Postgres/SQLite). Suitable for the demo backend.
 import { decidePurchase, entitlementsFrom, type PlanId } from './domains/payments/subscriptions.js'
 import { ensureSettlementCollections, settleSubscriptionMongo } from './domains/payments/mongoTransactionSettlement.js'
+import {
+  ensureWithdrawalCollections,
+  finalizeWithdrawalMongo,
+  listWithdrawalsMongo,
+  readBalanceMongo,
+  reserveWithdrawalMongo,
+  withdrawalFingerprint,
+  type FinalizeWithdrawalInput,
+  type FinalizeWithdrawalResult,
+  type ReserveWithdrawalInput,
+  type ReserveWithdrawalResult,
+  type WithdrawalRecord,
+  type WithdrawalStatus,
+} from './domains/payments/walletWithdrawal.js'
 import { isSignedCarePlan } from './domains/clinical-records/carePlan.js'
 import type { VisualConsultSession } from './domains/visualConsult/visualConsult.js'
 import { readFileSync, existsSync, appendFileSync, mkdirSync } from 'node:fs'
@@ -143,6 +157,7 @@ type SubscriptionReceipt = ReturnType<typeof entitlementsFrom> & {
 
 interface DB {
   subscriptionReceipts?: Record<string, SubscriptionReceipt>
+  walletWithdrawals?: Record<string, WithdrawalRecord>
   users: User[]
   wallets: Record<string, number> // userId -> PNC balance
   txs: Tx[]
@@ -380,6 +395,7 @@ let db: DB = {
 let mongoCol: any = null
 let mongoClient: any = null
 let settlementCollectionsReady = false
+let withdrawalCollectionsReady = false
 let saveTimer: ReturnType<typeof setTimeout> | null = null
 let mongoSaveTail: Promise<void> = Promise.resolve()
 let irisanAktif = false
@@ -570,6 +586,7 @@ export async function initStore() {
     await client.connect()
     mongoClient = client
     settlementCollectionsReady = false
+    withdrawalCollectionsReady = false
     const dbName = process.env.MONGODB_DB || 'panaceamed'
     mongoDb = client.db(dbName)
     mongoCol = mongoDb.collection('app')
@@ -601,6 +618,7 @@ export async function initStore() {
     mongoDb = null
     mongoClient = null
     settlementCollectionsReady = false
+    withdrawalCollectionsReady = false
     irisanAktif = false
     loadFile()
     console.error('[store] MongoDB failed, using file mode:', (e as Error).message)
@@ -905,6 +923,235 @@ export async function settleSubscriptionDurable(
     console.error('[store] MongoDB settlement queue failed:', (e as Error).message)
   })
   return resultPromise
+}
+
+function withdrawalMongoRequiredButMissing(): boolean {
+  return (!mongoClient || !mongoDb) && (Boolean(process.env.MONGODB_URI) || process.env.NODE_ENV === 'production')
+}
+
+function persistFileSnapshotOrRollback(previous: DB, pending: boolean): boolean {
+  try {
+    db.connect = isiConnect()
+    const json = JSON.stringify(db, null, 2)
+    const k = kunciDiam()
+    tulisAtomik(DB_PATH, k ? segelTeks(json, k, 'data') : json, 0o600)
+    simpanTertunda = false
+    return true
+  } catch {
+    db = previous
+    simpanTertunda = pending
+    return false
+  }
+}
+
+export async function getWalletBalanceDurable(userId: string): Promise<number> {
+  if (mongoClient && mongoDb) {
+    return readBalanceMongo(mongoDb, userId)
+  }
+  return balance(userId)
+}
+
+export async function reserveWalletWithdrawalDurable(input: ReserveWithdrawalInput): Promise<ReserveWithdrawalResult> {
+  if (withdrawalMongoRequiredButMissing()) {
+    return { kind: 'error', status: 503, error: 'withdrawal_storage_unavailable' }
+  }
+  if (!mongoClient || !mongoDb) {
+    const now = input.now ?? new Date()
+    const at = now.toISOString()
+    const fingerprint = withdrawalFingerprint(input)
+    const all = db.walletWithdrawals ?? {}
+    if (input.idempotencyKey) {
+      const existing = Object.values(all).find(
+        (w) => w.userId === input.user.id && w.idempotencyKey === input.idempotencyKey,
+      )
+      if (existing) {
+        if (existing.fingerprint !== fingerprint) {
+          return { kind: 'error', status: 409, error: 'idempotency_key_conflict', withdrawalId: existing.id, withdrawalStatus: existing.status }
+        }
+        if (existing.status === 'reserved') {
+          return { kind: 'error', status: 409, error: 'withdrawal_in_progress', withdrawalId: existing.id, withdrawalStatus: existing.status }
+        }
+        return { kind: 'replay', record: { ...existing }, balance: balance(input.user.id) }
+      }
+    }
+    const curBal = balance(input.user.id)
+    if (curBal < input.amountPnc) {
+      return { kind: 'error', status: 400, error: 'insufficient_funds', balance: curBal }
+    }
+    const previous = db
+    const pending = simpanTertunda
+    const withdrawalId = `wd-${uid()}`
+    const record: WithdrawalRecord = {
+      id: withdrawalId,
+      userId: input.user.id,
+      userEmail: input.user.email,
+      amountPnc: input.amountPnc,
+      amountIdr: input.amountIdr,
+      bank: input.bank,
+      accountNumber: input.accountNumber,
+      accountHolder: input.accountHolder,
+      ...(input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : {}),
+      fingerprint,
+      status: 'reserved',
+      createdAt: at,
+      updatedAt: at,
+    }
+    const tx = {
+      id: uid(),
+      userId: input.user.id,
+      type: 'withdraw' as const,
+      amountPnc: -input.amountPnc,
+      note: `Tarik Rp${input.amountIdr.toLocaleString('id-ID')} ke ${input.bank} ${input.accountNumber} a.n. ${input.accountHolder} (reservasi)`,
+      at,
+      ref: withdrawalId,
+    }
+    db = {
+      ...previous,
+      wallets: { ...previous.wallets, [input.user.id]: curBal - input.amountPnc },
+      txs: [tx, ...previous.txs],
+      walletWithdrawals: { ...all, [withdrawalId]: record },
+    }
+    if (!persistFileSnapshotOrRollback(previous, pending)) {
+      return { kind: 'error', status: 503, error: 'withdrawal_commit_failed' }
+    }
+    return { kind: 'reserved', record: { ...record }, balance: balance(input.user.id), tx }
+  }
+
+  const run = async (): Promise<ReserveWithdrawalResult> => {
+    flushSimpan()
+    if (saveTimer) {
+      clearTimeout(saveTimer)
+      saveTimer = null
+    }
+    await simpanMongo()
+    if (!withdrawalCollectionsReady) {
+      await ensureWithdrawalCollections(mongoDb)
+      withdrawalCollectionsReady = true
+    }
+    const res = await reserveWithdrawalMongo(mongoClient, mongoDb, input)
+    if (res.kind === 'reserved') {
+      db.wallets[input.user.id] = res.balance
+      if (!db.txs.some((t) => t.id === res.tx.id)) db.txs.unshift(res.tx)
+      db.walletWithdrawals = { ...(db.walletWithdrawals ?? {}), [res.record.id]: res.record }
+    }
+    return res
+  }
+  const resultPromise = mongoSaveTail.then(run)
+  mongoSaveTail = resultPromise.then(() => undefined, (e: unknown) => {
+    catatGagal(e)
+    console.error('[store] MongoDB withdrawal reserve failed:', (e as Error).message)
+  })
+  return resultPromise
+}
+
+export async function finalizeWalletWithdrawalDurable(input: FinalizeWithdrawalInput): Promise<FinalizeWithdrawalResult> {
+  if (withdrawalMongoRequiredButMissing()) {
+    return { kind: 'error', status: 503, error: 'withdrawal_storage_unavailable' }
+  }
+  if (!mongoClient || !mongoDb) {
+    const allowedFrom: WithdrawalStatus[] = input.allowedFrom ?? ['reserved']
+    const all = db.walletWithdrawals ?? {}
+    const existing = Object.prototype.hasOwnProperty.call(all, input.withdrawalId) ? all[input.withdrawalId] : undefined
+    if (!existing) return { kind: 'not_found' }
+    if (!allowedFrom.includes(existing.status)) {
+      return { kind: 'conflict', record: { ...existing }, balance: balance(existing.userId) }
+    }
+    const now = input.now ?? new Date()
+    const at = now.toISOString()
+    const previous = db
+    const pending = simpanTertunda
+    const updated: WithdrawalRecord = {
+      ...existing,
+      status: input.targetStatus,
+      ...(input.referenceNo !== undefined ? { referenceNo: input.referenceNo } : {}),
+      ...(input.detail !== undefined ? { detail: input.detail } : {}),
+      ...(input.reason !== undefined ? { reason: input.reason } : {}),
+      ...(input.reconciledBy !== undefined ? { reconciledBy: input.reconciledBy, reconciledAt: at } : {}),
+      updatedAt: at,
+    }
+    let nextWallets = previous.wallets
+    let nextTxs = previous.txs
+    let refundTx: { id: string; userId: string; type: 'deposit'; amountPnc: number; note: string; at: string; ref: string } | undefined
+    if (input.targetStatus === 'failed_refunded') {
+      const refundRef = `${input.withdrawalId}:refund`
+      if (previous.txs.some((t) => t.ref === refundRef)) {
+        return { kind: 'conflict', record: { ...existing }, balance: balance(existing.userId) }
+      }
+      refundTx = {
+        id: uid(),
+        userId: existing.userId,
+        type: 'deposit',
+        amountPnc: existing.amountPnc,
+        note: `Pengembalian reservasi penarikan Rp${existing.amountIdr.toLocaleString('id-ID')} (${input.reason || 'dibatalkan'})`,
+        at,
+        ref: refundRef,
+      }
+      nextWallets = { ...previous.wallets, [existing.userId]: (previous.wallets[existing.userId] ?? 0) + existing.amountPnc }
+      nextTxs = [refundTx, ...previous.txs]
+    }
+    db = {
+      ...previous,
+      wallets: nextWallets,
+      txs: nextTxs,
+      walletWithdrawals: { ...all, [existing.id]: updated },
+    }
+    ;(db as any).audit = [...((previous as any).audit ?? [])]
+    appendAudit(
+      { id: input.actor.id, email: input.actor.email, name: input.actor.email, role: 'pasien', createdAt: at },
+      input.auditAction,
+      input.auditTarget,
+      false,
+    )
+    if (!persistFileSnapshotOrRollback(previous, pending)) {
+      return { kind: 'error', status: 503, error: 'withdrawal_finalize_failed' }
+    }
+    return { kind: 'ok', record: { ...updated }, balance: balance(existing.userId), refundTx }
+  }
+
+  const run = async (): Promise<FinalizeWithdrawalResult> => {
+    flushSimpan()
+    if (saveTimer) {
+      clearTimeout(saveTimer)
+      saveTimer = null
+    }
+    await simpanMongo()
+    if (!withdrawalCollectionsReady) {
+      await ensureWithdrawalCollections(mongoDb)
+      withdrawalCollectionsReady = true
+    }
+    const res = await finalizeWithdrawalMongo(mongoClient, mongoDb, input)
+    if (res.kind === 'ok') {
+      db.wallets[res.record.userId] = res.balance
+      if (res.refundTx && !db.txs.some((t) => t.id === res.refundTx!.id)) db.txs.unshift(res.refundTx)
+      if (res.audit) {
+        if (!Array.isArray((db as any).audit)) (db as any).audit = []
+        if (!(db as any).audit.some((a: { id?: string }) => a.id === res.audit!.id)) (db as any).audit.unshift(res.audit)
+      }
+      db.walletWithdrawals = { ...(db.walletWithdrawals ?? {}), [res.record.id]: res.record }
+    }
+    return res
+  }
+  const resultPromise = mongoSaveTail.then(run)
+  mongoSaveTail = resultPromise.then(() => undefined, (e: unknown) => {
+    catatGagal(e)
+    console.error('[store] MongoDB withdrawal finalize failed:', (e as Error).message)
+  })
+  return resultPromise
+}
+
+export async function listWalletWithdrawalsDurable(statusFilter?: string): Promise<WithdrawalRecord[] | null> {
+  if (withdrawalMongoRequiredButMissing()) return null
+  if (mongoClient && mongoDb) {
+    if (!withdrawalCollectionsReady) {
+      await ensureWithdrawalCollections(mongoDb)
+      withdrawalCollectionsReady = true
+    }
+    return listWithdrawalsMongo(mongoDb, statusFilter)
+  }
+  return Object.values(db.walletWithdrawals ?? {})
+    .filter((w) => !statusFilter || w.status === statusFilter)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, 100)
 }
 
 export function credit(userId: string, amountPnc: number, type: TxType, note: string, ref?: string) {
