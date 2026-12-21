@@ -911,7 +911,10 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
       syncWalletBalance: (balance) =>
         setState((st) => (st.wallet.balance === balance ? st : { ...st, wallet: { ...st.wallet, balance } })),
       verifyStr: () => {
-        if (backendEnabled) api.saveSettings({ strStatus: 'verified' }).catch(() => {})
+        // STR verification is strictly server-owned (SERVER_OWNED_SETTING_KEYS).
+        // Never attempt a client-side settings write or mutate strStatus locally
+        // when the backend is active.
+        if (backendEnabled) return
         setState((st) => {
           if (!st.account) return st
           const nextAcc: Account = { ...st.account, strStatus: 'verified' }
