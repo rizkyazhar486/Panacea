@@ -4,12 +4,13 @@ import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianG
 import { Card, SectionTitle, Field, inputClass, Badge } from '../../components/ui'
 import { IconSparkle } from '../../components/icons'
 import { getDemoTersimpan } from '../../lib/profile'
-import { parseNumberField, validateFraminghamInput } from '../../domains/clinical-calculators'
+import { parseNumberField, validateFraminghamInput, FRAMINGHAM_RANGE } from '../../domains/clinical-calculators'
 import type { FraminghamField } from '../../domains/clinical-calculators'
 import { framinghamCVD, cvdBand } from '../../lib/riskModels'
 import { CopyNote } from '../../components/CopyNote'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 import { SumberKalkulator } from '../../components/ui/SumberKalkulator'
+import { ModelCardPanel } from '../../domains/clinical-calculators/ui/ModelCardPanel'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Simulator Bagaimana-Jika — the honest, transparent foundation of a "digital
@@ -220,6 +221,8 @@ export function HealthSimulator() {
           <Prosa kelas="mt-2 text-[11px] text-neutral-500">Projection uses the published Framingham equation at each age with your current biomarkers held fixed (published age range 30–74). That isolates the levers alone — real labs and blood pressure also drift with age — so read this as direction, not certainty, and not a clinically validated Panacea forecast.</Prosa>
         </Card>
       )}
+
+      <ModelCardPanel registryId="framinghamInputs" ranges={FRAMINGHAM_RANGE} />
 
       <div className="rounded-2xl border border-neutral-100 bg-white p-4 text-center text-[11px] leading-relaxed text-neutral-500 dark:border-white/10 dark:bg-white/5">
         D'Agostino, R.B., et al. (2008). General cardiovascular risk profile for use in primary care:
