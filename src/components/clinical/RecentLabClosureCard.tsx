@@ -20,6 +20,7 @@ export function RecentLabClosureCard() {
   useBahasa() // menggambar ulang saat bahasanya berganti
   const [records, setRecords] = useState<LabResultRecord[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
 
   useEffect(() => {
     let active = true
@@ -34,9 +35,14 @@ export function RecentLabClosureCard() {
         const parsed = parseLabResults(raw)
         if (parsed.ok) {
           setRecords(parsed.records.slice(0, 4))
+          setLoadError(null)
+        } else {
+          setLoadError(tr('Lab results could not be parsed reliably. Open the full lab inbox to check pending follow-up.'))
         }
       })
-      .catch(() => {})
+      .catch(() => {
+        if (active) setLoadError(tr('Could not load pending lab results from the server. Open the full lab inbox to check manually.'))
+      })
       .finally(() => {
         if (active) setLoading(false)
       })
@@ -68,6 +74,15 @@ export function RecentLabClosureCard() {
 
       {loading ? (
         <div className="py-8 text-center text-xs text-slate-400">{tr('Checking lab records…')}</div>
+      ) : loadError ? (
+        <div role="alert" className="rounded-2xl border border-amber-200 bg-amber-50/90 p-4 text-center dark:border-amber-400/20 dark:bg-amber-400/10">
+          <div className="mb-1 text-xs font-semibold text-amber-900 dark:text-amber-100">
+            {tr('Pending lab status unavailable')}
+          </div>
+          <p className="text-[11px] text-amber-800 dark:text-amber-200">
+            {loadError}
+          </p>
+        </div>
       ) : records.length === 0 ? (
         <div className="rounded-2xl border border-slate-100 bg-slate-50/50 p-4 text-center dark:border-white/5 dark:bg-white/[.02]">
           <div className="mb-1 text-xs font-semibold text-slate-700 dark:text-slate-300">
