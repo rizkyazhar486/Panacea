@@ -105,7 +105,15 @@ export function UbinLab() {
   const [sinkron, setSinkron] = useState<StatusSinkronLab>(statusSinkronLab)
   // Tinjauan dokter (clinician-authored) — ditampilkan terpisah dari angka lab.
   const [tinjauan, setTinjauan] = useState<TinjauanLabKlien[]>([])
-  useEffect(() => { if (backendEnabled) api.getLabShares().then((r) => setTinjauan(r.reviews ?? [])).catch(() => {}) }, [])
+  const [galatTinjauan, setGalatTinjauan] = useState('')
+  const muatTinjauan = () => {
+    if (!backendEnabled) return
+    setGalatTinjauan('')
+    api.getLabShares()
+      .then((r) => setTinjauan(r.reviews ?? []))
+      .catch(() => setGalatTinjauan('Could not load clinician lab reviews — review counts below may be incomplete.'))
+  }
+  useEffect(() => { muatTinjauan() }, [])
   useEffect(() => { pasangSinkronLab(); return dengarSinkronLab(setSinkron) }, [])
 
   useEffect(() => {
@@ -302,6 +310,12 @@ export function UbinLab() {
               )
             })()}
           </>
+        )}
+        {galatTinjauan && (
+          <p role="alert" className="t-mikro mt-2 font-semibold text-amber-700 dark:text-amber-300">
+            {galatTinjauan}{' '}
+            <button type="button" className="underline" onClick={muatTinjauan}>Retry</button>
+          </p>
         )}
         {(lingkaran.cakupanTinjauan.penyebut > 0 || lingkaran.kepatuhanCekUlang.penyebut > 0) && (
           <p className="text-xs opacity-80" data-lingkaran-lab>
