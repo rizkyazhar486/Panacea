@@ -64,7 +64,9 @@ export function CekHarian() {
   }
   useEffect(() => {
     if (!backendEnabled) return
-    api.getSettings().then((s) => setIngat({ nyala: s.notifCekHarian === true, jam: typeof s.cekHarianHHMM === 'string' ? s.cekHarianHHMM : '19:00' })).catch(() => {})
+    api.getSettings()
+      .then((s) => setIngat({ nyala: s.notifCekHarian === true, jam: typeof s.cekHarianHHMM === 'string' ? s.cekHarianHHMM : '19:00' }))
+      .catch(() => setPesan('Could not load saved reminder settings — showing defaults until you reconnect.'))
     void muat()
     void (async () => {
       if (secureCareOutboxSupported()) {
