@@ -2,30 +2,45 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
-import ts from 'typescript'
+import { canonicalSurfacePickable } from '../../src/domains/body-exposure/engine/canonicalSurfacePresentation.ts'
+
+class Mesh {}
+function skin(opacity, parent = null) {
+  return Object.assign(new Mesh(), {
+    visible: true, parent, material: { opacity },
+    userData: { canonicalSurface: true, panacea_structure_id: 'skin' },
+  })
+}
+import { stripTypeScriptTypes } from 'node:module'
 
 // Execute the component's actual pointer handlers with deterministic ray hits.
 // This checks event admission and dispatch, not GPU rendering or hit geometry.
-function harness(measuring = false) {
+function harness(measuring = false, hits) {
   const source = readFileSync(new URL('../../src/pages/bodyhub/CanonicalBody.tsx', import.meta.url), 'utf8')
   const start = source.indexOf('    let down:')
   const end = source.indexOf('    // ketuk ganda:', start)
   assert.ok(start >= 0 && end > start)
   const calls = { pick: 0, select: 0, measure: 0 }
   const structure = { visible: true, userData: { panacea_structure_id: 'fixture' }, parent: null }
+  const selected = []
   const context = {
+    THREE: { Mesh }, canonicalSurfacePickable,
     Math,
     renderer: { domElement: { getBoundingClientRect: () => ({ left: 0, top: 0, width: 390, height: 600 }) } },
     ptr: { set() {} }, camera: {}, root: {}, motionRoot: {},
-    ray: { setFromCamera() {}, intersectObject() { calls.pick++; return [{ object: structure, faceIndex: 0, point: {} }] } },
+    ray: { setFromCamera() {}, intersectObject() { calls.pick++; return (hits ?? [structure]).map(object => ({ object, faceIndex: 0, point: {} })) } },
     motionOnRef: { current: false }, measuringRef: { current: measuring },
-    structureAtFace: () => structure,
-    select: () => { calls.select++ }, addMeasurePoint: () => { calls.measure++ },
+    structureAtFace: object => object,
+    select: object => { calls.select++; selected.push(object.userData.panacea_structure_id) }, addMeasurePoint: () => { calls.measure++ },
   }
-  const code = ts.transpileModule(source.slice(start, end) + '\n globalThis.handlers = { onDown, onUp, cancel: typeof onCancel === "function" ? onCancel : () => {} };',
-    { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None } }).outputText
+  const helper = source.match(/^function isCanonicalHitVisible\([^]*?^}/m)
+  assert.ok(helper, 'the actual visibility policy must run in the handler harness')
+  const code = stripTypeScriptTypes([
+    helper[0], source.slice(start, end),
+    'globalThis.handlers = { onDown, onUp, cancel: onCancel }',
+  ].join('\n'))
   vm.runInNewContext(code, context)
-  return { ...context.handlers, calls }
+  return { ...context.handlers, calls, selected }
 }
 const event = (overrides = {}) => ({ button: 0, isPrimary: true, pointerId: 1, clientX: 100, clientY: 100, ...overrides })
 
@@ -69,4 +84,24 @@ test('cancellation listener is installed and removed with the viewer', () => {
   const source = readFileSync(new URL('../../src/pages/bodyhub/CanonicalBody.tsx', import.meta.url), 'utf8')
   assert.match(source, /addEventListener\('pointercancel', onCancel\)/)
   assert.match(source, /removeEventListener\('pointercancel', onCancel\)/)
+})
+
+test('opaque skin intercepts taps, faded or hidden skin exposes the next visible hit', () => {
+  const organ = { visible: true, parent: null, userData: { panacea_structure_id: 'organ' } }
+  for (const [surface, expected] of [
+    [skin(1), 'skin'], [skin(0.5), 'skin'], [skin(0.12), 'organ'],
+    [skin(1, { visible: false }), 'organ'], [skin(NaN), 'organ'],
+  ]) {
+    const h = harness(false, [surface, organ])
+    h.onDown(event()); h.onUp(event())
+    assert.deepEqual(h.selected, [expected])
+  }
+})
+
+test('no selection or distance measurement through invisible ancestors', () => {
+  for (const measuring of [true, false]) {
+    const h = harness(measuring, [skin(1, { visible: true, parent: { visible: false } }), skin(0.12)])
+    h.onDown(event()); h.onUp(event())
+    assert.deepEqual(h.calls, { pick: 1, select: 0, measure: 0 })
+  }
 })

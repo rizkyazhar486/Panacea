@@ -1,22 +1,5 @@
-// Self-diagnosis for the Apple Health sync.
-//
-// Why this exists: when a sync "doesn't work", the failure is almost never
-// visible to the user. The phone reports success, the website shows nothing,
-// and there is no way to tell which of four completely different causes it was.
-// Asking someone to read server logs is not a real answer for a product.
-//
-// So this classifies a payload the way the server does and names the actual
-// cause. The four failure modes look identical from outside but need opposite
-// fixes:
-//
-//   1. Metric groups arrived but every one is EMPTY  -> the Date Range in the
-//      app is too narrow, or that metric simply isn't recorded daily (VO2max
-//      and weight are not). Widening the range fixes it. Nothing is broken.
-//   2. Groups arrived with samples but NO NAME MATCHED -> a naming mismatch we
-//      need to fix in code. This is our bug, not the user's.
-//   3. NOTHING arrived at all -> the phone never reached the server: wrong URL,
-//      automation disabled, or the backend is asleep/down.
-//   4. Data matched fine -> sync works; the problem is elsewhere.
+// Inspect local exports only. A matching name is neither a validated sample
+// nor evidence that a device delivered data to the signed-in account.
 
 export type SyncVerdict = 'ok' | 'empty-samples' | 'name-mismatch' | 'no-payload' | 'not-json'
 
@@ -49,7 +32,7 @@ const KNOWN: { field: string; test: (n: string) => boolean }[] = [
   { field: 'restingHr', test: (n) => n.includes('restingheartrate') },
   { field: 'hrvMs', test: (n) => n.includes('heartratevariability') || n.includes('hrv') },
   { field: 'sleepH', test: (n) => n.includes('sleep') },
-  { field: 'weightKg', test: (n) => n.includes('weightbodymass') || n === 'bodyweight' || n === 'weight' || n === 'weightkg' || n.includes('bodymass') },
+  { field: 'weightKg', test: (n) => n.includes('weightbodymass') || n === 'bodyweight' || n === 'weight' || n === 'weightkg' || n === 'bodymass' || n === 'hkquantitytypeidentifierbodymass' },
   { field: 'bodyFatPct', test: (n) => n.includes('bodyfatpercentage') || n.includes('percentbodyfat') },
   { field: 'steps', test: (n) => n.includes('stepcount') },
   { field: 'activeKcal', test: (n) => n.includes('activeenergy') },
@@ -163,6 +146,14 @@ function diagnoseXml(xml: string): MetricReport[] {
 }
 
 export function diagnose(rawText: string): SyncDiagnosis {
+  const report = inspectExport(rawText)
+  return {
+    ...report,
+    explanation: `Local file check only. This cannot confirm delivery or storage. ${report.explanation}`,
+  }
+}
+
+function inspectExport(rawText: string): SyncDiagnosis {
   const base = { metrics: [] as MetricReport[], matchedCount: 0, emptyCount: 0, unknownNames: [] as string[] }
   const head = rawText.slice(0, 4000)
 
@@ -209,7 +200,7 @@ export function diagnose(rawText: string): SyncDiagnosis {
     return {
       ...base, verdict: 'no-payload',
       headline: 'There is no metric group in this data at all',
-      explanation: 'The expected structure is data.metrics holding a list of metrics. Here that part is empty or absent — meaning the phone sent no metrics at all, not that a name failed to match.',
+      explanation: 'The selected JSON has no metric groups. Look for a Health Auto Export file with a metrics list.',
       actions: [
         'In Health Auto Export, make sure some metrics are TICKED in the data selection section.',
         'Make sure Health access permission has been granted to that app in iPhone Settings.',
@@ -249,36 +240,31 @@ function summarise(reports: MetricReport[], bentuk: string): SyncDiagnosis {
   if (matched.length > 0) {
     return {
       ...common, verdict: 'ok',
-      headline: `${matched.length} metrics recognised and will be saved`,
-      explanation: emptyCount > 0
-        ? `This sync works. ${emptyCount} other groups arrived with no samples — that is normal, because metrics such as VO2max, body weight, or blood pressure are not recorded every day.${asal}`
-        : `This sync works and every group carried samples.${asal}`,
-      actions: matched.length < 5
-        ? ['If you want more data to come through, tick more metrics in Health Auto Export and widen the Date Range to "Last 7 Days".']
-        : ['Nothing needs fixing on this side.'],
+      headline: 'Recognised metric names in this file',
+      explanation: `Groups with recognised names and entries: ${matched.length}. Empty groups: ${emptyCount}. Values and units have not been validated.${asal}`,
+      actions: [
+        'To check a device sync, open Health Data in the same account, select Check again and compare the latest record with the export.',
+      ],
     }
   }
 
   if (withSamples.length === 0) {
     return {
       ...common, verdict: 'empty-samples',
-      headline: `${reports.length} metric groups arrived, but every one is EMPTY`,
-      explanation: `This is the most common cause, and nothing is broken. The phone reached the server, but the chosen date range contains no data. Some metrics are simply not recorded daily — VO2max appears only after certain outdoor workouts, and body weight only if you step on a scale.${asal}`,
+      headline: 'No entries in these metric groups',
+      explanation: `The selected export contains only empty groups. Check the date range and permissions.${asal}`,
       actions: [
         'Change the Date Range in Health Auto Export to "Last 7 Days" or longer.',
         'Make sure the Apple Watch has synced to the iPhone before the export runs.',
-        'Start with metrics that are certain to be filled daily: Steps, Heart Rate, and Active Energy.',
+        'Choose a metric you can see in Apple Health for that date range.',
       ],
     }
   }
 
   return {
     ...common, verdict: 'name-mismatch',
-    headline: 'There is data, but no metric name we recognise',
-    explanation: `The metric groups arrived complete with samples, but their names do not match anything we map. This is a fault on our side, not yours — different app versions sometimes use different names.${asal}`,
-    actions: [
-      'Copy the list of names below and send it to us — the mapping can be fixed straight from that.',
-      'In the meantime, upload the JSON file with the import button above; the file import path uses a wider mapping.',
-    ],
+    headline: 'No matching metric names',
+    explanation: `The entries use names this file checker does not recognise.${asal}`,
+    actions: ['Check the export format and metric names. Do not share your file or sync link.'],
   }
 }

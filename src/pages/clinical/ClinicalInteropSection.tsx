@@ -170,9 +170,6 @@ export default function ClinicalInteropSection({
           <Link to="/visit-os" className="inline-flex min-h-[44px] items-center text-xs font-black text-cyan-300 hover:text-white">
             Open Visit OS →
           </Link>
-          <Link to="/surveillance" className="inline-flex min-h-[44px] items-center text-xs font-black text-neutral-200 hover:text-white">
-            Community Radar →
-          </Link>
         </div>
       </div>
     </div>

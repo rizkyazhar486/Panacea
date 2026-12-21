@@ -1,0 +1,40 @@
+name: volume-sample-study-smoke
+on:
+  pull_request:
+    paths:
+      - 'src/pages/bodyhub/VolumeDicomBagian.tsx'
+      - 'src/lib/pencitraan/fantomCt.ts'
+      - 'src/lib/dicom.ts'
+      - 'src/lib/dicomMpr.ts'
+      - 'src/lib/volumeTekstur.ts'
+      - 'scripts/qa/volume-sample-study-smoke.mjs'
+      - '.github/workflows/volume-sample-study-smoke.yml'
+permissions:
+  contents: read
+jobs:
+  volume-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Install browser
+        run: |
+          npm install --no-save --no-package-lock @playwright/test@1.55.0
+          bash "$GITHUB_WORKSPACE/scripts/ops/disable-thirdparty-apt-sources.sh"
+          npx playwright install --with-deps chromium
+      - run: npx vite build
+      - name: Open the synthetic sample study in the browser (phone viewport)
+        run: |
+          npx vite preview --host 127.0.0.1 --port 4173 --strictPort > "$RUNNER_TEMP/preview.log" 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:4173/ >/dev/null && break; sleep 1; done
+          VOLUME_QA_URL='http://127.0.0.1:4173/#/body-explorer?tab=pencitraan-volumetrik&folds=open' node scripts/qa/volume-sample-study-smoke.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: volume-sample-study
+          path: artifacts/
