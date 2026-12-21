@@ -147,6 +147,7 @@ const SESSION: readonly string[] = [
   'POST /api/push/test',
   'POST /api/push/unsubscribe',
   'POST /api/subscriptions/purchase-pnc',
+  'POST /api/subscriptions/purchase-pnc/v2',
   'POST /api/reminders',
   'POST /api/second-opinion',
   'POST /api/translate',

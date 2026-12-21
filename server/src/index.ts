@@ -1,4 +1,4 @@
-import { randomUUID, randomBytes } from 'node:crypto'
+import { createHash, randomUUID, randomBytes } from 'node:crypto'
 import { middlewareObservabilitas, ringkasanObservabilitas, jalurAman, egressPerRute } from './domains/observability/observabilitas.js'
 import { pasangHealthRingan } from './domains/observability/healthRingan.js'
 import { bungkusFetch, ringkasanEgressKeluar, kebijakanEgressProfil } from './domains/observability/egressKeluar.js'
@@ -23,6 +23,7 @@ import {
   balance,
   txsFor,
   credit,
+  settleSubscription,
   listPosts,
   addPost,
   listFacilityPrices,
@@ -91,6 +92,7 @@ import {
   getHealthWebhookToken,
   rotateHealthWebhookToken,
   revokeHealthWebhookToken,
+  isDuplicateWebhookPayload,
   emailForWebhookToken,
   cariOrang,
   getSportsFavorites,
@@ -176,7 +178,7 @@ import {
 import { createPayment, confirmPayment, paymentWebhook, orderStatus, normalizeTopUpPnc } from './domains/payments/payments.js'
 import { ORGAN_CATALOG, TEACH_BACK_PROMPTS, validateDraft, approveSession, isShareable, publicView, validateAnswers, type VisualConsultSession } from './domains/visualConsult/visualConsult.js'
 import { addVisualConsult, getVisualConsult, getVisualConsultByToken, listVisualConsultsFor, putVisualConsult } from './store.js'
-import { SUBSCRIPTION_PLANS, planPricePnc, entitlementsFrom, decidePurchase } from './domains/payments/subscriptions.js'
+import { SUBSCRIPTION_PLANS, planPricePnc, entitlementsFrom } from './domains/payments/subscriptions.js'
 import { disburse, irisLive } from './iris.js'
 import { KATALOG, KATEGORI } from './domains/push/healthMetrics.js'
 import { validasiLogLab, validasiCapWaktu, terimaTulisan } from './domains/clinical-records/labLog.js'
@@ -203,6 +205,7 @@ import { pemeriksaanTetapSama, terapkanSimpanRekam, tandaTanganDitolak, tutupKun
 import { sambung, protokolKini, susunPenilaian, susunKeselamatan, susunAdjudikasi, susunUsabilitas, type IdentitasPenilai } from './domains/clinical-records/validasiLedger.js'
 import { parseHealthWebhookPayload, extractHeartRateSeries, extractSleepSessions, newestSampleDate } from './domains/push/healthWebhook.js'
 import { readBuildCommit } from './shared/buildInfo.js'
+import { tzOffsetMenit } from './shared/userLocalTime.js'
 import { deliverThenCommitAlertState, checkHrZoneAlert, checkBedtimeReminder, checkWorkoutReminder, suggestedBedtime, ZONES } from './domains/push/healthAlerts.js'
 import { fetchLeagueScoreboard, fetchF1Info, fetchMotoGpInfo, LEAGUES, UNAVAILABLE } from './domains/lifestyle/sports.js'
 import { checkPrayerReminder } from './domains/lifestyle/salat.js'
@@ -628,22 +631,22 @@ app.post('/api/visual-consult/shared/:token/teach-back', visualConsultPublicLimi
 app.get('/api/subscriptions/me', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
   const plans = Object.values(SUBSCRIPTION_PLANS).map((p) => ({ id: p.id, name: p.name, priceIdr: p.priceIdr, pricePnc: planPricePnc(p, config.tokenToIdr) ?? null, days: p.days }))
-  res.json({ ...entitlementsFrom(getSettings(u.id), new Date()), plans, balance: balance(u.id) })
+  res.json({ accountId: u.id, ...entitlementsFrom(getSettings(u.id), new Date()), plans, balance: balance(u.id) })
 })
-app.post('/api/subscriptions/purchase-pnc', requireAuth, (req, res) => {
+const purchasePnc = (req: express.Request, res: express.Response) => {
   const u = (req as express.Request & { user: User }).user
-  const now = new Date()
-  const decision = decidePurchase({ plan: (req.body as { plan?: unknown })?.plan, balancePnc: balance(u.id), tokenToIdr: config.tokenToIdr, settings: getSettings(u.id), now })
-  if (!decision.ok) {
-    const { ok: _ok, status, ...body } = decision
-    res.status(status).json(body); return
+  const header = req.get('Idempotency-Key')
+  if (header !== undefined && req.body?.purchaseId !== undefined && header !== req.body.purchaseId) {
+    res.status(400).json({ error: 'conflicting_purchase_ids' }); return
   }
-  const { plan, pricePnc, newExpiry } = decision
-  credit(u.id, -pricePnc, 'purchase', `Langganan ${plan.name} ${plan.days} hari (${pricePnc} PNC)`)
-  saveSettings(u.id, { [plan.settingKey]: newExpiry })
-  addAudit(u, 'subscription.purchase', `${plan.id} · ${pricePnc} PNC · s.d. ${newExpiry}`)
-  res.json({ ok: true, plan: plan.id, expires: newExpiry, ...entitlementsFrom(getSettings(u.id), now), balance: balance(u.id) })
-})
+  if (req.body?.accountId !== undefined && req.body.accountId !== u.id) {
+    res.status(409).json({ error: 'subscription_account_changed' }); return
+  }
+  const result = settleSubscription(u, req.body?.plan, header ?? req.body?.purchaseId, config.tokenToIdr)
+  res.status(result.status).json(result.body)
+}
+app.post('/api/subscriptions/purchase-pnc', requireAuth, purchasePnc)
+app.post('/api/subscriptions/purchase-pnc/v2', requireAuth, purchasePnc)
 
 // --- auth ---
 app.post('/api/auth/google', googleLogin)
@@ -1681,6 +1684,20 @@ app.post('/api/health-webhook/:token', (req, res) => {
   console.log(`[health-webhook] ${penandaLog(config.jwtSecret, email)}: groups=${Array.isArray(rawMetrics) ? rawMetrics.length : 0} workouts=${workoutCount} matched=${Object.keys(mapped).length}`)
 
   try {
+    const payloadSha256 = createHash('sha256').update(JSON.stringify(req.body ?? null)).digest('hex')
+    if (isDuplicateWebhookPayload(email, payloadSha256)) {
+      res.status(200).json({
+        ok: true,
+        deduplicated: true,
+        imported: 0,
+        hrSamples: 0,
+        sleepNights: 0,
+        workoutsSaved: 0,
+        hrNotifications: 0,
+        payloadSha256Prefix: payloadSha256.slice(0, 16),
+      })
+      return
+    }
     // Series FIRST, and unconditionally. Health Auto Export sends one Data Type
     // per automation, so a "Workouts" automation arrives with data.workouts and
     // NO data.metrics at all. Bailing out on an empty metric map would have
@@ -1719,6 +1736,7 @@ app.post('/api/health-webhook/:token', (req, res) => {
       sleepNights: tidurBaru,
       matched: Object.keys(mapped),
       newestSampleDate: diukurPada,
+      payloadSha256,
     })
 
     if (!Object.keys(mapped).length) {
@@ -1783,7 +1801,12 @@ app.get('/api/hr-notifications', requireAuth, (req, res) => {
 // Why is nothing arriving? Answers with named settings, not vague advice.
 app.get('/api/health-sync/diagnosis', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
-  res.json({ ...diagnoseSync(u.email), recent: getWebhookDeliveries(u.email).slice(-10).reverse() })
+  const tzMenit = tzOffsetMenit(getSettings(u.id))
+  res.json({
+    ...diagnoseSync(u.email, Date.now(), tzMenit),
+    active: Boolean(peekHealthWebhookToken(u.email)),
+    recent: getWebhookDeliveries(u.email).slice(-10).reverse(),
+  })
 })
 
 // Heart-rate log. `since` is epoch ms; defaults to the last 24 hours so a

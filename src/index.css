@@ -2992,12 +2992,21 @@ html.dark.pmd-liquid-actions-v45 button.cta-banner-btn .cta-arrow-circle {
    (to #047857) makes their accent text dark-on-dark. Restore the light tints. */
 :root:not(.dark) :is(.gelap-tetap, .dark, .astro-surface) .text-emerald-200 { color: #a7f3d0; }
 :root:not(.dark) :is(.gelap-tetap, .dark, .astro-surface) .text-emerald-300 { color: #6ee7b7; }
+:root:not(.dark) :is(.gelap-tetap, .dark, .astro-surface) .text-emerald-400 { color: #34d399; }
+:root:not(.dark) :is(.gelap-tetap, .dark, .astro-surface) .text-sky-400 { color: #38bdf8; }
+:root:not(.dark) :is(.gelap-tetap, .dark, .astro-surface) .text-slate-400 { color: #94a3b8; }
 :root:not(.dark) :is(.gelap-tetap, .dark, .astro-surface) .text-cyan-200 { color: #a5f3fc; }
 :root:not(.dark) :is(.gelap-tetap, .dark, .astro-surface) .text-cyan-300 { color: #67e8f9; }
+:root:not(.dark) :is(.gelap-tetap, .dark, .astro-surface) .text-cyan-300\/90 { color: rgba(103, 232, 249, 0.9); }
+:root:not(.dark) :is(.gelap-tetap, .dark, .astro-surface) .text-cyan-300\/80 { color: rgba(103, 232, 249, 0.8); }
+:root:not(.dark) :is(.gelap-tetap, .dark, .astro-surface) .text-cyan-300\/95 { color: rgba(103, 232, 249, 0.95); }
+:root:not(.dark) :is(.gelap-tetap, .dark, .astro-surface) .text-cyan-300\/70 { color: rgba(103, 232, 249, 0.7); }
+:root:not(.dark) :is(.gelap-tetap, .dark, .astro-surface) .text-cyan-400 { color: #22d3ee; }
 :root:not(.dark) :is(.gelap-tetap, .dark, .astro-surface) .text-amber-200 { color: #fde68a; }
 :root:not(.dark) :is(.gelap-tetap, .dark, .astro-surface) .text-amber-300 { color: #fcd34d; }
 :root:not(.dark) :is(.gelap-tetap, .dark, .astro-surface) .text-rose-200 { color: #fecdd3; }
 :root:not(.dark) :is(.gelap-tetap, .dark, .astro-surface) .text-rose-300 { color: #fda4af; }
+:root:not(.dark) :is(.gelap-tetap, .dark, .astro-surface) .text-rose-400 { color: #fb7185; }
 
 /* Primary hero CTA: the global neumorphic control layer (v46/v48) forces every
    button to a white pill, which leaves the one primary action visually equal to

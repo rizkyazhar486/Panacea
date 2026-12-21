@@ -699,9 +699,9 @@ export const api = {
   getSportsLeagues: () => req<{ leagues: { id: string; label: string }[]; unavailable: { leagueId: string; label: string; unavailable: true; reason: string }[] }>('/api/sports/leagues'),
   getClinicalCalcAccess: () =>
     req<{ unlocked: boolean; free: boolean; limit: number; slotsLeft: number; pricePnc: number; priceIdr: number }>('/api/clinical-calculators/access'),
-  getSubscriptions: () => req<SubscriptionStatus>('/api/subscriptions/me'),
-  purchaseSubscription: (plan: 'plus' | 'pro') =>
-    req<SubscriptionStatus & { ok: true; plan: 'plus' | 'pro'; expires: string }>('/api/subscriptions/purchase-pnc', { method: 'POST', body: JSON.stringify({ plan }) }),
+  getSubscriptions: () => req<SubscriptionStatus & { accountId: string }>('/api/subscriptions/me'),
+  purchaseSubscription: (plan: 'plus' | 'pro', purchaseId: string, accountId: string) =>
+    req<SubscriptionStatus & { ok: true; purchaseId: string; plan: 'plus' | 'pro'; expires: string }>('/api/subscriptions/purchase-pnc/v2', { method: 'POST', body: JSON.stringify({ plan, purchaseId, accountId }) }),
   getVisualConsultCatalog: () =>
     req<{ organs: VisualConsultOrgan[]; teachBack: VisualConsultPrompt[] }>('/api/visual-consult/catalog'),
   listVisualConsults: () => req<{ sessions: VisualConsultSession[] }>('/api/visual-consult/sessions'),

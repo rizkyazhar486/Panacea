@@ -1019,8 +1019,15 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
         // No backend (static demo): there is no wallet to charge, so nothing is granted.
         if (!backendEnabled) return { ok: false, reason: 'Subscriptions need a signed-in account on panaceamed.id.' }
         try {
-          const r = await api.purchaseSubscription(plan)
-          setState((st) => ({
+          const owner = stateRef.current.account?.id
+          if (!owner) return { ok: false, reason: 'Sign in again to confirm your account.' }
+          const { purchaseIntent } = await import('../domains/payments/subscriptionIntent')
+          const r = await purchaseIntent(owner, plan, id => api.purchaseSubscription(plan, id, owner), async () => {
+            const latest = await api.getSubscriptions()
+            if (latest.accountId !== owner) throw new Error('subscription_account_changed')
+            return latest
+          })
+          setState((st) => st.account?.id !== owner ? st : ({
             ...st,
             longevitySubExpires: r.plus.expires ?? st.longevitySubExpires,
             chronicSubExpires: r.pro.expires ?? st.chronicSubExpires,
@@ -1031,8 +1038,11 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
         } catch (e) {
           const msg = String((e as Error).message)
           if (/insufficient_balance/i.test(msg)) return { ok: false, reason: 'Your PNC balance is not enough. Top up by bank transfer in Billing first.' }
+          if (msg === 'atomic_subscription_storage_required') return { ok: false, reason: 'Subscription purchases are temporarily unavailable.' }
+          if (msg === 'purchase_pending') return { ok: false, reason: 'Resolve your previous subscription purchase before changing plans.' }
+          if (/pro_already_covers_plus/i.test(msg)) return { ok: false, reason: 'Your Pro access already includes Plus. No charge was made.' }
           if (/lifetime_already_covers_pro/i.test(msg)) return { ok: false, reason: 'Your lifetime account already includes Pro.' }
-          return { ok: false, reason: 'Payment failed. Nothing was charged. Please try again.' }
+          return { ok: false, reason: 'Payment status unknown. Check your balance and subscription before retrying.' }
         }
       },
       toggleFollow: (email) =>
