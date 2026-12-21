@@ -149,22 +149,21 @@ export function Login({ onBack }: { onBack?: () => void }) {
 
   const completeQuickSignIn = (profile: { email: string; name?: string; role?: Role; patientId?: string }) => {
     const cleanEmail = profile.email.trim().toLowerCase()
-    const targetRole = profile.role ?? role
-    const isOwner = cleanEmail === OWNER_EMAIL.toLowerCase()
     setConsent(true)
     consentRef.current = true
     setError('')
+    // Fail closed: local quick sign-in has no server-verified token and must never
+    // grant owner, subscriber, or clinician privileges from client-supplied identity.
     void finish({
       id: `local:${encodeURIComponent(cleanEmail)}`,
       email: cleanEmail,
       name: profile.name?.trim() || cleanEmail.split('@')[0],
-      role: targetRole,
+      role: 'pasien',
       patientId: profile.patientId,
-      isOwner,
-      isSubscriber: targetRole === 'owner' || isOwner,
+      isOwner: false,
+      isSubscriber: false,
       loggedAt: new Date().toISOString(),
-      str: STR_ROLES.includes(targetRole) ? f.str.trim() || undefined : undefined,
-      strStatus: STR_ROLES.includes(targetRole) ? 'pending' : 'none',
+      strStatus: 'none',
       consentAt: new Date().toISOString(),
     })
   }
@@ -935,7 +934,7 @@ export function Login({ onBack }: { onBack?: () => void }) {
               open
               initialTab={accessModal}
               onClose={() => setAccessModal(null)}
-              onAuthenticate={completeQuickSignIn}
+              onAuthenticate={backendEnabled ? undefined : completeQuickSignIn}
             />
           </Suspense>
         )}

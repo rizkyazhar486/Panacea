@@ -48,32 +48,122 @@ export interface CoverageCell {
 type Override = Omit<CoverageCell, 'system' | 'column'>
 
 const ZANATOMY_REF = 'dewasa; jenis kelamin tidak dinyatakan di public/anatomy/CREDITS.txt'
+const HRA_KIDNEY_REF = 'HuBMAP HRA v1.2, dewasa perempuan & laki-laki (CC BY 4.0); ruang koordinat terpisah dari visceral.glb'
+const BODYPARTS3D_REF = 'BodyParts3D 4.0 (DBCLS, CC BY 4.0), dewasa laki-laki; ruang koordinat terpisah dari /tubuh'
 const MOUSE_KIDNEY_REF = 'tikus C57BL/6 umur 8 minggu; jenis kelamin tidak dinyatakan sumber'
+const PUBCHEM_REF = 'PubChem PUG REST (PD), konformer 3D terhitung dalam vakum'
+const PDB_CC0_REF = 'RCSB PDB (CC0 1.0), struktur kristal sinar-X'
 
 /** Sel yang diperiksa satu per satu; sisanya mengikuti aturan umum di bawah. */
 const CHECKED: Partial<Record<BodySystemId, Partial<Record<BodyScaleColumn, Override>>>> = {
   urinary: {
-    suborgan: { status: 'belum-ada', assets: [], reference: ZANATOMY_REF, note: 'visceral.glb hanya memuat permukaan ginjal, sinus dan pelvis; tidak ada korteks, medula atau nefron.' },
+    suborgan: {
+      status: 'belum-teruji',
+      assets: ['public/atlas/renal-cortex-left-female.glb', 'public/atlas/renal-cortex-left-male.glb'],
+      reference: HRA_KIDNEY_REF,
+      note: 'Korteks dan kolumna ginjal kiri HRA v1.2 (perempuan & laki-laki, CC BY 4.0) tersedia sebagai rujukan mandiri; belum terregistrasi ke visceral.glb.',
+    },
     jaringan: { status: 'belum-ada', assets: [], reference: '-', note: 'Tidak ada mesh jaringan ginjal dengan asal terverifikasi; viewer menampilkan keadaan kosong.' },
     sel: { status: 'belum-ada', assets: [], reference: '-', note: 'Potongan anotasi jrc_mus-kidney sekitar 2 µm, lebih kecil dari satu sel utuh.' },
     organel: { status: 'belum-teruji', assets: ['public/scale/organelle-kidney-cortex.glb'], reference: MOUSE_KIDNEY_REF, note: 'Korteks ginjal tikus, anotasi manual crop156, CC BY 4.0.' },
     molekul: { status: 'belum-teruji', assets: ['public/scale/atp-5957.json'], reference: 'tidak berlaku', note: 'ATP, konformer hitung PubChem CID 5957.' },
   },
   digestive: {
+    suborgan: {
+      status: 'belum-teruji',
+      assets: ['public/organs-atlas/stomach.glb', 'public/organs-atlas/gallbladder.glb'],
+      reference: BODYPARTS3D_REF,
+      note: 'Model rinci lambung dan kandung empedu BodyParts3D 4.0 (CC BY 4.0).',
+    },
     jaringan: { status: 'belum-teruji', assets: ['public/scale/tissue-liver.glb'], reference: 'tikus; umur dan jenis kelamin tidak dinyatakan di scaleLadder.ts', note: 'Jaringan hati (jrc_mus-liver).' },
+    molekul: {
+      status: 'belum-teruji',
+      assets: ['public/molecules/glucose.sdf', 'public/molecules/pyruvate.sdf', 'public/molecules/citrate.sdf'],
+      reference: PUBCHEM_REF,
+      note: 'Metabolit glikolisis & siklus sitrat (D-glukosa, piruvat, sitrat).',
+    },
   },
   'lymphatic-immune': {
+    suborgan: {
+      status: 'belum-teruji',
+      assets: ['public/organs-atlas/spleen.glb', 'public/atlas/imunologi.glb'],
+      reference: BODYPARTS3D_REF,
+      note: 'Model rinci limpa dan modul imunologi BodyParts3D 4.0 (CC BY 4.0).',
+    },
     sel: { status: 'belum-teruji', assets: ['public/scale/cell-macrophage.glb'], reference: 'makrofag kultur; spesies tidak dinyatakan sumber', note: 'jrc_macrophage-2.' },
     organel: { status: 'belum-teruji', assets: ['public/scale/mitochondrion.glb'], reference: 'makrofag kultur; spesies tidak dinyatakan sumber', note: 'Mitokondria dari makrofag yang sama.' },
+    protein: { status: 'belum-teruji', assets: ['public/struktur/1rex.pdb'], reference: PDB_CC0_REF, note: 'Lisozim manusia (PDB 1REX).' },
+    molekul: { status: 'belum-teruji', assets: ['public/molecules/histamine.sdf'], reference: PUBCHEM_REF, note: 'Histamin (PubChem CID 774).' },
   },
   cardiovascular: {
-    protein: { status: 'belum-teruji', assets: ['public/scale/hemoglobin-4hhb.json'], reference: 'manusia', note: 'Hemoglobin, PDB 4HHB.' },
+    suborgan: { status: 'belum-teruji', assets: ['public/atlas/jantung-ruang.glb'], reference: BODYPARTS3D_REF, note: 'Modul ruang jantung BodyParts3D 4.0 (CC BY 4.0).' },
+    protein: { status: 'belum-teruji', assets: ['public/scale/hemoglobin-4hhb.json', 'public/struktur/1r42.pdb'], reference: 'manusia', note: 'Hemoglobin (PDB 4HHB) dan ACE2 manusia (PDB 1R42).' },
+    molekul: { status: 'belum-teruji', assets: ['public/molecules/cholesterol.sdf', 'public/molecules/atp.sdf'], reference: PUBCHEM_REF, note: 'Kolesterol (CID 5997) dan ATP (CID 5957).' },
+  },
+  respiratory: {
+    suborgan: { status: 'belum-teruji', assets: ['public/atlas/paru.glb'], reference: 'Z-Anatomy dewasa (CC BY-SA 4.0); ruang koordinat terpisah', note: 'Paru dan pleura Z-Anatomy (CC BY-SA 4.0).' },
+    protein: { status: 'belum-teruji', assets: ['public/struktur/1r42.pdb'], reference: PDB_CC0_REF, note: 'ACE2 manusia (PDB 1R42).' },
+    molekul: { status: 'belum-teruji', assets: ['public/molecules/oxygen.sdf', 'public/molecules/co2.sdf'], reference: PUBCHEM_REF, note: 'Oksigen O2 (CID 977) dan CO2 (CID 280).' },
+  },
+  nervous: {
+    suborgan: {
+      status: 'belum-teruji',
+      assets: ['public/atlas/medula-spinalis.glb', 'public/atlas/neurologi.glb'],
+      reference: BODYPARTS3D_REF,
+      note: 'Modul medula spinalis dan neurologi BodyParts3D 4.0 (CC BY 4.0).',
+    },
+    molekul: {
+      status: 'belum-teruji',
+      assets: [
+        'public/molecules/acetylcholine.sdf',
+        'public/molecules/dopamine.sdf',
+        'public/molecules/serotonin.sdf',
+        'public/molecules/gaba.sdf',
+        'public/molecules/glutamate.sdf',
+      ],
+      reference: PUBCHEM_REF,
+      note: 'Neurotransmiter utama: asetilkolin, dopamin, serotonin, GABA, glutamat.',
+    },
   },
   musculoskeletal: {
-    protein: { status: 'belum-teruji', assets: ['public/scale/actin-1atn.json'], reference: 'aktin kelinci', note: 'Aktin, PDB 1ATN.' },
+    suborgan: {
+      status: 'belum-teruji',
+      assets: ['public/atlas/lutut.glb', 'public/atlas/ortopedi.glb'],
+      reference: BODYPARTS3D_REF,
+      note: 'Modul lutut dan ortopedi BodyParts3D 4.0 (CC BY 4.0).',
+    },
+    protein: { status: 'belum-teruji', assets: ['public/scale/actin-1atn.json', 'public/struktur/3rgk.pdb'], reference: 'aktin kelinci (1ATN); mioglobin manusia (3RGK)', note: 'Aktin (PDB 1ATN) dan mioglobin manusia (PDB 3RGK).' },
+    molekul: { status: 'belum-teruji', assets: ['public/molecules/lactate.sdf', 'public/molecules/atp.sdf'], reference: PUBCHEM_REF, note: 'L-laktat (CID 107689) dan ATP (CID 5957).' },
   },
   endocrine: {
+    suborgan: {
+      status: 'belum-teruji',
+      assets: ['public/organs-atlas/adrenal.glb', 'public/organs-atlas/pituitary.glb', 'public/atlas/tiroid.glb'],
+      reference: 'BodyParts3D 4.0 (CC BY 4.0) & Z-Anatomy tiroid (CC BY-SA 4.0)',
+      note: 'Adrenal, hipofisis, dan tiroid/paratiroid sebagai rujukan mandiri.',
+    },
     protein: { status: 'belum-teruji', assets: ['public/scale/insulin-3i40.json'], reference: 'manusia', note: 'Insulin, PDB 3I40.' },
+    molekul: { status: 'belum-teruji', assets: ['public/molecules/cortisol.sdf', 'public/molecules/epinephrine.sdf'], reference: PUBCHEM_REF, note: 'Kortisol (CID 5754) dan epinefrin (CID 5816).' },
+  },
+  reproductive: {
+    suborgan: {
+      status: 'belum-teruji',
+      assets: ['public/atlas/obgin.glb', 'public/organs-atlas/prostate.glb', 'public/organs-atlas/testis.glb'],
+      reference: 'HuBMAP HRA VH_Female v1.2 (CC BY 4.0) & BodyParts3D 4.0 laki-laki (CC BY 4.0)',
+      note: 'Pelvis/organ reproduksi perempuan (HRA v1.2) serta prostat & testis laki-laki (BodyParts3D 4.0).',
+    },
+    molekul: { status: 'belum-teruji', assets: ['public/molecules/estradiol.sdf'], reference: PUBCHEM_REF, note: 'Estradiol (CID 5757).' },
+  },
+  'sensory-ent': {
+    suborgan: {
+      status: 'belum-teruji',
+      assets: ['public/organs-atlas/eye.glb', 'public/organs-atlas/optic-pathway.glb', 'public/organs-atlas/larynx.glb', 'public/organs-atlas/pharynx.glb', 'public/organs-atlas/nasal-septum.glb'],
+      reference: BODYPARTS3D_REF,
+      note: 'Mata, jalur optik, laring, faring, dan septum nasi BodyParts3D 4.0 (CC BY 4.0).',
+    },
+  },
+  'integumentary-surface': {
+    suborgan: { status: 'belum-teruji', assets: ['public/atlas/kulit.glb'], reference: BODYPARTS3D_REF, note: 'Modul kulit BodyParts3D 4.0 (CC BY 4.0).' },
   },
 }
 
