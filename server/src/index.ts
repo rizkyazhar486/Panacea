@@ -23,7 +23,7 @@ import {
   balance,
   txsFor,
   credit,
-  settleSubscription,
+  settleSubscriptionDurable,
   listPosts,
   addPost,
   listFacilityPrices,
@@ -639,7 +639,7 @@ app.get('/api/subscriptions/me', requireAuth, (req, res) => {
   const plans = Object.values(SUBSCRIPTION_PLANS).map((p) => ({ id: p.id, name: p.name, priceIdr: p.priceIdr, pricePnc: planPricePnc(p, config.tokenToIdr) ?? null, days: p.days }))
   res.json({ accountId: u.id, ...entitlementsFrom(getSettings(u.id), new Date()), plans, balance: balance(u.id) })
 })
-const purchasePnc = (req: express.Request, res: express.Response) => {
+const purchasePnc = async (req: express.Request, res: express.Response) => {
   const u = (req as express.Request & { user: User }).user
   const header = req.get('Idempotency-Key')
   if (header !== undefined && req.body?.purchaseId !== undefined && header !== req.body.purchaseId) {
@@ -648,8 +648,12 @@ const purchasePnc = (req: express.Request, res: express.Response) => {
   if (req.body?.accountId !== undefined && req.body.accountId !== u.id) {
     res.status(409).json({ error: 'subscription_account_changed' }); return
   }
-  const result = settleSubscription(u, req.body?.plan, header ?? req.body?.purchaseId, config.tokenToIdr)
-  res.status(result.status).json(result.body)
+  try {
+    const result = await settleSubscriptionDurable(u, req.body?.plan, header ?? req.body?.purchaseId, config.tokenToIdr)
+    res.status(result.status).json(result.body)
+  } catch {
+    res.status(503).json({ error: 'subscription_commit_failed' })
+  }
 }
 app.post('/api/subscriptions/purchase-pnc', requireAuth, purchasePnc)
 app.post('/api/subscriptions/purchase-pnc/v2', requireAuth, purchasePnc)
