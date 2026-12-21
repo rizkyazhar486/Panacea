@@ -8,7 +8,8 @@
 //   node scripts/ops/v5-gate-preflight.mjs                 # live + repo audit
 //   node scripts/ops/v5-gate-preflight.mjs --offline       # repo audit only
 //   node scripts/ops/v5-gate-preflight.mjs --json          # machine-readable
-//   node scripts/ops/v5-gate-preflight.mjs --target <sha>  # compare live SHAs
+//   node scripts/ops/v5-gate-preflight.mjs --target <sha>  # require both frontend hosts to serve this SHA
+//   node scripts/ops/v5-gate-preflight.mjs --backend-target <sha> # require this backend SHA
 
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -100,16 +101,25 @@ async function fetchJson(url, timeoutMs = 10_000) {
   }
 }
 
-export function evaluateLiveSnapshot(snapshot, targetSha = null) {
+const isCommitSha = (value) => typeof value === 'string' && /^[0-9a-f]{40}$/i.test(value)
+
+export function evaluateLiveSnapshot(snapshot, targetSha = null, backendTargetSha = null) {
   const problems = []
   const apexSha = snapshot.apex?.data?.commitSha ?? null
   const wwwSha = snapshot.www?.data?.commitSha ?? null
   const backendSha = snapshot.backend?.data?.build?.commit ?? null
 
-  if (!snapshot.apex?.ok || !apexSha) problems.push(`apex build-info unreadable (HTTP ${snapshot.apex?.status ?? 0})`)
-  if (!snapshot.www?.ok || !wwwSha) problems.push(`www build-info unreadable (HTTP ${snapshot.www?.status ?? 0})`)
-  if (apexSha && wwwSha && apexSha !== wwwSha) problems.push(`apex/www SHA mismatch (${apexSha.slice(0, 9)} vs ${wwwSha.slice(0, 9)})`)
+  if (!snapshot.apex?.ok || !isCommitSha(apexSha) || snapshot.apex?.data?.dirty !== false) problems.push(`apex build-info unreadable (HTTP ${snapshot.apex?.status ?? 0})`)
+  if (!snapshot.www?.ok || !isCommitSha(wwwSha) || snapshot.www?.data?.dirty !== false) problems.push(`www build-info unreadable (HTTP ${snapshot.www?.status ?? 0})`)
+  if (isCommitSha(apexSha) && isCommitSha(wwwSha) && apexSha !== wwwSha) problems.push(`apex/www SHA mismatch (${apexSha.slice(0, 9)} vs ${wwwSha.slice(0, 9)})`)
+  if (targetSha && apexSha !== targetSha) problems.push('apex does not serve --target')
+  if (targetSha && wwwSha !== targetSha) problems.push('www does not serve --target')
+  if (backendTargetSha && backendSha !== backendTargetSha) problems.push('backend does not serve --backend-target')
   if (!snapshot.backend?.ok) problems.push(`backend /api/health unreadable (HTTP ${snapshot.backend?.status ?? 0})`)
+  const health = snapshot.backend?.data
+  if (health?.ok !== true || !isCommitSha(backendSha) || !['mongo', 'berkas'].includes(health?.penyimpanan) || typeof health?.penyimpananSehat !== 'boolean' || !Number.isSafeInteger(health?.http?.s5xx) || health.http.s5xx < 0) {
+    problems.push('backend health schema invalid or incomplete')
+  }
   if (snapshot.backend?.data?.penyimpananSehat === false) problems.push('backend reports penyimpananSehat=false')
   if (typeof snapshot.backend?.data?.http?.s5xx === 'number' && snapshot.backend.data.http.s5xx > 0) {
     problems.push(`backend reports http.s5xx=${snapshot.backend.data.http.s5xx}`)
@@ -124,10 +134,10 @@ export function evaluateLiveSnapshot(snapshot, targetSha = null) {
     storageMode: snapshot.backend?.data?.penyimpanan ?? null,
     storageHealthy: snapshot.backend?.data?.penyimpananSehat ?? null,
     s5xx: snapshot.backend?.data?.http?.s5xx ?? null,
-    matchesTarget: targetSha ? {
-      apex: apexSha === targetSha,
-      www: wwwSha === targetSha,
-      backend: backendSha === targetSha,
+    matchesTarget: targetSha || backendTargetSha ? {
+      apex: targetSha ? apexSha === targetSha : null,
+      www: targetSha ? wwwSha === targetSha : null,
+      backend: backendTargetSha ? backendSha === backendTargetSha : null,
     } : null,
     problems,
   }
@@ -136,8 +146,16 @@ export function evaluateLiveSnapshot(snapshot, targetSha = null) {
 export async function runPreflight(args = []) {
   const offline = args.includes('--offline')
   const asJson = args.includes('--json')
-  const targetIdx = args.indexOf('--target')
-  const targetSha = targetIdx >= 0 ? args[targetIdx + 1] ?? null : null
+  const readTarget = (flag) => {
+    const index = args.indexOf(flag)
+    if (index < 0) return null
+    if (offline || args.lastIndexOf(flag) !== index || !isCommitSha(args[index + 1])) {
+      throw new Error(`${flag} requires one full commit SHA and a live check`)
+    }
+    return args[index + 1].toLowerCase()
+  }
+  const targetSha = readTarget('--target')
+  const backendTargetSha = readTarget('--backend-target')
 
   const audit = auditExternalGates(defaultRoot)
   let live = null
@@ -147,7 +165,7 @@ export async function runPreflight(args = []) {
       fetchJson('https://www.panaceamed.id/build-info.json'),
       fetchJson('https://panaceamed-backend.onrender.com/api/health'),
     ])
-    live = evaluateLiveSnapshot({ apex, www, backend }, targetSha)
+    live = evaluateLiveSnapshot({ apex, www, backend }, targetSha, backendTargetSha)
   }
 
   const exitCode = audit.missingArtifacts.length > 0 || (live ? live.problems.length > 0 : false) ? 1 : 0
@@ -156,6 +174,7 @@ export async function runPreflight(args = []) {
     checkedAt: new Date().toISOString(),
     offline,
     targetSha,
+    backendTargetSha,
     audit,
     live,
     exitCode,
@@ -188,5 +207,8 @@ export async function runPreflight(args = []) {
 if (import.meta.url === `file://${process.argv[1]}`) {
   runPreflight(process.argv.slice(2)).then((r) => {
     process.exitCode = r.exitCode
+  }).catch((err) => {
+    console.error(err.message)
+    process.exitCode = 1
   })
 }
