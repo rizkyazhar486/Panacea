@@ -53,6 +53,10 @@ export interface OrganModel {
   jumlahBagian?: number
   /** Jalur di bawah public/, bila berkasnya bukan organs-atlas/<id>.glb. */
   berkas?: string
+  /** Optional exact source-node allowlist for a standalone regional view. */
+  visibleSourceNodes?: readonly string[]
+  referenceLabel?: string
+  referenceDetails?: string
 }
 
 /** Folder publik tempat berkas .glb organ ini berada. */
@@ -237,6 +241,7 @@ export function modelForFocus(focusKey: string): OrganModel | undefined {
 export function barisAsal(m: OrganModel): string {
   const n = m.jumlahBagian
   const hitung = n == null ? '' : `${n} structures · `
+  if (m.referenceLabel) return hitung + m.referenceLabel
   if (m.sumber === 'z-anatomy') return `${hitung}Z-Anatomy · not this person · revision unpinned`
   if (m.sumber === 'hubmap') return `${hitung}Visible Human female · not this person · revision unpinned`
   if (m.sumber === 'bodyparts3d') return `${hitung}BodyParts3D · not this person · revision unpinned`
@@ -247,6 +252,7 @@ export function barisAsal(m: OrganModel): string {
 export function catatanModel(m: OrganModel): string {
   const n = m.jumlahBagian
   const hitung = n == null ? '' : n === 1 ? 'One named structure. ' : `${n} named structures. `
+  if (m.referenceDetails) return hitung + m.referenceDetails
   const batas = 'It is not this person’s anatomy, and the source revision of the cut is not pinned.'
   if (m.sumber === 'z-anatomy') {
     return `${hitung}Reference cut from Z-Anatomy (CC BY-SA 4.0), the same family as the full-body figure. ${batas}`

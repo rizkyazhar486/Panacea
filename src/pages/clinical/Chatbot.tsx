@@ -269,13 +269,31 @@ export function Chatbot() {
     } catch { setError('Failed to analyze the file.') } finally { setAnalyzing(false) }
   }
 
+  const consultKeyRef = useRef<{ sig: string; key: string } | null>(null)
   async function deepConsult() {
-    if (messages.length === 0) return; setConsulting(true); setError(''); setTopup(false)
+    if (consulting || messages.length === 0) return
+    setConsulting(true); setError(''); setTopup(false)
+    const payload = messages.map((m) => ({ role: m.role, content: m.content }))
+    const sig = JSON.stringify(payload)
+    let idemKey = consultKeyRef.current?.sig === sig ? consultKeyRef.current.key : ''
+    if (!idemKey) {
+      const bytes = new Uint8Array(12)
+      crypto.getRandomValues(bytes)
+      idemKey = `aic_${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`
+      consultKeyRef.current = { sig, key: idemKey }
+    }
     try {
-      const r = await api.aiConsult(messages.map((m) => ({ role: m.role, content: m.content })))
+      const r = await api.aiConsult(payload, idemKey)
+      consultKeyRef.current = null
       store.syncWalletBalance(r.balance)
       setChat(activePatient.id, [...messages, { id: uid(), role: 'assistant', content: `🩺 **In-Depth Consultation** _(−${r.charged} PNC · ${r.balance} remaining)_\n\n${r.text}`, at: new Date().toISOString() }])
-    } catch (e) { if (String(e instanceof Error ? e.message : e).includes('insufficient_balance')) setTopup(true); else setError('Failed to run the in-depth consultation.') } finally { setConsulting(false) }
+    } catch (e) {
+      const m = String(e instanceof Error ? e.message : e)
+      if (m.includes('insufficient_balance')) { consultKeyRef.current = null; setTopup(true) }
+      else if (m.includes('consult_in_progress')) setError('An in-depth consultation is already in progress. Please wait a moment.')
+      else if (m.includes('ai_consult_storage_unavailable')) setError('Consultation billing storage is temporarily unavailable. No PNC was charged.')
+      else setError('Failed to run the in-depth consultation.')
+    } finally { setConsulting(false) }
   }
 
   async function send() {
