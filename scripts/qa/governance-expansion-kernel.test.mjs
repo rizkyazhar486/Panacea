@@ -284,7 +284,7 @@ test('aggregate_release_gate_supresi_primer_sekunder_dan_anti_reidentifikasi', (
 
   // Deep forbidden individual identifier rejection
   assert.equal(
-    releaseAggregateCounts([{ cellKey: 'a', count: 10, nested: { nik: '3671010101010001' } }]).reason,
+    releaseAggregateCounts([{ cellKey: 'a', count: 10, nested: { nik: 'SYNTH-ID-FORBIDDEN-KEY' } }]).reason,
     'individual-identifier-forbidden'
   )
   assert.equal(
