@@ -15,10 +15,10 @@ import { stripTypeScriptTypes } from 'node:module'
 
 // Execute the component's actual pointer handlers with deterministic ray hits.
 // This checks event admission and dispatch, not GPU rendering or hit geometry.
-function harness(measuring = false, hits) {
+function harness(measuring = false, hits, clippingPlanes = []) {
   const source = readFileSync(new URL('../../src/pages/bodyhub/CanonicalBody.tsx', import.meta.url), 'utf8')
   const start = source.indexOf('    let down:')
-  const end = source.indexOf('    // ketuk ganda:', start)
+  const end = source.indexOf("    renderer.domElement.addEventListener('pointerdown'", start)
   assert.ok(start >= 0 && end > start)
   const calls = { pick: 0, select: 0, measure: 0 }
   const structure = { visible: true, userData: { panacea_structure_id: 'fixture' }, parent: null }
@@ -26,18 +26,18 @@ function harness(measuring = false, hits) {
   const context = {
     THREE: { Mesh }, canonicalSurfacePickable,
     Math,
-    renderer: { domElement: { getBoundingClientRect: () => ({ left: 0, top: 0, width: 390, height: 600 }) } },
+    renderer: { clippingPlanes, domElement: { getBoundingClientRect: () => ({ left: 0, top: 0, width: 390, height: 600 }) } },
     ptr: { set() {} }, camera: {}, root: {}, motionRoot: {},
-    ray: { setFromCamera() {}, intersectObject() { calls.pick++; return (hits ?? [structure]).map(object => ({ object, faceIndex: 0, point: {} })) } },
+    ray: { setFromCamera() {}, intersectObject() { calls.pick++; return (hits ?? [structure]).map(object => ({ object, faceIndex: 0, point: { x: object.x } })) } },
     motionOnRef: { current: false }, measuringRef: { current: measuring },
     structureAtFace: object => object,
-    select: object => { calls.select++; selected.push(object.userData.panacea_structure_id) }, addMeasurePoint: () => { calls.measure++ },
+    focusOn: object => selected.push('focus:' + object.userData.panacea_structure_id), select: object => { calls.select++; selected.push(object.userData.panacea_structure_id) }, addMeasurePoint: () => { calls.measure++ },
   }
   const helper = source.match(/^function isCanonicalHitVisible\([^]*?^}/m)
   assert.ok(helper, 'the actual visibility policy must run in the handler harness')
   const code = stripTypeScriptTypes([
     helper[0], source.slice(start, end),
-    'globalThis.handlers = { onDown, onUp, cancel: onCancel }',
+    'globalThis.handlers = { onDown, onUp, onDbl, cancel: onCancel }',
   ].join('\n'))
   vm.runInNewContext(code, context)
   return { ...context.handlers, calls, selected }
@@ -103,5 +103,42 @@ test('no selection or distance measurement through invisible ancestors', () => {
     const h = harness(measuring, [skin(1, { visible: true, parent: { visible: false } }), skin(0.12)])
     h.onDown(event()); h.onUp(event())
     assert.deepEqual(h.calls, { pick: 1, select: 0, measure: 0 })
+  }
+})
+
+test('section planes exclude clipped hits from taps, focus and measurements', () => {
+  const clipped = Object.assign(skin(1), { x: 2 })
+  const cut = [{ distanceToPoint: point => 1 - point.x }]
+  const onPlane = { x: 1, visible: true, userData: { panacea_structure_id: 'kidney' } }
+  const h = harness(false, [clipped, onPlane], cut)
+  h.onDown(event()); h.onUp(event()); h.onDbl(event())
+  assert.deepEqual(h.selected, ['kidney', 'focus:kidney'])
+  const m = harness(true, [clipped], cut)
+  m.onDown(event()); m.onUp(event())
+  assert.equal(m.calls.measure, 0)
+})
+
+test('normal view requires requested skin, with explicit routes to internal anatomy', () => {
+  const source = readFileSync(new URL('../../src/pages/bodyhub/CanonicalBody.tsx', import.meta.url), 'utf8')
+  const fn = source.match(/^  function applyVisibility\(\) \{[^]*?^  \}/m)
+  assert.ok(fn)
+  const code = stripTypeScriptTypes(fn[0] + '\napplyVisibility()')
+  function visible({ mode = 'normal', peel = 0, loaded = false, requested = true, listed = true, selected = false } = {}) {
+    const organ = { traverse() {} }
+    const groups = new Map([['urinary', organ]])
+    if (loaded) groups.set('surface', { traverse() {} })
+    const scene = { invalidate() {}, groups, byId: new Map([['kidney', organ]]) }
+    vm.runInNewContext(code, {
+      sceneRef: { current: scene }, selectedRef: { current: selected ? 'kidney' : null },
+      mode, peel, systems: listed ? ['urinary', 'surface'] : ['urinary'],
+      enabled: new Set(requested ? ['urinary', 'surface'] : ['urinary']),
+    })
+    return organ.visible
+  }
+  assert.equal(visible(), false)
+  assert.equal(visible({ mode: 'isolate' }), false)
+  for (const option of [{ loaded: true }, { requested: false }, { listed: false },
+    { mode: 'ghost' }, { mode: 'isolate', selected: true }, { peel: 1 }]) {
+    assert.equal(visible(option), true)
   }
 })
