@@ -111,7 +111,7 @@ export const FITUR_DARI_HUB: Fitur[] = [
   { to: '/evidence', nama: 'Clinical Evidence', apa: 'The published evidence behind a treatment or claim', kw: 'evidence bukti klinis jurnal studi penelitian guideline pedoman', grup: 'Learn & Look Up' },
   { to: '/trials', nama: 'Clinical Trials Finder', apa: 'Find trials you may be eligible to join', kw: 'clinical trials uji klinis penelitian rekrutmen eligible peserta', grup: 'Learn & Look Up' },
   { to: '/emr', nama: 'AI-EMR', apa: 'Electronic records with AI-assisted note writing', kw: 'emr rekam medis elektronik catatan note soap dokter', grup: 'Learn & Look Up' },
-  { to: '/clinical', nama: 'Clinical Data', apa: 'Your patient panel and their clinical numbers', kw: 'clinical data pasien panel klinis dokter', grup: 'Learn & Look Up' },
+  { to: '/clinical/patients', nama: 'Clinical Data', apa: 'Your patient panel and their clinical numbers', kw: 'clinical data pasien panel klinis dokter', grup: 'Learn & Look Up' },
   { to: '/planning', nama: 'Planning', apa: 'Schedule and plan patient care', kw: 'planning jadwal rencana perawatan dokter', grup: 'Learn & Look Up' },
   { to: '/clinical-calculators', nama: 'Clinical Calculators', apa: 'Scores and risk calculators used at the bedside', kw: 'kalkulator klinis skor risiko score calculator gcs curb wells', grup: 'Learn & Look Up' },
   { to: '/sexual-health', nama: 'Sexual Health & OB-GYN', apa: 'Reproductive, sexual and obstetric health topics', kw: 'sexual health seksual obgyn kandungan kebidanan reproduksi kehamilan kontrasepsi ims sti', grup: 'Learn & Look Up' },
