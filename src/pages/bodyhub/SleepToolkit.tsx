@@ -1,4 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type SetStateAction } from 'react'
+import { useStore } from '../../lib/store'
+import {
+  readPersonalHealthStorageScope,
+  readToolkitStorage,
+  writeToolkitStorage,
+  sanitizeWakeTimeList,
+  sanitizeDreamEntries,
+  sanitizeDailyChecklist,
+  type DreamEntry,
+} from '../../domains/personal-health'
+import { matchesPersonalHealthAccount, type PersonalHealthStorageScope } from '../../shared/kernel/personalHealthStorageScope'
 import { Prosa } from '../../components/Prosa'
 import { hariIni } from '../../lib/tanggal'
 import { Card, SectionTitle, Field, inputClass, Badge } from '../../components/ui'
@@ -10,10 +21,32 @@ import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 // of five separate nav entries: a 90-minute sleep-cycle alarm estimator, a
 // 20-minute nap countdown, a sleep-consistency score (std. deviation of your
 // logged wake times), a dream journal, and a bedtime routine checklist.
-// All pure client-side math/state, localStorage-persisted, no external API.
+// Account-scoped via personal-health toolkitStorage adapter; guests keep
+// changes in memory only.
 // ─────────────────────────────────────────────────────────────────────────────
 
 type Tab = 'cycles' | 'nap' | 'consistency' | 'dream' | 'bedtime' | 'soundscape'
+type ToolkitScope = Extract<PersonalHealthStorageScope, { kind: 'account' }> | null
+
+function useScopedValue<T>(
+  key: string,
+  scope: ToolkitScope,
+  sanitize: (value: unknown) => T,
+  serialize: (value: T) => unknown = (v) => v
+) {
+  const [value, setValue] = useState<T>(() => readToolkitStorage(key, scope, sanitize))
+  const [storageProblem, setStorageProblem] = useState<string | null>(null)
+  const update = (action: SetStateAction<T>) => {
+    const next = sanitize(serialize(typeof action === 'function' ? (action as (prev: T) => T)(value) : action))
+    if (scope && !writeToolkitStorage(key, scope, serialize(next))) {
+      setStorageProblem('Unable to save. Check your session and browser storage, then retry.')
+      return
+    }
+    setStorageProblem(null)
+    setValue(next)
+  }
+  return [value, update, storageProblem] as const
+}
 
 function CycleAlarm() {
   const [mode, setMode] = useState<'bedtime' | 'now'>('now')
@@ -79,12 +112,9 @@ function NapTimer() {
 }
 
 const CONSISTENCY_KEY = 'pmd_sleep_consistency_v1'
-function ConsistencyScore() {
-  const [entries, setEntries] = useState<string[]>(() => {
-    try { return JSON.parse(localStorage.getItem(CONSISTENCY_KEY) || '[]') } catch { return [] }
-  })
+function ConsistencyScore({ scope }: { scope: ToolkitScope }) {
+  const [entries, setEntries, storageProblem] = useScopedValue<string[]>(CONSISTENCY_KEY, scope, sanitizeWakeTimeList)
   const [time, setTime] = useState('07:00')
-  useEffect(() => { try { localStorage.setItem(CONSISTENCY_KEY, JSON.stringify(entries)) } catch { /* ignore */ } }, [entries])
 
   const add = () => setEntries((e) => [...e.slice(-13), time])
   const minutesOf = (t: string) => { const [h, m] = t.split(':').map(Number); return h * 60 + m }
@@ -99,6 +129,7 @@ function ConsistencyScore() {
 
   return (
     <Card className="!p-5">
+      {storageProblem && <p role="alert" className="mb-2 text-xs text-red-600">{storageProblem}</p>}
       <p className="text-[13px] text-neutral-500">Log your wake-up time each day — consistency (not just duration) is linked to better metabolic and mood outcomes.</p>
       <div className="mt-3 flex items-end gap-2">
         <Field label="Today's wake time">
@@ -122,16 +153,13 @@ function ConsistencyScore() {
 }
 
 const DREAM_KEY = 'pmd_dream_journal_v1'
-interface DreamEntry { t: number; text: string }
-function DreamJournal() {
-  const [entries, setEntries] = useState<DreamEntry[]>(() => {
-    try { return JSON.parse(localStorage.getItem(DREAM_KEY) || '[]') } catch { return [] }
-  })
+function DreamJournal({ scope }: { scope: ToolkitScope }) {
+  const [entries, setEntries, storageProblem] = useScopedValue<DreamEntry[]>(DREAM_KEY, scope, sanitizeDreamEntries)
   const [text, setText] = useState('')
-  useEffect(() => { try { localStorage.setItem(DREAM_KEY, JSON.stringify(entries)) } catch { /* ignore */ } }, [entries])
   const save = () => { if (!text.trim()) return; setEntries((e) => [{ t: Date.now(), text: text.trim() }, ...e]); setText('') }
   return (
     <Card className="!p-5">
+      {storageProblem && <p role="alert" className="mb-2 text-xs text-red-600">{storageProblem}</p>}
       <textarea className={`${inputClass} min-h-24`} placeholder="What do you remember?" value={text} onChange={(e) => setText(e.target.value)} />
       <button onClick={save} className="mt-2 w-full rounded-xl bg-brand py-2.5 text-sm font-bold text-white">Save entry</button>
       <div className="mt-4 space-y-2">
@@ -153,15 +181,19 @@ const BEDTIME_STEPS = [
   { emoji: '📖', text: 'Read something calming (not your phone)' },
   { emoji: '❄️', text: 'Cool the room down (~18-20°C / 65-68°F)' },
 ]
+const BEDTIME_STEP_KEYS = BEDTIME_STEPS.map((s) => s.text)
 const BEDTIME_KEY = 'pmd_bedtime_checklist_v1'
-function BedtimeChecklist() {
+function BedtimeChecklist({ scope }: { scope: ToolkitScope }) {
   const today = hariIni()
-  const [done, setDone] = useState<Record<string, boolean>>(() => {
-    try { const s = JSON.parse(localStorage.getItem(BEDTIME_KEY) || '{}'); return s.day === today ? s.items : {} } catch { return {} }
-  })
-  useEffect(() => { try { localStorage.setItem(BEDTIME_KEY, JSON.stringify({ day: today, items: done })) } catch { /* ignore */ } }, [done, today])
+  const [done, setDone, storageProblem] = useScopedValue<Record<string, boolean>>(
+    BEDTIME_KEY,
+    scope,
+    (raw) => sanitizeDailyChecklist(raw, today, BEDTIME_STEP_KEYS),
+    (items) => ({ day: today, items })
+  )
   return (
     <Card className="!p-5">
+      {storageProblem && <p role="alert" className="mb-2 text-xs text-red-600">{storageProblem}</p>}
       <div className="space-y-2">
         {BEDTIME_STEPS.map((s) => (
           <label key={s.text} className="flex items-center gap-3 rounded-xl bg-neutral-50 px-3 py-2.5 dark:bg-white/5">
@@ -344,6 +376,19 @@ const TABS: { id: Tab; label: string }[] = [
 ]
 
 export function SleepToolkit() {
+  const { account } = useStore()
+  const [, refresh] = useState(0)
+  useEffect(() => {
+    const changed = () => refresh((v) => v + 1)
+    window.addEventListener('storage', changed)
+    window.addEventListener('focus', changed)
+    const timer = window.setInterval(changed, 1000)
+    return () => { window.removeEventListener('storage', changed); window.removeEventListener('focus', changed); window.clearInterval(timer) }
+  }, [])
+  const remembered = readPersonalHealthStorageScope()
+  const scope = remembered.kind === 'account' && matchesPersonalHealthAccount(remembered, account) ? remembered : null
+  const blocked = remembered.kind === 'invalid' || (account !== null && !scope) || (account === null && remembered.kind === 'account')
+  const identityKey = scope?.token || 'anonymous'
   const [tab, setTab] = useState<Tab>('cycles')
   return (
     <div className="mx-auto max-w-2xl space-y-5 pb-24">
@@ -357,12 +402,19 @@ export function SleepToolkit() {
         </div>
       </Card>
 
-      {tab === 'cycles' && <CycleAlarm />}
-      {tab === 'nap' && <NapTimer />}
-      {tab === 'consistency' && <ConsistencyScore />}
-      {tab === 'dream' && <DreamJournal />}
-      {tab === 'bedtime' && <BedtimeChecklist />}
-      {tab === 'soundscape' && <SoundscapeGenerator />}
+      {blocked ? (
+        <Card><p role="alert">Session changed. Reopen this page after signing in.</p></Card>
+      ) : (
+        <div key={identityKey}>
+          {!scope && <p className="mb-3 text-xs text-neutral-500">Sign in to save your logs. Guest changes remain only on this page.</p>}
+          {tab === 'cycles' && <CycleAlarm />}
+          {tab === 'nap' && <NapTimer />}
+          {tab === 'consistency' && <ConsistencyScore scope={scope} />}
+          {tab === 'dream' && <DreamJournal scope={scope} />}
+          {tab === 'bedtime' && <BedtimeChecklist scope={scope} />}
+          {tab === 'soundscape' && <SoundscapeGenerator />}
+        </div>
+      )}
 
       <div className="rounded-2xl border border-neutral-100 bg-white p-4 text-center text-[11px] leading-relaxed text-neutral-500 dark:border-white/10 dark:bg-white/5">
         Educational estimates based on general sleep-science heuristics (90-minute cycle length varies

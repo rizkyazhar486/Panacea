@@ -208,6 +208,7 @@ const OWNER: readonly string[] = [
   'GET /api/stats',
   'GET /api/validation/ledger',
   'GET /api/wallet/topups',
+  'GET /api/wallet/withdrawals',
   'POST /api/ai/operator',
   'POST /api/applications/decide',
   'POST /api/connect/tinjau/kredit',
@@ -220,6 +221,7 @@ const OWNER: readonly string[] = [
   'POST /api/notify/user',
   'POST /api/push/broadcast',
   'POST /api/wallet/topups/decide',
+  'POST /api/wallet/withdrawals/:id/reconcile',
 ]
 
 const DATA_GATED: readonly string[] = [
