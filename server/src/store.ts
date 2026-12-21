@@ -1,6 +1,7 @@
 // Minimal file-backed persistence (no native deps). For production swap for a
 // real database (Postgres/SQLite). Suitable for the demo backend.
 import { isSignedCarePlan } from './domains/clinical-records/carePlan.js'
+import type { VisualConsultSession } from './domains/visualConsult/visualConsult.js'
 import { readFileSync, existsSync, appendFileSync, mkdirSync } from 'node:fs'
 import { isiConnect, muatConnect, pasangPenyimpan } from './connect.js'
 import { fileURLToPath } from 'node:url'
@@ -11,6 +12,9 @@ import { tulisAtomik, amankanBerkasRusak, catatBerhasil, catatGagal, BATAS_DOKUM
 import { dokumenInti, muatIrisan, pasangIrisan, pastikanIndeksIrisan, simpanIrisan, VERSI_IRISAN, statistikTulisIrisan, semaiSidikTulis, semaiSidikInti, kanonLengkap } from './irisanPenyimpanan.js'
 import { ambilEncounter, daftarEncounter, daftarRiwayatEncounter, simpanEncounter } from './domains/clinical-records/rekamEncounter.js'
 import { tambahkanLangganan, type LanggananPush } from './domains/push/pushSubscription.js'
+import { kunciRantaiAudit, segelAudit, verifikasiRantaiAudit } from './domains/observability/rantaiAudit.js'
+import { periksaPenyimpananKeluar } from './domains/observability/egressKeluar.js'
+import { bukaTeks, galatKunci, kunciDataDiam, periksaKunciProfil, segelTeks, type KunciDiam } from './domains/security/enkripsiDiam.js'
 
 // Batas kewajaran masukan teks pos (bukan aturan klinis): cukup longgar untuk teks nyata, cukup ketat agar satu akun tak menggembungkan berkas data.
 export const MAKS_CAPTION_POS = 5000
@@ -107,6 +111,10 @@ export interface Clinical {
   rujukanKlinis?: Record<string, import('./modules/labResults/service/labResultsService.js').RujukanRekam>
   /** Penugasan staf (perawat/lab) per pasien: patientId -> id akun staf. Tanpa penugasan, staf tidak melihat data pasien mana pun. */
   penugasanStaf?: Record<string, string[]>
+  /** Kapan tim perawatan klinisi diisi awal dari jejak klinis (sekali saja; setelah itu hanya penugasan eksplisit). */
+  timPerawatanDiisiPada?: string
+  /** Akses darurat (break-glass) klinisi: append-only, terbatas waktu; lihat aksesKlinis.ts. */
+  aksesDarurat?: import('./domains/clinical-records/aksesKlinis.js').AksesDarurat[]
 }
 
 export interface VisitMembership {
@@ -138,6 +146,7 @@ interface DB {
   notifications: Record<string, Notif[]> // userId -> in-app notification inbox
   creatorSubs: { subscriberId: string; authorEmail: string; at: string; expires: string }[]
   manualTopups?: ManualTopup[] // bank-transfer top-up requests awaiting owner approval
+  visualConsults?: VisualConsultSession[] // clinician-approved patient education sessions (no patient identity)
   applications?: Application[] // professional onboarding applications (doctor/writer/verifier)
   healthProfiles?: Record<string, Record<string, any>> // email -> health data blob (manual/wearable)
   labShares?: { id: string; pasienEmail: string; dokterEmail: string; dibuat: string; berakhir: string; dicabut?: string }[]
@@ -169,6 +178,11 @@ interface DB {
   facilityLayouts?: Record<string, import('./domains/facility-architect/facilityStore.js').ServerFacilityLayoutRecord>
   orchestration?: Record<string, unknown> // persistent transactional orchestration runtime state
   spatialFindings?: Record<string, ServerSpatialFindingRecord[]> // persisted Body->EMR 3D volumetric spatial findings per patient
+  /** Project Nusantara: perangkat klinik offline terdaftar dan hasil operasi sinkron (kunci idempoten = sha256). */
+  offlineSync?: {
+    devices: Record<string, import('./modules/offlineSync/service/layananSinkron.js').Perangkat>
+    opResults: Record<string, { digest: string; hasil: import('./modules/offlineSync/domain/sinkronOffline.js').HasilOperasi; at: string }>
+  }
 }
 
 // A real patient/doctor-submitted price for a facility, optionally scoped to
@@ -367,12 +381,23 @@ export function statistikTulisMongo() {
   return { irisan: { ...statistikTulisIrisan }, inti: { ...statistikTulisInti } }
 }
 
+// Kunci enkripsi saat disimpan (PANACEA_DATA_KEY), dibaca sekali. Kunci rusak = berhenti, bukan diam-diam menulis polos.
+let kunciDiamCache: KunciDiam | null | undefined
+function kunciDiam(): KunciDiam | null {
+  if (kunciDiamCache === undefined) {
+    try { kunciDiamCache = kunciDataDiam(process.env) } catch (e) { console.error(`[store] ${(e as Error).message}: refusing to start`); process.exit(1) }
+  }
+  return kunciDiamCache ?? null
+}
+
 function loadFile() {
   if (existsSync(DB_PATH)) {
     try {
-      db = JSON.parse(readFileSync(DB_PATH, 'utf-8'))
+      db = JSON.parse(bukaTeks(readFileSync(DB_PATH, 'utf-8'), kunciDiam(), 'data').teks)
       muatConnect(db.connect)
     } catch (e) {
+      // Berkas terenkripsi tanpa kunci yang cocok: jangan pindahkan, jangan timpa dengan keadaan kosong.
+      if (galatKunci(e)) { console.error(`[store] ${(e as Error).message}: refusing to start`); process.exit(1) }
       // Jangan biarkan simpan berikutnya menimpa berkas rusak dengan keadaan kosong.
       const ke = amankanBerkasRusak(DB_PATH)
       console.error(`[store] data file unreadable (${(e as Error).message}); moved to ${ke ?? '(move failed)'}; starting empty`)
@@ -415,8 +440,9 @@ function simpanSekarang() {
   try { db.connect = isiConnect() } catch { /* modul belum siap */ }
   // Local file (harmless; ephemeral on hosts like Render).
   const teks = JSON.stringify(db, null, 2)
+  const kunci = kunciDiam()
   try {
-    tulisAtomik(DB_PATH, teks)
+    tulisAtomik(DB_PATH, kunci ? segelTeks(teks, kunci, 'data') : teks, kunci ? 0o600 : undefined)
     if (!mongoCol) catatBerhasil(Buffer.byteLength(teks))
   } catch (e) {
     if (!mongoCol) { catatGagal(e); console.error('[store] file save failed:', (e as Error).message) }
@@ -442,7 +468,7 @@ export function arsipkan(nama: 'audit' | 'labAudit' | 'labReviews' | 'careReport
     })
     return true // scheduled, NOT a durability acknowledgement: Mongo async write failures remain an E4 limitation
   }
-  try { mkdirSync(ARSIP_DIR, { recursive: true }); appendFileSync(join(ARSIP_DIR, `${nama}.jsonl`), baris.map((b) => JSON.stringify(b)).join('\n') + '\n'); return true }
+  try { mkdirSync(ARSIP_DIR, { recursive: true }); appendFileSync(join(ARSIP_DIR, `${nama}.jsonl`), baris.map((b) => { const t = JSON.stringify(b); const k = kunciDiam(); return k ? segelTeks(t, k, 'arsip') : t }).join('\n') + '\n'); return true }
   catch (e) { catatGagal(e); console.error(`[store] archive ${nama} failed:`, (e as Error).message); return false }
 }
 
@@ -514,12 +540,18 @@ export async function initStore() {
   // benar-benar sampai ke penyimpanan, bukan hanya yang kebetulan juga
   // menulis catatan audit.
   pasangPenyimpan(save)
+  // Profil rumah sakit wajib mengenkripsi berkas data; kunci rusak menghentikan proses di kunciDiam().
+  try { periksaKunciProfil(process.env) } catch (e) { console.error(`[store] ${(e as Error).message}: refusing to start`); process.exit(1) }
+  kunciDiam()
   const uri = process.env.MONGODB_URI
   if (!uri) {
     loadFile()
     console.log('[store] file mode (set MONGODB_URI for permanent storage)')
     return
   }
+  // Profil rumah sakit: basis data di luar loopback/daftar izin = data pasien keluar. Gagal tertutup sebelum koneksi.
+  // Tanpa URI di log; proses berhenti alih-alih berjalan tanpa penyimpanan.
+  try { periksaPenyimpananKeluar(process.env, uri) } catch (e) { console.error(`[store] ${(e as Error).message}: refusing to start`); process.exit(1) }
   try {
     // Indirect specifier keeps tsc happy even before `npm install` adds the dep.
     const mongo: any = await import('mongodb' as string)
@@ -965,6 +997,28 @@ export function pasienDitugaskan(userId: string): string[] {
   return Object.keys(p).filter((pid) => p[pid]?.includes(userId)).sort()
 }
 export function daftarStaf(): User[] { return db.users.filter((x) => STAFF_ROLES.includes(x.role)) }
+/** Peran yang boleh masuk tim perawatan pasien lewat penugasan pemilik: klinisi (dokter) dan staf perawat/lab. */
+export const CARE_TEAM_ROLES: readonly Role[] = ['dokter', ...STAFF_ROLES]
+export function riwayatAksesDarurat() { return ensureClinical().aksesDarurat ?? [] }
+export function simpanAksesDarurat(a: import('./domains/clinical-records/aksesKlinis.js').AksesDarurat) { (ensureClinical().aksesDarurat ??= []).push(a); save() }
+export function dalamTimPerawatan(patientId: string, userId: string): boolean {
+  const p = ensureClinical().penugasanStaf ?? {}
+  return Object.prototype.hasOwnProperty.call(p, patientId) && Boolean(p[patientId]?.includes(userId))
+}
+/**
+ * Sekali saja: klinisi yang terbukti merawat pasien lama dimasukkan ke tim perawatannya
+ * (lihat timDariJejakKlinis). Penanda disimpan agar pencabutan oleh pemilik tidak dikembalikan saat restart.
+ */
+export function isiAwalTimPerawatan(kini: Date, timDariJejak: (c: Clinical, adalahKlinisi: (id: string) => boolean) => Record<string, string[]>): number {
+  const c = ensureClinical()
+  if (c.timPerawatanDiisiPada) return 0
+  const adalahKlinisi = (id: string) => db.users.some((x) => x.id === id && x.role === 'dokter')
+  let ditambah = 0
+  for (const [pid, ids] of Object.entries(timDariJejak(c, adalahKlinisi))) for (const id of ids) if (tugaskanStaf(pid, id)) ditambah++
+  c.timPerawatanDiisiPada = kini.toISOString()
+  save()
+  return ditambah
+}
 export function tugaskanStaf(patientId: string, userId: string): boolean {
   if (patientId in Object.prototype) return false // id warisan objek (__proto__, constructor, ...) bukan id pasien
   const c = ensureClinical(); const list = ((c.penugasanStaf ??= {})[patientId] ??= [])
@@ -1039,11 +1093,20 @@ export interface AuditEntry {
   userEmail: string
   action: string
   target?: string
+  /** Rantai segel (rantaiAudit.ts): segel butir sebelumnya, segel butir ini, id kunci. */
+  prev?: string
+  h?: string
+  k?: string
 }
+// Dihitung saat pertama dipakai (setelah .env dimuat), bukan saat modul diimpor.
+let kunciRantaiCache: ReturnType<typeof kunciRantaiAudit> | undefined
+const kunciRantai = () => (kunciRantaiCache === undefined ? (kunciRantaiCache = kunciRantaiAudit(process.env)) : kunciRantaiCache)
 export function addAudit(user: User, action: string, target?: string) {
   if (!(db as any).audit) (db as any).audit = []
   const audit: AuditEntry[] = (db as any).audit
-  audit.unshift({ id: uid(), at: new Date().toISOString(), userId: user.id, userEmail: user.email, action, target })
+  const butir: AuditEntry = { id: uid(), at: new Date().toISOString(), userId: user.id, userEmail: user.email, action, target }
+  const k = kunciRantai()
+  audit.unshift(k ? { ...butir, ...segelAudit(butir, audit[0]?.h, k) } : butir)
   // Retain the bounded hot set; archive overflow with the existing clinical-audit sink.
   // Retention/deletion periods remain a separate owner-governed policy decision.
   if (audit.length > 5000) {
@@ -1053,6 +1116,8 @@ export function addAudit(user: User, action: string, target?: string) {
   }
   save()
 }
+/** Verifikasi rantai seluruh jejak audit yang masih di set panas; hanya hitungan dan indeks, tanpa isi. */
+export function verifikasiJejakAudit() { return verifikasiRantaiAudit((db as any).audit ?? [], kunciRantai()) }
 export function getAudit(limit = 200): AuditEntry[] {
   return ((db as any).audit ?? []).slice(0, limit)
 }
@@ -1640,6 +1705,31 @@ export function activeCreatorSubs(subscriberId: string): string[] {
   return (db.creatorSubs ?? [])
     .filter((s) => s.subscriberId === subscriberId && new Date(s.expires).getTime() > now)
     .map((s) => s.authorEmail)
+}
+
+// ── Visual Consultation sessions ────────────────────────────────────────────
+// No patient identity is stored; the share token is the only key a patient holds.
+export function addVisualConsult(row: VisualConsultSession): VisualConsultSession {
+  if (!db.visualConsults) db.visualConsults = []
+  db.visualConsults.unshift(row)
+  save()
+  return row
+}
+export function getVisualConsult(id: string): VisualConsultSession | undefined {
+  return db.visualConsults?.find((s) => s.id === id)
+}
+export function getVisualConsultByToken(token: string): VisualConsultSession | undefined {
+  if (!token) return undefined
+  return db.visualConsults?.find((s) => !!s.shareToken && s.shareToken === token)
+}
+export function listVisualConsultsFor(clinicianId: string): VisualConsultSession[] {
+  return (db.visualConsults ?? []).filter((s) => s.clinicianId === clinicianId).slice(0, 200)
+}
+export function putVisualConsult(row: VisualConsultSession): void {
+  const i = (db.visualConsults ?? []).findIndex((s) => s.id === row.id)
+  if (i < 0) throw new Error('visual consult not found')
+  db.visualConsults![i] = row
+  save()
 }
 
 // ── Manual bank-transfer top-ups ────────────────────────────────────────────
@@ -2258,4 +2348,36 @@ export function reviewSpatialFinding(
     return updated
   }
   return null
+}
+
+// --- Project Nusantara: sinkronisasi offline (modules/offlineSync) ---
+// Hasil operasi disimpan agar unggahan ulang setelah koneksi putus tidak menggandakan tulisan.
+// Batas 20.000 hasil; yang tertua dipangkas lebih dulu. Perangkat tidak pernah dihapus, hanya dicabut.
+const MAKS_HASIL_SINKRON = 20_000
+function simpananSinkron() {
+  return (db.offlineSync ??= { devices: {}, opResults: {} })
+}
+export function ambilPerangkatOffline(id: string) {
+  const d = simpananSinkron().devices
+  return Object.prototype.hasOwnProperty.call(d, id) ? d[id] : undefined
+}
+export function simpanPerangkatOffline(p: import('./modules/offlineSync/service/layananSinkron.js').Perangkat) {
+  simpananSinkron().devices[p.id] = p
+  save()
+}
+export function daftarPerangkatOffline(userId?: string) {
+  return Object.values(simpananSinkron().devices).filter((p) => !userId || p.userId === userId).sort((a, b) => a.enrolledAt.localeCompare(b.enrolledAt))
+}
+export function ambilHasilSinkron(kunci: string) {
+  const r = simpananSinkron().opResults
+  return Object.prototype.hasOwnProperty.call(r, kunci) ? r[kunci] : undefined
+}
+export function simpanHasilSinkron(kunci: string, isi: { digest: string; hasil: import('./modules/offlineSync/domain/sinkronOffline.js').HasilOperasi; at: string }) {
+  const r = simpananSinkron().opResults
+  r[kunci] = isi
+  const kunciSemua = Object.keys(r)
+  if (kunciSemua.length > MAKS_HASIL_SINKRON) {
+    for (const k of kunciSemua.sort((a, b) => r[a]!.at.localeCompare(r[b]!.at)).slice(0, kunciSemua.length - MAKS_HASIL_SINKRON)) delete r[k]
+  }
+  save()
 }

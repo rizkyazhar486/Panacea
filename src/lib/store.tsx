@@ -7,6 +7,7 @@ import { hariIni } from './tanggal'
 import { api, backendEnabled, type BackendPost } from './api'
 import { kirimAtauAntre, kurasAntrean, PERISTIWA_SINKRON, type JenisOperasi, type OperasiKlinis, type TerimaBalasan } from './antreanKlinis'
 import { buildPersistedSnapshot } from './state/storePersistScope'
+import { catatProfilServer, snapshotTanpaTranskripBaru, stateSaatDimuat, stateSaatGantiPasien, stateSaatSesiBerakhir } from './governance/transkripKlinisBrowser'
 import { createListenerSet } from './state/storeSnapshotScope'
 import type {
   AppState,
@@ -341,7 +342,8 @@ function loadSession(): Account | null {
 function load(): AppState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    const base = raw ? { ...seed(), ...JSON.parse(raw) } : seed()
+    // Mode RS: transkrip klinis tersimpan tidak dibaca (lihat governance/transkripKlinisBrowser).
+    const base = raw ? stateSaatDimuat({ ...seed(), ...JSON.parse(raw) }) : seed()
     // Restore a remembered login (<=7 days) OR auto-resume onboarded personal vault without forcing re-login.
     let account = loadSession()
     if (!account) {
@@ -456,8 +458,8 @@ interface Store {
   updateQuestProgress: (patientId: string, id: string, progressCurrent: number) => void
   setQuestStatus: (patientId: string, id: string, status: Quest['status']) => void
   removeQuest: (patientId: string, id: string) => void
-  buyLongevitySub: () => { ok: boolean; reason?: string }
-  buyChronicSub: (plan: 'monthly' | 'lifetime') => { ok: boolean; reason?: string }
+  /** Buy Plus or Pro from the server PNC wallet. The server is the only writer of the expiry. */
+  buySubscription: (plan: 'plus' | 'pro') => Promise<{ ok: boolean; reason?: string }>
   addFood: (f: FoodEntry) => void
   /**
    * Menghapus satu entri makanan.
@@ -570,6 +572,13 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
     return () => window.removeEventListener('online', on)
   }, [])
 
+  // Profil deployment dari server (pertahanan berlapis untuk VITE_PANACEA_DEPLOYMENT_PROFILE):
+  // bila server melapor 'hospital', transkrip klinis berhenti disimpan di peramban ini.
+  useEffect(() => {
+    if (!backendEnabled) return
+    api.health().then((h) => catatProfilServer(h.deploymentProfile)).catch(() => {})
+  }, [])
+
   // Persist everything EXCEPT the session account, so each visit starts at the
   // public landing and the role can be chosen freely (fixes role being "stuck").
   // Heavy media (uploaded photo/video data URLs) is stripped up front rather than
@@ -579,7 +588,7 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
   useEffect(() => {
     const flush = () => {
       const { account: _account, ...rest } = stateRef.current
-      const persist = buildPersistedSnapshot(rest)
+      const persist = buildPersistedSnapshot(snapshotTanpaTranskripBaru(rest))
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(persist))
       } catch {
@@ -651,6 +660,8 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
             // restore it so access persists across devices/reloads.
             if (remote.chronicLifetime) next.chronicLifetime = true
             if (remote.chronicSubExpires) next.chronicSubExpires = remote.chronicSubExpires as string
+            // Server is the only writer of plan expiries: a locally-set Plus date from an older build is not honoured.
+            next.longevitySubExpires = (remote.longevitySubExpires as string | undefined) || undefined
             return next
           })
         }
@@ -722,17 +733,16 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
       activePatient,
       currentUser,
       account: state.account,
-      setActivePatient: (id) => setState((st) => ({ ...st, activePatientId: id })),
+      setActivePatient: (id) => setState((st) => stateSaatGantiPasien(st, id)),
       addPatient: (p) => {
         sinkronKlinis('patient', p.id, p)
-        setState((st) => ({
+        setState((st) => stateSaatGantiPasien({
           ...st,
           patients: [...st.patients, p],
           vitals: { ...st.vitals, [p.id]: [] },
           supportive: { ...st.supportive, [p.id]: [] },
           chats: { ...st.chats, [p.id]: [] },
-          activePatientId: p.id,
-        }))
+        }, p.id))
       },
       addVital: (patientId, vital) => {
         sinkronKlinis('vital', patientId, vital)
@@ -847,7 +857,9 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
         })),
       login: (account) => {
         try { localStorage.removeItem('panacea.explicit_logout.v1') } catch { /* ignore */ }
-        return setState((st) => {
+        return setState((stSebelum) => {
+          // Mode RS: sesi baru dimulai tanpa percakapan sementara sesi sebelumnya.
+          const st = stateSaatSesiBerakhir(stSebelum)
           const identifiedAccount = normalizeLocalHealthIdentity(account)
           // A patient gets their OWN record, built from registration details
           // (no dummy data). Existing self-patient records retain all previously
@@ -894,7 +906,7 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
       logout: () => {
         clearSession()
         try { localStorage.setItem('panacea.explicit_logout.v1', '1') } catch { /* ignore */ }
-        return setState((st) => ({ ...st, account: null }))
+        return setState((st) => stateSaatSesiBerakhir({ ...st, account: null }))
       },
       syncWalletBalance: (balance) =>
         setState((st) => (st.wallet.balance === balance ? st : { ...st, wallet: { ...st.wallet, balance } })),
@@ -1003,55 +1015,25 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
           ...st,
           posts: st.posts.map((p) => (p.id === id ? { ...p, bookmarkedByMe: !p.bookmarkedByMe } : p)),
         })),
-      buyLongevitySub: () => {
-        const now = new Date()
-        const expires = new Date(now.getTime() + 30 * 86400000).toISOString()
-        if (backendEnabled) api.saveSettings({ longevitySubExpires: expires }).catch(() => {})
-        setState((st) => ({
-          ...st,
-          longevitySubExpires: expires,
-          orders: [
-            { id: uid(), category: 'Langganan' as const, title: 'AI Longevity subscription, 30 days', detail: 'AI-powered Longevity score', amountIdr: 49000, status: 'Selesai' as const, at: now.toISOString() },
-            ...st.orders,
-          ],
-          wallet: {
-            balance: st.wallet.balance,
-            transactions: [
-              {
-                id: uid(),
-                type: 'subscription' as TxType,
-                amount: 0,
-                note: 'AI Longevity subscription, 30 days — Rp49,000 (paid)',
-                at: now.toISOString(),
-              },
-              ...st.wallet.transactions,
-            ],
-          },
-        }))
-        return { ok: true }
-      },
-      buyChronicSub: (plan) => {
-        const now = new Date()
-        const lifetime = plan === 'lifetime'
-        const priceIdr = lifetime ? 19900000 : 199000
-        const expires = lifetime ? undefined : new Date(now.getTime() + 30 * 86400000).toISOString()
-        setState((st) => ({
-          ...st,
-          chronicLifetime: lifetime ? true : st.chronicLifetime,
-          chronicSubExpires: lifetime ? st.chronicSubExpires : expires,
-          orders: [
-            { id: uid(), category: 'Langganan' as const, title: lifetime ? 'Chronic Monitoring — Lifetime' : 'Chronic Monitoring, 30 days', detail: 'Daily vital-sign monitoring for chronic and longevity patients', amountIdr: priceIdr, status: 'Selesai' as const, at: now.toISOString() },
-            ...st.orders,
-          ],
-          wallet: {
-            balance: st.wallet.balance,
-            transactions: [
-              { id: uid(), type: 'subscription' as TxType, amount: 0, note: `${lifetime ? 'Chronic Monitoring Lifetime' : 'Chronic Monitoring, 30 days'} — Rp${priceIdr.toLocaleString('en-GB')} (paid)`, at: now.toISOString() },
-              ...st.wallet.transactions,
-            ],
-          },
-        }))
-        return { ok: true }
+      buySubscription: async (plan) => {
+        // No backend (static demo): there is no wallet to charge, so nothing is granted.
+        if (!backendEnabled) return { ok: false, reason: 'Subscriptions need a signed-in account on panaceamed.id.' }
+        try {
+          const r = await api.purchaseSubscription(plan)
+          setState((st) => ({
+            ...st,
+            longevitySubExpires: r.plus.expires ?? st.longevitySubExpires,
+            chronicSubExpires: r.pro.expires ?? st.chronicSubExpires,
+            chronicLifetime: r.pro.lifetime || st.chronicLifetime,
+            wallet: { ...st.wallet, balance: r.balance },
+          }))
+          return { ok: true }
+        } catch (e) {
+          const msg = String((e as Error).message)
+          if (/insufficient_balance/i.test(msg)) return { ok: false, reason: 'Your PNC balance is not enough. Top up by bank transfer in Billing first.' }
+          if (/lifetime_already_covers_pro/i.test(msg)) return { ok: false, reason: 'Your lifetime account already includes Pro.' }
+          return { ok: false, reason: 'Payment failed. Nothing was charged. Please try again.' }
+        }
       },
       toggleFollow: (email) =>
         setState((st) => ({

@@ -215,10 +215,10 @@ export function AstralChartMatrix() {
           >
             ᛒ {bleStatus}
           </button>
-          <Link to="/device-sync" className="inline-flex min-h-[34px] items-center rounded-xl border border-white/15 bg-white/5 px-2.5 font-mono text-[10px] font-bold text-slate-200 hover:border-cyan-400/40">
+          <Link to="/sync" className="inline-flex min-h-[34px] items-center rounded-xl border border-white/15 bg-white/5 px-2.5 font-mono text-[10px] font-bold text-slate-200 hover:border-cyan-400/40">
             Wi-Fi · Watch
           </Link>
-          <Link to="/scan-lab" className="inline-flex min-h-[34px] items-center rounded-xl border border-white/15 bg-white/5 px-2.5 font-mono text-[10px] font-bold text-slate-200 hover:border-cyan-400/40">
+          <Link to="/scan" className="inline-flex min-h-[34px] items-center rounded-xl border border-white/15 bg-white/5 px-2.5 font-mono text-[10px] font-bold text-slate-200 hover:border-cyan-400/40">
             Scan Lab
           </Link>
           <Link to="/health-data" className="inline-flex min-h-[34px] items-center rounded-xl border border-white/15 bg-white/5 px-2.5 font-mono text-[10px] font-bold text-slate-200 hover:border-cyan-400/40">

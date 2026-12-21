@@ -142,7 +142,7 @@ export function CareEpisodePage() {
             Draft a plan in the <b>AI Chatbot</b> or start in <b>Visit OS</b>, then track it here as a full care journey.
           </p>
           <div className="mt-4 flex justify-center gap-3">
-            <Link to="/visit">
+            <Link to="/visit-os">
               <Button>Open Visit OS</Button>
             </Link>
             <Link to="/chatbot">
@@ -194,7 +194,7 @@ export function CareEpisodePage() {
         />
         <div className="flex flex-wrap items-center gap-2 self-start" data-planning-nav="v1">
           <Link
-            to="/visit"
+            to="/visit-os"
             className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-neutral-300 dark:border-white/10 bg-neutral-100 dark:bg-white/5 px-3 py-1.5 text-xs font-bold text-neutral-700 dark:text-white/70 transition hover:bg-neutral-200 dark:hover:bg-white/10 hover:text-neutral-900 dark:hover:text-white"
           >
             ← Visit OS
@@ -1593,7 +1593,7 @@ function EdenLifeStorySection({
           </p>
         </div>
         <Link
-          to="/mental/life-story"
+          to="/jiwa?t=kisah"
           className="inline-flex items-center rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-1 text-[11px] font-semibold text-cyan-700 dark:text-cyan-300 hover:bg-cyan-500/20 shrink-0"
         >
           Open Life Story →
@@ -1854,7 +1854,7 @@ function EdenSupportCircleSection({
           </p>
         </div>
         <Link
-          to="/social/komunitas"
+          to="/community"
           className="inline-flex items-center rounded-lg border border-pink-500/30 bg-pink-500/10 px-2.5 py-1 text-[11px] font-semibold text-pink-700 dark:text-pink-300 hover:bg-pink-500/20 shrink-0"
         >
           Open Circle of Care →
@@ -2014,7 +2014,7 @@ function EdenReflectionSanctuarySection({
           </p>
         </div>
         <Link
-          to="/mental"
+          to="/jiwa"
           className="inline-flex items-center rounded-lg border border-sky-500/30 bg-sky-500/10 px-2.5 py-1 text-[11px] font-semibold text-sky-700 dark:text-sky-300 hover:bg-sky-500/20 shrink-0"
         >
           Open Peace Sanctuary →

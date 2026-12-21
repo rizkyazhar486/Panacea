@@ -59,7 +59,7 @@ export function RecentLabClosureCard() {
           </div>
         </div>
         <Link
-          to="/lab-results"
+          to="/doctor-review/lab-results"
           className="rounded-lg px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-white"
         >
           {tr('Open all')} →
@@ -78,7 +78,7 @@ export function RecentLabClosureCard() {
           </p>
           <div className="mt-3.5 flex justify-center gap-2">
             <Link
-              to="/lab-results"
+              to="/doctor-review/lab-results"
               className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700 active:scale-95"
             >
               + {tr('New lab entry')}

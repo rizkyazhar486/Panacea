@@ -112,10 +112,17 @@ const BROWSER_HOST =
   typeof globalThis !== 'undefined' && 'location' in globalThis
     ? String((globalThis as { location?: { hostname?: string } }).location?.hostname ?? '')
     : ''
-const API = resolveApiOrigin(import.meta.env.VITE_API_URL as string | undefined, BROWSER_HOST)
+const API = import.meta.env?.VITE_STATIC_BODY_PREVIEW === true ? '' : resolveApiOrigin(import.meta.env.VITE_API_URL as string | undefined, BROWSER_HOST)
 export const API_BASE = API
 export const backendEnabled = Boolean(API)
 
+export interface SubscriptionStatus {
+  tier: 'free' | 'plus' | 'pro'
+  plus: { active: boolean; expires: string | null }
+  pro: { active: boolean; expires: string | null; lifetime: boolean }
+  plans?: { id: 'plus' | 'pro'; name: string; priceIdr: number; pricePnc: number | null; days: number }[]
+  balance: number
+}
 export interface IzinLabKlien { id: string; dokterEmail: string; dibuat: string; berakhir: string; dicabut?: string }
 export interface FhirObservasiLab {
   id: string
@@ -147,6 +154,11 @@ export interface Health {
    * bukan berarti aman.
    */
   penyimpanan?: 'mongo' | 'berkas'
+  /**
+   * Profil deployment server. 'hospital' berarti transkrip klinis tidak boleh
+   * disimpan atau diekspor dari peramban. Tidak ada pada server versi lama.
+   */
+  deploymentProfile?: 'public' | 'hospital'
   aiConsultPnc?: number
   tokenToIdr: number
   midtransClientKey: string | null
@@ -642,6 +654,9 @@ export const api = {
   getSportsLeagues: () => req<{ leagues: { id: string; label: string }[]; unavailable: { leagueId: string; label: string; unavailable: true; reason: string }[] }>('/api/sports/leagues'),
   getClinicalCalcAccess: () =>
     req<{ unlocked: boolean; free: boolean; limit: number; slotsLeft: number; pricePnc: number; priceIdr: number }>('/api/clinical-calculators/access'),
+  getSubscriptions: () => req<SubscriptionStatus>('/api/subscriptions/me'),
+  purchaseSubscription: (plan: 'plus' | 'pro') =>
+    req<SubscriptionStatus & { ok: true; plan: 'plus' | 'pro'; expires: string }>('/api/subscriptions/purchase-pnc', { method: 'POST', body: JSON.stringify({ plan }) }),
   unlockClinicalCalcPnc: () =>
     req<{ ok: boolean; unlocked: boolean; balance: number }>('/api/clinical-calculators/unlock-pnc', { method: 'POST' }),
   getSportsScores: (league: string, dates?: string) =>

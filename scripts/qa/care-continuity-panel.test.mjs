@@ -320,7 +320,7 @@ test('VisitOS & CareEpisode: establishes bi-directional navigation for longitudi
     'VisitOS related clinical tools must link to /care-episode'
   )
 
-  // CareEpisode imports PanaceaZoneNav and links to /visit
+  // CareEpisode imports PanaceaZoneNav and links to /visit-os
   assert.match(
     episodeSrc,
     /import\s+\{[^}]*PanaceaZoneNav[^}]*\}\s+from\s+['"]\.\.\/\.\.\/components\/PanaceaZoneNav['"]/,
@@ -328,8 +328,8 @@ test('VisitOS & CareEpisode: establishes bi-directional navigation for longitudi
   )
   assert.match(
     episodeSrc,
-    /<Link[^>]*to="\/visit"/,
-    'CareEpisode must link back to /visit'
+    /<Link[^>]*to="\/visit-os"/,
+    'CareEpisode must link back to Visit OS (/visit-os; there is no /visit route)'
   )
   assert.match(
     episodeSrc,
