@@ -158,3 +158,27 @@ export function notificationFullTime(iso: string): string {
     hour: '2-digit', minute: '2-digit',
   })
 }
+
+/** How long a high-priority smart signal stays in Home's "Needs you now". */
+export const PRIORITY_NOW_SMART_WINDOW_MS = 48 * 60 * 60 * 1000
+
+/**
+ * Home's "Needs you now" list: unread server items (account, review and care
+ * updates the person has not opened yet) and high-priority smart signals from
+ * the last 48 hours. High priority first, then newest. Nothing else qualifies,
+ * so an empty result means nothing needs the person right now.
+ */
+export function priorityNow(items: UnifiedNotification[], nowMs: number, limit = 3): UnifiedNotification[] {
+  const time = (n: UnifiedNotification) => {
+    const t = Date.parse(n.at)
+    return Number.isFinite(t) ? t : 0
+  }
+  return items
+    .filter((n) => {
+      if (n.source === 'server') return !n.read
+      const age = nowMs - time(n)
+      return n.priority === 'high' && time(n) > 0 && age >= 0 && age <= PRIORITY_NOW_SMART_WINDOW_MS
+    })
+    .sort((a, b) => Number(b.priority === 'high') - Number(a.priority === 'high') || time(b) - time(a))
+    .slice(0, Math.max(0, limit))
+}

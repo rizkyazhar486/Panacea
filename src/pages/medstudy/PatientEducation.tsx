@@ -12,25 +12,32 @@ export function PatientEducation() {
   const record = state.records[pid]
   const sheet = state.education[pid]
   const [busy, setBusy] = useState(false)
+  const [genErr, setGenErr] = useState('')
   const diagnosis = record?.problems[0]?.title ?? patient.chronicConditions[0] ?? 'Health condition'
 
   async function gen() {
     setBusy(true)
-    const vitals = state.vitals[pid] ?? []
-    const s = await generateEducation(
-      state.settings,
-      { patient, latestVitals: vitals[vitals.length - 1], supportive: state.supportive[pid] ?? [] },
-      diagnosis,
-    )
-    saveEducation(pid, s)
-    sendEmail({
-      id: uid(),
-      to: account?.email ?? '',
-      subject: `Health education: ${diagnosis}`,
-      body: `An education summary and self-care guidance for ${diagnosis} is now available in your account and has been sent to this email address.`,
-      at: new Date().toISOString(),
-    })
-    setBusy(false)
+    setGenErr('')
+    try {
+      const vitals = state.vitals[pid] ?? []
+      const s = await generateEducation(
+        state.settings,
+        { patient, latestVitals: vitals[vitals.length - 1], supportive: state.supportive[pid] ?? [] },
+        diagnosis,
+      )
+      saveEducation(pid, s)
+      sendEmail({
+        id: uid(),
+        to: account?.email ?? '',
+        subject: `Health education: ${diagnosis}`,
+        body: `An education summary and self-care guidance for ${diagnosis} has been saved in your in-app outbox (no external email was sent).`,
+        at: new Date().toISOString(),
+      })
+    } catch {
+      setGenErr('AI education generation is unavailable right now. No generic template was saved — ask your clinician for diagnosis-specific guidance.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -53,6 +60,7 @@ export function PatientEducation() {
             <IconSparkle size={16} /> {busy ? 'Preparing…' : sheet ? 'Update' : 'Prepare education'}
           </Button>
         </div>
+        {genErr && <p role="alert" className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700 dark:bg-red-500/10 dark:text-red-300">{genErr}</p>}
         {!sheet ? (
           <p className="mt-3 text-sm text-neutral-500">
             Press <b>Prepare education</b> to show an explanation of <b>{diagnosis}</b> and how to look after your health.

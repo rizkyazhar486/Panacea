@@ -242,8 +242,7 @@ export async function draftEMR(
 // AI verification of an uploaded material / AI-EMR template (Claude gatekeeper).
 export async function verifyMaterial(settings: AISettings, m: Material): Promise<AIReview> {
   if (!aiAvailable()) {
-    await wait(1100)
-    return demoVerify(m)
+    throw new Error('ai_verification_unavailable')
   }
   const msgs = [
     {
@@ -251,13 +250,15 @@ export async function verifyMaterial(settings: AISettings, m: Material): Promise
       content: `Review the suitability of this medical material for sale on a medical education platform. Assess accuracy, currency, clinical safety, and completeness. Title: "${m.title}". Category: ${m.category}. Track: ${m.exam}. Specialty: ${m.specialty}. Description: ${m.description}.\n\nOutput ONLY minified JSON: {"verdict":"approved"|"revise","score":0-100,"notes":"brief reason in English"}`,
     },
   ]
-  try {
-    const raw = await callClaude(settings, msgs)
-    const j = extractJson(raw) as { verdict: 'approved' | 'revise'; score: number; notes: string }
-    return { ...j, at: new Date().toISOString() }
-  } catch {
-    return demoVerify(m)
+  const raw = await callClaude(settings, msgs)
+  const j = extractJson(raw) as { verdict?: unknown; score?: unknown; notes?: unknown }
+  const verdict = j?.verdict
+  const score = j?.score
+  const notes = typeof j?.notes === 'string' ? j.notes.trim() : ''
+  if ((verdict !== 'approved' && verdict !== 'revise') || typeof score !== 'number' || !Number.isFinite(score) || score < 0 || score > 100 || !notes) {
+    throw new Error('ai_verification_invalid_response')
   }
+  return { verdict, score: Math.round(score), notes, at: new Date().toISOString() }
 }
 
 // Patient-facing disease education (brief + deep), for subscribers' patients.
@@ -267,8 +268,7 @@ export async function generateEducation(
   diagnosis: string,
 ): Promise<EducationSheet> {
   if (!aiAvailable()) {
-    await wait(1000)
-    return demoEducation(diagnosis)
+    throw new Error('ai_education_unavailable')
   }
   const msgs = [
     {
@@ -280,50 +280,25 @@ export async function generateEducation(
       content: `${contextBlock(ctx)}\n\nWrite PATIENT EDUCATION in ENGLISH only (plain language, empathetic) for the diagnosis: "${diagnosis}". Brief but substantive, so the patient understands their condition and how to take care of their health. Do not write a translation into another language and do not use | as a language separator.\n\nOutput ONLY minified JSON: {"diagnosis":string,"ringkas":string,"mendalam":string,"caraMenjaga":string[],"tandaBahaya":string[]}`,
     },
   ]
-  try {
-    // Education uses the EMR/GLM model. Backend routes "opus" → GLM (EMR_MODEL).
-    const raw = await callClaude(settings, msgs, '', 'claude-opus-5-5')
-    const j = extractJson(raw) as Omit<EducationSheet, 'generatedAt'>
-    return { ...j, generatedAt: new Date().toISOString() }
-  } catch {
-    return demoEducation(diagnosis)
+  // Education uses the EMR/GLM model. Backend routes "opus" → GLM (EMR_MODEL).
+  const raw = await callClaude(settings, msgs, '', 'claude-opus-5-5')
+  const j = extractJson(raw) as Partial<Omit<EducationSheet, 'generatedAt'>>
+  const validList = (v: unknown): v is string[] => Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === 'string' && x.trim().length > 0)
+  if (
+    typeof j?.diagnosis !== 'string' || !j.diagnosis.trim()
+    || typeof j?.ringkas !== 'string' || !j.ringkas.trim()
+    || typeof j?.mendalam !== 'string' || !j.mendalam.trim()
+    || !validList(j?.caraMenjaga)
+    || !validList(j?.tandaBahaya)
+  ) {
+    throw new Error('ai_education_invalid_response')
   }
-}
-
-function wait(ms: number) {
-  return new Promise((r) => setTimeout(r, ms))
-}
-
-function demoVerify(m: Material): AIReview {
-  const score = 78 + (m.title.length % 18)
   return {
-    verdict: score >= 80 ? 'approved' : 'approved',
-    score: Math.min(96, score),
-    notes:
-      '⚠️ Demo Mode. Content appears consistent with current guidelines; citations & doses to be confirmed by a specialist verifier.',
-    at: new Date().toISOString(),
-  }
-}
-
-function demoEducation(diagnosis: string): EducationSheet {
-  return {
-    diagnosis,
-    ringkas: `⚠️ Demo Mode. ${diagnosis} is a condition that needs to be understood and controlled together with your medical team. With regular treatment and a healthy lifestyle, your quality of life can be maintained.`,
-    mendalam:
-      'This condition develops from an interaction of risk factors (genetic, lifestyle, environmental) that gradually affect organ function. Understanding your triggers, recognizing early symptoms, and adhering to therapy help prevent complications and extend your healthy years (healthspan).',
-    caraMenjaga: [
-      'Take medication on schedule; do not stop without your doctor\'s advice.',
-      'Eat a balanced diet — reduce salt, sugar, and saturated fat.',
-      'Regular physical activity (e.g. 30 minutes of brisk walking, 5x/week).',
-      'Get 7–8 hours of sleep and manage stress.',
-      'Monitor your vital signs at home and note any symptoms.',
-    ],
-    tandaBahaya: [
-      'Severe shortness of breath or chest pain.',
-      'Loss of consciousness or sudden confusion.',
-      'High fever that does not improve.',
-      'Symptoms worsening quickly — seek care immediately.',
-    ],
+    diagnosis: j.diagnosis.trim(),
+    ringkas: j.ringkas.trim(),
+    mendalam: j.mendalam.trim(),
+    caraMenjaga: j.caraMenjaga.map((x) => x.trim()),
+    tandaBahaya: j.tandaBahaya.map((x) => x.trim()),
     generatedAt: new Date().toISOString(),
   }
 }

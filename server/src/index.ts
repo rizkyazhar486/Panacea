@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID, randomBytes } from 'node:crypto'
 import { middlewareObservabilitas, ringkasanObservabilitas, jalurAman, egressPerRute } from './domains/observability/observabilitas.js'
 import { pasangHealthRingan } from './domains/observability/healthRingan.js'
 import { bungkusFetch, ringkasanEgressKeluar, kebijakanEgressProfil } from './domains/observability/egressKeluar.js'
@@ -23,6 +23,7 @@ import {
   balance,
   txsFor,
   credit,
+  settleSubscriptionDurable,
   listPosts,
   addPost,
   listFacilityPrices,
@@ -91,6 +92,7 @@ import {
   getHealthWebhookToken,
   rotateHealthWebhookToken,
   revokeHealthWebhookToken,
+  isDuplicateWebhookPayload,
   emailForWebhookToken,
   cariOrang,
   getSportsFavorites,
@@ -174,6 +176,9 @@ import {
   evaluateServerCodeMaxEncounter,
 } from './domains/clinical-records/codemaxDoctorSdkRuntime.js'
 import { createPayment, confirmPayment, paymentWebhook, orderStatus, normalizeTopUpPnc } from './domains/payments/payments.js'
+import { ORGAN_CATALOG, TEACH_BACK_PROMPTS, validateDraft, approveSession, isShareable, publicView, validateAnswers, type VisualConsultSession } from './domains/visualConsult/visualConsult.js'
+import { addVisualConsult, getVisualConsult, getVisualConsultByToken, listVisualConsultsFor, putVisualConsult } from './store.js'
+import { SUBSCRIPTION_PLANS, planPricePnc, entitlementsFrom } from './domains/payments/subscriptions.js'
 import { disburse, irisLive } from './iris.js'
 import { KATALOG, KATEGORI } from './domains/push/healthMetrics.js'
 import { validasiLogLab, validasiCapWaktu, terimaTulisan } from './domains/clinical-records/labLog.js'
@@ -184,6 +189,8 @@ import { susunRencana, susunLaporan, laporanKeBundelFhir, signCarePlan, isSigned
 import { putusanPengingatCek, PESAN_PENGINGAT_CEK } from './domains/push/pengingatCek.js'
 import { penyimpananSehat, status as statusSimpan } from './simpanAman.js'
 import { pasangRuteHasilLab } from './modules/labResults/http/routes.js'
+import { pasangRuteSinkronOffline } from './modules/offlineSync/http/routes.js'
+import { ambilPerangkatOffline, simpanPerangkatOffline, daftarPerangkatOffline, ambilHasilSinkron, simpanHasilSinkron } from './store.js'
 import {
   applyServerBedTransition,
   canReadFacilityLayouts,
@@ -198,6 +205,7 @@ import { pemeriksaanTetapSama, terapkanSimpanRekam, tandaTanganDitolak, tutupKun
 import { sambung, protokolKini, susunPenilaian, susunKeselamatan, susunAdjudikasi, susunUsabilitas, type IdentitasPenilai } from './domains/clinical-records/validasiLedger.js'
 import { parseHealthWebhookPayload, extractHeartRateSeries, extractSleepSessions, newestSampleDate } from './domains/push/healthWebhook.js'
 import { readBuildCommit } from './shared/buildInfo.js'
+import { tzOffsetMenit } from './shared/userLocalTime.js'
 import { deliverThenCommitAlertState, checkHrZoneAlert, checkBedtimeReminder, checkWorkoutReminder, suggestedBedtime, ZONES } from './domains/push/healthAlerts.js'
 import { fetchLeagueScoreboard, fetchF1Info, fetchMotoGpInfo, LEAGUES, UNAVAILABLE } from './domains/lifestyle/sports.js'
 import { checkPrayerReminder } from './domains/lifestyle/salat.js'
@@ -319,6 +327,9 @@ app.get('/api/health', (_req, res) => {
     // deploy ulang berikutnya — aplikasi mengatakannya, bukan menunggu orang
     // menemukannya sendiri saat gagal masuk.
     penyimpanan: modePenyimpanan(),
+    // Profil deployment (bukan data pasien). Selain 'public' dilaporkan 'hospital' — sama
+    // dengan kebijakan egress — supaya frontend berhenti menyimpan transkrip klinis di peramban.
+    deploymentProfile: (process.env.PANACEA_DEPLOYMENT_PROFILE ?? 'public') === 'public' ? 'public' : 'hospital',
     irisan: modeIrisan(),
     // Kesehatan simpan: tanpa pesan galat (bisa memuat nama host) di endpoint publik.
     penyimpananSehat: penyimpananSehat(),
@@ -532,6 +543,120 @@ app.post('/api/clinical-calculators/unlock-pnc', requireAuth, (req, res) => {
   saveSettings(u.id, { clinicalCalcUnlocked: true })
   res.json({ ok: true, unlocked: true, balance: balance(u.id) })
 })
+
+// --- Visual Consultation (every organ system on the shared twin) ---
+// Keep approvals, teach-back and link responses out of shared caches.
+app.use('/api/visual-consult', (_req, res, next) => {
+  res.setHeader('Cache-Control', 'private, no-store')
+  res.setHeader('Referrer-Policy', 'no-referrer')
+  next()
+})
+// Verified clinician drafts and approves; the patient opens the approved text by
+// link/QR without an account and answers teach-back. See domains/visualConsult.
+const visualConsultPublicLimiter = rateLimit({ windowMs: 15 * 60_000, max: 60, standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' } })
+const wajibDokter = (u: User, res: express.Response): boolean => {
+  if (u.role === 'dokter') return true
+  res.status(403).json({ error: 'verified clinician role required' }); return false
+}
+app.get('/api/visual-consult/catalog', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  if (!wajibDokter(u, res)) return
+  res.json({ organs: ORGAN_CATALOG, teachBack: TEACH_BACK_PROMPTS })
+})
+app.get('/api/visual-consult/sessions', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  if (!wajibDokter(u, res)) return
+  res.json({ sessions: listVisualConsultsFor(u.id) })
+})
+app.post('/api/visual-consult/sessions', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  if (!wajibDokter(u, res)) return
+  const v = validateDraft(req.body)
+  if (!v.ok) { res.status(400).json({ error: v.error }); return }
+  const row: VisualConsultSession = { id: uid(), clinicianId: u.id, clinicianName: u.name, ...v.draft, status: 'draft', createdAt: new Date().toISOString(), responses: [] }
+  addVisualConsult(row)
+  addAudit(u, 'visual_consult.draft', `${row.id} · ${row.organKey}`)
+  res.json({ ok: true, session: row })
+})
+app.post('/api/visual-consult/sessions/:id/approve', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  if (!wajibDokter(u, res)) return
+  const s = getVisualConsult(String(req.params.id))
+  if (!s) { res.status(404).json({ error: 'not_found' }); return }
+  const r = approveSession(s, u.id, new Date(), randomBytes(24).toString('base64url'))
+  if (!r.ok) { res.status(r.status).json({ error: r.error }); return }
+  putVisualConsult(r.session)
+  addAudit(u, 'visual_consult.approve', r.session.id)
+  res.json({ ok: true, session: r.session, sharePath: `/#/konsultasi-visual/${r.session.shareToken}` })
+})
+app.post('/api/visual-consult/sessions/:id/revoke', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  if (!wajibDokter(u, res)) return
+  const s = getVisualConsult(String(req.params.id))
+  if (!s || s.clinicianId !== u.id) { res.status(404).json({ error: 'not_found' }); return }
+  if (s.status === 'revoked') { res.json({ ok: true, session: s }); return }
+  const next: VisualConsultSession = { ...s, status: 'revoked', revokedAt: new Date().toISOString() }
+  putVisualConsult(next)
+  addAudit(u, 'visual_consult.revoke', s.id)
+  res.json({ ok: true, session: next })
+})
+app.post('/api/visual-consult/sessions/:id/responses/:rid/review', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  if (!wajibDokter(u, res)) return
+  const s = getVisualConsult(String(req.params.id))
+  if (!s || s.clinicianId !== u.id) { res.status(404).json({ error: 'not_found' }); return }
+  const i = s.responses.findIndex((r) => r.id === String(req.params.rid))
+  if (i < 0) { res.status(404).json({ error: 'not_found' }); return }
+  const b = req.body as { understood?: unknown; note?: unknown }
+  if (typeof b?.understood !== 'boolean') { res.status(400).json({ error: 'understood_required' }); return }
+  const note = typeof b.note === 'string' ? b.note.trim().slice(0, 500) : undefined
+  const responses = s.responses.map((r, j) => (j === i ? { ...r, review: { at: new Date().toISOString(), understood: b.understood as boolean, ...(note ? { note } : {}) } } : r))
+  putVisualConsult({ ...s, responses })
+  addAudit(u, 'visual_consult.review', `${s.id} · ${b.understood ? 'understood' : 'needs_review'}`)
+  res.json({ ok: true, response: responses[i] })
+})
+app.get('/api/visual-consult/shared/:token', visualConsultPublicLimiter, (req, res) => {
+  const s = getVisualConsultByToken(String(req.params.token))
+  if (!isShareable(s, new Date())) { res.status(404).json({ error: 'not_found_or_expired' }); return }
+  res.setHeader('Cache-Control', 'no-store')
+  res.json(publicView(s))
+})
+app.post('/api/visual-consult/shared/:token/teach-back', visualConsultPublicLimiter, (req, res) => {
+  const s = getVisualConsultByToken(String(req.params.token))
+  const now = new Date()
+  if (!isShareable(s, now)) { res.status(404).json({ error: 'not_found_or_expired' }); return }
+  const v = validateAnswers(req.body, s.responses.length, now)
+  if (!v.ok) { res.status(v.status).json({ error: v.error }); return }
+  putVisualConsult({ ...s, responses: [...s.responses, { id: uid(), ...v.response }] })
+  res.json({ ok: true })
+})
+
+// Plus / Pro subscriptions, paid from the PNC wallet (funded by an owner-approved
+// bank transfer or the existing order flow). The server is the only writer of
+// the expiry; a refusal changes nothing. See domains/payments/subscriptions.ts.
+app.get('/api/subscriptions/me', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  const plans = Object.values(SUBSCRIPTION_PLANS).map((p) => ({ id: p.id, name: p.name, priceIdr: p.priceIdr, pricePnc: planPricePnc(p, config.tokenToIdr) ?? null, days: p.days }))
+  res.json({ accountId: u.id, ...entitlementsFrom(getSettings(u.id), new Date()), plans, balance: balance(u.id) })
+})
+const purchasePnc = async (req: express.Request, res: express.Response) => {
+  const u = (req as express.Request & { user: User }).user
+  const header = req.get('Idempotency-Key')
+  if (header !== undefined && req.body?.purchaseId !== undefined && header !== req.body.purchaseId) {
+    res.status(400).json({ error: 'conflicting_purchase_ids' }); return
+  }
+  if (req.body?.accountId !== undefined && req.body.accountId !== u.id) {
+    res.status(409).json({ error: 'subscription_account_changed' }); return
+  }
+  try {
+    const result = await settleSubscriptionDurable(u, req.body?.plan, header ?? req.body?.purchaseId, config.tokenToIdr)
+    res.status(result.status).json(result.body)
+  } catch {
+    res.status(503).json({ error: 'subscription_commit_failed' })
+  }
+}
+app.post('/api/subscriptions/purchase-pnc', requireAuth, purchasePnc)
+app.post('/api/subscriptions/purchase-pnc/v2', requireAuth, purchasePnc)
 
 // --- auth ---
 app.post('/api/auth/google', googleLogin)
@@ -1062,6 +1187,34 @@ pasangRuteHasilLab(app, {
   audit: (u, aksi, target) => addAudit(u as User, aksi, target),
 })
 
+// Project Nusantara: sinkronisasi kunjungan offline (Puskesmas/daerah tanpa internet). Aturan simpan
+// rekam dan akses pasien SAMA dengan /api/clinical/record; perangkat offline tidak bisa menandatangani.
+pasangRuteSinkronOffline(app, {
+  requireAuth,
+  repo: {
+    ambilRekam: (pid, rid) => getRecord(pid, rid),
+    simpanRekam: (pid, rekam, arsip) => saveRecord(pid, rekam, arsip),
+    pasienAda: (pid) => getClinical().patients.some((p) => p?.id === pid),
+    tambahPasien: (p) => addPatient(p),
+    ambilHasil: ambilHasilSinkron,
+    simpanHasil: simpanHasilSinkron,
+    ambilPerangkat: ambilPerangkatOffline,
+    simpanPerangkat: simpanPerangkatOffline,
+  },
+  aturan: { pemeriksaanTetapSama, terapkanSimpanRekam },
+  daftarPerangkat: daftarPerangkatOffline,
+  daftarRekam: (pid) => getRecords(pid),
+  bolehPasien: (u, pid) => bolehPasien(u as User, pid),
+  // Sama dengan POST /api/clinical/patient: hanya dokter, id baru, bukan id diri/cadangan.
+  bolehBuatPasienBaru: (u, pid) => u.role === 'dokter' && pid.length > 0 && pid.length <= 96 && !pid.startsWith('self-')
+    && !idPasienDicadangkan(pid) && !getClinical().patients.some((p) => p?.id === pid),
+  masukkanKeTim: (pid, userId) => { tugaskanStaf(pid, userId) },
+  isOwner: (u) => isOwner(u as User),
+  audit: (u, aksi, target) => addAudit(u as User, aksi, target),
+  now: () => new Date(),
+  newId: (p) => `${p}-${randomUUID()}`,
+})
+
 // Tautan pasien praktik -> akun pasien, disetujui pasien lewat kode sekali pakai.
 app.post('/api/clinical/patient/:patientId/link-code', requireAuth, (req, res) => {
   const actor = (req as express.Request & { user: User }).user
@@ -1541,6 +1694,20 @@ app.post('/api/health-webhook/:token', (req, res) => {
   console.log(`[health-webhook] ${penandaLog(config.jwtSecret, email)}: groups=${Array.isArray(rawMetrics) ? rawMetrics.length : 0} workouts=${workoutCount} matched=${Object.keys(mapped).length}`)
 
   try {
+    const payloadSha256 = createHash('sha256').update(JSON.stringify(req.body ?? null)).digest('hex')
+    if (isDuplicateWebhookPayload(email, payloadSha256)) {
+      res.status(200).json({
+        ok: true,
+        deduplicated: true,
+        imported: 0,
+        hrSamples: 0,
+        sleepNights: 0,
+        workoutsSaved: 0,
+        hrNotifications: 0,
+        payloadSha256Prefix: payloadSha256.slice(0, 16),
+      })
+      return
+    }
     // Series FIRST, and unconditionally. Health Auto Export sends one Data Type
     // per automation, so a "Workouts" automation arrives with data.workouts and
     // NO data.metrics at all. Bailing out on an empty metric map would have
@@ -1579,6 +1746,7 @@ app.post('/api/health-webhook/:token', (req, res) => {
       sleepNights: tidurBaru,
       matched: Object.keys(mapped),
       newestSampleDate: diukurPada,
+      payloadSha256,
     })
 
     if (!Object.keys(mapped).length) {
@@ -1643,7 +1811,12 @@ app.get('/api/hr-notifications', requireAuth, (req, res) => {
 // Why is nothing arriving? Answers with named settings, not vague advice.
 app.get('/api/health-sync/diagnosis', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
-  res.json({ ...diagnoseSync(u.email), recent: getWebhookDeliveries(u.email).slice(-10).reverse() })
+  const tzMenit = tzOffsetMenit(getSettings(u.id))
+  res.json({
+    ...diagnoseSync(u.email, Date.now(), tzMenit),
+    active: Boolean(peekHealthWebhookToken(u.email)),
+    recent: getWebhookDeliveries(u.email).slice(-10).reverse(),
+  })
 })
 
 // Heart-rate log. `since` is epoch ms; defaults to the last 24 hours so a

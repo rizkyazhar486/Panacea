@@ -2,12 +2,14 @@ import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 
 import { useSearchParams } from 'react-router-dom'
 import { HomeCommandDeck } from '../components/HomeCommandDeck'
 import { HomeHealthBrief } from '../components/HomeHealthBrief'
+import { HomePriorityNow } from '../components/dashboard/HomePriorityNow'
 import { HomeLiveWidgetRail } from '../components/HomeLiveWidgetRail'
 import { HomeRecoveryVisuals } from '../components/HomeRecoveryVisuals'
 import { HomeEssentialTools } from '../components/HomeEssentialTools'
 import { HomeVisualLanding } from '../components/HomeVisualLanding'
 import { RelWidgetRumah } from '../components/RelWidgetRumah'
 import { SuperPageLauncher } from '../components/SuperPageLauncher'
+import { HomeRoleEntry } from '../components/dashboard/HomeRoleEntry'
 import { PanaceaImageSlider } from '../components/PanaceaImageSlider'
 import { ThinkingOrb } from '../components/ThinkingOrb'
 import { SimpleModeInvite } from '../domains/simple-mode'
@@ -252,11 +254,13 @@ export function HomeSocialWorkspace() {
                   <span className="shrink-0 text-[12px] font-semibold" style={{ color: 'var(--accent-brand)' }}>View →</span>
                 </button>
                 <HomeHealthBrief />
+                <HomePriorityNow />
                 <div className="space-y-1.5">
                   <HomeVisualLanding />
                   <HomeEssentialTools />
                 </div>
                 <SuperPageLauncher />
+                <HomeRoleEntry />
               </div>
             </div>
           </div>

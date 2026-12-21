@@ -293,7 +293,9 @@ export function analyzeSoapToIcd(input: SoapToIcdRequest): SoapToIcdResult {
 }
 
 export function analyzeIcdToInaCbg(input: InaCbgRequest): InaCbgAnalysisResult {
-  const code = input.primaryIcd10.trim().toUpperCase() || 'Z09.8'
+  const normalizedCode = input.primaryIcd10.trim().toUpperCase()
+  const isMissingPrimary = normalizedCode === '' || normalizedCode === 'UNCLASSIFIED'
+  const code = isMissingPrimary ? 'UNCLASSIFIED' : normalizedCode
   const forms = input.forms ?? []
   const labs = input.labs ?? []
   const rads = input.radiology ?? []
@@ -302,19 +304,58 @@ export function analyzeIcdToInaCbg(input: InaCbgRequest): InaCbgAnalysisResult {
 
   const isSevere = (input.secondaryIcd10?.length ?? 0) >= 2 || (input.ventilatorHours ?? 0) >= 96
   const severity: 'I' | 'II' | 'III' = isSevere ? 'III' : (input.secondaryIcd10?.length ?? 0) >= 1 ? 'II' : 'I'
-  const prefix = code.startsWith('J96') ? 'J-1-20' : code.startsWith('D48') || code.startsWith('C') ? 'H-1-50' : code.startsWith('I63') ? 'G-4-14' : 'Q-5-44'
+  const grouperPrefix = isMissingPrimary
+    ? null
+    : code.startsWith('J96')
+      ? 'J-1-20'
+      : code.startsWith('D48') || code.startsWith('C')
+        ? 'H-1-50'
+        : code.startsWith('I63')
+          ? 'G-4-14'
+          : null
 
-  const recommendedInaCbgs = [
-    {
-      code: `${prefix}-${severity}`,
-      description: `Kelompok klinis utama ${code} (${input.careSetting}) — Severity Level ${severity}`,
-      severity,
-      tariffSortApplied: false as const,
-      clinicalRationale: 'Dipetakan murni berdasarkan diagnosis klinis utama & komorbiditas terdokumentasi tanpa pengurutan tarif.',
-    },
-  ]
+  const recommendedInaCbgs = isMissingPrimary
+    ? [
+        {
+          code: 'UNCLASSIFIED',
+          description: `Diagnosis primer ICD-10 belum tersedia (${input.careSetting}) — kelompok INA-CBG tidak dapat ditentukan.`,
+          severity,
+          tariffSortApplied: false as const,
+          clinicalRationale:
+            'Fail-closed: jangan memalsukan kode tindak lanjut (mis. Z09.8) atau kelompok INA-CBG tanpa diagnosis primer yang terdokumentasi dan diverifikasi DPJP/koder.',
+        },
+      ]
+    : grouperPrefix === null
+      ? [
+          {
+            code: 'REQUIRES_GROUPER',
+            description: `Kelompok klinis untuk ${code} (${input.careSetting}) belum dipetakan pada aturan lokal — wajib jalankan grouper resmi Kemenkes / verifikasi koder.`,
+            severity,
+            tariffSortApplied: false as const,
+            clinicalRationale:
+              'Fail-closed: tidak ada fallback default ke kelompok grouper lain (mis. Q-5-44) untuk diagnosis yang belum memiliki pemetaan resmi lokal.',
+          },
+        ]
+      : [
+          {
+            code: `${grouperPrefix}-${severity}`,
+            description: `Kelompok klinis utama ${code} (${input.careSetting}) — Severity Level ${severity}`,
+            severity,
+            tariffSortApplied: false as const,
+            clinicalRationale: 'Dipetakan murni berdasarkan diagnosis klinis utama & komorbiditas terdokumentasi tanpa pengurutan tarif.',
+          },
+        ]
 
-  const recommendedClaimDocuments = [
+  const recommendedClaimDocuments: InaCbgAnalysisResult['recommendedClaimDocuments'][number][] = [
+    ...(isMissingPrimary
+      ? [
+          {
+            documentName: 'Diagnosis Primer ICD-10 Terverifikasi DPJP',
+            status: 'missing' as const,
+            requiredFor: 'Prasyarat wajib sebelum pengelompokan INA-CBG/casemix',
+          },
+        ]
+      : []),
     {
       documentName: 'SEP & Surat Pengantar / Rujukan',
       status: hasDoc(forms, /\b(sep|rujukan|pengantar)\b/i) ? ('present' as const) : ('missing' as const),
