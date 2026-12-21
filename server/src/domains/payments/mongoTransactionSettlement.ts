@@ -45,9 +45,60 @@ export interface MongoSettlementReceipt {
   balance: number
 }
 
+export interface MongoCommittedDelta {
+  balance: number
+  settingKey: 'longevitySubExpires' | 'chronicSubExpires'
+  expires: string
+  tx: {
+    id: string
+    userId: string
+    type: 'purchase'
+    amountPnc: number
+    note: string
+    at: string
+    ref: string
+  }
+  audit: {
+    id: string
+    userId: string
+    userEmail: string
+    action: string
+    target: string
+    at: string
+  }
+}
+
 export interface MongoSettlementResult {
   status: number
   body: MongoSettlementReceipt | Record<string, unknown>
+  /** Present only on a newly committed transaction (never serialized over HTTP). */
+  committed?: MongoCommittedDelta
+}
+
+interface MongoLikeDb {
+  collection(name: string): MongoLikeCollection
+  createCollection?(name: string): Promise<unknown>
+}
+
+export const SETTLEMENT_COLLECTIONS = [
+  KOLEKSI_IRISAN.wallets,
+  KOLEKSI_IRISAN.settings,
+  KOLEKSI_IRISAN.txs,
+  KOLEKSI_IRISAN.audit,
+  KOLEKSI_STRUK_LANGGANAN,
+] as const
+
+/** Pre-create collections before the first snapshot transaction (ignores NamespaceExists code 48). */
+export async function ensureSettlementCollections(db: MongoLikeDb): Promise<void> {
+  if (!db.createCollection) return
+  for (const name of SETTLEMENT_COLLECTIONS) {
+    try {
+      await db.createCollection(name)
+    } catch (err) {
+      const e = err as { code?: unknown; codeName?: unknown } | null
+      if (e?.code !== 48 && e?.codeName !== 'NamespaceExists') throw err
+    }
+  }
 }
 
 interface MongoLikeCollection {
@@ -63,10 +114,6 @@ interface MongoLikeCollection {
     opts?: Record<string, unknown>,
   ): Promise<unknown>
   insertOne(doc: Record<string, unknown>, opts?: Record<string, unknown>): Promise<unknown>
-}
-
-interface MongoLikeDb {
-  collection(name: string): MongoLikeCollection
 }
 
 interface MongoLikeSession {
@@ -203,29 +250,27 @@ export async function settleSubscriptionMongo(
       // so newly committed entries load ahead of older rows (unshift order).
       const urutan = -now.getTime()
       const txId = randomUUID()
-      await txs.insertOne({
-        _id: txId,
+      const txRecord = {
         id: txId,
-        urutan,
         userId: user.id,
-        type: 'purchase',
+        type: 'purchase' as const,
         amountPnc: -pricePnc,
         note: `Langganan ${selected.name} ${selected.days} hari (${pricePnc} PNC)`,
         at,
         ref: purchaseId,
-      }, { session })
+      }
+      await txs.insertOne({ _id: txId, urutan, ...txRecord }, { session })
 
       const auditId = randomUUID()
-      await audit.insertOne({
-        _id: auditId,
+      const auditRecord = {
         id: auditId,
-        urutan,
         userId: user.id,
         userEmail: user.email,
         action: 'subscription.purchase',
         target: `${selected.id} · ${pricePnc} PNC · ${newExpiry} · ${purchaseId}`,
         at,
-      }, { session })
+      }
+      await audit.insertOne({ _id: auditId, urutan, ...auditRecord }, { session })
 
       const nextSettings = { ...currentSettings, [selected.settingKey]: newExpiry }
       const publicReceipt: MongoSettlementReceipt = {
@@ -244,7 +289,17 @@ export async function settleSubscriptionMongo(
       }, { session })
 
       if (opts.beforeCommit) await opts.beforeCommit()
-      outcome = { status: 200, body: publicReceipt }
+      outcome = {
+        status: 200,
+        body: publicReceipt,
+        committed: {
+          balance: nextBalance,
+          settingKey: selected.settingKey,
+          expires: newExpiry,
+          tx: txRecord,
+          audit: auditRecord,
+        },
+      }
     }, TX_OPTS)
 
     return outcome ?? { status: 503, body: { error: 'subscription_commit_failed' } }
