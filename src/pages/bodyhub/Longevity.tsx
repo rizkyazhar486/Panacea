@@ -207,18 +207,31 @@ export function Longevity() {
   // Active sub-tab in Precision Bioenergetics fold
   const [bioTab, setBioTab] = useState<'phenoage' | 'organs' | 'kleiber' | 'micronutrients' | 'cgm'>('phenoage')
 
-  const phenoResult = useMemo(() => calculateLevinePhenoAge({
-    chronologicalAgeYears: d.age || 30,
-    albuminGPerDl: phenoAlbumin,
-    creatinineMgPerDl: phenoCreatinine,
-    serumGlucoseMgPerDl: phenoGlucose,
-    cReactiveProteinMgPerL: phenoCrp,
-    lymphocytePercent: phenoLymph,
-    meanCellVolumeFl: phenoMcv,
-    redCellDistributionWidthPercent: phenoRdw,
-    alkalinePhosphataseUPerL: phenoAlp,
-    whiteBloodCellCount10e3PerUl: phenoWbc,
-  }), [d.age, phenoAlbumin, phenoCreatinine, phenoGlucose, phenoCrp, phenoLymph, phenoMcv, phenoRdw, phenoAlp, phenoWbc])
+  const phenoState = useMemo(() => {
+    if (!isi.age || d.age <= 0) {
+      return { ok: false as const, error: 'Set your chronological age above to compute Levine PhenoAge (no assumed default age).' }
+    }
+    try {
+      return {
+        ok: true as const,
+        result: calculateLevinePhenoAge({
+          chronologicalAgeYears: d.age,
+          albuminGPerDl: phenoAlbumin,
+          creatinineMgPerDl: phenoCreatinine,
+          serumGlucoseMgPerDl: phenoGlucose,
+          cReactiveProteinMgPerL: phenoCrp,
+          lymphocytePercent: phenoLymph,
+          meanCellVolumeFl: phenoMcv,
+          redCellDistributionWidthPercent: phenoRdw,
+          alkalinePhosphataseUPerL: phenoAlp,
+          whiteBloodCellCount10e3PerUl: phenoWbc,
+        }),
+      }
+    } catch (e) {
+      return { ok: false as const, error: e instanceof Error ? e.message : 'Enter strictly positive numeric values for all biomarkers.' }
+    }
+  }, [isi.age, d.age, phenoAlbumin, phenoCreatinine, phenoGlucose, phenoCrp, phenoLymph, phenoMcv, phenoRdw, phenoAlp, phenoWbc])
+  const phenoResult = phenoState.ok ? phenoState.result : null
 
   const organResult = useMemo(() => evaluateMultiOrganBiologicalAge({
     chronologicalAge: d.age || 30,
@@ -573,25 +586,33 @@ export function Longevity() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
               <div style={{ borderRadius: '12px', border: '1px solid rgba(255,255,255,0.1)', padding: '12px', backgroundColor: 'rgba(0,0,0,0.2)' }}>
                 <div style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'rgba(255,255,255,0.6)' }}>Phenotypic Age</div>
-                <div style={{ fontSize: '28px', fontWeight: '800', marginTop: '4px', color: '#00BF63' }}>
-                  {phenoResult.phenotypicAgeYears} <span style={{ fontSize: '14px', fontWeight: 'normal', color: 'rgba(255,255,255,0.6)' }}>yrs</span>
-                </div>
-                <div style={{ marginTop: '6px', fontSize: '11px' }}>
-                  Delta: <b style={{ color: phenoResult.phenotypicAgeDeltaYears <= 0 ? '#00BF63' : '#ef4444' }}>
-                    {phenoResult.phenotypicAgeDeltaYears > 0 ? `+${phenoResult.phenotypicAgeDeltaYears}` : phenoResult.phenotypicAgeDeltaYears} yrs
-                  </b> ({phenoResult.agingPaceCategory.replace('-', ' ')})
-                </div>
-                <div style={{ marginTop: '4px', fontSize: '10px', color: 'rgba(255,255,255,0.6)' }}>
-                  10-Yr Mortality Hazard: <b>{phenoResult.tenYearMortalityRiskPercent}%</b>
-                </div>
+                {phenoResult ? (
+                  <>
+                    <div style={{ fontSize: '28px', fontWeight: '800', marginTop: '4px', color: '#00BF63' }}>
+                      {phenoResult.phenotypicAgeYears} <span style={{ fontSize: '14px', fontWeight: 'normal', color: 'rgba(255,255,255,0.6)' }}>yrs</span>
+                    </div>
+                    <div style={{ marginTop: '6px', fontSize: '11px' }}>
+                      Delta: <b style={{ color: phenoResult.phenotypicAgeDeltaYears <= 0 ? '#00BF63' : '#ef4444' }}>
+                        {phenoResult.phenotypicAgeDeltaYears > 0 ? `+${phenoResult.phenotypicAgeDeltaYears}` : phenoResult.phenotypicAgeDeltaYears} yrs
+                      </b> ({phenoResult.agingPaceCategory.replace('-', ' ')})
+                    </div>
+                    <div style={{ marginTop: '4px', fontSize: '10px', color: 'rgba(255,255,255,0.6)' }}>
+                      10-Yr Mortality Hazard: <b>{phenoResult.tenYearMortalityRiskPercent}%</b>
+                    </div>
+                  </>
+                ) : (
+                  <div style={{ marginTop: '6px', fontSize: '11px', color: '#fcd34d' }}>
+                    {phenoState.ok ? '' : phenoState.error}
+                  </div>
+                )}
               </div>
 
               <div style={{ borderRadius: '12px', border: '1px solid rgba(255,255,255,0.1)', padding: '12px', backgroundColor: 'rgba(0,0,0,0.2)' }}>
                 <div style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'rgba(255,255,255,0.6)' }}>Gold-Standard Citation</div>
                 <div style={{ fontSize: '11px', fontWeight: 'bold', marginTop: '4px' }}>Levine ME et al. Aging. 2018;10(4):573-641</div>
                 <div style={{ fontSize: '10px', marginTop: '4px', color: 'rgba(255,255,255,0.6)' }}>PMID: 29676998 · NHANES III & IV validated Gompertz proportional hazard estimator</div>
-                <div style={{ marginTop: '6px', fontSize: '10px', color: '#a7f3d0' }}>
-                  Pure algorithmic implementation · zero synthetic data invention
+                <div style={{ marginTop: '6px', fontSize: '10px', color: '#fde68a' }}>
+                  Interactive reference inputs — not synced patient lab results
                 </div>
               </div>
             </div>
@@ -651,7 +672,7 @@ export function Longevity() {
                   </tr>
                 </thead>
                 <tbody>
-                  {phenoResult.biomarkerDeviations.map((b) => (
+                  {(phenoResult?.biomarkerDeviations ?? []).map((b) => (
                     <tr key={b.biomarker} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
                       <td style={{ padding: '6px 10px', fontWeight: 'bold' }}>{b.biomarker}</td>
                       <td style={{ padding: '6px 10px' }}>{b.observedValue} {b.unit}</td>
@@ -679,6 +700,9 @@ export function Longevity() {
         {/* Tab 2: Organ Biological Ages */}
         {bioTab === 'organs' && (
           <div style={{ marginTop: '14px' }}>
+            <div style={{ marginBottom: '10px', fontSize: '10px', color: '#fde68a' }}>
+              Illustration only: unentered organ fields fall back to reference defaults (eGFR 95, BUN 15, ALT 25, AST 22, TG 110, NLR 2.1).
+            </div>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.1)', backgroundColor: 'rgba(0,0,0,0.2)', padding: '10px 14px' }}>
               <div>
                 <div style={{ fontSize: '10px', textTransform: 'uppercase', color: 'rgba(255,255,255,0.6)' }}>Weakest-Link Accelerating Organ</div>
