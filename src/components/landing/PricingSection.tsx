@@ -108,7 +108,6 @@ function daftarTier(): Tier[] {
   ]
 }
 
-const PAYMENT_METHODS = ['QRIS', 'BCA', 'Mandiri', 'BNI', 'GoPay', 'Kartu Kredit'] as const
 
 export function PricingSection({
   onMasuk,
@@ -283,21 +282,10 @@ export function PricingSection({
         {/* Payment Gateway Deck — clean, trustworthy, uncluttered */}
         <Reveal delay={70}>
           <div className="pmd-surface-card mx-auto mt-6 max-w-3xl p-6 text-center sm:p-8">
-            <p className="pmd-type-eyebrow">Pembayaran Terintegrasi</p>
+            <p className="pmd-type-eyebrow">Cara bayar</p>
             <p className="pmd-type-title mt-2 text-base font-semibold sm:text-lg">
-              Verifikasi otomatis via saluran pembayaran resmi
+              Transfer bank ke rekening resmi, diperiksa manual oleh tim kami
             </p>
-
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-              {PAYMENT_METHODS.map((method) => (
-                <span
-                  key={method}
-                  className="pmd-surface-grouped px-3.5 py-1.5 text-xs font-semibold"
-                >
-                  {method}
-                </span>
-              ))}
-            </div>
 
             <div className="pmd-surface-grouped mx-auto mt-6 max-w-md px-5 py-4">
               <div className="text-[11px] font-medium uppercase tracking-[0.1em]" style={{ color: 'var(--text-tertiary)' }}>
@@ -313,7 +301,7 @@ export function PricingSection({
             </div>
 
             <p className="mx-auto mt-4 max-w-xl text-xs leading-relaxed" style={{ color: 'var(--text-tertiary)' }}>
-              Setiap transaksi diproteksi enkripsi 256-bit SSL. Saldo PanaceaToken atau langganan aktif otomatis setelah bukti transfer terunggah atau notifikasi QRIS terverifikasi.
+              Setelah transfer, ajukan top-up di menu Billing. Tim kami mencocokkan transfer Anda lalu menambahkan saldo PanaceaToken; langganan dibeli dari saldo itu. QRIS, e-wallet dan kartu kredit belum tersedia.
             </p>
           </div>
         </Reveal>
