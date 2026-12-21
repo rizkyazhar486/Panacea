@@ -4,7 +4,23 @@ import crypto from 'node:crypto'
 import midtransClient from 'midtrans-client'
 import { config, features } from '../../config.js'
 import { currentUser } from '../../auth.js'
-import { credit, createOrder, getOrder, getSettings, setOrderStatus, getUser, saveSettings, isEarlyAdopter, EARLY_ADOPTER_DISCOUNT, CLINICAL_CALC_PRICE_IDR, type Order, type User } from '../../store.js'
+import {
+  createOrder,
+  failPaymentOrderDurable,
+  flushStore,
+  getOrder,
+  getOrderDurable,
+  getSettings,
+  setOrderStatus,
+  settlePaymentOrderDurable,
+  getUser,
+  saveSettings,
+  isEarlyAdopter,
+  EARLY_ADOPTER_DISCOUNT,
+  CLINICAL_CALC_PRICE_IDR,
+  type Order,
+  type User,
+} from '../../store.js'
 import { notify } from '../push/push.js'
 import { sendReceipt } from '../identity/email.js'
 import { extendExpiry } from './subscriptions.js'
@@ -25,17 +41,13 @@ export function activateChronic(userId: string, purpose: string, now = new Date(
   }
 }
 
-// Apply a successful order: chronic subscriptions/feature unlocks activate
-// access directly; everything else credits PNC to the wallet.
-function fulfillOrder(order: { id: string; userId: string; amountPnc: number; amountIdr: number; method: string; purpose?: string }) {
+// Emit side-effect notifications ONLY after an atomic order transition from non-paid -> paid.
+function notifyFulfilledOrder(order: { id: string; userId: string; amountPnc: number; amountIdr: number; method: string; purpose?: string }) {
   if (order.purpose === 'clinical_calc_unlock') {
-    saveSettings(order.userId, { clinicalCalcUnlocked: true })
     notify(order.userId, { title: 'Kalkulator Klinis terbuka ✅', body: 'Akses penuh ke 34 kalkulator klinis telah aktif.', url: './#/clinical-calculators' }, 'notifTransactions').catch(() => {})
   } else if (order.purpose && order.purpose.startsWith('chronic')) {
-    activateChronic(order.userId, order.purpose)
     notify(order.userId, { title: 'Subscription active ✅', body: 'Your Chronic & Longevity monitoring is now active.', url: './#/nutrition' }, 'notifTransactions').catch(() => {})
   } else {
-    credit(order.userId, order.amountPnc, 'deposit', `Top-up ${order.amountPnc} PNC via ${order.method}`, order.id)
     notify(order.userId, { title: 'Payment received ✅', body: `${order.amountPnc} PNC has been added to your balance.`, url: './#/billing' }, 'notifTransactions').catch(() => {})
     const payer = getUser(order.userId)
     if (payer) sendReceipt(payer.email, payer.name, order.amountPnc, order.amountIdr, order.method).catch(() => {})
@@ -89,6 +101,9 @@ export async function createPayment(req: Request, res: Response) {
   const amountIdr = early ? Math.max(1000, Math.round(baseIdr * (1 - EARLY_ADOPTER_DISCOUNT))) : baseIdr
   const orderId = 'PMD-' + crypto.randomBytes(8).toString('hex')
   createOrder({ id: orderId, userId: user.id, amountPnc: pnc, amountIdr, method: method || 'QRIS', status: 'pending', createdAt: new Date().toISOString(), purpose: isFixed ? purpose! : 'topup' })
+  // Flush order durably before handing the payment token to the client/gateway so
+  // webhooks arriving on another instance can always locate and settle it atomically.
+  await flushStore().catch(() => {})
 
   if (!snap) {
     // Mock mode: frontend calls /confirm to simulate a successful gateway callback.
@@ -117,16 +132,16 @@ export async function createPayment(req: Request, res: Response) {
 }
 
 // Mock-only: simulate a successful payment callback (no real gateway).
-export function confirmPayment(req: Request, res: Response) {
+export async function confirmPayment(req: Request, res: Response) {
   const user = (req as Request & { user: User }).user
   const { orderId } = req.body as { orderId?: string }
-  const order = orderId ? getOrder(orderId) : undefined
+  const order = orderId ? await getOrderDurable(orderId) : undefined
   if (!order || order.userId !== user.id) return res.status(404).json({ error: 'order_not_found' })
   if (snap) return res.status(400).json({ error: 'use_real_gateway' })
-  if (order.status !== 'paid') {
-    setOrderStatus(order.id, 'paid')
-    fulfillOrder(order)
-  }
+  const settled = await settlePaymentOrderDurable(order.id)
+  if (settled.kind === 'error') return res.status(settled.status).json({ error: settled.error })
+  if (settled.kind === 'not_found') return res.status(404).json({ error: 'order_not_found' })
+  if (settled.kind === 'settled') notifyFulfilledOrder(settled.order)
   res.json({ ok: true, status: 'paid' })
 }
 
@@ -203,14 +218,15 @@ export function verifyPaymentSignature(body: Record<string, string>, serverKey: 
 }
 
 // Real Midtrans webhook (HTTP notification). Verifies signature and only then
-// applies a state transition that is safe for the matching local order.
-export function paymentWebhook(req: Request, res: Response) {
+// applies an atomic, idempotent state transition safe across multiple instances.
+export async function paymentWebhook(req: Request, res: Response) {
   const body = req.body as Record<string, string>
   const { order_id } = body
   if (!order_id) return res.status(400).json({ error: 'bad_request' })
   if (!verifyPaymentSignature(body, config.midtrans.serverKey)) return res.status(403).json({ error: 'bad_signature' })
 
-  const order = getOrder(order_id)
+  const order = await getOrderDurable(order_id).catch(() => null)
+  if (order === null) return res.status(503).json({ error: 'payment_storage_unavailable' })
   if (!order) return res.status(404).json({ error: 'order_not_found' })
 
   const decision = evaluatePaymentNotification(body, order)
@@ -218,10 +234,13 @@ export function paymentWebhook(req: Request, res: Response) {
     return res.status(decision.status).json({ error: decision.error })
   }
   if (decision.action === 'fulfill') {
-    setOrderStatus(order.id, 'paid')
-    fulfillOrder(order)
+    const settled = await settlePaymentOrderDurable(order.id)
+    if (settled.kind === 'error') return res.status(settled.status).json({ error: settled.error })
+    if (settled.kind === 'not_found') return res.status(404).json({ error: 'order_not_found' })
+    if (settled.kind === 'settled') notifyFulfilledOrder(settled.order)
   } else if (decision.action === 'fail') {
-    setOrderStatus(order.id, 'failed')
+    const failed = await failPaymentOrderDurable(order.id)
+    if (failed === 'error') return res.status(503).json({ error: 'payment_storage_unavailable' })
   }
   res.json({ ok: true })
 }

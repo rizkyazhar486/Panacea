@@ -13,6 +13,13 @@ import {
   type ReserveAiConsultResult,
 } from './domains/payments/aiConsultLedger.js'
 import {
+  ensureOrderSettlementCollections,
+  failPaymentOrderMongo,
+  settlePaymentOrderMongo,
+  type OrderLike,
+  type SettleOrderResult,
+} from './domains/payments/orderSettlement.js'
+import {
   ensureWithdrawalCollections,
   finalizeWithdrawalMongo,
   listWithdrawalsMongo,
@@ -408,6 +415,7 @@ let mongoClient: any = null
 let settlementCollectionsReady = false
 let aiConsultCollectionsReady = false
 let withdrawalCollectionsReady = false
+let orderSettlementCollectionsReady = false
 let saveTimer: ReturnType<typeof setTimeout> | null = null
 let mongoSaveTail: Promise<void> = Promise.resolve()
 let irisanAktif = false
@@ -600,6 +608,7 @@ export async function initStore() {
     settlementCollectionsReady = false
     aiConsultCollectionsReady = false
     withdrawalCollectionsReady = false
+    orderSettlementCollectionsReady = false
     const dbName = process.env.MONGODB_DB || 'panaceamed'
     mongoDb = client.db(dbName)
     mongoCol = mongoDb.collection('app')
@@ -633,6 +642,7 @@ export async function initStore() {
     settlementCollectionsReady = false
     aiConsultCollectionsReady = false
     withdrawalCollectionsReady = false
+    orderSettlementCollectionsReady = false
     irisanAktif = false
     loadFile()
     console.error('[store] MongoDB failed, using file mode:', (e as Error).message)
@@ -2415,10 +2425,166 @@ export function getOrder(id: string): Order | undefined {
 }
 export function setOrderStatus(id: string, status: Order['status']) {
   const o = getOrder(id)
-  if (o) {
-    o.status = status
-    save()
+  if (!o) return
+  if (o.status === 'paid' && status !== 'paid') return
+  o.status = status
+  save()
+}
+
+export async function getOrderDurable(id: string): Promise<Order | undefined> {
+  if (mongoClient && mongoDb) {
+    const doc = await mongoDb.collection('pesanan').findOne({ _id: id })
+    if (doc) {
+      return {
+        id: String(doc.id ?? doc._id),
+        userId: String(doc.userId),
+        amountPnc: Number(doc.amountPnc),
+        amountIdr: Number(doc.amountIdr),
+        method: String(doc.method),
+        status: doc.status as Order['status'],
+        createdAt: String(doc.createdAt),
+        ...(typeof doc.purpose === 'string' ? { purpose: doc.purpose } : {}),
+      }
+    }
   }
+  return getOrder(id)
+}
+
+export async function settlePaymentOrderDurable(orderId: string, now = new Date()): Promise<SettleOrderResult> {
+  if ((!mongoClient || !mongoDb) && (Boolean(process.env.MONGODB_URI) || process.env.NODE_ENV === 'production')) {
+    return { kind: 'error', status: 503, error: 'payment_storage_unavailable' }
+  }
+  if (!mongoClient || !mongoDb) {
+    const order = getOrder(orderId)
+    if (!order) return { kind: 'not_found' }
+    if (order.status === 'paid') return { kind: 'already_paid', order: { ...order } }
+    const at = now.toISOString()
+    const previous = db
+    const pending = simpanTertunda
+    const paidOrder: OrderLike = { ...order, status: 'paid', paidAt: at }
+    let nextWallets = previous.wallets
+    let nextTxs = previous.txs
+    let nextSettings = previous.settings
+    let tx: { id: string; userId: string; type: 'deposit'; amountPnc: number; note: string; at: string; ref: string } | undefined
+    let settingPatch: Record<string, unknown> | undefined
+    let nextBal: number | undefined
+
+    if (order.purpose === 'clinical_calc_unlock') {
+      settingPatch = { clinicalCalcUnlocked: true }
+      nextSettings = { ...previous.settings, [order.userId]: { ...(previous.settings[order.userId] ?? {}), ...settingPatch } }
+    } else if (order.purpose === 'chronic_lifetime') {
+      settingPatch = { chronicLifetime: true }
+      nextSettings = { ...previous.settings, [order.userId]: { ...(previous.settings[order.userId] ?? {}), ...settingPatch } }
+    } else if (order.purpose === 'chronic_monthly') {
+      const cur = previous.settings[order.userId]?.chronicSubExpires
+      const ms = cur ? Math.max(Date.parse(String(cur)), now.getTime()) : now.getTime()
+      settingPatch = { chronicSubExpires: new Date((Number.isFinite(ms) ? ms : now.getTime()) + 30 * 86_400_000).toISOString() }
+      nextSettings = { ...previous.settings, [order.userId]: { ...(previous.settings[order.userId] ?? {}), ...settingPatch } }
+    } else {
+      if (previous.txs.some((t) => t.ref === order.id)) {
+        return { kind: 'already_paid', order: paidOrder }
+      }
+      nextBal = (previous.wallets[order.userId] ?? 0) + order.amountPnc
+      tx = {
+        id: uid(),
+        userId: order.userId,
+        type: 'deposit',
+        amountPnc: order.amountPnc,
+        note: `Top-up ${order.amountPnc} PNC via ${order.method}`,
+        at,
+        ref: order.id,
+      }
+      nextWallets = { ...previous.wallets, [order.userId]: nextBal }
+      nextTxs = [tx, ...previous.txs]
+    }
+
+    db = {
+      ...previous,
+      orders: previous.orders.map((o) => (o.id === orderId ? { ...o, status: 'paid' as const } : o)),
+      wallets: nextWallets,
+      txs: nextTxs,
+      settings: nextSettings,
+    }
+    try {
+      db.connect = isiConnect()
+      const json = JSON.stringify(db, null, 2)
+      const k = kunciDiam()
+      tulisAtomik(DB_PATH, k ? segelTeks(json, k, 'data') : json, 0o600)
+      simpanTertunda = false
+      return { kind: 'settled', order: paidOrder, balance: nextBal, tx, settingPatch }
+    } catch {
+      db = previous
+      simpanTertunda = pending
+      return { kind: 'error', status: 503, error: 'order_settlement_failed' }
+    }
+  }
+
+  const run = async (): Promise<SettleOrderResult> => {
+    flushSimpan()
+    if (saveTimer) {
+      clearTimeout(saveTimer)
+      saveTimer = null
+    }
+    await simpanMongo()
+    if (!orderSettlementCollectionsReady) {
+      await ensureOrderSettlementCollections(mongoDb)
+      orderSettlementCollectionsReady = true
+    }
+    const res = await settlePaymentOrderMongo(mongoClient, mongoDb, orderId, now)
+    if (res.kind === 'settled') {
+      const idx = db.orders.findIndex((o) => o.id === orderId)
+      if (idx >= 0) db.orders[idx] = { ...db.orders[idx]!, status: 'paid' }
+      if (typeof res.balance === 'number') db.wallets[res.order.userId] = res.balance
+      if (res.tx && !db.txs.some((t) => t.id === res.tx!.id)) db.txs.unshift(res.tx)
+      if (res.settingPatch) {
+        db.settings = { ...db.settings, [res.order.userId]: { ...(db.settings[res.order.userId] ?? {}), ...res.settingPatch } }
+      }
+    }
+    return res
+  }
+  const resultPromise = mongoSaveTail.then(run)
+  mongoSaveTail = resultPromise.then(() => undefined, (e: unknown) => {
+    catatGagal(e)
+    console.error('[store] MongoDB order settlement failed:', (e as Error).message)
+  })
+  return resultPromise
+}
+
+export async function failPaymentOrderDurable(orderId: string): Promise<'failed' | 'already_paid' | 'not_found' | 'error'> {
+  if ((!mongoClient || !mongoDb) && (Boolean(process.env.MONGODB_URI) || process.env.NODE_ENV === 'production')) {
+    return 'error'
+  }
+  if (!mongoClient || !mongoDb) {
+    const o = getOrder(orderId)
+    if (!o) return 'not_found'
+    if (o.status === 'paid') return 'already_paid'
+    setOrderStatus(orderId, 'failed')
+    return 'failed'
+  }
+  const run = async () => {
+    flushSimpan()
+    if (saveTimer) {
+      clearTimeout(saveTimer)
+      saveTimer = null
+    }
+    await simpanMongo()
+    if (!orderSettlementCollectionsReady) {
+      await ensureOrderSettlementCollections(mongoDb)
+      orderSettlementCollectionsReady = true
+    }
+    const status = await failPaymentOrderMongo(mongoClient, mongoDb, orderId)
+    if (status === 'failed') {
+      const o = getOrder(orderId)
+      if (o && o.status !== 'paid') o.status = 'failed'
+    }
+    return status
+  }
+  const resultPromise = mongoSaveTail.then(run)
+  mongoSaveTail = resultPromise.then(() => undefined, (e: unknown) => {
+    catatGagal(e)
+    console.error('[store] MongoDB order fail transition failed:', (e as Error).message)
+  })
+  return resultPromise
 }
 
 // ── Webhook delivery log ─────────────────────────────────────────────────────
