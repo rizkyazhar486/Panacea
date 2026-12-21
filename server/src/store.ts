@@ -3,6 +3,16 @@
 import { decidePurchase, entitlementsFrom, type PlanId } from './domains/payments/subscriptions.js'
 import { ensureSettlementCollections, settleSubscriptionMongo } from './domains/payments/mongoTransactionSettlement.js'
 import {
+  ensureAiConsultCollections,
+  finalizeAiConsultMongo,
+  reserveAiConsultMongo,
+  type AiConsultHoldRecord,
+  type FinalizeAiConsultInput,
+  type FinalizeAiConsultResult,
+  type ReserveAiConsultInput,
+  type ReserveAiConsultResult,
+} from './domains/payments/aiConsultLedger.js'
+import {
   ensureWithdrawalCollections,
   finalizeWithdrawalMongo,
   listWithdrawalsMongo,
@@ -157,6 +167,7 @@ type SubscriptionReceipt = ReturnType<typeof entitlementsFrom> & {
 
 interface DB {
   subscriptionReceipts?: Record<string, SubscriptionReceipt>
+  aiConsultHolds?: Record<string, AiConsultHoldRecord>
   walletWithdrawals?: Record<string, WithdrawalRecord>
   users: User[]
   wallets: Record<string, number> // userId -> PNC balance
@@ -395,6 +406,7 @@ let db: DB = {
 let mongoCol: any = null
 let mongoClient: any = null
 let settlementCollectionsReady = false
+let aiConsultCollectionsReady = false
 let withdrawalCollectionsReady = false
 let saveTimer: ReturnType<typeof setTimeout> | null = null
 let mongoSaveTail: Promise<void> = Promise.resolve()
@@ -586,6 +598,7 @@ export async function initStore() {
     await client.connect()
     mongoClient = client
     settlementCollectionsReady = false
+    aiConsultCollectionsReady = false
     withdrawalCollectionsReady = false
     const dbName = process.env.MONGODB_DB || 'panaceamed'
     mongoDb = client.db(dbName)
@@ -618,6 +631,7 @@ export async function initStore() {
     mongoDb = null
     mongoClient = null
     settlementCollectionsReady = false
+    aiConsultCollectionsReady = false
     withdrawalCollectionsReady = false
     irisanAktif = false
     loadFile()
@@ -1152,6 +1166,195 @@ export async function listWalletWithdrawalsDurable(statusFilter?: string): Promi
     .filter((w) => !statusFilter || w.status === statusFilter)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, 100)
+}
+
+export async function reserveAiConsultDurable(input: ReserveAiConsultInput): Promise<ReserveAiConsultResult> {
+  if ((!mongoClient || !mongoDb) && (Boolean(process.env.MONGODB_URI) || process.env.NODE_ENV === 'production')) {
+    return { kind: 'error', status: 503, error: 'ai_consult_storage_unavailable' }
+  }
+  if (!mongoClient || !mongoDb) {
+    const now = input.now ?? new Date()
+    const at = now.toISOString()
+    const all = db.aiConsultHolds ?? {}
+    if (input.idempotencyKey) {
+      const existing = Object.values(all).find(
+        (h) => h.userId === input.userId && h.idempotencyKey === input.idempotencyKey,
+      )
+      if (existing) {
+        if (existing.fingerprint !== input.fingerprint) {
+          return { kind: 'error', status: 409, error: 'idempotency_key_conflict', consultId: existing.id }
+        }
+        if (existing.status === 'reserved') {
+          return { kind: 'error', status: 409, error: 'consult_in_progress', consultId: existing.id }
+        }
+        if (existing.status === 'refunded') {
+          return { kind: 'error', status: 409, error: 'consult_already_refunded', consultId: existing.id, balance: balance(input.userId) }
+        }
+        return { kind: 'replay', record: { ...existing }, balance: balance(input.userId) }
+      }
+    }
+    const curBal = balance(input.userId)
+    if (input.pricePnc > 0 && curBal < input.pricePnc) {
+      return { kind: 'error', status: 402, error: 'insufficient_balance', balance: curBal }
+    }
+    const previous = db
+    const pending = simpanTertunda
+    const consultId = `aic-${uid()}`
+    const record: AiConsultHoldRecord = {
+      id: consultId,
+      userId: input.userId,
+      pricePnc: input.pricePnc,
+      ...(input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : {}),
+      fingerprint: input.fingerprint,
+      status: 'reserved',
+      createdAt: at,
+      updatedAt: at,
+    }
+    const tx = input.pricePnc > 0 ? {
+      id: uid(),
+      userId: input.userId,
+      type: 'purchase' as const,
+      amountPnc: -input.pricePnc,
+      note: 'Konsultasi AI Mendalam (reservasi)',
+      at,
+      ref: consultId,
+    } : undefined
+    db = {
+      ...previous,
+      wallets: tx ? { ...previous.wallets, [input.userId]: curBal - input.pricePnc } : previous.wallets,
+      txs: tx ? [tx, ...previous.txs] : previous.txs,
+      aiConsultHolds: { ...all, [consultId]: record },
+    }
+    try {
+      db.connect = isiConnect()
+      const json = JSON.stringify(db, null, 2)
+      const k = kunciDiam()
+      tulisAtomik(DB_PATH, k ? segelTeks(json, k, 'data') : json, 0o600)
+      simpanTertunda = false
+      return { kind: 'reserved', record: { ...record }, balance: balance(input.userId), tx }
+    } catch {
+      db = previous
+      simpanTertunda = pending
+      return { kind: 'error', status: 503, error: 'ai_consult_commit_failed' }
+    }
+  }
+
+  const run = async (): Promise<ReserveAiConsultResult> => {
+    flushSimpan()
+    if (saveTimer) {
+      clearTimeout(saveTimer)
+      saveTimer = null
+    }
+    await simpanMongo()
+    if (!aiConsultCollectionsReady) {
+      await ensureAiConsultCollections(mongoDb)
+      aiConsultCollectionsReady = true
+    }
+    const res = await reserveAiConsultMongo(mongoClient, mongoDb, input)
+    if (res.kind === 'reserved') {
+      db.wallets[input.userId] = res.balance
+      if (res.tx && !db.txs.some((t) => t.id === res.tx!.id)) db.txs.unshift(res.tx)
+      db.aiConsultHolds = { ...(db.aiConsultHolds ?? {}), [res.record.id]: res.record }
+    }
+    return res
+  }
+  const resultPromise = mongoSaveTail.then(run)
+  mongoSaveTail = resultPromise.then(() => undefined, (e: unknown) => {
+    catatGagal(e)
+    console.error('[store] MongoDB aiConsult reserve failed:', (e as Error).message)
+  })
+  return resultPromise
+}
+
+export async function finalizeAiConsultDurable(input: FinalizeAiConsultInput): Promise<FinalizeAiConsultResult> {
+  if ((!mongoClient || !mongoDb) && (Boolean(process.env.MONGODB_URI) || process.env.NODE_ENV === 'production')) {
+    return { kind: 'error', status: 503, error: 'ai_consult_storage_unavailable' }
+  }
+  if (!mongoClient || !mongoDb) {
+    const all = db.aiConsultHolds ?? {}
+    const existing = Object.prototype.hasOwnProperty.call(all, input.consultId) ? all[input.consultId] : undefined
+    if (!existing) return { kind: 'not_found' }
+    if (existing.status !== 'reserved') {
+      return { kind: 'conflict', record: { ...existing }, balance: balance(existing.userId) }
+    }
+    const now = input.now ?? new Date()
+    const at = now.toISOString()
+    const previous = db
+    const pending = simpanTertunda
+    const updated: AiConsultHoldRecord = {
+      ...existing,
+      status: input.targetStatus,
+      ...(input.targetStatus === 'settled' && typeof input.resultText === 'string'
+        ? { resultText: input.resultText.slice(0, 65_536) }
+        : {}),
+      ...(input.reason ? { reason: input.reason } : {}),
+      updatedAt: at,
+    }
+    let nextWallets = previous.wallets
+    let nextTxs = previous.txs
+    let refundTx: { id: string; userId: string; type: 'deposit'; amountPnc: number; note: string; at: string; ref: string } | undefined
+    if (input.targetStatus === 'refunded' && existing.pricePnc > 0) {
+      const refundRef = `${input.consultId}:refund`
+      if (previous.txs.some((t) => t.ref === refundRef)) {
+        return { kind: 'conflict', record: { ...existing }, balance: balance(existing.userId) }
+      }
+      refundTx = {
+        id: uid(),
+        userId: existing.userId,
+        type: 'deposit',
+        amountPnc: existing.pricePnc,
+        note: `Pengembalian reservasi Konsultasi AI (${input.reason || 'gagal'})`,
+        at,
+        ref: refundRef,
+      }
+      nextWallets = { ...previous.wallets, [existing.userId]: (previous.wallets[existing.userId] ?? 0) + existing.pricePnc }
+      nextTxs = [refundTx, ...previous.txs]
+    }
+    db = {
+      ...previous,
+      wallets: nextWallets,
+      txs: nextTxs,
+      aiConsultHolds: { ...all, [existing.id]: updated },
+    }
+    try {
+      db.connect = isiConnect()
+      const json = JSON.stringify(db, null, 2)
+      const k = kunciDiam()
+      tulisAtomik(DB_PATH, k ? segelTeks(json, k, 'data') : json, 0o600)
+      simpanTertunda = false
+      return { kind: 'ok', record: { ...updated }, balance: balance(existing.userId), refundTx }
+    } catch {
+      db = previous
+      simpanTertunda = pending
+      return { kind: 'error', status: 503, error: 'ai_consult_finalize_failed' }
+    }
+  }
+
+  const run = async (): Promise<FinalizeAiConsultResult> => {
+    flushSimpan()
+    if (saveTimer) {
+      clearTimeout(saveTimer)
+      saveTimer = null
+    }
+    await simpanMongo()
+    if (!aiConsultCollectionsReady) {
+      await ensureAiConsultCollections(mongoDb)
+      aiConsultCollectionsReady = true
+    }
+    const res = await finalizeAiConsultMongo(mongoClient, mongoDb, input)
+    if (res.kind === 'ok') {
+      db.wallets[res.record.userId] = res.balance
+      if (res.refundTx && !db.txs.some((t) => t.id === res.refundTx!.id)) db.txs.unshift(res.refundTx)
+      db.aiConsultHolds = { ...(db.aiConsultHolds ?? {}), [res.record.id]: res.record }
+    }
+    return res
+  }
+  const resultPromise = mongoSaveTail.then(run)
+  mongoSaveTail = resultPromise.then(() => undefined, (e: unknown) => {
+    catatGagal(e)
+    console.error('[store] MongoDB aiConsult finalize failed:', (e as Error).message)
+  })
+  return resultPromise
 }
 
 export function credit(userId: string, amountPnc: number, type: TxType, note: string, ref?: string) {

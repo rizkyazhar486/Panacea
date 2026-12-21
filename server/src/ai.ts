@@ -1,6 +1,14 @@
 import type { Request, Response } from 'express'
 import type { User } from './store.js'
-import { balance, credit, getStats, listManualTopups, listDoctors, getAudit } from './store.js'
+import {
+  finalizeAiConsultDurable,
+  getStats,
+  listManualTopups,
+  listDoctors,
+  getAudit,
+  reserveAiConsultDurable,
+} from './store.js'
+import { aiConsultFingerprint, parseAiConsultIdempotencyKey } from './domains/payments/aiConsultLedger.js'
 import { config } from './config.js'
 import { MAX_AI_SYSTEM_CHARS, toPublicAiFailure, validateAiProxyRequest } from './aiRequestPolicy.js'
 import { inspectExternalAiEgress } from './domains/security/clinicalAiEgressGuard.js'
@@ -285,17 +293,44 @@ export async function aiConsult(req: Request, res: Response) {
   if (!aiConfigured()) return res.status(503).json({ error: 'ai_not_configured' })
   const user = (req as Request & { user: User }).user
   const price = config.aiConsultPnc
-  if (balance(user.id) < price) {
-    return res.status(402).json({ error: 'insufficient_balance', price, balance: balance(user.id) })
-  }
+  const body = (req.body ?? {}) as { messages?: unknown; idempotencyKey?: unknown }
   const checked = validateAiProxyRequest({
     system: CONSULT_SYSTEM,
-    messages: (req.body as { messages?: unknown }).messages,
+    messages: body.messages,
     max_tokens: 3000,
   })
   if (!checked.ok) {
     return res.status(checked.status).json({ error: checked.error, reason: checked.reason })
   }
+  const parsedKey = parseAiConsultIdempotencyKey(req.header('Idempotency-Key') ?? body.idempotencyKey)
+  if (!parsedKey.ok) return res.status(400).json({ error: parsedKey.error })
+
+  const fingerprint = aiConsultFingerprint(checked.value.system, checked.value.messages, checked.value.maxTokens, price)
+  // Phase 1: Durably debit and record `reserved` hold BEFORE invoking paid AI generation.
+  const reserved = await reserveAiConsultDurable({
+    userId: user.id,
+    pricePnc: price,
+    fingerprint,
+    idempotencyKey: parsedKey.key,
+  })
+  if (reserved.kind === 'error') {
+    return res.status(reserved.status).json({
+      error: reserved.error,
+      ...(reserved.status === 402 ? { price, balance: reserved.balance } : {}),
+      ...(reserved.consultId ? { consultId: reserved.consultId } : {}),
+    })
+  }
+  if (reserved.kind === 'replay') {
+    return res.json({
+      text: reserved.record.resultText ?? '',
+      charged: reserved.record.pricePnc,
+      balance: reserved.balance,
+      consultId: reserved.record.id,
+      replayed: true,
+    })
+  }
+
+  const consultId = reserved.record.id
   try {
     const text = await callAnthropic(
       CLAUDE_MODELS.reasoning,
@@ -303,10 +338,19 @@ export async function aiConsult(req: Request, res: Response) {
       checked.value.messages as Msg[],
       checked.value.maxTokens,
     )
-    // Charge only after a successful generation.
-    credit(user.id, -price, 'purchase', 'Konsultasi AI Mendalam')
-    res.json({ text, charged: price, balance: balance(user.id) })
+    const settled = await finalizeAiConsultDurable({
+      consultId,
+      targetStatus: 'settled',
+      resultText: text,
+    })
+    const outBal = settled.kind === 'ok' || settled.kind === 'conflict' ? settled.balance : reserved.balance
+    res.json({ text, charged: price, balance: outBal, consultId })
   } catch (e) {
+    await finalizeAiConsultDurable({
+      consultId,
+      targetStatus: 'refunded',
+      reason: 'upstream_ai_error',
+    }).catch(() => {})
     respondWithSafeAiFailure(res, e)
   }
 }

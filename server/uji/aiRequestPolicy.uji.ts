@@ -125,6 +125,18 @@ assert.match(
   /validateAiProxyRequest/,
   'Paid consultation messages must pass through the shared bounded-content policy before generation or charging',
 )
+{
+  const consultSrc = routeSection(aiSource, 'export async function aiConsult', 'export async function reviewApplicationText')
+  assert.ok(
+    consultSrc.indexOf('await reserveAiConsultDurable(') > 0
+      && consultSrc.indexOf('await reserveAiConsultDurable(') < consultSrc.indexOf('await callAnthropic('),
+    'aiConsult must durably reserve funds BEFORE awaiting upstream generation',
+  )
+  assert.match(consultSrc, /targetStatus:\s*'settled'/, 'aiConsult must durably settle reservation after success')
+  assert.match(consultSrc, /targetStatus:\s*'refunded'/, 'aiConsult must durably refund reserved funds conditionally on generation failure')
+  assert.match(consultSrc, /parseAiConsultIdempotencyKey/, 'aiConsult must validate idempotency keys')
+  assert.doesNotMatch(consultSrc, /activeConsults/, 'aiConsult must not rely on process-local Set locking')
+}
 const aiMessagesSource = routeSection(aiSource, 'export async function aiMessages', '// Premium "Deep AI Consultation"')
 assert.doesNotMatch(
   aiMessagesSource,
