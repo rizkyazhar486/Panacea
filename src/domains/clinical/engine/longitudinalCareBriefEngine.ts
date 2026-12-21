@@ -60,6 +60,7 @@ export interface CareBriefInput {
   readonly vitals: readonly CareBriefVitalInput[]
   readonly followUpInstruction?: string
   readonly familySharingAuthorized: boolean
+  readonly nowIso?: string
 }
 
 export interface LongitudinalCareBrief {
@@ -85,7 +86,8 @@ export function buildLongitudinalCareBrief(
   const isVerified = Boolean(input.signedBy)
   const verification: StatementVerification = isVerified ? 'clinician_verified' : 'unverified_draft'
   const author = input.signedBy || input.clinicianName || 'Attending Clinician'
-  const recordedAt = input.signedAt || input.updatedAt || new Date().toISOString()
+  const recordedAt = input.signedAt || input.updatedAt || input.nowIso || new Date().toISOString()
+  const generatedAt = input.nowIso || input.signedAt || input.updatedAt || new Date().toISOString()
   const sourceDoc = `AI-EMR Encounter #${input.recordId}`
   const statements: ProvenancedStatement[] = []
 
@@ -143,7 +145,9 @@ export function buildLongitudinalCareBrief(
   }
 
   for (const v of input.vitals.slice(0, 6)) {
-    if (v.value === undefined || v.value === null || String(v.value).trim() === '') continue
+    if (v.value === undefined || v.value === null) continue
+    if (typeof v.value === 'number' && !Number.isFinite(v.value)) continue
+    if (String(v.value).trim() === '') continue
     statements.push({
       category: 'vital_trend',
       text: `${v.label || 'Observation'}: ${v.value}${v.unit ? ` ${v.unit}` : ''}`,
@@ -223,7 +227,7 @@ export function buildLongitudinalCareBrief(
     audience,
     locale,
     recordId: input.recordId,
-    generatedAt: new Date().toISOString(),
+    generatedAt,
     clinicianVerifiedRecord: isVerified,
     familyExportPermitted: audience === 'patient_family' ? Boolean(input.familySharingAuthorized) : true,
     stagingStatus,
@@ -236,6 +240,9 @@ export function buildLongitudinalCareBrief(
 }
 
 export function formatCareBriefPlainText(brief: LongitudinalCareBrief): string {
+  if (brief.audience === 'patient_family' && !brief.familyExportPermitted) {
+    throw new Error('longitudinal-care-brief: family export is not authorized')
+  }
   const lines: string[] = [
     `PanaceaMed Longitudinal Care Brief (${brief.audience} · ${brief.locale.toUpperCase()})`,
     `Record: ${brief.recordId} · Verified: ${brief.clinicianVerifiedRecord ? 'Clinician Signed' : 'Unverified Draft'}`,

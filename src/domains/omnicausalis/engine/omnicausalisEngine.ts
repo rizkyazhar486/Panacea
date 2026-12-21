@@ -195,6 +195,24 @@ export function evaluateSepsisSafeguard(input: SepsisScreeningInput): TruthClass
   if (!input || !isFiniteInRange(input.respiratoryRateBpm, 0, 80)) throw new Error('omnicausalis: respiratoryRateBpm must be a finite number in [0, 80]');
   if (!isFiniteInRange(input.systolicBpMmHg, 30, 300)) throw new Error('omnicausalis: systolicBpMmHg must be a finite number in [30, 300]');
   if (!Number.isInteger(input.glasgowComaScale) || !isFiniteInRange(input.glasgowComaScale, 3, 15)) throw new Error('omnicausalis: glasgowComaScale must be an integer in [3, 15]');
+  const checkOpt = (val: number | undefined, min: number, max: number, label: string) => {
+    if (val !== undefined && !isFiniteInRange(val, min, max)) {
+      throw new Error(`omnicausalis: ${label} must be a finite number in [${min}, ${max}]`);
+    }
+  };
+  checkOpt(input.paO2FiO2Ratio, 20, 700, 'paO2FiO2Ratio');
+  checkOpt(input.platelets10e3PerUl, 0, 2000, 'platelets10e3PerUl');
+  checkOpt(input.bilirubinMgDl, 0, 60, 'bilirubinMgDl');
+  checkOpt(input.meanArterialPressureMmHg, 15, 220, 'meanArterialPressureMmHg');
+  checkOpt(input.creatinineMgDl, 0.1, 30, 'creatinineMgDl');
+  checkOpt(input.lactateMmolL, 0.1, 35, 'lactateMmolL');
+
+  const unmeasuredSofaOrgans: ('respiration' | 'coagulation' | 'liver' | 'cardiovascular' | 'renal')[] = [];
+  if (input.paO2FiO2Ratio === undefined) unmeasuredSofaOrgans.push('respiration');
+  if (input.platelets10e3PerUl === undefined) unmeasuredSofaOrgans.push('coagulation');
+  if (input.bilirubinMgDl === undefined) unmeasuredSofaOrgans.push('liver');
+  if (!input.vasopressorActive && input.meanArterialPressureMmHg === undefined) unmeasuredSofaOrgans.push('cardiovascular');
+  if (input.creatinineMgDl === undefined) unmeasuredSofaOrgans.push('renal');
 
   const qSofaScore = ((input.respiratoryRateBpm >= 22 ? 1 : 0) + (input.systolicBpMmHg <= 100 ? 1 : 0) + (input.glasgowComaScale < 15 ? 1 : 0)) as 0 | 1 | 2 | 3;
   const respiration = input.paO2FiO2Ratio === undefined ? 0 : input.paO2FiO2Ratio < 100 ? 4 : input.paO2FiO2Ratio < 200 ? 3 : input.paO2FiO2Ratio < 300 ? 2 : input.paO2FiO2Ratio < 400 ? 1 : 0;
@@ -219,6 +237,8 @@ export function evaluateSepsisSafeguard(input: SepsisScreeningInput): TruthClass
   return createTruthEnvelope('DERIVED_CLINICAL', 'Surviving Sepsis Campaign 2021 / Sepsis-3 Consensus', {
     qSofaScore, qSofaHighRisk, sofaTotalScore,
     organSubscores: Object.freeze({ respiration, coagulation, liver, cardiovascular, cns, renal }),
+    unmeasuredSofaOrgans: Object.freeze(unmeasuredSofaOrgans),
+    sofaAssessmentComplete: unmeasuredSofaOrgans.length === 0,
     survivingSepsisOneHourBundle: Object.freeze(bundle), requiresHumanPhysicianSignoff: true,
   });
 }
@@ -377,6 +397,15 @@ export function evaluateSensoriumBiometricsAndGait(input: SensoriumBiometricsGai
   }
   if (!isFiniteInRange(input.mtpDorsiflexionDeg, -45, 75) || !isFiniteInRange(input.calcaneusFloorClearanceMm, 0, 250)) {
     throw new Error('omnicausalis: MTP dorsiflexion or calcaneus clearance out of bounds');
+  }
+  if (input.hrvRmssdMs !== null && !isFiniteInRange(input.hrvRmssdMs, 2, 300)) {
+    throw new Error('omnicausalis: hrvRmssdMs must be null or a finite number in [2, 300]');
+  }
+  if (input.hrvSdnnMs !== null && !isFiniteInRange(input.hrvSdnnMs, 2, 400)) {
+    throw new Error('omnicausalis: hrvSdnnMs must be null or a finite number in [2, 400]');
+  }
+  if (input.spo2Pct !== null && !isFiniteInRange(input.spo2Pct, 50, 100)) {
+    throw new Error('omnicausalis: spo2Pct must be null or a finite number in [50, 100]');
   }
   const n = input.cgmReadingsMgDl.length;
   const inRange = input.cgmReadingsMgDl.filter((g) => g >= 70 && g <= 180).length;
