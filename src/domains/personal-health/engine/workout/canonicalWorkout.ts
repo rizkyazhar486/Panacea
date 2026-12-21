@@ -508,3 +508,24 @@ export function validateCanonicalWorkout(w: CanonicalWorkout): string[] {
   if (w.route.some((p) => !Number.isFinite(p.lat) || !Number.isFinite(p.lng) || Math.abs(p.lat) > 90 || Math.abs(p.lng) > 180)) out.push('route: invalid coordinate')
   return out
 }
+
+// ── Gabungan sumber ─────────────────────────────────────────────────────────
+
+function richness(w: CanonicalWorkout): number {
+  return (w.route.length ? 4 : 0) + (w.hr.length ? 2 : 0) + (w.source.kind === 'legacy_gps_summary' ? 0 : 1)
+}
+
+/**
+ * Satu sesi bisa tiba dari dua jalur (mis. rekaman GPS browser dan ringkasan
+ * lamanya). Sesi dengan olahraga sama yang mulai dalam `windowMs` dianggap satu;
+ * yang datanya lebih kaya (rute, lalu HR) dipertahankan. Terbaru di depan.
+ */
+export function dedupeWorkouts(lists: readonly (readonly CanonicalWorkout[])[], windowMs = 120_000): CanonicalWorkout[] {
+  const all = lists.flat().slice().sort((a, b) => richness(b) - richness(a))
+  const kept: CanonicalWorkout[] = []
+  for (const w of all) {
+    if (kept.some((k) => k.id === w.id || (k.sport === w.sport && Math.abs(k.startMs - w.startMs) <= windowMs))) continue
+    kept.push(w)
+  }
+  return kept.sort((a, b) => b.startMs - a.startMs)
+}
