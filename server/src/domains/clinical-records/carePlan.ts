@@ -121,7 +121,7 @@ export function susunRencana(masukan: unknown, subjectId: string, clinicianId: s
     const x = (r ?? {}) as Record<string, unknown>
     const metric = String(x.metric ?? '')
     const lab = /^lab\.[a-z0-9_-]{1,32}$/.test(metric)
-    const vitalUnit = VITAL_RULE_UNITS[metric]
+    const vitalUnit = Object.hasOwn(VITAL_RULE_UNITS, metric) ? VITAL_RULE_UNITS[metric] : undefined
     if (!lab && !vitalUnit) throw new Error('measurement rule must name a supported lab or vital metric')
     if (x.operator !== 'gte' && x.operator !== 'lte') throw new Error('measurement rule operator must be ≥ or ≤')
     const threshold = typeof x.threshold === 'number' ? x.threshold : NaN
