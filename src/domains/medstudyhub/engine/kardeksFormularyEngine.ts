@@ -216,7 +216,7 @@ export const KARDEKS_SIMRS_DICTIONARY: readonly KardeksEntry[] = RAW_KARDEKS_ROW
   highAlert: r[7],
   lasa: r[8],
   safetyNote: r[9],
-  facilityAvailability: r[6] === 'SIMRS' ? 'Tersedia RS' : 'Perlu Konfirmasi Farmasi',
+  facilityAvailability: 'Perlu Konfirmasi Farmasi',
 }))
 
 function levenshtein(a: string, b: string): number {
@@ -264,13 +264,13 @@ export function importLocalFormularyCsv(csvText: string): KardeksEntry[] {
       genericName: cols[1] || cols[0],
       simrsName: cols[2],
       formulationStrength: cols[3] || '-',
-      route: cols[4] || 'PO/IV',
+      route: cols[4] || 'Perlu Verifikasi Rute',
       categoryNote: cols[5] || 'Formularium Lokal',
       channel: 'SIMRS',
       highAlert: /\b(true|1|high)\b/i.test(cols[6] ?? ''),
       lasa: /\b(true|1|lasa)\b/i.test(cols[7] ?? ''),
       safetyNote: cols[8] || 'Verifikasi dosis sesuai PPK lokal.',
-      facilityAvailability: 'Tersedia RS',
+      facilityAvailability: 'Perlu Konfirmasi Farmasi',
     })
   }
   return imported
