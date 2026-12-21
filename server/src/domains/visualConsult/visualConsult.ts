@@ -55,6 +55,13 @@ export const ORGAN_CATALOG: readonly CatalogOrgan[] = Object.freeze([
   { organKey: 'spinal-cord', labelId: 'Sumsum tulang belakang dan saraf tepi', system: 'Saraf (Neurologi)' },
   { organKey: 'eye', labelId: 'Mata', system: 'Indera' },
   { organKey: 'ear', labelId: 'Telinga', system: 'Indera' },
+  { organKey: 'skin', labelId: 'Kulit', system: 'Integumen' },
+  { organKey: 'skeleton', labelId: 'Tulang', system: 'Muskuloskeletal' },
+  { organKey: 'joints', labelId: 'Sendi', system: 'Muskuloskeletal' },
+  { organKey: 'muscles', labelId: 'Otot dan tendon', system: 'Muskuloskeletal' },
+  { organKey: 'blood-vessels', labelId: 'Pembuluh darah (arteri dan vena)', system: 'Kardiovaskular' },
+  { organKey: 'uterus', labelId: 'Rahim dan leher rahim', system: 'Reproduksi & Obstetri' },
+  { organKey: 'ovary', labelId: 'Ovarium dan saluran telur', system: 'Reproduksi & Obstetri' },
 ])
 
 /** Generic teach-back questions (Indonesian); the same three for every organ and condition. */
