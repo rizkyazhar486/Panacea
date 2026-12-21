@@ -10,6 +10,10 @@ on:
       - 'scripts/qa/user-journey-resilience.mjs'
       - 'scripts/qa/bidirectional-spatial-encounter-e2e.mjs'
       - 'scripts/qa/oblique-panel-mobile.mts'
+      - 'scripts/qa/pre-consultation-intake-journey.mjs'
+      - 'src/pages/clinical/IntakePraKonsultasi.tsx'
+      - 'src/pages/clinical/ServiceOrchestrationHub.tsx'
+      - 'server/src/domains/preConsultation/**'
       - 'scripts/uji/fantomDicom.ts'
       - 'src/pages/bodyhub/PencitraanVolumetrikPanel.tsx'
       - 'src/components/digital-twin/IrisMiringViewer.tsx'
@@ -101,6 +105,10 @@ jobs:
           QA_OUT="$RUNNER_TEMP/user-journey-spatial-evidence.json" QA_URL=http://localhost:5190/ node scripts/qa/bidirectional-spatial-encounter-e2e.mjs || rc=1
           # Panel irisan miring di 390x844: kanvas harus >= 240 px setelah memuat DICOM fantom sintetis (gagal bernama pada tata letak lama, 204 px).
           QA_OUT="$RUNNER_TEMP/oblique-panel-mobile-evidence.json" QA_URL=http://localhost:5190/ node scripts/qa/oblique-panel-mobile.mts || rc=1
+          # Tahap 1 pendamping rumah sakit: dokter membuka intake, PASIEN membuka tautannya tanpa akun di 390x844,
+          # menulis dengan kata-katanya sendiri, lalu dokter membacanya kembali persis. Server NYATA, aplikasi NYATA.
+          fresh_server prakonsultasi
+          QA_OUT="$RUNNER_TEMP/pre-consultation-intake-evidence.json" QA_URL=http://localhost:5190/ QA_API=http://127.0.0.1:18790 OWNER_EMAIL=owner-f1@example.com node scripts/qa/pre-consultation-intake-journey.mjs || rc=1
           fresh_server resilience
           QA_OUT="$RUNNER_TEMP/user-journey-resilience-evidence.json" QA_URL=http://localhost:5190/ node scripts/qa/user-journey-resilience.mjs || rc=1
           for mode in bocor overflow; do
@@ -155,6 +163,7 @@ jobs:
             ${{ runner.temp }}/user-journey-staff-evidence.json
             ${{ runner.temp }}/user-journey-spatial-evidence.json
             ${{ runner.temp }}/oblique-panel-mobile-evidence.json
+            ${{ runner.temp }}/pre-consultation-intake-evidence.json
             ${{ runner.temp }}/user-journey-resilience-evidence.json
             ${{ runner.temp }}/user-journey-resilience-negatif-bocor.json
             ${{ runner.temp }}/user-journey-resilience-negatif-overflow.json
