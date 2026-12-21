@@ -19,8 +19,11 @@ export {
   sanitizeStringList,
   sanitizeDetoxSessions,
   sanitizeDayList,
+  sanitizeLifeScores,
+  sanitizeWinEntries,
+  sanitizeNonNegativeCounter,
 } from './engine/habitToolkitData.ts'
-export type { DreamEntry, DailyChecklistRecord, WeeklyPlantsRecord } from './engine/habitToolkitData.ts'
+export type { DreamEntry, DailyChecklistRecord, WeeklyPlantsRecord, LifeWinEntry } from './engine/habitToolkitData.ts'
 export { parseServingField, sanitizeServings, estimateRecordedFood, MAX_SERVINGS_PER_WEEK } from './engine/dietServings.ts'
 export { parseJetLagHours, validDepartureDate, sanitizeJetLagPlan } from './engine/jetLagInputs.ts'
 

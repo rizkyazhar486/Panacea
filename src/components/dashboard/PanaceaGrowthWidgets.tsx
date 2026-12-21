@@ -1,5 +1,41 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useStore } from '../../lib/store'
+import {
+  readPersonalHealthStorageScope,
+  readToolkitStorage,
+  writeToolkitStorage,
+  sanitizeDayList,
+  sanitizeLifeScores,
+  sanitizeWinEntries,
+  sanitizeNonNegativeCounter,
+  type LifeWinEntry,
+} from '../../domains/personal-health'
+import {
+  matchesPersonalHealthAccount,
+  type PersonalHealthStorageScope,
+} from '../../shared/kernel/personalHealthStorageScope'
+
+type AccountToolkitScope = Extract<PersonalHealthStorageScope, { kind: 'account' }> | null
+
+function useAccountToolkitScope(): { scope: AccountToolkitScope; identityKey: string } {
+  const { account } = useStore()
+  const [, refresh] = useState(0)
+  useEffect(() => {
+    const changed = () => refresh((v) => v + 1)
+    window.addEventListener('storage', changed)
+    window.addEventListener('focus', changed)
+    const timer = window.setInterval(changed, 1000)
+    return () => {
+      window.removeEventListener('storage', changed)
+      window.removeEventListener('focus', changed)
+      window.clearInterval(timer)
+    }
+  }, [])
+  const remembered = readPersonalHealthStorageScope()
+  const scope = remembered.kind === 'account' && matchesPersonalHealthAccount(remembered, account) ? remembered : null
+  return { scope, identityKey: scope?.token ?? 'anonymous' }
+}
 
 type ShellProps = {
   eyebrow: string
@@ -36,15 +72,6 @@ function shiftDate(key: string, delta: number) {
   return localDateKey(new Date(y, m - 1, d + delta, 12, 0, 0))
 }
 
-function readStringArray(key: string): string[] {
-  try {
-    const raw = JSON.parse(localStorage.getItem(key) || '[]')
-    return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string') : []
-  } catch {
-    return []
-  }
-}
-
 const MISSION_KEY = 'pmd_daily_mission_done_v1'
 const MISSIONS = [
   { emoji: '💰', area: 'Money', title: 'Review one recurring expense you no longer value.', time: '5 min', to: '/keuangan' },
@@ -79,16 +106,23 @@ function streakFrom(history: string[]) {
 }
 
 export function UbinDailyMission({ compact = false }: { compact?: boolean }) {
+  const { scope, identityKey } = useAccountToolkitScope()
+  return <UbinDailyMissionInner key={identityKey} scope={scope} compact={compact} />
+}
+
+function UbinDailyMissionInner({ scope, compact = false }: { scope: AccountToolkitScope; compact?: boolean }) {
   const today = localDateKey()
   const mission = useMemo(missionForToday, [])
-  const [history, setHistory] = useState<string[]>(() => readStringArray(MISSION_KEY))
+  const [history, setHistory] = useState<string[]>(() =>
+    readToolkitStorage(MISSION_KEY, scope, (v) => sanitizeDayList(v, 365))
+  )
   const done = history.includes(today)
   const streak = streakFrom(history)
 
   const toggle = () => {
-    const next = done ? history.filter((d) => d !== today) : [...new Set([...history, today])]
+    const next = (done ? history.filter((d) => d !== today) : [...new Set([...history, today])]).slice(-365)
     setHistory(next)
-    try { localStorage.setItem(MISSION_KEY, JSON.stringify(next.slice(-365))) } catch { /* local habit state only */ }
+    if (scope) writeToolkitStorage(MISSION_KEY, scope, next)
   }
 
   return (
@@ -117,38 +151,32 @@ const LIFE = [
   { id: 'social', emoji: '🤝', label: 'Social', bar: 'bg-violet-500' },
 ] as const
 
+const LIFE_IDS = LIFE.map((item) => item.id)
+
 type LifeScores = Record<string, number>
 
-function loadLifeScores(): LifeScores | null {
-  try {
-    const raw = localStorage.getItem(LIFE_KEY)
-    if (!raw) return null
-    const parsed = JSON.parse(raw) as LifeScores
-    const out: LifeScores = {}
-    for (const item of LIFE) {
-      const value = Number(parsed[item.id])
-      if (!Number.isFinite(value)) return null
-      out[item.id] = Math.min(10, Math.max(0, value))
-    }
-    return out
-  } catch {
-    return null
-  }
+function readLifeScores(scope: AccountToolkitScope): LifeScores | null {
+  return readToolkitStorage(LIFE_KEY, scope, (v) => sanitizeLifeScores(v, LIFE_IDS))
 }
 
 export function UbinLifeWealthPulse({ compact = false }: { compact?: boolean }) {
-  const [scores, setScores] = useState<LifeScores | null>(() => loadLifeScores())
+  const { scope, identityKey } = useAccountToolkitScope()
+  return <UbinLifeWealthPulseInner key={identityKey} scope={scope} compact={compact} />
+}
+
+function UbinLifeWealthPulseInner({ scope, compact = false }: { scope: AccountToolkitScope; compact?: boolean }) {
+  const [scores, setScores] = useState<LifeScores | null>(() => readLifeScores(scope))
   const [editing, setEditing] = useState(false)
 
   useEffect(() => {
-    const sync = () => setScores(loadLifeScores())
+    const sync = () => setScores(readLifeScores(scope))
     window.addEventListener('storage', sync)
     window.addEventListener('focus', sync)
     return () => {
       window.removeEventListener('storage', sync)
       window.removeEventListener('focus', sync)
     }
-  }, [])
+  }, [scope])
 
   const stats = useMemo(() => {
     if (!scores) return null
@@ -168,11 +196,13 @@ export function UbinLifeWealthPulse({ compact = false }: { compact?: boolean }) 
   }
 
   const update = (id: string, value: number) => {
-    setScores((old) => {
-      const next = { ...(old ?? Object.fromEntries(LIFE.map((item) => [item.id, 5]))), [id]: value }
-      try { localStorage.setItem(LIFE_KEY, JSON.stringify(next)) } catch { /* local self-rating only */ }
-      return next
-    })
+    const next = sanitizeLifeScores(
+      { ...(scores ?? Object.fromEntries(LIFE.map((item) => [item.id, 5]))), [id]: value },
+      LIFE_IDS
+    )
+    if (!next) return
+    setScores(next)
+    if (scope) writeToolkitStorage(LIFE_KEY, scope, next)
   }
 
   return (
@@ -213,21 +243,17 @@ export function UbinLifeWealthPulse({ compact = false }: { compact?: boolean }) 
   )
 }
 
-type Win = { id: string; text: string; date: string }
 const WINS_KEY = 'pmd_life_wins_v1'
 
-function loadWins(): Win[] {
-  try {
-    const raw = JSON.parse(localStorage.getItem(WINS_KEY) || '[]')
-    if (!Array.isArray(raw)) return []
-    return raw.filter((x): x is Win => !!x && typeof x.id === 'string' && typeof x.text === 'string' && typeof x.date === 'string').slice(-30)
-  } catch {
-    return []
-  }
+export function UbinWeeklyWins() {
+  const { scope, identityKey } = useAccountToolkitScope()
+  return <UbinWeeklyWinsInner key={identityKey} scope={scope} />
 }
 
-export function UbinWeeklyWins() {
-  const [wins, setWins] = useState<Win[]>(() => loadWins())
+function UbinWeeklyWinsInner({ scope }: { scope: AccountToolkitScope }) {
+  const [wins, setWins] = useState<LifeWinEntry[]>(() =>
+    readToolkitStorage(WINS_KEY, scope, (v) => sanitizeWinEntries(v, 30))
+  )
   const [text, setText] = useState('')
   const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000
   const week = wins.filter((win) => new Date(`${win.date}T12:00:00`).getTime() >= cutoff)
@@ -238,7 +264,7 @@ export function UbinWeeklyWins() {
     const next = [...wins, { id: `${Date.now()}`, text: cleaned, date: localDateKey() }].slice(-30)
     setWins(next)
     setText('')
-    try { localStorage.setItem(WINS_KEY, JSON.stringify(next)) } catch { /* local journal only */ }
+    if (scope) writeToolkitStorage(WINS_KEY, scope, next)
   }
 
   return (
@@ -258,12 +284,15 @@ export function UbinWeeklyWins() {
 
 const SHARE_KEY = 'pmd_panacea_share_count_v1'
 
-function readShareCount() {
-  try { return Math.max(0, Number(localStorage.getItem(SHARE_KEY) || 0) || 0) } catch { return 0 }
+export function UbinSharePanacea({ compact = false }: { compact?: boolean }) {
+  const { scope, identityKey } = useAccountToolkitScope()
+  return <UbinSharePanaceaInner key={identityKey} scope={scope} compact={compact} />
 }
 
-export function UbinSharePanacea({ compact = false }: { compact?: boolean }) {
-  const [count, setCount] = useState(readShareCount)
+function UbinSharePanaceaInner({ scope, compact = false }: { scope: AccountToolkitScope; compact?: boolean }) {
+  const [count, setCount] = useState(() =>
+    readToolkitStorage(SHARE_KEY, scope, sanitizeNonNegativeCounter)
+  )
   const [status, setStatus] = useState('')
 
   const share = async () => {
@@ -282,7 +311,7 @@ export function UbinSharePanacea({ compact = false }: { compact?: boolean }) {
       }
       const next = count + 1
       setCount(next)
-      try { localStorage.setItem(SHARE_KEY, String(next)) } catch { /* local counter only */ }
+      if (scope) writeToolkitStorage(SHARE_KEY, scope, next)
     } catch {
       setStatus('Share cancelled')
     }

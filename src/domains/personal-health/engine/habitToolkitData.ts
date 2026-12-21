@@ -17,6 +17,12 @@ export interface WeeklyPlantsRecord {
   readonly list: string[]
 }
 
+export interface LifeWinEntry {
+  readonly id: string
+  readonly text: string
+  readonly date: string
+}
+
 const WAKE_TIME_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/
 const DAY_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const MAX_ENTRY_TEXT = 2000
@@ -131,4 +137,40 @@ export function sanitizeDayList(raw: unknown, maxItems = 400): string[] {
     if (out.length >= maxItems) break
   }
   return out
+}
+
+export function sanitizeLifeScores(
+  raw: unknown,
+  allowedIds: readonly string[]
+): Record<string, number> | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const obj = raw as Record<string, unknown>
+  const out: Record<string, number> = {}
+  for (const id of allowedIds) {
+    const value = obj[id]
+    if (typeof value !== 'number' || !Number.isFinite(value)) return null
+    out[id] = Math.min(10, Math.max(0, value))
+  }
+  return out
+}
+
+export function sanitizeWinEntries(raw: unknown, maxItems = 30): LifeWinEntry[] {
+  if (!Array.isArray(raw)) return []
+  const out: LifeWinEntry[] = []
+  for (const item of raw) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue
+    const obj = item as Record<string, unknown>
+    if (typeof obj.id !== 'string' || !obj.id.trim()) continue
+    if (typeof obj.text !== 'string') continue
+    const text = obj.text.trim().slice(0, 120)
+    if (!text) continue
+    if (typeof obj.date !== 'string' || !DAY_KEY_PATTERN.test(obj.date)) continue
+    out.push({ id: obj.id, text, date: obj.date })
+  }
+  return out.slice(-maxItems)
+}
+
+export function sanitizeNonNegativeCounter(raw: unknown): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw) || raw < 0) return 0
+  return Math.floor(raw)
 }
