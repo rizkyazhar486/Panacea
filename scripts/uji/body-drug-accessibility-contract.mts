@@ -26,5 +26,20 @@ assert.match(
   /\{error && <p role=["']alert["']/,
   'Drug lookup failures must remain exposed as alerts',
 )
+assert.ok(
+  !sumber.includes('api.drugPharmacology(name).catch(() => null)') &&
+    !sumber.includes('api.drugInfo(name).catch(() => null)'),
+  'DrugSection must not swallow pharmacology/label server errors as empty not-found results',
+)
+assert.ok(
+  sumber.includes('Promise.allSettled') && sumber.includes('GalatApi'),
+  'DrugSection must distinguish HTTP 404 not-found from server/network errors',
+)
 
-console.log('✓ DrugSection keeps deterministic search, suggestion, progress, and failure accessibility semantics')
+const batterySrc = readFileSync(join(di, '..', '..', 'src', 'pages', 'bodyhub', 'BodyBattery.tsx'), 'utf8')
+assert.ok(
+  !batterySrc.includes('api.sleepSeries().catch(() => [])') && batterySrc.includes('Promise.allSettled'),
+  'BodyBattery must surface sleep-series load failures instead of pretending zero nights were recorded',
+)
+
+console.log('✓ DrugSection & BodyBattery keep deterministic accessibility and honest error-surfacing contracts')
