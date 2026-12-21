@@ -3,6 +3,7 @@
 import { decidePurchase, entitlementsFrom, type PlanId } from './domains/payments/subscriptions.js'
 import { isSignedCarePlan } from './domains/clinical-records/carePlan.js'
 import type { VisualConsultSession } from './domains/visualConsult/visualConsult.js'
+import type { InstitutionAccount } from './domains/payments/institutionBilling.js'
 import { readFileSync, existsSync, appendFileSync, mkdirSync } from 'node:fs'
 import { isiConnect, muatConnect, pasangPenyimpan } from './connect.js'
 import { fileURLToPath } from 'node:url'
@@ -155,6 +156,7 @@ interface DB {
   creatorSubs: { subscriberId: string; authorEmail: string; at: string; expires: string }[]
   manualTopups?: ManualTopup[] // bank-transfer top-up requests awaiting owner approval
   visualConsults?: VisualConsultSession[] // clinician-approved patient education sessions (no patient identity)
+  institutions?: InstitutionAccount[] // institutional plans billed by manual invoice + bank transfer
   applications?: Application[] // professional onboarding applications (doctor/writer/verifier)
   healthProfiles?: Record<string, Record<string, any>> // email -> health data blob (manual/wearable)
   labShares?: { id: string; pasienEmail: string; dokterEmail: string; dibuat: string; berakhir: string; dicabut?: string }[]
@@ -1793,6 +1795,37 @@ export function putVisualConsult(row: VisualConsultSession): void {
   const i = (db.visualConsults ?? []).findIndex((s) => s.id === row.id)
   if (i < 0) throw new Error('visual consult not found')
   db.visualConsults![i] = row
+  save()
+}
+
+// ── Institutional plans (manual invoice + bank transfer) ────────────────────
+export function addInstitution(row: InstitutionAccount): InstitutionAccount {
+  if (!db.institutions) db.institutions = []
+  db.institutions.unshift(row)
+  save()
+  return row
+}
+export function getInstitution(id: string): InstitutionAccount | undefined {
+  return db.institutions?.find((a) => a.id === id)
+}
+export function listInstitutions(): InstitutionAccount[] {
+  return (db.institutions ?? []).slice(0, 500)
+}
+export function listInstitutionsForAdmin(userId: string): InstitutionAccount[] {
+  return (db.institutions ?? []).filter((a) => a.adminUserId === userId)
+}
+/** Accounts with a member list that includes this email (any status). */
+export function listInstitutionsWithMember(email: string): InstitutionAccount[] {
+  const e = email.trim().toLowerCase()
+  return (db.institutions ?? []).filter((a) => a.members.includes(e))
+}
+export function allInvoiceNumbers(): string[] {
+  return (db.institutions ?? []).flatMap((a) => a.invoices.map((i) => i.number))
+}
+export function putInstitution(row: InstitutionAccount): void {
+  const i = (db.institutions ?? []).findIndex((a) => a.id === row.id)
+  if (i < 0) throw new Error('institution not found')
+  db.institutions![i] = row
   save()
 }
 
