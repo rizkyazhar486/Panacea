@@ -58,6 +58,20 @@ assert.ok(decoded && decoded.email === 'qa.pair@example.invalid' && decoded.role
 assert.equal(parsePairingQrPayload('PANACEA:PAIR:v1:invalid-base64!!!'), null)
 assert.equal(parsePairingQrPayload('https://untrusted.example.invalid'), null)
 
+// P0 security regression: unsigned QR/DPAN/pairing payloads must never authenticate an account,
+// and client-only quick sign-in must never confer owner, subscriber, or clinician privileges.
+{
+  const { readFileSync } = await import('node:fs')
+  const qrSrc = readFileSync('src/components/QrHealthPassModal.tsx', 'utf8')
+  const loginSrc = readFileSync('src/pages/landing/Login.tsx', 'utf8')
+  assert.ok(!qrSrc.includes('parsePairingQrPayload('), 'QrHealthPassModal must not authenticate from unsigned pairing QR base64')
+  assert.ok(!qrSrc.includes("includes(`DPAN:"), 'QrHealthPassModal must not authenticate from static DPAN last-4 substring matching')
+  assert.ok(!qrSrc.includes("startsWith(`PM-"), 'QrHealthPassModal must not authenticate from static wristband prefix matching')
+  assert.ok(qrSrc.includes('if (backendEnabled)'), 'QrHealthPassModal must refuse local passkey/TOTP sign-in when server auth is active')
+  assert.match(loginSrc, /onAuthenticate=\{backendEnabled \? undefined : completeQuickSignIn\}/, 'Login must not wire local quick sign-in to QrHealthPassModal when backendEnabled')
+  assert.doesNotMatch(loginSrc, /const isOwner = cleanEmail === OWNER_EMAIL/, 'completeQuickSignIn must not confer owner status from an unverified client email')
+}
+
 // 3. Whole-system recovery (datas, daily logs, lab logs, workout logs, connected devices) vs foreign isolation
 const myEmail = 'user.recover@example.invalid'
 const enc = encodeURIComponent(myEmail)

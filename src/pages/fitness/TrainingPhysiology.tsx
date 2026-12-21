@@ -30,16 +30,28 @@ export function TrainingPhysiology() {
   const demo = useMemo(() => getDemo(), [])
   const [nights, setNights] = useState<SleepNight[]>([])
   const [riwayat, setHistory] = useState<{ date: string; hrvMs?: number; restingHr?: number }[]>([])
+  const [syncError, setSyncError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!backendEnabled) return
-    api.sleepSeries().then(setNights).catch(() => {})
-    api.getHealthProfile()
-      .then((r) => {
-        const h = (r as { history?: { date: string; hrvMs?: number; restingHr?: number }[] })?.history
-        if (Array.isArray(h)) setHistory(h)
-      })
-      .catch(() => {})
+    let active = true
+    const failed: string[] = []
+    Promise.all([
+      api.sleepSeries()
+        .then((rows) => { if (active) setNights(rows) })
+        .catch(() => { failed.push('sleep') }),
+      api.getHealthProfile()
+        .then((r) => {
+          const h = (r as { history?: { date: string; hrvMs?: number; restingHr?: number }[] })?.history
+          if (active && Array.isArray(h)) setHistory(h)
+        })
+        .catch(() => { failed.push('HRV/resting HR') }),
+    ]).finally(() => {
+      if (active && failed.length > 0) {
+        setSyncError(`Could not refresh ${failed.join(' and ')} history from the server — readiness uses available local data only.`)
+      }
+    })
+    return () => { active = false }
   }, [])
 
   const workouts = useMemo(() => getWorkouts(), [vitals])
@@ -145,6 +157,11 @@ export function TrainingPhysiology() {
         title="Training Physiology"
         subtitle={`${calc.length} sessions${dikecualikan > 0 ? ` (${dikecualikan} excluded: duration unknown)` : ''} · HRmax used ${ctx.hrMax} bpm · resting ${ctx.hrRest} bpm`}
       />
+      {syncError && (
+        <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
+          {syncError}
+        </div>
+      )}
 
       {/* Kesiapan — satu-satunya yang menuntut keputusan hari ini */}
       <Card>
