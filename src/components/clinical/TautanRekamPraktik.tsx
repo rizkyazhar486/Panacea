@@ -20,24 +20,34 @@ const galatDari = (e: unknown) => {
 
 /** Untuk dokter: terbitkan kode tautan bagi pasien praktik, atau lihat/cabut tautan yang sudah ada. */
 export function TerbitkanKodeTaut({ patientId }: { patientId: string }) {
-  const [status, setStatus] = useState<{ linked: boolean; linkedAt?: string } | 'loading' | null>(null)
+  const [status, setStatus] = useState<{ linked: boolean; linkedAt?: string } | 'loading' | 'error' | null>(null)
   const [kode, setKode] = useState<{ code: string; expiresAt: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [galat, setGalat] = useState('')
-  const muat = () => { setStatus('loading'); api.linkStatus(patientId).then(setStatus).catch(() => setStatus(null)) }
+  const muat = () => {
+    setStatus('loading')
+    setGalat('')
+    api.linkStatus(patientId)
+      .then(setStatus)
+      .catch(() => { setStatus('error'); setGalat('Could not check patient app link status. Please retry.') })
+  }
   useEffect(() => { if (backendEnabled && !patientId.startsWith('self-')) muat() }, [patientId])
   if (!backendEnabled || patientId.startsWith('self-')) return null
   async function cabut() {
     setBusy(true); setGalat('')
     try { await api.unlink(patientId); setKode(null); muat() }
-    catch { setGalat('Could not remove the link.'); setBusy(false) }
+    catch { setGalat('Could not remove the link — access is unchanged.'); setBusy(false) }
   }
   return (
     <div className="mt-3 border-t border-neutral-200 pt-3" data-terbitkan-kode-taut>
       <BatasKlaimKesehatan permukaan="care.practice-record-link" />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-semibold">Patient app access</p>
-        {status !== 'loading' && status?.linked ? (
+        {status === 'error' ? (
+          <button type="button" className="rounded-lg border border-neutral-300 px-3 py-1.5 text-xs font-bold text-ink" onClick={muat}>
+            Retry status
+          </button>
+        ) : status !== 'loading' && status?.linked ? (
           <button type="button" disabled={busy} className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-bold text-red-600 disabled:opacity-40" onClick={cabut}>
             {busy ? 'Removing…' : 'Unlink'}
           </button>
@@ -48,7 +58,7 @@ export function TerbitkanKodeTaut({ patientId }: { patientId: string }) {
           </button>
         )}
       </div>
-      {status !== 'loading' && status?.linked && (
+      {status !== 'loading' && status !== 'error' && status?.linked && (
         <p className="mt-1 text-xs text-neutral-600" data-status-taut>Linked to the patient's own account · since {new Date(status.linkedAt ?? '').toLocaleDateString('en-US')}</p>
       )}
       {kode && (
@@ -66,7 +76,14 @@ export function TebusKodeTaut() {
   const [links, setLinks] = useState<{ patientId: string; linkedAt: string }[]>([])
   const [status, setStatus] = useState<'idle' | 'busy' | 'ok'>('idle')
   const [galat, setGalat] = useState('')
-  const muat = () => api.myLinks().then((r) => setLinks(r.links)).catch(() => {})
+  const [loadErr, setLoadErr] = useState('')
+  const [unlinkBusy, setUnlinkBusy] = useState('')
+  const muat = () => {
+    setLoadErr('')
+    return api.myLinks()
+      .then((r) => setLinks(r.links))
+      .catch(() => setLoadErr('Could not load linked records. Please retry.'))
+  }
   useEffect(() => { if (backendEnabled && akun && akun.role !== 'dokter') void muat() }, [akun])
   if (!backendEnabled || !akun || akun.role === 'dokter') return null
   async function tebus() {
@@ -76,6 +93,19 @@ export function TebusKodeTaut() {
       setKode(''); setStatus('ok'); await muat()
       window.dispatchEvent(new Event(PERISTIWA_SINKRON))
     } catch (e) { setStatus('idle'); setGalat(galatDari(e)) }
+  }
+  async function cabutPasien(patientId: string) {
+    if (unlinkBusy) return
+    setUnlinkBusy(patientId)
+    setGalat('')
+    try {
+      await api.unlink(patientId)
+      await muat()
+    } catch {
+      setGalat('Could not unlink this record — access has not been revoked yet. Please retry.')
+    } finally {
+      setUnlinkBusy('')
+    }
   }
   return (
     <section className="rounded-2xl border border-neutral-200 bg-white p-4" data-tebus-kode-taut>
@@ -89,12 +119,20 @@ export function TebusKodeTaut() {
       </div>
       {status === 'ok' && <p className="mt-1 text-xs text-brand-dark">Linked. The doctor's signed record now joins your timeline.</p>}
       {galat && <p role="alert" className="mt-1 text-xs text-red-600">{galat}</p>}
+      {loadErr && (
+        <p role="alert" className="mt-1 text-xs text-red-600">
+          {loadErr}{' '}
+          <button type="button" className="underline" onClick={() => void muat()}>Retry</button>
+        </p>
+      )}
       {links.length > 0 && (
         <ul className="mt-2 space-y-1 text-xs">
           {links.map((l) => (
             <li key={l.patientId} className="flex items-center justify-between gap-2">
               <span>Linked record · since {new Date(l.linkedAt).toLocaleDateString('en-US')}</span>
-              <button type="button" className="text-red-600 underline" onClick={() => api.unlink(l.patientId).then(muat).catch(() => {})}>Unlink</button>
+              <button type="button" disabled={unlinkBusy === l.patientId} className="text-red-600 underline disabled:opacity-40" onClick={() => void cabutPasien(l.patientId)}>
+                {unlinkBusy === l.patientId ? 'Unlinking…' : 'Unlink'}
+              </button>
             </li>
           ))}
         </ul>
