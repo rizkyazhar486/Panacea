@@ -78,15 +78,13 @@ export function ClinicalEvidence() {
     if (question) setQ(question)
     setErr(''); setMentah(''); setTopupNeeded(false)
 
-    // Access control: founders are free; others use their free allowance, then
-    // pay 150 PNC per query from the wallet.
+    // Access control: check local preview quota / balance up front, but debit
+    // ONLY after synthesis succeeds so failed queries are never charged.
     const g = evidenceGate()
-    let paid = false
-    if (!g.founder && g.needsPayment) {
-      if (wallet.balance < EVIDENCE_PRICE_PNC) { setTopupNeeded(true); return }
-      const res = spendPnc(EVIDENCE_PRICE_PNC, `Clinical Evidence query (${EVIDENCE_PRICE_PNC} PNC)`)
-      if (!res.ok) { setTopupNeeded(true); return }
-      paid = true
+    const requiresLocalDebit = !g.founder && g.needsPayment
+    if (requiresLocalDebit && wallet.balance < EVIDENCE_PRICE_PNC) {
+      setTopupNeeded(true)
+      return
     }
 
     setLoading(true); setAnswer(null); setArticles([]); setArticlesLoading(true)
@@ -95,12 +93,14 @@ export function ClinicalEvidence() {
     try {
       const a = await askClinicalEvidence(text, { specialty, population, region, audiens })
       setAnswer(a)
-      // Only consume a free-allowance credit on success and when not a founder/paid.
-      if (!g.founder && !paid) recordFreeQuery()
+      if (requiresLocalDebit) {
+        spendPnc(EVIDENCE_PRICE_PNC, `Clinical Evidence query (${EVIDENCE_PRICE_PNC} PNC, local preview wallet)`)
+      } else if (!g.founder) {
+        recordFreeQuery()
+      }
       setGate(evidenceGate())
     } catch (e) {
-      // Refund the free-allowance credit is automatic (we only record on success);
-      // a paid query that failed to synthesize is not re-charged again.
+      // Nothing was charged or deducted from the free allowance on failure.
       // Say what actually went wrong. The old text told the user to rephrase the
       // question for every failure — including failures on our side, where no
       // rephrasing could ever have helped.
@@ -146,20 +146,18 @@ export function ClinicalEvidence() {
 
         {/* Access status */}
         <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-          {gate.founder ? (
-            <Badge tone="brand">🎉 Founding user — unlimited free forever</Badge>
-          ) : gate.freeRemaining > 0 ? (
+          {gate.freeRemaining > 0 ? (
             <Badge tone="low">{gate.freeRemaining} of {EVIDENCE_FREE_ALLOWANCE} free questions left</Badge>
           ) : (
-            <Badge tone="neutral">{EVIDENCE_PRICE_PNC} PNC (≈ Rp150,000) per question</Badge>
+            <Badge tone="neutral">{EVIDENCE_PRICE_PNC} PNC (local wallet preview) per question</Badge>
           )}
-          <span className="text-neutral-500">Balance: {wallet.balance.toLocaleString()} PNC</span>
+          <span className="text-neutral-500">Preview wallet: {wallet.balance.toLocaleString()} PNC</span>
         </div>
 
         {topupNeeded && (
           <div className="mt-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs dark:border-rose-500/30 dark:bg-rose-500/10">
-            <p className="font-bold text-rose-700 dark:text-rose-300">Insufficient PNC balance</p>
-            <p className="mt-1 text-rose-600 dark:text-rose-200">You've used your {EVIDENCE_FREE_ALLOWANCE} free questions. Each further question costs {EVIDENCE_PRICE_PNC} PNC (≈ Rp150,000). Top up your balance to continue.</p>
+            <p className="font-bold text-rose-700 dark:text-rose-300">Insufficient preview PNC balance</p>
+            <p className="mt-1 text-rose-600 dark:text-rose-200">You've used your {EVIDENCE_FREE_ALLOWANCE} free questions. Each further question uses {EVIDENCE_PRICE_PNC} PNC from the local preview wallet (debited only after an answer succeeds).</p>
             <a href="#/billing" className="mt-2 inline-block rounded-full bg-rose-500 px-4 py-1.5 font-bold text-white active:scale-95">Top up in Billing →</a>
           </div>
         )}
