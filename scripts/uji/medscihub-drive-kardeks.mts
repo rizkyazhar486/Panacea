@@ -120,6 +120,17 @@ assert.ok(typoHit.some((d) => d.kardeksName === 'Lasix'))
 const customCsv = importLocalFormularyCsv('kardeks,generic,simrs,strength,route,cat,high,lasa,note\nCardismo,Isosorbide Mononitrate,isosorbid mononitrat 20mg,20 mg,PO,Nitrat,false,true,Cek TD')
 assert.equal(customCsv.length, 1)
 assert.equal(customCsv[0].lasa, true)
+assert.equal(customCsv[0].facilityAvailability, 'Perlu Konfirmasi Farmasi', 'Static CSV import must not claim live hospital stock')
+
+// Fail-closed: static dictionary entries and CSV rows missing route must never fabricate availability or PO/IV route.
+assert.ok(
+  KARDEKS_SIMRS_DICTIONARY.every((entry) => entry.facilityAvailability !== 'Tersedia RS'),
+  'Static Kardeks dictionary has no live pharmacy feed and must not claim Tersedia RS',
+)
+const missingRouteCsv = importLocalFormularyCsv('TestDrug,TestGeneric,testgeneric')
+assert.equal(missingRouteCsv.length, 1)
+assert.equal(missingRouteCsv[0].route, 'Perlu Verifikasi Rute', 'Missing CSV route must not fabricate PO/IV')
+assert.equal(missingRouteCsv[0].facilityAvailability, 'Perlu Konfirmasi Farmasi')
 
 const unified = runUnifiedMedicalSearch('Lasix', { customEntries: customCsv, vaultRecords: sync1.records })
 assert.equal(unified.autoPrescribeAllowed, false)
