@@ -568,14 +568,29 @@ function BackendWallet() {
   const [accountNumber, setAccountNumber] = useState('')
   const [accountHolder, setAccountHolder] = useState('')
   const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [refreshErr, setRefreshErr] = useState('')
+  const [pendingKey, setPendingKey] = useState<{ sig: string; key: string } | null>(null)
+
+  function makeKey(prefix: string): string {
+    const bytes = new Uint8Array(12)
+    crypto.getRandomValues(bytes)
+    return `${prefix}_${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`
+  }
 
   function refresh() {
-    api.wallet().then((w) => { setBalance(w.balance); syncWalletBalance(w.balance) }).catch(() => {})
-    api.health().then((h) => setLive(h.features.payments)).catch(() => {})
+    setRefreshErr('')
+    api.wallet()
+      .then((w) => { setBalance(w.balance); syncWalletBalance(w.balance) })
+      .catch(() => setRefreshErr('Could not refresh server balance.'))
+    api.health()
+      .then((h) => setLive(h.features.payments))
+      .catch(() => setRefreshErr((prev) => prev || 'Could not verify payment server status.'))
   }
   useEffect(refresh, [])
 
   async function withdraw() {
+    if (busy) return
     if (!accountNumber.trim() || !accountHolder.trim()) {
       setMsg('Enter the account holder name & account number to withdraw funds.')
       return
@@ -585,13 +600,20 @@ function BackendWallet() {
       setMsg(parsed.reason)
       return
     }
+    const sig = JSON.stringify([parsed.amount, bank, accountNumber.trim(), accountHolder.trim()])
+    const idemKey = pendingKey?.sig === sig ? pendingKey.key : makeKey('wd')
+    setPendingKey({ sig, key: idemKey })
+    setBusy(true)
     try {
-      const r = await api.withdraw(parsed.amount, bank, accountNumber.trim(), accountHolder.trim())
+      const r = await api.withdraw(parsed.amount, bank, accountNumber.trim(), accountHolder.trim(), idemKey)
       setBalance(r.balance)
       syncWalletBalance(r.balance)
+      setPendingKey(null)
       const idr = `Rp${(parsed.amount * TOKEN_TO_IDR).toLocaleString('en-GB')}`
       setMsg(
-        r.payout?.status === 'processed'
+        r.status === 'pending_reconciliation'
+          ? `⏳ Withdrawal of ${idr} is awaiting provider reconciliation (ref ${r.withdrawalId ?? '-'}). Funds remain reserved; do not submit a duplicate request.`
+          : r.payout?.status === 'processed'
           ? `✅ ${idr} is being sent automatically (Iris) to ${bank} a.n. ${accountHolder}. Ref ${r.payout.referenceNo ?? '-'}.`
           : r.payout?.status === 'queued'
           ? `⏳ Withdrawal of ${idr} created & awaiting approval (Iris). Ref ${r.payout.referenceNo ?? '-'}.`
@@ -599,7 +621,26 @@ function BackendWallet() {
       )
     } catch (e) {
       const m = e instanceof Error ? e.message : 'Failed.'
-      setMsg(m === 'insufficient_funds' ? 'Insufficient balance.' : m === 'missing_account' ? 'Complete the account details.' : 'Failed to process withdrawal.')
+      if (m.includes('insufficient_funds') || m.includes('missing_account') || m.includes('payout_rejected') || m.includes('withdrawal_already_refunded')) {
+        setPendingKey(null)
+      }
+      setMsg(
+        m.includes('payout_status_uncertain')
+          ? 'Withdrawal status is uncertain after contacting the payout provider. Funds remain held for reconciliation — do not retry with a new request.'
+          : m.includes('withdrawal_in_progress')
+          ? 'A withdrawal request is already being processed. Please refresh in a moment.'
+          : m.includes('withdrawal_storage_unavailable')
+          ? 'Withdrawal service is temporarily unavailable. No funds were moved.'
+          : m.includes('payout_rejected')
+          ? 'The payout provider rejected this transfer and your reservation was refunded.'
+          : m.includes('insufficient_funds')
+          ? 'Insufficient balance.'
+          : m.includes('missing_account')
+          ? 'Complete the account details.'
+          : 'Failed to process withdrawal. Retrying the exact same request reuses its idempotency key.',
+      )
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -618,6 +659,7 @@ function BackendWallet() {
         </div>
         <Button variant="ghost" className="bg-white/15 text-white hover:bg-white/25" onClick={refresh}>Refresh</Button>
       </div>
+      {refreshErr && <p role="alert" className="mt-2 text-xs font-semibold text-amber-700">{refreshErr}</p>}
 
       <div className="mt-5 rounded-2xl border border-neutral-200 p-4">
         <div className="mb-2 text-sm font-semibold text-neutral-600">Withdraw funds to a bank account</div>
@@ -628,7 +670,9 @@ function BackendWallet() {
         </div>
         <div className="mt-3 flex flex-wrap items-end gap-3">
           <div className="w-28"><Field label="Amount (PNC)"><input className={inputClass} type="number" value={amount} onChange={(e) => setAmount(Number(e.target.value))} /></Field></div>
-          <Button variant="outline" onClick={withdraw}>Withdraw Rp{(amount * TOKEN_TO_IDR).toLocaleString('en-GB')} to Bank</Button>
+          <Button variant="outline" onClick={withdraw} disabled={busy}>
+            {busy ? 'Submitting…' : `Withdraw Rp${(amount * TOKEN_TO_IDR).toLocaleString('en-GB')} to Bank`}
+          </Button>
         </div>
         <p className="mt-2 text-[11px] text-neutral-500">Funds are withdrawn to an account in your name. Make sure the details are correct — account errors are not the platform's responsibility.</p>
       </div>

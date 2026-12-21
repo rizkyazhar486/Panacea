@@ -161,11 +161,22 @@ export function HealthSyncTutorial() {
   // find a wrong exporter setting is to read the config file by hand — the
   // server sees every delivery and can name the setting itself.
   const [diag, setDiag] = useState<{ findings: SyncFinding[]; deliveries: number; lastAt: string | null } | null>(null)
+  const [diagErr, setDiagErr] = useState<'session' | 'error' | null>(null)
   const [cek, setCek] = useState(false)
 
   const jalankanDiagnosa = useCallback(() => {
     setCek(true)
-    api.syncDiagnosis().then(setDiag).catch(() => setDiag(null)).finally(() => setCek(false))
+    setDiagErr(null)
+    api.syncDiagnosis()
+      .then((res) => {
+        setDiag(res)
+        setDiagErr(null)
+      })
+      .catch((error) => {
+        setDiag(null)
+        setDiagErr(error instanceof GalatApi && error.status === 401 ? 'session' : 'error')
+      })
+      .finally(() => setCek(false))
   }, [])
 
   useEffect(() => { if (backendEnabled) jalankanDiagnosa() }, [jalankanDiagnosa])
@@ -230,8 +241,11 @@ export function HealthSyncTutorial() {
             </div>
           </>
         )}
-        {!diag && !cek && (
-          <p className="mt-3 text-[12px] text-neutral-500">Diagnosis is not available yet. Make sure you are signed in.</p>
+        {!diag && !cek && diagErr === 'error' && (
+          <p className="mt-3 text-[12px] text-rose-700 dark:text-rose-300" role="alert">Sync diagnosis could not be loaded right now; try checking again.</p>
+        )}
+        {!diag && !cek && diagErr !== 'error' && (
+          <p className="mt-3 text-[12px] text-neutral-500">Diagnosis is not available yet; sign in to check recorded deliveries.</p>
         )}
       </Card>
 
