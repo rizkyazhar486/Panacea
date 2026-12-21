@@ -81,6 +81,17 @@ const ROUTE_OVERRIDES: ReadonlyMap<string, SuperPageId> = new Map([
   ['/health-data', 'body'],
   // Records, CDSS and the contributor -> verifier loop are clinical.
   ['/emr', 'clinical'],
+  // The mandatory MD gate (draft -> reviewed -> signed) and the review queues.
+  ['/review', 'clinical'],
+  ['/doctor-review', 'clinical'],
+  ['/doctor-review/lab-results', 'clinical'],
+  ['/doctor-review/body', 'clinical'],
+  ['/verification', 'clinical'],
+  ['/editor', 'clinical'],
+  // Visit and hospital service orchestration (Hospital OS).
+  ['/visit-os', 'clinical'],
+  ['/service-os', 'clinical'],
+  ['/poli', 'clinical'],
   ['/architecture', 'clinical'],
   ['/marketplace', 'clinical'],
   ['/my-materials', 'clinical'],
@@ -100,12 +111,31 @@ const ROUTE_OVERRIDES: ReadonlyMap<string, SuperPageId> = new Map([
   ['/dek-connect', 'for-you'],
   ['/verifikasi-connect', 'for-you'],
   ['/tinjau-connect', 'for-you'],
-  // Daily notes are part of today.
+  // Faith, purpose, nutrition and money are personal, not clinical or anatomy.
+  ['/scripture', 'for-you'],
+  ['/hadith', 'for-you'],
+  ['/prayer-times', 'for-you'],
+  ['/prophet-stories', 'for-you'],
+  ['/harada', 'for-you'],
+  ['/gizi', 'for-you'],
+  ['/keuangan', 'for-you'],
+  ['/jelajah', 'for-you'],
+  // Daily notes and the index of every feature are part of today.
+  ['/semua-fitur', 'home'],
   ['/logs', 'home'],
 ])
 
+/** Parameterised routes (`/review/:taskId`) resolve by their fixed prefix. */
+const ROUTE_PREFIX_OVERRIDES: readonly (readonly [string, SuperPageId])[] = [
+  ['/review/', 'clinical'],
+  ['/doctor-review/', 'clinical'],
+]
+
 export function superPageForRoute(to: string, group = ''): SuperPageId {
-  return ROUTE_OVERRIDES.get(routePathOnly(to)) ?? SPACE_TO_SUPERPAGE[productSpaceForRoute(to, group)]
+  const path = routePathOnly(to)
+  return ROUTE_OVERRIDES.get(path)
+    ?? ROUTE_PREFIX_OVERRIDES.find(([prefix]) => path.startsWith(prefix))?.[1]
+    ?? SPACE_TO_SUPERPAGE[productSpaceForRoute(to, group)]
 }
 
 export function getSuperPage(id: SuperPageId): SuperPageDefinition {
