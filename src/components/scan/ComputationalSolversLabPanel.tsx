@@ -17,8 +17,9 @@ import {
   runCaiInspectionGate,
   type CappProcessPlanInput,
 } from '../../domains/body-exposure/cappCamCaiEngine'
+import { transpulmonaryPressure } from '../../domains/physiology/engine/transpulmonaryPressure'
 
-type SolverTab = 'fea' | 'cfd' | 'neural' | 'robotics' | 'pkpd' | 'physiology' | 'capp_cam_cai'
+type SolverTab = 'fea' | 'cfd' | 'neural' | 'robotics' | 'pkpd' | 'physiology' | 'transpulmonary' | 'capp_cam_cai'
 
 function buildSvgPolyline(points: ReadonlyArray<{ x: number; y: number }>, width = 320, height = 96): string {
   if (points.length < 2) return ''
@@ -75,6 +76,12 @@ export function ComputationalSolversLabPanel() {
   const [cappUse, setCappUse] = useState<CappProcessPlanInput['intendedUse']>('surgical_planning_phantom')
   const [camLayerMm, setCamLayerMm] = useState(1.5)
   const [caiInjectDefect, setCaiInjectDefect] = useState(false)
+
+  // Elastance-derived transpulmonary pressure (PMID 28828360)
+  const [tppLungEl, setTppLungEl] = useState(20)
+  const [tppCwEl, setTppCwEl] = useState(10)
+  const [tppPplat, setTppPplat] = useState(24)
+  const [tppPeep, setTppPeep] = useState(8)
 
   const fea = useMemo(
     () =>
@@ -265,6 +272,17 @@ export function ComputationalSolversLabPanel() {
     })
   }, [caiInjectDefect])
 
+  const tppResult = useMemo(
+    () =>
+      transpulmonaryPressure({
+        lungElastanceCmH2OPerL: tppLungEl,
+        chestWallElastanceCmH2OPerL: tppCwEl,
+        plateauAirwayPressureCmH2O: tppPplat,
+        peepCmH2O: tppPeep,
+      }),
+    [tppLungEl, tppCwEl, tppPplat, tppPeep],
+  )
+
   return (
     <section
       aria-label="Computational Engineering Solvers Lab"
@@ -276,7 +294,7 @@ export function ComputationalSolversLabPanel() {
             Numerical simulations · Educational / Research Only
           </p>
           <h3 className="text-base font-extrabold">
-            Live FEA · CFD · Neural RK4 · Robotics SIL · PK-PD · Coupled Physiology · CAPP/CAM/CAI
+            Live FEA · CFD · Neural RK4 · Robotics SIL · PK-PD · Coupled Physiology · Transpulmonary P_L · CAPP/CAM/CAI
           </h3>
         </div>
         <span className="rounded-full bg-amber-100 px-2.5 py-1 font-mono text-[10px] font-bold text-amber-900 dark:bg-amber-500/20 dark:text-amber-200">
@@ -293,6 +311,7 @@ export function ComputationalSolversLabPanel() {
             { id: 'robotics', label: 'Robotics SIL' },
             { id: 'pkpd', label: 'PK-PD (RK4)' },
             { id: 'physiology', label: 'Coupled Physiology' },
+            { id: 'transpulmonary', label: 'Transpulmonary P_L' },
             { id: 'capp_cam_cai', label: 'CAPP / CAM / CAI' },
           ] as const
         ).map((t) => (
@@ -494,6 +513,54 @@ export function ComputationalSolversLabPanel() {
               />
             </svg>
           </div>
+        </div>
+      )}
+
+      {tab === 'transpulmonary' && (
+        <div className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-4">
+            <label className="text-xs font-bold">
+              E_L (lung elastance): {tppLungEl} cmH₂O/L
+              <input type="range" min={2} max={60} step={1} value={tppLungEl} onChange={(e) => setTppLungEl(Number(e.target.value))} className="mt-1 w-full" />
+            </label>
+            <label className="text-xs font-bold">
+              E_cw (chest wall): {tppCwEl} cmH₂O/L
+              <input type="range" min={2} max={40} step={1} value={tppCwEl} onChange={(e) => setTppCwEl(Number(e.target.value))} className="mt-1 w-full" />
+            </label>
+            <label className="text-xs font-bold">
+              P_plat (plateau): {tppPplat} cmH₂O
+              <input type="range" min={0} max={50} step={1} value={tppPplat} onChange={(e) => setTppPplat(Number(e.target.value))} className="mt-1 w-full" />
+            </label>
+            <label className="text-xs font-bold">
+              PEEP (end-expiratory): {tppPeep} cmH₂O
+              <input type="range" min={0} max={25} step={1} value={tppPeep} onChange={(e) => setTppPeep(Number(e.target.value))} className="mt-1 w-full" />
+            </label>
+          </div>
+          {tppResult.ok ? (
+            <div className="space-y-2">
+              <div className="grid gap-2 sm:grid-cols-4 font-mono text-xs">
+                <div className="pmd-surface-grouped p-3"><div className="text-[10px] uppercase">E_rs · E_L / E_rs</div><div className="mt-1 text-sm font-black">{tppResult.respiratoryElastanceCmH2OPerL.toFixed(0)} · {(tppResult.lungFraction * 100).toFixed(0)}%</div></div>
+                <div className="pmd-surface-grouped p-3"><div className="text-[10px] uppercase">P_L End-Insp</div><div className="mt-1 text-sm font-black">{tppResult.endInspiratoryTranspulmonaryCmH2O.toFixed(1)} cmH₂O</div></div>
+                <div className="pmd-surface-grouped p-3"><div className="text-[10px] uppercase">P_L End-Exp</div><div className="mt-1 text-sm font-black">{tppResult.endExpiratoryTranspulmonaryCmH2O.toFixed(1)} cmH₂O</div></div>
+                <div className="pmd-surface-grouped p-3"><div className="text-[10px] uppercase">ΔP_L · P_pl</div><div className="mt-1 text-sm font-black">{tppResult.lungDrivingPressureCmH2O.toFixed(1)} · {tppResult.endInspiratoryPleuralCmH2O.toFixed(1)} cmH₂O</div></div>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-white/5">
+                <p className="text-[11px] font-bold">Linear Series Elastance Partition of P_plat = {tppPplat} cmH₂O (Lung P_L vs Pleural P_pl)</p>
+                <svg viewBox="0 0 320 40" className="mt-2 h-10 w-full" role="img" aria-label="Transpulmonary vs pleural pressure partition bar">
+                  <rect x="0" y="6" width={(tppResult.lungFraction * 320).toFixed(1)} height="22" rx="4" fill="#047857" />
+                  <rect x={(tppResult.lungFraction * 320).toFixed(1)} y="6" width={((1 - tppResult.lungFraction) * 320).toFixed(1)} height="22" rx="4" fill="#0284c7" />
+                  <text x="8" y="21" fill="#ffffff" fontSize="10" fontWeight="700">P_L {tppResult.endInspiratoryTranspulmonaryCmH2O.toFixed(1)}</text>
+                  <text x={Math.min(265, tppResult.lungFraction * 320 + 6).toFixed(1)} y="21" fill="#ffffff" fontSize="10" fontWeight="700">P_pl {tppResult.endInspiratoryPleuralCmH2O.toFixed(1)}</text>
+                </svg>
+                <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-300">{tppResult.boundary}</p>
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">Source: Grieco, Chen &amp; Brochard, Ann Transl Med 2017 (PMID {tppResult.source.pmid}, clinically_reviewed=false).</p>
+              </div>
+            </div>
+          ) : (
+            <p role="alert" className="rounded-lg border border-red-500/40 bg-red-50 p-2 text-xs font-semibold text-red-900 dark:bg-red-950/50 dark:text-red-100">
+              Transpulmonary solver abstained ({tppResult.reason}): {tppResult.detail}
+            </p>
+          )}
         </div>
       )}
 
