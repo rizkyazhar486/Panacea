@@ -63,6 +63,7 @@ function SessionCard({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
+  const [educationOnly, setEducationOnly] = useState(false)
   const organ = organs.find((o) => o.organKey === session.organKey)
   const url = session.status === 'approved' && session.shareToken
     ? visualConsultShareUrl(window.location.origin, session.shareToken)
@@ -95,9 +96,13 @@ function SessionCard({
 
       {session.status === 'draft' && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
+          <label className="flex w-full items-center gap-2 text-sm">
+            <input type="checkbox" checked={educationOnly} onChange={event => setEducationOnly(event.target.checked)} />
+            Saya sudah memeriksa materi ini. Isinya hanya contoh fiktif tanpa data pasien.
+          </label>
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || !educationOnly}
             onClick={() => run(async () => (await api.approveVisualConsult(session.id)).session)}
             className={`${BUTTON} bg-emerald-500 text-black hover:bg-emerald-400`}
           >
@@ -115,7 +120,7 @@ function SessionCard({
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                onClick={() => { void navigator.clipboard?.writeText(url).then(() => setCopied(true)) }}
+                onClick={() => { setCopied(false); setError(''); void Promise.resolve().then(() => navigator.clipboard.writeText(url)).then(() => setCopied(true)).catch(() => setError('Tautan gagal disalin. Pilih dan salin teks tautan secara manual.')) }}
                 className={`${BUTTON} border border-white/20 text-white hover:border-emerald-400`}
               >
                 {copied ? 'Tersalin' : 'Salin tautan'}
@@ -233,9 +238,8 @@ export function VisualConsultWorkbench() {
   return (
     <div className="space-y-4 border-t border-white/10 pt-3" data-testid="visual-consult-workbench">
       <p className="text-[11px] leading-snug text-white/65">
-        Tulis penjelasan untuk satu pasien, setujui, lalu berikan tautan atau QR. Pasien membaca materinya dalam bahasa Indonesia,
-        melihat organnya dalam 3D, dan menjawab tiga pertanyaan teach-back yang kembali ke sini. Jangan tulis nama atau nomor
-        identitas pasien.
+        Demo edukasi umum. Siapa pun yang memiliki tautan atau kode QR dapat membaca materi dan mengirim jawaban.
+        Gunakan contoh fiktif saja. Jangan masukkan data pasien atau instruksi pengobatan individual.
       </p>
 
       <form onSubmit={submit} className="grid gap-3 rounded-2xl border border-white/10 p-4 sm:grid-cols-2">
