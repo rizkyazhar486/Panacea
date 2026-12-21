@@ -5,7 +5,8 @@
 //   2. Jeda: perpindahan 300 m selama jeda TIDAK menambah jarak; lanjut, lap, selesai & simpan.
 //   3. GPX yang diunduh berisi titik rute dan segmen terpisah setelah jeda.
 //   4. Reload di tengah rekaman menampilkan "Continue recording", dan rekaman bisa dilanjutkan.
-//   5. Tidak ada galat halaman tak tertangani.
+//   5. Tab Pace 4 membaca lari tadi tanpa teks rusak (NaN/undefined).
+//   6. Tidak ada galat halaman tak tertangani.
 // Batas yang dicatat: GPS di sini disetel uji (bukan satelit), dan HR tidak diuji karena browser tidak punya sensornya.
 //
 // Jalankan seperti user-journey-e2e.mjs (server dev-login + vite preview), lalu:
@@ -128,6 +129,37 @@ try {
     assert.ok((await distance()) > before, 'rekaman tidak bertambah setelah dilanjutkan')
     await page.getByRole('button', { name: 'Finish & save' }).click()
     await page.getByText('Saved from accepted device GPS fixes').waitFor({ timeout: 10000 })
+  })
+
+  await step('Pace 4 membaca lari tadi tanpa teks rusak', async () => {
+    await page.goto(`${APP}#/latihan?t=pace4`)
+    await page.getByRole('button', { name: '5 km' }).waitFor({ timeout: 60000 })
+    await page.getByRole('button', { name: '5 km' }).click()
+    await page.getByText(/Last outdoor run/).waitFor({ timeout: 10000 })
+    await page.getByText('Stop running and get medical help').waitFor({ timeout: 5000 })
+    const text = await page.evaluate(() => document.body.innerText)
+    const bad = ['NaN', 'undefined', '[object Object]'].filter((x) => text.includes(x))
+    assert.deepEqual(bad, [])
+  })
+
+  await step('Pace 4 mobile coverage, gaps and recovery controls', async () => {
+    const panel = page.locator('section').filter({has:page.getByRole('heading',{name:'Next easy session'})}).last()
+    await panel.getByText(/Heart rate recorded in 0\//).waitFor({timeout:10000})
+    await panel.getByText(/Server delivery unverified/).waitFor()
+    const recorder = panel.getByRole('link',{name:'Open GPS recorder'})
+    await recorder.waitFor()
+    await panel.getByRole('radio',{name:/Chest pressure/}).check()
+    await panel.getByText(/Seek urgent medical help/).waitFor()
+    assert.equal(await recorder.count(),0)
+    await panel.getByRole('radio',{name:/Fatigued/}).check()
+    await panel.getByText(/Recovery day/).waitFor()
+    assert.equal(await recorder.count(),0)
+    await panel.getByText('Coverage from start to finish').click()
+    await panel.getByText(/Missing minutes from start · 1/).waitFor()
+    await panel.getByText(/Pace basis · GPS moving time/).click()
+    await panel.getByText(/Last server sync · Unknown/).waitFor()
+    await panel.getByText(/Block 1 · 0\//).waitFor()
+    assert.ok(await panel.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'monitor overflows on mobile')
   })
 
   await step('tanpa galat halaman tak tertangani', async () => { assert.deepEqual(errors, []) })
