@@ -161,6 +161,7 @@ test('tiga_halaman_toolkit_dan_growth_widgets_bebas_localStorage_mentah', () => 
     'src/pages/bodyhub/SleepToolkit.tsx',
     'src/pages/mental/MindToolkit.tsx',
     'src/components/dashboard/PanaceaGrowthWidgets.tsx',
+    'src/components/dashboard/LifeWealthCompass.tsx',
   ]) {
     const src = fs.readFileSync(file, 'utf8')
     assert.equal(/\blocalStorage\s*\./.test(src), false, `${file} must not access localStorage directly`)

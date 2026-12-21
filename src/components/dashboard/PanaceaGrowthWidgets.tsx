@@ -169,12 +169,15 @@ function UbinLifeWealthPulseInner({ scope, compact = false }: { scope: AccountTo
   const [editing, setEditing] = useState(false)
 
   useEffect(() => {
+    if (!scope) return
     const sync = () => setScores(readLifeScores(scope))
     window.addEventListener('storage', sync)
     window.addEventListener('focus', sync)
+    window.addEventListener('panacea:life-wealth-updated', sync)
     return () => {
       window.removeEventListener('storage', sync)
       window.removeEventListener('focus', sync)
+      window.removeEventListener('panacea:life-wealth-updated', sync)
     }
   }, [scope])
 
@@ -202,7 +205,9 @@ function UbinLifeWealthPulseInner({ scope, compact = false }: { scope: AccountTo
     )
     if (!next) return
     setScores(next)
-    if (scope) writeToolkitStorage(LIFE_KEY, scope, next)
+    if (scope && writeToolkitStorage(LIFE_KEY, scope, next)) {
+      window.dispatchEvent(new Event('panacea:life-wealth-updated'))
+    }
   }
 
   return (
