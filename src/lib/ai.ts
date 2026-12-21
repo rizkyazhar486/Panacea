@@ -242,8 +242,7 @@ export async function draftEMR(
 // AI verification of an uploaded material / AI-EMR template (Claude gatekeeper).
 export async function verifyMaterial(settings: AISettings, m: Material): Promise<AIReview> {
   if (!aiAvailable()) {
-    await wait(1100)
-    return demoVerify(m)
+    throw new Error('ai_verification_unavailable')
   }
   const msgs = [
     {
@@ -251,13 +250,15 @@ export async function verifyMaterial(settings: AISettings, m: Material): Promise
       content: `Review the suitability of this medical material for sale on a medical education platform. Assess accuracy, currency, clinical safety, and completeness. Title: "${m.title}". Category: ${m.category}. Track: ${m.exam}. Specialty: ${m.specialty}. Description: ${m.description}.\n\nOutput ONLY minified JSON: {"verdict":"approved"|"revise","score":0-100,"notes":"brief reason in English"}`,
     },
   ]
-  try {
-    const raw = await callClaude(settings, msgs)
-    const j = extractJson(raw) as { verdict: 'approved' | 'revise'; score: number; notes: string }
-    return { ...j, at: new Date().toISOString() }
-  } catch {
-    return demoVerify(m)
+  const raw = await callClaude(settings, msgs)
+  const j = extractJson(raw) as { verdict?: unknown; score?: unknown; notes?: unknown }
+  const verdict = j?.verdict
+  const score = j?.score
+  const notes = typeof j?.notes === 'string' ? j.notes.trim() : ''
+  if ((verdict !== 'approved' && verdict !== 'revise') || typeof score !== 'number' || !Number.isFinite(score) || score < 0 || score > 100 || !notes) {
+    throw new Error('ai_verification_invalid_response')
   }
+  return { verdict, score: Math.round(score), notes, at: new Date().toISOString() }
 }
 
 // Patient-facing disease education (brief + deep), for subscribers' patients.
@@ -292,17 +293,6 @@ export async function generateEducation(
 
 function wait(ms: number) {
   return new Promise((r) => setTimeout(r, ms))
-}
-
-function demoVerify(m: Material): AIReview {
-  const score = 78 + (m.title.length % 18)
-  return {
-    verdict: score >= 80 ? 'approved' : 'approved',
-    score: Math.min(96, score),
-    notes:
-      '⚠️ Demo Mode. Content appears consistent with current guidelines; citations & doses to be confirmed by a specialist verifier.',
-    at: new Date().toISOString(),
-  }
 }
 
 function demoEducation(diagnosis: string): EducationSheet {
