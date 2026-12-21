@@ -151,6 +151,7 @@ const AturFitur = lazy(() => import('./pages/AturFitur').then((m) => ({ default:
 const AnalisisPro = lazy(() => import('./pages/fitness/AnalisisPro').then((m) => ({ default: m.AnalisisPro })))
 const BodyBattery = lazy(() => import('./pages/bodyhub/BodyBattery').then((m) => ({ default: m.BodyBattery })))
 const ClinicalHub = lazy(() => import('./pages/clinical/ClinicalHub').then((m) => ({ default: m.ClinicalHub })))
+const VisualConsultShared = lazy(() => import('./pages/clinical/VisualConsultShared').then((m) => ({ default: m.VisualConsultShared })))
 const ServiceOrchestrationHub = lazy(() => import('./pages/clinical/ServiceOrchestrationHub').then((m) => ({ default: m.ServiceOrchestrationHub })))
 const DoctorReviewChecklist = lazy(() => import('./pages/clinical/DoctorReviewChecklist').then((m) => ({ default: m.DoctorReviewChecklist })))
 const LabResultReview = lazy(() => import('./pages/clinical/LabResultReview').then((m) => ({ default: m.LabResultReview })))
@@ -461,6 +462,8 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/admin" element={<Admin />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="/legal" element={<Legal />} />
+              {/* Patient link from Visual Consultation: opens without sign-in, owned by Clinical. */}
+              <Route path="/konsultasi-visual/:token" element={<VisualConsultShared />} />
               {/* Halaman demo terisolasi, sengaja tidak ditautkan dari navigasi mana pun. */}
               <Route path="/design-demo" element={<DesignDemo />} />
               {/* PanaceaMed Precision Formulas & Private Vault Storefront */}
