@@ -154,7 +154,7 @@ export function Login({ onBack }: { onBack?: () => void }) {
     setConsent(true)
     consentRef.current = true
     setError('')
-    finish({
+    void finish({
       id: `local:${encodeURIComponent(cleanEmail)}`,
       email: cleanEmail,
       name: profile.name?.trim() || cleanEmail.split('@')[0],
@@ -291,20 +291,27 @@ export function Login({ onBack }: { onBack?: () => void }) {
     return true
   }
 
-  function finish(acc: Account) {
-    login(acc)
+  async function finish(acc: Account) {
     if (backendEnabled && clinical && acc.str) {
-      api.saveSettings({ str: acc.str }).catch(() => {})
-      api.submitApplication({
-        str: acc.str ?? '', gelar: f.gelar.trim(), keahlian: f.keahlian.trim(),
-        universitas: f.universitas.trim(), tahunLulus: f.tahunLulus.trim(),
-        spesialis: f.spesialis.trim(), subspesialis: f.subspesialis.trim(), pdfName: f.pdfName,
-      }).catch(() => {})
+      try {
+        await api.saveSettings({ str: acc.str })
+        await api.submitApplication({
+          str: acc.str, gelar: f.gelar.trim(), keahlian: f.keahlian.trim(),
+          universitas: f.universitas.trim(), tahunLulus: f.tahunLulus.trim(),
+          spesialis: f.spesialis.trim(), subspesialis: f.subspesialis.trim(), pdfName: f.pdfName,
+        })
+      } catch {
+        setError('Gagal menyimpan data STR atau mengirim permohonan verifikasi ke server. Periksa koneksi lalu coba lagi.')
+        return
+      }
     }
+    login(acc)
     sendEmail({
       id: uid(), to: acc.email,
       subject: 'Selamat Datang di Panaceamed.id',
-      body: `Halo ${acc.name}, akun Anda (${acc.role}) telah aktif dan siap digunakan.`,
+      body: clinical
+        ? `Halo ${acc.name}, permohonan akun Anda (${acc.role}) telah diterima dan sedang menunggu verifikasi STR sebelum akses klinis aktif.`
+        : `Halo ${acc.name}, akun Anda (${acc.role}) telah aktif dan siap digunakan.`,
       at: new Date().toISOString(),
     })
   }
@@ -359,11 +366,11 @@ export function Login({ onBack }: { onBack?: () => void }) {
     }
     if (backendEnabled) {
       api.devLogin(acc.email, acc.name, role)
-        .then(a => finish({ ...a, isOwner, isSubscriber: acc.isSubscriber }))
+        .then(a => void finish({ ...a, isOwner, isSubscriber: acc.isSubscriber }))
         .catch(showVerification)
       return
     }
-    finish(acc)
+    void finish(acc)
   }
 
   return (
