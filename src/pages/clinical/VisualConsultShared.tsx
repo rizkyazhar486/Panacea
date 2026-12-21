@@ -161,7 +161,10 @@ function Consultation({ token }: { token: string }) {
           </p>
         ) : (
           <form onSubmit={submit} className="space-y-3">
-            <p className="text-xs text-neutral-500">Gunakan jawaban fiktif saja. Siapa pun yang memiliki tautan ini dapat mengirim jawaban. Jangan tulis data pribadi atau kesehatan. Materi ini bukan formulir persetujuan tindakan.</p>
+            <div className="space-y-1 text-xs text-neutral-500">
+              <p>Gunakan jawaban fiktif saja. Jangan tulis data pribadi atau kesehatan.</p>
+              <p>Siapa pun yang memiliki tautan ini dapat mengirim jawaban. Materi ini bukan formulir persetujuan tindakan.</p>
+            </div>
             {view.teachBack.map((p) => (
               <label key={p.id} className="block text-sm font-bold">
                 {p.prompt}
