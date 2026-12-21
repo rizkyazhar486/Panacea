@@ -213,17 +213,19 @@ export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, re
             <div aria-hidden style={stageGlow} />
             {more && (
               <>
-              <div style={{ position: 'absolute', top: 10, left: 10, right: 150, display: 'flex', alignItems: 'flex-start', gap: 8, pointerEvents: 'none' }}>
+              {/* The search has a full row of its own under the controls: in one row with them it was either
+                  covered by the level picker or squeezed to no width, both found by a real tap on a 390 px phone. */}
+              <div style={{ position: 'absolute', top: 62, left: 10, right: 10, display: 'flex', pointerEvents: 'none' }}>
                 <div style={{ pointerEvents: 'auto', flex: 1, minWidth: 0, display: 'flex' }}>{search}</div>
               </div>
-              <div style={{ position: 'absolute', left: 10, top: 64, bottom: 62, display: 'flex', alignItems: 'center', pointerEvents: 'none' }}>
+              <div style={{ position: 'absolute', left: 10, top: 116, bottom: 62, display: 'flex', alignItems: 'center', pointerEvents: 'none' }}>
                 <div style={{ pointerEvents: 'auto' }}>{rail}</div>
               </div>
-              <div style={{ position: 'absolute', right: 10, top: 64, pointerEvents: 'none' }}>{depthBadge}</div>
+              <div style={{ position: 'absolute', right: 10, top: 116, pointerEvents: 'none' }}>{depthBadge}</div>
               <div style={{ position: 'absolute', left: 10, right: 10, bottom: 8, pointerEvents: 'auto' }}>{regionChips}</div>
               </>
             )}
-            <div style={{ position: 'absolute', top: 10, right: 10, display: 'flex', gap: 8, pointerEvents: 'auto' }}>
+            <div data-atlas-phone-controls style={{ position: 'absolute', top: 10, right: 10, display: 'flex', gap: 8, pointerEvents: 'auto' }}>
               {scaleControl}
               {moreButton}
               {resetButton}
@@ -246,6 +248,10 @@ export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, re
               onPointerMove={onHandleMove}
               onPointerUp={onHandleUp}
               onPointerCancel={() => { drag.current = null }}
+              // The sheet resizes on pointerup, before the browser sends the click a tap ends with; that click
+              // then lands on whatever moved under the finger (a real tap switched the inspector to Physiology).
+              // The handle acts on pointer events alone, so the tap's click is cancelled here.
+              onTouchEnd={(event) => event.preventDefault()}
               onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onSheet(nextSnap(sheet)) } }}
               className="as-focus"
               style={{ flex: 'none', height: 28, width: '100%', display: 'grid', placeItems: 'center', background: 'transparent', border: 'none', cursor: 'grab', touchAction: 'none' }}
