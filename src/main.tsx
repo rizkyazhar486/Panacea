@@ -41,6 +41,8 @@ const PusatJiwa = lazy(() => import('./pages/PusatJiwa').then((m) => ({ default:
 const PusatGizi = lazy(() => import('./pages/bodyhub/PusatGizi').then((m) => ({ default: m.PusatGizi })))
 const ClinicalScores = lazy(() => import('./pages/ClinicalScores').then((m) => ({ default: m.ClinicalScores })))
 const Translator = lazy(() => import('./pages/clinical/Translator').then((m) => ({ default: m.Translator })))
+// Eden's chat for the floating panel in the shell: handed in here because a component may not import a page.
+const EdenChat = lazy(() => import('./pages/clinical/Chatbot').then((m) => ({ default: function EdenChat() { return <m.Chatbot embedded /> } })))
 const BodyExplorer = lazy(() => import('./pages/bodyhub/BodyExplorer').then((m) => ({ default: m.BodyExplorer })))
 const SimpleHome = lazy(() => import('./domains/simple-mode').then((m) => ({ default: m.SimpleHome })))
 // The /body-exposure stage is composed in src/app (it joins the domain's stage to the shared 3D viewer).
@@ -215,7 +217,7 @@ createRoot(document.getElementById('root')!).render(
       <AppStatus />
       <OfflineBanner />
       <HashRouter>
-        <Shell>
+        <Shell edenChat={EdenChat}>
           <RouteErrorBoundary>
           <QaCrashProbe />
           <Suspense fallback={<PageLoader />}>
