@@ -91,19 +91,32 @@ for (const g of PULMONARY_SFTPC_WITHHELD_GAPS.filter((x) => x.kind === 'not-yet-
   assert.match(g.reason, /^VERTICAL GAP — NOT YET MODELED:/, `${g.scale}: not-yet-modeled gaps use the doctrine marker`)
 }
 
-// ── Premis tiga skala teratas: aset ada, revisi sumber TIDAK dipin ────────────
-// Alasannya menyebut aset di disk. Bila asetnya dipindah, alasannya basi.
-for (const [skala, jalur] of [['whole-body', 'public/anatomy/skeletal.glb'], ['system', 'public/atlas/respirasi.glb'], ['organ', 'public/atlas/paru.glb']] as const) {
-  assert.ok(existsSync(jalur), `${skala}: the asset named in the gap (${jalur}) must exist`)
+// ── Premis tiga skala teratas: aset ada, revisi sumber belum dipin ───────────
+const pulmonaryAssets = [
+  ['whole-body', 'public/anatomy/skeletal.glb', 'public/anatomy/CREDITS.txt'],
+  ['system', 'public/atlas/respirasi.glb', 'public/atlas/CREDITS.txt'],
+  ['organ', 'public/atlas/paru.glb', 'public/atlas/CREDITS.txt'],
+] as const
+
+// A revision marker belongs to one exact local asset path. Unrelated source
+// links, package versions and content digests do not revise a pulmonary asset.
+function hasPinnedSourceRevision(credits: string, asset: string): boolean {
+  return credits.split(/\r?\n/).some((line) => {
+    const marker = /^\s*Source revision:\s+(\S+)\s+([0-9a-f]{40})\s*$/i.exec(line)
+    return marker?.[1] === asset
+  })
 }
-// Bila revisi sumber (hash 40 heksa) kelak dipin di kredit, premis "tidak dipin" salah:
-// gerbang ini harus gagal supaya catatan ini diganti simpul sungguhan, bukan dibiarkan.
-for (const kredit of ['public/atlas/CREDITS.txt', 'public/anatomy/CREDITS.txt']) {
-  assert.doesNotMatch(
-    readFileSync(kredit, 'utf8'),
-    /\b[0-9a-f]{40}\b/i,
-    `${kredit} now pins a source revision: replace the NOT YET MODELED gaps in bodyPulmonaryMolecularVertical.ts with real nodes`,
-  )
+
+for (const [scale, asset, creditsPath] of pulmonaryAssets) {
+  assert.ok(existsSync(asset), `${scale}: the asset named in the gap (${asset}) must exist`)
+  const credits = readFileSync(creditsPath, 'utf8')
+  const revision = 'a'.repeat(40)
+  assert.equal(hasPinnedSourceRevision(credits + `\nSource revision: ${asset} ${revision}\n`, asset), true,
+    `${asset}: a pin for this exact asset must invalidate the gap premise`)
+  assert.equal(hasPinnedSourceRevision(credits + `\nSource revision: ${asset}.other ${revision}\n`, asset), false,
+    `${asset}: a different asset must not invalidate the gap premise`)
+  assert.equal(hasPinnedSourceRevision(credits, asset), false,
+    `${asset} now pins a source revision: reconcile the matching gap in bodyPulmonaryMolecularVertical.ts`)
 }
 
 console.log(`empty scales explained: ${ditahan.length} withheld (${ditahan.join(', ')}), 0 unexplained, 0 contradicted`)
