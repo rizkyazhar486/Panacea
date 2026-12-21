@@ -105,6 +105,24 @@ export const SPECIMENS: Readonly<Record<string, ScaleSpecimen>> = {
     organism: 'Not applicable (small molecule)', evidence: 'Computed 3D conformer (PubChem CID 5957), not an experimental structure', source: 'NCBI PubChem CID 5957', licence: 'Public domain (US Government work)',
     extent: '≈1.5 nm', relation: 'Made by mitochondria; kidney cells spend it on the transport work of filtering and reabsorbing.',
   },
+  'tissue-pancreas': {
+    id: 'tissue-pancreas', name: 'Pancreas tissue', label: 'Pancreas tissue: nuclei (mouse FIB-SEM)', kind: 'mesh', url: '/scale/tissue-pancreas.glb',
+    organism: 'Mouse', evidence: 'FIB-SEM volume electron microscopy; machine-learning nucleus_seg (age/sex not stated)',
+    source: `${OPEN_ORGANELLE}, dataset jrc_mus-pancreas-4`, licence: 'CC BY 4.0',
+    extent: '129.9 × 55.2 × 102.0 µm', relation: NOT_THIS_BODY, classes: ['nucleus_seg'],
+  },
+  'tissue-kidney': {
+    id: 'tissue-kidney', name: 'Kidney tissue', label: 'Kidney tissue: nuclei (mouse FIB-SEM)', kind: 'mesh', url: '/scale/tissue-kidney.glb',
+    organism: 'Mouse', evidence: 'FIB-SEM volume electron microscopy; machine-learning nucleus_seg (age/sex not stated)',
+    source: `${OPEN_ORGANELLE}, dataset jrc_mus-kidney-3`, licence: 'CC BY 4.0',
+    extent: '130.9 × 100.6 × 143.0 µm', relation: NOT_THIS_BODY, classes: ['nucleus_seg'],
+  },
+  'tissue-meissner': {
+    id: 'tissue-meissner', name: 'Meissner axons', label: 'Meissner corpuscle: unmyelinated axons (mouse FIB-SEM)', kind: 'mesh', url: '/scale/tissue-meissner.glb',
+    organism: 'Mouse', evidence: 'FIB-SEM volume electron microscopy; segmented unmyelinated sensory axons (age/sex not stated)',
+    source: `${OPEN_ORGANELLE}, dataset jrc_mus-meissner-corpuscle-2`, licence: 'CC BY 4.0',
+    extent: '12.8 × 42.6 × 42.4 µm', relation: NOT_THIS_BODY, classes: ['Unmyelinated'],
+  },
 }
 
 /** Molecules offered at the molecule level, in the order shown. */
@@ -127,6 +145,8 @@ export function specimenFor(level: ScaleLevelId, structureName: string | null, m
     case 'body':
       return null
     case 'tissue':
+      if (structureName && /pancrea|islet|thyroid|adrenal|pituitary/i.test(structureName)) return SPECIMENS['tissue-pancreas']
+      if (structureName && /meissner|eye|eyeball|cornea|retina|ear|cochlea|vestibule|optic/i.test(structureName)) return SPECIMENS['tissue-meissner']
       return SPECIMENS['tissue-liver']
     case 'cell':
       return SPECIMENS['cell-macrophage']
@@ -152,6 +172,7 @@ export const ORGANELLE_STYLE: Readonly<Record<string, { label: string; color: st
   perox_seg: { label: 'Peroxisomes', color: '#6cc04a', opacity: 1 },
   endo_seg: { label: 'Endosomes', color: '#4f8fe0', opacity: 1 },
   bm_seg: { label: 'Basement membrane', color: '#c9b79c', opacity: 0.45 },
+  Unmyelinated: { label: 'Unmyelinated sensory axons', color: '#e6a84c', opacity: 1 },
 }
 
 /** One line for the stage, honesty first: a real sample, not the person on screen, then whose and under what licence. */

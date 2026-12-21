@@ -77,9 +77,9 @@ export const RENAL_PATH: readonly RenalStep[] = [
     note: 'Atlas hanya memuat permukaan ginjal (kutub, tepi, hilum, sinus, pelvis). Tidak ada mesh korteks, medula atau nefron berlisensi di repo, jadi tidak digambar.',
   },
   {
-    id: 'jaringan', label: 'Jaringan ginjal', ontology: [], relation: 'menyusun korteks', status: 'kosong', truth: 'referensi',
+    id: 'jaringan', label: 'Jaringan ginjal', ontology: [], relation: 'menyusun korteks', status: 'tersedia', truth: 'referensi',
     action: { kind: 'skala', level: 'tissue' },
-    note: 'Belum ada volume jaringan ginjal dengan asal dan lisensi terverifikasi dalam bentuk mesh. Prediksi organel jrc_mus-kidney hanya tersedia sebagai volume; meshing-nya ditahan pada siklus ini.',
+    note: '20 nukleus tersegmentasi dari jaringan ginjal tikus (OpenOrganelle jrc_mus-kidney-3, segmentasi machine-learning FIB-SEM, CC BY 4.0, bukan jaringan manusia).',
   },
   {
     id: 'sel', label: 'Sel ginjal', ontology: [], relation: 'menyusun jaringan', status: 'kosong', truth: 'referensi',
@@ -147,7 +147,8 @@ export function renalStepForLevel(level: ScaleLevelId): RenalStep | null {
 /** Spesimen tingkat di jalur ginjal: id spesimen, atau null untuk tingkat yang sengaja kosong. */
 export function renalSpecimenId(level: ScaleLevelId, moleculeChoice: string | null): string | null {
   switch (level) {
-    case 'body': case 'tissue': case 'cell': return null
+    case 'body': case 'cell': return null
+    case 'tissue': return 'tissue-kidney'
     case 'organelle': return 'organelle-kidney-cortex'
     case 'molecule': case 'atom': return moleculeChoice ?? 'atp'
   }

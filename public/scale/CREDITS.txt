@@ -95,3 +95,36 @@ atp-5957.json
   evidence: computed conformer in vacuum, not an experimental structure
   built with: node scripts/bangun/sdf-ke-skala.mjs public/molecules/atp.sdf 5957 ATP <out>
   sha256: e2348e248037138e07bb8341d3992ff077c6f43573e18adb5ef723d7090eeaa5
+
+tissue-pancreas.glb
+  level: Tissue (endocrine)
+  content: jrc_mus-pancreas-4: 20 largest nucleus_seg meshes; 400 nm vertex clustering. Extent 129.9 × 55.2 × 102.0 µm.
+  tissue: mouse pancreas; exact age and sex not stated in mesh metadata.
+  source: OpenOrganelle, Janelia COSEM, https://registry.opendata.aws/janelia-cosem
+  licence: CC BY 4.0
+  evidence: FIB-SEM volume EM, machine-learning segmentation
+  built with: SEL_NM=400 node scripts/bangun/ekstrak-sel-openorganelle.mjs jrc_mus-pancreas-4 public/scale/tissue-pancreas.glb 'nucleus_seg:*20'
+  retrieved: 2026-12-22
+  sha256: e01fffff49871def2020cdd1911d185d1108ad568862bccdcaa206e9a793305b
+
+tissue-kidney.glb
+  level: Tissue (urinary / kidney path)
+  content: jrc_mus-kidney-3: 20 largest nucleus_seg meshes; 400 nm vertex clustering. Extent 130.9 × 100.6 × 143.0 µm.
+  tissue: mouse kidney; exact age and sex not stated in mesh metadata.
+  source: OpenOrganelle, Janelia COSEM, https://registry.opendata.aws/janelia-cosem
+  licence: CC BY 4.0
+  evidence: FIB-SEM volume EM, machine-learning segmentation
+  built with: SEL_NM=400 node scripts/bangun/ekstrak-sel-openorganelle.mjs jrc_mus-kidney-3 public/scale/tissue-kidney.glb 'nucleus_seg:*20'
+  retrieved: 2026-12-22
+  sha256: 32b6560f20a037b17001c75f06d8dec261f30f9f128c84711e31c09b8fde44db
+
+tissue-meissner.glb
+  level: Tissue (sensory / mechanoreceptor)
+  content: jrc_mus-meissner-corpuscle-2: Unmyelinated axon segments 1–5 (coarsest Draco LOD). Extent 12.8 × 42.6 × 42.4 µm.
+  tissue: mouse Meissner corpuscle (cutaneous sensory mechanoreceptor); age and sex not stated in mesh metadata.
+  source: OpenOrganelle, Janelia COSEM, https://registry.opendata.aws/janelia-cosem
+  licence: CC BY 4.0
+  evidence: FIB-SEM volume EM, segmentation
+  built with: node scripts/bangun/ekstrak-sel-openorganelle.mjs jrc_mus-meissner-corpuscle-2 public/scale/tissue-meissner.glb 'Unmyelinated:1,2,3,4,5'
+  retrieved: 2026-12-22
+  sha256: 811013df4b2a5417fcdb88f5b2935508e510ba57d98f46b3dff989a9fff85118
