@@ -1,0 +1,68 @@
+name: Body kidney path (browser evidence)
+
+# Records the Your Body kidney path in a real Chromium (WebGL2 via SwiftShader) at the exact head commit, next to
+# the base branch in the same scene, desktop 1440x900 and phone 390x844, plus a run with WebGL switched off.
+# Uploads the videos, screenshots and measured numbers as an artifact. Software rendering: frame times are not
+# phone GPU numbers.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/domains/body-exposure/engine/scale/**'
+      - 'src/domains/body-exposure/ui/atlas-stage/RenalPathPanel.tsx'
+      - 'src/domains/body-exposure/ui/BodyExposureAtlasHome.tsx'
+      - 'src/domains/body-exposure/multiscale/bodyScaleCoverageMatrix.ts'
+      - 'public/scale/**'
+      - 'scripts/qa/body-kidney-path-journey.mjs'
+      - '.github/workflows/body-kidney-path.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: body-kidney-path-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kidney-path:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Install browser runner
+        run: |
+          npm install --no-save --no-package-lock @playwright/test@1.55.0
+          bash "$GITHUB_WORKSPACE/scripts/ops/disable-thirdparty-apt-sources.sh"
+          npx playwright install --with-deps chromium
+      - name: Base branch next to this commit, same scene
+        env:
+          KIDNEY_QA_OUTPUT: test-results/body-kidney-path
+          BEFORE_URL: http://127.0.0.1:5181
+          AFTER_URL: http://127.0.0.1:5180
+        run: |
+          base="${{ github.event.pull_request.base.sha || 'origin/main' }}"
+          git worktree add /tmp/before "$base"
+          ln -s "$GITHUB_WORKSPACE/node_modules" /tmp/before/node_modules
+          echo "before=$(git -C /tmp/before rev-parse HEAD) after=$(git rev-parse HEAD)" | tee test-results-shas.txt
+          npm run dev -- --host 127.0.0.1 --port 5180 --strictPort > /tmp/after-vite.log 2>&1 &
+          (cd /tmp/before && npm run dev -- --host 127.0.0.1 --port 5181 --strictPort > /tmp/before-vite.log 2>&1) &
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:5180/ >/dev/null && curl -fsS http://127.0.0.1:5181/ >/dev/null; then break; fi
+            sleep 1
+          done
+          mkdir -p "$KIDNEY_QA_OUTPUT" && mv test-results-shas.txt "$KIDNEY_QA_OUTPUT/shas.txt"
+          node scripts/qa/body-kidney-path-journey.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: body-kidney-path-evidence
+          path: test-results/body-kidney-path
