@@ -16,6 +16,7 @@ import {
   type ScientificScaleLevelId,
   type VerticalPathwayId,
 } from '../multiscale/universalMultiscaleVerticals'
+import { CoupledPhysiologyScenarioLab } from './CoupledPhysiologyScenarioLab'
 
 export interface MultiscaleRealityExplorerProps {
   onBukaOrgan?: (organKey: string) => void
@@ -366,6 +367,8 @@ export function MultiscaleRealityExplorer({ onBukaOrgan }: MultiscaleRealityExpl
           </div>
         )}
       </div>
+
+      <CoupledPhysiologyScenarioLab onBukaOrgan={onBukaOrgan} />
 
       {/* Section XVI Explicit Denominator Coverage Ledger */}
       <div data-multiscale-coverage-ledger="v1" className="rounded-xl border border-white/10 bg-white/[0.03] p-2.5 font-mono text-[10px] text-slate-300">
