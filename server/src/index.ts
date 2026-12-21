@@ -23,6 +23,10 @@ import {
   balance,
   txsFor,
   credit,
+  getWalletBalanceDurable,
+  reserveWalletWithdrawalDurable,
+  finalizeWalletWithdrawalDurable,
+  listWalletWithdrawalsDurable,
   settleSubscriptionDurable,
   listPosts,
   addPost,
@@ -179,7 +183,8 @@ import { createPayment, confirmPayment, paymentWebhook, orderStatus, normalizeTo
 import { ORGAN_CATALOG, TEACH_BACK_PROMPTS, validateDraft, approveSession, isShareable, publicView, validateAnswers, type VisualConsultSession } from './domains/visualConsult/visualConsult.js'
 import { addVisualConsult, getVisualConsult, getVisualConsultByToken, listVisualConsultsFor, putVisualConsult } from './store.js'
 import { SUBSCRIPTION_PLANS, planPricePnc, entitlementsFrom } from './domains/payments/subscriptions.js'
-import { disburse, irisLive } from './iris.js'
+import { disburse, irisLive, PayoutError } from './iris.js'
+import { parseIdempotencyKey, type WithdrawalStatus } from './domains/payments/walletWithdrawal.js'
 import { KATALOG, KATEGORI } from './domains/push/healthMetrics.js'
 import { validasiLogLab, validasiCapWaktu, terimaTulisan } from './domains/clinical-records/labLog.js'
 import { susunKeadaanLongitudinal } from './domains/clinical-records/keadaanLongitudinal.js'
@@ -675,42 +680,176 @@ app.post('/api/auth/logout', (req, res) => {
 })
 
 // --- wallet ---
-app.get('/api/wallet', requireAuth, (req, res) => {
+app.get('/api/wallet', requireAuth, async (req, res) => {
   const u = (req as express.Request & { user: User }).user
-  res.json({ balance: balance(u.id), transactions: txsFor(u.id), tokenToIdr: config.tokenToIdr })
+  const curBal = await getWalletBalanceDurable(u.id).catch(() => balance(u.id))
+  res.json({ balance: curBal, transactions: txsFor(u.id), tokenToIdr: config.tokenToIdr })
 })
+
+const VALID_WITHDRAWAL_STATUSES = new Set<string>([
+  'reserved', 'manual', 'queued', 'processed', 'pending_reconciliation', 'failed_refunded',
+])
+
+function withdrawalPayoutResponse(r: { status: WithdrawalStatus; referenceNo?: string; detail?: string }) {
+  return {
+    live: r.status === 'processed' || r.status === 'queued',
+    status: r.status === 'manual' ? 'manual' : r.status === 'queued' ? 'queued' : 'processed',
+    ...(r.referenceNo ? { referenceNo: r.referenceNo } : {}),
+    ...(r.detail ? { detail: r.detail } : {}),
+  }
+}
+
 app.post('/api/wallet/withdraw', requireAuth, async (req, res) => {
   const u = (req as express.Request & { user: User }).user
-  const b = req.body as { amountPnc?: number; bank?: string; accountNumber?: string; accountHolder?: string }
+  const b = (req.body ?? {}) as { amountPnc?: number; bank?: string; accountNumber?: string; accountHolder?: string; idempotencyKey?: string }
   const amount = normalizeTopUpPnc(b.amountPnc, config.tokenToIdr) ?? 0
   const bank = String(b.bank || '').trim()
   const accountNumber = String(b.accountNumber || '').replace(/\s/g, '')
   const accountHolder = String(b.accountHolder || '').trim()
   if (amount <= 0) return res.status(400).json({ error: 'bad_amount' })
   if (!bank || !accountNumber || !accountHolder) return res.status(400).json({ error: 'missing_account' })
-  if (balance(u.id) < amount) return res.status(400).json({ error: 'insufficient_funds' })
+
+  const parsedKey = parseIdempotencyKey(req.header('Idempotency-Key') ?? b.idempotencyKey)
+  if (!parsedKey.ok) return res.status(400).json({ error: parsedKey.error })
 
   const amountIdr = amount * config.tokenToIdr
-  // Try an automatic Iris bank disbursement; fall back to manual settlement.
+  // Phase 1: Durably debit balance and persist `reserved` hold BEFORE invoking Iris.
+  const reserved = await reserveWalletWithdrawalDurable({
+    user: { id: u.id, email: u.email },
+    amountPnc: amount,
+    amountIdr,
+    bank,
+    accountNumber,
+    accountHolder,
+    idempotencyKey: parsedKey.key,
+  })
+  if (reserved.kind === 'error') {
+    return res.status(reserved.status).json({
+      error: reserved.error,
+      ...(reserved.withdrawalId ? { withdrawalId: reserved.withdrawalId, status: reserved.withdrawalStatus } : {}),
+    })
+  }
+  if (reserved.kind === 'replay') {
+    const rec = reserved.record
+    if (rec.status === 'pending_reconciliation') {
+      return res.status(202).json({
+        ok: false,
+        error: 'payout_status_uncertain',
+        withdrawalId: rec.id,
+        status: rec.status,
+        balance: reserved.balance,
+        replayed: true,
+      })
+    }
+    if (rec.status === 'failed_refunded') {
+      return res.status(409).json({
+        ok: false,
+        error: 'withdrawal_already_refunded',
+        withdrawalId: rec.id,
+        status: rec.status,
+        balance: reserved.balance,
+        replayed: true,
+      })
+    }
+    return res.json({
+      ok: true,
+      withdrawalId: rec.id,
+      status: rec.status,
+      balance: reserved.balance,
+      payout: withdrawalPayoutResponse(rec),
+      replayed: true,
+    })
+  }
+
+  const withdrawalId = reserved.record.id
+  const noteBase = `Tarik Rp${amountIdr.toLocaleString('id-ID')} ke ${bank} ${accountNumber} a.n. ${accountHolder}`
+  // Phase 2: Invoke external disbursement AFTER durable reservation commit.
   let payout
   try {
     payout = await disburse({ amountIdr, bank, accountNumber, accountHolder, email: u.email })
   } catch (e) {
-    return res.status(502).json({ error: 'payout_failed', detail: (e as Error).message })
+    const definite = e instanceof PayoutError && e.definiteFailure === true
+    const reasonCode = e instanceof PayoutError ? e.code : 'payout_unknown_error'
+    console.error('[wallet.withdraw] disburse error:', withdrawalId, reasonCode, definite ? 'definite' : 'uncertain')
+    if (definite) {
+      const refunded = await finalizeWalletWithdrawalDurable({
+        withdrawalId,
+        actor: { id: u.id, email: u.email },
+        targetStatus: 'failed_refunded',
+        reason: reasonCode,
+        allowedFrom: ['reserved'],
+        auditAction: 'wallet.withdraw.rejected_refunded',
+        auditTarget: `${withdrawalId} · Rp${amountIdr.toLocaleString('id-ID')} · ${bank} · ${reasonCode}`,
+      }).catch(() => ({ kind: 'error' as const, status: 503 as const, error: 'withdrawal_finalize_failed' }))
+      const nextBal = refunded.kind === 'ok' || refunded.kind === 'conflict' ? refunded.balance : reserved.balance
+      return res.status(502).json({
+        ok: false,
+        error: 'payout_rejected',
+        withdrawalId,
+        status: refunded.kind === 'ok' ? 'failed_refunded' : 'pending_reconciliation',
+        balance: nextBal,
+      })
+    }
+    // Ambiguous external outcome (timeout, network error, 408/429/5xx, missing ref):
+    // NEVER auto-refund! Keep funds reserved in `pending_reconciliation`.
+    const held = await finalizeWalletWithdrawalDurable({
+      withdrawalId,
+      actor: { id: u.id, email: u.email },
+      targetStatus: 'pending_reconciliation',
+      reason: reasonCode,
+      allowedFrom: ['reserved'],
+      auditAction: 'wallet.withdraw.pending_reconciliation',
+      auditTarget: `${withdrawalId} · Rp${amountIdr.toLocaleString('id-ID')} · ${bank} · ${reasonCode}`,
+    }).catch(() => ({ kind: 'error' as const, status: 503 as const, error: 'withdrawal_finalize_failed' }))
+    const owner = getUserByEmail(config.ownerEmail)
+    if (owner) {
+      notify(
+        owner.id,
+        {
+          title: '⚠️ Rekonsiliasi Penarikan PNC Diperlukan',
+          body: `Status transfer ${withdrawalId} (${bank} Rp${amountIdr.toLocaleString('id-ID')}) tidak pasti (${reasonCode}). Dana tetap ditahan; periksa Iris sebelum refund.`,
+          url: './#/billing',
+        },
+        'notifTransactions',
+      ).catch(() => {})
+    }
+    return res.status(502).json({
+      ok: false,
+      error: 'payout_status_uncertain',
+      withdrawalId,
+      status: 'pending_reconciliation',
+      balance: held.kind === 'ok' || held.kind === 'conflict' ? held.balance : reserved.balance,
+    })
   }
-  // Deduct only after the payout was accepted (or queued for manual handling).
-  const noteBase = `Tarik Rp${amountIdr.toLocaleString('id-ID')} ke ${bank} ${accountNumber} a.n. ${accountHolder}`
+
+  // Phase 3: Durably record successful external acceptance / manual queue.
   const note = payout.status === 'manual' ? `${noteBase} (manual)` : `${noteBase} · Iris ${payout.referenceNo ?? payout.status}`
-  credit(u.id, -amount, 'withdraw', note)
-  addAudit(u, 'wallet.withdraw', note)
+  const finalized = await finalizeWalletWithdrawalDurable({
+    withdrawalId,
+    actor: { id: u.id, email: u.email },
+    targetStatus: payout.status,
+    referenceNo: payout.referenceNo,
+    detail: payout.detail,
+    allowedFrom: ['reserved'],
+    auditAction: 'wallet.withdraw',
+    auditTarget: `${withdrawalId} · ${note}`,
+  }).catch(() => ({ kind: 'error' as const, status: 503 as const, error: 'withdrawal_finalize_failed' }))
+  if (finalized.kind === 'error' || finalized.kind === 'not_found') {
+    console.error('[wallet.withdraw] finalize failed after payout accepted:', withdrawalId, finalized.kind)
+    return res.status(502).json({
+      ok: false,
+      error: 'payout_status_uncertain',
+      withdrawalId,
+      status: 'pending_reconciliation',
+      balance: reserved.balance,
+    })
+  }
   const body = payout.status === 'processed'
     ? `Rp${amountIdr.toLocaleString('id-ID')} sedang dikirim ke rekening ${bank} Anda.`
     : payout.status === 'queued'
     ? `Penarikan Rp${amountIdr.toLocaleString('id-ID')} dibuat & menunggu persetujuan.`
     : `Penarikan Rp${amountIdr.toLocaleString('id-ID')} diterima — diproses manual oleh tim.`
   notify(u.id, { title: 'Penarikan diproses', body, url: './#/billing' }, 'notifTransactions').catch(() => {})
-  // Notify the owner of every withdrawal so manual transfers (1×24 jam) can be
-  // actioned — includes the requester's bank account details.
   const owner = getUserByEmail(config.ownerEmail)
   if (owner && owner.id !== u.id) {
     notify(
@@ -723,7 +862,49 @@ app.post('/api/wallet/withdraw', requireAuth, async (req, res) => {
       'notifTransactions',
     ).catch(() => {})
   }
-  res.json({ ok: true, balance: balance(u.id), payout })
+  res.json({ ok: true, withdrawalId, status: payout.status, balance: finalized.balance, payout })
+})
+
+app.get('/api/wallet/withdrawals', requireAuth, async (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
+  const statusParam = typeof req.query.status === 'string' && req.query.status.trim() ? req.query.status.trim() : undefined
+  if (statusParam && !VALID_WITHDRAWAL_STATUSES.has(statusParam)) {
+    return res.status(400).json({ error: 'invalid_status' })
+  }
+  const withdrawals = await listWalletWithdrawalsDurable(statusParam)
+  if (withdrawals === null) return res.status(503).json({ error: 'withdrawal_storage_unavailable' })
+  res.json({ withdrawals })
+})
+
+app.post('/api/wallet/withdrawals/:id/reconcile', requireAuth, async (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
+  const id = String(req.params.id || '').trim()
+  const { action, referenceNo, reason } = (req.body ?? {}) as { action?: string; referenceNo?: string; reason?: string }
+  if (action !== 'confirm_paid' && action !== 'confirm_failed_refund') {
+    return res.status(400).json({ error: 'invalid_action' })
+  }
+  const cleanReason = typeof reason === 'string' ? reason.trim().slice(0, 300) : ''
+  if (action === 'confirm_failed_refund' && !cleanReason) {
+    return res.status(400).json({ error: 'reason_required' })
+  }
+  const cleanRef = typeof referenceNo === 'string' && referenceNo.trim() ? referenceNo.trim().slice(0, 120) : undefined
+  const out = await finalizeWalletWithdrawalDurable({
+    withdrawalId: id,
+    actor: { id: u.id, email: u.email },
+    targetStatus: action === 'confirm_paid' ? 'processed' : 'failed_refunded',
+    referenceNo: cleanRef,
+    reason: cleanReason || 'confirmed_paid_by_owner',
+    reconciledBy: u.email,
+    allowedFrom: ['reserved', 'pending_reconciliation', 'queued', 'manual'],
+    auditAction: action === 'confirm_paid' ? 'wallet.withdraw.reconcile_paid' : 'wallet.withdraw.reconcile_refund',
+    auditTarget: `${id} · ${action}${cleanRef ? ` · ref=${cleanRef}` : ''}${cleanReason ? ` · ${cleanReason}` : ''}`,
+  })
+  if (out.kind === 'not_found') return res.status(404).json({ error: 'not_found' })
+  if (out.kind === 'conflict') return res.status(409).json({ error: 'invalid_state_transition', status: out.record.status })
+  if (out.kind === 'error') return res.status(out.status).json({ error: out.error })
+  res.json({ ok: true, withdrawal: out.record, balance: out.balance })
 })
 
 // --- manual bank-transfer top-up (no Midtrans needed) ---

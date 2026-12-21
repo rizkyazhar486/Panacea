@@ -72,6 +72,7 @@ jobs:
         run: |
           npx tsx uji/mongoSubscriptionSettlement.uji.ts
           npx tsx uji/mongoStoreSettlement.uji.ts
+          npx tsx uji/walletWithdrawalMongo.uji.ts
       - name: Stop MongoDB replica set
         if: always()
         run: docker rm -f mongo-rs || true
