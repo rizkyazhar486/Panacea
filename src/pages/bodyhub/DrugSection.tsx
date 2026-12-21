@@ -59,7 +59,9 @@ export function DrugSection({ onHighlightSites }: Props) {
   const [q, setQ] = useState('')
   const [selectedDrug, setSelectedDrug] = useState('')
   const [suggestions, setSuggestions] = useState<Array<{ rxcui: string; nama: string }>>([])
+  const [suggestionsErr, setSuggestionsErr] = useState('')
   const [total, setTotal] = useState<number | null>(null)
+  const [totalErr, setTotalErr] = useState(false)
   const [profile, setProfile] = useState<PharmProfile | null>(null)
   const [label, setLabel] = useState<DrugLabelInfo | null>(null)
   const [loading, setLoading] = useState(false)
@@ -68,23 +70,35 @@ export function DrugSection({ onHighlightSites }: Props) {
   // Jumlah total zat aktif diambil sekali supaya layar bisa menyebut angka
   // yang SEBENARNYA ada di RxNorm, bukan angka yang dijanjikan.
   useEffect(() => {
-    api.drugIngredients('').then((r) => setTotal(r.total)).catch(() => setTotal(null))
+    let live = true
+    api.drugIngredients('')
+      .then((r) => { if (!live) return; setTotal(r.total); setTotalErr(false) })
+      .catch(() => { if (!live) return; setTotal(null); setTotalErr(true) })
+    return () => { live = false }
   }, [])
 
   // Saran nama diambil dari daftar RxNorm sambil mengetik.
   useEffect(() => {
     const term = q.trim()
-    if (term.length < 2) { setSuggestions([]); return }
+    if (term.length < 2 || term === selectedDrug) {
+      setSuggestions([])
+      setSuggestionsErr('')
+      return
+    }
+    let live = true
     const id = setTimeout(() => {
-      api.drugIngredients(term).then((r) => setSuggestions(r.results.slice(0, 8))).catch(() => setSuggestions([]))
+      api.drugIngredients(term)
+        .then((r) => { if (!live) return; setSuggestions(r.results.slice(0, 8)); setSuggestionsErr('') })
+        .catch(() => { if (!live) return; setSuggestions([]); setSuggestionsErr('Autocomplete suggestions could not be loaded from RxNorm; press Enter to look up this name directly.') })
     }, 250)
-    return () => clearTimeout(id)
-  }, [q])
+    return () => { live = false; clearTimeout(id) }
+  }, [q, selectedDrug])
 
   async function pilih(name: string) {
     setQ(name)
     setSelectedDrug(name)
     setSuggestions([])
+    setSuggestionsErr('')
     setLoading(true)
     setError('')
     setProfile(null)
@@ -160,10 +174,17 @@ export function DrugSection({ onHighlightSites }: Props) {
             </ul>
           )}
         </div>
+        {suggestionsErr && (
+          <p role="alert" className="mt-1 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+            {suggestionsErr}
+          </p>
+        )}
         <p className="mt-1 text-[11px] text-neutral-400">
-          {total === null
-            ? 'Searching the full RxNorm active-ingredient list.'
-            : `Searching all ${total.toLocaleString('en-US')} active ingredients in RxNorm (NLM) — the complete public list, not a hand-written selection.`}
+          {totalErr
+            ? 'Could not load the RxNorm ingredient count; direct drug lookup is still available.'
+            : total === null
+              ? 'Searching the full RxNorm active-ingredient list.'
+              : `Searching all ${total.toLocaleString('en-US')} active ingredients in RxNorm (NLM) — the complete public list, not a hand-written selection.`}
         </p>
       </div>
 
