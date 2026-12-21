@@ -376,10 +376,18 @@ export const api = {
     req<{ ok: boolean; application: Application }>('/api/applications/decide', { method: 'POST', body: JSON.stringify({ id, grant }) }),
   decideTopup: (id: string, approve: boolean) =>
     req<{ ok: boolean; request: ManualTopup }>('/api/wallet/topups/decide', { method: 'POST', body: JSON.stringify({ id, approve }) }),
-  withdraw: (amountPnc: number, bank: string, accountNumber: string, accountHolder: string) =>
-    req<{ ok: boolean; balance: number; payout?: { live: boolean; status: 'queued' | 'processed' | 'manual'; referenceNo?: string; detail?: string } }>('/api/wallet/withdraw', {
+  withdraw: (amountPnc: number, bank: string, accountNumber: string, accountHolder: string, idempotencyKey?: string) =>
+    req<{
+      ok: boolean
+      balance: number
+      withdrawalId?: string
+      status?: 'reserved' | 'manual' | 'queued' | 'processed' | 'pending_reconciliation' | 'failed_refunded'
+      replayed?: boolean
+      payout?: { live: boolean; status: 'queued' | 'processed' | 'manual'; referenceNo?: string; detail?: string }
+    }>('/api/wallet/withdraw', {
       method: 'POST',
-      body: JSON.stringify({ amountPnc, bank, accountNumber, accountHolder }),
+      ...(idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : {}),
+      body: JSON.stringify({ amountPnc, bank, accountNumber, accountHolder, ...(idempotencyKey ? { idempotencyKey } : {}) }),
     }),
   // compliance — audit log (owner-only) & SATUSEHAT integration status
   audit: () => req<{ entries: AuditEntry[] }>('/api/audit').then((r) => r.entries),
@@ -494,8 +502,12 @@ export const api = {
   // server-side Claude proxy — AI works without the user supplying a key
   aiVision: (image: string, prompt?: string) =>
     req<{ text: string }>('/api/ai/vision', { method: 'POST', body: JSON.stringify({ image, prompt }) }),
-  aiConsult: (messages: { role: 'user' | 'assistant'; content: string }[]) =>
-    req<{ text: string; charged: number; balance: number }>('/api/ai/consult', { method: 'POST', body: JSON.stringify({ messages }) }),
+  aiConsult: (messages: { role: 'user' | 'assistant'; content: string }[], idempotencyKey?: string) =>
+    req<{ text: string; charged: number; balance: number; consultId?: string; replayed?: boolean }>('/api/ai/consult', {
+      method: 'POST',
+      ...(idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : {}),
+      body: JSON.stringify({ messages, ...(idempotencyKey ? { idempotencyKey } : {}) }),
+    }),
   aiMessages: (payload: {
     model: string
     system: string
