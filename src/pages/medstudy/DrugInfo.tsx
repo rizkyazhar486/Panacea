@@ -43,6 +43,7 @@ export function DrugInfo() {
   const [err, setErr] = useState('')
   const [drug, setDrug] = useState<Drug | null | undefined>(undefined)
   const [related, setRelated] = useState<RelatedDrug[]>([])
+  const [relatedErr, setRelatedErr] = useState('')
   const [pilih, setPilih] = useState<Obat | null>(null)
   const [jelajah, setJelajah] = useState<string | null>(null)
   const [tab, setTab] = useState<'obat' | 'herbal' | 'periksa'>('obat')
@@ -75,12 +76,14 @@ export function DrugInfo() {
     const text = (name ?? q).trim()
     if (!text) return
     if (name) setQ(name)
-    setLoading(true); setErr(''); setDrug(undefined); setRelated([])
+    setLoading(true); setErr(''); setDrug(undefined); setRelated([]); setRelatedErr('')
     try {
       const r = await api.lookupDrug(text)
       setDrug(r.drug)
       if (r.error) setErr('The label database is temporarily unavailable. The catalogue entry above still applies.')
-      api.findRelatedDrugs(text).then((rr) => setRelated(rr.drugs)).catch(() => {})
+      api.findRelatedDrugs(text)
+        .then((rr) => { setRelated(rr.drugs); setRelatedErr('') })
+        .catch(() => setRelatedErr('Could not load related brand/generic products right now.'))
     } catch {
       setErr('Could not reach the label database. The catalogue entry above still applies — it works offline.')
     } finally { setLoading(false) }
@@ -309,6 +312,11 @@ export function DrugInfo() {
           <Section title="Dosage & administration" body={drug.dosage} />
           <Section title="⚠️ Warnings" body={drug.warnings} danger />
           <Section title="Possible side effects" body={drug.adverse} />
+          {relatedErr && (
+            <Card className="!p-4">
+              <p role="alert" className="text-xs font-semibold text-amber-700 dark:text-amber-300">{relatedErr}</p>
+            </Card>
+          )}
           {related.length > 0 && (
             <Card className="!p-5">
               <div className="text-xs font-black uppercase tracking-wide text-neutral-500">Related brand/generic products</div>
