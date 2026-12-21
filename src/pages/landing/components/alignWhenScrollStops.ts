@@ -1,7 +1,8 @@
 /**
  * Blocks below the hero render only as they near the viewport and hold an estimated height until then
  * (RenderWhenNear), so a smooth in-page scroll aims at where its target was before the blocks it passes had rendered.
- * Once the scroll stops, those blocks have their real heights; line the target up again with one instant scroll.
+ * Align when scrolling stops. Deferred content can still move the section after scrollend.
+ * Allow one further correction for late layout shifts while the reader has not taken control.
  *
  * "Stopped" is whichever comes first: the `scrollend` event, or the position holding for `settleMs` — `scrollend` is
  * missing in some browsers and was not always delivered in testing. Nothing is realigned if the reader takes over
@@ -18,6 +19,8 @@ export function alignWhenScrollStops(target: Element, win: Window = window, sett
   let still = 0
   let elapsed = 0
   let done = false
+  let alignedTop: number | undefined
+  let alignedAt = 0
   const stop = () => {
     if (done) return
     done = true
@@ -27,13 +30,28 @@ export function alignWhenScrollStops(target: Element, win: Window = window, sett
   }
   function align() {
     if (done) return
-    stop()
+    if (!target.isConnected) return stop()
+    // An instant alignment can itself trigger scrollend.
+    win.removeEventListener('scrollend', align)
     target.scrollIntoView({ behavior: 'instant', block: 'start' })
+    alignedTop = target.getBoundingClientRect().top
+    alignedAt = elapsed
   }
   for (const name of takeover) win.addEventListener(name, stop, { passive: true })
   win.addEventListener('scrollend', align)
   const poll = win.setInterval(() => {
     elapsed += TICK
+    if (!target.isConnected) return stop()
+    if (alignedTop !== undefined) {
+      // Compare with the actual aligned position to preserve scroll margins
+      // and bottom-of-page clamping. Never keep chasing a shifting layout.
+      const age = elapsed - alignedAt
+      if (age >= settleMs && Math.abs(target.getBoundingClientRect().top - alignedTop) > 8) {
+        stop()
+        target.scrollIntoView({ behavior: 'instant', block: 'start' })
+      } else if (age >= 600) stop()
+      return
+    }
     const y = win.scrollY
     if (y !== startY) moved = true
     still = y === lastY ? still + TICK : 0

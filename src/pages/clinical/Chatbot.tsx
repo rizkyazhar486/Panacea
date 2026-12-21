@@ -15,10 +15,12 @@ import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 import { clinicalClaimDisclosure, clinicalClaimLabel, clinicalClaimMaturity } from '../../lib/clinicalClaimMaturity'
 import type { ChatMessage, EMRRecord, PlanItem } from '../../lib/types'
 import { uploadChatLine, uploadVisionPrompt } from '../../lib/governance/aiUploadLabel'
+import { bacaRiwayatTranskrip, hitungSalinanLama, modeRumahSakit, pastikanEksporLokalDiizinkan, simpanRiwayatTranskrip, type SesiTranskrip } from '../../lib/governance/transkripKlinisBrowser'
 
-interface ChatSession { id: string; title: string; messages: ChatMessage[]; createdAt: string }
-function getHistory(pid: string): ChatSession[] { try { const r = localStorage.getItem(`ph_${pid}`); return r ? JSON.parse(r) : [] } catch { return [] } }
-function saveHistory(pid: string, s: ChatSession[]) { localStorage.setItem(`ph_${pid}`, JSON.stringify(s)) }
+type ChatSession = SesiTranskrip
+// Riwayat dan ekspor lewat kebijakan transkrip: di mode RS keduanya tidak menyentuh peramban.
+const getHistory = bacaRiwayatTranskrip
+const saveHistory = simpanRiwayatTranskrip
 function makeTitle(msgs: ChatMessage[]): string { const f = msgs.find(m => m.role === 'user'); return f ? (f.content.length > 50 ? f.content.slice(0, 50) + '…' : f.content) : 'New conversation' }
 function groupByDate(sessions: ChatSession[]) {
   const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime(), yesterday = today - 864e5
@@ -201,6 +203,8 @@ export function Chatbot() {
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [price, setPrice] = useState(5)
   const [topup, setTopup] = useState(false)
+  const rs = modeRumahSakit()
+  const [salinanLama] = useState(() => (rs ? hitungSalinanLama() : 0))
 
   useEffect(() => { setHistory(getHistory(activePatient.id)) }, [activePatient.id])
   useEffect(() => { scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' }) }, [messages, busy, consulting])
@@ -358,6 +362,7 @@ export function Chatbot() {
 
   function exportChat() {
     if (messages.length === 0) return
+    try { pastikanEksporLokalDiizinkan() } catch (e) { setError((e as Error).message); return }
     let text = `Anamnesis Chat — ${activePatient.name}\nDate: ${new Date().toLocaleDateString('en-US')}\n${'═'.repeat(50)}\n\n`
     for (const m of messages) { const t = m.at ? new Date(m.at).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : ''; text += `[${t}] ${m.role === 'user' ? '👤 Patient' : '🤖 AI'}:\n${m.content.replace(/[*_#>`~]/g, '')}\n\n` }
     void simpanTeks(text, `chat-${activePatient.name}-${hariIni()}.txt`, 'text/plain;charset=utf-8', 'Chat transcript')
@@ -394,17 +399,23 @@ export function Chatbot() {
         {/* Header */}
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-black/5 px-5 py-3">
           <div className="flex items-center gap-2.5">
-            <button onClick={() => setShowHistory(true)} title="Chat history" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-neutral-200 text-neutral-500 transition hover:border-brand hover:text-brand-dark">📜</button>
+            {!rs && <button onClick={() => setShowHistory(true)} title="Chat history" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-neutral-200 text-neutral-500 transition hover:border-brand hover:text-brand-dark">📜</button>}
             <IconChat className="text-brand" size={20} />
             <div>
               <div className="font-bold">Anamnesis Assistant</div>
               <div className="text-xs text-neutral-500">Educational interview draft — not a clinically validated Panacea decision</div>
+              {rs && (
+                <div className="text-xs text-neutral-600" data-testid="hospital-transcript-notice">
+                  Hospital mode: this conversation is not saved in this browser and cannot be exported. Document in SOAP/EMR.
+                  {salinanLama > 0 && ` Older copies for ${salinanLama} patient(s) remain on this browser; ask your administrator.`}
+                </div>
+              )}
             </div>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <Badge tone={keyed ? 'brand' : 'high'}>{keyed ? 'AI Active' : 'AI Limited'}</Badge>
             <Button variant="outline" onClick={startNewChat} disabled={messages.length === 0}>➕ New Chat</Button>
-            <Button variant="outline" onClick={exportChat} disabled={messages.length === 0}>📥 Export</Button>
+            {!rs && <Button variant="outline" onClick={exportChat} disabled={messages.length === 0}>📥 Export</Button>}
             {backendEnabled && (
               <Button variant="outline" onClick={deepConsult} disabled={consulting || messages.length === 0}>
                 <IconSparkle size={16} />{consulting ? 'Analyzing…' : `${price} PNC`}

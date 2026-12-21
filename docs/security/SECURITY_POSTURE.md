@@ -1,8 +1,8 @@
 # PanaceaMed security posture and hospital evidence pack
 
-Status as of 2026-12-13, base commit `f7fa16e` on `main`. Written from the repository itself. Every row below says whether a
+Status as of 2026-12-21, base commit `13779f5` on `main`. Written from the repository itself. Every row below says whether a
 control is **enforced in code and tested**, **partial**, or **missing**. Nothing here is a certification, a regulatory approval
-or the result of an independent penetration test. AI-assisted review (Claude) is labelled as such and is not a substitute for a
+or the result of an independent penetration test. AI-assisted review (Claude / Gemini) is labelled as such and is not a substitute for a
 human white-hat assessment; see [`PENTEST_SCOPE.md`](PENTEST_SCOPE.md) for the package prepared for one.
 
 Machine-readable version: [`governance/SECURITY_CONTROL_REGISTER.json`](../../governance/SECURITY_CONTROL_REGISTER.json).
@@ -53,18 +53,18 @@ Services named in the directive but **not** found as active data stores in this 
 |---|---|---|
 | Authentication (Google OIDC, e-mail OTP, revocable sessions) | Enforced | `server/src/auth.ts`, `uji/authSessionHttp.uji.ts` |
 | Role-based access, deny by default for unknown roles | Enforced | `uji/rbacKlinis.uji.ts`, `uji/routeAccessDecisions.uji.ts` |
-| Clinician care-team scoping (least privilege) | PR #3323 | `uji/clinicianTenantReadHttp.uji.ts` (now the decision test) |
-| CSRF protection for cookie sessions | PR #3324 | `uji/csrfOrigin.uji.ts` |
-| JWT algorithm pinning | PR #3324 | `uji/jwtAlgPin.uji.ts` (fails on old code) |
-| Audit trail of clinical reads/writes with server time and session actor | Enforced | `uji/auditTrailHttp.uji.ts` |
+| Clinician care-team scoping (least privilege) | Enforced (#3323, #3342) | `uji/clinicianTenantReadHttp.uji.ts`, `uji/orchestrationPersistenceAndSecurity.uji.ts` |
+| CSRF protection for cookie sessions | Enforced (#3324) | `uji/csrfOrigin.uji.ts` |
+| JWT algorithm pinning | Enforced (#3324) | `uji/jwtAlgPin.uji.ts` (fails on old code) |
+| Audit trail of clinical reads/writes with server time, session actor, and keyed HMAC chain | Enforced (#3337) | `uji/auditTrailHttp.uji.ts`, `uji/auditChainHttp.uji.ts` |
 | PHI kept out of logs | Enforced (tested paths) | `uji/logPrivacyHttp.uji.ts`, `governance/PHI_SCAN_ALLOWLIST.json` |
-| AI egress guard | Partial | `server/src/domains/security/clinicalAiEgressGuard.ts` |
+| AI egress guard & hospital default-deny local AI | Partial (#3334 + NFKC/NIK/secret/multimodal hardening) | `server/src/domains/security/clinicalAiEgressGuard.ts`, `uji/aiRequestPolicy.uji.ts`, `uji/hospitalAiEgressHttp.uji.ts` (free-text names remain outside pattern rules) |
 | Rate limiting (global, auth, webhook) | Enforced | `server/src/index.ts` |
 | Security headers (API: helmet; web: `_headers`) | Partial | No full CSP on the web app; no HSTS set in repo |
 | Encryption in transit | Enforced by hosts (HTTPS) | Not configurable in repo |
-| Encryption at rest | Missing in app; host-dependent | — |
-| Backup and tested restore | Missing in repo | — |
-| Break-glass emergency access | Missing | Decision record `DOCS/governance/decisions/EXT_F1_A_RBAC_DECISION.md` describes it |
+| Encryption at rest | Missing in app (PR #3352 pending) | Host-dependent |
+| Backup and tested restore | Partial (#3344) | `uji/simpanAman.uji.ts` verifies synthetic file-store recovery; MongoDB PITR & scheduled ops drills remain infra scope |
+| Break-glass emergency access (incl. orchestration & visits) | Enforced (#3329 + this PR) | `uji/breakGlassHttp.uji.ts`, `uji/orchestrationPersistenceAndSecurity.uji.ts`, `DOCS/governance/decisions/EXT_F1_A_RBAC_DECISION.md` |
 | Separation of platform operator from clinical data | Missing | Owner sees all, audited |
 | Retention policy | Partial | `governance/RETENTION_POLICY.json`, `server/src/modules/retention` |
 | Independent penetration test | Not done | [`PENTEST_SCOPE.md`](PENTEST_SCOPE.md) |
@@ -74,9 +74,9 @@ Services named in the directive but **not** found as active data stores in this 
 1. **Operator super-access.** The owner account reads all clinical data. A hospital tenant will expect its data to be invisible to the vendor except under a logged, approved support procedure.
 2. **AI provider data processing.** Clinical text goes to Anthropic or, when configured, to OpenRouter (which routes to other model hosts). A data processing agreement and a decision on data residency are needed before hospital PHI flows through it.
 3. **No encryption at rest controlled by the app**, no field-level encryption of identifiers.
-4. **No verified backup/restore drill.**
-5. **Second-opinion queue** shows every pending request to every verified doctor (marketplace design).
-6. **Orchestration orders** (`/api/orchestration/*`, in-memory) check the clinician role but not the care team.
+4. **Partial backup/restore drill:** synthetic file-store AES-256-GCM backup/restore is tested (`#3344`), but managed MongoDB snapshots/PITR and scheduled production restore drills remain unverified.
+5. **Second-opinion queue** shows every pending request to every verified doctor in public profile (disabled in hospital profile via `#3334`).
+6. **Orchestration orders** (`/api/orchestration/*`) now enforce care-team scoping (`#3342`) and audited break-glass continuity, but cross-hospital `organizationId` tenant isolation (`SEC-AC-05`) and multi-writer persistence remain open.
 7. **Web app without a full Content-Security-Policy**, while the session token sits in `localStorage`: one XSS would expose sessions.
 8. **Free hosting plan** for the API (cold starts; no SLA).
 

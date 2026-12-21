@@ -27,7 +27,7 @@ export function PanaceaZoneNav() {
   const isHomeActive = pathname === '/' && !forYouActive
   const isBodyActive = pathname === '/fitness-hub' || pathname === '/fitness' || pathname === '/tubuh' || pathname === '/body'
     || pathname.startsWith('/body-exposure') || pathname.startsWith('/body-explorer')
-  const isClinicalActive = pathname === '/clinical-hub' || pathname === '/clinical' || pathname === '/emr'
+  const isClinicalActive = pathname === '/clinical-hub' || pathname === '/clinical' || pathname === '/clinical/patients' || pathname === '/emr'
 
   const isZoneActive = (to: string, isActive: boolean) => {
     if (to === '/?t=for-you') return forYouActive

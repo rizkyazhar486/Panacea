@@ -33,7 +33,7 @@ function downloadOwned(m: Material, buyerId: string) {
 }
 
 export function Marketplace() {
-  const { state, account, buyMaterial, uploadMaterial, setMaterialAIReview, buyLongevitySub, setAuthorSubPrice, subscribeAuthor } = useStore()
+  const { state, account, buyMaterial, uploadMaterial, setMaterialAIReview, buySubscription, setAuthorSubPrice, subscribeAuthor } = useStore()
   const buyerId = account?.email ?? 'guest@panaceamed.id'
   const subActive = (authorEmail: string) => {
     const exp = state.authorSubs[authorEmail]
@@ -87,7 +87,7 @@ export function Marketplace() {
               </div>
               <div className="text-right">
                 <div className="text-2xl font-extrabold">Rp49.000<span className="text-sm font-medium text-white/90">/30 days</span></div>
-                <Button variant="outline" className="tombol-di-hijau mt-1" onClick={() => { buyLongevitySub(); notify(active ? 'AI Longevity subscription extended by 30 days.' : 'AI Longevity subscription active for 30 days.') }}>
+                <Button variant="outline" className="tombol-di-hijau mt-1" onClick={async () => { const r = await buySubscription('plus'); notify(r.ok ? (active ? 'Plus extended by 30 days. 49 PNC was charged.' : 'Plus is active for 30 days. 49 PNC was charged.') : r.reason ?? 'Payment failed.') }}>
                   {active ? 'Renew' : 'Subscribe Now'}
                 </Button>
               </div>

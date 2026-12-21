@@ -157,7 +157,7 @@ export function Rekomposisi() {
             Add your weight, height and age in the profile and the calorie and macro targets for each phase appear
             here. Without them any number would be someone else&apos;s.
           </p>
-          <Link to="/profil" className="mt-2 inline-flex min-h-[44px] items-center text-[12px] font-bold text-brand">
+          <Link to="/profile" className="mt-2 inline-flex min-h-[44px] items-center text-[12px] font-bold text-brand">
             Open profile →
           </Link>
         </Card>

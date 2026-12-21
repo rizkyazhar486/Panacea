@@ -234,17 +234,16 @@ try {
   assert.equal(wipedClinical.status, 200)
   assert.equal(wipedClinical.body.patients.length, 0, 'clinical store must be empty after simulated wipe')
 
-  const restoreRes = restoreBackupArchive({
-    backupPath: encryptedArchivePath,
-    targetPath: srv.dataFile,
-    encryptionKey: keyHex,
+  const restoreRes = await srv.restartWithStoreOffline(async (targetPath) => {
+    // A restore drill must not race a live writer. Verify the old listener is down.
+    await assert.rejects(fetch(srv.origin + '/api/health', { signal: AbortSignal.timeout(1000) }), { name: 'TypeError' })
+    const result = restoreBackupArchive({ backupPath: encryptedArchivePath, targetPath, encryptionKey: keyHex })
+    assert.equal(result.postRestoreVerified, true)
+    assert.ok(result.preRestoreBackupPath && existsSync(result.preRestoreBackupPath), 'pre-restore safety snapshot must exist')
+    assert.equal(statSync(result.preRestoreBackupPath).mode & 0o777, 0o600)
+    assert.equal(statSync(targetPath).mode & 0o777, 0o600)
+    return { snapshotPath: result.preRestoreBackupPath }
   })
-  assert.equal(restoreRes.postRestoreVerified, true)
-  assert.ok(restoreRes.preRestoreBackupPath && existsSync(restoreRes.preRestoreBackupPath), 'pre-restore safety snapshot must exist')
-  assert.equal(statSync(restoreRes.preRestoreBackupPath).mode & 0o777, 0o600)
-  assert.equal(statSync(srv.dataFile).mode & 0o777, 0o600)
-
-  await srv.restart()
   const restoredClinical = await srv.call('GET', '/api/clinical', doctor.token)
   assert.equal(restoredClinical.status, 200)
   assert.ok(restoredClinical.body.patients.some((p: { id: string; mrn: string }) => p.id === 'pat-backup-1' && p.mrn === 'MRN-BACKUP-999'))
@@ -254,13 +253,11 @@ try {
   assert.ok((restoredAudit.body.entries as Array<unknown>).length > 0, 'audit trail must survive wipe+restore')
 
   // Operator rollback drill from .pre-restore-* snapshot, followed by re-restore
-  tulisAtomik(srv.dataFile, readFileSync(restoreRes.preRestoreBackupPath, 'utf8'), 0o600)
-  await srv.restart()
+  await srv.restartWithStoreOffline(targetPath => tulisAtomik(targetPath, readFileSync(restoreRes.snapshotPath, 'utf8'), 0o600))
   const rolledBackClinical = await srv.call('GET', '/api/clinical', doctor.token)
   assert.equal(rolledBackClinical.status, 200)
   assert.equal(rolledBackClinical.body.patients.length, 0, 'rollback from .pre-restore-* must cleanly restore pre-restore state')
-  restoreBackupArchive({ backupPath: encryptedArchivePath, targetPath: srv.dataFile, encryptionKey: keyHex })
-  await srv.restart()
+  await srv.restartWithStoreOffline(targetPath => restoreBackupArchive({ backupPath: encryptedArchivePath, targetPath, encryptionKey: keyHex }))
 
   // 7. Operational CLI end-to-end verification (base64 key via env var; zero key or PHI output)
   const cliPath = join(serverRoot, 'src/domains/security/backupRestoreCli.ts')

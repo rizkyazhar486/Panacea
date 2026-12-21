@@ -235,7 +235,11 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/pricing" element={<Pricing />} />
               <Route path="/architecture" element={<Architecture />} />
               <Route path="/owner" element={<Owner />} />
-              <Route path="/clinical" element={<Dashboard />} />
+              {/* One door per superpage: /clinical is the Clinical superpage; the
+                  doctor's patient panel that used to live here is /clinical/patients. */}
+              <Route path="/clinical" element={<Navigate to="/clinical-hub" replace />} />
+              <Route path="/clinical/patients" element={<Dashboard />} />
+              <Route path="/home" element={<Navigate to="/" replace />} />
               <Route path="/doctor-review" element={<DoctorReviewChecklist />} />
               <Route path="/doctor-review/lab-results" element={<LabResultReview />} />
               <Route path="/doctor-review/body" element={<DoctorBodyReview />} />

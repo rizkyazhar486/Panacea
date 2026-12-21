@@ -395,7 +395,7 @@ export function DeviceQuickSyncCard({ headerBadge }: { readonly headerBadge?: Re
               </p>
             </div>
             <a
-              href="#/health-sync"
+              href="#/health-data/tutorial"
               className="pmd-btn-secondary inline-flex min-h-[40px] items-center rounded-full px-3 font-mono text-[11px] font-bold"
             >
               Full iPhone Guide ↗
