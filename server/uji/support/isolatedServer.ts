@@ -104,7 +104,7 @@ export async function startIsolatedServer(prefix: string, ownerEmail: string, op
   }
   try {
     await launch()
-    return { call, stop, restart, dataFile, logs: () => logs, get origin() { return base } }
+    return { call, stop, restart, dataFile, get pid() { return child.pid }, logs: () => logs, get origin() { return base } }
   } catch (error) { await stop(); throw error }
 }
 
