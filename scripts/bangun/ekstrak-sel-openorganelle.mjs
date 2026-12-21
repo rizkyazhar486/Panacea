@@ -2,6 +2,8 @@
 // Hanya LOD paling kasar dari tiap segmen yang diunduh (HTTP Range), lalu didekode dengan dekoder Draco milik three.
 // Pemakaian: node scripts/bangun/ekstrak-sel-openorganelle.mjs <dataset> <keluaran.glb> <kelas:segmen,segmen ...>...
 //   contoh: node scripts/bangun/ekstrak-sel-openorganelle.mjs jrc_hela-2 public/anatomy/cell-hela.glb pm_seg:2 nucleus_seg:1 mito_seg:*12
+// Kelas di sub-folder (anotasi manual "groundtruth/cropN/mito") diberi nama kelas penampil dengan "=":
+//   groundtruth/crop156/mito=mito_seg:*40
 // "*N" berarti N segmen terbesar dari kelas itu; akhiran "@L" memilih LOD L (bawaan: paling kasar).
 import { createRequire } from 'node:module'
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -77,7 +79,29 @@ function dekode(bytes) {
   return { pos, idx }
 }
 
+// Format neuroglancer_legacy_mesh (anotasi manual "groundtruth"): manifes "<id>:0" berisi daftar fragmen; tiap fragmen
+// adalah uint32 jumlah simpul, float32 xyz (nm) per simpul, lalu indeks uint32 sampai akhir berkas. Satu resolusi saja.
+async function meshLegacy(kelas, id) {
+  const dasar = `${BUCKET}/${dataset}/neuroglancer/mesh/${kelas}`
+  const manifes = JSON.parse(new TextDecoder().decode(await ambil(`${dasar}/${id}:0`)))
+  const posAll = [], idxAll = []
+  let basis = 0
+  for (const frag of manifes.fragments) {
+    const b = await ambil(`${dasar}/${frag.replace(/^\.\//, '')}`)
+    const dv = new DataView(b.buffer, b.byteOffset, b.byteLength)
+    const n = dv.getUint32(0, true)
+    for (let i = 0; i < n * 3; i += 1) posAll.push(dv.getFloat32(4 + i * 4, true))
+    for (let o = 4 + n * 12; o + 4 <= b.byteLength; o += 4) idxAll.push(dv.getUint32(o, true) + basis)
+    basis += n
+  }
+  if (idxAll.length === 0) return null
+  // Dinding potongan dibuang nanti terhadap kotak seluruh potongan, bukan kotak segmen ini: organel kecil seluruhnya
+  // berada dalam 60 nm dari kotaknya sendiri dan akan hilang.
+  return { pos: new Float32Array(posAll), idx: new Uint32Array(idxAll), legacy: true }
+}
+
 async function meshSegmen(kelas, id, info, lodDiminta) {
+  if (info['@type'] === 'neuroglancer_legacy_mesh') return meshLegacy(kelas, id)
   const dasar = `${BUCKET}/${dataset}/neuroglancer/mesh/${kelas}/${id}`
   const m = bacaManifes(await ambil(`${dasar}.index`))
   const L = Math.min(lodDiminta ?? m.lod.length - 1, m.lod.length - 1)
@@ -125,7 +149,9 @@ function buangTutupVolume(g) {
 
 const simpul = []
 for (const p of permintaan) {
-  const [kelas, sisa] = p.split(':')
+  const [jalurKelas, sisa] = p.split(':')
+  const [kelas, alias] = jalurKelas.split('=')
+  const namaKelas = alias || kelas
   const [pilih, lodTeks] = sisa.split('@')
   const lod = lodTeks === undefined ? undefined : Number(lodTeks)
   const info = JSON.parse(new TextDecoder().decode(await ambil(`${BUCKET}/${dataset}/neuroglancer/mesh/${kelas}/info`)))
@@ -136,7 +162,25 @@ for (const p of permintaan) {
   } else ids = pilih.split(',')
   for (const id of ids) {
     const g = await meshSegmen(kelas, id, info, lod)
-    if (g) { simpul.push({ nama: `${kelas}.${id}`, kelas, ...g }); console.log(`${kelas}.${id}: ${g.pos.length / 3} simpul, ${g.idx.length / 3} segitiga`) }
+    if (g) { simpul.push({ nama: `${namaKelas}.${id}`, kelas: namaKelas, ...g }); console.log(`${namaKelas}.${id}: ${g.pos.length / 3} simpul, ${g.idx.length / 3} segitiga`) }
+  }
+}
+
+// Anotasi manual adalah potongan kubus: segitiga yang seluruhnya terletak pada dinding kubus itu adalah tutup potongan.
+const legacy = simpul.filter((s) => s.legacy)
+if (legacy.length > 0) {
+  const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity]
+  for (const s of legacy) for (let i = 0; i < s.pos.length; i += 1) { const a = i % 3; mn[a] = Math.min(mn[a], s.pos[i]); mx[a] = Math.max(mx[a], s.pos[i]) }
+  for (const s of legacy) {
+    const dinding = (v, a, nilai) => Math.abs(s.pos[v * 3 + a] - nilai) < 20
+    const idx = []
+    for (let t = 0; t < s.idx.length; t += 3) {
+      const tri = [s.idx[t], s.idx[t + 1], s.idx[t + 2]]
+      const tutup = [0, 1, 2].some((a) => [mn[a], mx[a]].some((nilai) => tri.every((v) => dinding(v, a, nilai))))
+      if (!tutup) idx.push(...tri)
+    }
+    s.idx = new Uint32Array(idx)
+    delete s.legacy
   }
 }
 
