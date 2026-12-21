@@ -629,7 +629,7 @@ export function modeIrisan(): typeof VERSI_IRISAN | 'menyatu' {
 }
 
 export function uid(): string {
-  return Math.random().toString(36).slice(2) + Date.now().toString(36)
+  return randomBytes(12).toString('hex')
 }
 
 export function upsertUser(email: string, name: string, role: Role, picture?: string): User {
