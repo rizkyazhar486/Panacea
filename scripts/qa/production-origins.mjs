@@ -67,3 +67,10 @@ export async function readHealth(origin, request = fetch) {
     return fail(signal.aborted ? 'timeout' : 'network or JSON failure')
   }
 }
+
+// Pembeda penyebab: tepi produksi menantang runner CI (403 + cf-mitigated: challenge) bukan revisi yang berbeda.
+// Penanda rilis tidak terbaca, jadi pemeriksaan tetap gagal; pesannya menyebut sebab yang sebenarnya.
+export function edgeChallenged(hasil) {
+  if (!hasil || hasil.galat !== 'HTTP 403') return false
+  return Array.isArray(hasil.chain) && hasil.chain.some(langkah => langkah?.edge === 'challenge')
+}

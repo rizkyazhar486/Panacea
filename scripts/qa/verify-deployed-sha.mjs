@@ -2,7 +2,7 @@
 // Kriteria ('sama' atau 'setara' = lulus) ada di deploy-equivalence.mjs. Pakai: node scripts/qa/verify-deployed-sha.mjs [shaMain]
 import { execFileSync } from 'node:child_process'
 import { klasifikasiDeploy, galatHttp, STATUS_LULUS, JALUR_FRONTEND, JALUR_BACKEND } from './deploy-equivalence.mjs'
-import { origins, readMarker, readHealth } from './production-origins.mjs'
+import { origins, readMarker, readHealth, edgeChallenged } from './production-origins.mjs'
 import { storageVerdict } from './storage-verdict.mjs'
 const FRONT = process.env.FRONT_URL || 'https://www.panaceamed.id'
 const BACK = process.env.BACK_URL || 'https://panaceamed-backend.onrender.com'
@@ -22,6 +22,9 @@ const berubah = (sha, jalur) => { try { return git('diff', '--name-only', `${sha
 const publicCheck = origins.includes(FRONT.replace(/\/$/, ''))
 const fronts = publicCheck ? await Promise.all(origins.map(origin => readMarker(origin))) : [await ambil(`${FRONT}/build.json`)]
 if (publicCheck) for (const f of fronts) console.log('Routing ' + JSON.stringify(f.chain))
+if (publicCheck) for (const [i, f] of fronts.entries()) {
+  if (edgeChallenged(f)) console.log('Penanda rilis ' + origins[i] + ' tidak terbaca: tepi produksi menantang runner CI, bukan revisi yang berbeda')
+}
 const back = await readHealth(BACK)
 console.log('Backend probe ' + JSON.stringify({code:back.code,elapsedMs:back.elapsedMs}))
 const storage = storageVerdict(back)

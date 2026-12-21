@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { origins, readMarker } from '../qa/production-origins.mjs'
+import { origins, readMarker, edgeChallenged } from '../qa/production-origins.mjs'
 const commit='1'.repeat(40)
 test('canonical redirect stays on approved HTTPS origins and preserves marker',async()=>{
   const seen:string[]=[]
@@ -54,4 +54,18 @@ test('health evidence is tied to the requested service and excludes response det
   assert.equal(result.build?.commit,commit)
   assert.ok(!JSON.stringify(result).includes('private'))
   assert.ok(Number.isFinite(result.elapsedMs))
+})
+
+test('tepi yang menantang runner dibedakan dari revisi yang berbeda', async () => {
+  const challenged = await readMarker('https://panaceamed.id', async () => new Response('', {
+    status:403, headers:{'cf-ray':'abc','cf-mitigated':'challenge'},
+  }))
+  assert.equal(challenged.galat,'HTTP 403')
+  assert.equal(challenged.chain.at(-1)?.edge,'challenge')
+  assert.equal(edgeChallenged(challenged),true)
+  const plainForbidden = await readMarker('https://panaceamed.id', async () => new Response('', {status:403}))
+  assert.equal(edgeChallenged(plainForbidden),false)
+  const served = await readMarker('https://panaceamed.id', async () => Response.json({commit:'a'.repeat(40)}))
+  assert.equal(edgeChallenged(served),false)
+  assert.equal(edgeChallenged(undefined),false)
 })
