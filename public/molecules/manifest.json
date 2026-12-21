@@ -173,6 +173,20 @@
       "title": "Cholesterol",
       "conformer": "cholesterol.sdf",
       "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/5997/SDF?record_type=3d"
+    },
+    "retinal": {
+      "query": 638015,
+      "cid": 638015,
+      "title": "Retinal",
+      "conformer": "retinal.sdf",
+      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/638015/SDF?record_type=3d"
+    },
+    "cholecalciferol": {
+      "query": 5280795,
+      "cid": 5280795,
+      "title": "Vitamin D3",
+      "conformer": "cholecalciferol.sdf",
+      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/5280795/SDF?record_type=3d"
     }
   }
 }

@@ -35,6 +35,8 @@ const COMPOUNDS = {
   estradiol: 5757,
   melatonin: 896,
   cholesterol: 5997,
+  retinal: 638015,
+  cholecalciferol: 5280795,
 }
 
 async function get(url) {
