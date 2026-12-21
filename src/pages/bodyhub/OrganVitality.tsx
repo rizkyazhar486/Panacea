@@ -1,7 +1,47 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useOptionalStore } from '../../lib/store'
+import {
+  readPersonalHealthStorageScope,
+  readToolkitStorage,
+  writeToolkitStorage,
+} from '../../domains/personal-health'
+import {
+  matchesPersonalHealthAccount,
+  type PersonalHealthStorageScope,
+} from '../../shared/kernel/personalHealthStorageScope'
 import { Card, SectionTitle, Field, inputClass, Badge, SearchableSelect } from '../../components/ui'
 import { IconHeart, IconActivity, IconChartUp } from '../../components/icons'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
+
+const ORGAN_LABS_KEY = 'pmd_organ_labs'
+const SKIN_KEY = 'pmd_skin'
+type AccountToolkitScope = Extract<PersonalHealthStorageScope, { kind: 'account' }> | null
+
+function sanitizeOrganLabs(value: unknown): Record<string, number> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+  const out: Record<string, number> = {}
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof v === 'number' && Number.isFinite(v) && v >= 0 && k.length > 0 && k.length <= 64) out[k] = v
+  }
+  return out
+}
+
+function sanitizeSkinData(value: unknown): SkinData {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return SKIN_DEF
+  const raw = value as Record<string, unknown>
+  const fin = (v: unknown, fallback: number, lo: number, hi: number) =>
+    typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : fallback
+  return {
+    spfDays: fin(raw.spfDays, SKIN_DEF.spfDays, 0, 7),
+    hydrationGlasses: fin(raw.hydrationGlasses, SKIN_DEF.hydrationGlasses, 0, 24),
+    sleepH: fin(raw.sleepH, SKIN_DEF.sleepH, 0, 24),
+    smoke: typeof raw.smoke === 'boolean' ? raw.smoke : SKIN_DEF.smoke,
+    sugarHigh: typeof raw.sugarHigh === 'boolean' ? raw.sugarHigh : SKIN_DEF.sugarHigh,
+    retinoid: typeof raw.retinoid === 'boolean' ? raw.retinoid : SKIN_DEF.retinoid,
+    antioxidant: typeof raw.antioxidant === 'boolean' ? raw.antioxidant : SKIN_DEF.antioxidant,
+    type: fin(raw.type, SKIN_DEF.type, 1, 6),
+  }
+}
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Anti-Aging & Organ Function — quantitative/QC/safety layer for longevity.
@@ -133,12 +173,22 @@ function aestheticBodyFat(g: 'M' | 'F') {
 }
 
 export function OrganVitality() {
-  const [tab, setTab] = useState<'organ' | 'kulit' | 'estetika'>('organ')
-  const [labs, setLabs] = useState<Record<string, number>>(() => { try { return JSON.parse(localStorage.getItem('pmd_organ_labs') || '{}') } catch { return {} } })
-  useEffect(() => { try { localStorage.setItem('pmd_organ_labs', JSON.stringify(labs)) } catch { /* ignore */ } }, [labs])
+  const store = useOptionalStore()
+  const remembered = readPersonalHealthStorageScope()
+  const scope: AccountToolkitScope =
+    remembered.kind === 'account' && matchesPersonalHealthAccount(remembered, store?.account ?? null)
+      ? remembered
+      : null
+  return <OrganVitalityInner key={scope?.token ?? 'anonymous'} scope={scope} />
+}
 
-  const [skin, setSkin] = useState<SkinData>(() => { try { return { ...SKIN_DEF, ...JSON.parse(localStorage.getItem('pmd_skin') || '{}') } } catch { return SKIN_DEF } })
-  useEffect(() => { try { localStorage.setItem('pmd_skin', JSON.stringify(skin)) } catch { /* ignore */ } }, [skin])
+function OrganVitalityInner({ scope }: { scope: AccountToolkitScope }) {
+  const [tab, setTab] = useState<'organ' | 'kulit' | 'estetika'>('organ')
+  const [labs, setLabs] = useState<Record<string, number>>(() => readToolkitStorage(ORGAN_LABS_KEY, scope, sanitizeOrganLabs))
+  useEffect(() => { if (scope) writeToolkitStorage(ORGAN_LABS_KEY, scope, labs) }, [labs, scope])
+
+  const [skin, setSkin] = useState<SkinData>(() => readToolkitStorage(SKIN_KEY, scope, sanitizeSkinData))
+  useEffect(() => { if (scope) writeToolkitStorage(SKIN_KEY, scope, skin) }, [skin, scope])
 
   // Aesthetic tab pulls from Komposisi Tubuh if present.
   const bc = useMemo(() => { try { return JSON.parse(localStorage.getItem('pm_bodycomp_v1') || '{}') } catch { return {} } }, [])
