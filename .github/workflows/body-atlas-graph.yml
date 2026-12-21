@@ -1,0 +1,58 @@
+name: Body atlas places (browser evidence)
+
+# Walks /tubuh as places (?node=…) in a real Chromium (WebGL2 via SwiftShader), desktop 1440x900 and phone
+# 390x844, photographs the Human Atlas reference at the same places and screens, and puts the two side by side.
+# Key facts cards are compared with the baselines in scripts/qa/baselines/atlas-graph/ when they exist.
+# Software rendering: timings are not GPU or phone numbers.
+
+# No branch filter: the first PR is stacked on the kidney-path branch (#3368), and this evidence has to run there too.
+on:
+  pull_request:
+    paths:
+      - 'src/domains/body-exposure/engine/atlas-graph/**'
+      - 'src/domains/body-exposure/ui/atlas-stage/**'
+      - 'src/domains/body-exposure/ui/BodyExposureAtlasHome.tsx'
+      - 'src/app/BodyExposureAtlasRoute.tsx'
+      - 'scripts/qa/body-atlas-graph-journey.mjs'
+      - 'scripts/qa/baselines/atlas-graph/**'
+      - '.github/workflows/body-atlas-graph.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: body-atlas-graph-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  atlas-places:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Install browser runner
+        run: |
+          npm install --no-save --no-package-lock @playwright/test@1.55.0
+          bash "$GITHUB_WORKSPACE/scripts/ops/disable-thirdparty-apt-sources.sh"
+          npx playwright install --with-deps chromium
+      - name: Walk the places next to the reference
+        env:
+          ATLAS_QA_OUTPUT: test-results/body-atlas-graph
+          AFTER_URL: http://127.0.0.1:5180
+          ATLAS_QA_PRINT: '1'
+        run: |
+          echo "sha=$(git rev-parse HEAD)"
+          npm run dev -- --host 127.0.0.1 --port 5180 --strictPort > /tmp/vite.log 2>&1 &
+          for attempt in $(seq 1 60); do curl -fsS http://127.0.0.1:5180/ >/dev/null && break; sleep 1; done
+          node scripts/qa/body-atlas-graph-journey.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: body-atlas-graph-evidence
+          path: test-results/body-atlas-graph

@@ -15,6 +15,8 @@ import { STAGE_CSS, STAGE_ROOT_CLASS, TONE, eyebrow, glass, rootFrame, stageGlow
 export const SHEET_PEEK = 148
 /** Height of the strip under the wide canvas that carries the region chips (px). */
 const WIDE_STRIP = 66
+/** Room kept at the canvas's right edge for the viewer's own Spatial button, so the Key facts card never covers it (px). */
+const SPATIAL_GUTTER = 96
 /** A press that travels less than this is a tap on the handle, not a drag (px). */
 const TAP_SLOP = 6
 
@@ -33,6 +35,14 @@ export interface StageSlots {
   simulation?: ReactNode
   /** The level-of-organisation picker (Body … Atom); absent = the body only. */
   scaleControl?: ReactNode
+  /** Back and Whole body for the place on show (engine/atlas-graph); absent at the whole body. */
+  nodeBar?: ReactNode
+  /** Wide: the systems rail or Related structures. Phone: the Explore menu. */
+  nodeNav?: ReactNode
+  /** The Key facts card: over the canvas on a wide stage, at the top of the sheet on a phone. */
+  nodeFacts?: ReactNode
+  /** Laid over the whole stage (the search dialog). */
+  overlay?: ReactNode
 }
 
 export interface WideStageProps extends StageSlots {
@@ -43,7 +53,7 @@ export interface WideStageProps extends StageSlots {
   onTogglePanel: () => void
 }
 
-export function WideStage({ plate, depth, viewer, search, rail, regionChips, referenceChip, tabs, inspectorHeader, inspectorBody, simulation, scaleControl, title, caption, cameraButtons, panelOpen, onTogglePanel }: WideStageProps) {
+export function WideStage({ plate, depth, viewer, search, rail, regionChips, referenceChip, tabs, inspectorHeader, inspectorBody, simulation, scaleControl, nodeBar, nodeNav, nodeFacts, overlay, title, caption, cameraButtons, panelOpen, onTogglePanel }: WideStageProps) {
   const sectionRef = useRef<HTMLElement | null>(null)
   useReportAtlasStageInView(sectionRef)
   return (
@@ -114,12 +124,18 @@ export function WideStage({ plate, depth, viewer, search, rail, regionChips, ref
               <div style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: WIDE_STRIP }}>{viewer}</div>
               <div aria-hidden style={stageGlow} />
               <div style={{ position: 'absolute', top: 14, left: 14, right: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, pointerEvents: 'none' }}>
-                <div style={{ pointerEvents: 'auto', maxWidth: '60%' }}>{search}</div>
+                <div style={{ pointerEvents: 'auto', maxWidth: '60%', display: 'flex', alignItems: 'center', gap: 8 }}>{nodeBar}{search}</div>
                 <div style={{ pointerEvents: 'auto', display: 'flex', gap: 6 }}>{scaleControl}{cameraButtons}</div>
               </div>
-              <div style={{ position: 'absolute', left: 14, top: 72, bottom: WIDE_STRIP + 8, display: 'flex', alignItems: 'center', pointerEvents: 'none' }}>
-                <div style={{ pointerEvents: 'auto' }}>{rail}</div>
+              {/* The place list and the depth rail sit side by side, so neither squeezes the other to a sliver. */}
+              <div style={{ position: 'absolute', left: 14, top: 72, bottom: WIDE_STRIP + 8, display: 'flex', alignItems: nodeNav ? 'flex-start' : 'center', gap: 10, pointerEvents: 'none' }}>
+                {nodeNav && <div style={{ pointerEvents: 'auto', maxHeight: '100%', display: 'flex' }}>{nodeNav}</div>}
+                <div style={{ pointerEvents: 'auto', alignSelf: 'center' }}>{rail}</div>
               </div>
+              {nodeFacts && (
+                <div className="as-panel-scroll" style={{ position: 'absolute', right: SPATIAL_GUTTER, top: 72, maxHeight: `calc(100% - ${72 + WIDE_STRIP + 16}px)`, overflowY: 'auto', pointerEvents: 'auto' }}>{nodeFacts}</div>
+              )}
+              {overlay}
               <div style={{ position: 'absolute', left: 14, right: 14, bottom: 14, display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, pointerEvents: 'none' }}>
                 <div style={{ ...glass, borderRadius: 12, padding: '6px 10px', pointerEvents: 'auto' }}>{referenceChip}</div>
                 <div style={{ pointerEvents: 'auto', minWidth: 0 }}>{regionChips}</div>
@@ -157,7 +173,7 @@ export interface PhoneStageProps extends StageSlots {
   depthWords: ReactNode
 }
 
-export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, referenceChip, tabs, inspectorHeader, inspectorBody, simulation, scaleControl, resetButton, depthBadge, peekTitle, peekAction, sheet, onSheet, depthWords }: PhoneStageProps) {
+export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, referenceChip, tabs, inspectorHeader, inspectorBody, simulation, scaleControl, nodeBar, nodeNav, nodeFacts, overlay, resetButton, depthBadge, peekTitle, peekAction, sheet, onSheet, depthWords }: PhoneStageProps) {
   // Simple by default: the body, its name when tapped, and the depth words. Everything else waits behind "More".
   const [more, setMore] = useState(false)
   const [spatialHost, setSpatialHost] = useState<HTMLDivElement | null>(null)
@@ -225,6 +241,12 @@ export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, re
               <div style={{ position: 'absolute', left: 10, right: 10, bottom: 8, pointerEvents: 'auto' }}>{regionChips}</div>
               </>
             )}
+            {!more && (nodeNav || nodeBar) && (
+              <div data-atlas-phone-nav style={{ position: 'absolute', top: 62, left: 10, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6, pointerEvents: 'auto' }}>
+                {nodeNav}
+                {nodeBar}
+              </div>
+            )}
             <div data-atlas-phone-controls style={{ position: 'absolute', top: 10, right: 10, display: 'flex', gap: 8, pointerEvents: 'auto' }}>
               {scaleControl}
               {moreButton}
@@ -276,11 +298,13 @@ export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, re
             {/* A peeking sheet is only its header; its content is not rendered, so nothing invisible is focusable. */}
             {sheet !== 'peek' && (
               <div className="as-panel-scroll" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '4px 14px 20px', display: 'flex', flexDirection: 'column', gap: 14, borderTop: `1px solid ${TONE.line}` }}>
+                {nodeFacts && <div style={{ paddingTop: 12 }}>{nodeFacts}</div>}
                 <div style={{ paddingTop: 12 }}>{inspectorHeader}</div>
                 {inspectorBody}
               </div>
             )}
           </div>
+          {overlay}
         </div>
         {simulation && (
           <div data-docked-simulation-deck="true" style={{ marginTop: 8 }}>
