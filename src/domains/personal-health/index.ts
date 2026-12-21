@@ -9,6 +9,18 @@ export type { NutritionEstimate } from './engine/fastingHydration.ts'
 export { readToolkitStorage, writeToolkitStorage, toolkitStorageKey } from './adapters/toolkitStorage.ts'
 export { SKINCARE_STEPS, BODY_REGIONS, sanitizeRoutine, sanitizeSymptoms, sanitizeMinutes } from './engine/toolkitData.ts'
 export type { SymptomLog } from './engine/toolkitData.ts'
+export {
+  sanitizeDailyChecklist,
+  sanitizeSugarStreakStart,
+  sanitizeWeeklyPlants,
+  sanitizeWakeTimeList,
+  sanitizeDreamEntries,
+  sanitizeReactionBestMs,
+  sanitizeStringList,
+  sanitizeDetoxSessions,
+  sanitizeDayList,
+} from './engine/habitToolkitData.ts'
+export type { DreamEntry, DailyChecklistRecord, WeeklyPlantsRecord } from './engine/habitToolkitData.ts'
 export { parseServingField, sanitizeServings, estimateRecordedFood, MAX_SERVINGS_PER_WEEK } from './engine/dietServings.ts'
 export { parseJetLagHours, validDepartureDate, sanitizeJetLagPlan } from './engine/jetLagInputs.ts'
 
