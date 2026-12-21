@@ -53,15 +53,21 @@ const BODYPARTS3D_REF = 'BodyParts3D 4.0 (DBCLS, CC BY 4.0), dewasa laki-laki; r
 const MOUSE_KIDNEY_REF = 'tikus C57BL/6 umur 8 minggu; jenis kelamin tidak dinyatakan sumber'
 const PUBCHEM_REF = 'PubChem PUG REST (PD), konformer 3D terhitung dalam vakum'
 const PDB_CC0_REF = 'RCSB PDB (CC0 1.0), struktur kristal sinar-X'
+const ALPHAFOLD_REF = 'AlphaFold DB v6 (EMBL-EBI / DeepMind, CC BY 4.0); struktur terprediksi (lihat pLDDT di manifest.json)'
 
 /** Sel yang diperiksa satu per satu; sisanya mengikuti aturan umum di bawah. */
 const CHECKED: Partial<Record<BodySystemId, Partial<Record<BodyScaleColumn, Override>>>> = {
   urinary: {
     suborgan: {
       status: 'belum-teruji',
-      assets: ['public/atlas/renal-cortex-left-female.glb', 'public/atlas/renal-cortex-left-male.glb'],
+      assets: [
+        'public/atlas/renal-cortex-left-female.glb',
+        'public/atlas/renal-cortex-left-male.glb',
+        'public/organs-atlas/bladder.glb',
+        'public/atlas/nefrologi.glb',
+      ],
       reference: HRA_KIDNEY_REF,
-      note: 'Korteks dan kolumna ginjal kiri HRA v1.2 (perempuan & laki-laki, CC BY 4.0) tersedia sebagai rujukan mandiri; belum terregistrasi ke visceral.glb.',
+      note: 'Korteks ginjal kiri HRA v1.2 (perempuan & laki-laki, CC BY 4.0) plus kandung kemih & modul nefrologi BodyParts3D 4.0; belum terregistrasi ke visceral.glb.',
     },
     jaringan: { status: 'belum-ada', assets: [], reference: '-', note: 'Tidak ada mesh jaringan ginjal dengan asal terverifikasi; viewer menampilkan keadaan kosong.' },
     sel: { status: 'belum-ada', assets: [], reference: '-', note: 'Potongan anotasi jrc_mus-kidney sekitar 2 µm, lebih kecil dari satu sel utuh.' },
@@ -71,9 +77,9 @@ const CHECKED: Partial<Record<BodySystemId, Partial<Record<BodyScaleColumn, Over
   digestive: {
     suborgan: {
       status: 'belum-teruji',
-      assets: ['public/organs-atlas/stomach.glb', 'public/organs-atlas/gallbladder.glb'],
+      assets: ['public/organs-atlas/stomach.glb', 'public/organs-atlas/gallbladder.glb', 'public/atlas/gastro.glb', 'public/atlas/bilier.glb'],
       reference: BODYPARTS3D_REF,
-      note: 'Model rinci lambung dan kandung empedu BodyParts3D 4.0 (CC BY 4.0).',
+      note: 'Model rinci lambung, kandung empedu, modul gastro, dan bilier BodyParts3D 4.0 (CC BY 4.0).',
     },
     jaringan: { status: 'belum-teruji', assets: ['public/scale/tissue-liver.glb'], reference: 'tikus; umur dan jenis kelamin tidak dinyatakan di scaleLadder.ts', note: 'Jaringan hati (jrc_mus-liver).' },
     molekul: {
@@ -97,12 +103,38 @@ const CHECKED: Partial<Record<BodySystemId, Partial<Record<BodyScaleColumn, Over
   },
   cardiovascular: {
     suborgan: { status: 'belum-teruji', assets: ['public/atlas/jantung-ruang.glb'], reference: BODYPARTS3D_REF, note: 'Modul ruang jantung BodyParts3D 4.0 (CC BY 4.0).' },
-    protein: { status: 'belum-teruji', assets: ['public/scale/hemoglobin-4hhb.json', 'public/struktur/1r42.pdb'], reference: 'manusia', note: 'Hemoglobin (PDB 4HHB) dan ACE2 manusia (PDB 1R42).' },
-    molekul: { status: 'belum-teruji', assets: ['public/molecules/cholesterol.sdf', 'public/molecules/atp.sdf'], reference: PUBCHEM_REF, note: 'Kolesterol (CID 5997) dan ATP (CID 5957).' },
+    protein: {
+      status: 'belum-teruji',
+      assets: ['public/scale/hemoglobin-4hhb.json', 'public/struktur/1r42.pdb', 'public/struktur/scn5a.pdb'],
+      reference: `manusia; wwPDB (CC0 1.0) & ${ALPHAFOLD_REF}`,
+      note: 'Hemoglobin (PDB 4HHB), ACE2 (PDB 1R42), dan kanal natrium jantung SCN5A/Nav1.5 (AlphaFold Q14524, mean pLDDT 67,25).',
+    },
+    molekul: {
+      status: 'belum-teruji',
+      assets: [
+        'public/molecules/cholesterol.sdf',
+        'public/molecules/atp.sdf',
+        'public/molecules/adp.sdf',
+        'public/molecules/nad-plus.sdf',
+        'public/molecules/nadh.sdf',
+      ],
+      reference: PUBCHEM_REF,
+      note: 'Kolesterol (CID 5997), ATP (CID 5957), ADP (CID 6022), NAD+ (CID 5893), dan NADH (CID 439153).',
+    },
   },
   respiratory: {
-    suborgan: { status: 'belum-teruji', assets: ['public/atlas/paru.glb'], reference: 'Z-Anatomy dewasa (CC BY-SA 4.0); ruang koordinat terpisah', note: 'Paru dan pleura Z-Anatomy (CC BY-SA 4.0).' },
-    protein: { status: 'belum-teruji', assets: ['public/struktur/1r42.pdb'], reference: PDB_CC0_REF, note: 'ACE2 manusia (PDB 1R42).' },
+    suborgan: {
+      status: 'belum-teruji',
+      assets: ['public/atlas/paru.glb', 'public/atlas/respirasi.glb'],
+      reference: 'Z-Anatomy dewasa (CC BY-SA 4.0) & BodyParts3D 4.0 respirasi (CC BY 4.0); ruang koordinat terpisah',
+      note: 'Paru/pleura Z-Anatomy dan pohon bronkus/diafragma BodyParts3D 4.0.',
+    },
+    protein: {
+      status: 'belum-teruji',
+      assets: ['public/struktur/1r42.pdb', 'public/struktur/cftr.pdb'],
+      reference: `${PDB_CC0_REF} & ${ALPHAFOLD_REF}`,
+      note: 'ACE2 manusia (PDB 1R42) dan kanal klorida epitel napas CFTR (AlphaFold P13569, mean pLDDT 75,62).',
+    },
     molekul: { status: 'belum-teruji', assets: ['public/molecules/oxygen.sdf', 'public/molecules/co2.sdf'], reference: PUBCHEM_REF, note: 'Oksigen O2 (CID 977) dan CO2 (CID 280).' },
   },
   nervous: {
@@ -112,17 +144,24 @@ const CHECKED: Partial<Record<BodySystemId, Partial<Record<BodyScaleColumn, Over
       reference: BODYPARTS3D_REF,
       note: 'Modul medula spinalis dan neurologi BodyParts3D 4.0 (CC BY 4.0).',
     },
+    protein: {
+      status: 'belum-teruji',
+      assets: ['public/struktur/htt.pdb', 'public/struktur/apoe.pdb'],
+      reference: `wwPDB cryo-EM (CC0 1.0) & ${ALPHAFOLD_REF}`,
+      note: 'Huntingtin-HAP40 manusia (PDB 6EZ8 cryo-EM 4,0 Å) dan APOE (AlphaFold P02649, mean pLDDT 75,5).',
+    },
     molekul: {
       status: 'belum-teruji',
       assets: [
         'public/molecules/acetylcholine.sdf',
         'public/molecules/dopamine.sdf',
+        'public/molecules/norepinephrine.sdf',
         'public/molecules/serotonin.sdf',
         'public/molecules/gaba.sdf',
         'public/molecules/glutamate.sdf',
       ],
       reference: PUBCHEM_REF,
-      note: 'Neurotransmiter utama: asetilkolin, dopamin, serotonin, GABA, glutamat.',
+      note: 'Neurotransmiter utama: asetilkolin, dopamin, norepinefrin (CID 439260), serotonin, GABA, glutamat.',
     },
   },
   musculoskeletal: {
@@ -138,28 +177,55 @@ const CHECKED: Partial<Record<BodySystemId, Partial<Record<BodyScaleColumn, Over
   endocrine: {
     suborgan: {
       status: 'belum-teruji',
-      assets: ['public/organs-atlas/adrenal.glb', 'public/organs-atlas/pituitary.glb', 'public/atlas/tiroid.glb'],
+      assets: ['public/organs-atlas/adrenal.glb', 'public/organs-atlas/pituitary.glb', 'public/atlas/tiroid.glb', 'public/atlas/endokrin.glb'],
       reference: 'BodyParts3D 4.0 (CC BY 4.0) & Z-Anatomy tiroid (CC BY-SA 4.0)',
-      note: 'Adrenal, hipofisis, dan tiroid/paratiroid sebagai rujukan mandiri.',
+      note: 'Adrenal, hipofisis, modul endokrin, dan tiroid/paratiroid sebagai rujukan mandiri.',
     },
-    protein: { status: 'belum-teruji', assets: ['public/scale/insulin-3i40.json'], reference: 'manusia', note: 'Insulin, PDB 3I40.' },
-    molekul: { status: 'belum-teruji', assets: ['public/molecules/cortisol.sdf', 'public/molecules/epinephrine.sdf'], reference: PUBCHEM_REF, note: 'Kortisol (CID 5754) dan epinefrin (CID 5816).' },
+    protein: { status: 'belum-teruji', assets: ['public/scale/insulin-3i40.json', 'public/struktur/4ins.pdb'], reference: 'manusia; wwPDB (CC0 1.0)', note: 'Insulin manusia: PDB 3I40 (monomer/dimer) dan PDB 4INS (heksamer Zn2+, 1,5 Å).' },
+    molekul: {
+      status: 'belum-teruji',
+      assets: ['public/molecules/cortisol.sdf', 'public/molecules/epinephrine.sdf', 'public/molecules/melatonin.sdf'],
+      reference: PUBCHEM_REF,
+      note: 'Kortisol (CID 5754), epinefrin (CID 5816), dan melatonin (CID 896).',
+    },
   },
   reproductive: {
     suborgan: {
       status: 'belum-teruji',
-      assets: ['public/atlas/obgin.glb', 'public/organs-atlas/prostate.glb', 'public/organs-atlas/testis.glb'],
+      assets: [
+        'public/atlas/obgin.glb',
+        'public/atlas/obstetri.glb',
+        'public/atlas/prostat.glb',
+        'public/atlas/urogenital.glb',
+        'public/organs-atlas/prostate.glb',
+        'public/organs-atlas/testis.glb',
+      ],
       reference: 'HuBMAP HRA VH_Female v1.2 (CC BY 4.0) & BodyParts3D 4.0 laki-laki (CC BY 4.0)',
-      note: 'Pelvis/organ reproduksi perempuan (HRA v1.2) serta prostat & testis laki-laki (BodyParts3D 4.0).',
+      note: 'Pelvis/organ reproduksi perempuan (HRA v1.2) serta prostat, urogenital, testis & pelvis laki-laki (BodyParts3D 4.0).',
+    },
+    protein: {
+      status: 'belum-teruji',
+      assets: ['public/struktur/brca1.pdb'],
+      reference: ALPHAFOLD_REF,
+      note: 'BRCA1 manusia (AlphaFold P38398, 1.863 residu; mean pLDDT rendah 41,59 karena daerah tak-terstruktur panjang).',
     },
     molekul: { status: 'belum-teruji', assets: ['public/molecules/estradiol.sdf'], reference: PUBCHEM_REF, note: 'Estradiol (CID 5757).' },
   },
   'sensory-ent': {
     suborgan: {
       status: 'belum-teruji',
-      assets: ['public/organs-atlas/eye.glb', 'public/organs-atlas/optic-pathway.glb', 'public/organs-atlas/larynx.glb', 'public/organs-atlas/pharynx.glb', 'public/organs-atlas/nasal-septum.glb'],
-      reference: BODYPARTS3D_REF,
-      note: 'Mata, jalur optik, laring, faring, dan septum nasi BodyParts3D 4.0 (CC BY 4.0).',
+      assets: [
+        'public/organs-atlas/eye.glb',
+        'public/organs-atlas/optic-pathway.glb',
+        'public/organs-atlas/larynx.glb',
+        'public/organs-atlas/pharynx.glb',
+        'public/organs-atlas/nasal-septum.glb',
+        'public/atlas/mata.glb',
+        'public/atlas/telinga.glb',
+        'public/atlas/tht.glb',
+      ],
+      reference: 'BodyParts3D 4.0 (CC BY 4.0) & Z-Anatomy telinga (CC BY-SA 4.0)',
+      note: 'Mata, jalur optik, laring, faring, septum nasi, modul mata/THT (BodyParts3D 4.0), dan telinga tengah/dalam (Z-Anatomy).',
     },
   },
   'integumentary-surface': {
