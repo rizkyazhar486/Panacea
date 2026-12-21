@@ -1,4 +1,5 @@
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { isVisualConsultSharePath } from '../../lib/clinical/visualConsultRoute'
 import { useGestur } from '../../lib/useGestur'
 import { pasangKilau } from '../../lib/kilau'
 import { buatAlurKembali } from '../../lib/alurHalaman'
@@ -217,7 +218,7 @@ const KATALOG: Nav[] = [
   { to: '/evidence', label: 'Clinical Evidence', icon: IconStethoscope, roles: ['pasien', 'dokter', 'owner'], group: 'Clinical & AI' },
   { to: '/chatbot', label: 'AI Chatbot', icon: IconChat, roles: ['pasien', 'dokter'], group: 'Clinical & AI' },
   { to: '/second-opinion', label: 'Second Opinion', icon: IconStethoscope, roles: ['pasien', 'dokter', 'owner'], group: 'Clinical & AI' },
-  { to: '/clinical', label: 'Clinical Data', icon: IconHeart, roles: ['dokter'], group: 'Clinical & AI' },
+  { to: '/clinical/patients', label: 'Clinical Data', icon: IconHeart, roles: ['dokter'], group: 'Clinical & AI' },
   { to: '/emr', label: 'AI-EMR', icon: IconEMR, roles: ['dokter'], group: 'Clinical & AI' },
   { to: '/poli', label: 'Poli Flow', icon: IconStethoscope, roles: ['dokter', 'owner'], group: 'Clinical & AI' },
   { to: '/clinical-calculators', label: 'Clinical Calculators', icon: IconStethoscope, roles: ['pasien', 'dokter', 'owner'], group: 'Calculators & Labs' },
@@ -307,7 +308,7 @@ const SEMUA_NAV: Nav[] = [...nav, ...KATALOG]
 
 // Pages that show the active-patient context. Patients see only their own data
 // (no selector); doctors manage patients via the selector.
-const PATIENT_PAGES = ['/clinical', '/chatbot', '/emr', '/planning', '/poli']
+const PATIENT_PAGES = ['/clinical/patients', '/chatbot', '/emr', '/planning', '/poli']
 
 const roleLabel: Record<Role, string> = {
   pasien: 'Customer/Patient',
@@ -370,6 +371,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const alurKembali = useRef<ReturnType<typeof buatAlurKembali> | null>(null)
   if (!alurKembali.current) alurKembali.current = buatAlurKembali()
   useEffect(() => {
+    if (isVisualConsultSharePath(loc.pathname)) return
     const index = window.history.state?.idx
     alurKembali.current!.catat({ ...loc, index: Number.isInteger(index) ? index : undefined })
   }, [loc.pathname, loc.search, loc.hash, loc.key])
@@ -465,6 +467,7 @@ export function Shell({ children }: { children: ReactNode }) {
     // Hitungannya tidak dibaca siapa pun sampai Beranda dirender berikutnya,
     // jadi menundanya tidak mengubah apa pun yang dilihat pengguna.
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void }
+    if (isVisualConsultSharePath(loc.pathname)) return
     const jalankan = () => trackVisit(loc.pathname)
     if (typeof w.requestIdleCallback === 'function') {
       w.requestIdleCallback(jalankan, { timeout: 2000 })
@@ -614,7 +617,7 @@ export function Shell({ children }: { children: ReactNode }) {
   }
 
   // A person must be able to read privacy/control details before sign-in or consent.
-  if (!account && loc.pathname === '/legal') return (
+  if ((!account && loc.pathname === '/legal') || isVisualConsultSharePath(loc.pathname)) return (
     <div className={`pmd-surface-canvas min-h-screen ${theme === 'dark' ? 'dark' : ''}`} data-pmd-unclamped="true" data-pmd-liquid="off">
       <header className="mx-auto flex max-w-5xl items-center justify-between px-4 py-5 sm:px-6">
         <Link

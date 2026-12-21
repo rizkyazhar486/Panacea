@@ -11,8 +11,10 @@ import { Body3D, CT_WINDOWS, MOTION_OFF, type AnatomyLayer } from '../components
 import { ScaleViewer } from '../components/bodyhub/ScaleViewer'
 // The stage component is React (.tsx); the domain index stays importable from plain Node, so it is reached here
 // directly, as src/app may (only domain-to-domain imports must go through an index).
+import { useSearchParams } from 'react-router-dom'
 import { SearchableSelect } from '../components/ui/SearchableSelect'
 import { BodyExposureAtlasHome } from '../domains/body-exposure/ui/BodyExposureAtlasHome.tsx'
+import { BodyVariantPicker } from '../domains/body-exposure/ui/BodyVariantPicker'
 import type { AtlasCameraCommand, AtlasViewerProps } from '../domains/body-exposure/engine/atlas-stage/viewerContract.ts'
 import type { LatestLab } from '../domains/body-exposure/engine/scale/scaleViewerContract.ts'
 import type { BodySystemId } from '../domains/body-exposure/data/bodySystems'
@@ -68,12 +70,19 @@ export function BodyAtlasStage({ focusSystem = null }: { focusSystem?: BodySyste
     if (!latest || typeof latest.value !== 'number') return null
     return { value: latest.value, unit: latest.unit, recordedAt: latest.recordedAt, reviewed: latest.review.state === 'accepted' }
   }, [state])
-  return <BodyExposureAtlasHome Viewer={AtlasViewer} sendCamera={sendCamera} ScaleViewer={ScaleViewer} latestLab={latestLab} focusSystem={focusSystem} ScenarioPicker={SearchableSelect} />
+  // The place on show lives in the address (?node=kidney), pushed so the browser's Back walks back through places.
+  const [params, setParams] = useSearchParams()
+  const node = params.get('node')
+  const goNode = useCallback((id: string | null) => {
+    setParams((current) => { const next = new URLSearchParams(current); if (id) next.set('node', id); else next.delete('node'); return next })
+  }, [setParams])
+  return <BodyExposureAtlasHome Viewer={AtlasViewer} sendCamera={sendCamera} ScaleViewer={ScaleViewer} latestLab={latestLab} focusSystem={focusSystem} ScenarioPicker={SearchableSelect} node={node} onNode={goNode} />
 }
 
 export default function BodyExposureAtlasRoute() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <BodyVariantPicker />
       <BodyAtlasStage />
       <Suspense fallback={null}>
         <BodyExposureLocalHub />

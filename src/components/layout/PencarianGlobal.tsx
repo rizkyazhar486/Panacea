@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Portal } from '../Portal'
 import { NAV_UNTUK_PENGATURAN } from '../../data/navPengaturan'
 import { ambilTersembunyi } from '../../lib/fiturTersembunyi'
+import { buildFeatureIndex } from '../../lib/navigation/searchIndex'
 import { api, backendEnabled } from '../../lib/api'
 import type { Role } from '../../lib/types'
 import { siapkanIndeks, cari as cariIsi, NAMA_JENIS, type Hasil, type JenisHasil } from '../../lib/mesinCari'
@@ -109,27 +110,19 @@ export function PencarianGlobal({ buka, tutup }: { buka: boolean; tutup: () => v
     let batal = false
     void (async () => {
       const tersembunyi = new Set(ambilTersembunyi())
-      const peta = new Map<string, HasilFeatures>()
-      for (const n of NAV_UNTUK_PENGATURAN) {
-        if (tersembunyi.has(n.to)) continue
-        peta.set(n.to, { to: n.to, label: n.label.replace(/^[^\p{L}\p{N}]+/u, '').trim(), grup: n.group })
-      }
+      let indeks = buildFeatureIndex(NAV_UNTUK_PENGATURAN, [], [], tersembunyi)
       try {
-        const [f, w, c] = await Promise.all([
+        const [k, f, w, c] = await Promise.all([
+          import('../../lib/katalogFitur'),
           import('../../pages/fitness/FitnessHub'), import('../../pages/wellness/WellnessHub'), import('../../pages/clinical/ClinicalHub'),
         ])
-        const tambah = (grup: string, arr: { to: string; name: string; kw?: string }[]) => {
-          for (const t of arr) {
-            if (tersembunyi.has(t.to)) continue
-            // Label hub lebih deskriptif daripada label menu, jadi ia menang.
-            peta.set(t.to, { to: t.to, label: t.name, grup, kw: t.kw })
-          }
-        }
-        for (const g of f.GROUPS) tambah('Fitness', g.tools)
-        for (const g of w.GROUPS) tambah('Longevity', g.feats)
-        for (const g of c.GROUPS) tambah('Clinical & AI', g.tools)
+        indeks = buildFeatureIndex(NAV_UNTUK_PENGATURAN, k.FITUR_DARI_HUB, [
+          ...f.GROUPS.map((g) => ({ grup: 'Fitness', tools: g.tools })),
+          ...w.GROUPS.map((g) => ({ grup: 'Longevity', tools: g.feats })),
+          ...c.GROUPS.map((g) => ({ grup: 'Clinical & AI', tools: g.tools })),
+        ], tersembunyi)
       } catch { /* katalog hub gagal dimuat — nav saja sudah berguna */ }
-      if (!batal) setKatalog([...peta.values()])
+      if (!batal) setKatalog(indeks)
     })()
     return () => { batal = true }
   }, [buka, katalog])
@@ -440,7 +433,7 @@ export function PencarianGlobal({ buka, tutup }: { buka: boolean; tutup: () => v
                     {[
                       { to: '/chatbot', label: 'Ask Panacea (AI Co-Physician)', desc: 'AI clinical intake, symptom summary & consultation', Icon: IconChat },
                       { to: '/tubuh', label: 'Body Explorer 3D', desc: 'Interactive 3D anatomy & organ physiology explorer', Icon: IconActivity },
-                      { to: '/kalkulator', label: 'Clinical Calculators & NEWS2', desc: 'Triage scoring, dosing & risk stratification', Icon: IconGauge },
+                      { to: '/calculator-hub', label: 'Clinical Calculators & NEWS2', desc: 'Triage scoring, dosing & risk stratification', Icon: IconGauge },
                     ].map(({ to, label, desc, Icon }) => (
                       <button
                         key={to}

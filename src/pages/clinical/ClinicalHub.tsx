@@ -19,6 +19,7 @@ const ClinicalInteropSection = lazy(() => import('./ClinicalInteropSection'))
 const ClinicalToClaimShieldWorkbench = lazy(() => import('../../components/clinical/ClinicalToClaimShieldWorkbench'))
 const ClinicalMedSciStudyStudio = lazy(() => import('../../components/clinical/ClinicalMedSciStudyStudio'))
 const ClinicalVisualAtlasDeck = lazy(() => import('../../components/clinical/ClinicalVisualAtlasDeck'))
+const VisualConsultWorkbench = lazy(() => import('../../components/clinical/VisualConsultWorkbench'))
 
 export const GROUPS = [
   {
@@ -37,6 +38,8 @@ export const GROUPS = [
       { to: '/doctor-review/lab-results', name: 'Lab Result Review', kw: 'lab result review queue clinician communicate close backend audit' },
       { to: '/doctor-review/body', name: 'Body Structure Review', kw: 'doctor review checklist anatomy body structure clinical review ledger body exposure' },
       { to: '/clinical-calculators', name: 'Calculators & Lab', kw: 'calculator laboratory clinical score' },
+      { to: '/clinical-scores', name: 'Clinical Scores (CDSS)', kw: 'cdss decision support clinical score risk stratification' },
+      { to: '/osce-ukmppd', name: 'MedEd & OSCE', kw: 'meded osce ukmppd exam station medical education' },
       { to: '/learn', name: 'Learn & Look Up', kw: 'learn lookup study reference' },
     ],
   },
@@ -62,6 +65,15 @@ const CLINICAL_DEPTH_ROUTES = {
   coding: '/emr',
   evidence: '/evidence',
 } as const
+
+// Blueprint Clinical drawers (Hospital OS, CDSS, MedEd/OSCE) that otherwise sit
+// only in search or the folded capability rail. AI-EMR, calculators and
+// MedSciHub already have doors in PRIMARY_ACTIONS / REFERENCE_LINKS.
+const CLINICAL_DRAWERS = [
+  { to: '/service-os', label: 'Hospital OS', hint: 'Queue, triage, booking' },
+  { to: '/clinical-scores', label: 'Clinical scores', hint: 'Decision support (CDSS)' },
+  { to: '/osce-ukmppd', label: 'MedEd & OSCE', hint: 'UKMPPD stations' },
+] as const
 
 const REFERENCE_LINKS = [
   { to: '/learn', label: 'Diseases' },
@@ -323,6 +335,16 @@ export function ClinicalHub() {
         </WhenOpened>
         </Fold>
 
+        {account?.role === 'dokter' && (
+          <Fold label="Visual Consultation" subtitle="Organ 3D · link & QR · teach-back">
+          <WhenOpened>
+            <Suspense fallback={<div className="py-4 text-xs text-white/50">Loading Visual Consultation…</div>}>
+              <VisualConsultWorkbench key={JSON.stringify([account.id, activePatient?.id])} />
+            </Suspense>
+          </WhenOpened>
+          </Fold>
+        )}
+
         <Fold label="Claim Shield" subtitle="BPJS · iDRG">
         <WhenOpened>
           <Suspense fallback={<div className="py-4 text-xs text-white/50">Loading Clinical-to-Claim Shield…</div>}>
@@ -426,6 +448,19 @@ export function ClinicalHub() {
             </div>
           </div>
         </Fold>
+
+        <nav aria-label="Clinical workspaces" className="grid gap-x-5 sm:grid-cols-3">
+          {CLINICAL_DRAWERS.map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              className="flex min-h-[48px] items-center justify-between border-b border-white/10 text-xs font-black text-white/72 transition hover:text-white"
+            >
+              <span>{item.label} <span className="font-normal text-white/50">· {item.hint}</span></span>
+              <span aria-hidden>→</span>
+            </Link>
+          ))}
+        </nav>
 
         <nav aria-label="Clinical references" className="border-y border-white/10">
           <div className="flex gap-6 overflow-x-auto py-1 no-scrollbar">

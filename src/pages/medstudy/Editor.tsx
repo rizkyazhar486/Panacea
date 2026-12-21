@@ -57,10 +57,14 @@ export function Editor() {
       rating: 0,
     }
     uploadMaterial(m)
-    setStatus('Sent to Claude AI verification…')
-    const review = await verifyMaterial(state.settings, m)
-    setMaterialAIReview(m.id, review)
-    setStatus(review.verdict === 'approved' ? 'Passed AI ✓ — awaiting Subspecialist/Professor verifier.' : 'AI requested revisions.')
+    setStatus('Saved locally — running AI pre-screen…')
+    try {
+      const review = await verifyMaterial(state.settings, m)
+      setMaterialAIReview(m.id, review)
+      setStatus(review.verdict === 'approved' ? 'AI pre-screen complete — awaiting specialist verifier.' : 'AI pre-screen requested revisions.')
+    } catch {
+      setStatus('Saved locally — AI review is unavailable, so the item remains awaiting review without a fabricated score.')
+    }
     setTitle(''); setBody(''); setSpecialty('')
   }
 
@@ -116,7 +120,7 @@ export function Editor() {
           {status && <Badge tone="brand"><IconSparkle size={12} /> {status}</Badge>}
         </div>
         <p className="mt-2 flex items-center gap-1.5 text-xs text-neutral-500">
-          <IconCheck size={12} className="text-brand" /> Pipeline: Write → Claude AI → Verifier (Subspecialist/Professor) → Published on Marketplace.
+          <IconCheck size={12} className="text-brand" /> Pipeline: Write → AI Review → Verifier (Subspecialist/Professor) → Published on Marketplace.
         </p>
       </Card>
     </div>

@@ -107,6 +107,14 @@ export function UbinNotifikasi() {
   const [push, setPush] = useState<PushStatus>('disabled')
   const [setelan, setSetelan] = useState<Setelan>({})
   const [adzan, setAdzan] = useState(() => muatSetelan())
+  const [galat, setGalat] = useState<string | null>(null)
+
+  const muatSetelanServer = () => {
+    if (!backendEnabled) return
+    void api.getSettings()
+      .then((s) => { setSetelan((s ?? {}) as Setelan); setGalat(null) })
+      .catch(() => setGalat('Could not load reminder settings from the server.'))
+  }
 
   useEffect(() => {
     void pushStatus().then(setPush)
@@ -114,18 +122,23 @@ export function UbinNotifikasi() {
     // halaman. Sebelum penjaga ini, satu jawaban kosong dari server membuat
     // seluruh beranda berganti menjadi layar "Something went wrong" — dan yang
     // hilang bukan hanya widget pengingatnya, melainkan semuanya.
-    if (backendEnabled) void api.getSettings().then((s) => setSetelan((s ?? {}) as Setelan)).catch(() => {})
+    muatSetelanServer()
   }, [])
 
   const simpanServer = async (patch: Setelan) => {
-    setSetelan((s) => ({ ...s, ...patch }))
+    let sebelumnya: Setelan = {}
+    setSetelan((s) => { sebelumnya = s; return { ...s, ...patch } })
     if (!backendEnabled) return
     try {
       // Selisih zona waktu ikut disimpan setiap kali, bukan sekali saat
       // mendaftar: orang berpindah zona waktu, dan pengingat pukul 17.00 yang
       // berbunyi pukul 20.00 sesudah terbang adalah pengingat yang rusak.
       await api.saveSettings({ ...patch, tzOffsetMin: -new Date().getTimezoneOffset() })
-    } catch { /* gagal simpan — saklar tetap sesuai yang dilihat, dicoba lagi nanti */ }
+      setGalat(null)
+    } catch {
+      setSetelan(sebelumnya)
+      setGalat('Could not save reminder change — previous setting restored.')
+    }
   }
 
   const pushNyala = push === 'enabled'
@@ -146,8 +159,13 @@ export function UbinNotifikasi() {
             hijau beserta kesunyian. */}
         {!pushNyala && (
           <div className="py-2">
-            <SaklarNotifikasi onSelesai={() => { void pushStatus().then(setPush); if (backendEnabled) void api.getSettings().then((s) => setSetelan((s ?? {}) as Setelan)).catch(() => {}) }} />
+            <SaklarNotifikasi onSelesai={() => { void pushStatus().then(setPush); muatSetelanServer() }} />
           </div>
+        )}
+        {galat && (
+          <p role="alert" className="t-mikro py-1.5 font-semibold text-amber-700 dark:text-amber-300">
+            {galat}
+          </p>
         )}
 
         <div className="border-t border-neutral-100 dark:border-white/10">

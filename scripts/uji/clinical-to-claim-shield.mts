@@ -61,6 +61,62 @@ import { evaluateClinicalToClaimShield } from '../../src/domains/clinical-operat
   assert.equal(docRes.meta.inferred_visit_type, 'POST_INPATIENT_FOLLOW_UP')
   assert.equal(docRes.pending_prevention_shield.readmission_or_sep_overlap.is_flagged, true)
   assert.ok(docRes.pending_prevention_shield.readmission_or_sep_overlap.detail.includes('SEP-9901'))
+  // Acute KLL trauma without a specific matched rule must never fabricate Z09.8 follow-up code.
+  assert.equal(docRes.clinical_coding?.principal_diagnosis.icd10, 'UNCLASSIFIED')
+  assert.equal(docRes.clinical_coding?.ina_cbg_grouping.code, 'REQUIRES_GROUPER')
 }
 
-console.log('clinical-to-claim-shield: role-stripping, Group J 6-artifact 96.71/96.72, KLL routing, readmission SEP overlap & forensic BPJS copilot PASS')
+// 4. Negation safety: "Tidak ada sepsis." must NOT trigger sepsis antibiotic discrepancy;
+//    "tanpa ventilator" must NOT trigger 96.71 upcoding.
+{
+  const icuNoSepsis = evaluateClinicalToClaimShield({
+    execution_mode: 'REALTIME_SHIELD',
+    user_role: 'DOCTOR',
+    care_setting: 'ICU_NICU_PICU_HCU',
+    raw_clinical_input: 'Pasien gagal napas akut dengan pneumonia berat, intubasi dan ventilasi mekanis invasif 108 jam di ICU. Tidak ada sepsis. Foto toraks infiltrat bilateral, AGD PaO2/FiO2 140.',
+    ventilator_hours: 108,
+  })
+  assert.equal(icuNoSepsis.pending_prevention_shield.e_resep_and_billing_discrepancies.length, 0, 'negated sepsis must not fire antibiotic discrepancy')
+  assert.ok(icuNoSepsis.meta.negations_and_resolved_conditions.some((n) => n.includes('sepsis')))
+
+  const noVent = evaluateClinicalToClaimShield({
+    execution_mode: 'REALTIME_SHIELD',
+    user_role: 'DOCTOR',
+    care_setting: 'RAWAT_INAP',
+    raw_clinical_input: 'Observasi sesak ringan, tanpa ventilator, tidak ada gagal napas, tidak ada stroke.',
+  })
+  assert.equal(noVent.clinical_coding?.procedures_icd9cm.length, 0, 'negated ventilator must never code 96.71')
+  assert.equal(noVent.clinical_coding?.principal_diagnosis.icd10, 'UNCLASSIFIED')
+}
+
+// 5. NSTEMI + Negated stroke ("tidak ada stroke", "menyangkal diabetes melitus") must code I21.4, NEVER I63.9.
+{
+  const nstemi = evaluateClinicalToClaimShield({
+    execution_mode: 'BPJS_CONFIRMATION_COPILOT',
+    user_role: 'DOCTOR',
+    care_setting: 'RAWAT_INAP',
+    raw_clinical_input: 'Nyeri dada tipikal menjalar ke lengan kiri, Troponin I meningkat 2.4 ng/mL, EKG ST depresi V4-V6. Riwayat hipertensi, menyangkal diabetes melitus, tidak ada stroke.',
+    bpjs_pending_query: 'Verifikasi diagnosis utama I21.4 dan konsistensi terapi PNPK.',
+  })
+  assert.equal(nstemi.clinical_coding?.principal_diagnosis.icd10, 'I21.4')
+  assert.equal(nstemi.clinical_coding?.ina_cbg_grouping.code, 'REQUIRES_GROUPER')
+  assert.ok(nstemi.meta.negations_and_resolved_conditions.some((n) => n.includes('stroke')))
+  assert.ok(nstemi.meta.negations_and_resolved_conditions.some((n) => n.includes('diabetes')))
+}
+
+// 6. Missing encounter_date_iso with prior SEPs fails closed instead of using a hardcoded date.
+{
+  const missingDate = evaluateClinicalToClaimShield({
+    execution_mode: 'DISCHARGE_AUDIT',
+    user_role: 'CASEMIX_CODER',
+    care_setting: 'RAWAT_INAP',
+    raw_clinical_input: 'Kontrol pasca rawat inap.',
+    longitudinal_history: {
+      prior_visits_and_sep: [{ sepNo: 'SEP-100', visitDateIso: '2026-12-01T00:00:00Z', careType: 'RITL', primaryIcd10: 'I10' }],
+    },
+  })
+  assert.equal(missingDate.pending_prevention_shield.readmission_or_sep_overlap.is_flagged, true)
+  assert.match(missingDate.pending_prevention_shield.readmission_or_sep_overlap.detail, /missing/i)
+}
+
+console.log('clinical-to-claim-shield: role-stripping, Group J 6-artifact 96.71/96.72, KLL routing, negation safety (sepsis/stroke/ventilator), NSTEMI I21.4, fail-closed date overlap & forensic BPJS copilot PASS')

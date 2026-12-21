@@ -21,6 +21,7 @@ function harness({ mongo = true } = {}) {
     setTimeout: fn => { const id = ++serial; timers.set(id, fn); return id }, queueMicrotask,
     db: { clinical: { hasilLab: {}, rujukanKlinis: {} } }, DB_PATH: 'synthetic', statistikSimpan: { serialisasi: 0 },
     isiConnect: () => ({}), tulisAtomik: () => {}, catatBerhasil: () => {}, catatGagal: () => {},
+    kunciDiam: () => null, segelTeks: (teks) => teks, // disk encryption boundary (enkripsiDiam): off in this harness
     BATAS_DOKUMEN_MONGO: 16 * 1024 * 1024, dokumenInti, VERSI_IRISAN,
     mongoCol: mongo ? { async updateOne() {} } : null,
     mongoDb: { collection(name) {

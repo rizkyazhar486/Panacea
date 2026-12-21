@@ -419,7 +419,7 @@ export async function aiOperator(req: Request, res: Response) {
       return respondWithSafeAiFailure(res, e)
     }
   }
-  if (mode in DEPARTMENT_SYSTEM) {
+  if (typeof mode === 'string' && Object.hasOwn(DEPARTMENT_SYSTEM, mode)) {
     try {
       const { context } = buildOperatorContext()
       const text = await callAnthropic(CLAUDE_MODELS.standard, DEPARTMENT_SYSTEM[mode], [{ role: 'user', content: context }], 1600)

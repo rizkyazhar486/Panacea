@@ -24,6 +24,7 @@ const WorkoutHistory = lazy(() => import('./WorkoutHistory').then((m) => ({ defa
 const OrganizerLatihan = lazy(() => import('./OrganizerLatihan').then((m) => ({ default: m.OrganizerLatihan })))
 const PelatihProgres = lazy(() => import('./PelatihProgres').then((m) => ({ default: m.PelatihProgres })))
 const PelatihAsupan = lazy(() => import('./PelatihAsupan').then((m) => ({ default: m.PelatihAsupan })))
+const Pace4Panel = lazy(() => import('./Pace4Panel').then((m) => ({ default: m.Pace4Panel })))
 const GpsTracker = lazy(() => import('../../components/GpsTracker').then((m) => ({ default: m.GpsTracker })))
 const AthleteScience = lazy(() => import('../AthleteScience').then((m) => ({ default: m.AthleteScience })))
 const AnalisisPro = lazy(() => import('./AnalisisPro').then((m) => ({ default: m.AnalisisPro })))
@@ -56,6 +57,8 @@ const TABS: TabDef[] = [
     ringkas: 'Profile · goals · limits' },
   { id: 'progres', label: 'Progress', emoji: '📈', komponen: PelatihProgres,
     ringkas: 'Week-to-week change' },
+  { id: 'pace4', label: 'Pace 4', emoji: '⏱️', komponen: Pace4Panel,
+    ringkas: '4:00/km goal · efficiency · prediction' },
   { id: 'gps', label: 'GPS', emoji: '📍', komponen: GpsTracker,
     ringkas: 'Live pace · splits · route' },
   { id: 'athlete-science', label: 'Athlete Science', emoji: '🧬', komponen: AthleteScience,
@@ -102,7 +105,7 @@ const TABS: TabDef[] = [
     ringkas: 'Fat loss · muscle gain' },
 ]
 
-const PRIMARY_TRAINING_FLOW = ['pelatih', 'progres', 'fisiologi', 'rencana', 'lab'] as const
+const PRIMARY_TRAINING_FLOW = ['pelatih', 'pace4', 'gps', 'fisiologi', 'rencana'] as const
 
 type Sex = 'M' | 'F'
 

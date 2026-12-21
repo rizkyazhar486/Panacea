@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import crypto from 'node:crypto'
-import { evaluatePaymentNotification, normalizeTopUpPnc, orderStatus, verifyPaymentSignature, visibleOrderStatus } from '../src/domains/payments/payments'
+import { activateChronic, createPayment, evaluatePaymentNotification, normalizeTopUpPnc, orderStatus, verifyPaymentSignature, visibleOrderStatus } from '../src/domains/payments/payments'
+import { getSettings, saveSettings } from '../src/store'
 
 const ownOrder = { userId: 'user-a', status: 'pending' as const }
 const paidOrder = { userId: 'user-a', status: 'paid' as const }
@@ -56,6 +57,29 @@ assert.equal(verifyPaymentSignature({ ...signedBody, gross_amount: '9999.00' }, 
 assert.equal(verifyPaymentSignature({ ...signedBody, signature_key: signedBody.signature_key.slice(2) }, serverKey), false)
 assert.equal(verifyPaymentSignature({ ...signedBody, signature_key: 'z'.repeat(128) }, serverKey), false)
 assert.equal(verifyPaymentSignature({ ...signedBody, signature_key: '' }, serverKey), false)
+// Empty/blank serverKey MUST fail closed even if a forged digest matches ''.
+const emptyKeyDigest = crypto.createHash('sha512').update('PMD-test-1' + '200' + '10000.00' + '').digest('hex')
+assert.equal(verifyPaymentSignature({ ...signedBody, signature_key: emptyKeyDigest }, ''), false)
+assert.equal(verifyPaymentSignature({ ...signedBody, signature_key: emptyKeyDigest }, '   '), false)
+
+// Prototype property names must never be accepted as fixed-price purposes.
+let protoStatus = 200
+let protoBody: unknown
+await createPayment(
+  { user: { id: 'user-proto', email: 'proto@example.invalid', name: 'Proto' }, body: { purpose: 'constructor', amountPnc: 0 } } as any,
+  { status(c: number) { protoStatus = c; return this }, json(b: unknown) { protoBody = b; return this } } as any,
+)
+assert.equal(protoStatus, 400)
+assert.deepEqual(protoBody, { error: 'invalid_amount' })
+
+// Early renewal of chronic_monthly extends from existing expiry instead of losing paid days.
+const renewalUser = 'user-renewal-test'
+const baseNow = new Date('2026-12-21T00:00:00.000Z')
+const existingExpiry = new Date('2027-01-10T00:00:00.000Z').toISOString()
+saveSettings(renewalUser, { chronicSubExpires: existingExpiry })
+activateChronic(renewalUser, 'chronic_monthly', baseNow)
+const expectedExtended = new Date(Date.parse(existingExpiry) + 30 * 86400000).toISOString()
+assert.equal(getSettings(renewalUser).chronicSubExpires, expectedExtended)
 
 const pending = { amountIdr: 10000, status: 'pending' as const }
 const paid = { amountIdr: 10000, status: 'paid' as const }

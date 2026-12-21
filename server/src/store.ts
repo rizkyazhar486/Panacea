@@ -1,11 +1,16 @@
 // Minimal file-backed persistence (no native deps). For production swap for a
 // real database (Postgres/SQLite). Suitable for the demo backend.
+import { decidePurchase, entitlementsFrom, type PlanId } from './domains/payments/subscriptions.js'
+import { ensureSettlementCollections, settleSubscriptionMongo } from './domains/payments/mongoTransactionSettlement.js'
 import { isSignedCarePlan } from './domains/clinical-records/carePlan.js'
+import type { VisualConsultSession } from './domains/visualConsult/visualConsult.js'
 import { readFileSync, existsSync, appendFileSync, mkdirSync } from 'node:fs'
 import { isiConnect, muatConnect, pasangPenyimpan } from './connect.js'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { createHash, randomBytes } from 'node:crypto'
+import { diagnosaSinkron, type SyncDiagnosis, type SyncFinding, type WebhookDelivery } from './domains/push/syncDiagnosis.js'
+export type { SyncDiagnosis, SyncFinding, WebhookDelivery }
 import { KATALOG } from './domains/push/healthMetrics.js'
 import { tulisAtomik, amankanBerkasRusak, catatBerhasil, catatGagal, BATAS_DOKUMEN_MONGO } from './simpanAman.js'
 import { dokumenInti, muatIrisan, pasangIrisan, pastikanIndeksIrisan, simpanIrisan, VERSI_IRISAN, statistikTulisIrisan, semaiSidikTulis, semaiSidikInti, kanonLengkap } from './irisanPenyimpanan.js'
@@ -13,6 +18,7 @@ import { ambilEncounter, daftarEncounter, daftarRiwayatEncounter, simpanEncounte
 import { tambahkanLangganan, type LanggananPush } from './domains/push/pushSubscription.js'
 import { kunciRantaiAudit, segelAudit, verifikasiRantaiAudit } from './domains/observability/rantaiAudit.js'
 import { periksaPenyimpananKeluar } from './domains/observability/egressKeluar.js'
+import { bukaTeks, galatKunci, kunciDataDiam, periksaKunciProfil, segelTeks, type KunciDiam } from './domains/security/enkripsiDiam.js'
 
 // Batas kewajaran masukan teks pos (bukan aturan klinis): cukup longgar untuk teks nyata, cukup ketat agar satu akun tak menggembungkan berkas data.
 export const MAKS_CAPTION_POS = 5000
@@ -131,7 +137,12 @@ function seedPatients(): any[] {
   return []
 }
 
+type SubscriptionReceipt = ReturnType<typeof entitlementsFrom> & {
+  ok: true; purchaseId: string; plan: PlanId; expires: string; balance: number
+}
+
 interface DB {
+  subscriptionReceipts?: Record<string, SubscriptionReceipt>
   users: User[]
   wallets: Record<string, number> // userId -> PNC balance
   txs: Tx[]
@@ -144,6 +155,7 @@ interface DB {
   notifications: Record<string, Notif[]> // userId -> in-app notification inbox
   creatorSubs: { subscriberId: string; authorEmail: string; at: string; expires: string }[]
   manualTopups?: ManualTopup[] // bank-transfer top-up requests awaiting owner approval
+  visualConsults?: VisualConsultSession[] // clinician-approved patient education sessions (no patient identity)
   applications?: Application[] // professional onboarding applications (doctor/writer/verifier)
   healthProfiles?: Record<string, Record<string, any>> // email -> health data blob (manual/wearable)
   labShares?: { id: string; pasienEmail: string; dokterEmail: string; dibuat: string; berakhir: string; dicabut?: string }[]
@@ -175,6 +187,11 @@ interface DB {
   facilityLayouts?: Record<string, import('./domains/facility-architect/facilityStore.js').ServerFacilityLayoutRecord>
   orchestration?: Record<string, unknown> // persistent transactional orchestration runtime state
   spatialFindings?: Record<string, ServerSpatialFindingRecord[]> // persisted Body->EMR 3D volumetric spatial findings per patient
+  /** Project Nusantara: perangkat klinik offline terdaftar dan hasil operasi sinkron (kunci idempoten = sha256). */
+  offlineSync?: {
+    devices: Record<string, import('./modules/offlineSync/service/layananSinkron.js').Perangkat>
+    opResults: Record<string, { digest: string; hasil: import('./modules/offlineSync/domain/sinkronOffline.js').HasilOperasi; at: string }>
+  }
 }
 
 // A real patient/doctor-submitted price for a facility, optionally scoped to
@@ -361,6 +378,8 @@ let db: DB = {
 // collections. The rest of the state remains one document. Without MONGODB_URI
 // the process falls back to data.json, which still keeps a full copy.
 let mongoCol: any = null
+let mongoClient: any = null
+let settlementCollectionsReady = false
 let saveTimer: ReturnType<typeof setTimeout> | null = null
 let mongoSaveTail: Promise<void> = Promise.resolve()
 let irisanAktif = false
@@ -373,12 +392,23 @@ export function statistikTulisMongo() {
   return { irisan: { ...statistikTulisIrisan }, inti: { ...statistikTulisInti } }
 }
 
+// Kunci enkripsi saat disimpan (PANACEA_DATA_KEY), dibaca sekali. Kunci rusak = berhenti, bukan diam-diam menulis polos.
+let kunciDiamCache: KunciDiam | null | undefined
+function kunciDiam(): KunciDiam | null {
+  if (kunciDiamCache === undefined) {
+    try { kunciDiamCache = kunciDataDiam(process.env) } catch (e) { console.error(`[store] ${(e as Error).message}: refusing to start`); process.exit(1) }
+  }
+  return kunciDiamCache ?? null
+}
+
 function loadFile() {
   if (existsSync(DB_PATH)) {
     try {
-      db = JSON.parse(readFileSync(DB_PATH, 'utf-8'))
+      db = JSON.parse(bukaTeks(readFileSync(DB_PATH, 'utf-8'), kunciDiam(), 'data').teks)
       muatConnect(db.connect)
     } catch (e) {
+      // Berkas terenkripsi tanpa kunci yang cocok: jangan pindahkan, jangan timpa dengan keadaan kosong.
+      if (galatKunci(e)) { console.error(`[store] ${(e as Error).message}: refusing to start`); process.exit(1) }
       // Jangan biarkan simpan berikutnya menimpa berkas rusak dengan keadaan kosong.
       const ke = amankanBerkasRusak(DB_PATH)
       console.error(`[store] data file unreadable (${(e as Error).message}); moved to ${ke ?? '(move failed)'}; starting empty`)
@@ -421,8 +451,9 @@ function simpanSekarang() {
   try { db.connect = isiConnect() } catch { /* modul belum siap */ }
   // Local file (harmless; ephemeral on hosts like Render).
   const teks = JSON.stringify(db, null, 2)
+  const kunci = kunciDiam()
   try {
-    tulisAtomik(DB_PATH, teks)
+    tulisAtomik(DB_PATH, kunci ? segelTeks(teks, kunci, 'data') : teks, kunci ? 0o600 : undefined)
     if (!mongoCol) catatBerhasil(Buffer.byteLength(teks))
   } catch (e) {
     if (!mongoCol) { catatGagal(e); console.error('[store] file save failed:', (e as Error).message) }
@@ -448,7 +479,7 @@ export function arsipkan(nama: 'audit' | 'labAudit' | 'labReviews' | 'careReport
     })
     return true // scheduled, NOT a durability acknowledgement: Mongo async write failures remain an E4 limitation
   }
-  try { mkdirSync(ARSIP_DIR, { recursive: true }); appendFileSync(join(ARSIP_DIR, `${nama}.jsonl`), baris.map((b) => JSON.stringify(b)).join('\n') + '\n'); return true }
+  try { mkdirSync(ARSIP_DIR, { recursive: true }); appendFileSync(join(ARSIP_DIR, `${nama}.jsonl`), baris.map((b) => { const t = JSON.stringify(b); const k = kunciDiam(); return k ? segelTeks(t, k, 'arsip') : t }).join('\n') + '\n'); return true }
   catch (e) { catatGagal(e); console.error(`[store] archive ${nama} failed:`, (e as Error).message); return false }
 }
 
@@ -520,6 +551,9 @@ export async function initStore() {
   // benar-benar sampai ke penyimpanan, bukan hanya yang kebetulan juga
   // menulis catatan audit.
   pasangPenyimpan(save)
+  // Profil rumah sakit wajib mengenkripsi berkas data; kunci rusak menghentikan proses di kunciDiam().
+  try { periksaKunciProfil(process.env) } catch (e) { console.error(`[store] ${(e as Error).message}: refusing to start`); process.exit(1) }
+  kunciDiam()
   const uri = process.env.MONGODB_URI
   if (!uri) {
     loadFile()
@@ -534,6 +568,8 @@ export async function initStore() {
     const mongo: any = await import('mongodb' as string)
     const client = new mongo.MongoClient(uri)
     await client.connect()
+    mongoClient = client
+    settlementCollectionsReady = false
     const dbName = process.env.MONGODB_DB || 'panaceamed'
     mongoDb = client.db(dbName)
     mongoCol = mongoDb.collection('app')
@@ -563,6 +599,8 @@ export async function initStore() {
   } catch (e) {
     mongoCol = null
     mongoDb = null
+    mongoClient = null
+    settlementCollectionsReady = false
     irisanAktif = false
     loadFile()
     console.error('[store] MongoDB failed, using file mode:', (e as Error).message)
@@ -591,7 +629,7 @@ export function modeIrisan(): typeof VERSI_IRISAN | 'menyatu' {
 }
 
 export function uid(): string {
-  return Math.random().toString(36).slice(2) + Date.now().toString(36)
+  return randomBytes(12).toString('hex')
 }
 
 export function upsertUser(email: string, name: string, role: Role, picture?: string): User {
@@ -752,6 +790,121 @@ export function balance(userId: string): number {
 
 export function txsFor(userId: string): Tx[] {
   return db.txs.filter((t) => t.userId === userId).slice(0, 100)
+}
+
+// Only the isolated, single-writer file fixture has a synchronous commit point.
+// The normal Mongo queue spans collections and cannot acknowledge this operation.
+// Never fall back from Mongo or production to a local wallet.
+export function settleSubscription(user: User, plan: unknown, purchaseId: unknown, rate: number) {
+  if (typeof purchaseId !== 'string' || !/^[A-Za-z0-9_-]{16,96}$/.test(purchaseId)) {
+    return { status: 400, body: { error: 'invalid_purchase_id' } }
+  }
+  if (mongoCol || process.env.MONGODB_URI || process.env.NODE_ENV !== 'development' ||
+      process.env.PNC_SUBSCRIPTION_MODE !== 'isolated-file' || !process.env.PANACEA_DATA_FILE) {
+    return { status: 503, body: { error: 'atomic_subscription_storage_required' } }
+  }
+  const key = JSON.stringify([user.id, purchaseId])
+  const receipt = db.subscriptionReceipts?.[key]
+  if (receipt) return receipt.plan === plan
+    ? { status: 200, body: receipt }
+    : { status: 409, body: { error: 'purchase_id_conflict' } }
+
+  const now = new Date()
+  const decision = decidePurchase({ plan, balancePnc: balance(user.id), tokenToIdr: rate, settings: getSettings(user.id), now })
+  if (!decision.ok) {
+    const { ok: _ok, status, ...body } = decision
+    return { status, body }
+  }
+  // No await or external callbacks between reading the balance and committing.
+  // Stage only the collections touched by the canonical mutators. A queued
+  // microtask can only observe the committed snapshot or the restored original.
+  const previous = db
+  const pending = simpanTertunda
+  const { pricePnc, newExpiry, plan: selected } = decision
+  try {
+    db = { ...previous, wallets: { ...previous.wallets }, txs: [...previous.txs],
+      settings: { ...previous.settings }, subscriptionReceipts: { ...previous.subscriptionReceipts } }
+    ;(db as any).audit = [...((previous as any).audit ?? [])]
+    saveSettings(user.id, { [selected.settingKey]: newExpiry })
+    credit(user.id, -pricePnc, 'purchase', `Langganan ${selected.name} ${selected.days} hari (${pricePnc} PNC)`, purchaseId)
+    // Archive rotation is external I/O. Defer it to the next normal audit.
+    appendAudit(user, 'subscription.purchase', `${selected.id} · ${pricePnc} PNC · ${newExpiry} · ${purchaseId}`, false)
+    const body: SubscriptionReceipt = { ok: true, plan: selected.id, purchaseId, expires: newExpiry,
+      ...entitlementsFrom(getSettings(user.id), now), balance: balance(user.id) }
+    db.subscriptionReceipts![key] = body
+    db.connect = isiConnect()
+    const json = JSON.stringify(db, null, 2)
+    const k = kunciDiam()
+    tulisAtomik(DB_PATH, k ? segelTeks(json, k, 'data') : json, 0o600)
+    simpanTertunda = false
+    return { status: 200, body }
+  } catch {
+    db = previous
+    simpanTertunda = pending
+    return { status: 503, body: { error: 'subscription_commit_failed' } }
+  }
+}
+
+/**
+ * Single-writer MongoDB ACID subscription bridge.
+ *
+ * Keeps real-money PNC sales strictly paused (`503`) unless
+ * `PNC_MONGO_SALES_ENABLED === '1'` AND a MongoDB client is connected.
+ * When enabled, serializes directly onto `mongoSaveTail` so:
+ *   1. any pending debounced snapshot flushes to MongoDB BEFORE the tx opens,
+ *   2. no `simpanIrisan` write runs concurrently with the ACID transaction, and
+ *   3. only a freshly committed tx mirrors into in-memory `db` (replays never
+ *      overwrite newer balances or duplicate ledger rows).
+ * Multi-instance deployments require moving wallet/settings reads to MongoDB
+ * before enabling this flag.
+ */
+export async function settleSubscriptionDurable(
+  user: User,
+  plan: unknown,
+  purchaseId: unknown,
+  rate: number,
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  if (process.env.PNC_MONGO_SALES_ENABLED !== '1' || !mongoClient || !mongoDb) {
+    const out = settleSubscription(user, plan, purchaseId, rate)
+    return { status: out.status, body: out.body as unknown as Record<string, unknown> }
+  }
+  const run = async (): Promise<{ status: number; body: Record<string, unknown> }> => {
+    flushSimpan()
+    if (saveTimer) {
+      clearTimeout(saveTimer)
+      saveTimer = null
+    }
+    await simpanMongo()
+    if (!settlementCollectionsReady) {
+      await ensureSettlementCollections(mongoDb)
+      settlementCollectionsReady = true
+    }
+    const res = await settleSubscriptionMongo({
+      client: mongoClient,
+      db: mongoDb,
+      user: { id: user.id, email: user.email },
+      plan,
+      purchaseId,
+      tokenToIdr: rate,
+      enabled: true,
+    })
+    if (res.status === 200 && res.committed) {
+      const { balance: nextBal, settingKey, expires, tx, audit } = res.committed
+      db.wallets[user.id] = nextBal
+      if (!db.settings) db.settings = {}
+      db.settings[user.id] = { ...(db.settings[user.id] ?? {}), [settingKey]: expires }
+      if (!db.txs.some((t) => t.id === tx.id)) db.txs.unshift(tx)
+      if (!Array.isArray((db as any).audit)) (db as any).audit = []
+      if (!(db as any).audit.some((a: { id?: string }) => a.id === audit.id)) (db as any).audit.unshift(audit)
+    }
+    return { status: res.status, body: res.body as unknown as Record<string, unknown> }
+  }
+  const resultPromise = mongoSaveTail.then(run)
+  mongoSaveTail = resultPromise.then(() => undefined, (e: unknown) => {
+    catatGagal(e)
+    console.error('[store] MongoDB settlement queue failed:', (e as Error).message)
+  })
+  return resultPromise
 }
 
 export function credit(userId: string, amountPnc: number, type: TxType, note: string, ref?: string) {
@@ -1079,6 +1232,9 @@ export interface AuditEntry {
 let kunciRantaiCache: ReturnType<typeof kunciRantaiAudit> | undefined
 const kunciRantai = () => (kunciRantaiCache === undefined ? (kunciRantaiCache = kunciRantaiAudit(process.env)) : kunciRantaiCache)
 export function addAudit(user: User, action: string, target?: string) {
+  appendAudit(user, action, target, true)
+}
+function appendAudit(user: User, action: string, target: string | undefined, rotate: boolean) {
   if (!(db as any).audit) (db as any).audit = []
   const audit: AuditEntry[] = (db as any).audit
   const butir: AuditEntry = { id: uid(), at: new Date().toISOString(), userId: user.id, userEmail: user.email, action, target }
@@ -1086,7 +1242,7 @@ export function addAudit(user: User, action: string, target?: string) {
   audit.unshift(k ? { ...butir, ...segelAudit(butir, audit[0]?.h, k) } : butir)
   // Retain the bounded hot set; archive overflow with the existing clinical-audit sink.
   // Retention/deletion periods remain a separate owner-governed policy decision.
-  if (audit.length > 5000) {
+  if (rotate && audit.length > 5000) {
     const evicted = audit.slice(5000)
     // File-mode append failure must not destroy the only copy of the audit history.
     if (arsipkan('audit', evicted)) audit.splice(5000)
@@ -1684,6 +1840,31 @@ export function activeCreatorSubs(subscriberId: string): string[] {
     .map((s) => s.authorEmail)
 }
 
+// ── Visual Consultation sessions ────────────────────────────────────────────
+// No patient identity is stored; the share token is the only key a patient holds.
+export function addVisualConsult(row: VisualConsultSession): VisualConsultSession {
+  if (!db.visualConsults) db.visualConsults = []
+  db.visualConsults.unshift(row)
+  save()
+  return row
+}
+export function getVisualConsult(id: string): VisualConsultSession | undefined {
+  return db.visualConsults?.find((s) => s.id === id)
+}
+export function getVisualConsultByToken(token: string): VisualConsultSession | undefined {
+  if (!token) return undefined
+  return db.visualConsults?.find((s) => !!s.shareToken && s.shareToken === token)
+}
+export function listVisualConsultsFor(clinicianId: string): VisualConsultSession[] {
+  return (db.visualConsults ?? []).filter((s) => s.clinicianId === clinicianId).slice(0, 200)
+}
+export function putVisualConsult(row: VisualConsultSession): void {
+  const i = (db.visualConsults ?? []).findIndex((s) => s.id === row.id)
+  if (i < 0) throw new Error('visual consult not found')
+  db.visualConsults![i] = row
+  save()
+}
+
 // ── Manual bank-transfer top-ups ────────────────────────────────────────────
 export function addManualTopup(t: Omit<ManualTopup, 'id' | 'status' | 'at'>): ManualTopup {
   if (!db.manualTopups) db.manualTopups = []
@@ -1799,24 +1980,6 @@ export function setOrderStatus(id: string, status: Order['status']) {
 //
 // Stores counts and metric NAMES only, never values.
 
-export interface WebhookDelivery {
-  at: string
-  metricGroups: { name: string; samples: number }[]
-  workouts: number
-  hrSamples: number
-  sleepNights: number
-  matched: string[]
-  /** Newest sample date in the payload (phone-local), if any. */
-  newestSampleDate: string | null
-  /**
-   * Kiriman yang ditolak SEBELUM sampai ke penangan — badan terlalu besar atau
-   * JSON rusak. Tanpa catatan ini kegagalan itu tak terlihat di mana pun:
-   * telepon menerima galat, log pengiriman tetap kosong, dan halaman diagnosis
-   * justru menjawab "sinkronisasi terlihat sehat".
-   */
-  rejected?: 'too_large' | 'bad_json'
-}
-
 const MAX_DELIVERIES = 25
 
 export function recordWebhookDelivery(email: string, d: WebhookDelivery): void {
@@ -1830,125 +1993,20 @@ export function getWebhookDeliveries(email: string): WebhookDelivery[] {
   return db.webhookDeliveries?.[email] ?? []
 }
 
-export interface SyncFinding {
-  level: 'error' | 'warn' | 'ok'
-  judul: string
-  detail: string
-  setelan?: string
-  ubahKe?: string
+export function isDuplicateWebhookPayload(email: string, payloadSha256: string): boolean {
+  if (!payloadSha256) return false
+  const prev = db.webhookDeliveries?.[email] ?? []
+  return prev.some((d) => !d.rejected && d.payloadSha256 === payloadSha256)
 }
 
 /**
- * Turn the delivery log into named, actionable findings.
- *
- * Each rule below corresponds to a specific Health Auto Export setting, so the
- * answer is "turn X on", not "something is wrong".
+ * Turn the delivery log into named, actionable findings using the user's local timezone.
+ * Delegates to pure syncDiagnosis.ts so boundary & timezone rules remain deterministically tested.
  */
-export function diagnoseSync(email: string): { findings: SyncFinding[]; deliveries: number; lastAt: string | null } {
-  const d = getWebhookDeliveries(email)
-  const findings: SyncFinding[] = []
-  const last = d.length ? d[d.length - 1] : null
-
-  if (!d.length) {
-    findings.push({
-      level: 'error',
-      judul: 'No delivery has ever arrived',
-      detail: 'The server has never received data from this phone. Usually that means the URL in Health Auto Export is wrong, the token was rotated so the old one no longer works, or the automation has never actually run.',
-      setelan: 'REST API URL',
-      ubahKe: 'Paste the latest Private Sync Link from this page again',
-    })
-    return { findings, deliveries: 0, lastAt: null }
-  }
-
-  // Recent window — an old misconfiguration that has since been fixed should
-  // stop being reported.
-  const recent = d.slice(-10)
-
-  // Rejected payloads first: while these are happening, every other finding is
-  // computed from deliveries that DID land, so the sync looks healthier than it
-  // is. A single long run with per-second heart rate is the usual cause.
-  const ditolak = recent.filter((x) => x.rejected)
-  if (ditolak.length) {
-    const besar = ditolak.filter((x) => x.rejected === 'too_large').length
-    findings.push({
-      level: 'error',
-      judul: 'Some deliveries were rejected before they could be read',
-      detail: besar
-        ? `${besar} of the last ${recent.length} deliveries were too large for the server to accept, so nothing in them was saved — including any workout they carried. A single long run exported with per-second heart rate is the usual cause. The phone reports this as a failure, but nothing else in the app would have shown it.`
-        : `${ditolak.length} of the last ${recent.length} deliveries could not be read as JSON, so nothing in them was saved.`,
-      setelan: 'Export Period',
-      ubahKe: 'Narrow it to "Today" so each delivery carries one day rather than several',
-    })
-  }
-
-  if (recent.every((x) => x.workouts === 0)) {
-    findings.push({
-      level: 'error',
-      judul: 'Workouts are never included',
-      detail: `Not one of the last ${recent.length} deliveries carried workout data. This is why a run does not appear in Workout History — it was never sent. The heart-rate series recorded during the workout is lost with it, and that is the densest data the watch can produce.`,
-      setelan: 'Include Workouts',
-      ubahKe: 'Turn it ON (and leave Workout Types empty so every type is included)',
-    })
-  }
-
-  const hariIni = new Date().toISOString().slice(0, 10)
-  const adaTanggal = recent.filter((x) => x.newestSampleDate)
-  if (adaTanggal.length >= 3 && adaTanggal.every((x) => x.newestSampleDate !== hariIni)) {
-    const terbaru = adaTanggal[adaTanggal.length - 1].newestSampleDate!
-    findings.push({
-      level: 'error',
-      judul: 'Today’s data is never included',
-      detail: `The newest sample ever to arrive is dated ${terbaru}, while today is ${hariIni}. The export range does not cover the current day, so trends stop at yesterday and nothing you do today will ever appear — however many times the sync runs.`,
-      setelan: 'Export Period',
-      ubahKe: '"Today" (or "Last 7 Days" to backfill the missing days at the same time)',
-    })
-  }
-
-  if (recent.every((x) => x.hrSamples === 0)) {
-    findings.push({
-      level: 'warn',
-      judul: 'No heart-rate sample has been stored',
-      detail: 'Deliveries arrive, but they carry no heart-rate series. Body Battery, Heart Rate Log and Training Physiology all depend on it.',
-      setelan: 'Aggregate Data',
-      ubahKe: 'Turn it OFF, and make sure the "Heart Rate" metric is ticked',
-    })
-  }
-
-  const kosong = recent.filter((x) => x.metricGroups.length > 0 && x.metricGroups.every((g) => g.samples === 0))
-  if (kosong.length === recent.length && recent.length >= 3) {
-    findings.push({
-      level: 'warn',
-      judul: 'Metrics arrive empty',
-      detail: 'The metric names arrive, but every one of them is empty. That is characteristic of a date range containing no data at all.',
-      setelan: 'Export Period',
-      ubahKe: '"Last 7 Days"',
-    })
-  }
-
-  // A payload that arrives and produces nothing anywhere is the failure mode
-  // that hid the workouts bug for so long: the exporter reports success, and
-  // the app stays empty with no error on either side.
-  const hampa = recent.filter(
-    (x) => !x.matched.length && x.hrSamples === 0 && x.sleepNights === 0 && x.workouts === 0,
-  )
-  if (hampa.length === recent.length && recent.length >= 3) {
-    findings.push({
-      level: 'warn',
-      judul: 'Deliveries arrive but produce nothing',
-      detail: 'The server receives deliveries, but nothing in them can be saved. The phone still reports success, so this failure is invisible from either side. Try widening the date range; if it stays like this, send a screenshot of this page.',
-      setelan: 'Export Period / Data Type',
-      ubahKe: '"Last 7 Days", and make sure the metrics you want are ticked',
-    })
-  }
-
-  if (!findings.length) {
-    findings.push({
-      level: 'ok',
-      judul: 'Sync looks healthy',
-      detail: `${d.length} deliveries recorded; the most recent carried ${last!.hrSamples} heart-rate samples and ${last!.workouts} workouts.`,
-    })
-  }
-  return { findings, deliveries: d.length, lastAt: last!.at }
+export function diagnoseSync(email: string, nowMs = Date.now(), tzMenit = 0): SyncDiagnosis {
+  return diagnosaSinkron(getWebhookDeliveries(email), nowMs, tzMenit, {
+    activeLink: Boolean(peekHealthWebhookToken(email)),
+  })
 }
 
 // ── Workouts pushed by the device ───────────────────────────────────────────
@@ -2300,4 +2358,36 @@ export function reviewSpatialFinding(
     return updated
   }
   return null
+}
+
+// --- Project Nusantara: sinkronisasi offline (modules/offlineSync) ---
+// Hasil operasi disimpan agar unggahan ulang setelah koneksi putus tidak menggandakan tulisan.
+// Batas 20.000 hasil; yang tertua dipangkas lebih dulu. Perangkat tidak pernah dihapus, hanya dicabut.
+const MAKS_HASIL_SINKRON = 20_000
+function simpananSinkron() {
+  return (db.offlineSync ??= { devices: {}, opResults: {} })
+}
+export function ambilPerangkatOffline(id: string) {
+  const d = simpananSinkron().devices
+  return Object.prototype.hasOwnProperty.call(d, id) ? d[id] : undefined
+}
+export function simpanPerangkatOffline(p: import('./modules/offlineSync/service/layananSinkron.js').Perangkat) {
+  simpananSinkron().devices[p.id] = p
+  save()
+}
+export function daftarPerangkatOffline(userId?: string) {
+  return Object.values(simpananSinkron().devices).filter((p) => !userId || p.userId === userId).sort((a, b) => a.enrolledAt.localeCompare(b.enrolledAt))
+}
+export function ambilHasilSinkron(kunci: string) {
+  const r = simpananSinkron().opResults
+  return Object.prototype.hasOwnProperty.call(r, kunci) ? r[kunci] : undefined
+}
+export function simpanHasilSinkron(kunci: string, isi: { digest: string; hasil: import('./modules/offlineSync/domain/sinkronOffline.js').HasilOperasi; at: string }) {
+  const r = simpananSinkron().opResults
+  r[kunci] = isi
+  const kunciSemua = Object.keys(r)
+  if (kunciSemua.length > MAKS_HASIL_SINKRON) {
+    for (const k of kunciSemua.sort((a, b) => r[a]!.at.localeCompare(r[b]!.at)).slice(0, kunciSemua.length - MAKS_HASIL_SINKRON)) delete r[k]
+  }
+  save()
 }

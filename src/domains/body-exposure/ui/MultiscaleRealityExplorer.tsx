@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react'
 import {
-  computeAlveolarGasAndFickDiffusion,
   computeCardiacHemodynamicsAndPciFlow,
+  computeCoupledOrganCascade,
+  computeEndocrineMetabolicHomeostasis,
   computeEnzymeInhibitionKinetics,
   computeGibbsFreeEnergyKjPerMol,
   computeGoldmanHodgkinKatzMv,
   computeNernstPotentialMv,
-  computeRenalGlomerularAndClearance,
+  computeReceptorLigandBinding,
 } from '../multiscale/biophysicsBiochemistrySolvers'
 import {
   computeMultiscaleCoverageLedger,
@@ -20,6 +21,12 @@ export interface MultiscaleRealityExplorerProps {
   onBukaOrgan?: (organKey: string) => void
 }
 
+const AUTOREG_LABELS: Record<'hypoperfusion_below_autoregulation' | 'autoregulatory_plateau' | 'hypertensive_breakthrough', string> = {
+  hypoperfusion_below_autoregulation: 'Below autoregulation (<80 mmHg · prerenal drop)',
+  autoregulatory_plateau: 'Autoregulatory plateau (80–160 mmHg)',
+  hypertensive_breakthrough: 'Above plateau (>160 mmHg · hyperfiltration)',
+}
+
 export function MultiscaleRealityExplorer({ onBukaOrgan }: MultiscaleRealityExplorerProps) {
   const [pathwayId, setPathwayId] = useState<VerticalPathwayId>('cardio-ep-pci')
   const [activeLevel, setActiveLevel] = useState<ScientificScaleLevelId>('L11_MACRO_ANATOMY')
@@ -30,7 +37,13 @@ export function MultiscaleRealityExplorer({ onBukaOrgan }: MultiscaleRealityExpl
   const [barrierUm, setBarrierUm] = useState(0.5)
   const [fio2Pct, setFio2Pct] = useState(21)
   const [ppiBlockedPct, setPpiBlockedPct] = useState(80)
-  const [pGcMmHg, setPGcMmHg] = useState(55)
+  const [edvMl, setEdvMl] = useState(120)
+  const [svrDyn, setSvrDyn] = useState(1280)
+  const [antibodyNm, setAntibodyNm] = useState(10)
+  const [variantFoldShift, setVariantFoldShift] = useState(5)
+  const [fastingGlucose, setFastingGlucose] = useState(100)
+  const [fastingInsulin, setFastingInsulin] = useState(10)
+  const [sglt2BlockPct, setSglt2BlockPct] = useState(0)
 
   const pathway = useMemo(
     () => UNIVERSAL_MULTISCALE_PATHWAYS.find((p) => p.id === pathwayId) ?? UNIVERSAL_MULTISCALE_PATHWAYS[0]!,
@@ -44,10 +57,10 @@ export function MultiscaleRealityExplorer({ onBukaOrgan }: MultiscaleRealityExpl
 
   const cardioOut = useMemo(
     () => computeCardiacHemodynamicsAndPciFlow({
-      heartRateBpm: 72, edvMl: 120, esvMl: 50, systolicMmHg: 120, diastolicMmHg: 80, cvpMmHg: 4,
+      heartRateBpm: 72, edvMl, esvMl: 50, systolicMmHg: 120, diastolicMmHg: 80, cvpMmHg: 4,
       coronaryDiameterStenosis01: stenosisPct / 100,
     }),
-    [stenosisPct],
+    [edvMl, stenosisPct],
   )
   const nernstK = useMemo(
     () => computeNernstPotentialMv({ extracellularMm: kOutMm, intracellularMm: 140, valenceZ: 1 }),
@@ -57,12 +70,18 @@ export function MultiscaleRealityExplorer({ onBukaOrgan }: MultiscaleRealityExpl
     () => computeGoldmanHodgkinKatzMv({ pK: 1, kOutMm, kInMm: 140, pNa: 0.04, naOutMm: 145, naInMm: 12, pCl: 0.45, clOutMm: 110, clInMm: 4 }),
     [kOutMm],
   )
-  const respOut = useMemo(
-    () => computeAlveolarGasAndFickDiffusion({
-      fio2Fraction: fio2Pct / 100, patmMmHg: 760, paCO2MmHg: 40, paO2MmHg: 92, respiratoryQuotient: 0.8,
-      barrierThicknessUm: barrierUm, surfaceAreaM2: 70, hco3MeqPerL: 24,
+  const coupledOut = useMemo(
+    () => computeCoupledOrganCascade({
+      fio2Fraction: fio2Pct / 100,
+      barrierThicknessUm: barrierUm,
+      edvMl,
+      esvMl: 50,
+      svrDynSecPerCm5: svrDyn,
+      coronaryDiameterStenosis01: stenosisPct / 100,
+      fastingGlucoseMgPerDl: fastingGlucose,
+      sglt2InhibitionFraction01: sglt2BlockPct / 100,
     }),
-    [fio2Pct, barrierUm],
+    [fio2Pct, barrierUm, edvMl, svrDyn, stenosisPct, fastingGlucose, sglt2BlockPct],
   )
   const ppiOut = useMemo(
     () => computeEnzymeInhibitionKinetics({
@@ -75,13 +94,22 @@ export function MultiscaleRealityExplorer({ onBukaOrgan }: MultiscaleRealityExpl
     () => computeGibbsFreeEnergyKjPerMol({ mode: 'reaction_quotient', deltaG0PrimeKjPerMol: 0, reactionQuotientQ: 1e6 }),
     [],
   )
-  const renalOut = useMemo(
-    () => computeRenalGlomerularAndClearance({
-      kfMlPerMinPerMmHg: 12.5, pGcMmHg, pBsMmHg: 15, piGcMmHg: 30, piBsMmHg: 0,
-      urineConcX: 125, plasmaConcX: 1, urineFlowMlPerMin: 1,
-      urineNaMeqPerL: 20, plasmaNaMeqPerL: 140, urineCrMgPerDl: 140, plasmaCrMgPerDl: 1.0,
+  const immunoOut = useMemo(
+    () => computeReceptorLigandBinding({
+      ligandConcNm: antibodyNm,
+      kdNm: 2.0,
+      variantKdFoldShift: variantFoldShift,
     }),
-    [pGcMmHg],
+    [antibodyNm, variantFoldShift],
+  )
+  const endoOut = useMemo(
+    () => computeEndocrineMetabolicHomeostasis({
+      fastingGlucoseMgPerDl: fastingGlucose,
+      fastingInsulinUuPerMl: fastingInsulin,
+      gfrMlPerMin: coupledOut.ok ? coupledOut.renal.coupledGfrMlPerMin : 125,
+      sglt2InhibitionFraction01: sglt2BlockPct / 100,
+    }),
+    [fastingGlucose, fastingInsulin, coupledOut, sglt2BlockPct],
   )
 
   return (
@@ -111,7 +139,7 @@ export function MultiscaleRealityExplorer({ onBukaOrgan }: MultiscaleRealityExpl
         )}
       </div>
 
-      {/* 6 Foundational USMLE-Grade Causal Multiscale Verticals */}
+      {/* Foundational Causal Multiscale Verticals across 6/7 Z-Anatomy bundles */}
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Causal physiological verticals">
         {UNIVERSAL_MULTISCALE_PATHWAYS.map((p) => (
           <button
@@ -201,35 +229,62 @@ export function MultiscaleRealityExplorer({ onBukaOrgan }: MultiscaleRealityExpl
           </div>
         )}
 
-        {pathway.solverDomain === 'resp_fick' && (
-          <div className="grid gap-2.5 sm:grid-cols-2">
-            <label className="block space-y-1">
-              <span className="flex justify-between font-mono text-[10.5px]">
-                <span>Alveolar Barrier Thickness Δx (Fick Law)</span>
-                <b>{barrierUm.toFixed(2)} µm</b>
-              </span>
-              <input type="range" min={0.4} max={2.5} step={0.1} value={barrierUm} onChange={(e) => setBarrierUm(Number(e.target.value))} aria-label="Alveolar membrane thickness um" className="h-11 w-full accent-cyan-400" />
-            </label>
-            <label className="block space-y-1">
-              <span className="flex justify-between font-mono text-[10.5px]">
-                <span>Inspired Oxygen FiO2</span>
-                <b>{fio2Pct}%</b>
-              </span>
-              <input type="range" min={21} max={100} step={1} value={fio2Pct} onChange={(e) => setFio2Pct(Number(e.target.value))} aria-label="Inspired oxygen fraction percent" className="h-11 w-full accent-emerald-400" />
-            </label>
-            {respOut.ok && (
-              <div className="sm:col-span-2 font-mono text-[10.5px] text-cyan-200">
-                PAO2={respOut.alveolarPO2MmHg} mmHg · A–a={respOut.aaGradientMmHg} mmHg · Fick Flux={respOut.fickRelativeFlux}× · Hill SaO2={respOut.hemoglobinSaO2Pct}% · pH={respOut.arterialPh}
+        {(pathway.solverDomain === 'resp_fick' || pathway.solverDomain === 'renal_gfr' || pathway.solverDomain === 'coupled_cascade') && (
+          <div data-coupled-cascade-lab="v1" className="space-y-2.5">
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              <label className="block space-y-1">
+                <span className="flex justify-between font-mono text-[10.5px]">
+                  <span>Alveolar Barrier Δx (Fick → PaO2)</span>
+                  <b>{barrierUm.toFixed(2)} µm</b>
+                </span>
+                <input type="range" min={0.4} max={2.5} step={0.1} value={barrierUm} onChange={(e) => setBarrierUm(Number(e.target.value))} aria-label="Alveolar membrane thickness um" className="h-11 w-full accent-cyan-400" />
+              </label>
+              <label className="block space-y-1">
+                <span className="flex justify-between font-mono text-[10.5px]">
+                  <span>Inspired Oxygen FiO2</span>
+                  <b>{fio2Pct}%</b>
+                </span>
+                <input type="range" min={21} max={100} step={1} value={fio2Pct} onChange={(e) => setFio2Pct(Number(e.target.value))} aria-label="Inspired oxygen fraction percent" className="h-11 w-full accent-emerald-400" />
+              </label>
+              <label className="block space-y-1">
+                <span className="flex justify-between font-mono text-[10.5px]">
+                  <span>Ventricular Preload EDV (CO → MAP → GFR)</span>
+                  <b>{edvMl} mL</b>
+                </span>
+                <input type="range" min={70} max={160} step={5} value={edvMl} onChange={(e) => setEdvMl(Number(e.target.value))} aria-label="End-diastolic volume mL" className="h-11 w-full accent-cyan-400" />
+              </label>
+              <label className="block space-y-1">
+                <span className="flex justify-between font-mono text-[10.5px]">
+                  <span>Systemic Vascular Resistance SVR</span>
+                  <b>{svrDyn} dyn·s/cm⁵</b>
+                </span>
+                <input type="range" min={600} max={2400} step={40} value={svrDyn} onChange={(e) => setSvrDyn(Number(e.target.value))} aria-label="Systemic vascular resistance" className="h-11 w-full accent-emerald-400" />
+              </label>
+            </div>
+            {coupledOut.ok && (
+              <div className="space-y-1 rounded-lg border border-white/15 bg-black/50 p-2.5 font-mono text-[10.5px]">
+                <div style={{ color: '#67e8f9' }}>
+                  <b>Resp → Blood:</b> PAO2={coupledOut.respiratory.alveolarPO2MmHg} → PaO2={coupledOut.respiratory.capillaryPaO2MmHg} mmHg (A–a {coupledOut.respiratory.aaGradientMmHg}) · SaO2={coupledOut.respiratory.hemoglobinSaO2Pct}% · CaO2={coupledOut.respiratory.arterialCaO2MlPerDl} mL/dL (Bohr P50={coupledOut.respiratory.bohrEffectiveP50MmHg})
+                </div>
+                <div style={{ color: '#6ee7b7' }}>
+                  <b>Cardio → O2 Delivery:</b> CO={coupledOut.cardiovascular.cardiacOutputLPerMin} L/min · MAP={coupledOut.cardiovascular.meanArterialPressureMmHg} mmHg · DO2={coupledOut.cardiovascular.oxygenDeliveryDo2MlPerMin} mL/min · O2ER={coupledOut.cardiovascular.oxygenExtractionRatioPct}%
+                </div>
+                <div style={{ color: '#fcd34d' }}>
+                  <b>MAP → Renal → Metabolic:</b> {AUTOREG_LABELS[coupledOut.renal.autoregulationZone]} · Pgc={coupledOut.renal.coupledPGcMmHg} mmHg · Coupled GFR={coupledOut.renal.coupledGfrMlPerMin} mL/min · Filtered glucose={coupledOut.metabolic.filteredGlucoseLoadMgPerMin} mg/min
+                </div>
+                <div className="text-[10px]" style={{ color: '#cbd5e1' }}>
+                  {coupledOut.provenance.source} · {coupledOut.provenance.uncertaintyNote}
+                </div>
               </div>
             )}
           </div>
         )}
 
-        {(pathway.solverDomain === 'gi_ppi' || pathway.solverDomain === 'immuno_binding') && (
+        {pathway.solverDomain === 'gi_ppi' && (
           <div className="space-y-1">
             <label className="block space-y-1">
               <span className="flex justify-between font-mono text-[10.5px]">
-                <span>Irreversible Covalent Target Inactivation (PPI / Antiplatelet MOA)</span>
+                <span>Irreversible Covalent H⁺/K⁺-ATPase Inactivation (PPI MOA)</span>
                 <b>{ppiBlockedPct}%</b>
               </span>
               <input type="range" min={0} max={95} step={5} value={ppiBlockedPct} onChange={(e) => setPpiBlockedPct(Number(e.target.value))} aria-label="Covalent target inactivation percent" className="h-11 w-full accent-emerald-400" />
@@ -242,18 +297,70 @@ export function MultiscaleRealityExplorer({ onBukaOrgan }: MultiscaleRealityExpl
           </div>
         )}
 
-        {pathway.solverDomain === 'renal_gfr' && (
-          <div className="space-y-1">
-            <label className="block space-y-1">
-              <span className="flex justify-between font-mono text-[10.5px]">
-                <span>Glomerular Capillary Hydrostatic Pressure (Pgc)</span>
-                <b>{pGcMmHg} mmHg</b>
-              </span>
-              <input type="range" min={45} max={70} step={1} value={pGcMmHg} onChange={(e) => setPGcMmHg(Number(e.target.value))} aria-label="Glomerular hydrostatic pressure mmHg" className="h-11 w-full accent-cyan-400" />
-            </label>
-            {renalOut.ok && (
-              <div className="font-mono text-[10.5px] text-cyan-200">
-                Starling NFP={renalOut.netFiltrationPressureMmHg} mmHg · GFR={renalOut.gfrMlPerMin} mL/min · Clearance={renalOut.clearanceMlPerMin} mL/min · FENa={renalOut.feNaPct}%
+        {pathway.solverDomain === 'immuno_binding' && (
+          <div data-immuno-binding-lab="v1" className="space-y-2">
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              <label className="block space-y-1">
+                <span className="flex justify-between font-mono text-[10.5px]">
+                  <span>Neutralizing Antibody [Ab] (Kd_wt = 2.0 nM)</span>
+                  <b>{antibodyNm} nM</b>
+                </span>
+                <input type="range" min={0} max={50} step={1} value={antibodyNm} onChange={(e) => setAntibodyNm(Number(e.target.value))} aria-label="Neutralizing antibody concentration nM" className="h-11 w-full accent-cyan-400" />
+              </label>
+              <label className="block space-y-1">
+                <span className="flex justify-between font-mono text-[10.5px]">
+                  <span>Escape Variant Kd Fold-Shift</span>
+                  <b>{variantFoldShift}×</b>
+                </span>
+                <input type="range" min={1} max={25} step={1} value={variantFoldShift} onChange={(e) => setVariantFoldShift(Number(e.target.value))} aria-label="Variant Kd fold shift" className="h-11 w-full accent-emerald-400" />
+              </label>
+            </div>
+            {immunoOut.ok && (
+              <div className="space-y-1 rounded-lg border border-white/15 bg-black/50 p-2 font-mono text-[10.5px]">
+                <div style={{ color: '#6ee7b7' }}>
+                  WT Occupancy θ={immunoOut.wildTypeOccupancyPct}% · Variant Kd={immunoOut.variantKdNm} nM → θ_var={immunoOut.variantOccupancyPct}% (Δ={immunoOut.occupancyDropPctPoints} pp) · ΔG°={immunoOut.standardDeltaGKjPerMol} kJ/mol (ΔΔG°=+{immunoOut.variantDeltaDeltaGKjPerMol} kJ/mol)
+                </div>
+                <div className="text-[10px]" style={{ color: '#cbd5e1' }}>{immunoOut.provenance.source} · {immunoOut.provenance.uncertaintyNote}</div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {pathway.solverDomain === 'endo_metabolic' && (
+          <div data-endo-metabolic-lab="v1" className="space-y-2">
+            <div className="grid gap-2.5 sm:grid-cols-3">
+              <label className="block space-y-1">
+                <span className="flex justify-between font-mono text-[10.5px]">
+                  <span>Fasting Glucose</span>
+                  <b>{fastingGlucose} mg/dL</b>
+                </span>
+                <input type="range" min={55} max={420} step={5} value={fastingGlucose} onChange={(e) => setFastingGlucose(Number(e.target.value))} aria-label="Fasting plasma glucose mg/dL" className="h-11 w-full accent-cyan-400" />
+              </label>
+              <label className="block space-y-1">
+                <span className="flex justify-between font-mono text-[10.5px]">
+                  <span>Fasting Insulin</span>
+                  <b>{fastingInsulin} µU/mL</b>
+                </span>
+                <input type="range" min={2} max={40} step={1} value={fastingInsulin} onChange={(e) => setFastingInsulin(Number(e.target.value))} aria-label="Fasting insulin uU/mL" className="h-11 w-full accent-emerald-400" />
+              </label>
+              <label className="block space-y-1">
+                <span className="flex justify-between font-mono text-[10.5px]">
+                  <span>SGLT2 Blockade</span>
+                  <b>{sglt2BlockPct}%</b>
+                </span>
+                <input type="range" min={0} max={90} step={5} value={sglt2BlockPct} onChange={(e) => setSglt2BlockPct(Number(e.target.value))} aria-label="SGLT2 inhibition percent" className="h-11 w-full accent-amber-400" />
+              </label>
+            </div>
+            {endoOut.ok && (
+              <div className="space-y-1 rounded-lg border border-white/15 bg-black/50 p-2 font-mono text-[10.5px]">
+                <div style={{ color: '#67e8f9' }}>
+                  Glucose={endoOut.fastingGlucoseMmolPerL} mmol/L · HOMA-IR={endoOut.homaIr} · HOMA-%B={endoOut.homaBetaPct !== null ? `${endoOut.homaBetaPct}%` : 'withheld (<=63 mg/dL)'}
+                </div>
+                <div style={{ color: '#6ee7b7' }}>
+                  Renal Filtered={endoOut.filteredGlucoseLoadMgPerMin} mg/min · Effective TmG={endoOut.effectiveTmGMgPerMin} mg/min (threshold {endoOut.impliedRenalThresholdMgPerDl ?? '—'} mg/dL) · Glycosuria={endoOut.glycosuriaMgPerMin} mg/min
+                </div>
+                {endoOut.homaBetaNote && <div className="text-[10px]" style={{ color: '#fcd34d' }}>{endoOut.homaBetaNote}</div>}
+                <div className="text-[10px]" style={{ color: '#cbd5e1' }}>{endoOut.provenance.source} · {endoOut.provenance.uncertaintyNote}</div>
               </div>
             )}
           </div>
