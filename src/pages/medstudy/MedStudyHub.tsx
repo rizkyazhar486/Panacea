@@ -1,6 +1,7 @@
 import { useSearchParams } from 'react-router-dom'
 import { MedicalLibraryWorkbench } from '../../components/MedicalLibraryWorkbench'
 import { StudyCommandCenter } from '../../components/StudyCommandCenter'
+import { MedStudyCompetencyDagPanel } from '../../components/medstudy/MedStudyCompetencyDagPanel'
 import { MedStudyHub as MedStudyHubBase } from './MedStudyHubBase'
 import { Fold } from '../../shared/ui/Fold'
 
@@ -34,6 +35,9 @@ export function MedStudyHub() {
       )}
       <Fold label="Planner">
         <StudyCommandCenter />
+      </Fold>
+      <Fold label="SKDI Competency DAG">
+        <MedStudyCompetencyDagPanel />
       </Fold>
     </div>
   )
