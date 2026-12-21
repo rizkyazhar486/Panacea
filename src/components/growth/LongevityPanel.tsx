@@ -1,4 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
+import {
+  readPersonalHealthStorageScope,
+  readToolkitStorage,
+  writeToolkitStorage,
+} from '../../domains/personal-health'
+import { type PersonalHealthStorageScope } from '../../shared/kernel/personalHealthStorageScope'
 import { KolomAngka } from '../KolomAngka'
 import { Card, SectionTitle, Field, Badge } from '../ui'
 import { IconActivity, IconChartUp } from '../icons'
@@ -67,15 +73,25 @@ function hariIni(): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
 }
 
+function activeAccountScope(): Extract<PersonalHealthStorageScope, { kind: 'account' }> | null {
+  const scope = readPersonalHealthStorageScope()
+  return scope.kind === 'account' ? scope : null
+}
+
+function sanitizeEkstra(value: unknown): Pick<Lab, 'diastolik'> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return { diastolik: 0 }
+  const x = value as { diastolik?: unknown }
+  return { diastolik: typeof x.diastolik === 'number' && Number.isFinite(x.diastolik) && x.diastolik > 0 ? x.diastolik : 0 }
+}
+
 function bacaEkstra(): Pick<Lab, 'diastolik'> {
-  try {
-    const x = JSON.parse(localStorage.getItem(EKSTRA) || '{}') as { diastolik?: number }
-    return { diastolik: typeof x.diastolik === 'number' && x.diastolik > 0 ? x.diastolik : 0 }
-  } catch { return { diastolik: 0 } }
+  return readToolkitStorage(EKSTRA, activeAccountScope(), sanitizeEkstra)
 }
 
 function tulisEkstra(diastolik: number) {
-  try { localStorage.setItem(EKSTRA, JSON.stringify({ diastolik: diastolik > 0 ? diastolik : 0 })) } catch { /* ignore */ }
+  const scope = activeAccountScope()
+  if (!scope) return
+  writeToolkitStorage(EKSTRA, scope, { diastolik: diastolik > 0 ? diastolik : 0 })
 }
 
 /** One-shot: copy legacy panel sheet into the synced lab log, then retire it. */
