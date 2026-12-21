@@ -59,7 +59,7 @@ function OrganDekat({ organ, onPartChange }: { organ: OrganModel; onPartChange?:
   return (
     <div className="absolute inset-0">
       <Suspense fallback={<p className="px-3 py-2 text-xs text-neutral-300">Opening the reference organ…</p>}>
-        <OrganModel3D organ={organ} onPartChange={onPartChange} tinggiClass="h-full" />
+        <OrganModel3D guidedStudy={organ.id === 'nefrologi' || organ.id === 'paru'} organ={organ} onPartChange={onPartChange} tinggiClass="h-full" />
       </Suspense>
     </div>
   )
@@ -434,14 +434,18 @@ export function BodyExplorer() {
   const [studioBackdrop, setStudioBackdrop] = useState<'studio-dark' | 'clinical-slate'>('studio-dark')
 
   const openScalePanel = (tab: PanelTab) => {
-    setPaksaDekat('tubuh')
+    const keepViewer = faktaOrganDekat?.sourceUrl && tab === faktaOrganDekat.scaleDrillTarget.tab
+    if (!keepViewer) setPaksaDekat('tubuh')
     setPanelTab(tab)
     const lab = document.getElementById('laboratorium-atlas')
     lab?.setAttribute('open', '')
     lab?.querySelectorAll('details').forEach((d) => {
       if (d.querySelector(':scope > summary')?.textContent?.trim() === 'Explore') d.setAttribute('open', '')
     })
-    lab?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    if (keepViewer) {
+      openFoldsAround(barisTab.current)
+      requestAnimationFrame(() => document.getElementById('study-return')?.focus())
+    } else lab?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
   function triggerCamera(action: 'zoomIn' | 'zoomOut' | 'reset' | 'front' | 'back') {
@@ -457,7 +461,7 @@ export function BodyExplorer() {
     }
   }
 
-  const kelasPanggung = `relative mb-2 h-[calc(100svh-26.5rem)] max-h-[580px] min-h-[480px] overflow-hidden rounded-2xl transition-colors duration-300 ${
+  const kelasPanggung = `relative mb-2 h-[calc(100svh-26.5rem)] ${faktaOrganDekat?.sourceUrl ? 'min-h-[600px]' : 'max-h-[580px] min-h-[480px]'} overflow-hidden rounded-2xl transition-colors duration-300 ${
     studioBackdrop === 'clinical-slate'
       ? 'bg-gradient-to-b from-slate-800 to-slate-900'
       : 'bg-gradient-to-b from-neutral-900 to-neutral-950'
@@ -801,7 +805,7 @@ export function BodyExplorer() {
             <div lang="id" data-organ-usefulness-card="true" className="mt-2 rounded-xl border border-neutral-200 bg-neutral-50/80 p-2.5 text-xs leading-relaxed text-neutral-700 dark:border-white/10 dark:bg-white/5 dark:text-neutral-200">
               <div className="flex flex-wrap items-center justify-between gap-1">
                 <p className="font-bold text-ink dark:text-white">
-                  {bagianDekat ? `${bagianDekat.label}${bagianDekat.concept ? ` (${bagianDekat.concept})` : ''}` : faktaOrganDekat.nama}
+                  {bagianDekat && faktaBagianDekat ? `${bagianDekat.label}${bagianDekat.concept ? ` (${bagianDekat.concept})` : ''}` : faktaOrganDekat.nama}
                 </p>
                 <span className="text-[10px] font-semibold text-neutral-500">{barisAsal(modelDekat)}</span>
               </div>
@@ -820,6 +824,7 @@ export function BodyExplorer() {
                 ) : (
                   <button
                     type="button"
+                    aria-label={faktaOrganDekat.scaleDrillTarget.label}
                     onClick={() => {
                       if (faktaOrganDekat.scaleDrillTarget.tab) openScalePanel(faktaOrganDekat.scaleDrillTarget.tab)
                     }}
@@ -828,19 +833,22 @@ export function BodyExplorer() {
                     {faktaOrganDekat.scaleDrillTarget.label} →
                   </button>
                 )}
+                {faktaOrganDekat.sourceUrl && (
+                  <a href={faktaOrganDekat.sourceUrl} className="inline-flex min-h-11 items-center underline" target="_blank" rel="noopener noreferrer">Rujukan fungsi</a>
+                )}
                 {faktaOrganDekat.sitasi.map((c) => (
                   <a key={c.pmid} className="inline-flex min-h-9 items-center underline" href={c.url} target="_blank" rel="noopener noreferrer">
                     {c.label} (PMID:{c.pmid})
                   </a>
                 ))}
-                <a className="inline-flex min-h-9 items-center underline" href="/organs-atlas/CREDITS.txt" target="_blank" rel="noopener noreferrer">Sumber &amp; lisensi</a>
+                <a className="inline-flex min-h-9 items-center underline" href={faktaOrganDekat.sourceUrl ? '/atlas/CREDITS.txt' : '/organs-atlas/CREDITS.txt'} target="_blank" rel="noopener noreferrer">Sumber &amp; lisensi</a>
               </div>
             </div>
           ) : modelDekat && (
             <p className="mt-1 truncate text-[10px] text-neutral-400">{barisAsal(modelDekat)}</p>
           )}
         </div>
-        <div id="panggung-anatomi" role="region" aria-label="Reference anatomy viewer" className={kelasPanggung}>
+        <div id="panggung-anatomi" role="region" aria-label="Reference anatomy viewer" tabIndex={-1} className={kelasPanggung}>
           {/* Backdrop Studio Switcher */}
           <div className="absolute right-3 top-3 z-10 flex items-center gap-1 rounded-full border border-white/15 bg-black/60 p-1 text-[11px] font-medium text-white shadow-lg backdrop-blur-md">
             <button
@@ -1249,6 +1257,16 @@ export function BodyExplorer() {
             ))}
           </div>
 
+          {faktaOrganDekat?.sourceUrl && panelTab === faktaOrganDekat.scaleDrillTarget.tab && (
+            <button id="study-return" type="button" className="my-2 min-h-11 rounded-lg border px-3 text-sm font-bold"
+              onClick={() => {
+                const viewer = document.getElementById('panggung-anatomi')
+                viewer?.focus({ preventScroll: true })
+                viewer?.scrollIntoView({ block: 'center' })
+              }}>
+              Kembali ke struktur
+            </button>
+          )}
           <FeatureErrorBoundary
             key={panelTab}
             featureName={`${PANEL_TABS.find((tab) => tab.key === panelTab)?.label ?? 'Body Exposure'} panel`}
