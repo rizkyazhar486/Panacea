@@ -419,7 +419,83 @@ try {
   assert.equal(msAfter.body.manuscripts[0].state, 'PUBLISHED')
   assert.equal(msAfter.body.manuscripts[0].reviews.length, 1)
 
-  console.log('orchestrationPersistenceAndSecurity.uji: ALL RBAC, care-team isolation, anti-IDOR, STR-verification, and restart survivability checks PASSED')
+  // 6. Emergency break-glass continuity (EXT-F1-A) across orchestration & visits, with single-patient scope and 4h expiry
+  const patASelfPid = `self-u-${patA.user.id}`
+  assert.equal((await srv.call('POST', '/api/clinical/patient', patA.token, {
+    patient: { id: patASelfPid, name: 'Synthetic Emergency Patient A' },
+  })).status, 200)
+
+  const emergencyGrantPayload = {
+    patientId: patASelfPid,
+    reason: 'EMERGENCY_CONSULTATION',
+    note: 'Synthetic ED trauma consult after care-team shift handover',
+  }
+  // Non-doctors and unverified users remain refused from opening break-glass
+  assert.equal((await srv.call('POST', '/api/clinical/break-glass', patB.token, emergencyGrantPayload)).status, 403)
+  assert.equal((await srv.call('POST', '/api/clinical/break-glass', adminAccount.token, emergencyGrantPayload)).status, 403)
+
+  // Before break-glass: docOutsider cannot read/write patA across orchestration or create a visit for patA
+  assertCareTeamDenied(await srv.call('GET', `/api/orchestration/orders?patientUserId=${patA.user.id}`, docOutsider.token), 'pre-break-glass docOutsider GET /orders')
+  assertCareTeamDenied(await srv.call('POST', '/api/visits', docOutsider.token, {
+    patientUserId: patA.user.id, visitId: 'visit_pat_a_breakglass',
+  }), 'pre-break-glass docOutsider POST /visits')
+
+  // Verified docOutsider opens audited break-glass strictly for patA
+  const bgOpen = await srv.call('POST', '/api/clinical/break-glass', docOutsider.token, emergencyGrantPayload)
+  assert.equal(bgOpen.status, 200)
+  assert.equal(bgOpen.body.reason, 'EMERGENCY_CONSULTATION')
+
+  // Break-glass enables patA orchestration orders & creating/activating an emergency visit, while patB remains 403
+  const bgOrders = await srv.call('GET', `/api/orchestration/orders?patientUserId=${patA.user.id}`, docOutsider.token)
+  assert.equal(bgOrders.status, 200)
+  assert.ok(bgOrders.body.orders.length >= 1, 'break-glass clinician must see existing patA orders')
+
+  const bgEmergencyOrder = await srv.call('POST', '/api/orchestration/orders', docOutsider.token, {
+    idempotencyKey: 'ord_breakglass_1',
+    organizationId: 'rs_nusantara',
+    episodeId: 'ep_1',
+    encounterId: 'enc_emg_1',
+    patientUserId: patA.user.id,
+    orderType: 'lab',
+    description: 'STAT Crossmatch & Lactate',
+  })
+  assert.equal(bgEmergencyOrder.status, 201)
+
+  const bgVisitId = 'visit_pat_a_breakglass'
+  const bgVisitCreate = await srv.call('POST', '/api/visits', docOutsider.token, {
+    patientUserId: patA.user.id, visitId: bgVisitId, startsAt: '2026-12-21T04:00:00Z', endsAt: '2026-12-21T05:00:00Z',
+  })
+  assert.equal(bgVisitCreate.status, 201)
+  assert.equal((await srv.call('POST', `/api/visits/${bgVisitId}/activate`, docOutsider.token)).status, 200)
+  const bgVisits = await srv.call('GET', '/api/visits', docOutsider.token)
+  assert.equal(bgVisits.status, 200)
+  assert.equal(bgVisits.body.visits.some((v: { id: string }) => v.id === bgVisitId), true, 'break-glass clinician must see their active emergency visit for patA')
+  assertCareTeamDenied(await srv.call('GET', `/api/orchestration/orders?patientUserId=${patB.user.id}`, docOutsider.token), 'break-glass must stay scoped to patA and refuse patB')
+
+  // Break-glass MUST expire cleanly after 4h (shift timestamps into the past across restart)
+  await srv.restart((data) => {
+    const grants = data.clinical?.aksesDarurat as Array<{ userId: string; dibuka: string; berakhir: string }> | undefined
+    assert.ok(Array.isArray(grants) && grants.length >= 1, 'break-glass grant must persist in store')
+    for (const g of grants) {
+      g.dibuka = new Date(Date.now() - 5 * 3600_000).toISOString()
+      g.berakhir = new Date(Date.now() - 3600_000).toISOString()
+    }
+  })
+
+  assertCareTeamDenied(await srv.call('GET', `/api/orchestration/orders?patientUserId=${patA.user.id}`, docOutsider.token), 'expired break-glass GET /orders refused')
+  assertCareTeamDenied(await srv.call('POST', '/api/orchestration/orders', docOutsider.token, {
+    idempotencyKey: 'ord_breakglass_expired',
+    organizationId: 'rs_nusantara',
+    episodeId: 'ep_1',
+    encounterId: 'enc_emg_2',
+    patientUserId: patA.user.id,
+    orderType: 'lab',
+    description: 'Post-expiry attempt',
+  }), 'expired break-glass POST /orders refused')
+  assertCareTeamDenied(await srv.call('POST', `/api/visits/${bgVisitId}/end`, docOutsider.token), 'expired break-glass POST /visits/:id/end refused')
+  assert.equal((await srv.call('GET', '/api/visits', docOutsider.token)).body.visits.some((v: { id: string }) => v.id === bgVisitId), false, 'expired break-glass hides patA visit')
+
+  console.log('orchestrationPersistenceAndSecurity.uji: ALL RBAC, care-team isolation, break-glass continuity, anti-IDOR, STR-verification, and restart survivability checks PASSED')
 } finally {
   await srv.stop()
 }
