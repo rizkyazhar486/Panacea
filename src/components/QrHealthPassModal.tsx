@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Portal } from './Portal'
+import { backendEnabled } from '../lib/api'
 import { deriveTokenizedEmvPass, encodeCode128Pattern, encodeQrMatrix21 } from '../domains/body-exposure/engine/localHubEngine'
 import { pack128ByteFrontierFrame } from '../domains/body-exposure/engine/systemBoard'
 import {
@@ -11,7 +12,6 @@ import {
   isWebAuthnAvailable,
   listPasskeys,
   listRememberedAccounts,
-  parsePairingQrPayload,
   removePasskey,
   removeTotpEnrollment,
   saveTotpEnrollment,
@@ -301,6 +301,10 @@ export function QrHealthPassModal({
   }
 
   const handlePasskeySignIn = async () => {
+    if (backendEnabled) {
+      setStatus('Local browser passkeys cannot authenticate server accounts. Sign in with Google or email/password.')
+      return
+    }
     setBusy(true)
     const res = await verifyDevicePasskey(authEmail || undefined)
     setBusy(false)
@@ -317,6 +321,10 @@ export function QrHealthPassModal({
   }
 
   const handleTotpSignIn = async () => {
+    if (backendEnabled) {
+      setStatus('Local browser TOTP cannot authenticate server accounts. Sign in with Google or email/password.')
+      return
+    }
     const email = authEmail.trim().toLowerCase()
     const enrollment = getTotpEnrollment(email)
     if (!enrollment) {
@@ -344,45 +352,10 @@ export function QrHealthPassModal({
       setStatus('Scan or paste a Panacea Pairing QR (PANACEA:PAIR:v1:...) or Health Pass barcode.')
       return
     }
-    const parsedPairing = parsePairingQrPayload(raw)
-    if (parsedPairing) {
-      onAuthenticate?.({
-        email: parsedPairing.email,
-        name: parsedPairing.name,
-        role: parsedPairing.role,
-        patientId: parsedPairing.patientId,
-      })
-      onClose()
-      return
-    }
-    // Match an active device Health Pass EMV QR or Code-128 wristband belonging to a remembered account
-    for (const candidate of remembered) {
-      const derived = deriveTokenizedEmvPass({
-        accountId: `local:${encodeURIComponent(candidate.email)}`,
-        accountName: candidate.name,
-        role: candidate.role,
-        mrn: candidate.patientId,
-        epochMs: Date.now(),
-      })
-      if (!derived.ok) continue
-      const last4 = derived.tokenizedDevicePanFull.slice(-4)
-      if (
-        raw === derived.payloads.universal ||
-        raw === derived.payloads.emergency ||
-        raw.startsWith(`PM-${last4}-`) ||
-        raw.includes(`DPAN:${last4}`)
-      ) {
-        onAuthenticate?.({
-          email: candidate.email,
-          name: candidate.name,
-          role: candidate.role,
-          patientId: candidate.patientId,
-        })
-        onClose()
-        return
-      }
-    }
-    setStatus('Unrecognized QR/Barcode token. Generate a Pairing QR while signed in to pair another tab or device.')
+    // Fail closed: pairing QR strings are unsigned base64 JSON and Health Pass
+    // EMV/Code-128 strings are deterministic client previews (no server secret or
+    // signature). Neither may ever authenticate an account or grant a role.
+    setStatus('QR and Health Pass codes are unsigned client previews and cannot sign you in. Use Google or email/password sign-in.')
   }
 
   const handleManualRecovery = () => {
