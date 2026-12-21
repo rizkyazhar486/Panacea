@@ -468,3 +468,9 @@ console.log('AI proxy validates bounded content, keeps synthetic RAG out of pati
     assert.ok(alertBody.indexOf(sensitiveStep) > guard!, `non-public guard precedes ${sensitiveStep.trim()}`)
   }
 }
+
+{
+  const aiSource = readFileSync(new URL('../src/ai.ts', import.meta.url), 'utf8')
+  assert.doesNotMatch(aiSource, /if \(mode in DEPARTMENT_SYSTEM\)/)
+  assert.match(aiSource, /typeof mode === 'string' && Object\.hasOwn\(DEPARTMENT_SYSTEM, mode\)/)
+}
