@@ -522,6 +522,29 @@ export const api = {
       '/api/ai/operator',
       { method: 'POST', body: JSON.stringify({ mode }) },
     ),
+  codemaxDoctorEmr: (payload: {
+    encounterId: string
+    careSetting: string
+    rawClinicalNote: string
+    ambientExposure?: {
+      ambientTempC: number
+      relativeHumidityPct: number
+      pm25UgM3: number
+      uvIndex: number
+      altitudeM: number
+    }
+    vitals?: {
+      heartRateBpm?: number
+      systolicMmHg?: number
+      spo2Pct?: number
+      respRatePerMin?: number
+      tempC?: number
+    }
+  }) =>
+    req<{ ok: true; result?: { modelRouteUsed?: string; remoteSynthesisHint?: string } }>(
+      '/api/ai/codemax/doctor-emr',
+      { method: 'POST', body: JSON.stringify(payload) },
+    ),
   // user preferences (cross-device sync; never carries the API key)
   getSettings: () => req<{ settings: Record<string, unknown> }>('/api/settings').then((r) => r.settings),
   saveSettings: (settings: Record<string, unknown>) =>
