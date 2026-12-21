@@ -10,7 +10,7 @@ const EXAM_LABELS: Record<string, string> = { USMLE: 'USMLE', UKMPPD: 'UKMPPD', 
 const ROLE_LABELS: Record<string, string> = { Spesialis: 'Specialist', Subspesialis: 'Subspecialist' }
 
 const statusMeta: Record<MaterialStatus, { label: string; tone: 'high' | 'brand' | 'critical' }> = {
-  'pending-ai': { label: 'Awaiting Claude AI', tone: 'high' },
+  'pending-ai': { label: 'Awaiting AI Review', tone: 'high' },
   'pending-verifier': { label: 'Awaiting Verifier', tone: 'high' },
   verified: { label: 'Published', tone: 'brand' },
   rejected: { label: 'Rejected', tone: 'critical' },
@@ -111,7 +111,7 @@ export function MyMaterials() {
               <div className="mt-3 flex items-center gap-1 text-[11px]">
                 <Step ok label="Upload" />
                 <Bar ok={Boolean(m.aiReview)} />
-                <Step ok={Boolean(m.aiReview)} icon="ai" label="Claude AI" sub={m.aiReview ? `${m.aiReview.score}/100` : undefined} />
+                <Step ok={Boolean(m.aiReview)} icon="ai" label="AI Review" sub={m.aiReview ? `${m.aiReview.score}/100` : undefined} />
                 <Bar ok={Boolean(m.verifierReview)} />
                 <Step
                   ok={Boolean(m.verifierReview?.approved)}
