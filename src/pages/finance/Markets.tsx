@@ -57,7 +57,9 @@ export function Markets() {
   const [search, setSearch] = useState('')
   const [hits, setHits] = useState<SymbolHit[]>([])
   const [searching, setSearching] = useState(false)
+  const [searchErr, setSearchErr] = useState('')
   const [err, setErr] = useState('')
+  const [instrumentsErr, setInstrumentsErr] = useState('')
   const [fetchedAt, setFetchedAt] = useState<number | null>(null)
   const [loading, setLoading] = useState(true)
   const timer = useRef<number | null>(null)
@@ -89,7 +91,12 @@ export function Markets() {
 
   useEffect(() => {
     if (!backendEnabled) { setLoading(false); return }
-    api.marketInstruments().then((r) => setInstruments(r.instruments)).catch(() => setLoading(false))
+    api.marketInstruments()
+      .then((r) => { setInstruments(r.instruments); setInstrumentsErr('') })
+      .catch(() => {
+        setInstrumentsErr('Could not load the market instrument catalog right now.')
+        setLoading(false)
+      })
     api.marketNews().then((r) => setNews(r.items)).catch(() => { /* news is optional */ })
   }, [])
 
@@ -120,12 +127,16 @@ export function Markets() {
   // knows about is reachable, debounced so each keystroke is not a request.
   useEffect(() => {
     const q = search.trim()
-    if (q.length < 2) { setHits([]); setSearching(false); return }
+    if (q.length < 2) { setHits([]); setSearchErr(''); setSearching(false); return }
     setSearching(true)
+    setSearchErr('')
     const id = window.setTimeout(() => {
       api.marketSearch(q)
-        .then((r) => setHits(r.results))
-        .catch(() => setHits([]))
+        .then((r) => { setHits(r.results); setSearchErr('') })
+        .catch(() => {
+          setHits([])
+          setSearchErr('Search could not reach the market data service right now.')
+        })
         .finally(() => setSearching(false))
     }, 350)
     return () => { window.clearTimeout(id); setSearching(false) }
@@ -189,8 +200,11 @@ export function Markets() {
         )}
       </Card>
 
+      {instrumentsErr && (
+        <Card className="!p-4"><p role="alert" className="text-[12px] leading-relaxed text-rose-600 dark:text-rose-400">{instrumentsErr}</p></Card>
+      )}
       {err && (
-        <Card className="!p-4"><p className="text-[12px] leading-relaxed text-rose-600 dark:text-rose-600">{err}</p></Card>
+        <Card className="!p-4"><p role="alert" className="text-[12px] leading-relaxed text-rose-600 dark:text-rose-600">{err}</p></Card>
       )}
 
       <Card className="!p-4">
@@ -226,7 +240,12 @@ export function Markets() {
             Search results for "{search.trim()}"
           </div>
           {searching && <p className="mt-2 text-[12px] text-neutral-500">Searching…</p>}
-          {!searching && !hitsBaru.length && !visible.length && (
+          {!searching && searchErr && (
+            <p role="alert" className="mt-2 text-[12px] leading-relaxed text-rose-600 dark:text-rose-400">
+              {searchErr}
+            </p>
+          )}
+          {!searching && !searchErr && !hitsBaru.length && !visible.length && (
             <p className="mt-2 text-[12px] leading-relaxed text-neutral-500">
               Nothing matches. Try another name, its ticker symbol, or English —
               for example "Solana", "SOL-USD", or "gold".
