@@ -19,7 +19,8 @@ import { type PresentationLighting } from '../../domains/body-exposure/engine/pr
 import { Card, SectionTitle, Badge } from '../../components/ui'
 import { searchStructures } from '../../domains/body-exposure/engine/structureSearch'
 import type { LabelCrosswalkEntry, PublishedOntology } from '../../domains/body-exposure/engine/ontologyCrosswalk'
-import { penjagaMuatan, type PenjagaMuatan } from '../../lib/gltfSesudahLepas'
+import { buangSubtree, penjagaMuatan, type PenjagaMuatan } from '../../lib/gltfSesudahLepas'
+import { canonicalSurfaceOpacity, canonicalSurfacePickable } from '../../domains/body-exposure/engine/canonicalSurfacePresentation'
 import { parseMotionLibrary, movementAt, advanceClock, scrubToTime, crossfadeWeight, MOTION_SPEEDS, type MotionTimeline, type MotionClock, type MotionSpeed } from '../../domains/body-exposure/engine/motionTimeline'
 import { QUALITY_PRESETS, frameStats, stepAuto, type AutoState, initialPreset, effectivePixelRatio, type QualityPreset, type QualityChoice, type FrameStats } from '../../domains/body-exposure/engine/renderQuality'
 import { ANATOMICAL_VIEWS, viewPose, stepTween, type AnatomicalView, type CameraPose, type CameraTween } from '../../domains/body-exposure/engine/cameraViews'
@@ -72,6 +73,19 @@ interface Picked {
 }
 
 type Mode = 'normal' | 'ghost' | 'isolate'
+
+// Opaque skin can be selected; faded skin must not intercept internal anatomy.
+// Raycaster does not automatically exclude invisible ancestors.
+function isCanonicalHitVisible(object: THREE.Object3D): boolean {
+  for (let node: THREE.Object3D | null = object; node; node = node.parent) {
+    if (!node.visible) return false
+  }
+  if (object.userData.canonicalSurface && object instanceof THREE.Mesh) {
+    const materials = Array.isArray(object.material) ? object.material : [object.material]
+    return materials.some((material) => canonicalSurfacePickable(material.opacity))
+  }
+  return true
+}
 
 const BODY_LABEL: Record<string, string> = {
   'HUMAN.ADULT.MALE': 'Adult male',
@@ -384,7 +398,7 @@ export function CanonicalBody() {
       const r = renderer.domElement.getBoundingClientRect()
       ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1)
       ray.setFromCamera(ptr, camera)
-      const hit = ray.intersectObject(motionOnRef.current ? motionRoot : root, true).find((h) => h.object.visible)
+      const hit = ray.intersectObject(motionOnRef.current ? motionRoot : root, true).find((h) => isCanonicalHitVisible(h.object))
       if (measuringRef.current) { if (hit) addMeasurePoint(hit.point); return }
       let o: THREE.Object3D | null = (hit && structureAtFace(hit.object, hit.faceIndex)) ?? hit?.object ?? null
       while (o && !o.userData.panacea_structure_id) o = o.parent
@@ -395,7 +409,7 @@ export function CanonicalBody() {
       const r = renderer.domElement.getBoundingClientRect()
       ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1)
       ray.setFromCamera(ptr, camera)
-      const h = ray.intersectObject(motionOnRef.current ? motionRoot : root, true).find((x) => x.object.visible)
+      const h = ray.intersectObject(motionOnRef.current ? motionRoot : root, true).find((x) => isCanonicalHitVisible(x.object))
       let o: THREE.Object3D | null = (h && structureAtFace(h.object, h.faceIndex)) ?? h?.object ?? null
       while (o && !o.userData.panacea_structure_id) o = o.parent
       if (o) focusOn(o)
@@ -634,7 +648,11 @@ export function CanonicalBody() {
     })).then((results) => {
       // Komponen sudah dilepas: scene-nya mati dan tidak ada yang akan membuang muatan ini, jadi buang di sini.
       if (!s.penjaga.hidup) { for (const r of results) if (r.status === 'fulfilled') s.penjaga.terima(r.value.scene); return }
-      if (gen !== loadState.current.gen) return  // tubuh/LOD sudah berganti
+      if (gen !== loadState.current.gen) {
+        // A superseded body/LOD load never belongs to the live scene.
+        for (const r of results) if (r.status === 'fulfilled') buangSubtree(r.value.scene)
+        return
+      }
       L.inflight -= 1
       for (const r of results) {
         if (r.status !== 'fulfilled') continue
@@ -666,10 +684,10 @@ export function CanonicalBody() {
             } else {
               o.material = srcMat.clone()
             }
-            o.userData.baseOpacity = sys === 'surface' ? 0.12 : 1
+            o.userData.baseOpacity = 1
+            o.userData.canonicalSurface = sys === 'surface'
             const geo = o.geometry
             L.tris += geo.index ? geo.index.count / 3 : geo.attributes.position.count / 3
-            if (sys === 'surface') o.raycast = () => {}  // kulit tembus pandang tidak menghalangi ketukan
           }
         })
         s.groups.set(sys, scene)
@@ -677,7 +695,7 @@ export function CanonicalBody() {
       }
       const failed = results.filter((r) => r.status === 'rejected')
       results.forEach((r, i) => { if (r.status === 'rejected') L.loaded.delete(todo[i]) })
-      if (failed.length) setError(`${failed.length} system file(s) could not be loaded.`)
+      if (failed.length) setError(`Anatomy files could not be loaded: ${results.flatMap((r, i) => r.status === 'rejected' ? [SYSTEM_LABEL[todo[i]] ?? todo[i]] : []).join(', ')}.`)
       else if (!L.inflight) setError('')
       setStats({ structures: s.byId.size, tris: Math.round(L.tris), ms: Math.round(performance.now() - t0) })
       setLungCount([...s.byId.values()].filter((o) => isLung(o.userData)).length)
@@ -791,10 +809,11 @@ export function CanonicalBody() {
         const base = o.userData.baseOpacity as number
         const layer = PEEL_LAYER[sys]
         const peelKeep = layer === undefined || inSel ? 1 : 1 - Math.min(Math.max(peel - layer, 0), 1)
-        let opacity = base * peelKeep
+        let opacity = (sys === 'surface' ? canonicalSurfaceOpacity(mode, !!selObj, inSel) : base) * peelKeep
         if (selObj && mode === 'ghost' && !inSel) opacity = Math.min(opacity, 0.12)
         o.visible = !(selObj && mode === 'isolate' && !inSel) && opacity > 0.01
-        m.transparent = opacity < 1
+        const transparent = opacity < 1
+        if (m.transparent !== transparent) { m.transparent = transparent; m.needsUpdate = true }
         m.opacity = opacity
         m.depthWrite = opacity >= 1
         m.emissive?.set(inSel ? 0x1d4a5c : 0x000000)
@@ -1209,6 +1228,8 @@ export function CanonicalBody() {
                     className="min-h-[44px] w-full px-4 text-left text-sm capitalize hover:bg-neutral-500/10"
                     onClick={() => {
                       setQuery('')
+                      if (m.system && m.system !== 'surface' && mode === 'normal') setMode('ghost')
+                      if (m.system === 'surface') { setPeel(0); setMode('normal') }
                       if (m.system && !enabled.has(m.system)) toggle(m.system)
                       const o = sceneRef.current?.byId.get(m.id)
                       if (o) { select(o); focusOn(o) } else pendingSelect.current = m.id  // pilih setelah sistemnya dimuat
