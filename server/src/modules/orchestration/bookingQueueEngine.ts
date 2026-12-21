@@ -268,7 +268,7 @@ export class AtomicBookingManager {
     const cur = this.appointments.get(input.appointmentId)
     if (!cur) return { ok: false, status: 404, error: 'appointment_not_found' }
 
-    const allowed = ALLOWED_TRANSITIONS[cur.state]
+    const allowed = Object.hasOwn(ALLOWED_TRANSITIONS, cur.state) ? ALLOWED_TRANSITIONS[cur.state] : []
     if (!allowed.includes(input.nextState)) {
       return { ok: false, status: 409, error: `invalid_transition_${cur.state}_to_${input.nextState}` }
     }

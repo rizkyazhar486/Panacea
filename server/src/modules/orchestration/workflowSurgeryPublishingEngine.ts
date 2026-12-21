@@ -572,6 +572,9 @@ export class SurgerySchedulerManager {
       time_out: ['team_introductions', 'patient_site_procedure_reconfirmed', 'antibiotic_prophylaxis_verified', 'critical_events_reviewed'],
       sign_out: ['procedure_recorded', 'sponge_instrument_needle_count', 'specimen_labeled', 'recovery_plan_handed_over'],
     }
+    if (!Object.hasOwn(REQUIRED_ITEMS, input.stage)) {
+      return { ok: false, status: 400, error: 'invalid_who_stage' }
+    }
     const missing = REQUIRED_ITEMS[input.stage].filter((req) => !cleaned.includes(req))
     if (missing.length > 0) {
       return { ok: false, status: 409, error: `who_${input.stage}_incomplete:${missing.join(',')}` }
