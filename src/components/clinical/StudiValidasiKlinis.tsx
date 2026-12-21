@@ -56,7 +56,7 @@ export function StudiValidasiKlinis({ pemimpin = false }: { pemimpin?: boolean }
         ))}
       </ul>
       {studi && studi.length > 0 && !pemimpin && <AntreanAdjudikasi protokolId={studi[0].protokol.id} />}
-      {aktif && <PenilaiKasus studi={aktif} onSelesai={() => { void buka(aktif.protokol.id); api.validationStudies().then((r) => setStudi(r.studies)).catch(() => {}) }} />}
+      {aktif && <PenilaiKasus studi={aktif} onSelesai={() => { void buka(aktif.protokol.id); api.validationStudies().then((r) => setStudi(r.studies)).catch((e) => setGalat((e as Error).message)) }} />}
       {laporan && <LaporanStudi laporan={laporan.r} rilis={laporan.rilis} />}
     </section>
   )

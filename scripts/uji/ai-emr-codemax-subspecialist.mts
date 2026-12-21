@@ -141,10 +141,35 @@ const inaRes = analyzeIcdToInaCbg({
   ekgRecorded: false,
   histopathologyConfirmed: false,
 })
+assert.equal(inaRes.recommendedInaCbgs[0].code, 'H-1-50-III')
 assert.equal(inaRes.recommendedInaCbgs[0].tariffSortApplied, false)
 assert.ok(inaRes.recommendedClaimDocuments.some((d) => d.status === 'missing'))
 assert.ok(inaRes.recommendedDiagnosticOrders.some((o) => o.modality === 'EKG'))
 assert.ok(inaRes.recommendedDiagnosticOrders.some((o) => o.modality === 'PATHOLOGY'))
+
+// Empty / UNCLASSIFIED / unmapped primary ICD-10 must fail closed (never fabricate Z09.8 or Q-5-44).
+const inaBlank = analyzeIcdToInaCbg({ primaryIcd10: '   ', careSetting: 'RAWAT_INAP' })
+assert.equal(inaBlank.recommendedInaCbgs[0].code, 'UNCLASSIFIED')
+assert.doesNotMatch(inaBlank.recommendedInaCbgs[0].description, /Z09\.8/)
+assert.doesNotMatch(inaBlank.recommendedInaCbgs[0].code, /Q-5-44/)
+assert.ok(
+  inaBlank.recommendedClaimDocuments.some((d) => d.documentName.includes('Diagnosis Primer ICD-10') && d.status === 'missing'),
+  'Blank primary ICD-10 must flag missing verified primary diagnosis document',
+)
+
+const inaUnclassified = analyzeIcdToInaCbg({ primaryIcd10: 'unclassified', careSetting: 'RAWAT_JALAN' })
+assert.equal(inaUnclassified.recommendedInaCbgs[0].code, 'UNCLASSIFIED')
+assert.doesNotMatch(inaUnclassified.recommendedInaCbgs[0].code, /Q-5-44/)
+
+const inaNstemi = analyzeIcdToInaCbg({ primaryIcd10: 'I21.4', careSetting: 'RAWAT_INAP' })
+assert.equal(inaNstemi.recommendedInaCbgs[0].code, 'REQUIRES_GROUPER')
+assert.doesNotMatch(inaNstemi.recommendedInaCbgs[0].code, /Q-5-44/)
+assert.match(inaNstemi.recommendedInaCbgs[0].description, /I21\.4/)
+
+const inaResp = analyzeIcdToInaCbg({ primaryIcd10: 'J96.0', careSetting: 'ICU_NICU_PICU_HCU' })
+assert.equal(inaResp.recommendedInaCbgs[0].code, 'J-1-20-I')
+const inaStroke = analyzeIcdToInaCbg({ primaryIcd10: 'I63.9', secondaryIcd10: ['I10'], careSetting: 'RAWAT_INAP' })
+assert.equal(inaStroke.recommendedInaCbgs[0].code, 'G-4-14-II')
 
 const riskEmpty = evaluateBpjsPendingRisk({ soapToIcd: entSoap, inaCbg: inaRes, confirmationDraftText: '', documentedRitlIndication: false })
 assert.equal(riskEmpty.confirmationQuality, 'Kosong')

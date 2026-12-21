@@ -50,14 +50,28 @@ export function SportsScores() {
   const [events, setEvents] = useState<NormalizedEvent[]>([])
   const [loading, setLoading] = useState(true)
   const [err, setErr] = useState('')
+  const [metaErr, setMetaErr] = useState('')
   const [favorites, setFavorites] = useState<string[]>([])
   const [f1, setF1] = useState<{ next?: { raceName: string; circuit: string; location: string; date: string }; lastRaceName?: string; lastPodium?: { position: string; driver: string; constructor: string }[] } | null>(null)
   const [motogp, setMotogp] = useState<{ next?: { name: string; circuit: string; country: string; date: string }; lastRaceName?: string; lastRaceDate?: string } | null>(null)
 
   useEffect(() => {
     if (!backendEnabled) { setLoading(false); return }
-    api.getSportsLeagues().then((r) => setLeagues(r.leagues)).catch(() => {})
-    api.getSportsFavorites().then(setFavorites).catch(() => {})
+    let active = true
+    const failed: string[] = []
+    Promise.all([
+      api.getSportsLeagues()
+        .then((r) => { if (active) setLeagues(r.leagues) })
+        .catch(() => { failed.push('league list') }),
+      api.getSportsFavorites()
+        .then((rows) => { if (active) setFavorites(rows) })
+        .catch(() => { failed.push('saved favorites') }),
+    ]).finally(() => {
+      if (active && failed.length > 0) {
+        setMetaErr(`Could not load ${failed.join(' and ')} — showing built-in options only.`)
+      }
+    })
+    return () => { active = false }
   }, [])
 
   useEffect(() => {
@@ -120,7 +134,8 @@ export function SportsScores() {
       </Card>
 
       {loading && <div className="py-8 text-center text-sm text-neutral-500">Loading…</div>}
-      {err && <div className="rounded-xl bg-rose-50 p-3 text-center text-xs text-rose-600">{err}</div>}
+      {metaErr && <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-center text-xs text-amber-900">{metaErr}</div>}
+      {err && <div role="alert" className="rounded-xl bg-rose-50 p-3 text-center text-xs text-rose-600">{err}</div>}
 
       {league === 'motogp' && motogp && !loading && (
         <Card className="!p-5 space-y-4">

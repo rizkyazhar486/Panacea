@@ -11,6 +11,7 @@ import * as Core from './index.mjs';
 // ============================================================================
 
 export interface VitalityBioScrollData {
+  available: boolean;
   cards: Array<{
     cardIndex: number;
     cardId: string;
@@ -23,12 +24,12 @@ export interface VitalityBioScrollData {
     highlightedDeviceTypes?: string[];
   }>;
   bioMirror: {
-    vagalRecoveryIndexPct: number;
-    sympatheticExertionStrain: number;
-    recommendedBreathingFreqHz: number;
-    binauralBeatFrequencyHz: number;
+    vagalRecoveryIndexPct: number | null;
+    sympatheticExertionStrain: number | null;
+    recommendedBreathingFreqHz: number | null;
+    binauralBeatFrequencyHz: number | null;
     homeostaticStateLabel: string;
-  };
+  } | null;
 }
 
 export function getVitalityBioScrollData(payload?: Record<string, unknown>): VitalityBioScrollData {
@@ -36,58 +37,25 @@ export function getVitalityBioScrollData(payload?: Record<string, unknown>): Vit
     const cardsResult = Core.evaluateInteractiveVitalityScrollingCards ? Core.evaluateInteractiveVitalityScrollingCards(payload ?? {}) : null;
     const mirrorResult = Core.evaluateUhd5k4dVisceralBioMirrorSimulation ? Core.evaluateUhd5k4dVisceralBioMirrorSimulation(payload ?? {}) : null;
 
+    if (!cardsResult && !mirrorResult) {
+      return { available: false, cards: [], bioMirror: null };
+    }
+
     return {
-      cards: cardsResult?.cards ? Array.from(cardsResult.cards) : [
-        {
-          cardIndex: 1,
-          cardId: 'VITALITY_CARD_01_WEARABLE_LIVE_READINESS',
-          badgeText: 'KARTU 1 · 25 WEARABLES BLUETOOTH & WI-FI AKTIF',
-          title: 'Status Live 25 Wearable & Kesiapan Harian',
-          primaryMetric: '88/100',
-          secondaryDetail: '25 Perangkat BLE & Wi-Fi Siap Digunakan',
-          headlineId: 'Skor Kesiapan Harian 88/100 — Multi-Sensor Fusi Aktif',
-          subheadlineId: 'Ring, Watch, Band, CGM, Tensi BLE, & Timbangan pintar diolah otomatis tanpa kerumitan.',
-        },
-        {
-          cardIndex: 2,
-          cardId: 'VITALITY_CARD_02_CHRONOFS_4D_10Y_COMPARISON',
-          badgeText: 'KARTU 2 · CERMIN TUBUH 4D HARI INI VS +10 TAHUN (CHRONOFS)',
-          title: 'Perbandingan Tubuh 4D Hari Ini vs +10 Tahun',
-          primaryMetric: '-3.2 Tahun Usia Biologis',
-          secondaryDetail: 'PWV 6.1 m/s vs 8.4 m/s (Arteri Elastis)',
-          headlineId: 'Hemat 3.2 Tahun Usia Biologis dengan Pemulihan Vagal Teratur',
-          subheadlineId: 'Simulasi perbedaan pola hidup aktif terkalibrasi dibanding penuaan pasif.',
-        },
-        {
-          cardIndex: 3,
-          cardId: 'VITALITY_CARD_03_DYNAMIC_QR_BARCODE_AND_1CLICK_AUTOMATION',
-          badgeText: 'KARTU 3 · IDENTITAS EMV QR/BARCODE DINAMIS & AKSI 1-KLIK',
-          title: 'Kartu Identitas Dinamis & Otomasi 1-Klik',
-          primaryMetric: 'EMV Token Aktif (16-Digit Luhn)',
-          secondaryDetail: 'ARQC Kriptogram Berputar Otomatis',
-          headlineId: '0 Byte Data Sensor Mentah Terbuka — Anti-Pemalsuan & Privasi Penuh',
-          subheadlineId: 'Draf SOAP/SBAR dokter dan panduan P3K keluarga dalam satu sentuhan.',
-        }
-      ],
-      bioMirror: {
-        vagalRecoveryIndexPct: mirrorResult?.vagalRecoveryIndexPct ?? 88,
-        sympatheticExertionStrain: mirrorResult?.sympatheticExertionStrain ?? 13.8,
-        recommendedBreathingFreqHz: mirrorResult?.resonanceBreathingCadenceHz ?? 0.1,
-        binauralBeatFrequencyHz: mirrorResult?.binauralBeatCarrierHz ?? 432,
-        homeostaticStateLabel: mirrorResult?.resonanceBandLabel ?? 'VAGAL_RESONANCE_OPTIMAL',
-      }
+      available: true,
+      cards: cardsResult?.cards ? Array.from(cardsResult.cards) : [],
+      bioMirror: mirrorResult
+        ? {
+            vagalRecoveryIndexPct: typeof mirrorResult.vagalRecoveryIndexPct === 'number' && Number.isFinite(mirrorResult.vagalRecoveryIndexPct) ? mirrorResult.vagalRecoveryIndexPct : null,
+            sympatheticExertionStrain: typeof mirrorResult.sympatheticExertionStrain === 'number' && Number.isFinite(mirrorResult.sympatheticExertionStrain) ? mirrorResult.sympatheticExertionStrain : null,
+            recommendedBreathingFreqHz: typeof mirrorResult.resonanceBreathingCadenceHz === 'number' && Number.isFinite(mirrorResult.resonanceBreathingCadenceHz) ? mirrorResult.resonanceBreathingCadenceHz : null,
+            binauralBeatFrequencyHz: typeof mirrorResult.binauralBeatCarrierHz === 'number' && Number.isFinite(mirrorResult.binauralBeatCarrierHz) ? mirrorResult.binauralBeatCarrierHz : null,
+            homeostaticStateLabel: typeof mirrorResult.resonanceBandLabel === 'string' && mirrorResult.resonanceBandLabel.trim() ? mirrorResult.resonanceBandLabel : 'UNKNOWN',
+          }
+        : null,
     };
   } catch {
-    return {
-      cards: [],
-      bioMirror: {
-        vagalRecoveryIndexPct: 88,
-        sympatheticExertionStrain: 13.8,
-        recommendedBreathingFreqHz: 0.1,
-        binauralBeatFrequencyHz: 432,
-        homeostaticStateLabel: 'VAGAL_RESONANCE_OPTIMAL',
-      }
-    };
+    return { available: false, cards: [], bioMirror: null };
   }
 }
 
@@ -101,74 +69,76 @@ export interface WearableDeviceCatalogItem {
   brand: string;
   category: 'RING' | 'WATCH' | 'BAND' | 'CGM' | 'BP_CUFF' | 'SCALE' | 'SLEEP_RADAR' | 'ECG_PATCH';
   transport: 'BLE_5_3' | 'BLE_5_0' | 'WIFI_MDNS';
-  status: 'ONLINE' | 'STANDBY' | 'SYNCED';
-  batteryPct: number;
+  status: 'ONLINE' | 'STANDBY' | 'SYNCED' | 'UNKNOWN';
+  batteryPct: number | null;
 }
 
 export function getTwentyFiveWearablesCatalog(): WearableDeviceCatalogItem[] {
   try {
     if (Core.TWENTY_FIVE_WEARABLE_DEVICE_CATALOG && Array.isArray(Core.TWENTY_FIVE_WEARABLE_DEVICE_CATALOG)) {
-      return Core.TWENTY_FIVE_WEARABLE_DEVICE_CATALOG.map((item: any, idx: number) => ({
-        id: item.deviceId ?? `DEV_${idx + 1}`,
-        name: item.deviceName ?? item.modelName ?? `Device ${idx + 1}`,
-        brand: item.manufacturer ?? 'Panacea Generic',
-        category: item.deviceCategory ?? 'WATCH',
-        transport: item.transportProtocol ?? 'BLE_5_3',
-        status: (idx % 3 === 0 ? 'ONLINE' : idx % 2 === 0 ? 'SYNCED' : 'STANDBY') as any,
-        batteryPct: 85 + (idx % 15),
+      return Core.TWENTY_FIVE_WEARABLE_DEVICE_CATALOG.map((item: Record<string, unknown>, idx: number) => ({
+        id: typeof item.deviceId === 'string' && item.deviceId.trim() ? item.deviceId : `DEV_${idx + 1}`,
+        name: typeof item.deviceName === 'string' ? item.deviceName : typeof item.modelName === 'string' ? item.modelName : `Device ${idx + 1}`,
+        brand: typeof item.manufacturer === 'string' && item.manufacturer.trim() ? item.manufacturer : 'Unknown',
+        category: (typeof item.deviceCategory === 'string' ? item.deviceCategory : 'WATCH') as WearableDeviceCatalogItem['category'],
+        transport: (typeof item.transportProtocol === 'string' ? item.transportProtocol : 'BLE_5_3') as WearableDeviceCatalogItem['transport'],
+        // Catalog entries are not live Bluetooth telemetry; never invent ONLINE/battery readings.
+        status: 'UNKNOWN',
+        batteryPct: null,
       }));
     }
   } catch {
-    // fallback below
+    return [];
   }
-  return [
-    { id: 'DEV_01', name: 'Shenzhen Whoop 4.0 Imitation', brand: 'Shenzhen OEM', category: 'BAND', transport: 'BLE_5_3', status: 'ONLINE', batteryPct: 92 },
-    { id: 'DEV_02', name: 'qWatch Pro Cellular', brand: 'PanaceaMed', category: 'WATCH', transport: 'BLE_5_3', status: 'ONLINE', batteryPct: 88 },
-    { id: 'DEV_03', name: 'Smart Ring Gen 3', brand: 'Oura Compatible', category: 'RING', transport: 'BLE_5_0', status: 'SYNCED', batteryPct: 95 },
-    { id: 'DEV_04', name: 'Continuous Glucose Monitor (CGM)', brand: 'Abbott/Dexcom BLE', category: 'CGM', transport: 'BLE_5_0', status: 'ONLINE', batteryPct: 99 },
-    { id: 'DEV_05', name: 'Smart Blood Pressure Cuff', brand: 'Omron Compatible', category: 'BP_CUFF', transport: 'BLE_5_0', status: 'STANDBY', batteryPct: 78 },
-    { id: 'DEV_06', name: 'Precision Wi-Fi BIA Scale', brand: 'InBody/Xiaomi mDNS', category: 'SCALE', transport: 'WIFI_MDNS', status: 'ONLINE', batteryPct: 100 },
-  ];
+  return [];
 }
 
 export interface EmvHealthPassResult {
-  dPan16Digit: string;
-  arqcCryptogramHex: string;
-  atcCounter: number;
-  dCvv3Digit: string;
+  available: boolean;
+  dPan16Digit: string | null;
+  arqcCryptogramHex: string | null;
+  atcCounter: number | null;
+  dCvv3Digit: string | null;
   luhnValid: boolean;
-  qrPayload: string;
-  barcode128Payload: string;
+  qrPayload: string | null;
+  barcode128Payload: string | null;
 }
 
-export function generateEmvHealthPass(userName = 'Rizky Azhar'): EmvHealthPassResult {
+export function generateEmvHealthPass(userName?: string): EmvHealthPassResult {
+  const unavailable: EmvHealthPassResult = {
+    available: false,
+    dPan16Digit: null,
+    arqcCryptogramHex: null,
+    atcCounter: null,
+    dCvv3Digit: null,
+    luhnValid: false,
+    qrPayload: null,
+    barcode128Payload: null,
+  };
+  if (typeof userName !== 'string' || !userName.trim()) {
+    return unavailable;
+  }
   try {
     if (Core.generatePersonalizedVisaMastercardHealthPass) {
-      const res = Core.generatePersonalizedVisaMastercardHealthPass({ cardholderName: userName });
-      if (res && res.dPan16Digit) {
+      const res = Core.generatePersonalizedVisaMastercardHealthPass({ cardholderName: userName.trim() });
+      const dPan = res?.dPan16Digit ?? res?.tokenizedDevicePan16 ?? null;
+      if (res && typeof dPan === 'string' && dPan.length > 0) {
         return {
-          dPan16Digit: res.dPan16Digit,
-          arqcCryptogramHex: res.arqcCryptogramHex ?? 'A1B2C3D4E5F67890',
-          atcCounter: res.atcCounter ?? 108,
-          dCvv3Digit: res.dCvv3Digit ?? '782',
-          luhnValid: res.luhnValidated ?? true,
-          qrPayload: res.qrPayloadString ?? `PMD:EMV:${res.dPan16Digit}:${res.arqcCryptogramHex}`,
-          barcode128Payload: res.barcode128Payload ?? res.dPan16Digit,
+          available: true,
+          dPan16Digit: dPan,
+          arqcCryptogramHex: typeof res.arqcCryptogramHex === 'string' ? res.arqcCryptogramHex : null,
+          atcCounter: typeof res.atcCounter === 'number' && Number.isFinite(res.atcCounter) ? res.atcCounter : null,
+          dCvv3Digit: typeof res.dCvv3Digit === 'string' ? res.dCvv3Digit : null,
+          luhnValid: Boolean(res.luhnValidated),
+          qrPayload: typeof res.qrPayloadString === 'string' ? res.qrPayloadString : res.multiQrCodeMatrix?.qr1_ClinicCheckIn?.payloadString ?? null,
+          barcode128Payload: typeof res.barcode128Payload === 'string' ? res.barcode128Payload : res.multiBarcode1DMatrix?.barcode1_Code128WristbandAndLab?.value ?? null,
         };
       }
     }
   } catch {
-    // fallback
+    return unavailable;
   }
-  return {
-    dPan16Digit: '4532789012345674',
-    arqcCryptogramHex: 'F9E8D7C6B5A43210',
-    atcCounter: 108,
-    dCvv3Digit: '891',
-    luhnValid: true,
-    qrPayload: 'PMD:EMV:4532789012345674:F9E8D7C6B5A43210',
-    barcode128Payload: '4532789012345674',
-  };
+  return unavailable;
 }
 
 // ============================================================================
@@ -176,6 +146,7 @@ export function generateEmvHealthPass(userName = 'Rizky Azhar'): EmvHealthPassRe
 // ============================================================================
 
 export interface ClinicalConsiliumResult {
+  available: boolean;
   twelveSubspecialties: Array<{
     code: string;
     name: string;
@@ -183,7 +154,7 @@ export interface ClinicalConsiliumResult {
     confidencePct: number;
     clinicalPearl: string;
   }>;
-  consensusScore: number;
+  consensusScore: number | null;
   nashEquilibriumReached: boolean;
 }
 
@@ -193,68 +164,55 @@ export function getConsiliumNashSubspecialtyDial(): ClinicalConsiliumResult {
       const res = Core.evaluateWave149To152ParetoNashClinicalConsilium();
       if (res) {
         return {
-          twelveSubspecialties: res.subspecialties ?? [
-            { code: 'CARDIO', name: 'Kardiologi & Vaskular', status: 'OPTIMAL', confidencePct: 98, clinicalPearl: 'Kepatuhan arterial dan cadangan vasodilatasi endotel terjaga.' },
-            { code: 'PULMO', name: 'Pulmonologi & Respirasi', status: 'OPTIMAL', confidencePct: 96, clinicalPearl: 'Kapasitas ventilasi dan difusi O2 alveolar adekuat.' },
-            { code: 'ENDO', name: 'Endokrinologi & Metabolik', status: 'OPTIMAL', confidencePct: 94, clinicalPearl: 'Sensitivitas insulin perifer dan fleksibilitas mitokondria tinggi.' },
-            { code: 'NEURO', name: 'Neurologi & Autonomik', status: 'OPTIMAL', confidencePct: 97, clinicalPearl: 'Aktivasi tonus vagal dominan pada fase pemulihan parasimpatis.' },
-            { code: 'NEPHRO', name: 'Nefrologi & Hidrasi', status: 'OPTIMAL', confidencePct: 95, clinicalPearl: 'Filtrasi glomerulus stabil dan klirens metabolit normal.' },
-            { code: 'HEPATO', name: 'Gastroenterohepatologi', status: 'OPTIMAL', confidencePct: 93, clinicalPearl: 'Metabolisme lipid hepar dan sintesis glikogen optimal.' },
-          ],
-          consensusScore: res.consensusIndex ?? 96,
-          nashEquilibriumReached: res.nashEquilibriumReached ?? true,
+          available: true,
+          twelveSubspecialties: Array.isArray(res.subspecialties) ? res.subspecialties : [],
+          consensusScore: typeof res.consensusIndex === 'number' && Number.isFinite(res.consensusIndex) ? res.consensusIndex : null,
+          nashEquilibriumReached: Boolean(res.nashEquilibriumReached),
         };
       }
     }
   } catch {
-    // fallback
+    return { available: false, twelveSubspecialties: [], consensusScore: null, nashEquilibriumReached: false };
   }
-  return {
-    twelveSubspecialties: [
-      { code: 'CARDIO', name: 'Kardiologi & Vaskular', status: 'OPTIMAL', confidencePct: 98, clinicalPearl: 'Kepatuhan arterial dan cadangan vasodilatasi endotel terjaga.' },
-      { code: 'PULMO', name: 'Pulmonologi & Respirasi', status: 'OPTIMAL', confidencePct: 96, clinicalPearl: 'Kapasitas ventilasi dan difusi O2 alveolar adekuat.' },
-      { code: 'ENDO', name: 'Endokrinologi & Metabolik', status: 'OPTIMAL', confidencePct: 94, clinicalPearl: 'Sensitivitas insulin perifer dan fleksibilitas mitokondria tinggi.' },
-      { code: 'NEURO', name: 'Neurologi & Autonomik', status: 'OPTIMAL', confidencePct: 97, clinicalPearl: 'Aktivasi tonus vagal dominan pada fase pemulihan parasimpatis.' },
-      { code: 'NEPHRO', name: 'Nefrologi & Hidrasi', status: 'OPTIMAL', confidencePct: 95, clinicalPearl: 'Filtrasi glomerulus stabil dan klirens metabolit normal.' },
-      { code: 'HEPATO', name: 'Gastroenterohepatologi', status: 'OPTIMAL', confidencePct: 93, clinicalPearl: 'Metabolisme lipid hepar dan sintesis glikogen optimal.' },
-    ],
-    consensusScore: 96,
-    nashEquilibriumReached: true,
-  };
+  return { available: false, twelveSubspecialties: [], consensusScore: null, nashEquilibriumReached: false };
 }
 
 export interface EpiseismographRadarResult {
-  clusterAreaName: string;
-  alertLevel: 'GREEN_LOW' | 'YELLOW_MODERATE' | 'RED_ELEVATED';
-  respiratoryIndexTrend: string;
-  environmentalAirQualityAqi: number;
-  clinicalCommunityAdvice: string;
+  available: boolean;
+  clusterAreaName: string | null;
+  alertLevel: 'GREEN_LOW' | 'YELLOW_MODERATE' | 'RED_ELEVATED' | 'UNKNOWN';
+  respiratoryIndexTrend: string | null;
+  environmentalAirQualityAqi: number | null;
+  clinicalCommunityAdvice: string | null;
 }
 
 export function getEpiseismographCommunityRadar(): EpiseismographRadarResult {
+  const unavailable: EpiseismographRadarResult = {
+    available: false,
+    clusterAreaName: null,
+    alertLevel: 'UNKNOWN',
+    respiratoryIndexTrend: null,
+    environmentalAirQualityAqi: null,
+    clinicalCommunityAdvice: null,
+  };
   try {
     if (Core.evaluateWave153To160MorphoRoomAndEpiSeismograph) {
       const res = Core.evaluateWave153To160MorphoRoomAndEpiSeismograph();
       if (res) {
         return {
-          clusterAreaName: res.surveillanceCluster ?? 'Jabodetabek & Kota Penyangga',
-          alertLevel: res.alertLevel ?? 'GREEN_LOW',
-          respiratoryIndexTrend: res.respiratoryTrend ?? 'STABIL / TIDAK ADA OUTBREAK',
-          environmentalAirQualityAqi: res.aqi ?? 42,
-          clinicalCommunityAdvice: res.communityAdvice ?? 'Kondisi udara bersih, aman beraktivitas luar ruangan. Tetap jaga hidrasi.',
+          available: true,
+          clusterAreaName: typeof res.surveillanceCluster === 'string' ? res.surveillanceCluster : null,
+          alertLevel: res.alertLevel ?? 'UNKNOWN',
+          respiratoryIndexTrend: typeof res.respiratoryTrend === 'string' ? res.respiratoryTrend : null,
+          environmentalAirQualityAqi: typeof res.aqi === 'number' && Number.isFinite(res.aqi) ? res.aqi : null,
+          clinicalCommunityAdvice: typeof res.communityAdvice === 'string' ? res.communityAdvice : null,
         };
       }
     }
   } catch {
-    // fallback
+    return unavailable;
   }
-  return {
-    clusterAreaName: 'Wilayah Domisili (Terpantau)',
-    alertLevel: 'GREEN_LOW',
-    respiratoryIndexTrend: 'STABIL / TIDAK ADA OUTBREAK',
-    environmentalAirQualityAqi: 42,
-    clinicalCommunityAdvice: 'Kondisi lingkungan stabil. Pertahankan ventilasi alami dan higienitas rutin.',
-  };
+  return unavailable;
 }
 
 // ============================================================================
@@ -262,8 +220,10 @@ export function getEpiseismographCommunityRadar(): EpiseismographRadarResult {
 // ============================================================================
 
 export interface PublicGeneralReadinessResult {
-  readinessPercentage: number;
-  astralAmethystScore: number;
+  available: boolean;
+  readinessPercentage: number | null;
+  astralAmethystScore: number | null;
+  clinicallyReviewed: false;
   personaLabel: string;
   twentyFourHourCompanion: {
     morningAction: string;
@@ -273,7 +233,7 @@ export interface PublicGeneralReadinessResult {
   emergencyAccess: {
     spgdtAmbulansEmergencyPhone: string;
     kemenkesHaloSehatPhone: string;
-    nearestHospitalRadiusKm: number;
+    nearestHospitalRadiusKm: number | null;
   };
 }
 
@@ -282,9 +242,19 @@ export function getPublicGeneralReadinessData(): PublicGeneralReadinessResult {
     const readiness = Core.evaluatePublicGeneralReadinessScore ? Core.evaluatePublicGeneralReadinessScore() : null;
     const astral = Core.orchestratePublicHumanSession ? Core.orchestratePublicHumanSession() : null;
 
+    // Fix field name mismatch: evaluatePublicGeneralReadinessScore returns overallReadinessScore (never invent 100 or 94).
+    const readinessScore = typeof readiness?.overallReadinessScore === 'number' && Number.isFinite(readiness.overallReadinessScore)
+      ? readiness.overallReadinessScore
+      : null;
+    const astralScore = typeof astral?.astralHealthspanScore === 'number' && Number.isFinite(astral.astralHealthspanScore)
+      ? astral.astralHealthspanScore
+      : null;
+
     return {
-      readinessPercentage: readiness?.overallReadinessPct ?? 100,
-      astralAmethystScore: astral?.astralHealthspanScore ?? 94,
+      available: readinessScore !== null || astralScore !== null,
+      readinessPercentage: readinessScore,
+      astralAmethystScore: astralScore,
+      clinicallyReviewed: false,
       personaLabel: 'Masyarakat Produktif & Keluarga Nusantara',
       twentyFourHourCompanion: {
         morningAction: 'Awali pagi dengan 500ml air putih & 10 menit paparan sinar matahari pagi.',
@@ -294,13 +264,16 @@ export function getPublicGeneralReadinessData(): PublicGeneralReadinessResult {
       emergencyAccess: {
         spgdtAmbulansEmergencyPhone: '118 / 119',
         kemenkesHaloSehatPhone: '1500-567',
-        nearestHospitalRadiusKm: 1.8,
+        // No geolocation provider is connected here; never invent a hospital distance.
+        nearestHospitalRadiusKm: null,
       }
     };
   } catch {
     return {
-      readinessPercentage: 100,
-      astralAmethystScore: 94,
+      available: false,
+      readinessPercentage: null,
+      astralAmethystScore: null,
+      clinicallyReviewed: false,
       personaLabel: 'Masyarakat Produktif & Keluarga Nusantara',
       twentyFourHourCompanion: {
         morningAction: 'Awali pagi dengan 500ml air putih & 10 menit paparan sinar matahari pagi.',
@@ -310,7 +283,7 @@ export function getPublicGeneralReadinessData(): PublicGeneralReadinessResult {
       emergencyAccess: {
         spgdtAmbulansEmergencyPhone: '118 / 119',
         kemenkesHaloSehatPhone: '1500-567',
-        nearestHospitalRadiusKm: 1.8,
+        nearestHospitalRadiusKm: null,
       }
     };
   }

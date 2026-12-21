@@ -1,0 +1,75 @@
+name: Athletica GPS journey
+# Invictus Athletica: real browser + real app + real API, synthetic runner.
+# Runs on every PR that touches the GPS recorder, workout engine or Pace 4,
+# including stacked PRs, so each merge has browser evidence for its own change.
+on:
+  pull_request:
+    paths:
+      - 'src/components/fitness/GpsTracker.tsx'
+      - 'src/components/fitness/RouteMap.tsx'
+      - 'src/lib/gpsTracking.ts'
+      - 'src/domains/personal-health/engine/workout/**'
+      - 'src/pages/fitness/Pace4Panel.tsx'
+      - 'src/pages/fitness/RunReview.tsx'
+      - 'scripts/uji/run-review.mts'
+      - 'scripts/uji/pair-run.mts'
+      - 'src/pages/fitness/PusatLatihan.tsx'
+      - 'scripts/qa/athletica-gps-journey.mjs'
+      - '.github/workflows/athletica-journey.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'src/components/fitness/GpsTracker.tsx'
+      - 'src/domains/personal-health/engine/workout/**'
+      - 'src/pages/fitness/Pace4Panel.tsx'
+      - 'src/pages/fitness/RunReview.tsx'
+      - 'scripts/uji/run-review.mts'
+      - 'scripts/uji/pair-run.mts'
+      - 'scripts/qa/athletica-gps-journey.mjs'
+permissions:
+  contents: read
+jobs:
+  athletica-gps-journey:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm ci
+        working-directory: server
+      - name: Install browser
+        run: |
+          npm install --no-save --no-package-lock @playwright/test@1.55.0
+          bash "$GITHUB_WORKSPACE/scripts/ops/disable-thirdparty-apt-sources.sh"
+          npx playwright install --with-deps chromium
+      - name: Build frontend against the local API
+        run: VITE_API_URL=http://127.0.0.1:18790 npx vite build
+      - name: GPS run, pause, lap, GPX, reload recovery and Pace 4 in the browser
+        env:
+          QA_OUT: ${{ runner.temp }}/athletica-gps-journey-evidence.json
+        run: |
+          (cd server && OWNER_EMAIL=owner-athletica@example.com ALLOW_DEV_LOGIN=true CORS_ORIGINS=http://localhost:5190 \
+            PANACEA_DATA_FILE="$RUNNER_TEMP/athletica-data.json" PORT=18790 npx tsx src/index.ts > "$RUNNER_TEMP/athletica-server.log" 2>&1) &
+          npx vite preview --host 127.0.0.1 --port 5190 --strictPort > "$RUNNER_TEMP/athletica-preview.log" 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:18790/api/health >/dev/null && curl -fsS http://127.0.0.1:5190/ >/dev/null; then break; fi
+            sleep 1
+          done
+          QA_URL=http://localhost:5190/ node scripts/qa/athletica-gps-journey.mjs
+      - name: Check workout matching and recovery cases
+        run: server/node_modules/.bin/tsx --test scripts/uji/pair-run.mts scripts/uji/run-review.mts
+      - name: Restore locked dependencies after the temporary Playwright install
+        run: npm ci
+      - name: Verify full release build and bundle limits
+        run: npm run build
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: athletica-gps-journey-evidence
+          path: |
+            ${{ runner.temp }}/athletica-gps-journey-evidence.json
+            ${{ runner.temp }}/athletica-server.log

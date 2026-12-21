@@ -272,9 +272,13 @@ function EncryptedVault() {
     const enc = new TextEncoder()
     const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(text))
     const payload = { salt: buf2b64(salt.buffer), iv: buf2b64(iv.buffer), data: buf2b64(cipher) }
-    try { localStorage.setItem(VAULT_KEY, JSON.stringify(payload)) } catch { /* ignore */ }
-    setStatus('Encrypted and saved locally.')
-    setText(''); setDecrypted(null)
+    try {
+      localStorage.setItem(VAULT_KEY, JSON.stringify(payload))
+      setStatus('Encrypted and saved locally.')
+      setText(''); setDecrypted(null)
+    } catch {
+      setStatus('Could not save encrypted entry — browser storage may be full or disabled.')
+    }
   }
 
   const decrypt = async () => {

@@ -32,7 +32,7 @@ export function SignatureExperiencesWidget() {
       accent: 'text-cyan-200',
     },
     {
-      to: '/body-explorer?mode=workout-4d',
+      to: '/body-explorer?tab=workout-sim',
       eyebrow: 'MY MOVEMENT',
       title: 'Replay a workout',
       question: 'What happened while I moved?',

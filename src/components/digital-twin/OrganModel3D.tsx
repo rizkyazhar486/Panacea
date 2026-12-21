@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { visibleOrganBounds } from './visibleOrganBounds'
 import { layarBerubah, type TitikLayar } from '../../lib/layarBerubah'
 import { mulaiLoopTerjaga } from '../../lib/loopRenderTerjaga'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -163,13 +164,40 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
             }
           })
         }
+        const sourceNodes = organ.visibleSourceNodes ? new Set(organ.visibleSourceNodes) : null
+        const matched = new Set<string>()
         group.traverse((obj) => {
-          if ((obj as THREE.Mesh).isMesh) rapikanPermukaan(obj as THREE.Mesh)
+          if (!(obj as THREE.Mesh).isMesh) return
+          const sourceName = String(obj.userData.originalName || obj.name || '')
+          if (sourceNodes && !sourceNodes.has(sourceName)) {
+            obj.visible = false
+            return
+          }
+          matched.add(sourceName)
+          rapikanPermukaan(obj as THREE.Mesh)
         })
+        if (sourceNodes && matched.size !== sourceNodes.size) {
+          disposeOwnedObject3DResources(group)
+          group = null
+          setFatal('One or more reference structures are missing from this model.')
+          setLoading(false)
+          return
+        }
         // Model dinormalkan ke ukuran & titik pusat yang sama, karena berkas
         // aslinya tidak sepakat soal skala — tanpa ini ginjal bisa datang
         // sebesar otak.
-        const box = new THREE.Box3().setFromObject(group)
+        if (sourceNodes) {
+          // Keep the source scene transform intact; normalize a separate display group.
+          group = new THREE.Group().add(group)
+        }
+        const box = sourceNodes ? visibleOrganBounds(group) : new THREE.Box3().setFromObject(group)
+        if (sourceNodes && box.isEmpty()) {
+          disposeOwnedObject3DResources(group)
+          group = null
+          setFatal('The selected structures contain no visible geometry.')
+          setLoading(false)
+          return
+        }
         const size = box.getSize(new THREE.Vector3())
         const center = box.getCenter(new THREE.Vector3())
         const skala = 2.6 / Math.max(size.x, size.y, size.z, 0.001)
@@ -183,7 +211,7 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
         // "berkas terunduh" dari "model tergambar": unduhan berstatus 200 lalu
         // ditolak pemuat memberi nol di sini, tanpa satu pun galat jaringan.
         let jumlahMesh = 0
-        group.traverse((o) => { if ((o as THREE.Mesh).isMesh) jumlahMesh += 1 })
+        group.traverse((o) => { if (o.visible && (o as THREE.Mesh).isMesh) jumlahMesh += 1 })
         renderer.domElement.dataset.organMesh = String(jumlahMesh)
         setLoading(false)
       },
@@ -222,7 +250,7 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
       pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1
       pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1
       raycaster.setFromCamera(pointer, camera)
-      const kena = raycaster.intersectObject(group, true).find((h) => (h.object as THREE.Mesh).isMesh)
+      const kena = raycaster.intersectObject(group, true).find((h) => h.object.visible && (h.object as THREE.Mesh).isMesh)
       setBagian(namaBagianKena(kena?.object ?? null))
     }
     renderer.domElement.addEventListener('pointerdown', onDown)

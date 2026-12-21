@@ -71,19 +71,35 @@ function Daftar({ judul, isi, nomor }: { judul: string; isi?: string[]; nomor?: 
 function DetailPenyakit({ d, audience }: { d: OrganPenyakit; audience: Audience }) {
   const n = d.note
   const [artikel, setArtikel] = useState<PubmedArticle[] | null>(null)
+  const [artikelErr, setArtikelErr] = useState(false)
   const [memuat, setMemuat] = useState(false)
   const perluLiteratur = audience === 'professional' || audience === 'specialist'
+
+  useEffect(() => {
+    setArtikel(null)
+    setArtikelErr(false)
+  }, [d.nama])
 
   // Literatur diambil hanya untuk tingkat yang memang menampilkannya, dan
   // hanya sekali per penyakit yang dibuka — bukan untuk seluruh daftar.
   useEffect(() => {
-    if (!perluLiteratur || artikel !== null) return
+    if (!perluLiteratur || artikel !== null || artikelErr) return
+    let live = true
     setMemuat(true)
     api.searchPubmed(`${d.nama} review`)
-      .then((r) => setArtikel(r.articles))
-      .catch(() => setArtikel([]))
-      .finally(() => setMemuat(false))
-  }, [perluLiteratur, d.nama, artikel])
+      .then((r) => {
+        if (!live) return
+        setArtikelErr(false)
+        setArtikel(r.articles)
+      })
+      .catch(() => {
+        if (!live) return
+        setArtikelErr(true)
+        setArtikel(null)
+      })
+      .finally(() => { if (live) setMemuat(false) })
+    return () => { live = false }
+  }, [perluLiteratur, d.nama, artikel, artikelErr])
 
   if (!n) {
     return (
@@ -162,7 +178,10 @@ function DetailPenyakit({ d, audience }: { d: OrganPenyakit; audience: Audience 
         <div>
           <div className="t-mikro font-bold uppercase tracking-wide text-neutral-500">Current literature (PubMed, live)</div>
           {memuat && <p className="mt-0.5 text-xs text-neutral-500">Fetching indexed papers…</p>}
-          {artikel && artikel.length === 0 && !memuat && (
+          {artikelErr && !memuat && (
+            <p className="mt-0.5 text-xs text-amber-700 dark:text-amber-300" role="alert">Literature lookup failed right now, so PubMed availability is unknown.</p>
+          )}
+          {artikel && artikel.length === 0 && !memuat && !artikelErr && (
             <p className="mt-0.5 text-xs text-neutral-500">No PubMed results returned for this term right now.</p>
           )}
           {artikel && artikel.length > 0 && (

@@ -8,10 +8,15 @@ import { useOptionalStore } from '../../lib/store'
 import { useOptionalLongitudinalState } from '../../lib/useLongitudinalState'
 import { getVitals } from '../../lib/healthVitals'
 import {
+  IconActivity,
   IconBook,
   IconChat,
   IconEMR,
+  IconFood,
+  IconLeaf,
+  IconMoon,
   IconPlan,
+  IconRun,
   IconSettings,
   IconUser,
   IconUsers,
@@ -28,6 +33,16 @@ const INTELLIGENCE: Destination[] = [
   { label: 'AI-EMR', to: '/emr', icon: IconEMR },
   { label: 'Care Plan', to: '/care-episode', icon: IconPlan },
   { label: 'Materials', to: '/my-materials', icon: IconBook },
+]
+
+// Blueprint For You lane: wearables, sports coach, sleep, nutrition and
+// longevity, one tap each. These are links only; no clinical data is read here.
+const DAILY_HEALTH: Destination[] = [
+  { label: 'Wearables & Sync', to: '/sync', icon: IconActivity },
+  { label: 'Sports Coach', to: '/latihan?t=sportlab', icon: IconRun },
+  { label: 'Sleep', to: '/tubuh?t=alat-tidur', icon: IconMoon },
+  { label: 'Nutrition', to: '/gizi?t=makan', icon: IconFood },
+  { label: 'Longevity', to: '/longevity', icon: IconLeaf },
 ]
 
 const MOTIVATION = [
@@ -308,6 +323,7 @@ export function ForYouHub() {
             </Link>
           </section>
 
+          <DestinationRail label="Daily Health" items={DAILY_HEALTH} />
           <DestinationRail label="Clinical & Tools" items={INTELLIGENCE} />
         </aside>
       </div>

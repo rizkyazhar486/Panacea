@@ -4,6 +4,8 @@
 // Moving down a level is a semantic link, not a continuous spatial zoom: the liver sample is a real piece of mouse
 // liver, not a region cut from the reference body above it. Each specimen says so in `relation`.
 
+import { isRenalStructure, renalSpecimenId } from './renalPath.ts'
+
 export type ScaleLevelId = 'body' | 'tissue' | 'cell' | 'organelle' | 'molecule' | 'atom'
 
 export type SpecimenKind = 'mesh' | 'atoms'
@@ -49,6 +51,7 @@ export const SCALE_LEVELS: readonly ScaleLevel[] = [
 const OPEN_ORGANELLE = 'OpenOrganelle, Janelia COSEM (registry.opendata.aws/janelia-cosem)'
 const FIB_SEM = 'FIB-SEM volume electron microscopy at 4 nm voxels; organelles are machine-learning segmentations'
 const NOT_THIS_BODY = 'A real sample shown for its level; it is not taken from the reference body or from you.'
+const KIDNEY_CORTEX = 'OpenOrganelle, Janelia COSEM / CellMap, dataset jrc_mus-kidney (renal cortex, EM DOI 10.25378/janelia.16913035)'
 
 export const SPECIMENS: Readonly<Record<string, ScaleSpecimen>> = {
   'tissue-liver': {
@@ -89,10 +92,23 @@ export const SPECIMENS: Readonly<Record<string, ScaleSpecimen>> = {
     organism: 'Synthetic dodecamer', evidence: 'X-ray crystal structure, 1.9 Å (PDB 1BNA)', source: 'RCSB Protein Data Bank 1BNA', licence: 'CC0 1.0',
     extent: '≈4 nm long', relation: 'The double helix that stores every gene in the nucleus.',
   },
+  // Jalur ginjal: spesimen nyata dari korteks ginjal, atau molekul yang dibuat organel itu. Lihat renalPath.ts.
+  'organelle-kidney-cortex': {
+    id: 'organelle-kidney-cortex', name: 'Kidney organelles', label: 'Kidney cortex cell: mitochondria, lysosomes, peroxisomes, endosomes, nucleus, basement membrane', kind: 'mesh', url: '/scale/organelle-kidney-cortex.glb',
+    organism: 'Mouse (wild-type C57BL/6, 8 weeks)', evidence: 'FIB-SEM volume electron microscopy at 8 nm voxels; organelles traced by hand (ground-truth annotation crop156)',
+    source: KIDNEY_CORTEX, licence: 'CC BY 4.0',
+    extent: '≈2.4 µm: part of one cell, not a whole cell', relation: 'A real piece of kidney cortex, not taken from the reference body or from you. The source does not say which kidney cell type this piece sits in.',
+    classes: ['mito_seg', 'nucleus_seg', 'lyso_seg', 'perox_seg', 'endo_seg', 'bm_seg'],
+  },
+  atp: {
+    id: 'atp', name: 'ATP', label: 'ATP, adenosine triphosphate', kind: 'atoms', url: '/scale/atp-5957.json',
+    organism: 'Not applicable (small molecule)', evidence: 'Computed 3D conformer (PubChem CID 5957), not an experimental structure', source: 'NCBI PubChem CID 5957', licence: 'Public domain (US Government work)',
+    extent: '≈1.5 nm', relation: 'Made by mitochondria; kidney cells spend it on the transport work of filtering and reabsorbing.',
+  },
 }
 
 /** Molecules offered at the molecule level, in the order shown. */
-export const MOLECULE_CHOICES = ['hemoglobin', 'dna', 'actin', 'insulin'] as const
+export const MOLECULE_CHOICES = ['hemoglobin', 'dna', 'actin', 'insulin', 'atp'] as const
 
 const MOLECULE_BY_STRUCTURE: readonly (readonly [RegExp, (typeof MOLECULE_CHOICES)[number]])[] = [
   [/pancrea|islet/i, 'insulin'],
@@ -102,6 +118,11 @@ const MOLECULE_BY_STRUCTURE: readonly (readonly [RegExp, (typeof MOLECULE_CHOICE
 
 /** The specimen shown at a level, given what the person last tapped on the body (if anything). */
 export function specimenFor(level: ScaleLevelId, structureName: string | null, moleculeChoice: string | null = null): ScaleSpecimen | null {
+  // Ginjal tidak meminjam hati atau makrofag: tingkat tanpa spesimen ginjal dibiarkan kosong (lihat renalPath.ts).
+  if (isRenalStructure(structureName)) {
+    const id = renalSpecimenId(level, moleculeChoice)
+    return id && id in SPECIMENS ? SPECIMENS[id] : null
+  }
   switch (level) {
     case 'body':
       return null
@@ -127,9 +148,18 @@ export const ORGANELLE_STYLE: Readonly<Record<string, { label: string; color: st
   er_seg: { label: 'Endoplasmic reticulum', color: '#3fb8a0', opacity: 0.35 },
   golgi_seg: { label: 'Golgi apparatus', color: '#e8c547', opacity: 1 },
   pm_seg: { label: 'Plasma membrane', color: '#a9cbe8', opacity: 0.18 },
+  lyso_seg: { label: 'Lysosomes', color: '#d9577a', opacity: 1 },
+  perox_seg: { label: 'Peroxisomes', color: '#6cc04a', opacity: 1 },
+  endo_seg: { label: 'Endosomes', color: '#4f8fe0', opacity: 1 },
+  bm_seg: { label: 'Basement membrane', color: '#c9b79c', opacity: 0.45 },
 }
 
 /** One line for the stage, honesty first: a real sample, not the person on screen, then whose and under what licence. */
 export function provenanceLine(specimen: ScaleSpecimen): string {
-  return `Real sample, not this body · ${specimen.organism} · ${specimen.licence}`
+  return `${isComputed(specimen) ? 'Computed structure' : 'Real sample'}, not this body · ${specimen.organism} · ${specimen.licence}`
+}
+
+/** A computed conformer (not measured): it must never be called a real sample. */
+export function isComputed(specimen: ScaleSpecimen): boolean {
+  return specimen.evidence.startsWith('Computed')
 }

@@ -2,6 +2,7 @@ import type { Express, Request, Response } from 'express'
 import { requireAuth } from '../../auth.js'
 import { config } from '../../config.js'
 import {
+  aksesDaruratBerlaku,
   aksesSeluruhPasien,
   bolehAksesPasien,
   idPasienDicadangkan,
@@ -17,6 +18,7 @@ import {
   getOrchestrationSnapshot,
   getSettings,
   getTautan,
+  riwayatAksesDarurat,
   saveOrchestrationSnapshot,
   type User,
 } from '../../store.js'
@@ -85,7 +87,7 @@ function careTeamCandidateIds(patientId: string): string[] {
  * Canonical care-team authorization helper for orchestration and visit routes.
  * Reuses aksesKlinis + store care-team assignments; fails closed on unknown/reserved IDs.
  */
-export function canAccessCareTeamPatient(u: User, rawPatientId: string): boolean {
+export function canAccessCareTeamPatient(u: User, rawPatientId: string, now: Date = new Date()): boolean {
   const patientId = rawPatientId.trim()
   if (!patientId || idPasienDicadangkan(patientId)) return false
   if (aksesSeluruhPasien(u, isOwnerUser(u))) return true
@@ -94,7 +96,11 @@ export function canAccessCareTeamPatient(u: User, rawPatientId: string): boolean
     return true
   }
   if (!CARE_TEAM_ROLES.includes(u.role)) return false
-  return careTeamCandidateIds(patientId).some((candidateId) => dalamTimPerawatan(candidateId, u.id))
+  const candidates = careTeamCandidateIds(patientId)
+  if (candidates.some((candidateId) => dalamTimPerawatan(candidateId, u.id))) return true
+  if (u.role !== 'dokter') return false
+  const grants = riwayatAksesDarurat()
+  return candidates.some((candidateId) => aksesDaruratBerlaku(grants, candidateId, u.id, now))
 }
 
 function denyCareTeam(u: User, res: Response, action: string) {

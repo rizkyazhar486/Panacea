@@ -1241,22 +1241,29 @@ function EducationCard({ diagnosis }: { diagnosis: string }) {
   const { state, activePatient, saveEducation } = useStore()
   const sheet = state.education[activePatient.id]
   const [busy, setBusy] = useState(false)
+  const [genErr, setGenErr] = useState('')
   const subscribed = state.subscription.plan !== 'none'
 
   async function gen() {
     setBusy(true)
-    const vitals = state.vitals[activePatient.id] ?? []
-    const s = await generateEducation(
-      state.settings,
-      {
-        patient: activePatient,
-        latestVitals: vitals[vitals.length - 1],
-        supportive: state.supportive[activePatient.id] ?? [],
-      },
-      diagnosis,
-    )
-    saveEducation(activePatient.id, s)
-    setBusy(false)
+    setGenErr('')
+    try {
+      const vitals = state.vitals[activePatient.id] ?? []
+      const s = await generateEducation(
+        state.settings,
+        {
+          patient: activePatient,
+          latestVitals: vitals[vitals.length - 1],
+          supportive: state.supportive[activePatient.id] ?? [],
+        },
+        diagnosis,
+      )
+      saveEducation(activePatient.id, s)
+    } catch {
+      setGenErr('AI education generation is unavailable right now. No generic template was saved — author patient guidance manually.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -1276,6 +1283,7 @@ function EducationCard({ diagnosis }: { diagnosis: string }) {
           Automatic education generation is included in the subscription. You can still try it here.
         </div>
       )}
+      {genErr && <p role="alert" className="mb-3 rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 dark:bg-red-500/10 dark:text-red-300">{genErr}</p>}
       {!sheet ? (
         <p className="text-sm text-neutral-500">
           No education sheet yet. Press the button above to generate patient education about{' '}
@@ -1294,9 +1302,9 @@ function EducationDeck({ sheet }: { sheet: import('../../lib/types').EducationSh
     <div className="space-y-4">
       {/* Hero slide */}
       <div className="overflow-hidden rounded-2xl bg-gradient-to-br from-[#00BF63] to-[#0b7a4b] p-6 text-white">
-        <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-ink/70">Patient Education</div>
+        <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/80">Patient Education</div>
         <h3 className="mt-1 text-2xl font-extrabold leading-tight">{sheet.diagnosis}</h3>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink/90">{sheet.ringkas}</p>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/95">{sheet.ringkas}</p>
       </div>
 
       {/* Key actions — 1·2·3 cards */}

@@ -124,12 +124,13 @@ export function Owner() {
 function CompliancePanel() {
   const [audit, setAudit] = useState<AuditEntry[] | null>(null)
   const [sehat, setSehat] = useState<{ configured: boolean; env: string; note: string } | null>(null)
+  const [sehatErr, setSehatErr] = useState('')
   const [err, setErr] = useState('')
 
   useEffect(() => {
     if (!backendEnabled) return
     api.audit().then(setAudit).catch(() => setErr('Failed to load audit log (requires an active server).'))
-    api.satusehatStatus().then(setSehat).catch(() => {})
+    api.satusehatStatus().then(setSehat).catch(() => setSehatErr('Failed to load SATUSEHAT status from the server.'))
   }, [])
 
   const actionLabel: Record<string, string> = {
@@ -147,13 +148,17 @@ function CompliancePanel() {
           icon={<IconShield size={20} />}
           title="SATUSEHAT — Ministry of Health Interoperability"
           subtitle="Permenkes 24/2022 · FHIR R4 data exchange"
-          right={<Badge tone={sehat?.configured ? 'brand' : 'high'}>{sehat?.configured ? 'Connected' : 'Not configured'}</Badge>}
+          right={
+            <Badge tone={sehatErr ? 'critical' : !sehat ? 'neutral' : sehat.configured ? 'brand' : 'high'}>
+              {sehatErr ? 'Unavailable' : !sehat ? (backendEnabled ? 'Loading…' : 'Offline') : sehat.configured ? 'Connected' : 'Not configured'}
+            </Badge>
+          }
         />
         <div className="flex items-start gap-2 rounded-xl bg-neutral-50 p-3 text-sm text-neutral-600">
-          <span className={`mt-0.5 h-2.5 w-2.5 shrink-0 rounded-full ${sehat?.configured ? 'bg-brand' : 'bg-amber-400'}`} />
+          <span className={`mt-0.5 h-2.5 w-2.5 shrink-0 rounded-full ${sehatErr ? 'bg-red-500' : sehat?.configured ? 'bg-brand' : 'bg-amber-400'}`} />
           <div>
-            <div>{sehat?.note ?? (backendEnabled ? 'Loading status…' : 'Server not active.')}</div>
-            <div className="mt-0.5 text-[11px] text-neutral-500">Environment: {sehat?.env ?? 'sandbox'} · set SATUSEHAT_CLIENT_ID/SECRET on the server to enable.</div>
+            <div role={sehatErr ? 'alert' : undefined}>{sehatErr || (sehat?.note ?? (backendEnabled ? 'Loading status…' : 'Server not active.'))}</div>
+            <div className="mt-0.5 text-[11px] text-neutral-500">Environment: {sehat?.env ?? 'unknown'} · set SATUSEHAT_CLIENT_ID/SECRET on the server to enable.</div>
           </div>
         </div>
       </Card>
@@ -190,9 +195,14 @@ function CompliancePanel() {
 // Live platform metrics from the backend, refreshed on mount + every 30s.
 function RealtimeStats() {
   const [s, setS] = useState<Stats | null>(null)
+  const [err, setErr] = useState('')
+  const load = () => {
+    api.stats()
+      .then((next) => { setS(next); setErr('') })
+      .catch(() => setErr('Failed to load live statistics from the server.'))
+  }
   useEffect(() => {
     if (!backendEnabled) return
-    const load = () => api.stats().then(setS).catch(() => {})
     load()
     const id = setInterval(load, 30_000)
     return () => clearInterval(id)
@@ -212,10 +222,33 @@ function RealtimeStats() {
 
   return (
     <Card>
-      <SectionTitle icon={<IconChartUp size={20} />} title="Real-time Statistics" subtitle="Automatically refreshed every 30 seconds" right={<span className="flex items-center gap-1 text-[11px] font-bold text-brand-dark"><span className="h-2 w-2 animate-pulse rounded-full bg-brand" /> live</span>} />
-      {!s ? (
+      <SectionTitle
+        icon={<IconChartUp size={20} />}
+        title="Real-time Statistics"
+        subtitle="Automatically refreshed every 30 seconds"
+        right={
+          err ? (
+            <span className="flex items-center gap-1 text-[11px] font-bold text-red-600">
+              <span className="h-2 w-2 rounded-full bg-red-500" /> {s ? 'stale' : 'unavailable'}
+            </span>
+          ) : s ? (
+            <span className="flex items-center gap-1 text-[11px] font-bold text-brand-dark">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-brand" /> live
+            </span>
+          ) : (
+            <span className="text-[11px] font-semibold text-neutral-500">loading…</span>
+          )
+        }
+      />
+      {err && (
+        <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+          <span>{err}</span>
+          <button type="button" onClick={load} className="underline">Retry</button>
+        </div>
+      )}
+      {!s && !err ? (
         <SkeletonRows rows={2} />
-      ) : (
+      ) : !s ? null : (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {tiles.map((t) => (
@@ -608,8 +641,13 @@ function FeedbackInboxPanel() {
   function load() { api.listFeedback().then(setRows).catch(() => setErr('Failed to load (requires an Owner account).')) }
   useEffect(load, [])
   async function markRead(id: string) {
-    setRows((rs) => rs && rs.map((r) => (r.id === id ? { ...r, read: true } : r)))
-    try { await api.markFeedbackRead(id) } catch { /* ignore */ }
+    setErr('')
+    try {
+      await api.markFeedbackRead(id)
+      setRows((rs) => rs && rs.map((r) => (r.id === id ? { ...r, read: true } : r)))
+    } catch {
+      setErr('Could not mark message as read on the server — please retry.')
+    }
   }
   const unread = (rows ?? []).filter((r) => !r.read)
   return (
