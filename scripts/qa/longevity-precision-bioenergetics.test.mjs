@@ -52,6 +52,54 @@ test('Dynamic Longevity 1: Levine PhenoAge conforms to published Gompertz mortal
   assert.ok(highRiskAdult.phenotypicAgeDeltaYears >= 2.0);
   assert.equal(highRiskAdult.agingPaceCategory, 'accelerated-aging');
   assert.ok(highRiskAdult.tenYearMortalityRiskPercent > healthyAdult.tenYearMortalityRiskPercent);
+
+  // Fail-closed: zero, negative, or NaN biomarker inputs must throw instead of silently substituting healthy defaults.
+  assert.throws(
+    () => calculateLevinePhenoAge({
+      chronologicalAgeYears: 40,
+      albuminGPerDl: 4.5,
+      creatinineMgPerDl: 0,
+      serumGlucoseMgPerDl: 85,
+      cReactiveProteinMgPerL: 0.6,
+      lymphocytePercent: 32,
+      meanCellVolumeFl: 89,
+      redCellDistributionWidthPercent: 12.4,
+      alkalinePhosphataseUPerL: 65,
+      whiteBloodCellCount10e3PerUl: 5.8,
+    }),
+    /creatinineMgPerDl/,
+  );
+  assert.throws(
+    () => calculateLevinePhenoAge({
+      chronologicalAgeYears: Number.NaN,
+      albuminGPerDl: 4.5,
+      creatinineMgPerDl: 0.9,
+      serumGlucoseMgPerDl: 85,
+      cReactiveProteinMgPerL: 0.6,
+      lymphocytePercent: 32,
+      meanCellVolumeFl: 89,
+      redCellDistributionWidthPercent: 12.4,
+      alkalinePhosphataseUPerL: 65,
+      whiteBloodCellCount10e3PerUl: 5.8,
+    }),
+    /chronologicalAgeYears/,
+  );
+  // hs-CRP deviation contribution must match the clamped lnCrp used in xb (not an unclamped 0.1 fallback).
+  const clampedLowCrp = calculateLevinePhenoAge({
+    chronologicalAgeYears: 40,
+    albuminGPerDl: 4.5,
+    creatinineMgPerDl: 0.9,
+    serumGlucoseMgPerDl: 85,
+    cReactiveProteinMgPerL: 0.001,
+    lymphocytePercent: 32,
+    meanCellVolumeFl: 89,
+    redCellDistributionWidthPercent: 12.4,
+    alkalinePhosphataseUPerL: 65,
+    whiteBloodCellCount10e3PerUl: 5.8,
+  });
+  const crpRow = clampedLowCrp.biomarkerDeviations.find((b) => b.biomarker === 'hs-CRP');
+  assert.ok(crpRow);
+  assert.ok(Math.abs(crpRow.contributionScore - 0.0954 * Math.log(0.01)) < 1e-9);
 });
 
 test('Dynamic Longevity 2: Multi-organ biological age profiling identifies weakest link', () => {

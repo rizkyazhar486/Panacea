@@ -41,8 +41,10 @@ gagal('molekul-mengikuti-struktur-yang-diketuk', () => {
 gagal('setiap-spesimen-jujur-tentang-asal-dan-lisensi', () => {
   for (const s of Object.values(SPECIMENS)) {
     assert.ok(s.source && s.licence && s.organism && s.evidence && s.extent && s.relation, s.id)
-    assert.match(s.licence, /^(CC BY 4\.0|CC0 1\.0)$/, s.id)
-    assert.ok(provenanceLine(s).startsWith('Real sample, not this body'), s.id)
+    assert.match(s.licence, /^(CC BY 4\.0|CC0 1\.0|Public domain \(US Government work\))$/, s.id)
+    // A computed conformer is never called a real sample; everything measured is.
+    assert.ok(provenanceLine(s).startsWith(s.evidence.startsWith('Computed') ? 'Computed structure, not this body' : 'Real sample, not this body'), s.id)
+    if (s.licence.startsWith('Public domain')) assert.match(s.source, /^NCBI PubChem CID \d+$/, `${s.id}: domain publik hanya untuk PubChem`)
     if (s.kind === 'mesh') {
       assert.ok(s.classes?.length, `${s.id}: kelas legenda`)
       for (const c of [...(s.classes ?? []), ...(s.startHidden ?? [])]) assert.ok(ORGANELLE_STYLE[c], `${s.id}: gaya ${c}`)
@@ -60,8 +62,13 @@ gagal('berkas-aset-ada-dan-sesuai-klaim', () => {
     assert.ok(size > 1000 && size < 6_000_000, `${s.id}: ${size} byte`)
     if (s.kind === 'atoms') {
       const m = JSON.parse(readFileSync(path, 'utf8'))
-      assert.equal(m.licence, 'CC0 1.0 (wwPDB)', s.id)
-      assert.ok(s.source.endsWith(m.pdbId), `${s.id}: ${m.pdbId}`)
+      if (m.pubchemCid !== undefined) {
+        assert.equal(m.licence, 'Public domain (NCBI PubChem, US Government work)', s.id)
+        assert.ok(s.source.endsWith(` ${m.pubchemCid}`), `${s.id}: CID ${m.pubchemCid}`)
+      } else {
+        assert.equal(m.licence, 'CC0 1.0 (wwPDB)', s.id)
+        assert.ok(s.source.endsWith(m.pdbId), `${s.id}: ${m.pdbId}`)
+      }
       assert.equal(m.xyz.length, m.element.length * 3, s.id)
       assert.equal(m.chain.length, m.element.length, s.id)
       assert.ok(!m.residue.includes('HOH'), `${s.id}: air sudah dibuang`)

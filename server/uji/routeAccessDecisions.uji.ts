@@ -38,6 +38,8 @@ const PUBLIC: readonly string[] = [
   'GET /api/posts',
   'GET /api/push/key',
   'GET /api/sports/f1',
+  'GET /api/visual-consult/shared/:token',
+  'POST /api/visual-consult/shared/:token/teach-back',
   'GET /api/sports/leagues',
   'GET /api/sports/motogp',
   'GET /api/sports/scores',
@@ -71,6 +73,7 @@ const SESSION: readonly string[] = [
   'GET /api/care/plans',
   'GET /api/clinical',
   'GET /api/clinical-calculators/access',
+  'GET /api/subscriptions/me',
   'GET /api/clinical/encounters/:patientId',
   'GET /api/clinical/links',
   'GET /api/clinical/record-history/:patientId',
@@ -143,6 +146,8 @@ const SESSION: readonly string[] = [
   'POST /api/push/subscribe',
   'POST /api/push/test',
   'POST /api/push/unsubscribe',
+  'POST /api/subscriptions/purchase-pnc',
+  'POST /api/subscriptions/purchase-pnc/v2',
   'POST /api/reminders',
   'POST /api/second-opinion',
   'POST /api/translate',
@@ -159,6 +164,13 @@ const SESSION: readonly string[] = [
 ]
 
 const CLINICIAN: readonly string[] = [
+  'GET /api/visual-consult/catalog',
+  'GET /api/visual-consult/sessions',
+  'POST /api/visual-consult/sessions',
+  'POST /api/visual-consult/sessions/:id/approve',
+  'POST /api/visual-consult/sessions/:id/revoke',
+  'POST /api/visual-consult/sessions/:id/responses/:rid/review',
+  'POST /api/clinical/break-glass',
   'GET /api/clinical/patient/:patientId/link-status',
   'GET /api/ai/codemax/environment',
   'POST /api/ai/codemax/doctor-emr',
@@ -186,6 +198,7 @@ const CLINICIAN: readonly string[] = [
 const OWNER: readonly string[] = [
   'GET /api/applications',
   'GET /api/audit',
+  'GET /api/audit/verify',
   'GET /api/connect/tinjau',
   'GET /api/doctors',
   'GET /api/feedback',
@@ -195,6 +208,7 @@ const OWNER: readonly string[] = [
   'GET /api/stats',
   'GET /api/validation/ledger',
   'GET /api/wallet/topups',
+  'GET /api/wallet/withdrawals',
   'POST /api/ai/operator',
   'POST /api/applications/decide',
   'POST /api/connect/tinjau/kredit',
@@ -207,6 +221,7 @@ const OWNER: readonly string[] = [
   'POST /api/notify/user',
   'POST /api/push/broadcast',
   'POST /api/wallet/topups/decide',
+  'POST /api/wallet/withdrawals/:id/reconcile',
 ]
 
 const DATA_GATED: readonly string[] = [
@@ -269,13 +284,19 @@ try {
     }
   }
 
+  // The global limiter allows 300 API calls per minute per process; a restart on the same data file resets it and keeps every account.
+  await running.restart()
+
   // 5. CLINICIAN routes refuse patients and unverified doctors; a verified doctor passes the role gate (any other outcome, e.g. 400/404 for the empty body).
   for (const key of CLINICIAN) {
     for (const [who, account] of [['patient', patient], ['unverified doctor', unverified]] as const) {
       assert.equal(await status(key, account.token), 403, `${who} ${key}`)
     }
-    const passed = await status(key, doctor.token)
-    assert.ok(passed !== 401 && passed !== 403, `verified doctor must pass the role gate of ${key} (got ${passed})`)
+    const { method, path, body } = concrete(key)
+    const r = await call(method, path, doctor.token, body)
+    // Care team (2026-12-13): a verified doctor passes the ROLE gate, then may be refused for a patient outside the care team.
+    const careTeamRefusal = r.status === 403 && (r.body as { error?: string } | undefined)?.error === 'no access to this patient record'
+    assert.ok(r.status !== 401 && (r.status !== 403 || careTeamRefusal), `verified doctor must pass the role gate of ${key} (got ${r.status})`)
   }
 
   // 6. HANDLER_AUTH routes that can be probed anonymously refuse without credentials.

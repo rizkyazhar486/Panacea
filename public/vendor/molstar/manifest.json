@@ -1,0 +1,15 @@
+{
+  "package": "molstar",
+  "version": "5.14.0",
+  "licence": "MIT",
+  "source": "https://github.com/molstar/molstar",
+  "tarball": "https://registry.npmjs.org/molstar/-/molstar-5.14.0.tgz",
+  "integrity": "sha512-ApmUlkulVo7Op2ZyIqxsZyoJTvi4xhS012E8g09VnbPJ7YfGsxO9vkzkoBAxm+4jEiobgtbjrFgLTcjYqEXfYg==",
+  "generatedBy": "scripts/bangun/ambil-molstar.mjs",
+  "citation": "Sehnal D et al. Mol* Viewer: modern web app for 3D visualization and analysis of large biomolecular structures. Nucleic Acids Res 2021;49:W431-W437.",
+  "files": {
+    "molstar.js": "53792e6a36f2fa219bf16d860737ccbaac89a14a7faf5c343797024e74f34ac4",
+    "molstar.css": "22fbf73b75c11ef57687d08437c95dbfe8430ea895264f6da2b9b01e28bacc49",
+    "LICENSE": "aa42900c6ea7bfcf22d25a4c369025e01a526c66501fd9193f9a8aecee7a0753"
+  }
+}

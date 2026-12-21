@@ -113,8 +113,6 @@ assert.equal(cariKoersi('x\ny\nz = Number(q) || 0')[0]!.baris, 3, 'nomor baris b
 export const DAFTAR_IZIN: readonly { berkas: string; potongan: string; alasan: string }[] = [
   { berkas: 'src/lib/ringkasan.ts', potongan: 'Number(localStorage.getItem(KUNCI_JEDA) || 0)', alasan: 'Stempel waktu pengiriman terakhir; 0 berarti "belum pernah dikirim" dan memang harus mengizinkan kiriman pertama.' },
   { berkas: 'src/components/tiles/UbinLanjutan.tsx', potongan: 'Number(localStorage.getItem(KUNCI_DUDUK) || 0)', alasan: 'Waktu mulai duduk; 0 berarti belum ada, lalu langsung dijaga `v > 0 ? v : Date.now()`.' },
-  { berkas: 'src/components/dashboard/PanaceaGrowthWidgets.tsx', potongan: 'Number(localStorage.getItem(SHARE_KEY) || 0)', alasan: 'Penghitung peristiwa berbagi: nol berbagi adalah nol yang benar, bukan pengukuran yang hilang.' },
-  { berkas: 'src/components/dashboard/PanaceaGrowthWidgets.tsx', potongan: 'Number(localStorage.getItem(SHARE_KEY) || 0) || 0', alasan: 'Sama: penghitung berbagi, dijepit nonnegatif.' },
   { berkas: 'src/domains/clinical-operations/model/poliPatientFlow.ts', potongan: 'Number(part ?? 0)', alasan: 'Grup regex opsional (offset zona waktu) hanya untuk pemeriksaan rentang; waktu sebenarnya berasal dari Date.parse atas stempel yang wajib berzona.' },
   { berkas: 'src/lib/hadis.ts', potongan: 'Number(d.metadata?.last_hadithnumber ?? 0)', alasan: 'Jumlah hadis dari metadata kitab, dengan cadangan `|| list.length`; konten referensi, bukan pengukuran pengguna.' },
 ]

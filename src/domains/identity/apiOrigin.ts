@@ -15,10 +15,13 @@ function normalizeOrigin(url: string): string {
   return url.trim().replace(/\/+$/, '')
 }
 
-/** True only for PanaceaMed's real Cloudflare production/preview hosts (anti-spoofing). */
+// Workers preview aliases and deployment-specific URLs both prefix the Worker name.
+function isPreview(host: string): boolean {
+  return /^[a-z0-9-]+-panacea\.[a-z0-9-]+\.workers\.dev\.?$/i.test(host.trim())
+}
 export function isProductionEdgeHost(hostname: string): boolean {
   const host = hostname.trim().toLowerCase().replace(/\.$/, '')
-  if (!host) return false
+  if (!host || isPreview(host)) return false
   if (PRODUCTION_EXACT_HOSTS.has(host)) return true
   if (host.endsWith('.panaceamed.id') && host.length > '.panaceamed.id'.length) return true
   if (host.endsWith('.workers.dev') && host.length > '.workers.dev'.length) return true
@@ -29,6 +32,7 @@ export function resolveApiOrigin(
   configuredUrl: string | undefined | null,
   browserHostname = '',
 ): string {
+  if (isPreview(browserHostname)) return ''
   if (typeof configuredUrl === 'string' && configuredUrl.trim().length > 0) {
     return normalizeOrigin(configuredUrl)
   }

@@ -213,7 +213,7 @@ export function WorkoutHistory() {
           <p className="mt-2 text-[12px] leading-relaxed text-neutral-600 dark:text-neutral-300">
             {hr.asal === 'asumsi-usia' ? (
               <>
-                Set your age on <Link to="/profil" className="font-semibold text-ink underline dark:text-white">your profile</Link> to
+                Set your age on <Link to="/profile" className="font-semibold text-ink underline dark:text-white">your profile</Link> to
                 replace the stand-in, or record a session that reaches your real maximum — a recorded peak always wins over any formula.
               </>
             ) : (

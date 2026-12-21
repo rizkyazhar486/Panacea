@@ -8,6 +8,7 @@ import {
 import type { EMRRecord, VitalSign } from '../../lib/types'
 import type { CareSetting, ExecutionMode } from '../../domains/clinical-operations/engine/clinicalToClaimShieldEngine'
 import { SearchableSelect } from '../ui/SearchableSelect'
+import { api } from '../../lib/api'
 
 export interface CodeMaxDoctorSdkConsoleProps {
   readonly record: EMRRecord
@@ -98,22 +99,13 @@ export default function CodeMaxDoctorSdkConsole({
         transport:
           backendEnabled && connectivity !== 'OFFLINE'
             ? async (req) => {
-                const res = await fetch('/api/ai/codemax/doctor-emr', {
-                  method: 'POST',
-                  credentials: 'include',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({
-                    encounterId: req.encounterId,
-                    careSetting: req.careSetting,
-                    rawClinicalNote: req.rawClinicalNote,
-                    ambientExposure: req.environment.ambientExposure,
-                    vitals: req.vitals,
-                  }),
+                const data = await api.codemaxDoctorEmr({
+                  encounterId: req.encounterId,
+                  careSetting: req.careSetting,
+                  rawClinicalNote: req.rawClinicalNote,
+                  ambientExposure: req.environment.ambientExposure,
+                  vitals: req.vitals,
                 })
-                if (!res.ok) throw new Error(`codemax_http_${res.status}`)
-                const data = (await res.json()) as {
-                  result?: { modelRouteUsed?: string; remoteSynthesisHint?: string }
-                }
                 return {
                   modelSlug: data.result?.modelRouteUsed ?? 'panacea/codemax-clinical-v1',
                   clinicalSynthesisHint: data.result?.remoteSynthesisHint,

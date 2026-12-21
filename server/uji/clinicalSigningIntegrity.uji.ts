@@ -3,7 +3,7 @@
 // So a record must never carry a client-asserted review claim, and only a verified clinician can produce signed state.
 // Synthetic fixtures; doctor verification is a workflow fixture, not clinical approval.
 import assert from 'node:assert/strict'
-import { startIsolatedServer } from './support/isolatedServer.ts'
+import { startIsolatedServer, assignCareTeam } from './support/isolatedServer.ts'
 
 const ownerEmail = 'signing-owner@localhost.test'
 const running = await startIsolatedServer('signing-integrity', ownerEmail)
@@ -19,6 +19,8 @@ try {
   const alice = await login('signing-alice@localhost.test', 'pasien')
   const bob = await login('signing-bob@localhost.test', 'pasien')
   assert.equal((await call('POST', `/api/doctors/${doctor.user.id}/verify`, owner.token, { status: 'verified' })).status, 200)
+  // Tim perawatan (2026-12-13): dokter hanya membaca/menulis pasien yang ditugaskan pemilik.
+  await assignCareTeam(call, owner.token, doctor.user.id, [alice, bob].map((a) => `self-u-${a.user.id}`))
   const patientId = `self-u-${alice.user.id}`
   assert.equal((await call('POST', '/api/clinical/patient', alice.token, { patient: { id: patientId, name: 'Synthetic signing patient', sex: 'P', dob: '1990-01-01', mrn: 'synthetic-signing-mrn', allergies: [], chronicConditions: [], riskFlags: [] } })).status, 200, 'a patient creates only her own primary record')
 

@@ -28,6 +28,7 @@ export function NotificationBell() {
   const [smartItems, setSmartItems] = useState(loadNotificationHistory)
   const [open, setOpen] = useState(false)
   const [serverError, setServerError] = useState(false)
+  const [markReadError, setMarkReadError] = useState(false)
   const [loading, setLoading] = useState(false)
   const [expanded, setExpanded] = useState<string | null>(null)
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null)
@@ -118,10 +119,14 @@ export function NotificationBell() {
     if (!next) return
     load()
     if (backendEnabled && unread > 0) {
-      api.markNotificationsRead().catch(() => {})
-      // Keep the badge long enough for the user to perceive which entries were
-      // new, then mirror the successful optimistic read locally.
-      window.setTimeout(() => setServerItems((prev) => prev.map((n) => ({ ...n, read: true }))), 800)
+      setMarkReadError(false)
+      api.markNotificationsRead()
+        .then(() => {
+          // Keep the badge long enough for the user to perceive which entries were
+          // new, then mirror the confirmed server read state locally.
+          window.setTimeout(() => setServerItems((prev) => prev.map((n) => ({ ...n, read: true }))), 800)
+        })
+        .catch(() => setMarkReadError(true))
     }
   }
 
@@ -171,6 +176,12 @@ export function NotificationBell() {
         {serverError && (
           <div className="mx-3 mt-3 shrink-0 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] font-medium leading-relaxed text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100">
             Server history could not refresh. Local smart and achievement history below is still available.
+          </div>
+        )}
+
+        {markReadError && (
+          <div role="alert" className="mx-3 mt-2 shrink-0 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[10px] font-medium leading-relaxed text-amber-900 dark:border-amber-400/20 dark:bg-amber-400/10 dark:text-amber-100">
+            Could not mark notifications as read on the server. Unread items remain marked until you reopen and retry.
           </div>
         )}
 

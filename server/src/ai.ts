@@ -1,11 +1,22 @@
 import type { Request, Response } from 'express'
 import type { User } from './store.js'
-import { balance, credit, getStats, listManualTopups, listDoctors, getAudit } from './store.js'
+import {
+  finalizeAiConsultDurable,
+  getStats,
+  listManualTopups,
+  listDoctors,
+  getAudit,
+  reserveAiConsultDurable,
+} from './store.js'
+import { aiConsultFingerprint, parseAiConsultIdempotencyKey } from './domains/payments/aiConsultLedger.js'
 import { config } from './config.js'
 import { MAX_AI_SYSTEM_CHARS, toPublicAiFailure, validateAiProxyRequest } from './aiRequestPolicy.js'
 import { inspectExternalAiEgress } from './domains/security/clinicalAiEgressGuard.js'
 import { buildAnthropicRequest, CLAUDE_MODELS, readAnthropicText, type AnthropicResponse } from './domains/ai/anthropicModels.js'
 import { buildSyntheticClinicalContext } from './domains/clinical/syntheticClinicalRag.js'
+import { callLoopbackModel, dispatchAiRuntime, resolveAiRuntime } from './domains/ai/localRuntime.js'
+
+const aiRuntime = resolveAiRuntime(process.env)
 
 // Server-side Claude proxy — keeps the Anthropic key on the server so AI works
 // for every signed-in user without anyone pasting a key in the browser.
@@ -47,11 +58,21 @@ const CHAT_MODEL = process.env.AI_CHAT_MODEL || 'google/gemini-3.5-flash'
 const EMR_MODEL = process.env.AI_EMR_MODEL || 'z-ai/glm-5.2'
 
 export function aiConfigured(): boolean {
+  if (aiRuntime.mode !== 'external') return aiRuntime.mode === 'local-only'
   return Boolean(process.env.ANTHROPIC_API_KEY || OPENROUTER_KEY)
+}
+
+/** Label model aktif untuk jejak klinis bila runtime dibatasi kebijakan; undefined = profil publik/eksternal. */
+export function aiRuntimeModelLabel(): string | undefined {
+  if (aiRuntime.mode === 'local-only') return `local/${aiRuntime.model}`
+  if (aiRuntime.mode === 'disabled') return 'disabled-by-policy'
+  return undefined
 }
 
 // Human-readable summary of the active AI provider/models (for startup logging).
 export function aiStatus(): string {
+  if (aiRuntime.mode === 'local-only') return 'local-only (loopback; no external fallback)'
+  if (aiRuntime.mode === 'disabled') return 'disabled by server policy'
   if (OPENROUTER_KEY) return `LIVE via OpenRouter — chat: ${CHAT_MODEL}, EMR/edu: ${EMR_MODEL}`
   if (process.env.ANTHROPIC_API_KEY) return 'LIVE via Anthropic (server key)'
   return 'off (clients use own key / demo)'
@@ -69,6 +90,7 @@ function toOpenAIContent(content: string | any[]): any {
 }
 
 async function callOpenRouter(model: string, system: string, messages: Msg[], maxTokens: number, json = false): Promise<string> {
+  if (aiRuntime.mode !== 'external') throw new Error('ai_runtime_disabled')
   // Defense-in-depth: enforce fail-closed egress inspection on OpenRouter transport directly
   const egress = inspectExternalAiEgress(system, messages)
   if (!egress.ok) {
@@ -107,6 +129,14 @@ async function callOpenRouter(model: string, system: string, messages: Msg[], ma
 // Shared AI call. Routes to OpenRouter when configured (heavier "opus" requests
 // → AI-EMR model/GLM, others → fast chat model/Gemini), else to Anthropic.
 async function callAnthropic(model: string, system: string, messages: Msg[], maxTokens: number, json = false): Promise<string> {
+  return dispatchAiRuntime(aiRuntime,
+    (local) => callLoopbackModel(local, system, messages, maxTokens, json),
+    () => callExternalAi(model, system, messages, maxTokens, json),
+  )
+}
+
+async function callExternalAi(model: string, system: string, messages: Msg[], maxTokens: number, json: boolean): Promise<string> {
+  if (aiRuntime.mode !== 'external') throw new Error('ai_runtime_disabled')
   const egress = inspectExternalAiEgress(system, messages)
   if (!egress.ok) {
     throw new Error(`${egress.error}:${egress.reason}`)
@@ -263,17 +293,44 @@ export async function aiConsult(req: Request, res: Response) {
   if (!aiConfigured()) return res.status(503).json({ error: 'ai_not_configured' })
   const user = (req as Request & { user: User }).user
   const price = config.aiConsultPnc
-  if (balance(user.id) < price) {
-    return res.status(402).json({ error: 'insufficient_balance', price, balance: balance(user.id) })
-  }
+  const body = (req.body ?? {}) as { messages?: unknown; idempotencyKey?: unknown }
   const checked = validateAiProxyRequest({
     system: CONSULT_SYSTEM,
-    messages: (req.body as { messages?: unknown }).messages,
+    messages: body.messages,
     max_tokens: 3000,
   })
   if (!checked.ok) {
     return res.status(checked.status).json({ error: checked.error, reason: checked.reason })
   }
+  const parsedKey = parseAiConsultIdempotencyKey(req.header('Idempotency-Key') ?? body.idempotencyKey)
+  if (!parsedKey.ok) return res.status(400).json({ error: parsedKey.error })
+
+  const fingerprint = aiConsultFingerprint(checked.value.system, checked.value.messages, checked.value.maxTokens, price)
+  // Phase 1: Durably debit and record `reserved` hold BEFORE invoking paid AI generation.
+  const reserved = await reserveAiConsultDurable({
+    userId: user.id,
+    pricePnc: price,
+    fingerprint,
+    idempotencyKey: parsedKey.key,
+  })
+  if (reserved.kind === 'error') {
+    return res.status(reserved.status).json({
+      error: reserved.error,
+      ...(reserved.status === 402 ? { price, balance: reserved.balance } : {}),
+      ...(reserved.consultId ? { consultId: reserved.consultId } : {}),
+    })
+  }
+  if (reserved.kind === 'replay') {
+    return res.json({
+      text: reserved.record.resultText ?? '',
+      charged: reserved.record.pricePnc,
+      balance: reserved.balance,
+      consultId: reserved.record.id,
+      replayed: true,
+    })
+  }
+
+  const consultId = reserved.record.id
   try {
     const text = await callAnthropic(
       CLAUDE_MODELS.reasoning,
@@ -281,10 +338,19 @@ export async function aiConsult(req: Request, res: Response) {
       checked.value.messages as Msg[],
       checked.value.maxTokens,
     )
-    // Charge only after a successful generation.
-    credit(user.id, -price, 'purchase', 'Konsultasi AI Mendalam')
-    res.json({ text, charged: price, balance: balance(user.id) })
+    const settled = await finalizeAiConsultDurable({
+      consultId,
+      targetStatus: 'settled',
+      resultText: text,
+    })
+    const outBal = settled.kind === 'ok' || settled.kind === 'conflict' ? settled.balance : reserved.balance
+    res.json({ text, charged: price, balance: outBal, consultId })
   } catch (e) {
+    await finalizeAiConsultDurable({
+      consultId,
+      targetStatus: 'refunded',
+      reason: 'upstream_ai_error',
+    }).catch(() => {})
     respondWithSafeAiFailure(res, e)
   }
 }
@@ -397,7 +463,7 @@ export async function aiOperator(req: Request, res: Response) {
       return respondWithSafeAiFailure(res, e)
     }
   }
-  if (mode in DEPARTMENT_SYSTEM) {
+  if (typeof mode === 'string' && Object.hasOwn(DEPARTMENT_SYSTEM, mode)) {
     try {
       const { context } = buildOperatorContext()
       const text = await callAnthropic(CLAUDE_MODELS.standard, DEPARTMENT_SYSTEM[mode], [{ role: 'user', content: context }], 1600)

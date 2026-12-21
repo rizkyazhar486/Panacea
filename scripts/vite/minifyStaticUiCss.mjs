@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { transformWithEsbuild } from 'vite'
 import { gabungCssStatisDiDist } from './bundleStaticUiCss.mjs'
+import { gabungJsStatisDiDist } from './bundleStaticUiJs.mjs'
 
 /**
  * Minify comment and redundant whitespace in built static `ui-iterations/*.css`
@@ -68,6 +69,15 @@ export function minifyStaticUiCss() {
         console.log(`[ui-css] ${hasil.lapisan} lapisan -> ${hasil.nama} (${hasil.bytes} B)`)
       } else {
         console.log(`[ui-css] penggabungan dilewati: ${hasil.alasan}`)
+      }
+      // Lapisan JS statis digabung setelah CSS, berurutan di hook yang sama:
+      // closeBundle berjalan paralel antar-plugin, dan keduanya menulis ulang
+      // dist/index.html, jadi plugin terpisah akan saling menimpa.
+      const hasilJs = gabungJsStatisDiDist(outDir)
+      if (hasilJs.digabung) {
+        console.log(`[ui-js] ${hasilJs.lapisan} lapisan -> ${hasilJs.nama} (${hasilJs.bytes} B)`)
+      } else {
+        console.log(`[ui-js] penggabungan dilewati: ${hasilJs.alasan}`)
       }
     },
   }

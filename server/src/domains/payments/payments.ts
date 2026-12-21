@@ -4,9 +4,10 @@ import crypto from 'node:crypto'
 import midtransClient from 'midtrans-client'
 import { config, features } from '../../config.js'
 import { currentUser } from '../../auth.js'
-import { credit, createOrder, getOrder, setOrderStatus, getUser, saveSettings, isEarlyAdopter, EARLY_ADOPTER_DISCOUNT, CLINICAL_CALC_PRICE_IDR, uid, type Order, type User } from '../../store.js'
+import { credit, createOrder, getOrder, getSettings, setOrderStatus, getUser, saveSettings, isEarlyAdopter, EARLY_ADOPTER_DISCOUNT, CLINICAL_CALC_PRICE_IDR, type Order, type User } from '../../store.js'
 import { notify } from '../push/push.js'
 import { sendReceipt } from '../identity/email.js'
+import { extendExpiry } from './subscriptions.js'
 
 // Fixed-price purposes (IDR) — paid directly, not priced per-PNC.
 const FIXED_PRICE: Record<string, number> = {
@@ -16,9 +17,12 @@ const FIXED_PRICE: Record<string, number> = {
 }
 
 // Activate a chronic subscription in the user's server-side settings.
-function activateChronic(userId: string, purpose: string) {
+export function activateChronic(userId: string, purpose: string, now = new Date()) {
   if (purpose === 'chronic_lifetime') saveSettings(userId, { chronicLifetime: true })
-  else if (purpose === 'chronic_monthly') saveSettings(userId, { chronicSubExpires: new Date(Date.now() + 30 * 86400000).toISOString() })
+  else if (purpose === 'chronic_monthly') {
+    const current = getSettings(userId).chronicSubExpires
+    saveSettings(userId, { chronicSubExpires: extendExpiry(current, now, 30) })
+  }
 }
 
 // Apply a successful order: chronic subscriptions/feature unlocks activate
@@ -75,7 +79,7 @@ export function normalizeTopUpPnc(value: unknown, tokenToIdr: number): number | 
 export async function createPayment(req: Request, res: Response) {
   const user = (req as Request & { user: User }).user
   const { amountPnc, method, purpose } = req.body as { amountPnc?: number; method?: string; purpose?: string }
-  const isFixed = !!purpose && purpose in FIXED_PRICE
+  const isFixed = typeof purpose === 'string' && Object.hasOwn(FIXED_PRICE, purpose)
   const normalizedPnc = isFixed ? 0 : normalizeTopUpPnc(amountPnc, config.tokenToIdr)
   if (normalizedPnc === undefined) return res.status(400).json({ error: 'invalid_amount' })
   const pnc = normalizedPnc
@@ -83,8 +87,8 @@ export async function createPayment(req: Request, res: Response) {
   // Early-adopter promo: first 25 emails get 75% off everything (PNC still full).
   const early = isEarlyAdopter(user.id)
   const amountIdr = early ? Math.max(1000, Math.round(baseIdr * (1 - EARLY_ADOPTER_DISCOUNT))) : baseIdr
-  const orderId = 'PMD-' + uid().slice(0, 14)
-  createOrder({ id: orderId, userId: user.id, amountPnc: pnc, amountIdr, method: method || 'QRIS', status: 'pending', createdAt: new Date().toISOString(), purpose: purpose || 'topup' })
+  const orderId = 'PMD-' + crypto.randomBytes(8).toString('hex')
+  createOrder({ id: orderId, userId: user.id, amountPnc: pnc, amountIdr, method: method || 'QRIS', status: 'pending', createdAt: new Date().toISOString(), purpose: isFixed ? purpose! : 'topup' })
 
   if (!snap) {
     // Mock mode: frontend calls /confirm to simulate a successful gateway callback.
@@ -106,8 +110,9 @@ export async function createPayment(req: Request, res: Response) {
       item_details: [item],
     })
     res.json({ live: true, orderId, token: tx.token, redirectUrl: tx.redirect_url, clientKey: config.midtrans.clientKey })
-  } catch (e) {
-    res.status(502).json({ error: 'midtrans_error', detail: String(e) })
+  } catch {
+    setOrderStatus(orderId, 'failed')
+    res.status(502).json({ error: 'midtrans_error' })
   }
 }
 
@@ -185,6 +190,7 @@ export function evaluatePaymentNotification(
  * before timingSafeEqual, which requires equal-length buffers.
  */
 export function verifyPaymentSignature(body: Record<string, string>, serverKey: string): boolean {
+  if (typeof serverKey !== 'string' || serverKey.trim() === '') return false
   const provided = String(body.signature_key ?? '').trim()
   if (!/^[0-9a-f]{128}$/i.test(provided)) return false
 

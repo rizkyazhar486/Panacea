@@ -3,11 +3,11 @@ import { useStore } from '../../lib/store'
 import { Card, SectionTitle, Badge, Button, SearchableSelect } from '../../components/ui'
 import { IconShield, IconSparkle, IconCheck } from '../../components/icons'
 import { verifyMaterial } from '../../lib/ai'
-import { api, backendEnabled } from '../../lib/api'
+import { backendEnabled } from '../../lib/api'
 import type { Material } from '../../lib/types'
 
 const statusLabel: Record<Material['status'], { label: string; tone: 'high' | 'normal' | 'brand' | 'critical' }> = {
-  'pending-ai': { label: 'Awaiting Claude AI', tone: 'high' },
+  'pending-ai': { label: 'Awaiting AI Review', tone: 'high' },
   'pending-verifier': { label: 'Awaiting Verifier', tone: 'high' },
   verified: { label: 'Verified', tone: 'brand' },
   rejected: { label: 'Rejected', tone: 'critical' },
@@ -22,56 +22,73 @@ export function Verification() {
     setMaterialVerifierReview,
   } = useStore()
   const [busyId, setBusyId] = useState('')
+  const [aiError, setAiError] = useState('')
 
   const queue = state.materials.filter((m) => m.status === 'pending-ai' || m.status === 'pending-verifier')
-  const canVerify = currentUser.canVerify
+  const canVerify = !backendEnabled && currentUser.canVerify
 
   async function runAI(m: Material) {
+    if (backendEnabled) return
     setBusyId(m.id)
-    const review = await verifyMaterial(state.settings, m)
-    setMaterialAIReview(m.id, review)
-    setBusyId('')
+    setAiError('')
+    try {
+      const review = await verifyMaterial(state.settings, m)
+      setMaterialAIReview(m.id, review)
+    } catch {
+      setAiError('AI review is unavailable right now — the item remains awaiting review without a fabricated score.')
+    } finally {
+      setBusyId('')
+    }
   }
 
   return (
     <div className="space-y-6">
-      {/* Act-as / role switcher */}
+      {/* Act-as / role switcher (offline demo only — never shown when backend is enabled) */}
       <Card>
         <SectionTitle
           icon={<IconShield size={20} />}
           title="Verification Center"
-          subtitle="Two layers: AI (accuracy & safety) then a Specialist/Subspecialist verifier"
+          subtitle="Two layers: AI pre-screen (accuracy & safety) then a Specialist/Subspecialist verifier"
           right={
-            <label className="flex items-center gap-2 text-sm">
-              <span className="text-neutral-500">Acting as:</span>
-              <SearchableSelect
-                value={currentUser.id}
-                onChange={(e) => setCurrentUser(e.target.value)}
-                className="rounded-lg border border-neutral-200 px-2 py-1 text-sm font-semibold"
-              >
-                {state.contributors.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name} {c.canVerify ? '(Verifier)' : ''}
-                  </option>
-                ))}
-              </SearchableSelect>
-            </label>
+            !backendEnabled ? (
+              <label className="flex items-center gap-2 text-sm">
+                <span className="text-neutral-500">Demo acting as:</span>
+                <SearchableSelect
+                  value={currentUser.id}
+                  onChange={(e) => setCurrentUser(e.target.value)}
+                  className="rounded-lg border border-neutral-200 px-2 py-1 text-sm font-semibold"
+                >
+                  {state.contributors.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name} {c.canVerify ? '(Verifier)' : ''}
+                    </option>
+                  ))}
+                </SearchableSelect>
+              </label>
+            ) : undefined
           }
         />
-        <div
-          className={`rounded-xl px-3 py-2 text-sm ${
-            canVerify ? 'bg-brand-50 text-brand-dark' : 'bg-amber-50 text-amber-700'
-          }`}
-        >
-          {canVerify
-            ? `You are a ${currentUser.role} ${currentUser.specialty} — authorized to verify contributors & materials.`
-            : 'General Practitioner accounts cannot give final approval. Switch to a Specialist/Subspecialist account to verify.'}
-        </div>
+        {backendEnabled ? (
+          <div role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-400/10 dark:text-amber-200">
+            Live material verification is paused while server-side persistence and RBAC enforcement are finalized. Account switching, local approvals, and automated author notifications are disabled so unpersisted items are never marked verified.
+          </div>
+        ) : (
+          <div
+            className={`rounded-xl px-3 py-2 text-sm ${
+              canVerify ? 'bg-brand-50 text-brand-dark' : 'bg-amber-50 text-amber-700'
+            }`}
+          >
+            {canVerify
+              ? `Demo mode: acting as ${currentUser.role} ${currentUser.specialty} (local state only).`
+              : 'Demo mode: General Practitioner accounts cannot give final approval. Switch to a Specialist/Subspecialist demo account to test.'}
+          </div>
+        )}
       </Card>
 
       {/* Material verification queue */}
       <Card>
         <SectionTitle title="Material Verification Queue" subtitle={`${queue.length} item(s) pending`} />
+        {aiError && <p role="alert" className="mb-3 rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700 dark:bg-red-500/10 dark:text-red-300">{aiError}</p>}
         <div className="space-y-4">
           {queue.length === 0 && <p className="text-sm text-neutral-500">No pending items. 🎉</p>}
           {queue.map((m) => (
@@ -94,7 +111,7 @@ export function Verification() {
               {/* AI review */}
               <div className="mt-3 rounded-lg bg-neutral-50 p-3">
                 <div className="mb-1 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-neutral-500">
-                  <IconSparkle size={13} /> Claude AI Verification
+                  <IconSparkle size={13} /> AI Review
                 </div>
                 {m.aiReview ? (
                   <div className="text-sm">
@@ -105,8 +122,8 @@ export function Verification() {
                     <p className="mt-1 text-neutral-600">{m.aiReview.notes}</p>
                   </div>
                 ) : (
-                  <Button variant="outline" onClick={() => runAI(m)} disabled={busyId === m.id}>
-                    <IconSparkle size={14} /> {busyId === m.id ? 'Checking…' : 'Run AI Verification'}
+                  <Button variant="outline" onClick={() => void runAI(m)} disabled={backendEnabled || busyId === m.id}>
+                    <IconSparkle size={14} /> {backendEnabled ? 'Server verification pending' : busyId === m.id ? 'Checking…' : 'Run AI Review'}
                   </Button>
                 )}
               </div>
@@ -117,16 +134,14 @@ export function Verification() {
                   <Button
                     disabled={!canVerify}
                     onClick={() => {
+                      if (!canVerify) return
                       setMaterialVerifierReview(m.id, {
                         verifierName: currentUser.name,
                         verifierRole: currentUser.role === 'Subspesialis' ? 'Subspesialis' : 'Spesialis',
                         approved: true,
-                        notes: 'Content is valid & suitable for education.',
+                        notes: 'Content is valid & suitable for education (demo local state only).',
                         at: new Date().toISOString(),
                       })
-                      if (backendEnabled) {
-                        api.notifyUser(m.authorId, 'Your material has been verified ✅', `"${m.title}" has been approved & published on the Marketplace.`, './#/marketplace').catch(() => {})
-                      }
                     }}
                   >
                     <IconCheck size={14} /> Approve & Publish
@@ -135,23 +150,23 @@ export function Verification() {
                     variant="ghost"
                     disabled={!canVerify}
                     onClick={() => {
+                      if (!canVerify) return
                       setMaterialVerifierReview(m.id, {
                         verifierName: currentUser.name,
                         verifierRole: currentUser.role === 'Subspesialis' ? 'Subspesialis' : 'Spesialis',
                         approved: false,
-                        notes: 'Needs improvement before publishing.',
+                        notes: 'Needs improvement before publishing (demo local state only).',
                         at: new Date().toISOString(),
                       })
-                      if (backendEnabled) {
-                        api.notifyUser(m.authorId, 'Material needs revision', `"${m.title}" needs improvement before publishing. Check the verifier's notes.`, './#/my-materials').catch(() => {})
-                      }
                     }}
                   >
                     Reject
                   </Button>
                   {!canVerify && (
                     <span className="text-xs text-amber-600">
-                      Only Specialist/Subspecialist verifiers can approve.
+                      {backendEnabled
+                        ? 'Approval requires server-side verifier authorization (not yet connected).'
+                        : 'Only Specialist/Subspecialist verifiers can approve.'}
                     </span>
                   )}
                 </div>

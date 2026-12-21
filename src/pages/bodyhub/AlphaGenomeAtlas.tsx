@@ -5,6 +5,7 @@ import {
   ALPHA_GENOME_SOURCES,
 } from '../../lib/alphaGenomeAtlas';
 import { StructureViewer3D, type StructureStats } from './structure/StructureViewer3D';
+import { MolstarStructurePanel } from './structure/MolstarStructurePanel';
 import type { ColourScheme } from './structure/cartoon';
 import { buildAlphaGenomeCrossScaleChain, validateAlphaGenomeVariantInput, type AlphaGenomeAssembly } from '../../domains/scientific-foundation-models';
 import { runAlphaGenomePrediction, type BrokerApiOutcome } from '../../shared/api/scientificFoundationModelsClient';
@@ -62,15 +63,24 @@ const SCHEME_OPTIONS: { id: ColourScheme; label: string; alphafoldOnly?: boolean
 
 function useManifest() {
   const [entries, setEntries] = useState<ManifestEntry[] | null>(null);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     let live = true;
     fetch(`${import.meta.env.BASE_URL}struktur/manifest.json`)
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((m: { entries: ManifestEntry[] }) => { if (live) setEntries(m.entries); })
-      .catch(() => { if (live) setEntries([]); });
+      .then((m: { entries: ManifestEntry[] }) => {
+        if (!live) return;
+        setFailed(false);
+        setEntries(m.entries);
+      })
+      .catch(() => {
+        if (!live) return;
+        setFailed(true);
+        setEntries([]);
+      });
     return () => { live = false; };
   }, []);
-  return entries;
+  return { entries, failed };
 }
 
 export default function AlphaGenomeAtlas() {
@@ -86,7 +96,7 @@ export default function AlphaGenomeAtlas() {
   const [agAltAllele, setAgAltAllele] = useState('T');
   const [agBusy, setAgBusy] = useState(false);
   const [agOutcome, setAgOutcome] = useState<BrokerApiOutcome<Record<string, unknown>> | null>(null);
-  const manifest = useManifest();
+  const { entries: manifest, failed: manifestFailed } = useManifest();
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     if (!needle) return ALPHA_GENOME_SEED_RECORDS;
@@ -152,8 +162,12 @@ export default function AlphaGenomeAtlas() {
               onStats={setStats}
             />
           ) : (
-            <div className="absolute inset-0 grid place-items-center px-6 text-center text-[12px] font-bold text-white/45" role="status">
-              {manifest === null ? 'Loading structure index…' : `No deposited or predicted structure is bundled for ${selected.symbol}.`}
+            <div className="absolute inset-0 grid place-items-center px-6 text-center text-[12px] font-bold text-white/45" role={manifestFailed ? 'alert' : 'status'}>
+              {manifest === null
+                ? 'Loading structure index…'
+                : manifestFailed
+                  ? 'Structure index could not be loaded right now; check your connection and reload.'
+                  : `No deposited or predicted structure is bundled for ${selected.symbol}.`}
             </div>
           )}
 
@@ -377,6 +391,8 @@ export default function AlphaGenomeAtlas() {
           );
         })()}
       </details>
+
+      <MolstarStructurePanel />
 
       <details className="rounded-2xl border border-white/[.06] bg-white/[.02] px-3 py-2">
         <summary className="min-h-11 cursor-pointer content-center text-[12px] font-black text-white/70">Sources and boundary</summary>

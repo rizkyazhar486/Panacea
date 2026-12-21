@@ -1,10 +1,11 @@
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { isVisualConsultSharePath } from '../../lib/clinical/visualConsultRoute'
 import { useGestur } from '../../lib/useGestur'
 import { pasangKilau } from '../../lib/kilau'
 import { buatAlurKembali } from '../../lib/alurHalaman'
 import { tr } from '../../lib/i18n'
 import { useBahasa } from '../../lib/useBahasa'
-import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef, lazy, Suspense, type ReactNode } from 'react'
+import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef, lazy, Suspense, type ComponentType, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { LogoMark } from '../Logo'
 import { kirimRingkasan } from '../../lib/ringkasan'
@@ -54,6 +55,7 @@ const PencarianGlobal = lazy(() => import('../PencarianGlobal').then((m) => ({ d
 const FabNavigasi = lazy(() => import('../FabNavigasi').then((m) => ({ default: m.FabNavigasi })))
 const ContactService = lazy(() => import('../ContactService').then((m) => ({ default: m.ContactService })))
 const NotificationBell = lazy(() => import('../NotificationBell').then((m) => ({ default: m.NotificationBell })))
+const EdenPanel = lazy(() => import('../EdenPanel').then((m) => ({ default: m.EdenPanel })))
 const InstallBanner = lazy(() => import('../InstallApp').then((m) => ({ default: m.InstallBanner })))
 const PeringatanPenyimpanan = lazy(() => import('../PeringatanPenyimpanan').then((m) => ({ default: m.PeringatanPenyimpanan })))
 const DailyQuoteBanner = lazy(() => import('../DailyQuoteBanner').then((m) => ({ default: m.DailyQuoteBanner })))
@@ -68,6 +70,7 @@ import { ambilTersembunyi, saring, langgananFitur } from '../../lib/fiturTersemb
 import { autoIsiDariPerangkat } from '../../lib/autoIsi'
 import { useCommandBar } from '../useCommandBar'
 import { SUPER_PAGES, activeSuperPageForLocation, isSpatialSurface, navigationHierarchyForRoute, type SuperPageId } from '../../lib/superPages'
+import { edenAvailableOn } from '../../domains/one-os/engine/edenAvailability'
 import { judulRute } from '../../lib/judulRute'
 import '../../styles/command-bar.css'
 import '../../styles/superpage-convergence.css'
@@ -217,7 +220,7 @@ const KATALOG: Nav[] = [
   { to: '/evidence', label: 'Clinical Evidence', icon: IconStethoscope, roles: ['pasien', 'dokter', 'owner'], group: 'Clinical & AI' },
   { to: '/chatbot', label: 'AI Chatbot', icon: IconChat, roles: ['pasien', 'dokter'], group: 'Clinical & AI' },
   { to: '/second-opinion', label: 'Second Opinion', icon: IconStethoscope, roles: ['pasien', 'dokter', 'owner'], group: 'Clinical & AI' },
-  { to: '/clinical', label: 'Clinical Data', icon: IconHeart, roles: ['dokter'], group: 'Clinical & AI' },
+  { to: '/clinical/patients', label: 'Clinical Data', icon: IconHeart, roles: ['dokter'], group: 'Clinical & AI' },
   { to: '/emr', label: 'AI-EMR', icon: IconEMR, roles: ['dokter'], group: 'Clinical & AI' },
   { to: '/poli', label: 'Poli Flow', icon: IconStethoscope, roles: ['dokter', 'owner'], group: 'Clinical & AI' },
   { to: '/clinical-calculators', label: 'Clinical Calculators', icon: IconStethoscope, roles: ['pasien', 'dokter', 'owner'], group: 'Calculators & Labs' },
@@ -307,7 +310,7 @@ const SEMUA_NAV: Nav[] = [...nav, ...KATALOG]
 
 // Pages that show the active-patient context. Patients see only their own data
 // (no selector); doctors manage patients via the selector.
-const PATIENT_PAGES = ['/clinical', '/chatbot', '/emr', '/planning', '/poli']
+const PATIENT_PAGES = ['/clinical/patients', '/chatbot', '/emr', '/planning', '/poli']
 
 const roleLabel: Record<Role, string> = {
   pasien: 'Customer/Patient',
@@ -334,7 +337,7 @@ const SUPERPAGE_ICONS = {
   'for-you': IconUser,
 } satisfies Record<SuperPageId, typeof IconHome>
 
-export function Shell({ children }: { children: ReactNode }) {
+export function Shell({ children, edenChat }: { children: ReactNode; edenChat?: ComponentType }) {
   useBahasa() // menggambar ulang saat bahasanya berganti
   const { state, activePatient, setActivePatient, logout, setMode } = useStore()
   const loc = useLocation()
@@ -370,6 +373,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const alurKembali = useRef<ReturnType<typeof buatAlurKembali> | null>(null)
   if (!alurKembali.current) alurKembali.current = buatAlurKembali()
   useEffect(() => {
+    if (isVisualConsultSharePath(loc.pathname)) return
     const index = window.history.state?.idx
     alurKembali.current!.catat({ ...loc, index: Number.isInteger(index) ? index : undefined })
   }, [loc.pathname, loc.search, loc.hash, loc.key])
@@ -465,6 +469,7 @@ export function Shell({ children }: { children: ReactNode }) {
     // Hitungannya tidak dibaca siapa pun sampai Beranda dirender berikutnya,
     // jadi menundanya tidak mengubah apa pun yang dilihat pengguna.
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void }
+    if (isVisualConsultSharePath(loc.pathname)) return
     const jalankan = () => trackVisit(loc.pathname)
     if (typeof w.requestIdleCallback === 'function') {
       w.requestIdleCallback(jalankan, { timeout: 2000 })
@@ -569,6 +574,13 @@ export function Shell({ children }: { children: ReactNode }) {
 
 
 
+  // Eden's state lives above every early return so hook order never changes.
+  const superPageAktif = activeSuperPageForLocation(loc.pathname, loc.search, ruteNavAktif?.group ?? '')
+  const edenBoleh = Boolean(edenChat) && edenAvailableOn(superPageAktif)
+  const [edenBuka, setEdenBuka] = useState(false)
+  // Moving into For You closes Eden: the firewall keeps the clinical chat out of it.
+  useEffect(() => { if (!edenBoleh) setEdenBuka(false) }, [edenBoleh])
+
   // Halaman demo mandiri: butuh kanvas penuh sendiri (video layar penuh,
   // tanpa header/nav aplikasi), dan harus dapat diakses lewat URL langsung
   // tanpa login. `fixed inset-0` di dalamnya tidak akan menutupi header/nav
@@ -614,7 +626,7 @@ export function Shell({ children }: { children: ReactNode }) {
   }
 
   // A person must be able to read privacy/control details before sign-in or consent.
-  if (!account && loc.pathname === '/legal') return (
+  if ((!account && loc.pathname === '/legal') || isVisualConsultSharePath(loc.pathname)) return (
     <div className={`pmd-surface-canvas min-h-screen ${theme === 'dark' ? 'dark' : ''}`} data-pmd-unclamped="true" data-pmd-liquid="off">
       <header className="mx-auto flex max-w-5xl items-center justify-between px-4 py-5 sm:px-6">
         <Link
@@ -634,7 +646,6 @@ export function Shell({ children }: { children: ReactNode }) {
   const items = itemsNav
   const judul = judulHalaman
   const ruteAktif = ruteNavAktif
-  const superPageAktif = activeSuperPageForLocation(loc.pathname, loc.search, ruteAktif?.group ?? '')
   const judulBilah = loc.pathname === '/'
     ? judul
     : navigationHierarchyForRoute(loc.pathname, ruteAktif?.group ?? '', judul).join(' › ')
@@ -796,6 +807,20 @@ export function Shell({ children }: { children: ReactNode }) {
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
             {/* Pesan, dukungan, tema, dan QR pass di ponsel sudah tersedia lewat menu akun agar bilah 390px muat tanpa terpotong. */}
+            {edenBoleh && (
+              <button
+                type="button"
+                onClick={() => setEdenBuka(true)}
+                // Desktop and tablet only: the 390px bar has no room left (its own note above); on a phone Eden stays one tap away in the menu.
+                className="header-icon-btn hidden h-10 w-10 shrink-0 place-items-center rounded-full text-ink sm:grid"
+                aria-label="Open Eden AI assistant"
+                data-testid="header-eden-btn"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" />
+                </svg>
+              </button>
+            )}
             <Suspense fallback={null}>
               <NotificationBell />
             </Suspense>
@@ -1059,6 +1084,11 @@ export function Shell({ children }: { children: ReactNode }) {
         {cariBuka && (
           <Suspense fallback={null}>
             <PencarianGlobal buka={cariBuka} tutup={() => setCariBuka(false)} />
+          </Suspense>
+        )}
+        {edenBuka && edenBoleh && (
+          <Suspense fallback={null}>
+            {edenChat && <EdenPanel open onClose={() => setEdenBuka(false)} Chat={edenChat} />}
           </Suspense>
         )}
 

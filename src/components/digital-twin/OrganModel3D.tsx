@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { visibleOrganBounds } from './visibleOrganBounds'
 import { layarBerubah, type TitikLayar } from '../../lib/layarBerubah'
 import { mulaiLoopTerjaga } from '../../lib/loopRenderTerjaga'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -235,11 +236,18 @@ export function OrganModel3D({ organ, selected, onSelect, onPartChange, tinggiCl
             }
           })
         }
-
+        const sourceNodes = organ.visibleSourceNodes ? new Set(organ.visibleSourceNodes) : null
+        const matched = new Set<string>()
         const pilihan = new Map<string, PartEntry>()
         group.traverse((obj) => {
           const mesh = obj as THREE.Mesh
           if (!mesh.isMesh) return
+          const sourceName = String(obj.userData.originalName || obj.name || '')
+          if (sourceNodes && !sourceNodes.has(sourceName)) {
+            obj.visible = false
+            return
+          }
+          matched.add(sourceName)
           rapikanPermukaan(mesh, organ.id)
           const mats = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).filter(
             (m): m is THREE.MeshStandardMaterial => m instanceof THREE.MeshStandardMaterial,
@@ -258,9 +266,29 @@ export function OrganModel3D({ organ, selected, onSelect, onPartChange, tinggiCl
             pilihan.set(label, cur)
           }
         })
+        if (sourceNodes && matched.size !== sourceNodes.size) {
+          disposeOwnedObject3DResources(group)
+          group = null
+          setFatal('One or more reference structures are missing from this model.')
+          setLoading(false)
+          return
+        }
         if (pilihan.size) setParts(pilihan)
-
-        const box = new THREE.Box3().setFromObject(group)
+        // Model dinormalkan ke ukuran & titik pusat yang sama, karena berkas
+        // aslinya tidak sepakat soal skala — tanpa ini ginjal bisa datang
+        // sebesar otak.
+        if (sourceNodes) {
+          // Keep the source scene transform intact; normalize a separate display group.
+          group = new THREE.Group().add(group)
+        }
+        const box = sourceNodes ? visibleOrganBounds(group) : new THREE.Box3().setFromObject(group)
+        if (sourceNodes && box.isEmpty()) {
+          disposeOwnedObject3DResources(group)
+          group = null
+          setFatal('The selected structures contain no visible geometry.')
+          setLoading(false)
+          return
+        }
         const size = box.getSize(new THREE.Vector3())
         const center = box.getCenter(new THREE.Vector3())
         const fit = BP3D_DIRECT_SA_IDS.has(organ.id) ? 2.35 * Math.min(1, camera.aspect) : 2.6
@@ -277,7 +305,7 @@ export function OrganModel3D({ organ, selected, onSelect, onPartChange, tinggiCl
         controls.target.set(0, 0, 0)
         controls.update()
         let jumlahMesh = 0
-        group.traverse((o) => { if ((o as THREE.Mesh).isMesh) jumlahMesh += 1 })
+        group.traverse((o) => { if (o.visible && (o as THREE.Mesh).isMesh) jumlahMesh += 1 })
         renderer.domElement.dataset.organMesh = String(jumlahMesh)
         setLoading(false)
       },

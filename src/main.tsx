@@ -41,6 +41,8 @@ const PusatJiwa = lazy(() => import('./pages/PusatJiwa').then((m) => ({ default:
 const PusatGizi = lazy(() => import('./pages/bodyhub/PusatGizi').then((m) => ({ default: m.PusatGizi })))
 const ClinicalScores = lazy(() => import('./pages/ClinicalScores').then((m) => ({ default: m.ClinicalScores })))
 const Translator = lazy(() => import('./pages/clinical/Translator').then((m) => ({ default: m.Translator })))
+// Eden's chat for the floating panel in the shell: handed in here because a component may not import a page.
+const EdenChat = lazy(() => import('./pages/clinical/Chatbot').then((m) => ({ default: function EdenChat() { return <m.Chatbot embedded /> } })))
 const BodyExplorer = lazy(() => import('./pages/bodyhub/BodyExplorer').then((m) => ({ default: m.BodyExplorer })))
 const SimpleHome = lazy(() => import('./domains/simple-mode').then((m) => ({ default: m.SimpleHome })))
 // The /body-exposure stage is composed in src/app (it joins the domain's stage to the shared 3D viewer).
@@ -151,6 +153,7 @@ const AturFitur = lazy(() => import('./pages/AturFitur').then((m) => ({ default:
 const AnalisisPro = lazy(() => import('./pages/fitness/AnalisisPro').then((m) => ({ default: m.AnalisisPro })))
 const BodyBattery = lazy(() => import('./pages/bodyhub/BodyBattery').then((m) => ({ default: m.BodyBattery })))
 const ClinicalHub = lazy(() => import('./pages/clinical/ClinicalHub').then((m) => ({ default: m.ClinicalHub })))
+const VisualConsultShared = lazy(() => import('./pages/clinical/VisualConsultShared').then((m) => ({ default: m.VisualConsultShared })))
 const ServiceOrchestrationHub = lazy(() => import('./pages/clinical/ServiceOrchestrationHub').then((m) => ({ default: m.ServiceOrchestrationHub })))
 const DoctorReviewChecklist = lazy(() => import('./pages/clinical/DoctorReviewChecklist').then((m) => ({ default: m.DoctorReviewChecklist })))
 const LabResultReview = lazy(() => import('./pages/clinical/LabResultReview').then((m) => ({ default: m.LabResultReview })))
@@ -214,7 +217,7 @@ createRoot(document.getElementById('root')!).render(
       <AppStatus />
       <OfflineBanner />
       <HashRouter>
-        <Shell>
+        <Shell edenChat={EdenChat}>
           <RouteErrorBoundary>
           <QaCrashProbe />
           <Suspense fallback={<PageLoader />}>
@@ -235,7 +238,11 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/pricing" element={<Pricing />} />
               <Route path="/architecture" element={<Architecture />} />
               <Route path="/owner" element={<Owner />} />
-              <Route path="/clinical" element={<Dashboard />} />
+              {/* One door per superpage: /clinical is the Clinical superpage; the
+                  doctor's patient panel that used to live here is /clinical/patients. */}
+              <Route path="/clinical" element={<Navigate to="/clinical-hub" replace />} />
+              <Route path="/clinical/patients" element={<Dashboard />} />
+              <Route path="/home" element={<Navigate to="/" replace />} />
               <Route path="/doctor-review" element={<DoctorReviewChecklist />} />
               <Route path="/doctor-review/lab-results" element={<LabResultReview />} />
               <Route path="/doctor-review/body" element={<DoctorBodyReview />} />
@@ -457,6 +464,8 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/admin" element={<Admin />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="/legal" element={<Legal />} />
+              {/* Patient link from Visual Consultation: opens without sign-in, owned by Clinical. */}
+              <Route path="/konsultasi-visual/:token" element={<VisualConsultShared />} />
               {/* Halaman demo terisolasi, sengaja tidak ditautkan dari navigasi mana pun. */}
               <Route path="/design-demo" element={<DesignDemo />} />
               {/* PanaceaMed Precision Formulas & Private Vault Storefront */}
