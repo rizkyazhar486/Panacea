@@ -15,6 +15,11 @@ export default defineConfig({
   server: {
     allowedHosts: true,
     proxy: {
+      // The broad versioned API prefix also matches /api/visual-consult.
+      '/api/visual-consult/': {
+        target: 'http://127.0.0.1:8787',
+        changeOrigin: true,
+      },
       '/api/v': {
         target: 'http://127.0.0.1:4040',
         changeOrigin: true,
@@ -37,6 +42,11 @@ export default defineConfig({
   preview: {
     allowedHosts: true,
     proxy: {
+      // The broad versioned API prefix also matches /api/visual-consult.
+      '/api/visual-consult/': {
+        target: 'http://127.0.0.1:8787',
+        changeOrigin: true,
+      },
       '/api/v': {
         target: 'http://127.0.0.1:4040',
         changeOrigin: true,
