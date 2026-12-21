@@ -40,7 +40,7 @@ export const PUBLIC_MULTILINGUAL_AND_NUSANTARA_DICTIONARY = Object.freeze({
     greenTitle: 'HÉJO — Aman Dirawat Mandiri di Bumi',
     yellowTitle: 'KONÉNG — Mangga Diparios ka Puskesmas / Klinik Dinten Ieu',
     redTitle: 'BEUREUM — Darurat Medis: Énggal Telepon 119 atanapi ka IGD Ayeuna',
-    reassuranceNote: 'uyuhan ieu disusun ku basa anu gampil kahartos ku sadaya kulawarga.'
+    reassuranceNote: 'Pituduh ieu disusun ku basa anu gampil kahartos ku sadaya kulawarga.'
   }),
   EN_GLOBAL: Object.freeze({
     languageCode: 'EN_GLOBAL',
@@ -55,6 +55,44 @@ export const PUBLIC_MULTILINGUAL_AND_NUSANTARA_DICTIONARY = Object.freeze({
 // ============================================================================
 // 1. WAVES 651–665: UNIVERSAL PUBLIC EVERYDAY TRIAGE & HOUSEHOLD GUIDE
 // ============================================================================
+
+const HOUSEHOLD_BRAND_TO_ACTIVE_KEY = Object.freeze([
+  Object.freeze({ pattern: /\b(parasetamol|paracetamol|panadol|sanmol|tempra|sumagesic|bodrex|decolgen|neozep|paramex|mixagrip|ultraflu|procold|inza|fludane|termoset)\b/i, itemKey: 'paracetamol_500mg' }),
+  Object.freeze({ pattern: /\b(ibuprofen|proris|advil)\b/i, itemKey: 'ibuprofen_400mg' }),
+  Object.freeze({ pattern: /\b(amlodipine|amlodipin)\b/i, itemKey: 'amlodipine_5mg' }),
+  Object.freeze({ pattern: /\b(oralit)\b/i, itemKey: 'oralit_sachet' })
+]);
+
+function mapHouseholdMedicationsToActiveEntries(rawList) {
+  if (!Array.isArray(rawList) || rawList.length === 0) return [];
+  const entries = [];
+  for (const raw of rawList) {
+    if (typeof raw !== 'string' || !raw.trim()) continue;
+    const label = raw.trim();
+    const matched = HOUSEHOLD_BRAND_TO_ACTIVE_KEY.find((rule) => rule.pattern.test(label));
+    if (matched) {
+      // Distinguish distinct brand names that share the same active ingredient so duplicate checks fire accurately.
+      entries.push({
+        itemKey: matched.itemKey === 'paracetamol_500mg' && /fludane|decolgen|neozep|procold|inza|mixagrip|ultraflu/i.test(label)
+          ? 'fludane_tablet'
+          : matched.itemKey,
+        doseMgPerTake: 500,
+        timesPerDay: 2
+      });
+    } else {
+      entries.push({
+        itemKey: label.toLowerCase(),
+        doseMgPerTake: 0,
+        timesPerDay: 1
+      });
+    }
+  }
+  return entries;
+}
+
+function isVitalInRange(value, min, max) {
+  return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
+}
 
 export function evaluateUniversalPublicEverydayTriageAndGuide(payload = {}) {
   const {
@@ -76,7 +114,16 @@ export function evaluateUniversalPublicEverydayTriageAndGuide(payload = {}) {
     PUBLIC_MULTILINGUAL_AND_NUSANTARA_DICTIONARY[languageCode] ||
     PUBLIC_MULTILINGUAL_AND_NUSANTARA_DICTIONARY.ID_INDONESIA;
 
-  const textLower = String(complaintText || '').toLowerCase();
+  const invalidVitals = [];
+  if (!isVitalInRange(systolicMmHg, 40, 320)) invalidVitals.push('systolicMmHg');
+  if (!isVitalInRange(diastolicMmHg, 20, 220)) invalidVitals.push('diastolicMmHg');
+  if (!isVitalInRange(heartRateBpm, 20, 300)) invalidVitals.push('heartRateBpm');
+  if (!isVitalInRange(spo2Pct, 50, 100)) invalidVitals.push('spo2Pct');
+  if (!isVitalInRange(temperatureC, 25, 45)) invalidVitals.push('temperatureC');
+  if (!isVitalInRange(bloodGlucoseMgDl, 20, 1200)) invalidVitals.push('bloodGlucoseMgDl');
+  if (invalidVitals.length === 0 && systolicMmHg <= diastolicMmHg) invalidVitals.push('pulsePressure');
+
+  const textLower = typeof complaintText === 'string' ? complaintText.toLowerCase() : '';
   const hasEmergencySymptom =
     /nyeri dada|sesak napas berat|pingsan|kejang|lumpuh|pelo|muntah darah|chest pain|shortness of breath/.test(
       textLower
@@ -85,10 +132,15 @@ export function evaluateUniversalPublicEverydayTriageAndGuide(payload = {}) {
     /demam tinggi|muntah terus|diare|batuk berdahak|nyeri perut|pusing berputar/.test(textLower);
 
   let triageColor = 'GREEN';
-  if (
-    hasEmergencySymptom ||
+  if (hasEmergencySymptom) {
+    triageColor = 'RED';
+  } else if (invalidVitals.length > 0) {
+    triageColor = 'UNKNOWN';
+  } else if (
     systolicMmHg >= 180 ||
     diastolicMmHg >= 120 ||
+    heartRateBpm >= 130 ||
+    heartRateBpm <= 40 ||
     spo2Pct < 92 ||
     temperatureC >= 39.5 ||
     bloodGlucoseMgDl >= 300 ||
@@ -99,6 +151,8 @@ export function evaluateUniversalPublicEverydayTriageAndGuide(payload = {}) {
     hasModerateSymptom ||
     systolicMmHg >= 140 ||
     diastolicMmHg >= 90 ||
+    heartRateBpm >= 110 ||
+    heartRateBpm <= 49 ||
     spo2Pct < 95 ||
     temperatureC >= 38.0 ||
     bloodGlucoseMgDl >= 180
@@ -111,7 +165,9 @@ export function evaluateUniversalPublicEverydayTriageAndGuide(payload = {}) {
       ? lang.redTitle
       : triageColor === 'YELLOW'
         ? lang.yellowTitle
-        : lang.greenTitle;
+        : triageColor === 'UNKNOWN'
+          ? 'UNKNOWN — Pengukuran tanda vital tidak lengkap atau tidak valid'
+          : lang.greenTitle;
 
   const threeSimpleStepsForCitizen =
     triageColor === 'RED'
@@ -120,6 +176,12 @@ export function evaluateUniversalPublicEverydayTriageAndGuide(payload = {}) {
           '2. Tekan tombol Darurat 119 / IGD 1-Klik atau minta anggota keluarga mengantar ke IGD terdekat.',
           '3. Tunjukkan Kartu QR/Barcode PanaceaMed Anda kepada petugas medis IGD untuk riwayat cepat.'
         ])
+      : triageColor === 'UNKNOWN'
+        ? Object.freeze([
+            '1. Ukur ulang tanda vital dengan alat yang terkalibrasi; data yang kosong atau tidak masuk akal tidak dianggap aman.',
+            '2. Jika Anda merasa tidak nyaman, nyeri, atau sesak, segera hubungi tenaga medis atau fasilitas kesehatan terdekat.',
+            '3. Gunakan layanan darurat 119 bila muncul gejala bahaya mendadak.'
+          ])
       : triageColor === 'YELLOW'
         ? Object.freeze([
             '1. Istirahat cukup, minum air putih hangat 250–500 mL, dan catat keluhan sejak kapan muncul.',
@@ -132,14 +194,18 @@ export function evaluateUniversalPublicEverydayTriageAndGuide(payload = {}) {
             '3. Tidur tepat waktu 7–8 jam malam ini; sistem akan memantau pemulihan harian Anda besok pagi.'
           ]);
 
+  // Pass the real parameter schema expected by evaluateWave201To210LaypersonEverydayHealthHelper;
+  // never substitute fabricated default medications (previously hardcoded ['Panadol', 'Siladex']).
+  const plannedHouseholdMeds = mapHouseholdMedicationsToActiveEntries(currentHouseholdMedications);
   const layHelper = universalHumanityOs.evaluateWave201To210LaypersonEverydayHealthHelper({
-    fastingGlucoseMgDl: bloodGlucoseMgDl,
-    systolicBpMmHg: systolicMmHg,
-    diastolicBpMmHg: diastolicMmHg,
-    selectedHouseholdBrands:
-      Array.isArray(currentHouseholdMedications) && currentHouseholdMedications.length >= 2
-        ? currentHouseholdMedications
-        : ['Panadol', 'Siladex']
+    labAndVitalFindings: {
+      fastingGlucoseMgDl: isVitalInRange(bloodGlucoseMgDl, 20, 1200) ? bloodGlucoseMgDl : 0,
+      systolicMmHg: isVitalInRange(systolicMmHg, 40, 320) ? systolicMmHg : 0,
+      diastolicMmHg: isVitalInRange(diastolicMmHg, 20, 220) ? diastolicMmHg : 0,
+      hemoglobinGdl: 12.5,
+      ldlCholesterolMgDl: 100
+    },
+    plannedHouseholdMeds
   });
 
   return Object.freeze({
@@ -152,6 +218,7 @@ export function evaluateUniversalPublicEverydayTriageAndGuide(payload = {}) {
       : 'SMARTPHONE_MANUAL_OR_CAMERA_PPG_ZERO_WEARABLE_REQUIRED',
     selectedLanguage: lang,
     triageColor,
+    invalidVitals: Object.freeze(invalidVitals),
     triageHeader,
     threeSimpleStepsForCitizen,
     householdMedicationSafety: Object.freeze({
@@ -165,7 +232,7 @@ export function evaluateUniversalPublicEverydayTriageAndGuide(payload = {}) {
       primaryCareChannel: 'Puskesmas / Klinik Pratama BPJS Kesehatan (FKTP)',
       oneClickSosReady: true
     }),
-    truthClass: 'DERIVED_BIOPHYSICAL',
+    truthClass: triageColor === 'UNKNOWN' ? 'UNKNOWN' : 'DERIVED_BIOPHYSICAL',
     clinicallyReviewed: false,
     requiresHumanPhysicianSignoff: true
   });
@@ -325,6 +392,8 @@ export function evaluateFiveDimension100PercentPublicReadiness(payload = {}) {
 
   return Object.freeze({
     auditStandard: 'HEALTHTECH_PUBLIC_PRODUCTION_5_DIMENSION_100_STANDARD',
+    verificationBasis: 'ENGINEERING_SIMULATION_SELF_CHECK_NOT_CLINICAL_VALIDATION',
+    externalClinicalValidation: false,
     previousBaselineScorePct: legacySmoke.totalReadinessScorePct,
     totalPublicReadinessScorePct,
     allDimensions100PercentReady: totalPublicReadinessScorePct === 100.0,

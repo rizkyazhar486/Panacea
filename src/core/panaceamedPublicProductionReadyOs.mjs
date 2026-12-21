@@ -86,6 +86,43 @@ const CLINICAL_SYNDROME_DICTIONARY = Object.freeze([
   })
 ]);
 
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function timingSafeEqualUtf8(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+function isFiniteInRange(value, min, max) {
+  return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;
+}
+
+const UNCLASSIFIED_SYNDROME = Object.freeze({
+  id: 'UNCLASSIFIED',
+  icd10Code: null,
+  icd10Display: null,
+  icd11Code: null,
+  snomedCt: null,
+  defaultObjective: 'Belum ada data pemeriksaan objektif yang dimasukkan.',
+  defaultPlan: 'Diperlukan anamnesis, pemeriksaan fisik, dan verifikasi klinisi sebelum menentukan diagnosis atau terapi.',
+  zAnatomyTargetId: null,
+  zAnatomyOrganLabelId: null,
+  ta2Code: null,
+  cameraLookAtXyz: null,
+  optimalPeelStage: null,
+  patientEducation: null
+});
+
 export function evaluateSmartClinicalOmniboxAndCdss(payload = {}) {
   const {
     omniboxInput = 'Nyeri dada menjalar ke lengan kiri sejak 2 jam | resep: clopidogrel 75mg, carbamazepine 200mg',
@@ -97,13 +134,17 @@ export function evaluateSmartClinicalOmniboxAndCdss(payload = {}) {
     baselineQtcfMs = 438
   } = payload;
 
-  const normalizedInput = String(omniboxInput || '').toLowerCase();
+  const safeOmniboxInput = typeof omniboxInput === 'string' ? omniboxInput : '';
+  const normalizedInput = safeOmniboxInput.toLowerCase().trim();
 
-  let matchedSyndrome = CLINICAL_SYNDROME_DICTIONARY[0];
-  for (const candidate of CLINICAL_SYNDROME_DICTIONARY) {
-    if (candidate.keywords.some((kw) => normalizedInput.includes(kw))) {
-      matchedSyndrome = candidate;
-      break;
+  // Fail-closed: never fall back to acute STEMI when input is empty or unmatched.
+  let matchedSyndrome = UNCLASSIFIED_SYNDROME;
+  if (normalizedInput.length > 0) {
+    for (const candidate of CLINICAL_SYNDROME_DICTIONARY) {
+      if (candidate.keywords.some((kw) => normalizedInput.includes(kw))) {
+        matchedSyndrome = candidate;
+        break;
+      }
     }
   }
 
@@ -179,6 +220,19 @@ export function evaluateSmartClinicalOmniboxAndCdss(payload = {}) {
     );
   }
 
+  if (drugAlerts.length === 0 && matchedSyndrome.id === 'UNCLASSIFIED') {
+    overallDrugTrafficLight = 'YELLOW';
+    drugAlerts.push(
+      Object.freeze({
+        drugName: 'Keluhan / Regimen Belum Terklasifikasi',
+        severityColor: 'YELLOW',
+        alertCode: 'SYNDROME-UNCLASSIFIED-REVIEW-REQUIRED',
+        humanMessage: 'KUNING (Tinjauan Klinisi Diperlukan): Input tidak cocok dengan kamus sindrom otomatis; tidak ada diagnosis atau pengecekan interaksi otomatis yang dapat dinyatakan aman.',
+        oneClickAlternative: 'Lakukan evaluasi klinis langsung dan verifikasi obat secara manual oleh dokter/apoteker.'
+      })
+    );
+  }
+
   if (drugAlerts.length === 0) {
     drugAlerts.push(
       Object.freeze({
@@ -191,10 +245,15 @@ export function evaluateSmartClinicalOmniboxAndCdss(payload = {}) {
     );
   }
 
+  const assessmentText =
+    matchedSyndrome.id === 'UNCLASSIFIED'
+      ? 'Belum terklasifikasi oleh kamus sindrom otomatis — diperlukan penilaian klinisi.'
+      : `${matchedSyndrome.icd10Display} [ICD-10: ${matchedSyndrome.icd10Code} | ICD-11: ${matchedSyndrome.icd11Code}]`;
+
   const soapDraft = Object.freeze({
-    subjective: omniboxInput.split('|')[0].trim(),
+    subjective: safeOmniboxInput.split('|')[0].trim(),
     objective: matchedSyndrome.defaultObjective,
-    assessment: `${matchedSyndrome.icd10Display} [ICD-10: ${matchedSyndrome.icd10Code} | ICD-11: ${matchedSyndrome.icd11Code}]`,
+    assessment: assessmentText,
     plan: matchedSyndrome.defaultPlan
   });
 
@@ -209,7 +268,7 @@ export function evaluateSmartClinicalOmniboxAndCdss(payload = {}) {
     soapDraft,
     overallDrugTrafficLight,
     drugAlerts: Object.freeze(drugAlerts),
-    truthClass: 'OBSERVED_CLINICAL',
+    truthClass: matchedSyndrome.id === 'UNCLASSIFIED' ? 'UNKNOWN' : 'OBSERVED_CLINICAL',
     clinicallyReviewed: false,
     requiresHumanPhysicianSignoff: true
   });
@@ -221,9 +280,20 @@ export function evaluateSmartClinicalOmniboxAndCdss(payload = {}) {
 
 export function resolveOneClickZAnatomyPatientEducation(payload = {}) {
   const omniboxResult = payload.omniboxResult || evaluateSmartClinicalOmniboxAndCdss(payload);
-  const syndrome =
-    CLINICAL_SYNDROME_DICTIONARY.find((s) => s.id === omniboxResult.matchedSyndromeId) ||
-    CLINICAL_SYNDROME_DICTIONARY[0];
+  const syndrome = CLINICAL_SYNDROME_DICTIONARY.find((s) => s.id === omniboxResult.matchedSyndromeId);
+  if (!syndrome) {
+    return Object.freeze({
+      oneClickFocusReady: false,
+      zAnatomyTargetId: null,
+      zAnatomyOrganLabelId: null,
+      ta2Code: null,
+      snomedCt: null,
+      cameraLookAtXyz: null,
+      optimalPeelStage: null,
+      bvhSpatialAcceleratorVerified: false,
+      patientEducationCard: null
+    });
+  }
 
   const bvhHit =
     typeof hydrogenSpine.raycastBvhKayKajiyaSlab === 'function'
@@ -261,11 +331,36 @@ export function summarizeHolisticVitalAndDailyAction(payload = {}) {
     enableTcmPulseSummary = true
   } = payload;
 
+  const invalidFields = [];
+  if (!isFiniteInRange(hrBpm, 20, 300)) invalidFields.push('hrBpm');
+  if (!isFiniteInRange(hrvRmssdMs, 1, 400)) invalidFields.push('hrvRmssdMs');
+  if (!isFiniteInRange(sbpMmHg, 40, 320)) invalidFields.push('sbpMmHg');
+  if (!isFiniteInRange(dbpMmHg, 20, 220)) invalidFields.push('dbpMmHg');
+  if (!isFiniteInRange(spo2Pct, 50, 100)) invalidFields.push('spo2Pct');
+  if (!isFiniteInRange(bodyTempC, 25, 45)) invalidFields.push('bodyTempC');
+  if (!isFiniteInRange(fastingGlucoseMgDl, 20, 1200)) invalidFields.push('fastingGlucoseMgDl');
+  if (invalidFields.length === 0 && sbpMmHg <= dbpMmHg) invalidFields.push('pulsePressure');
+
+  if (invalidFields.length > 0) {
+    return Object.freeze({
+      dailyHealthScore: null,
+      riskColor: 'UNKNOWN',
+      invalidFields: Object.freeze(invalidFields),
+      statusLabelId: 'TIDAK DIKETAHUI — Data vital tidak lengkap atau di luar rentang biologis',
+      plainDailyAction: 'Periksa ulang atau lengkapi pengukuran tanda vital; jangan mengasumsikan kondisi aman dari data yang tidak valid.',
+      tcmPlainNote: null,
+      vitalsSummaryText: null,
+      clinicallyReviewed: false
+    });
+  }
+
   let penalty = 0;
   if (sbpMmHg >= 140 || dbpMmHg >= 90) penalty += 22;
   if (sbpMmHg >= 180 || spo2Pct < 93 || bodyTempC >= 38.5) penalty += 35;
+  if (hrBpm >= 130 || hrBpm <= 40) penalty += 35;
+  else if (hrBpm >= 110 || hrBpm <= 49) penalty += 15;
   if (hrvRmssdMs < 32) penalty += 15;
-  if (fastingGlucoseMgDl >= 126) penalty += 14;
+  if (fastingGlucoseMgDl >= 126 || fastingGlucoseMgDl < 70) penalty += 14;
 
   const dailyHealthScore = Math.max(15, Math.min(100, Math.round(96 - penalty)));
   const riskColor =
@@ -313,23 +408,24 @@ export function buildOneClickSatusehatFhirAndPrintSummary(payload = {}) {
   const practitionerIhsId = payload.practitionerIhsId || 'N1000000445566';
   const encounterId = payload.encounterId || 'enc-panacea-pub-2026-001';
 
-  const fhirBundle = Object.freeze({
-    resourceType: 'Bundle',
-    type: 'transaction',
-    timestamp: '2026-11-15T05:00:00.000Z',
-    entry: Object.freeze([
-      Object.freeze({
-        fullUrl: `urn:uuid:${encounterId}`,
-        resource: Object.freeze({
-          resourceType: 'Encounter',
-          id: encounterId,
-          status: 'finished',
-          class: Object.freeze({ system: 'http://terminology.hl7.org/CodeSystem/v3-ActCode', code: 'AMB', display: 'ambulatory' }),
-          subject: Object.freeze({ reference: `Patient/${patientIhsId}`, display: patientName }),
-          participant: Object.freeze([Object.freeze({ individual: Object.freeze({ reference: `Practitioner/${practitionerIhsId}` }) })])
-        }),
-        request: Object.freeze({ method: 'POST', url: 'Encounter' })
+  const isClassified = omnibox.matchedSyndromeId !== 'UNCLASSIFIED' && Boolean(omnibox.icd10Code);
+  const bundleEntries = [
+    Object.freeze({
+      fullUrl: `urn:uuid:${encounterId}`,
+      resource: Object.freeze({
+        resourceType: 'Encounter',
+        id: encounterId,
+        status: isClassified ? 'finished' : 'in-progress',
+        class: Object.freeze({ system: 'http://terminology.hl7.org/CodeSystem/v3-ActCode', code: 'AMB', display: 'ambulatory' }),
+        subject: Object.freeze({ reference: `Patient/${patientIhsId}`, display: patientName }),
+        participant: Object.freeze([Object.freeze({ individual: Object.freeze({ reference: `Practitioner/${practitionerIhsId}` }) })])
       }),
+      request: Object.freeze({ method: 'POST', url: 'Encounter' })
+    })
+  ];
+
+  if (isClassified) {
+    bundleEntries.push(
       Object.freeze({
         fullUrl: `urn:uuid:cond-${encounterId}`,
         resource: Object.freeze({
@@ -345,26 +441,40 @@ export function buildOneClickSatusehatFhirAndPrintSummary(payload = {}) {
           encounter: Object.freeze({ reference: `urn:uuid:${encounterId}` })
         }),
         request: Object.freeze({ method: 'POST', url: 'Condition' })
-      }),
-      Object.freeze({
-        fullUrl: `urn:uuid:med-${encounterId}`,
-        resource: Object.freeze({
-          resourceType: 'MedicationRequest',
-          status: omnibox.overallDrugTrafficLight === 'RED' ? 'on-hold' : 'active',
-          intent: 'order',
-          subject: Object.freeze({ reference: `Patient/${patientIhsId}` }),
-          encounter: Object.freeze({ reference: `urn:uuid:${encounterId}` }),
-          note: Object.freeze([Object.freeze({ text: omnibox.drugAlerts[0]?.humanMessage || '' })])
-        }),
-        request: Object.freeze({ method: 'POST', url: 'MedicationRequest' })
       })
-    ])
+    );
+  }
+
+  bundleEntries.push(
+    Object.freeze({
+      fullUrl: `urn:uuid:med-${encounterId}`,
+      resource: Object.freeze({
+        resourceType: 'MedicationRequest',
+        status: omnibox.overallDrugTrafficLight === 'RED' || !isClassified ? 'on-hold' : 'active',
+        intent: 'order',
+        subject: Object.freeze({ reference: `Patient/${patientIhsId}` }),
+        encounter: Object.freeze({ reference: `urn:uuid:${encounterId}` }),
+        note: Object.freeze([Object.freeze({ text: omnibox.drugAlerts[0]?.humanMessage || '' })])
+      }),
+      request: Object.freeze({ method: 'POST', url: 'MedicationRequest' })
+    })
+  );
+
+  const fhirBundle = Object.freeze({
+    resourceType: 'Bundle',
+    type: 'transaction',
+    timestamp: '2026-11-15T05:00:00.000Z',
+    entry: Object.freeze(bundleEntries)
   });
 
-  const printableClinicalSummaryHtml = `<!doctype html><html lang="id"><head><meta charset="utf-8"/><title>Ringkasan Kunjungan Medis — ${patientName}</title></head><body data-printable-summary="true"><h1>Ringkasan Rekam Medis & Edukasi Pasien (SATUSEHAT FHIR R4 Ready)</h1><p><strong>Pasien:</strong> ${patientName} (${patientIhsId})</p><p><strong>Diagnosis Kerja:</strong> ${omnibox.soapDraft.assessment}</p><p><strong>Rencana Terapi:</strong> ${omnibox.soapDraft.plan}</p><p><strong>Status Keamanan Obat:</strong> ${omnibox.overallDrugTrafficLight} — ${omnibox.drugAlerts[0]?.humanMessage}</p><hr/><h2>Panduan Pasien di Rumah (${education.patientEducationCard.judulAwam})</h2><p>${education.patientEducationCard.penjelasanSingkatPasien}</p><p><strong>Langkah di Rumah:</strong> ${education.patientEducationCard.langkahDiRumah}</p><p><strong>Tanda Bahaya ke IGD:</strong> ${education.patientEducationCard.tandaBahayaKeIGD}</p><footer><em>Draf klinis berbantuan AI (clinicallyReviewed: false) — memerlukan tanda tangan dokter penanggung jawab pelayanan (DPJP).</em></footer></body></html>`;
+  const educationHtml = education.patientEducationCard
+    ? `<h2>Panduan Pasien di Rumah (${escapeHtml(education.patientEducationCard.judulAwam)})</h2><p>${escapeHtml(education.patientEducationCard.penjelasanSingkatPasien)}</p><p><strong>Langkah di Rumah:</strong> ${escapeHtml(education.patientEducationCard.langkahDiRumah)}</p><p><strong>Tanda Bahaya ke IGD:</strong> ${escapeHtml(education.patientEducationCard.tandaBahayaKeIGD)}</p>`
+    : `<h2>Panduan Pasien di Rumah</h2><p>Ringkasan edukasi spesifik belum tersedia karena keluhan belum terklasifikasi. Konsultasikan langsung dengan tenaga medis.</p>`;
+
+  const printableClinicalSummaryHtml = `<!doctype html><html lang="id"><head><meta charset="utf-8"/><title>Ringkasan Kunjungan Medis — ${escapeHtml(patientName)}</title></head><body data-printable-summary="true"><h1>Ringkasan Rekam Medis &amp; Edukasi Pasien (SATUSEHAT FHIR R4 ${isClassified ? 'Ready' : 'Draft — Unclassified'})</h1><p><strong>Pasien:</strong> ${escapeHtml(patientName)} (${escapeHtml(patientIhsId)})</p><p><strong>Diagnosis Kerja:</strong> ${escapeHtml(omnibox.soapDraft.assessment)}</p><p><strong>Rencana Terapi:</strong> ${escapeHtml(omnibox.soapDraft.plan)}</p><p><strong>Status Keamanan Obat:</strong> ${escapeHtml(omnibox.overallDrugTrafficLight)} — ${escapeHtml(omnibox.drugAlerts[0]?.humanMessage)}</p><hr/>${educationHtml}<footer><em>Draf klinis berbantuan AI (clinicallyReviewed: false) — memerlukan tanda tangan dokter penanggung jawab pelayanan (DPJP).</em></footer></body></html>`;
 
   return Object.freeze({
-    satusehatReady: true,
+    satusehatReady: isClassified,
     fhirVersion: '4.0.1',
     fhirBundle,
     printableClinicalSummaryHtml
@@ -412,13 +522,17 @@ export function sanitizeInputMaskPiiAndVerifyConsent(payload = {}) {
     informedConsentAccepted = true
   } = payload;
 
-  const xssDetected = /<\s*script|javascript:|onerror\s*=|onload\s*=/i.test(rawUserInput);
+  const safeRawUserInput = rawUserInput == null ? '' : String(rawUserInput);
+  const xssDetected = /<\s*script|javascript:|vbscript:|data\s*:\s*text\/html|\bon[a-z]+\s*=/i.test(safeRawUserInput);
 
-  // Sanitasi ketat terhadap tag script/event handler berbahaya
-  const sanitizedInput = String(rawUserInput)
-    .replace(/<\s*script[^>]*>.*?<\s*\/\s*script\s*>/gi, '')
+  // Sanitasi ketat terhadap tag script (termasuk multiline/tidak tertutup), atribut event, dan URI berbahaya
+  const sanitizedInput = safeRawUserInput
+    .replace(/<\s*script[^>]*>[\s\S]*?<\s*\/\s*script\s*>/gi, '')
+    .replace(/<\s*script[^>]*>[\s\S]*$/gi, '')
     .replace(/<\s*\/?\s*[a-z][^>]*>/gi, '')
-    .replace(/javascript:/gi, '')
+    .replace(/\b(?:javascript|vbscript)\s*:/gi, '')
+    .replace(/data\s*:\s*text\/html/gi, '')
+    .replace(/\bon[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
     .trim();
 
   // Masking otomatis NIK 16 digit, nomor telepon, dan email untuk log aplikasi
@@ -430,7 +544,7 @@ export function sanitizeInputMaskPiiAndVerifyConsent(payload = {}) {
   const csrfVerified =
     typeof csrfTokenProvided === 'string' &&
     csrfTokenProvided.length >= 12 &&
-    csrfTokenProvided === csrfTokenExpected;
+    timingSafeEqualUtf8(csrfTokenProvided, csrfTokenExpected);
 
   const publicConsentModal = Object.freeze({
     title: 'Persetujuan Penggunaan & Penafian Medis Publik (Informed Consent)',
