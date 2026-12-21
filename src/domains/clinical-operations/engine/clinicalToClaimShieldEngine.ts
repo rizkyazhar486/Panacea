@@ -137,7 +137,38 @@ const NEGATION_PATTERNS: readonly { readonly re: RegExp; readonly label: string 
   { re: /\b(?:tidak\s+ada\s+sesak|sesak\s*\(-\)|tanpa\s+sesak|sudah\s+tidak\s+sesak)\b/i, label: 'sesak napas (resolved/absent)' },
   { re: /\b(?:keluhan\s*\(-\)|tidak\s+ada\s+keluhan)\b/i, label: 'keluhan aktif (absent)' },
   { re: /\b(?:tidak\s+demam|demam\s*\(-\)|afebris)\b/i, label: 'demam (absent)' },
+  { re: /\b(?:tidak\s+ada|tanpa|bukan|menyangkal|nihil|negatif)\s+sepsis\b|\bsepsis\s*\(-\)/i, label: 'sepsis (absent/negated)' },
+  { re: /\b(?:tidak\s+ada|tanpa|bukan|menyangkal|nihil|negatif)\s+stroke\b|\bstroke\s*\(-\)/i, label: 'stroke (absent/negated)' },
+  { re: /\b(?:tidak\s+ada|tanpa|bukan|menyangkal|nihil|negatif)\s+(?:dm|diabetes(?:\s+melitus)?)\b/i, label: 'diabetes melitus (absent/negated)' },
+  { re: /\b(?:tidak\s+ada|tanpa|bukan|menyangkal|nihil|negatif)\s+perdarahan\s+intrakranial\b/i, label: 'perdarahan intrakranial (absent/negated)' },
+  { re: /\b(?:tidak\s+ada|tanpa|bukan|menyangkal|nihil|negatif)\s+(?:gagal\s*napas|ventilator|intubasi)\b/i, label: 'gagal napas / ventilasi (absent/negated)' },
+  { re: /\b(?:tidak\s+ada|tanpa|bukan|menyangkal|nihil|negatif)\s+(?:ckd|gagal\s*ginjal\s*kronik)\b/i, label: 'CKD (absent/negated)' },
 ]
+
+const LEADING_NEGATION_RE = /\b(?:tidak\s+ada|tidak\s+terdapat|tanpa|bukan|menyangkal|belum\s+ada|negatif|nihil|no|without|denies)\s+(?:riwayat\s+|tanda\s+|bukti\s+)?$/i
+const TRAILING_NEGATION_RE = /^\s*(?:\(-\)|negatif|nihil)\b/i
+
+/**
+ * Clause-scoped negation check: returns true only if at least one clause
+ * mentions `termRe` without a preceding/trailing Indonesian or English negation
+ * cue. Prevents negated history ("tidak ada stroke", "tidak ada sepsis",
+ * "tanpa ventilator") from triggering false ICD codes or billing discrepancies.
+ */
+function hasAffirmedTerm(text: string, termRe: RegExp): boolean {
+  const globalRe = new RegExp(termRe.source, termRe.flags.includes('g') ? termRe.flags : `${termRe.flags}g`)
+  for (const clause of text.split(/[.;,\n]+/)) {
+    globalRe.lastIndex = 0
+    let m: RegExpExecArray | null
+    while ((m = globalRe.exec(clause)) !== null) {
+      const before = clause.slice(Math.max(0, m.index - 40), m.index)
+      const after = clause.slice(m.index + m[0].length, m.index + m[0].length + 16)
+      if (!LEADING_NEGATION_RE.test(before) && !TRAILING_NEGATION_RE.test(after)) {
+        return true
+      }
+    }
+  }
+  return false
+}
 
 function detectNegations(text: string): string[] {
   const hits: string[] = []
@@ -172,7 +203,19 @@ function inferVisitType(input: ClinicalToClaimInput): string {
 function checkReadmissionOrSepOverlap(input: ClinicalToClaimInput): { readonly is_flagged: boolean; readonly detail: string } {
   const priors = input.longitudinal_history?.prior_visits_and_sep ?? []
   if (priors.length === 0) return { is_flagged: false, detail: 'No prior SEP overlap or <30-day readmission detected.' }
-  const nowMs = Date.parse(input.encounter_date_iso ?? '2026-11-24T00:00:00Z')
+  if (!input.encounter_date_iso) {
+    return {
+      is_flagged: true,
+      detail: 'Encounter date is missing — cannot evaluate <30-day readmission or SEP overlap; verify dates manually.',
+    }
+  }
+  const nowMs = Date.parse(input.encounter_date_iso)
+  if (!Number.isFinite(nowMs)) {
+    return {
+      is_flagged: true,
+      detail: 'Encounter date is invalid — cannot evaluate <30-day readmission or SEP overlap; verify dates manually.',
+    }
+  }
   for (const prior of priors) {
     const refMs = Date.parse(prior.dischargeDateIso ?? prior.visitDateIso)
     if (!Number.isFinite(refMs) || !Number.isFinite(nowMs)) continue
@@ -208,14 +251,16 @@ export function evaluateClinicalToClaimShield(input: ClinicalToClaimInput): Clin
   const ereseps = input.longitudinal_history?.active_e_resep ?? []
   const billing = input.longitudinal_history?.billing_and_procedures ?? []
 
-  const respFailureMentioned = /\b(gagal\s*napas|respiratory\s*failure|j96|ards|rds|intubasi|ventilator|cpap)\b/i.test(text)
-    && !/\btidak\s+ada\s+gagal\s*napas\b/i.test(text)
-  const ventilatorBilledOrActive = /\b(ventilator|intubasi|96\.71|96\.72|cpap)\b/i.test(`${text} ${billing.join(' ')}`)
+  const respFailureMentioned = hasAffirmedTerm(text, /\b(gagal\s*napas|respiratory\s*failure|j96|ards|rds|intubasi|ventilator|cpap)\b/i)
+  const ventilatorBilledOrActive = hasAffirmedTerm(text, /\b(ventilator|intubasi|96\.71|96\.72|cpap)\b/i)
+    || /\b(ventilator|intubasi|96\.71|96\.72|cpap)\b/i.test(billing.join(' '))
     || (typeof input.ventilator_hours === 'number' && input.ventilator_hours > 0)
-  const sepsisMentioned = /\b(sepsis|syok\s*septik|a41)\b/i.test(text)
-  const strokeMentioned = /\b(stroke|nhl|infark\s*serebri|hemiparesis|i63)\b/i.test(text)
-  const ckdMentioned = /\b(ckd|gagal\s*ginjal\s*kronik|n18|hemodialisis)\b/i.test(text)
-  const obgynPonek = input.care_setting === 'IGD_PONEK' || /\b(preeklamsia|sectio|sc\b|partus|perdarahan\s*postpartum)\b/i.test(text)
+  const sepsisMentioned = hasAffirmedTerm(text, /\b(sepsis|syok\s*septik|a41)\b/i)
+  const strokeMentioned = hasAffirmedTerm(text, /\b(stroke|nhl|infark\s*serebri|hemiparesis|i63)\b/i)
+  const ckdMentioned = hasAffirmedTerm(text, /\b(ckd|gagal\s*ginjal\s*kronik|n18|hemodialisis)\b/i)
+  const nstemiMentioned = hasAffirmedTerm(text, /\b(nstemi|i21\.4|sindrom\s*koroner\s*akut|ska)\b/i)
+    || (hasAffirmedTerm(text, /\btroponin\b/i) && /\b(meningkat|positif|elevat\w*|st\s*depresi)\b/i.test(text))
+  const obgynPonek = input.care_setting === 'IGD_PONEK' || hasAffirmedTerm(text, /\b(preeklamsia|sectio|sc\b|partus|perdarahan\s*postpartum)\b/i)
 
   const missing: MissingArtifactItem[] = []
   const pnpkNotes: string[] = []
@@ -273,13 +318,13 @@ export function evaluateClinicalToClaimShield(input: ClinicalToClaimInput): Clin
 
   // Clinical-First Principal Diagnosis Selection (strictly clinical truth, never tariff-ranked)
   let principal: ClinicalCodingBlock['principal_diagnosis'] = {
-    icd10: 'Z09.8',
-    description: 'Follow-up examination after other treatment',
+    icd10: 'UNCLASSIFIED',
+    description: 'Manual DPJP & Casemix ICD-10 selection required (no deterministic rule matched)',
     evidence_anchor: text.slice(0, 120) || 'Encounter clinical record',
-    coding_rule_basis: 'WHO ICD-10 clinical-first main condition rule (no tariff ranking)',
-    confidence: 0.72,
+    coding_rule_basis: 'Fail-closed WHO ICD-10 clinical-first rule: never fabricate a follow-up code (e.g. Z09.8) or tariff rank',
+    confidence: 0,
   }
-  let inaCode = 'Q-5-44-0'
+  let inaCode = 'REQUIRES_GROUPER'
   let severity: 'I' | 'II' | 'III' = 'I'
 
   if (respFailureMentioned) {
@@ -292,6 +337,16 @@ export function evaluateClinicalToClaimShield(input: ClinicalToClaimInput): Clin
     }
     inaCode = ventilatorBilledOrActive ? 'J-1-20-III' : 'J-4-16-II'
     severity = ventilatorBilledOrActive ? 'III' : 'II'
+  } else if (nstemiMentioned) {
+    principal = {
+      icd10: 'I21.4',
+      description: 'Acute subendocardial myocardial infarction (NSTEMI)',
+      evidence_anchor: 'Dokumentasi nyeri dada / troponin meningkat / perubahan EKG iskemik',
+      coding_rule_basis: 'WHO ICD-10 & PNPK Sindrom Koroner Akut (konfirmasi DPJP + serial troponin/EKG)',
+      confidence: 0.88,
+    }
+    inaCode = 'REQUIRES_GROUPER'
+    severity = 'II'
   } else if (strokeMentioned) {
     principal = {
       icd10: 'I63.9',
