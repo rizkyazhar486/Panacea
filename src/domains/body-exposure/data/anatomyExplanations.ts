@@ -363,9 +363,6 @@ export const ANATOMY_EXPLANATIONS: readonly AnatomyExplanation[] = [
   e('inner-ear', 'Inner ear', ['Cochlea', 'Vestibule'],
     'The inner ear lies deep in the petrous part of the temporal bone. Its bony labyrinth is made of the cochlea, the vestibule and the semicircular canals. The cochlea holds the organ of Corti, whose hair cells turn sound vibrations into nerve signals. The utricle and saccule in the vestibule sense gravity and straight-line movement, and the semicircular ducts sense head rotation. Both kinds of signal travel to the brainstem in the vestibulocochlear nerve.',
     [pm('30855919')]),
-  e('frontal-bone', 'Frontal bone', ['Frontal bone'],
-    'The frontal bone forms the forehead and the front and top of the skull, as well as the roof of each orbit. At birth its two halves are joined by a temporary frontal suture, which normally fuses during development into a single bone. It protects the frontal lobes of the brain and contains the frontal sinuses, so a fracture or infection here can reach the orbit, the sinuses or the inside of the skull.',
-    [pm('30571045')]),
 ]
 
 const normal = (name: string) => name.replace(/\.(l|r)$/i, '').replace(/^\((.*)\)$/, '$1').trim().toLowerCase()
