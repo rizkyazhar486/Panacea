@@ -195,7 +195,7 @@ export function Pace4Panel() {
 
       <Card className="!p-4">
         <div className="text-xs font-black text-rose-700 dark:text-rose-300">Stop running and get medical help</div>
-        <p className="mt-1 text-[12px] leading-relaxed text-neutral-600 dark:text-neutral-300">if you have chest pain or pressure, faint or nearly faint, feel unusually short of breath, or notice palpitations that feel abnormal. These are not training signals.</p>
+        <p className="mt-1 text-[12px] leading-relaxed text-neutral-600 dark:text-neutral-300">Seek urgent care if you have chest pain or pressure, faint or nearly faint, feel unusually short of breath, or notice palpitations that feel abnormal. These are not training signals.</p>
       </Card>
 
       {status && (

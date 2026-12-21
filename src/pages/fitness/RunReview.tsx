@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { Prosa } from '../../components/Prosa'
 import type { CanonicalWorkout } from '../../domains/personal-health/engine/workout/canonicalWorkout'
 import { runReview, trace, timing, type CheckIn } from '../../domains/personal-health/engine/workout/runReview'
 
@@ -66,7 +67,7 @@ export function RunReview({workouts, last}: {workouts: CanonicalWorkout[]; last?
       <p role="alert" className="font-bold text-teal-200">{plan.minutes && 'Up to '+plan.minutes+' easy minutes. '}{plan.reason}</p>
       {check !== 'symptoms' && check !== 'tired' && <Link className="inline-block rounded-xl bg-teal-200 px-4 py-3 font-bold text-slate-950" to="/latihan?t=gps">Open GPS recorder</Link>}
       <details><summary className="cursor-pointer py-2">How this suggestion works</summary>
-        <p>Three recent good GPS runs, each with at least 10 moving minutes, 20 heart rate samples and 80% minute coverage. We use the shortest of 30 minutes, the shortest run and 80% of the median moving time. Rounded down.</p>
+        <Prosa baris={2} kelas="pr-12 lg:pr-8">Three recent good GPS runs, each with at least 10 moving minutes, 20 heart rate samples and 80% minute coverage. We use the shortest of 30 minutes, the shortest run and 80% of the median moving time. Rounded down.</Prosa>
         <p>Experimental planning aid. Check-in stays on this screen. No medical clearance. Heat, hills and other sports are unmeasured.</p>
         <a className="underline" href="https://www.cdc.gov/physicalactivity/basics/measuring/index.html" rel="noreferrer" target="_blank">CDC talk test</a>
       </details>
