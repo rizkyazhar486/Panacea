@@ -69,7 +69,9 @@ jobs:
         working-directory: server
         env:
           PANACEA_TEST_MONGO_RS_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0
-        run: npx tsx uji/mongoSubscriptionSettlement.uji.ts
+        run: |
+          npx tsx uji/mongoSubscriptionSettlement.uji.ts
+          npx tsx uji/mongoStoreSettlement.uji.ts
       - name: Stop MongoDB replica set
         if: always()
         run: docker rm -f mongo-rs || true

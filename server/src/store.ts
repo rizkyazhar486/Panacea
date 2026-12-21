@@ -1,6 +1,7 @@
 // Minimal file-backed persistence (no native deps). For production swap for a
 // real database (Postgres/SQLite). Suitable for the demo backend.
 import { decidePurchase, entitlementsFrom, type PlanId } from './domains/payments/subscriptions.js'
+import { ensureSettlementCollections, settleSubscriptionMongo } from './domains/payments/mongoTransactionSettlement.js'
 import { isSignedCarePlan } from './domains/clinical-records/carePlan.js'
 import type { VisualConsultSession } from './domains/visualConsult/visualConsult.js'
 import { readFileSync, existsSync, appendFileSync, mkdirSync } from 'node:fs'
@@ -377,6 +378,8 @@ let db: DB = {
 // collections. The rest of the state remains one document. Without MONGODB_URI
 // the process falls back to data.json, which still keeps a full copy.
 let mongoCol: any = null
+let mongoClient: any = null
+let settlementCollectionsReady = false
 let saveTimer: ReturnType<typeof setTimeout> | null = null
 let mongoSaveTail: Promise<void> = Promise.resolve()
 let irisanAktif = false
@@ -565,6 +568,8 @@ export async function initStore() {
     const mongo: any = await import('mongodb' as string)
     const client = new mongo.MongoClient(uri)
     await client.connect()
+    mongoClient = client
+    settlementCollectionsReady = false
     const dbName = process.env.MONGODB_DB || 'panaceamed'
     mongoDb = client.db(dbName)
     mongoCol = mongoDb.collection('app')
@@ -594,6 +599,8 @@ export async function initStore() {
   } catch (e) {
     mongoCol = null
     mongoDb = null
+    mongoClient = null
+    settlementCollectionsReady = false
     irisanAktif = false
     loadFile()
     console.error('[store] MongoDB failed, using file mode:', (e as Error).message)
@@ -836,6 +843,68 @@ export function settleSubscription(user: User, plan: unknown, purchaseId: unknow
     simpanTertunda = pending
     return { status: 503, body: { error: 'subscription_commit_failed' } }
   }
+}
+
+/**
+ * Single-writer MongoDB ACID subscription bridge.
+ *
+ * Keeps real-money PNC sales strictly paused (`503`) unless
+ * `PNC_MONGO_SALES_ENABLED === '1'` AND a MongoDB client is connected.
+ * When enabled, serializes directly onto `mongoSaveTail` so:
+ *   1. any pending debounced snapshot flushes to MongoDB BEFORE the tx opens,
+ *   2. no `simpanIrisan` write runs concurrently with the ACID transaction, and
+ *   3. only a freshly committed tx mirrors into in-memory `db` (replays never
+ *      overwrite newer balances or duplicate ledger rows).
+ * Multi-instance deployments require moving wallet/settings reads to MongoDB
+ * before enabling this flag.
+ */
+export async function settleSubscriptionDurable(
+  user: User,
+  plan: unknown,
+  purchaseId: unknown,
+  rate: number,
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  if (process.env.PNC_MONGO_SALES_ENABLED !== '1' || !mongoClient || !mongoDb) {
+    const out = settleSubscription(user, plan, purchaseId, rate)
+    return { status: out.status, body: out.body as unknown as Record<string, unknown> }
+  }
+  const run = async (): Promise<{ status: number; body: Record<string, unknown> }> => {
+    flushSimpan()
+    if (saveTimer) {
+      clearTimeout(saveTimer)
+      saveTimer = null
+    }
+    await simpanMongo()
+    if (!settlementCollectionsReady) {
+      await ensureSettlementCollections(mongoDb)
+      settlementCollectionsReady = true
+    }
+    const res = await settleSubscriptionMongo({
+      client: mongoClient,
+      db: mongoDb,
+      user: { id: user.id, email: user.email },
+      plan,
+      purchaseId,
+      tokenToIdr: rate,
+      enabled: true,
+    })
+    if (res.status === 200 && res.committed) {
+      const { balance: nextBal, settingKey, expires, tx, audit } = res.committed
+      db.wallets[user.id] = nextBal
+      if (!db.settings) db.settings = {}
+      db.settings[user.id] = { ...(db.settings[user.id] ?? {}), [settingKey]: expires }
+      if (!db.txs.some((t) => t.id === tx.id)) db.txs.unshift(tx)
+      if (!Array.isArray((db as any).audit)) (db as any).audit = []
+      if (!(db as any).audit.some((a: { id?: string }) => a.id === audit.id)) (db as any).audit.unshift(audit)
+    }
+    return { status: res.status, body: res.body as unknown as Record<string, unknown> }
+  }
+  const resultPromise = mongoSaveTail.then(run)
+  mongoSaveTail = resultPromise.then(() => undefined, (e: unknown) => {
+    catatGagal(e)
+    console.error('[store] MongoDB settlement queue failed:', (e as Error).message)
+  })
+  return resultPromise
 }
 
 export function credit(userId: string, amountPnc: number, type: TxType, note: string, ref?: string) {
