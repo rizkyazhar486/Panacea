@@ -9,6 +9,7 @@ import { SurfaceGuide } from '../../components/SurfaceGuide'
 import { Fold } from '../../shared/ui/Fold'
 import { WhenOpened } from '../../shared/ui/WhenOpened'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
+import { useAskPanacea } from '../../shared/hooks/useAskPanacea'
 import { readUnifiedLocalVitals } from '../../domains/identity/localRecovery'
 
 const ClinicalPatientContext = lazy(() => import('../../components/ClinicalPatientContext').then((m) => ({ default: m.ClinicalPatientContext })))
@@ -90,6 +91,7 @@ export function ClinicalHub() {
   const { account, activePatient, state } = useStore()
   const [calculator, setCalculator] = useState<Calculator>('bmi')
   const [question, setQuestion] = useState('')
+  const askPanacea = useAskPanacea(question)
   const [weight, setWeight] = useState('')
   const [height, setHeight] = useState('')
   const [sbp, setSbp] = useState('')
@@ -150,11 +152,6 @@ export function ClinicalHub() {
     return 'IN RANGE'
   }, [high, lab, low])
 
-  const handoffQuestion = () => {
-    const draft = question.trim()
-    if (draft) window.sessionStorage.setItem('pm_chat_draft', draft)
-  }
-
   return (
     // `dark` bukan hiasan di sini. Permukaan ini memang ruang komando gelap
     // apa pun tema aplikasinya, sementara tema aplikasi bisa saja terang —
@@ -176,7 +173,7 @@ export function ClinicalHub() {
         />
 
         <section aria-label="Ask and record" className="border-b border-white/10 pb-8">
-          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_96px]">
+          <form onSubmit={askPanacea} className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_96px]">
             <label className="flex min-h-[52px] items-center gap-3 border-b border-white/20 px-1 focus-within:border-white/70">
               <span className="text-white/38" aria-hidden>✦</span>
               <span className="sr-only">Ask Panacea</span>
@@ -187,14 +184,13 @@ export function ClinicalHub() {
                 className="min-w-0 flex-1 bg-transparent text-sm font-semibold outline-none placeholder:text-white/30"
               />
             </label>
-            <Link
-              to="/chatbot"
-              onClick={handoffQuestion}
+            <button
+              type="submit"
               className="grid min-h-[52px] place-items-center rounded-full bg-white px-4 text-xs font-black text-black transition active:scale-[.98]"
             >
               Ask →
-            </Link>
-          </div>
+            </button>
+          </form>
 
           <nav className="mt-4 grid grid-cols-2 gap-x-5 sm:grid-cols-6" aria-label="Primary clinical actions">
             {PRIMARY_ACTIONS.map((item) => (

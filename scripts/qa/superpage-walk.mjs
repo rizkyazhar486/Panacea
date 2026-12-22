@@ -185,8 +185,8 @@ async function ask(role, surface, how) {
     if (how === 'enter') await input.press('Enter')
     else await page.getByRole('main').getByText('Ask →', { exact: true }).first().click()
     await page.waitForFunction((q) => [...document.querySelectorAll('textarea, input')].some((n) => n.value === q && n.placeholder !== 'Ask Panacea' && !/schedule/.test(n.placeholder)), question, { timeout: 15000 })
-    const kept = await page.evaluate(() => sessionStorage.getItem('pm_chat_draft'))
-    assert.equal(kept, null, 'the draft must be used once, not kept for the next person')
+    const stored = await page.evaluate((q) => [localStorage, sessionStorage].some((s) => Object.keys(s).some((k) => (s.getItem(k) ?? '').includes(q))), question)
+    assert.equal(stored, false, 'an unsent question must not be left in browser storage')
     report.ask.push({ where, ok: true })
   } catch (e) { report.ask.push({ where, ok: false }); fail('ask', where, short(e)) } finally { await ctx.close() }
 }

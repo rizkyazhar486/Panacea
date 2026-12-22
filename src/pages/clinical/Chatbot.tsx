@@ -16,6 +16,7 @@ import { clinicalClaimDisclosure, clinicalClaimLabel, clinicalClaimMaturity } fr
 import type { ChatMessage, EMRRecord, PlanItem } from '../../lib/types'
 import { uploadChatLine, uploadVisionPrompt } from '../../lib/governance/aiUploadLabel'
 import { bacaRiwayatTranskrip, hitungSalinanLama, modeRumahSakit, pastikanEksporLokalDiizinkan, simpanRiwayatTranskrip, type SesiTranskrip } from '../../lib/governance/transkripKlinisBrowser'
+import { takePendingQuestion } from '../../shared/hooks/useAskPanacea'
 
 type ChatSession = SesiTranskrip
 // Riwayat dan ekspor lewat kebijakan transkrip: di mode RS keduanya tidak menyentuh peramban.
@@ -208,6 +209,8 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
   const [salinanLama] = useState(() => (rs ? hitungSalinanLama() : 0))
 
   useEffect(() => { setHistory(getHistory(activePatient.id)) }, [activePatient.id])
+  // A question typed into "Ask Panacea" on a superpage waits here as a draft; the person still presses send.
+  useEffect(() => { const asked = takePendingQuestion(); if (asked) setInput(asked) }, [])
   useEffect(() => { scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' }) }, [messages, busy, consulting])
   useEffect(() => { if (backendEnabled) api.health().then((h) => h.aiConsultPnc && setPrice(h.aiConsultPnc)).catch(() => {}) }, [])
   useEffect(() => { return () => { window.speechSynthesis?.cancel() } }, [])
