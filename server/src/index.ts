@@ -1351,7 +1351,9 @@ app.get('/api/clinical', requireAuth, (req, res) => {
   const { hasilLab: _hl, rujukanKlinis: _rk, ...c } = getClinical()
   // Hash kode tautan tidak pernah keluar dari server.
   const { kodeTaut: _k, ...tanpaKode } = c as typeof c & { kodeTaut?: unknown }
-  res.json(aksesSeluruhPasien(u, isOwner(u)) ? tanpaKode : klinisUntukPasien(saringKlinis(c, (pid) => bolehPasien(u, pid)), u.id, (pid) => dibacaSebagaiPasien(u, pid)))
+  const terlihat = aksesSeluruhPasien(u, isOwner(u)) ? tanpaKode : saringKlinis(c, (pid) => bolehPasien(u, pid))
+  // Draf klinisi yang belum ditandatangani ditahan pada rekam yang dibaca pemiliknya sebagai pasien.
+  res.json(klinisUntukPasien(terlihat, u.id, (pid) => dibacaSebagaiPasien(u, pid)))
 })
 app.post('/api/clinical/record', requireAuth, (req, res) => {
   if (!bolehPasien((req as express.Request & { user: User }).user, String((req.body as { patientId?: unknown })?.patientId ?? ''))) return res.status(403).json({ error: 'no access to this patient record' })
@@ -1382,7 +1384,8 @@ app.post('/api/clinical/record', requireAuth, (req, res) => {
   saveRecord(patientId, hasil.rekam, hasil.arsip)
   if (hasil.arsip) addAudit(actor, hasil.arsip.signedAt ? 'emr.signed_version_archived' : 'emr.draft_version_archived', patientId)
   addAudit(actor, 'emr.save', patientId)
-  if (persetujuanDitolak(record, hasil.rekam)) addAudit(actor, 'emr.consent_refused', patientId)
+  // Dibandingkan dengan kiriman ASLI: pemulihan draf yang ditahan sudah membuang persetujuan yang diminta.
+  if (persetujuanDitolak(kiriman, hasil.rekam)) addAudit(actor, 'emr.consent_refused', patientId)
   // Pasien diberi tahu hanya saat catatan BARU ditandatangani, bukan pada setiap simpanan draf.
   const baruDitandatangani = rekamBertandaTangan(hasil.rekam) && hasil.rekam.signedAt !== rekamLama?.signedAt
   const patientUser = findUserBySelfPatientId(patientId)
