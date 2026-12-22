@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { visibleOrganBounds } from './visibleOrganBounds'
+import { firstPickableHit, isolateSourceNodes, sourceNameOf } from './organPicking'
 import { layarBerubah, type TitikLayar } from '../../lib/layarBerubah'
 import { mulaiLoopTerjaga } from '../../lib/loopRenderTerjaga'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
@@ -237,17 +238,12 @@ export function OrganModel3D({ organ, selected, onSelect, onPartChange, tinggiCl
           })
         }
         const sourceNodes = organ.visibleSourceNodes ? new Set(organ.visibleSourceNodes) : null
-        const matched = new Set<string>()
+        const missingSourceNodes = sourceNodes ? isolateSourceNodes(group, sourceNodes) : []
         const pilihan = new Map<string, PartEntry>()
         group.traverse((obj) => {
           const mesh = obj as THREE.Mesh
           if (!mesh.isMesh) return
-          const sourceName = String(obj.userData.originalName || obj.name || '')
-          if (sourceNodes && !sourceNodes.has(sourceName)) {
-            obj.visible = false
-            return
-          }
-          matched.add(sourceName)
+          if (sourceNodes && !sourceNodes.has(sourceNameOf(obj))) return
           rapikanPermukaan(mesh, organ.id)
           const mats = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).filter(
             (m): m is THREE.MeshStandardMaterial => m instanceof THREE.MeshStandardMaterial,
@@ -266,7 +262,7 @@ export function OrganModel3D({ organ, selected, onSelect, onPartChange, tinggiCl
             pilihan.set(label, cur)
           }
         })
-        if (sourceNodes && matched.size !== sourceNodes.size) {
+        if (missingSourceNodes.length > 0) {
           disposeOwnedObject3DResources(group)
           group = null
           setFatal('One or more reference structures are missing from this model.')
@@ -343,10 +339,7 @@ export function OrganModel3D({ organ, selected, onSelect, onPartChange, tinggiCl
       pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1
       pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1
       raycaster.setFromCamera(pointer, camera)
-      const kena = raycaster.intersectObject(group, true).find((h) => {
-        const m = h.object as THREE.Mesh
-        return m.isMesh && m.visible && clipPlaneRef.current.distanceToPoint(h.point) >= 0
-      })
+      const kena = firstPickableHit(raycaster.intersectObject(group, true), clipPlaneRef.current)
       setBagian(labelStruktur(kena?.object ?? null, organ.id))
     }
     renderer.domElement.addEventListener('pointerdown', onDown)
