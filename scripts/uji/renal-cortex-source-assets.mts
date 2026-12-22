@@ -34,6 +34,9 @@ for (const [sex, prefix, digest] of [
 assert.match(credits, /CC BY 4.0/)
 assert.match(stage, /visibleSourceNodes:.*outer_cortex_of_kidney_L.*renal_column_L/)
 assert.match(stage, /No nephron geometry/)
-assert.match(renderer, /sourceNodes && matched.size !== sourceNodes.size/)
-assert.match(renderer, /h\.object\.visible &&/)
+// Isolation, missing-structure and picking behaviour are exercised on these same files in organ-picking.mts; here we
+// only pin that the viewer uses that module and refuses a model with a missing source structure.
+assert.match(renderer, /isolateSourceNodes\(group, sourceNodes\)/)
+assert.match(renderer, /if \(missingSourceNodes\.length > 0\) \{\s*disposeOwnedObject3DResources\(group\)\s*group = null\s*setFatal\(/)
+assert.match(renderer, /firstPickableHit\(raycaster\.intersectObject\(group, true\), clipPlaneRef\.current\)/)
 console.log('renal cortex: two pinned HRA GLBs, four indexed cortical meshes, source and scope verified; no browser claim')

@@ -16,6 +16,8 @@ import { TISSUE_TYPES, TISSUE_SUBTYPES, ORGAN_SYSTEMS, BODY_REGIONS, IMAGE_ONLY_
 import { ORGAN_FOCUS } from '../../lib/organFocus'
 import { kalimatPertama, penjelasanTertulis } from '../../lib/explainFallback'
 import { daftarModelRujukan, modelRujukan, barisAsal, type OrganModel } from '../../lib/organModels'
+import { factForReferenceOrgan, factForSelectedPart } from '../../domains/body-exposure/data/referenceOrganFacts'
+import type { SelectedOrganPartInfo } from '../../components/OrganModel3D'
 import { jenisDariNamaStruktur } from '../../domains/body-exposure/engine/jenisStruktur'
 import { kunciMilikOrgan } from '../../domains/body-exposure/engine/faktaMilikOrgan'
 import { IconChevronRight } from '../../components/icons'
@@ -49,12 +51,15 @@ const DrugSection = lazy(() => import('./DrugSection'))
 const DiseaseSection = lazy(() => import('./DiseaseSection'))
 const OrganDossier = lazy(() => import('./OrganDossier'))
 const OrganModel3D = lazy(() => import('../../components/OrganModel3D'))
+const WholeBodyCoveragePanel = lazy(() =>
+  import('../../domains/body-exposure/ui/WholeBodyCoveragePanel').then((m) => ({ default: m.WholeBodyCoveragePanel })),
+)
 
-function OrganDekat({ organ }: { organ: OrganModel }) {
+function OrganDekat({ organ, onPartChange }: { organ: OrganModel; onPartChange?: (part: SelectedOrganPartInfo | null) => void }) {
   return (
     <div className="absolute inset-0">
       <Suspense fallback={<p className="px-3 py-2 text-xs text-neutral-300">Opening the reference organ…</p>}>
-        <OrganModel3D organ={organ} tinggiClass="h-full" />
+        <OrganModel3D organ={organ} onPartChange={onPartChange} tinggiClass="h-full" />
       </Suspense>
     </div>
   )
@@ -406,6 +411,7 @@ export function BodyExplorer() {
   // hasilnya identik, tidak peduli dari mana orang datang.
   const [clinicalOrgan, setClinicalOrgan] = useState<{ key: string; label: string } | null>(null)
   const [paksaDekat, setPaksaDekat] = useState<string | 'tubuh' | null>(null)
+  const [bagianDekat, setBagianDekat] = useState<SelectedOrganPartInfo | null>(null)
   const modelDariStruktur = useMemo(() => {
     const kunci = namaMentah
       ? kunciMilikOrgan(
@@ -419,7 +425,24 @@ export function BodyExplorer() {
   const modelDekat = paksaDekat === 'tubuh'
     ? null
     : (paksaDekat ? modelRujukan(paksaDekat) : null) ?? modelDariStruktur
+  const faktaOrganDekat = useMemo(() => factForReferenceOrgan(modelDekat?.id), [modelDekat?.id])
+  const faktaBagianDekat = useMemo(
+    () => (bagianDekat?.label ? factForSelectedPart(bagianDekat.label, modelDekat?.id) : null),
+    [bagianDekat?.label, modelDekat?.id],
+  )
+  useEffect(() => { setBagianDekat(null) }, [modelDekat?.id])
   const [studioBackdrop, setStudioBackdrop] = useState<'studio-dark' | 'clinical-slate'>('studio-dark')
+
+  const openScalePanel = (tab: PanelTab) => {
+    setPaksaDekat('tubuh')
+    setPanelTab(tab)
+    const lab = document.getElementById('laboratorium-atlas')
+    lab?.setAttribute('open', '')
+    lab?.querySelectorAll('details').forEach((d) => {
+      if (d.querySelector(':scope > summary')?.textContent?.trim() === 'Explore') d.setAttribute('open', '')
+    })
+    lab?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
 
   function triggerCamera(action: 'zoomIn' | 'zoomOut' | 'reset' | 'front' | 'back') {
     if (typeof window !== 'undefined') {
@@ -751,7 +774,69 @@ export function BodyExplorer() {
               </button>
             ))}
           </div>
-          {modelDekat && (
+          {modelDekat && (modelDekat.id === 'dentition' || modelDekat.id === 'orbital-nerves') ? (
+            <div lang="id" className="mt-2 text-xs leading-relaxed text-neutral-700 dark:text-neutral-200">
+              <p className="font-semibold">{barisAsal(modelDekat)}</p>
+              {modelDekat.id === 'orbital-nerves' ? (
+                <>
+                  <p>Cabang saraf oftalmikus membawa sinyal rasa dari dahi, kelopak mata atas, dan kornea.</p>
+                  <p>Saraf troklear (IV) menggerakkan otot oblik superior untuk membantu mengarahkan mata.</p>
+                  <p>Model mencakup sebagian saraf rongga mata dan ganglion siliaris.</p>
+                  <p>Biru kehijauan menandai sisi kiri tubuh dan krem sisi kanan.</p>
+                  <p>Untuk saraf siliaris pendek, sisi diperkirakan dari posisi model karena sumber tidak mencantumkannya.</p>
+                  <a className="inline-flex min-h-11 items-center underline" title="Ogino &amp; Tadi — Neuroanatomy, Trigeminal Reflexes" href="https://www.ncbi.nlm.nih.gov/books/NBK551641/" target="_blank" rel="noopener noreferrer">Saraf V1 · StatPearls</a>
+                  <a className="ml-3 inline-flex min-h-11 items-center underline" title="Kim, Motlagh &amp; Naqvi — Neuroanatomy, Cranial Nerve 4 (Trochlear)" href="https://www.ncbi.nlm.nih.gov/books/NBK537244/" target="_blank" rel="noopener noreferrer">Saraf IV · StatPearls</a>
+                </>
+              ) : (
+                <>
+                  <p>28 gigi permanen tanpa gigi bungsu dan dua bagian gusi.</p>
+                  <p>Tulang rahang tidak ditampilkan sehingga akar gigi terlihat.</p>
+                  <p>Gigi seri memotong, taring merobek, dan geraham menghaluskan makanan.</p>
+                  <a className="inline-flex min-h-11 items-center underline" href="https://my.clevelandclinic.org/health/body/24655-teeth" target="_blank" rel="noopener noreferrer">Fungsi gigi · Cleveland Clinic</a>
+                </>
+              )}
+              <a className="ml-3 inline-flex min-h-11 items-center underline" href="/organs-atlas/CREDITS.txt" target="_blank" rel="noopener noreferrer">Sumber &amp; lisensi</a>
+            </div>
+          ) : modelDekat && faktaOrganDekat ? (
+            <div lang="id" data-organ-usefulness-card="true" className="mt-2 rounded-xl border border-neutral-200 bg-neutral-50/80 p-2.5 text-xs leading-relaxed text-neutral-700 dark:border-white/10 dark:bg-white/5 dark:text-neutral-200">
+              <div className="flex flex-wrap items-center justify-between gap-1">
+                <p className="font-bold text-ink dark:text-white">
+                  {bagianDekat ? `${bagianDekat.label}${bagianDekat.concept ? ` (${bagianDekat.concept})` : ''}` : faktaOrganDekat.nama}
+                </p>
+                <span className="text-[10px] font-semibold text-neutral-500">{barisAsal(modelDekat)}</span>
+              </div>
+              <dl className="mt-1.5 grid gap-1 text-[11px] sm:grid-cols-2">
+                <div><dt className="inline font-bold">Lokasi: </dt><dd className="inline">{faktaBagianDekat?.lokasi ?? faktaOrganDekat.lokasi}</dd></div>
+                <div><dt className="inline font-bold">Fungsi: </dt><dd className="inline">{faktaBagianDekat?.fungsi ?? faktaOrganDekat.fungsi}</dd></div>
+                <div><dt className="inline font-bold">Cara kerja: </dt><dd className="inline">{faktaBagianDekat?.caraKerja ?? faktaOrganDekat.caraKerja}</dd></div>
+                <div><dt className="inline font-bold">Hubungan skala: </dt><dd className="inline">{faktaBagianDekat?.skalaAtas ?? faktaOrganDekat.skalaAtas} ↓ {faktaBagianDekat?.skalaBawah ?? faktaOrganDekat.skalaBawah}</dd></div>
+              </dl>
+              <p className="mt-1 text-[10px] text-neutral-500">{faktaOrganDekat.batasModel}</p>
+              <div className="mt-1 flex flex-wrap items-center gap-3 text-[11px]">
+                {faktaOrganDekat.scaleDrillTarget.route === '/body-exposure' ? (
+                  <Link to="/body-exposure" className="inline-flex min-h-9 items-center font-bold text-brand underline">
+                    {faktaOrganDekat.scaleDrillTarget.label} →
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (faktaOrganDekat.scaleDrillTarget.tab) openScalePanel(faktaOrganDekat.scaleDrillTarget.tab)
+                    }}
+                    className="inline-flex min-h-9 items-center font-bold text-brand underline"
+                  >
+                    {faktaOrganDekat.scaleDrillTarget.label} →
+                  </button>
+                )}
+                {faktaOrganDekat.sitasi.map((c) => (
+                  <a key={c.pmid} className="inline-flex min-h-9 items-center underline" href={c.url} target="_blank" rel="noopener noreferrer">
+                    {c.label} (PMID:{c.pmid})
+                  </a>
+                ))}
+                <a className="inline-flex min-h-9 items-center underline" href="/organs-atlas/CREDITS.txt" target="_blank" rel="noopener noreferrer">Sumber &amp; lisensi</a>
+              </div>
+            </div>
+          ) : modelDekat && (
             <p className="mt-1 truncate text-[10px] text-neutral-400">{barisAsal(modelDekat)}</p>
           )}
         </div>
@@ -848,7 +933,7 @@ export function BodyExplorer() {
               >
                 Whole body
               </button>
-              <OrganDekat key={modelDekat.id} organ={modelDekat} />
+              <OrganDekat key={modelDekat.id} organ={modelDekat} onPartChange={setBagianDekat} />
             </>
           ) : (
             <Body3D
@@ -879,6 +964,27 @@ export function BodyExplorer() {
             ? (kalimatPertama(explanation) || 'No written fact is available for this name.')
             : 'Search or tap a structure. This is reference geometry, and the upstream cut is not pinned to a source commit.'}
         </p>
+        <details id="cakupan-tubuh" className="mt-3 rounded-xl border border-neutral-200 dark:border-white/10">
+          <summary aria-label="Cakupan seluruh tubuh & jalur multiskala (13 sistem, 10 skala, usia & jenis kelamin)" className="min-h-11 cursor-pointer list-none px-3 py-2 text-sm font-bold text-neutral-600 dark:text-neutral-300">
+            Cakupan
+          </summary>
+          <div className="border-t border-neutral-100 p-3 dark:border-white/5">
+            <Suspense fallback={<p className="text-xs text-neutral-400">Memuat inventaris seluruh tubuh…</p>}>
+              <WholeBodyCoveragePanel
+                onOpenCloseUp={(id) => {
+                  setPaksaDekat(id)
+                  document.getElementById('panggung-anatomi')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                }}
+                onSelectFullBodyLayer={(layer) => {
+                  setPaksaDekat('tubuh')
+                  setLayers(new Set(['skeletal', layer]))
+                  document.getElementById('panggung-anatomi')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                }}
+                onOpenScaleTab={(tab) => openScalePanel(tab)}
+              />
+            </Suspense>
+          </div>
+        </details>
         <details id="laboratorium-atlas" open={laboratoriumTerbuka || undefined} className="mt-3 rounded-xl border border-neutral-200 dark:border-white/10">
           <summary className="min-h-11 cursor-pointer list-none px-3 py-2 text-xs font-bold text-neutral-500">Laboratory</summary>
         <Fold label="Modality">

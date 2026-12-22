@@ -35,6 +35,7 @@ import {
 } from './domains/payments/walletWithdrawal.js'
 import { isSignedCarePlan } from './domains/clinical-records/carePlan.js'
 import type { VisualConsultSession } from './domains/visualConsult/visualConsult.js'
+import type { PreConsultationIntake } from './domains/preConsultation/preConsultation.js'
 import { readFileSync, existsSync, appendFileSync, mkdirSync } from 'node:fs'
 import { isiConnect, muatConnect, pasangPenyimpan } from './connect.js'
 import { fileURLToPath } from 'node:url'
@@ -189,6 +190,7 @@ interface DB {
   creatorSubs: { subscriberId: string; authorEmail: string; at: string; expires: string }[]
   manualTopups?: ManualTopup[] // bank-transfer top-up requests awaiting owner approval
   visualConsults?: VisualConsultSession[] // clinician-approved patient education sessions (no patient identity)
+  preConsultationIntakes?: PreConsultationIntake[] // stage-1 intakes a patient fills in before the visit (no patient identity)
   applications?: Application[] // professional onboarding applications (doctor/writer/verifier)
   healthProfiles?: Record<string, Record<string, any>> // email -> health data blob (manual/wearable)
   labShares?: { id: string; pasienEmail: string; dokterEmail: string; dibuat: string; berakhir: string; dicabut?: string }[]
@@ -2322,6 +2324,31 @@ export function putVisualConsult(row: VisualConsultSession): void {
   const i = (db.visualConsults ?? []).findIndex((s) => s.id === row.id)
   if (i < 0) throw new Error('visual consult not found')
   db.visualConsults![i] = row
+  save()
+}
+
+// ── Pre-consultation intakes (stage 1) ──────────────────────────────────────
+// No patient identity is stored; the share token is the only key a patient holds.
+export function addPreConsultationIntake(row: PreConsultationIntake): PreConsultationIntake {
+  if (!db.preConsultationIntakes) db.preConsultationIntakes = []
+  db.preConsultationIntakes.unshift(row)
+  save()
+  return row
+}
+export function getPreConsultationIntake(id: string): PreConsultationIntake | undefined {
+  return db.preConsultationIntakes?.find((i) => i.id === id)
+}
+export function getPreConsultationIntakeByToken(token: string): PreConsultationIntake | undefined {
+  if (!token) return undefined
+  return db.preConsultationIntakes?.find((i) => !!i.shareToken && i.shareToken === token)
+}
+export function listPreConsultationIntakesFor(clinicianId: string): PreConsultationIntake[] {
+  return (db.preConsultationIntakes ?? []).filter((i) => i.clinicianId === clinicianId).slice(0, 200)
+}
+export function putPreConsultationIntake(row: PreConsultationIntake): void {
+  const i = (db.preConsultationIntakes ?? []).findIndex((x) => x.id === row.id)
+  if (i < 0) throw new Error('pre-consultation intake not found')
+  db.preConsultationIntakes![i] = row
   save()
 }
 

@@ -181,7 +181,9 @@ import {
 } from './domains/clinical-records/codemaxDoctorSdkRuntime.js'
 import { createPayment, confirmPayment, paymentWebhook, orderStatus, normalizeTopUpPnc } from './domains/payments/payments.js'
 import { ORGAN_CATALOG, TEACH_BACK_PROMPTS, validateDraft, approveSession, isShareable, publicView, validateAnswers, type VisualConsultSession } from './domains/visualConsult/visualConsult.js'
+import { validateDraft as validateIntakeDraft, validateAnswers as validateIntakeAnswers, publicView as intakePublicView, isOpenForPatient, withSubmission, expiryFrom, URGENT_NOTICE, INTAKE_PROMPTS, LIMITS as INTAKE_LIMITS, type PreConsultationIntake } from './domains/preConsultation/preConsultation.js'
 import { addVisualConsult, getVisualConsult, getVisualConsultByToken, listVisualConsultsFor, putVisualConsult } from './store.js'
+import { addPreConsultationIntake, getPreConsultationIntake, getPreConsultationIntakeByToken, listPreConsultationIntakesFor, putPreConsultationIntake } from './store.js'
 import { SUBSCRIPTION_PLANS, planPricePnc, entitlementsFrom } from './domains/payments/subscriptions.js'
 import { disburse, irisLive, PayoutError } from './iris.js'
 import { parseIdempotencyKey, type WithdrawalStatus } from './domains/payments/walletWithdrawal.js'
@@ -634,6 +636,61 @@ app.post('/api/visual-consult/shared/:token/teach-back', visualConsultPublicLimi
   if (!v.ok) { res.status(v.status).json({ error: v.error }); return }
   putVisualConsult({ ...s, responses: [...s.responses, { id: uid(), ...v.response }] })
   res.json({ ok: true })
+})
+
+// Pre-consultation intake (stage 1 of the four-stage companion). A clinician
+// opens an intake for an upcoming visit; the patient opens the link without an
+// account, before the consultation, and writes why they came in their own
+// words. The clinician reads it when the consultation starts. No patient
+// identity is stored, and an answer carrying an identifier is refused.
+// See domains/preConsultation.
+const preConsultationPublicLimiter = rateLimit({ windowMs: 15 * 60_000, max: 60, standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' } })
+app.get('/api/pre-consultation/intakes', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  if (!wajibDokter(u, res)) return
+  res.json({ intakes: listPreConsultationIntakesFor(u.id), prompts: INTAKE_PROMPTS, limits: INTAKE_LIMITS })
+})
+app.post('/api/pre-consultation/intakes', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  if (!wajibDokter(u, res)) return
+  const v = validateIntakeDraft(req.body)
+  if (!v.ok) { res.status(400).json({ error: v.error }); return }
+  const now = new Date()
+  const row: PreConsultationIntake = {
+    id: uid(), clinicianId: u.id, clinicianName: u.name, ...v.draft,
+    status: 'open', createdAt: now.toISOString(),
+    shareToken: randomBytes(24).toString('base64url'), expiresAt: expiryFrom(now),
+  }
+  addPreConsultationIntake(row)
+  addAudit(u, 'pre_consultation.open', `${row.id} · ${row.visitLabel}`)
+  res.json({ ok: true, intake: row, sharePath: `/#/intake-prakonsultasi/${row.shareToken}` })
+})
+app.post('/api/pre-consultation/intakes/:id/revoke', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  if (!wajibDokter(u, res)) return
+  const i = getPreConsultationIntake(String(req.params.id))
+  if (!i || i.clinicianId !== u.id) { res.status(404).json({ error: 'not_found' }); return }
+  if (i.status === 'revoked') { res.json({ ok: true, intake: i }); return }
+  const next: PreConsultationIntake = { ...i, status: 'revoked', revokedAt: new Date().toISOString() }
+  putPreConsultationIntake(next)
+  addAudit(u, 'pre_consultation.revoke', i.id)
+  res.json({ ok: true, intake: next })
+})
+app.get('/api/pre-consultation/shared/:token', preConsultationPublicLimiter, (req, res) => {
+  const i = getPreConsultationIntakeByToken(String(req.params.token))
+  if (!isOpenForPatient(i, new Date())) { res.status(404).json({ error: 'not_found_or_expired' }); return }
+  res.setHeader('Cache-Control', 'no-store')
+  res.json(intakePublicView(i))
+})
+app.post('/api/pre-consultation/shared/:token/answers', preConsultationPublicLimiter, (req, res) => {
+  const i = getPreConsultationIntakeByToken(String(req.params.token))
+  const v = validateIntakeAnswers(i, req.body, new Date())
+  if (!v.ok) { res.status(v.status).json({ error: v.error }); return }
+  putPreConsultationIntake(withSubmission(i as PreConsultationIntake, v.submission))
+  // The patient is told to seek care now when their own words matched a red
+  // flag. This is a prompt to act, not a triage decision, and a quiet reply
+  // never says the patient is safe.
+  res.json({ ok: true, redFlags: v.submission.redFlags, ...(v.submission.redFlags.length ? { urgentNotice: URGENT_NOTICE } : {}) })
 })
 
 // Plus / Pro subscriptions, paid from the PNC wallet (funded by an owner-approved

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { INDEKS_TUBUH } from '../../src/lib/bodyIndex.gen.ts'
 import { ATLAS_PARTS } from '../../src/lib/systemAtlas.gen.ts'
-import { ANATOMY_EXPLANATIONS, EXPLANATION_SOURCES, explanationFor } from '../../src/domains/body-exposure/data/anatomyExplanations.ts'
+import { ALL_EXPLANATIONS, EXPLANATION_SOURCES, explanationFor } from '../../src/domains/body-exposure/data/anatomyExplanations.ts'
 
 const wholeNames = new Set(INDEKS_TUBUH.map((s) => s.b))
 const atlasNames = new Set(ATLAS_PARTS.map((p) => p.name))
@@ -20,14 +20,24 @@ const SOBOTTA = new Set(['Ch. 1 Organs of the thoracic cavity', 'Ch. 2 Organs of
 
 const ids = new Set<string>()
 const claimed = new Set<string>()
-for (const x of ANATOMY_EXPLANATIONS) {
+const thin: string[] = []
+for (const x of ALL_EXPLANATIONS) {
   assert.ok(!ids.has(x.id), `duplicate id ${x.id}`)
   ids.add(x.id)
   assert.equal(x.kind, 'reference-knowledge')
   const words = x.paragraph.split(/\s+/).length
-  assert.ok(words >= 30 && words <= 140, `${x.id}: one paragraph of 30-140 words, got ${words}`)
+  // Wave 1 entries are a single paragraph of at least 30 words. Wave 2 entries keep a
+  // short summary plus deeper sections; their summary may be shorter, but anything
+  // under 30 words in total is reported as thin (the cited abstract said little).
+  const total = words + Object.values(x.sections ?? {}).join(' ').split(/\s+/).filter(Boolean).length
+  assert.ok(words >= (x.sections ? 15 : 30) && words <= 140, `${x.id}: summary paragraph length ${words}`)
+  if (total < 30) thin.push(x.id)
   assert.ok(!x.paragraph.includes('\n'), `${x.id}: one paragraph`)
   assert.ok(x.cites.length >= 1, `${x.id}: needs at least one source`)
+  for (const [k, v] of Object.entries(x.sections ?? {})) {
+    assert.ok(['structure', 'function', 'clinical'].includes(k), `${x.id}: unknown section ${k}`)
+    assert.ok(typeof v === 'string' && v.split(/\s+/).length >= 8, `${x.id}: section ${k} is empty or a fragment`)
+  }
   for (const n of x.names) {
     assert.ok(wholeNames.has(n) || atlasNames.has(n), `${x.id}: "${n}" is not a mesh name in the models`)
     assert.ok(!claimed.has(n.toLowerCase()), `"${n}" explained twice`)
@@ -54,6 +64,13 @@ const visceral = [...new Set(INDEKS_TUBUH.filter((s) => s.l === 'visceral').map(
 const missing = visceral.filter((n) => !explanationFor(n))
 assert.deepEqual(missing, [], `visceral structures without an explanation: ${missing.join(', ')}`)
 
+// Wave 2: every bone, cartilage and tooth in the skeletal layer has an explanation.
+const skeletal = [...new Set(INDEKS_TUBUH.filter((s) => s.l === 'skeletal').map((s) => s.b))]
+const missingBones = skeletal.filter((n) => !explanationFor(n))
+assert.deepEqual(missingBones, [], `skeletal structures without an explanation: ${missingBones.join(', ')}`)
+assert.equal(explanationFor('Femur.r')?.id, 'femur')
+assert.equal(explanationFor('Vertebra T7')?.id, 'thoracic-vertebrae')
+
 // Lookup works with side suffixes and brackets as the meshes are named.
 assert.equal(explanationFor('Kidney.l')?.id, 'kidney')
 assert.equal(explanationFor('(Accessory parotid gland).r')?.id, 'salivary-glands')
@@ -72,4 +89,4 @@ const report = layers.map((l) => {
 })
 const atlasAll = [...atlasNames]
 report.push(`specialty-atlas ${atlasAll.filter((n) => explanationFor(n)).length}/${atlasAll.length}`)
-console.log(`anatomy-explanations: ${ANATOMY_EXPLANATIONS.length} entries, ${claimed.size} mesh names; coverage ${report.join(', ')}`)
+console.log(`anatomy-explanations: ${ALL_EXPLANATIONS.length} entries, ${claimed.size} mesh names; coverage ${report.join(', ')}; thin entries (need a fuller source): ${thin.join(', ') || 'none'}`)

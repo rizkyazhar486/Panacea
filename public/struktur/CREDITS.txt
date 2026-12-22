@@ -23,3 +23,7 @@ Expanded human experimental RCSB PDB entries (wwPDB, CC0 1.0):
 - 3RGK: Human myoglobin with haem cofactor (1.65 A X-ray)
 - 1REX: Human lysozyme antimicrobial enzyme (1.5 A X-ray)
 - 1R42: Human ACE2 cardiovascular ectodomain (2.2 A X-ray)
+- 1HNY: Human pancreatic alpha-amylase (1.8 A X-ray, digestive)
+- 2V0Z: Human renin with aliskiren (2.2 A X-ray, urinary/RAAS)
+- 2WJ7: Human alphaB-crystallin (2.63 A X-ray, sensory/lens)
+- 4ZRY: Human keratin-1 / keratin-10 coil 2B heterodimer (3.3 A X-ray, integumentary)
