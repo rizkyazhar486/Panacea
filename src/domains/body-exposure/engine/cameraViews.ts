@@ -23,6 +23,19 @@ const DIRS: Record<AnatomicalView, { dir: Vec3; up: Vec3 }> = {
 
 export interface CameraPose { position: Vec3; target: Vec3; up: Vec3 }
 
+/** Tempat kamera berdiri, dengan batas jaraknya: yang diingat saat sebuah tempat ditinggalkan. */
+export interface CameraView { position: Vec3; target: Vec3; minDistance: number; maxDistance: number }
+
+/** Hanya pandangan utuh yang boleh dipasang ke kamera; selain itu kamera dibiarkan (fail closed). */
+export function isCameraView(v: unknown): v is CameraView {
+  if (typeof v !== 'object' || v === null) return false
+  const { position, target, minDistance, maxDistance } = v as Partial<CameraView>
+  const triple = (t: unknown): t is Vec3 => Array.isArray(t) && t.length === 3 && t.every((n) => typeof n === 'number' && Number.isFinite(n))
+  if (!triple(position) || !triple(target)) return false
+  if (Math.hypot(position[0] - target[0], position[1] - target[1], position[2] - target[2]) < 1e-6) return false
+  return Number.isFinite(minDistance) && Number.isFinite(maxDistance) && minDistance! >= 0 && maxDistance! > minDistance!
+}
+
 const finite = (v: readonly number[]) => v.length === 3 && v.every(Number.isFinite)
 const norm = (v: Vec3): Vec3 => { const l = Math.hypot(...v); return [v[0] / l, v[1] / l, v[2] / l] }
 

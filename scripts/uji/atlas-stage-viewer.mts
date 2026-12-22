@@ -41,4 +41,11 @@ gagal('batas-jarak-tujuan-dipasang-saat-tiba', () => {
   assert.match(body3d, /if \(langkah\.done\) \{\s*controls\.minDistance = penerbangan\.minDistance\s*controls\.maxDistance = penerbangan\.maxDistance\s*penerbangan = null/)
 })
 
+gagal('kamera-dibaca-saat-tempat-ditinggalkan-dan-dipulihkan-saat-kembali', () => {
+  assert.match(body3d, /if \(penerbangan\) return \{ position: \[\.\.\.penerbangan\.tween\.to\.position\]/, 'yang diingat adalah tujuan penerbangan, bukan pose di tengah jalan')
+  assert.match(body3d, /if \(cameraReader\?\.current === bacaKamera\) cameraReader\.current = null/, 'penampil yang dilepas tidak meninggalkan pembaca basi')
+  assert.match(body3d, /const lanjut = resumeCameraRef\.current\s*if \(isCameraView\(lanjut\)\)/, 'penampil yang dipasang ulang berdiri di pandangan yang diingat')
+  assert.match(body3d, /if \(!hasFitRef\.current \|\| !isCameraView\(resumeCamera\)\) return/)
+})
+
 console.log('atlas-stage viewer: Body3D selects through the pure pick policy and flies through the shared scheduler')
