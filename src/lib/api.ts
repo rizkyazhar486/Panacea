@@ -293,6 +293,12 @@ function toAccount(u: BackendUser): Account {
 }
 
 export const api = {
+  visualConsultDraft: (lesson: typeof import('../domains/clinical/coronaryApproval').coronaryLesson) =>
+    req<unknown>('/api/visual-consult/sessions', { method: 'POST', body: JSON.stringify(lesson) }),
+  visualConsultRevoke: (id: string) =>
+    req<unknown>(`/api/visual-consult/sessions/${encodeURIComponent(id)}/revoke`, { method: 'POST', body: '{}' }),
+  visualConsultApprove: (id: string) =>
+    req<unknown>(`/api/visual-consult/sessions/${encodeURIComponent(id)}/approve`, { method: 'POST', body: '{}' }),
   // Hasil lab (B7): kontrak server adalah otoritas; body advance dibangun oleh domains/lab-results.
   labResultsList: (patientId?: string) => req<unknown>(`/api/lab-results${patientId ? `?patientId=${encodeURIComponent(patientId)}` : ''}`),
   labResultAdvance: (id: string, body: { to: string; expectedStatus: string; communication?: { channel: string; note: string } }) =>
@@ -369,6 +375,13 @@ export const api = {
   topupRequest: (amountPnc: number) =>
     req<{ ok: boolean; request: ManualTopup }>('/api/wallet/topup-request', { method: 'POST', body: JSON.stringify({ amountPnc }) }),
   listTopups: () => req<{ requests: ManualTopup[] }>('/api/wallet/topups').then((r) => r.requests),
+  listWithdrawals: (status?: WithdrawalRow['status']) =>
+    req<{ withdrawals: WithdrawalRow[] }>(`/api/wallet/withdrawals${status ? `?status=${encodeURIComponent(status)}` : ''}`).then((r) => r.withdrawals),
+  reconcileWithdrawal: (id: string, body: { action: 'confirm_paid' | 'confirm_failed_refund'; referenceNo?: string; reason?: string }) =>
+    req<{ ok: boolean; withdrawal: WithdrawalRow; balance?: number }>(`/api/wallet/withdrawals/${encodeURIComponent(id)}/reconcile`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
   submitApplication: (info: Record<string, string>) =>
     req<{ ok: boolean; application: Application }>('/api/applications', { method: 'POST', body: JSON.stringify(info) }),
   listApplications: () => req<{ applications: Application[] }>('/api/applications').then((r) => r.applications),
@@ -956,6 +969,25 @@ export interface ManualTopup {
   status: 'pending' | 'approved' | 'rejected'
   at: string
   decidedAt?: string
+}
+
+export interface WithdrawalRow {
+  id: string
+  userId: string
+  userEmail: string
+  amountPnc: number
+  amountIdr: number
+  bank: string
+  accountNumber: string
+  accountHolder: string
+  status: 'reserved' | 'manual' | 'queued' | 'processed' | 'pending_reconciliation' | 'failed_refunded'
+  referenceNo?: string
+  detail?: string
+  reason?: string
+  reconciledBy?: string
+  reconciledAt?: string
+  createdAt: string
+  updatedAt: string
 }
 
 export interface Application {

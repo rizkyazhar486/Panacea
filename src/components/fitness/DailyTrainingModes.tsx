@@ -1,4 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useOptionalStore } from '../../lib/store'
+import {
+  readPersonalHealthStorageScope,
+  readToolkitStorage,
+  writeToolkitStorage,
+} from '../../domains/personal-health'
+import {
+  matchesPersonalHealthAccount,
+  type PersonalHealthStorageScope,
+} from '../../shared/kernel/personalHealthStorageScope'
 import {
   DAILY_TRAINING_COMPLETION_KEY,
   DAILY_TRAINING_REMINDER_KEY,
@@ -16,12 +26,50 @@ import { IconActivity, IconTimer } from '../icons'
 
 const MODE_KEY = 'pm_daily_training_mode_v1'
 const LEVEL_KEY = 'pm_daily_training_level_v1'
+const DEFAULT_REMINDER: DailyTrainingReminderSettings = {
+  enabled: false,
+  time: '07:00',
+  lastDeliveredDate: null,
+}
+
+type AccountToolkitScope = Extract<PersonalHealthStorageScope, { kind: 'account' }> | null
 
 const LEVELS: Array<{ id: TrainingLevel; label: string }> = [
   { id: 'beginner', label: 'Beginner' },
   { id: 'intermediate', label: 'Intermediate' },
   { id: 'advanced', label: 'Advanced' },
 ]
+
+function sanitizeMode(value: unknown): TrainingMode {
+  if (value === 'calisthenics' || value === 'gymnastics' || value === 'amrap' || value === 'hyrox') return value
+  return 'calisthenics'
+}
+
+function sanitizeLevel(value: unknown): TrainingLevel {
+  if (value === 'beginner' || value === 'intermediate' || value === 'advanced') return value
+  return 'beginner'
+}
+
+function sanitizeCompletion(value: unknown): Record<string, boolean> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
+  const out: Record<string, boolean> = {}
+  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+    if (typeof v === 'boolean' && k.length > 0 && k.length <= 80) out[k] = v
+  }
+  return out
+}
+
+function sanitizeReminder(value: unknown): DailyTrainingReminderSettings {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return DEFAULT_REMINDER
+  const raw = value as Record<string, unknown>
+  return {
+    enabled: Boolean(raw.enabled),
+    time: typeof raw.time === 'string' && /^\d{2}:\d{2}$/.test(raw.time) ? raw.time : DEFAULT_REMINDER.time,
+    lastDeliveredDate: typeof raw.lastDeliveredDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.lastDeliveredDate)
+      ? raw.lastDeliveredDate
+      : null,
+  }
+}
 
 function safeJson<T>(key: string, fallback: T): T {
   try {
@@ -30,22 +78,6 @@ function safeJson<T>(key: string, fallback: T): T {
   } catch {
     return fallback
   }
-}
-
-function loadMode(): TrainingMode {
-  try {
-    const value = localStorage.getItem(MODE_KEY)
-    if (value === 'calisthenics' || value === 'gymnastics' || value === 'amrap' || value === 'hyrox') return value
-  } catch { /* ignore */ }
-  return 'calisthenics'
-}
-
-function loadLevel(): TrainingLevel {
-  try {
-    const value = localStorage.getItem(LEVEL_KEY)
-    if (value === 'beginner' || value === 'intermediate' || value === 'advanced') return value
-  } catch { /* ignore */ }
-  return 'beginner'
 }
 
 function fmt(sec: number) {
@@ -60,20 +92,30 @@ function completionKey(mode: TrainingMode, level: TrainingLevel) {
 }
 
 export function DailyTrainingModes() {
-  const [mode, setMode] = useState<TrainingMode>(loadMode)
-  const [level, setLevel] = useState<TrainingLevel>(loadLevel)
+  const store = useOptionalStore()
+  const remembered = readPersonalHealthStorageScope()
+  const scope: AccountToolkitScope =
+    remembered.kind === 'account' && matchesPersonalHealthAccount(remembered, store?.account ?? null)
+      ? remembered
+      : null
+  return <DailyTrainingModesInner key={scope?.token ?? 'anonymous'} scope={scope} />
+}
+
+function DailyTrainingModesInner({ scope }: { scope: AccountToolkitScope }) {
+  const [mode, setMode] = useState<TrainingMode>(() => readToolkitStorage(MODE_KEY, scope, sanitizeMode))
+  const [level, setLevel] = useState<TrainingLevel>(() => readToolkitStorage(LEVEL_KEY, scope, sanitizeLevel))
   const session = useMemo(() => getDailyTrainingSession(mode, level, new Date()), [mode, level])
-  const [completed, setCompleted] = useState<Record<string, boolean>>(() => safeJson<Record<string, boolean>>(DAILY_TRAINING_COMPLETION_KEY, {}))
+  const [completed, setCompleted] = useState<Record<string, boolean>>(() =>
+    readToolkitStorage(DAILY_TRAINING_COMPLETION_KEY, scope, sanitizeCompletion),
+  )
   const [stationDone, setStationDone] = useState<Record<string, boolean>>({})
   const [rounds, setRounds] = useState(0)
   const [elapsedSec, setElapsedSec] = useState(0)
   const [timerRunning, setTimerRunning] = useState(false)
   const intervalRef = useRef<number | null>(null)
-  const [reminder, setReminder] = useState<DailyTrainingReminderSettings>(() => safeJson(DAILY_TRAINING_REMINDER_KEY, {
-    enabled: false,
-    time: '07:00',
-    lastDeliveredDate: null,
-  }))
+  const [reminder, setReminder] = useState<DailyTrainingReminderSettings>(() =>
+    readToolkitStorage(DAILY_TRAINING_REMINDER_KEY, scope, sanitizeReminder),
+  )
   const [reminderBanner, setReminderBanner] = useState(false)
   const [permission, setPermission] = useState<string>(() => typeof Notification === 'undefined' ? 'unsupported' : Notification.permission)
   const profile = useMemo(() => safeJson('pm_athlete_profile', { recoveryHrs: 0, sleepScore: 0, acuteLoad: 0, chronicLoad: 0 }), [])
@@ -81,28 +123,28 @@ export function DailyTrainingModes() {
   const todayCompleted = Boolean(completed[completionKey(mode, level)])
 
   useEffect(() => {
-    try { localStorage.setItem(MODE_KEY, mode) } catch { /* ignore */ }
+    if (scope) writeToolkitStorage(MODE_KEY, scope, mode)
     setStationDone({})
     setRounds(0)
     setElapsedSec(0)
     setTimerRunning(false)
-  }, [mode])
+  }, [mode, scope])
 
   useEffect(() => {
-    try { localStorage.setItem(LEVEL_KEY, level) } catch { /* ignore */ }
+    if (scope) writeToolkitStorage(LEVEL_KEY, scope, level)
     setStationDone({})
     setRounds(0)
     setElapsedSec(0)
     setTimerRunning(false)
-  }, [level])
+  }, [level, scope])
 
   useEffect(() => {
-    try { localStorage.setItem(DAILY_TRAINING_COMPLETION_KEY, JSON.stringify(completed)) } catch { /* ignore */ }
-  }, [completed])
+    if (scope) writeToolkitStorage(DAILY_TRAINING_COMPLETION_KEY, scope, completed)
+  }, [completed, scope])
 
   useEffect(() => {
-    try { localStorage.setItem(DAILY_TRAINING_REMINDER_KEY, JSON.stringify(reminder)) } catch { /* ignore */ }
-  }, [reminder])
+    if (scope) writeToolkitStorage(DAILY_TRAINING_REMINDER_KEY, scope, reminder)
+  }, [reminder, scope])
 
   useEffect(() => {
     if (!timerRunning) return

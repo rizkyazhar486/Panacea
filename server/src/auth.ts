@@ -1,3 +1,4 @@
+import { allowsVisualWrite } from './domains/identity/visualSeat.js'
 import type { Request, Response, NextFunction } from 'express'
 import type { IncomingMessage } from 'node:http'
 import jwt from 'jsonwebtoken'
@@ -99,6 +100,9 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
     config.ownerEmail,
     allowOnboardingRole,
   )
+  if (!allowsVisualWrite(req.method, req.route?.path, u.id, effectiveRole, process.env, Date.now())) {
+    return res.status(403).json({ error: 'visual_seat_required' })
+  }
   const effectiveUser = effectiveRole === u.role ? u : { ...u, role: effectiveRole }
   ;(req as Request & { user: User }).user = effectiveUser
   next()

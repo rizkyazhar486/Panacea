@@ -72,6 +72,7 @@ const CHECKED: Partial<Record<BodySystemId, Partial<Record<BodyScaleColumn, Over
     jaringan: { status: 'belum-ada', assets: [], reference: '-', note: 'Tidak ada mesh jaringan ginjal dengan asal terverifikasi; viewer menampilkan keadaan kosong.' },
     sel: { status: 'belum-ada', assets: [], reference: '-', note: 'Potongan anotasi jrc_mus-kidney sekitar 2 µm, lebih kecil dari satu sel utuh.' },
     organel: { status: 'belum-teruji', assets: ['public/scale/organelle-kidney-cortex.glb'], reference: MOUSE_KIDNEY_REF, note: 'Korteks ginjal tikus, anotasi manual crop156, CC BY 4.0.' },
+    protein: { status: 'belum-teruji', assets: ['public/struktur/2v0z.pdb'], reference: PDB_CC0_REF, note: 'Renin manusia kompleks aliskiren (PDB 2V0Z, sinar-X 2,20 Å, wwPDB CC0 1.0).' },
     molekul: { status: 'belum-teruji', assets: ['public/scale/atp-5957.json'], reference: 'tidak berlaku', note: 'ATP, konformer hitung PubChem CID 5957.' },
   },
   digestive: {
@@ -82,6 +83,7 @@ const CHECKED: Partial<Record<BodySystemId, Partial<Record<BodyScaleColumn, Over
       note: 'Model rinci lambung, kandung empedu, modul gastro, dan bilier BodyParts3D 4.0 (CC BY 4.0).',
     },
     jaringan: { status: 'belum-teruji', assets: ['public/scale/tissue-liver.glb'], reference: 'tikus; umur dan jenis kelamin tidak dinyatakan di scaleLadder.ts', note: 'Jaringan hati (jrc_mus-liver).' },
+    protein: { status: 'belum-teruji', assets: ['public/struktur/1hny.pdb'], reference: PDB_CC0_REF, note: 'Alfa-amilase pankreas manusia (PDB 1HNY, sinar-X 1,80 Å, wwPDB CC0 1.0).' },
     molekul: {
       status: 'belum-teruji',
       assets: ['public/molecules/glucose.sdf', 'public/molecules/pyruvate.sdf', 'public/molecules/citrate.sdf'],
@@ -227,9 +229,33 @@ const CHECKED: Partial<Record<BodySystemId, Partial<Record<BodyScaleColumn, Over
       reference: 'BodyParts3D 4.0 (CC BY 4.0) & Z-Anatomy telinga (CC BY-SA 4.0)',
       note: 'Mata, jalur optik, laring, faring, septum nasi, modul mata/THT (BodyParts3D 4.0), dan telinga tengah/dalam (Z-Anatomy).',
     },
+    protein: {
+      status: 'belum-teruji',
+      assets: ['public/struktur/2wj7.pdb', 'public/struktur/1rex.pdb'],
+      reference: PDB_CC0_REF,
+      note: 'AlfaB-kristalin lensa manusia (PDB 2WJ7, 2,63 Å) dan lisozim air mata/mukosa (PDB 1REX, 1,50 Å).',
+    },
+    molekul: {
+      status: 'belum-teruji',
+      assets: ['public/molecules/retinal.sdf'],
+      reference: PUBCHEM_REF,
+      note: 'Retinal (PubChem CID 638015, kromofor visual).',
+    },
   },
   'integumentary-surface': {
     suborgan: { status: 'belum-teruji', assets: ['public/atlas/kulit.glb'], reference: BODYPARTS3D_REF, note: 'Modul kulit BodyParts3D 4.0 (CC BY 4.0).' },
+    protein: {
+      status: 'belum-teruji',
+      assets: ['public/struktur/4zry.pdb'],
+      reference: PDB_CC0_REF,
+      note: 'Heterodimer keratin-1/keratin-10 manusia domain 2B (PDB 4ZRY, 3,30 Å, wwPDB CC0 1.0).',
+    },
+    molekul: {
+      status: 'belum-teruji',
+      assets: ['public/molecules/cholecalciferol.sdf'],
+      reference: PUBCHEM_REF,
+      note: 'Kolekalsiferol / Vitamin D3 (PubChem CID 5280795, fotobiologi kulit).',
+    },
   },
 }
 
