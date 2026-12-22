@@ -187,6 +187,7 @@ export function ClinicalHub() {
             </label>
             <button
               type="submit"
+              data-pmd-native="true"
               className="grid min-h-[52px] place-items-center rounded-full bg-white px-4 text-xs font-black text-black transition active:scale-[.98]"
             >
               Ask →

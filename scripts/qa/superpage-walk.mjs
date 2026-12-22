@@ -47,8 +47,8 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME || un
 const report = { surfaces: [], links: [], buttons: [], ask: [], failures: [] }
 const fail = (kind, where, detail) => report.failures.push({ kind, where, detail })
 
-async function context(role, viewport) {
-  const ctx = await browser.newContext({ viewport: VIEWPORTS[viewport], acceptDownloads: true })
+async function context(role, viewport, options = {}) {
+  const ctx = await browser.newContext({ viewport: VIEWPORTS[viewport], acceptDownloads: true, ...options })
   await ctx.addInitScript(([session, token]) => {
     if (location.origin === 'null') return // about:blank between pages has no storage; the app is not loaded there
     localStorage.setItem('panaceamed.session.v1', session)
@@ -126,16 +126,35 @@ const OBSERVE = () => {
 }
 const listButtons = (page) => page.evaluate(() => {
   const seen = new Map()
-  return [...document.querySelectorAll('main button, main [role="button"], main [role="tab"], main summary')].filter((b) => b.getClientRects().length > 0 && !b.disabled && b.getAttribute('aria-disabled') !== 'true').map((b) => {
+  return [...document.querySelectorAll('main button, main [role="button"], main [role="tab"], main summary')].filter((b) => b.getClientRects().length > 0 && !b.closest('[aria-hidden="true"], [inert]') && !b.disabled && b.getAttribute('aria-disabled') !== 'true').map((b) => {
     const base = `${b.tagName}|${(b.getAttribute('aria-label') || b.innerText || b.title || '').trim().replace(/\s+/g, ' ').slice(0, 60)}`
     const n = (seen.get(base) ?? 0) + 1; seen.set(base, n)
     b.setAttribute('data-walk', `${base}|${n}`)
     return { key: `${base}|${n}`, selected: b.getAttribute('aria-pressed') === 'true' || b.getAttribute('aria-selected') === 'true' || b.getAttribute('aria-current') === 'page' }
   })
 })
+const REACH = async (el) => {
+  const describe = (n) => n ? `${n.tagName.toLowerCase()}${n.id ? '#' + n.id : ''}.${String(n.getAttribute('class') ?? '').split(/\s+/).slice(0, 3).join('.')}` : 'nothing'
+  let why = ''
+  for (const block of ['center', 'nearest', 'start', 'end']) {
+    el.scrollIntoView({ block, inline: 'center', behavior: 'instant' })
+    await new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); setTimeout(done, 400) })
+    const r = el.getBoundingClientRect()
+    const left = Math.max(r.left, 0), right = Math.min(r.right, innerWidth), top = Math.max(r.top, 0), bottom = Math.min(r.bottom, innerHeight)
+    if (right - left < 4 || bottom - top < 4) { why = 'outside the screen after scrolling to it'; continue }
+    for (const [fx, fy] of [[0.5, 0.5], [0.25, 0.5], [0.75, 0.5]]) {
+      const x = left + (right - left) * fx, y = top + (bottom - top) * fy
+      const hit = document.elementFromPoint(x, y)
+      if (hit && (el === hit || el.contains(hit) || hit.closest('button, a, summary, [role="button"], [role="tab"]') === el)) return { x, y }
+      why = `covered by ${describe(hit)}`
+    }
+  }
+  return { why }
+}
 async function pressButtons(role, viewport, surface) {
   const where = `${role.role}/${viewport}/${surface.id}`
-  const ctx = await context(role, viewport)
+  // Reduced motion: decorative loops must not decide whether a control counts as pressable.
+  const ctx = await context(role, viewport, { reducedMotion: 'reduce' })
   const page = await ctx.newPage()
   let network = 0, side = 0
   page.on('request', () => { network += 1 })
@@ -156,10 +175,13 @@ async function pressButtons(role, viewport, surface) {
       let target = page.locator(`[data-walk=${JSON.stringify(b.key)}]`).first()
       if (!(await target.count()) || !(await target.isVisible())) { await ready(); target = page.locator(`[data-walk=${JSON.stringify(b.key)}]`).first() }
       if (!(await target.count())) { report.buttons.push({ where, key: b.key, result: 'gone' }); continue }
+      let result = ''
+      // Bring the control into view and ask the browser what a finger would hit there, before anything is counted.
+      const spot = await target.evaluate(REACH).catch((e) => ({ why: short(e) }))
+      if (spot.x === undefined) result = `not pressable: ${spot.why}`
       const before = await page.evaluate(() => { const w = window.__walk; if (w) { w.learning = false; w.hits = 0 } return { hash: location.hash, y: window.scrollY, dialogs: document.querySelectorAll('[role="dialog"], dialog[open]').length } })
       const n0 = network, s0 = side
-      let result = ''
-      try { await target.click({ timeout: 2500 }) } catch (e) { result = `not pressable: ${short(e)}` }
+      if (!result) await page.mouse.click(spot.x, spot.y)
       await page.waitForTimeout(450)
       const after = await page.evaluate(() => ({ hash: location.hash, hits: window.__walk?.hits ?? 1, dialogs: document.querySelectorAll('[role="dialog"], dialog[open]').length, focusInput: ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) })).catch(() => ({ hash: '', hits: 1, dialogs: 0 }))
       if (!result) {
@@ -231,10 +253,16 @@ try {
   await browser.close()
   if (process.env.QA_OUT) writeFileSync(process.env.QA_OUT, JSON.stringify(report, null, 2))
 }
-console.log(`superpage-walk: ${report.surfaces.length} surfaces, ${report.links.length} link visits, ${report.buttons.length} buttons, ${report.ask.length} questions, ${report.failures.length} problems`)
+// A walk that reached few controls proves little, so the share it really pressed is part of the verdict.
+const pressed = report.buttons.filter((b) => b.result.startsWith('ok') || b.result === 'DEAD').length
+if (pressed < report.buttons.length * 0.9) fail('walk-incomplete', 'buttons', `${pressed} of ${report.buttons.length} were pressed`)
+console.log(`superpage-walk: ${report.surfaces.length} surfaces, ${report.links.length} link visits, ${pressed} of ${report.buttons.length} buttons pressed, ${report.ask.length} questions, ${report.failures.length} problems`)
 for (const f of report.failures) console.log(`- [${f.kind}] ${f.where}: ${f.detail}`)
 // Not failures, but part of the evidence: what the walk could not press, errors on linked pages, and very small targets.
 const note = (label, rows) => { console.log(`${label}: ${rows.length}`); for (const r of rows.slice(0, 60)) console.log(`  ${r}`) }
+const reasons = {}
+for (const b of report.buttons) if (!b.result.startsWith('ok')) reasons[b.result.replace(/\d+/g, 'n')] = (reasons[b.result.replace(/\d+/g, 'n')] ?? 0) + 1
+note('why not pressed (count)', Object.entries(reasons).sort((a, b) => b[1] - a[1]).map(([why, n]) => `${n} x ${why}`))
 note('buttons not pressed', report.buttons.filter((b) => !b.result.startsWith('ok') && b.result !== 'DEAD').map((b) => `${b.where} ${b.key}: ${b.result}`))
 note('script errors on linked pages', report.links.filter((l) => l.errors.length).map((l) => `${l.where}: ${l.errors[0]}`))
 note('targets under 24px on mobile', [...new Set(report.surfaces.flatMap((x) => x.small.map((t) => `${x.where.split('/')[2]}: ${t}`)))])
