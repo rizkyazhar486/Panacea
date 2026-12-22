@@ -93,6 +93,19 @@ async function noOverlap(page, label) {
   assert.deepEqual(overlaps, [], `${label}: controls overlap: ${overlaps.join('; ')}`)
 }
 
+/** Every place control on the stage takes the tap at its own centre: no specimen tool, map or card lies over it. */
+async function controlsReachable(page, label) {
+  const covered = await page.evaluate(() => [...document.querySelectorAll('[data-atlas-explore], [data-atlas-node-bar] button, [data-atlas-stage] [data-atlas-node-list] [data-atlas-node-link], [data-ability]')]
+    .filter((el) => el.getBoundingClientRect().width > 0)
+    .flatMap((el) => {
+      const b = el.getBoundingClientRect()
+      const top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)
+      return top && (el.contains(top) || top.contains(el)) ? [] : [`${el.textContent?.trim().slice(0, 24)} under ${top?.className || top?.tagName}`]
+    }))
+  assert.deepEqual(covered, [], `${label}: controls covered: ${covered.join('; ')}`)
+  await page.locator('[data-atlas-node-bar] button').first().click({ trial: true })
+}
+
 async function openSheet(page) {
   const sheet = page.locator('[data-atlas-sheet]')
   for (let i = 0; i < 3 && (await sheet.getAttribute('data-atlas-sheet')) === 'peek'; i += 1) {
@@ -244,6 +257,7 @@ async function journey(browser, screen) {
     await page.waitForFunction(() => document.querySelector('[data-scale-viewer="region-kidney-cortex"]')?.getAttribute('data-scale-status') === 'ready')
     await page.waitForTimeout(1000)
     await page.screenshot({ animations: 'disabled', path: `${OUT}/ours-${screen.name}-kidney-cortex.png` })
+    await controlsReachable(page, 'cortex specimen')
     if (screen.isMobile) await openSheet(page)
     await page.locator('[data-atlas-next="kidney-nephron"]').evaluate((el) => el.click())
     await expectPlace(page, 'kidney-nephron', screen, result.steps, 'next → nephron')

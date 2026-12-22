@@ -950,7 +950,8 @@ const GLYPH: Record<AbilityId, string> = { isolate: '◎', slice: '⟋', explode
 const HUD_CSS = `
 .sv-tip{position:absolute;pointer-events:none;max-width:260px;padding:8px 10px;border-radius:10px;font-size:12px;
   background:rgba(8,14,22,.92);border:1px solid rgba(255,255,255,.14);box-shadow:0 10px 24px rgba(0,0,0,.45);z-index:3}
-.sv-bar{position:absolute;left:10px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px;z-index:2}
+/* The tools keep to the right edge: the stage puts its place list, Explore and Back on the left, and nothing may cover those. */
+.sv-bar{position:absolute;right:24px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px;z-index:2}
 .sv-ability{position:relative;width:48px;height:48px;border-radius:14px;cursor:pointer;display:grid;place-items:center;
   background:linear-gradient(180deg,rgba(32,42,56,.92),rgba(12,18,26,.92));border:1px solid rgba(255,255,255,.16);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 6px 16px rgba(0,0,0,.4);color:#dfe9f5;overflow:hidden;
@@ -979,7 +980,7 @@ const HUD_CSS = `
 .sv-ruler{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;overflow:visible}
 .sv-ruler-line{stroke:#ffd34d;stroke-width:2.5;stroke-dasharray:7 5;filter:drop-shadow(0 0 3px rgba(0,0,0,.8))}
 .sv-ruler-end{fill:#ffd34d;stroke:#081018;stroke-width:2}
-.sv-measure{position:absolute;right:12px;bottom:12px;max-width:min(320px,calc(100% - 86px));padding:10px 14px;border-radius:14px;
+.sv-measure{position:absolute;right:84px;bottom:12px;max-width:min(320px,calc(100% - 96px));padding:10px 14px;border-radius:14px;
   background:rgba(8,14,22,.92);border:1px solid rgba(255,211,77,.55);box-shadow:0 12px 28px rgba(0,0,0,.5);z-index:2}
 .sv-measure-value{font-size:20px;font-weight:900;color:#ffd34d;font-variant-numeric:tabular-nums}
 .sv-measure-ends{font-size:11px;color:#9fb3c8;margin-top:3px;overflow-wrap:anywhere}
@@ -988,8 +989,10 @@ const HUD_CSS = `
 .sv-map.sv-cast{border-color:${LIVE};box-shadow:0 0 0 1px ${LIVE},0 0 16px rgba(0,212,138,.45)}
 .sv-map-label{position:absolute;left:6px;top:4px;font-size:9px;font-weight:900;letter-spacing:.12em;color:#9fb3c8;pointer-events:none}
 @keyframes sv-in{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
-/* A phone stage is short: the rail starts under the level picker, and on the shortest the map gives way so no tool sits under it. */
-@media (max-width:600px){.sv-bar{top:64px;transform:none}}
-@media (max-width:600px) and (max-height:760px){.sv-map{display:none}.sv-slice{left:74px}}
+/* A phone stage is short: the tools start under the level picker in two columns, so they end above the half-open sheet, and
+   the selection card starts under Explore and Back, where the map gives way to it. The shortest phones have no map. */
+@media (max-width:600px){.sv-bar{right:10px;top:64px;transform:none;display:grid;grid-template-columns:48px 48px}
+  .sv-frame{left:12px;right:124px;top:160px}.sv-frame~.sv-map{display:none}.sv-measure{right:12px}}
+@media (max-width:600px) and (max-height:760px){.sv-map{display:none}.sv-slice{left:12px}}
 @media (prefers-reduced-motion: reduce){.sv-ability,.sv-frame{transition:none;animation:none}.sv-ability.sv-cast::after{animation:none}}
 `
