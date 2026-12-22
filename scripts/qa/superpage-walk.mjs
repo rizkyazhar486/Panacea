@@ -1,0 +1,235 @@
+// P1 shell walk: opens Home, For You and Clinical in a REAL browser (real app + real API, synthetic accounts) at 390x844 and
+// 1440x900 and checks what the static gates cannot see:
+//   1. every internal link on those surfaces lands on a rendered page (no 404, no error boundary, not blank, no sideways overflow);
+//   2. every button does something when pressed (DOM, URL, focus, storage, download, dialog or network), otherwise it is a dead button;
+//   3. a question typed into "Ask Panacea" on Clinical and For You arrives in the chat, by button and by Enter;
+//   4. the surface shows exactly one active superpage and never scrolls sideways.
+// Run: fresh server + `vite preview`, then
+//   QA_URL=http://localhost:5190/ QA_OUT=<json> QA_SHOTS=<dir> node scripts/qa/superpage-walk.mjs
+import assert from 'node:assert/strict'
+import { mkdirSync, writeFileSync } from 'node:fs'
+
+const pw = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
+const chromium = pw.chromium ?? pw.default.chromium
+const API = process.env.QA_API || 'http://127.0.0.1:18790'
+const APP = process.env.QA_URL || 'http://localhost:5190/'
+const OWNER = process.env.QA_OWNER || 'owner-walk@example.com'
+const SHOTS = process.env.QA_SHOTS || ''
+if (SHOTS) mkdirSync(SHOTS, { recursive: true })
+const VIEWPORTS = { mobile: { width: 390, height: 844 }, desktop: { width: 1440, height: 900 } }
+const SURFACES = [
+  { id: 'home', hash: '#/', page: 'home' },
+  { id: 'home-tools', hash: '#/?tab=tools', page: 'home' },
+  { id: 'home-explore', hash: '#/?tab=explore', page: 'home' },
+  { id: 'for-you', hash: '#/?t=for-you', page: 'for-you' },
+  { id: 'clinical', hash: '#/clinical-hub', page: 'clinical' },
+]
+// Leaving the session is a real effect of these controls; pressing them would only end the walk.
+const SKIP_BUTTON = /log ?out|sign ?out|keluar|reset saved|delete account|hapus akun/i
+
+const call = async (method, path, token, body) => {
+  const r = await fetch(API + path, { method, headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined })
+  return { status: r.status, json: await r.json().catch(() => null) }
+}
+const devLogin = async (email, role) => (await call('POST', '/api/auth/dev-login', null, { email, role, name: email.split('@')[0] })).json
+
+const owner = await devLogin(OWNER, 'owner')
+assert.ok(owner?.token, 'dev owner sign-in failed')
+const doctor = await devLogin('dokter-walk@example.com', 'dokter')
+assert.equal((await call('POST', `/api/doctors/${doctor.user.id}/verify`, owner.token, { status: 'verified' })).status, 200, 'owner verifies the synthetic doctor')
+const patient = await devLogin('pasien-walk@example.com', 'pasien')
+const ROLES = [
+  { role: 'pasien', token: patient.token, account: { id: patient.user.id, email: 'pasien-walk@example.com', name: 'Pasien Walk', role: 'pasien' } },
+  { role: 'dokter', token: doctor.token, account: { id: doctor.user.id, email: 'dokter-walk@example.com', name: 'Dokter Walk', role: 'dokter' } },
+]
+
+const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, headless: true, args: ['--no-sandbox'] })
+const report = { surfaces: [], links: [], buttons: [], ask: [], failures: [] }
+const fail = (kind, where, detail) => report.failures.push({ kind, where, detail })
+
+async function context(role, viewport) {
+  const ctx = await browser.newContext({ viewport: VIEWPORTS[viewport], acceptDownloads: true })
+  await ctx.addInitScript(([session, token]) => {
+    localStorage.setItem('panaceamed.session.v1', session)
+    localStorage.setItem('pmd-token', token)
+    localStorage.setItem('panacea_onboarded_v1', '1')
+    localStorage.setItem('panacea_assessment_prompt_v1', '1')
+  }, [JSON.stringify({ loginAt: Date.now(), account: { isOwner: false, isSubscriber: false, ...role.account, loggedAt: new Date().toISOString() } }), role.token])
+  return ctx
+}
+
+async function settle(page, ms = 900) {
+  await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {})
+  await page.waitForTimeout(ms)
+}
+async function open(page, hash) {
+  await page.goto('about:blank')
+  await page.goto(APP + hash, { waitUntil: 'domcontentloaded', timeout: 60000 })
+  await page.getByRole('button', { name: 'Notifications' }).first().waitFor({ timeout: 45000 })
+  await settle(page)
+}
+const unfold = (page) => page.evaluate(() => { document.querySelectorAll('main details, [class*="home"] details').forEach((d) => { d.removeAttribute('name'); d.open = true }) })
+const facts = (page) => page.evaluate(() => {
+  const root = document.documentElement
+  const text = document.body.innerText
+  const main = document.querySelector('main') ?? document.body
+  return {
+    overflow: root.scrollWidth - root.clientWidth,
+    notFound: /Page not found/.test(text),
+    crashed: !!document.querySelector('[data-route-error]') || /Something went wrong/.test(text),
+    chars: main.innerText.trim().length,
+    visual: !!main.querySelector('canvas, iframe, svg, img, input, textarea'),
+    leaked: ['[object Object]', 'undefined', 'NaN'].filter((t) => text.includes(t)),
+    active: [...new Set([...document.querySelectorAll('[data-superpage-active="true"]')].map((n) => n.textContent.trim()))],
+    hash: location.hash,
+    title: (document.querySelector('header h1')?.textContent ?? '').trim().slice(0, 80),
+  }
+})
+const short = (e) => String(e?.message ?? e).split('\n')[0].slice(0, 200)
+
+// ---- 1. surfaces: state, screenshots, links -------------------------------------------------------------------------------
+const found = new Map() // href -> { role, from }
+async function walkSurface(role, viewport, surface) {
+  const where = `${role.role}/${viewport}/${surface.id}`
+  const ctx = await context(role, viewport)
+  const page = await ctx.newPage()
+  const errors = []
+  page.on('pageerror', (e) => errors.push(short(e)))
+  try {
+    await open(page, surface.hash)
+    const first = await facts(page)
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/${role.role}-${viewport}-${surface.id}.jpg`, type: 'jpeg', quality: 60 })
+    await unfold(page)
+    await settle(page, 2500)
+    const f = await facts(page)
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/${role.role}-${viewport}-${surface.id}-open.jpg`, type: 'jpeg', quality: 45, fullPage: true })
+    const links = await page.evaluate(() => [...document.querySelectorAll('a[href]')].filter((a) => a.getClientRects().length > 0).map((a) => ({ href: a.getAttribute('href'), text: (a.getAttribute('aria-label') || a.innerText || '').trim().slice(0, 60) })))
+    for (const l of links) if (l.href.startsWith('#/') && !found.has(l.href)) found.set(l.href, { role, from: where, text: l.text })
+    const small = viewport === 'mobile' ? await page.evaluate(() => [...document.querySelectorAll('main a[href], main button')].filter((n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.height < 24 }).map((n) => `${(n.getAttribute('aria-label') || n.innerText || n.tagName).trim().slice(0, 40)} ${Math.round(n.getBoundingClientRect().height)}px`)) : []
+    report.surfaces.push({ where, ...f, overflowClosed: first.overflow, links: links.length, errors, small: small.slice(0, 40) })
+    if (first.overflow > 1 || f.overflow > 1) fail('overflow', where, `${first.overflow}px closed, ${f.overflow}px with every fold open`)
+    if (f.crashed) fail('crash', where, 'an error boundary is showing')
+    if (f.leaked.length) fail('leaked-text', where, f.leaked.join(', '))
+    if (errors.length) fail('page-error', where, errors.slice(0, 3).join(' | '))
+    if (viewport === 'desktop' && f.active.length !== 1) fail('superpage', where, `active: ${JSON.stringify(f.active)}`)
+  } catch (e) { fail('open', where, short(e)) } finally { await ctx.close() }
+}
+
+// ---- 2. buttons -----------------------------------------------------------------------------------------------------------
+const OBSERVE = () => {
+  if (window.__walk) return
+  const w = window.__walk = { noisy: new WeakSet(), learning: true, hits: 0 }
+  const mark = (list) => { for (const m of list) { const el = m.target.nodeType === 1 ? m.target : m.target.parentElement; if (!el) continue; if (w.learning) w.noisy.add(el); else if (!w.noisy.has(el)) w.hits += 1 } }
+  new MutationObserver(mark).observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true })
+  for (const store of [Storage.prototype]) { const set = store.setItem; store.setItem = function (...a) { if (!w.learning) w.hits += 1; return set.apply(this, a) } }
+}
+const listButtons = (page) => page.evaluate(() => {
+  const seen = new Map()
+  return [...document.querySelectorAll('main button, main [role="button"], main [role="tab"], main summary')].filter((b) => b.getClientRects().length > 0 && !b.disabled && b.getAttribute('aria-disabled') !== 'true').map((b) => {
+    const base = `${b.tagName}|${(b.getAttribute('aria-label') || b.innerText || b.title || '').trim().replace(/\s+/g, ' ').slice(0, 60)}`
+    const n = (seen.get(base) ?? 0) + 1; seen.set(base, n)
+    b.setAttribute('data-walk', `${base}|${n}`)
+    return { key: `${base}|${n}`, selected: b.getAttribute('aria-pressed') === 'true' || b.getAttribute('aria-selected') === 'true' || b.getAttribute('aria-current') === 'page' }
+  })
+})
+async function pressButtons(role, viewport, surface) {
+  const where = `${role.role}/${viewport}/${surface.id}`
+  const ctx = await context(role, viewport)
+  const page = await ctx.newPage()
+  let network = 0, side = 0
+  page.on('request', () => { network += 1 })
+  page.on('download', () => { side += 1 })
+  page.on('dialog', (d) => { side += 1; d.dismiss().catch(() => {}) })
+  page.on('filechooser', () => { side += 1 })
+  ctx.on('page', (p) => { if (p !== page) { side += 1; p.close().catch(() => {}) } })
+  const ready = async () => { await open(page, surface.hash); await unfold(page); await settle(page, 1200); await page.evaluate(OBSERVE); await page.waitForTimeout(1500); return listButtons(page) }
+  try {
+    const all = await ready()
+    const started = Date.now()
+    let dirty = false
+    for (const b of all) {
+      if (SKIP_BUTTON.test(b.key)) continue
+      if (Date.now() - started > Number(process.env.QA_BUTTON_BUDGET_MS || 240000)) { report.buttons.push({ where, key: b.key, result: 'not reached (time budget)' }); continue }
+      if (dirty) { await ready(); dirty = false }
+      await listButtons(page)
+      let target = page.locator(`[data-walk=${JSON.stringify(b.key)}]`).first()
+      if (!(await target.count()) || !(await target.isVisible())) { await ready(); target = page.locator(`[data-walk=${JSON.stringify(b.key)}]`).first() }
+      if (!(await target.count())) { report.buttons.push({ where, key: b.key, result: 'gone' }); continue }
+      const before = await page.evaluate(() => { const w = window.__walk; if (w) { w.learning = false; w.hits = 0 } return { hash: location.hash, y: window.scrollY, dialogs: document.querySelectorAll('[role="dialog"], dialog[open]').length } })
+      const n0 = network, s0 = side
+      let result = ''
+      try { await target.click({ timeout: 2500 }) } catch (e) { result = `not pressable: ${short(e)}` }
+      await page.waitForTimeout(450)
+      const after = await page.evaluate(() => ({ hash: location.hash, hits: window.__walk?.hits ?? 1, dialogs: document.querySelectorAll('[role="dialog"], dialog[open]').length, focusInput: ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) })).catch(() => ({ hash: '', hits: 1, dialogs: 0 }))
+      if (!result) {
+        const worked = after.hash !== before.hash || after.hits > 0 || after.dialogs !== before.dialogs || after.focusInput || network > n0 || side > s0
+        result = worked ? 'ok' : b.selected ? 'ok (already selected)' : 'DEAD'
+      }
+      if (after.hash !== before.hash || after.dialogs !== before.dialogs) dirty = true
+      report.buttons.push({ where, key: b.key, result })
+      if (result === 'DEAD') fail('dead-button', where, b.key)
+    }
+  } catch (e) { fail('buttons', where, short(e)) } finally { await ctx.close() }
+}
+
+// ---- 3. Ask Panacea --------------------------------------------------------------------------------------------------------
+async function ask(role, surface, how) {
+  const where = `${role.role}/${surface.id}/ask-by-${how}`
+  const ctx = await context(role, 'mobile')
+  const page = await ctx.newPage()
+  try {
+    await open(page, surface.hash)
+    const question = `Walk question ${surface.id} ${how}`
+    const input = page.getByRole('textbox', { name: 'Ask Panacea' }).first()
+    await input.fill(question)
+    if (how === 'enter') await input.press('Enter')
+    else await page.getByRole('main').getByText('Ask →', { exact: true }).first().click()
+    await page.waitForFunction((q) => [...document.querySelectorAll('textarea, input')].some((n) => n.value === q && n.placeholder !== 'Ask Panacea' && !/schedule/.test(n.placeholder)), question, { timeout: 15000 })
+    const kept = await page.evaluate(() => sessionStorage.getItem('pm_chat_draft'))
+    assert.equal(kept, null, 'the draft must be used once, not kept for the next person')
+    report.ask.push({ where, ok: true })
+  } catch (e) { report.ask.push({ where, ok: false }); fail('ask', where, short(e)) } finally { await ctx.close() }
+}
+
+async function pool(jobs, size) {
+  const queue = [...jobs]
+  await Promise.all(Array.from({ length: size }, async () => { while (queue.length) await queue.shift()() }))
+}
+
+try {
+  const surfaceJobs = []
+  for (const role of ROLES) for (const viewport of Object.keys(VIEWPORTS)) for (const surface of SURFACES) surfaceJobs.push(() => walkSurface(role, viewport, surface))
+  await pool(surfaceJobs, 3)
+
+  const linkJobs = [...found].flatMap(([href, meta]) => Object.keys(VIEWPORTS).map((viewport) => async () => {
+    const ctx = await context(meta.role, viewport)
+    const page = await ctx.newPage()
+    const errors = []
+    page.on('pageerror', (e) => errors.push(short(e)))
+    const where = `${meta.role.role}/${viewport} ${href}`
+    try {
+      await open(page, href)
+      const f = await facts(page)
+      report.links.push({ where, from: meta.from, text: meta.text, ...f, errors })
+      if (f.notFound) fail('dead-link', where, `from ${meta.from} "${meta.text}"`)
+      if (f.crashed) fail('crash', where, `from ${meta.from}`)
+      if (f.chars < 40 && !f.visual) fail('blank', where, `${f.chars} characters`)
+      if (f.overflow > 1) fail('overflow', where, `${f.overflow}px`)
+      if (f.leaked.length) fail('leaked-text', where, f.leaked.join(', '))
+    } catch (e) { fail('open', where, short(e)) } finally { await ctx.close() }
+  }))
+  await pool(linkJobs, 4)
+
+  await pool([
+    ...SURFACES.map((s) => () => pressButtons(ROLES[0], 'mobile', s)),
+    ...SURFACES.map((s) => () => pressButtons(ROLES[1], 'desktop', s)),
+  ], 3)
+
+  await pool(['clinical', 'for-you'].flatMap((id) => ['button', 'enter'].map((how) => () => ask(ROLES[0], SURFACES.find((s) => s.id === id), how))), 2)
+} finally {
+  await browser.close()
+  if (process.env.QA_OUT) writeFileSync(process.env.QA_OUT, JSON.stringify(report, null, 2))
+}
+console.log(`superpage-walk: ${report.surfaces.length} surfaces, ${report.links.length} link visits, ${report.buttons.length} buttons, ${report.ask.length} questions, ${report.failures.length} problems`)
+for (const f of report.failures) console.log(`- [${f.kind}] ${f.where}: ${f.detail}`)
+process.exitCode = report.failures.length ? 1 : 0
