@@ -273,7 +273,8 @@ const sha = webCryptoSha256
   await repo.saveEncounter({ patientId: p.id, draft: draft('Rahasia klinis sintetis: HIV reaktif') }, clock.now())
   // (a) Penyimpanan mentah tidak berisi teks klinis.
   const mentah = JSON.stringify([...store.raw.values()])
-  assert.equal(mentah.includes('HIV'), false, 'tidak ada teks klinis polos di penyimpanan perangkat')
+  // Frasa berspasi: ciphertext disimpan sebagai base64, dan tiga huruf seperti "HIV" bisa muncul di sana secara kebetulan.
+  for (const frasa of ['HIV reaktif', 'Rahasia klinis sintetis']) assert.equal(mentah.includes(frasa), false, 'tidak ada teks klinis polos di penyimpanan perangkat')
   assert.equal(mentah.includes('Pasien Sintetis G'), false, 'nama pasien juga terenkripsi')
   // (b) Pencuri menebak PIN: setelah batas, brankas dihapus.
   const thief = EncryptedVault.open(store)
