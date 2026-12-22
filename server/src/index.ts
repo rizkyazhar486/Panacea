@@ -2309,6 +2309,8 @@ app.post('/api/creator/subscribe', requireAuth, async (req, res) => {
   const owner = getUserByEmail(config.ownerEmail)
   const out = await subscribeCreatorDurable(u, authorEmail, author, owner, price, adminCut)
   if (out.kind === 'storage_unavailable') return res.status(503).json({ error: 'storage_unavailable' })
+  if (out.kind === 'author_not_found') return res.status(404).json({ error: 'author_not_found' })
+  if (out.kind === 'already_subscribed') return res.status(409).json({ error: 'already_subscribed', expires: out.expires })
   if (out.kind === 'insufficient_balance') return res.status(402).json({ error: 'insufficient_balance', price: out.price, balance: out.balance })
   if (author) notify(author.id, { title: 'New subscriber 🎉', body: `You earned ${out.authorCut} PNC from a creator subscription.`, url: './#/' }).catch(() => {})
   res.json({ ok: true, balance: out.balance, expires: out.expires, authorCut: out.authorCut, adminCut: out.adminCut })
