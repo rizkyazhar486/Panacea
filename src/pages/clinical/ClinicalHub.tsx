@@ -4,7 +4,6 @@ import { PanaceaZoneNav } from '../../components/PanaceaZoneNav'
 import { SuperPageCapabilityRail } from '../../components/SuperPageCapabilityRail'
 import { SurfaceDepthNavigator } from '../../components/SurfaceDepthNavigator'
 import { useStore } from '../../lib/store'
-import { PersonalBodyUnifiedSurface } from '../../components/PersonalBodyUnifiedSurface'
 import { SurfaceGuide } from '../../components/SurfaceGuide'
 import { Fold } from '../../shared/ui/Fold'
 import { WhenOpened } from '../../shared/ui/WhenOpened'
@@ -12,6 +11,8 @@ import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 import { useAskPanacea } from '../../shared/hooks/useAskPanacea'
 import { readUnifiedLocalVitals } from '../../domains/identity/localRecovery'
 
+// The 3D body brings three.js and its model loaders. Imported directly, the whole page stayed empty until they arrived.
+const PersonalBodyUnifiedSurface = lazy(() => import('../../components/PersonalBodyUnifiedSurface'))
 const ClinicalPatientContext = lazy(() => import('../../components/ClinicalPatientContext').then((m) => ({ default: m.ClinicalPatientContext })))
 const LabPasienUntukDokter = lazy(() => import('../../components/LabPasienUntukDokter').then((m) => ({ default: m.LabPasienUntukDokter })))
 const StudiValidasiKlinis = lazy(() => import('../../components/StudiValidasiKlinis').then((m) => ({ default: m.StudiValidasiKlinis })))
@@ -407,7 +408,9 @@ export function ClinicalHub() {
         />
         </Fold>
 
-        <PersonalBodyUnifiedSurface compact defaultFocus="clinical" shareable={false} cameraCapture={false} />
+        <Suspense fallback={<div className="min-h-[80px] py-4 text-xs text-white/60 lg:min-h-[420px]">Loading 3D body…</div>}>
+          <PersonalBodyUnifiedSurface compact defaultFocus="clinical" shareable={false} cameraCapture={false} />
+        </Suspense>
 
         <Fold label="Visual Atlas">
           <WhenOpened>

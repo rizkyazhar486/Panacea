@@ -169,7 +169,7 @@ async function pressButtons(role, viewport, surface) {
     let dirty = false
     for (const b of all) {
       if (SKIP_BUTTON.test(b.key)) continue
-      if (Date.now() - started > Number(process.env.QA_BUTTON_BUDGET_MS || 240000)) { report.buttons.push({ where, key: b.key, result: 'not reached (time budget)' }); continue }
+      if (Date.now() - started > Number(process.env.QA_BUTTON_BUDGET_MS || 480000)) { report.buttons.push({ where, key: b.key, result: 'not reached (time budget)' }); continue }
       if (dirty) { await ready(); dirty = false }
       await listButtons(page)
       let target = page.locator(`[data-walk=${JSON.stringify(b.key)}]`).first()
@@ -177,7 +177,13 @@ async function pressButtons(role, viewport, surface) {
       if (!(await target.count())) { report.buttons.push({ where, key: b.key, result: 'gone' }); continue }
       let result = ''
       // Bring the control into view and ask the browser what a finger would hit there, before anything is counted.
-      const spot = await target.evaluate(REACH).catch((e) => ({ why: short(e) }))
+      let spot = await target.evaluate(REACH).catch((e) => ({ why: short(e) }))
+      if (spot.x === undefined) {
+        // A sheet or popover opened by an earlier press may still be in front: start from a fresh page before judging this control.
+        await ready()
+        target = page.locator(`[data-walk=${JSON.stringify(b.key)}]`).first()
+        spot = (await target.count()) ? await target.evaluate(REACH).catch((e) => ({ why: short(e) })) : { why: 'gone after reload' }
+      }
       if (spot.x === undefined) result = `not pressable: ${spot.why}`
       const before = await page.evaluate(() => { const w = window.__walk; if (w) { w.learning = false; w.hits = 0 } return { hash: location.hash, y: window.scrollY, dialogs: document.querySelectorAll('[role="dialog"], dialog[open]').length } })
       const n0 = network, s0 = side
@@ -232,6 +238,8 @@ try {
     const where = `${meta.role.role}/${viewport} ${href}`
     try {
       await open(page, href)
+      // Heavy 3D pages arrive late on a busy runner; blank means still blank after a real wait.
+      await page.waitForFunction(() => { const m = document.querySelector('main') ?? document.body; return m.innerText.trim().length >= 40 || !!m.querySelector('canvas, iframe, svg, img, input, textarea') }, null, { timeout: 30000 }).catch(() => {})
       const f = await facts(page)
       report.links.push({ where, from: meta.from, text: meta.text, ...f, errors })
       if (f.notFound) fail('dead-link', where, `from ${meta.from} "${meta.text}"`)

@@ -114,6 +114,13 @@ try {
       // html scrolls smoothly, so a plain scrollTo(0, 0) is still travelling when the click starts and Playwright's own
       // scroll-into-view cancels it partway down the page, where the command bar stays hidden (CI: owner logout, 1440x900).
       await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+      // The command bar slides back in when the page returns to the top. Clicking while it still moves makes Playwright scroll
+      // the page to "help", which hides the bar for good, so wait until it is shown and at rest.
+      await page.waitForFunction(() => {
+        if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'instant' })
+        const bar = document.querySelector('[data-panacea-command-bar]')
+        return !bar || (window.scrollY === 0 && bar.getAttribute('data-panacea-command-bar') === 'shown' && bar.getAnimations().every((a) => a.playState !== 'running'))
+      }, null, { timeout: 30000 })
       const direct = page.getByRole('button', { name: 'Log out', exact: true })
       if (await direct.first().isVisible().catch(() => false)) await direct.first().click()
       else {
