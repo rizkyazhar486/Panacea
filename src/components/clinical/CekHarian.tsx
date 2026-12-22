@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { api, backendEnabled } from '../../lib/api'
 import { buatClientId, type ButirAntrean } from '../../lib/antreanCekHarian'
+import { idAkunLokal } from '../../lib/antreanKlinis'
 import {
   drainEncryptedCareOutbox,
   migrateLegacyPlaintextCareQueue,
@@ -8,6 +9,7 @@ import {
   secureCareOutboxSupported,
   sendOrQueueEncryptedCareReport,
 } from '../../lib/secureCareOutbox'
+import { useStore } from '../../lib/store'
 import { buildDailyInterview, type ContinuousCarePlan, type DailyAnamnesisAnswer } from '../../lib/continuousCareOperatingSystem'
 import { BatasKlaimKesehatan } from '../BatasKlaimKesehatan'
 
@@ -17,6 +19,9 @@ import { BatasKlaimKesehatan } from '../BatasKlaimKesehatan'
 const hariIni = () => { const d = new Date(); const p = (x: number) => String(x).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}` }
 
 export function CekHarian() {
+  const { account } = useStore()
+  // Jawaban lama tanpa penulis tetap dicoba: server hanya menerima laporan untuk rencana milik akun ini.
+  const milikku = (b: ButirAntrean) => !b.akun || b.akun === account?.id || (!!account && b.akun === idAkunLokal(account.email))
   const [rencana, setRencana] = useState<{ plan: ContinuousCarePlan; dokterEmail: string; sudah: boolean }[]>([])
   const [jawab, setJawab] = useState<Record<string, boolean | number | string>>({})
   const [pesan, setPesan] = useState<string | null>(null)
@@ -34,7 +39,7 @@ export function CekHarian() {
       return
     }
     try {
-      const items = await readEncryptedCareQueue()
+      const items = (await readEncryptedCareQueue()).filter(milikku)
       setAntreanLokal(items)
       setAntre(items.length)
     } catch {
@@ -47,7 +52,7 @@ export function CekHarian() {
   const kuras = async () => {
     if (!secureCareOutboxSupported()) return
     try {
-      const r = await drainEncryptedCareOutbox(kirimSatu)
+      const r = await drainEncryptedCareOutbox(kirimSatu, milikku)
       await muatAntreanAman()
       if (r.terkirim) { setPesan('Saved answers sent to your doctor.'); void muat() }
       if (r.ditolak.length) setPesan(`A saved check-in could not be sent: ${r.ditolak[0]}`)
@@ -100,14 +105,14 @@ export function CekHarian() {
     if (sedangKirim.current) return
     const hilang = pertanyaan.filter((q) => q.required && jawab[q.id] === undefined)
     if (hilang.length) { setPesan(`Please answer: ${hilang.map((q) => q.prompt).join(' · ')}`); return }
-    const b: ButirAntrean = { clientId: buatClientId(), planId: plan.id, scheduledFor: hariIni(), authoredAt: new Date().toISOString(),
+    const b: ButirAntrean = { clientId: buatClientId(), planId: plan.id, scheduledFor: hariIni(), authoredAt: new Date().toISOString(), akun: account?.id,
       answers: jawaban.filter((a) => pertanyaan.some((q) => q.id === a.questionId)) }
     sedangKirim.current = true; setMengirim(true)
     let r: Awaited<ReturnType<typeof sendOrQueueEncryptedCareReport>>
     try { r = await sendOrQueueEncryptedCareReport(b, kirimSatu) } finally { sedangKirim.current = false; setMengirim(false) }
     if (r.status === 'terkirim') { setPesan('Sent to your doctor for review.'); setJawab({}); void muat() }
     else if (r.status === 'diantre') {
-      setPesan('No connection. Answers are encrypted on this device and will be sent when you are back online.')
+      setPesan('Not sent yet. Answers are encrypted on this device and will be sent when the connection is back.')
       setJawab({})
       await muatAntreanAman()
     } else setPesan(r.pesan)

@@ -104,7 +104,7 @@ export interface MarketQuote {
 
 import type { Role, Account, Patient, VitalSign, SupportiveResult, EMRRecord, EducationSheet, MedReminder } from './types'
 
-import { galatDariRespons } from './galatApi'
+import { galatDariRespons, SesiBerubah } from './galatApi'
 import { resolveApiOrigin } from '../domains/identity/apiOrigin'
 export { GalatApi, galatDariRespons } from './galatApi'
 
@@ -246,17 +246,17 @@ export function setAuthToken(token: string | null) {
 function requestIdentity(): string {
   try {
     const rememberedToken = localStorage.getItem(TOKEN_KEY)
-    if (rememberedToken !== authToken) throw new Error('Session changed; reload before retrying.')
+    if (rememberedToken !== authToken) throw new SesiBerubah('Session changed; reload before retrying.')
     return JSON.stringify([authGeneration, authToken, localStorage.getItem('panaceamed.session.v1')])
   } catch {
-    throw new Error('Session changed or unavailable; reload before retrying.')
+    throw new SesiBerubah('Session changed or unavailable; reload before retrying.')
   }
 }
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const identity = requestIdentity()
   const ensureCurrent = () => {
-    if (requestIdentity() !== identity) throw new Error('Session changed; reload before retrying.')
+    if (requestIdentity() !== identity) throw new SesiBerubah('Session changed; reload before retrying.')
   }
   const publicConsult = path.startsWith('/api/visual-consult/shared/')
   const res = await fetch(API + path, {

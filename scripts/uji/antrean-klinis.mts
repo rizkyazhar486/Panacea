@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { kirimAtauAntre, kurasAntrean, bacaAntrean, bacaGalat, antrekan, type OperasiKlinis } from '../../src/lib/antreanKlinis.ts'
+import { akuiAntrean, kirimAtauAntre, kurasAntrean, bacaAntrean, bacaGalat, antrekan, ringkasAntrean, type OperasiKlinis } from '../../src/lib/antreanKlinis.ts'
+import { GalatApi, SesiBerubah } from '../../src/lib/galatApi.ts'
 
 const toko = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) } }
 const op = (jenis: OperasiKlinis['jenis'], pid: string, n: string): OperasiKlinis => ({ opId: n, jenis, patientId: pid, payload: { n }, dibuat: 'x' })
@@ -30,6 +31,102 @@ const tolak = async () => { throw new Error('no access to this patient record') 
   }), { terkirim: 1, ditolak: 0, sisa: 0 })
   assert.deepEqual(seen, ['Server Doctor'], 'balasan canonical server hilang saat antrean offline dikuras') }
 
+// Belum ada putusan server atas ISI tulisan (sesi habis, server sibuk/mati, portal WiFi menjawab HTML): tulisan tetap diantre.
+const http = (status: number) => async () => { throw new GalatApi(`HTTP ${status}`, status, null) }
+for (const status of [401, 408, 425, 429, 500, 502, 503, 504]) {
+  const s = toko()
+  assert.equal(await kirimAtauAntre(s, op('vital', 'p1', 'a'), http(status)), 'diantre', `HTTP ${status} membuang tulisan klinis`)
+  assert.deepEqual(bacaAntrean(s).map((o) => o.opId), ['a'])
+  assert.equal(bacaGalat(s), null, `HTTP ${status} dilaporkan sebagai penolakan`)
+}
+// Pasangan negatif: putusan atas isi tetap penolakan, dibuang dan ditampilkan.
+for (const status of [400, 403, 404, 409, 413, 422]) {
+  const s = toko()
+  assert.equal(await kirimAtauAntre(s, op('vital', 'p1', 'a'), http(status)), 'ditolak', `HTTP ${status}`)
+  assert.equal(bacaAntrean(s).length, 0)
+  assert.match(bacaGalat(s)?.pesan ?? '', new RegExp(`HTTP ${status}`))
+}
+for (const galat of [new SesiBerubah('Session changed; reload before retrying.'), new SyntaxError('Unexpected token <')]) {
+  const s = toko()
+  assert.equal(await kirimAtauAntre(s, op('record', 'p1', 'a'), async () => { throw galat }), 'diantre', galat.name)
+  assert.equal(bacaAntrean(s).length, 1)
+}
+
+// Server mencap tanda tangan dari sesi pengirim: tulisan dokter A tidak pernah dikirim di bawah sesi dokter B.
+const milik = (o: OperasiKlinis, akun: string): OperasiKlinis => ({ ...o, akun })
+const akunDari = (id: string) => ({ id, email: `${id}@example.com` })
+{ const s = toko(); const terkirim: string[] = []
+  const kirim = async (o: OperasiKlinis) => { terkirim.push(o.opId) }
+  antrekan(s, milik(op('record', 'p1', 'catatan-a'), 'dokter-a'))
+  assert.deepEqual(await kurasAntrean(s, kirim, undefined, 'dokter-b'), { terkirim: 0, ditolak: 0, sisa: 0 })
+  assert.deepEqual(terkirim, [], 'tulisan dokter A dikirim sebagai dokter B')
+  assert.deepEqual(ringkasAntrean(s, akunDari('dokter-b')), { milik: 0, akunLain: 1, perluDiakui: 0 })
+  assert.deepEqual(ringkasAntrean(s, null), { milik: 0, akunLain: 1, perluDiakui: 0 })
+  // Simpanan dokter B untuk pasien yang sama tidak menggantikan catatan dokter A yang tertunda.
+  assert.equal(await kirimAtauAntre(s, milik(op('record', 'p1', 'catatan-b'), 'dokter-b'), kirim), 'terkirim')
+  assert.deepEqual(bacaAntrean(s).map((o) => o.opId), ['catatan-a'], 'catatan dokter A hilang')
+  assert.deepEqual(await kurasAntrean(s, kirim, undefined, 'dokter-a'), { terkirim: 1, ditolak: 0, sisa: 0 })
+  assert.deepEqual(terkirim, ['catatan-b', 'catatan-a']) }
+// Antrean lama tanpa penulis: ditahan sampai seseorang menyatakan itu tulisannya.
+{ const s = toko(); const terkirim: string[] = []; const kirim = async (o: OperasiKlinis) => { terkirim.push(`${o.opId}:${o.akun}`) }
+  antrekan(s, op('vital', 'p1', 'lama'))
+  await kurasAntrean(s, kirim, undefined, 'dokter-a')
+  assert.deepEqual(terkirim, [], 'tulisan tanpa penulis dikirim atas nama siapa pun yang masuk')
+  assert.deepEqual(ringkasAntrean(s, akunDari('dokter-a')), { milik: 0, akunLain: 0, perluDiakui: 1 })
+  // Sesi lokal dengan email yang sama tidak diverifikasi server, jadi tetap menunggu pengakuan; email lain bukan urusannya.
+  antrekan(s, milik(op('vital', 'p1', 'sesi-lokal'), 'local:dokter-a%40example.com'))
+  antrekan(s, milik(op('vital', 'p1', 'lokal-lain'), 'local:dokter-b%40example.com'))
+  antrekan(s, milik(op('vital', 'p1', 'orang-lain'), 'dokter-b'))
+  await kurasAntrean(s, kirim, undefined, 'dokter-a')
+  assert.deepEqual(terkirim, [], 'tulisan sesi lokal dikirim tanpa pengakuan')
+  assert.deepEqual(ringkasAntrean(s, akunDari('dokter-a')), { milik: 0, akunLain: 2, perluDiakui: 2 })
+  akuiAntrean(s, akunDari('dokter-a'))
+  assert.deepEqual(ringkasAntrean(s, akunDari('dokter-a')), { milik: 2, akunLain: 2, perluDiakui: 0 }, 'pengakuan mengambil tulisan akun lain')
+  await kurasAntrean(s, kirim, undefined, 'dokter-a')
+  assert.deepEqual(terkirim, ['lama:dokter-a', 'sesi-lokal:dokter-a']) }
+
+// Versi lama yang tertunda tidak boleh menimpa versi baru yang sudah tersimpan.
+{ const s = toko(); const server: Record<string, string> = {}
+  const kirim = async (o: OperasiKlinis) => { server[o.patientId] = (o.payload as { n: string }).n }
+  await kirimAtauAntre(s, op('record', 'p1', 'versi-1'), putus)
+  assert.equal(await kirimAtauAntre(s, op('record', 'p1', 'versi-2'), kirim), 'terkirim')
+  await kurasAntrean(s, kirim)
+  assert.equal(server.p1, 'versi-2', 'versi lama menimpa versi baru') }
+{ // Versi 1 masih di jalan saat versi 2 disimpan: keduanya tiba berurutan.
+  const s = toko(); const tiba: string[] = []; let lepas = () => {}
+  const kirim = (o: OperasiKlinis) => o.opId === 'v1' ? new Promise<void>((r) => { lepas = () => { tiba.push('v1'); r() } }) : (tiba.push(o.opId), Promise.resolve())
+  const satu = kirimAtauAntre(s, op('record', 'p1', 'v1'), kirim); await new Promise((r) => setImmediate(r))
+  const dua = kirimAtauAntre(s, op('record', 'p1', 'v2'), kirim); await new Promise((r) => setImmediate(r))
+  assert.deepEqual(tiba, [], 'versi 2 mendahului versi 1'); lepas()
+  assert.deepEqual([await satu, await dua], ['terkirim', 'terkirim']); assert.deepEqual(tiba, ['v1', 'v2']); assert.equal(bacaAntrean(s).length, 0) }
+// Pasien baru yang belum sampai ke server harus dibuat dulu; tanpa itu server menolak vitalnya (403).
+{ const s = toko(); const ada = new Set<string>(); const kirim = async (o: OperasiKlinis) => {
+    if (o.jenis === 'patient') ada.add(o.patientId); else if (!ada.has(o.patientId)) throw new GalatApi('no access to this patient record', 403, null) }
+  await kirimAtauAntre(s, op('patient', 'baru', 'buat'), putus)
+  assert.equal(await kirimAtauAntre(s, op('vital', 'baru', 'tensi'), kirim), 'terkirim', 'vital dikirim sebelum pasiennya ada')
+  assert.equal(bacaAntrean(s).length, 0); assert.equal(bacaGalat(s), null) }
+
+// Satu tulisan yang selalu 500 tidak menahan pasien lain, tetapi tulisan berikutnya untuk pasien itu menunggu urutannya.
+{ const s = toko(); const dicoba: string[] = []
+  for (const o of [op('patient', 'p1', 'macet'), op('vital', 'p1', 'susulan'), op('vital', 'p2', 'lancar')]) antrekan(s, o)
+  const kirim = async (o: OperasiKlinis) => { dicoba.push(o.opId); if (o.opId === 'macet') throw new GalatApi('HTTP 500', 500, null) }
+  assert.deepEqual(await kurasAntrean(s, kirim), { terkirim: 1, ditolak: 0, sisa: 2 })
+  assert.deepEqual(dicoba, ['macet', 'lancar']); assert.deepEqual(bacaAntrean(s).map((o) => o.opId), ['macet', 'susulan']) }
+// Server mati: berhenti setelah dua kegagalan, bukan menembaki seluruh antrean.
+{ const s = toko(); let coba = 0; for (let i = 0; i < 9; i++) antrekan(s, op('vital', `p${i}`, `v${i}`))
+  await kurasAntrean(s, async () => { coba++; throw new GalatApi('HTTP 503', 503, null) })
+  assert.equal(coba, 2); assert.equal(bacaAntrean(s).length, 9) }
+
+// Penyimpanan penuh: tanpa cadangan lokal, tulisan dikirim langsung; bila gagal, kegagalannya terlihat.
+{ const penuh = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { if (v.length > 300) throw new Error('QuotaExceededError'); m.set(k, v) } } }
+  const besar = { ...op('record', 'p1', 'besar'), payload: 'x'.repeat(400) }; let terkirim = 0; const s = penuh()
+  assert.equal(await kirimAtauAntre(s, besar, async () => { terkirim++ }), 'terkirim'); assert.equal(terkirim, 1)
+  assert.equal(await kirimAtauAntre(s, besar, putus), 'ditolak'); assert.match(bacaGalat(s)?.pesan ?? '', /not saved on this device/)
+  // Versi lama yang masih tertunda ikut gugur, supaya tidak menimpa versi yang baru saja dikirim langsung.
+  antrekan(s, op('record', 'p1', 'versi-lama')); assert.equal(await kirimAtauAntre(s, besar, async () => {}), 'terkirim'); assert.equal(bacaAntrean(s).length, 0) }
+// Galat menyimpan penulisnya, supaya tidak tampil pada akun lain.
+{ const s = toko(); await kirimAtauAntre(s, milik(op('vital', 'p1', 'x'), 'dokter-a'), http(403)); assert.equal(bacaGalat(s)?.akun, 'dokter-a') }
+
 // Tidak ada tulisan klinis yang ditelan diam-diam.
 const store = readFileSync('src/lib/store.tsx', 'utf8')
 for (const f of ['addPatientRemote', 'addVitalRemote', 'addSupportiveRemote', 'saveRecordRemote', 'saveEducationRemote']) {
@@ -45,4 +142,7 @@ assert.match(store, /record\.patientId !== op\.patientId/, 'balasan canonical se
 assert.match(emr, /Server-confirmed signature by \{draft\.signedBy\}/, 'UI tanda tangan masih menampilkan nama lokal, bukan signer canonical')
 assert.doesNotMatch(emr, /Server-confirmed signature by \{state\.settings\.doctorName\}/, 'UI kembali percaya nama penandatangan dari setting lokal')
 assert.doesNotMatch(emr, /Certified by \{draft\.signedBy\}/, 'UI kembali mengklaim sertifikasi hanya dari tanda tangan klinisi')
+// Penulis berasal dari akun yang masuk, dan antrean dikuras lagi saat akun berganti.
+assert.match(store, /if \(!backendEnabled \|\| !akun\) return Promise\.resolve\(\)/, 'antrean dikuras tanpa akun yang masuk')
+assert.equal([...store.matchAll(/sinkronKlinis\('[a-z]+',/g)].length, [...store.matchAll(/sinkronKlinis\('[a-z]+', [^\n]*, state\.account\?\.id/g)].length, 'ada tulisan klinis tanpa penulis')
 console.log('antrean-klinis: jaringan→antre, penolakan→galat tampil, upsert menggantikan, kuras online, tanpa .catch(() => {}) klinis')

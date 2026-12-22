@@ -1,4 +1,5 @@
 import { KUNCI_ANTREAN, type ButirAntrean, type HasilKirim, type Kirim } from './antreanCekHarian.ts'
+import { galatSementara } from './galatApi.ts'
 
 const DB_NAME = 'panacea-secure-care-outbox-v1'
 const DB_VERSION = 1
@@ -273,8 +274,6 @@ export async function encryptedCareOutboxCount(): Promise<number> {
   }
 }
 
-const networkFailure = (error: unknown) => error instanceof TypeError
-
 export async function sendOrQueueEncryptedCareReport(
   item: ButirAntrean,
   send: Kirim,
@@ -282,7 +281,7 @@ export async function sendOrQueueEncryptedCareReport(
   try {
     await send(item)
   } catch (error) {
-    if (!networkFailure(error)) return { status: 'ditolak', pesan: (error as Error).message }
+    if (!galatSementara(error)) return { status: 'ditolak', pesan: (error as Error).message }
     if (!secureCareOutboxSupported()) {
       return {
         status: 'ditolak',
@@ -313,9 +312,10 @@ export async function sendOrQueueEncryptedCareReport(
   return { status: 'terkirim' }
 }
 
-export async function drainEncryptedCareOutbox(send: Kirim): Promise<SecureDrainResult> {
+/** `mine` holds back answers written under another account: the server would refuse them and the refusal deletes them here. */
+export async function drainEncryptedCareOutbox(send: Kirim, mine: (item: ButirAntrean) => boolean = () => true): Promise<SecureDrainResult> {
   if (!secureCareOutboxSupported()) return { terkirim: 0, ditolak: [], sisa: 0 }
-  const items = await readEncryptedCareQueue()
+  const items = (await readEncryptedCareQueue()).filter(mine)
   let terkirim = 0
   const ditolak: string[] = []
 
@@ -325,7 +325,7 @@ export async function drainEncryptedCareOutbox(send: Kirim): Promise<SecureDrain
       terkirim++
       await removeEncryptedCareReport(item, true)
     } catch (error) {
-      if (networkFailure(error)) break
+      if (galatSementara(error)) break
       ditolak.push((error as Error).message)
       // A deterministic server rejection (revoked plan, invalid schema) will
       // never succeed by replaying forever; remove the encrypted item.

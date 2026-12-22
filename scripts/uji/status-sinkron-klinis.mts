@@ -1,0 +1,54 @@
+// Banner sinkron klinis dirender NYATA lewat StoreProvider: tiap akun hanya melihat tulisannya sendiri, tulisan akun lain
+// hanya dihitung (tanpa id pasien), dan antrean lama tanpa penulis menunggu pernyataan penulis.
+import assert from 'node:assert/strict'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { build } from 'esbuild'
+
+const simpan = new Map<string, string>()
+Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+  getItem: (k: string) => simpan.get(k) ?? null, setItem: (k: string, v: string) => void simpan.set(k, String(v)),
+  removeItem: (k: string) => void simpan.delete(k), key: (i: number) => [...simpan.keys()][i] ?? null, get length() { return simpan.size },
+} })
+const out = await build({
+  stdin: { contents: "export { StoreProvider } from './src/lib/store.tsx'; export { StatusSinkronKlinis } from './src/components/clinical/StatusSinkronKlinis.tsx'", resolveDir: process.cwd(), loader: 'ts' },
+  bundle: true, write: false, format: 'esm', platform: 'node', jsx: 'automatic', external: ['react', 'react/jsx-runtime', 'react-dom'],
+  define: { 'import.meta.env': '{"VITE_API_URL":"http://127.0.0.1:1"}' }, loader: { '.css': 'empty', '.png': 'empty', '.svg': 'empty' }, logLevel: 'silent',
+})
+mkdirSync('node_modules/.cache', { recursive: true })
+writeFileSync('node_modules/.cache/status-sinkron-klinis.uji.mjs', out.outputFiles[0].text)
+const { StoreProvider, StatusSinkronKlinis } = await import(pathToFileURL(resolve('node_modules/.cache/status-sinkron-klinis.uji.mjs')).href)
+
+const op = (opId: string, akun?: string) => ({ opId, jenis: 'record', patientId: 'pasien-rahasia-7', payload: { catatan: 'isi klinis' }, dibuat: 'x', akun })
+function tampil(akunMasuk: string, antrean: unknown[], galat?: unknown): string {
+  simpan.clear()
+  simpan.set('panaceamed.session.v1', JSON.stringify({ loginAt: Date.now(), account: { id: akunMasuk, email: `${akunMasuk}@example.com`, name: akunMasuk, role: 'dokter', patientId: `self-u-${akunMasuk}` } }))
+  simpan.set('pmd_antrean_klinis_v1', JSON.stringify(antrean))
+  if (galat) simpan.set('pmd_galat_klinis_v1', JSON.stringify(galat))
+  return renderToStaticMarkup(createElement(StoreProvider, null, createElement(StatusSinkronKlinis)))
+}
+
+const milikku = tampil('dokter-a', [op('1', 'dokter-a'), op('2', 'dokter-a')])
+assert.match(milikku, /2 clinical changes are saved on this device and not yet on the server/)
+assert.match(milikku, />Retry now</)
+
+const punyaLain = tampil('dokter-b', [op('1', 'dokter-a')])
+assert.match(punyaLain, /1 clinical change from another account will be sent when that account signs in here/)
+assert.doesNotMatch(punyaLain, /Retry now|I wrote/, 'dokter B dapat mengirim tulisan dokter A')
+assert.doesNotMatch(punyaLain, /pasien-rahasia-7|isi klinis|dokter-a/, 'isi atau penulis tulisan akun lain bocor ke layar')
+
+const lama = tampil('dokter-a', [op('1')])
+assert.match(lama, /1 clinical change on this device has no verified author and will not be sent/)
+assert.match(lama, />I wrote this, send</)
+assert.doesNotMatch(lama, /Retry now/)
+
+const galatMilikku = tampil('dokter-a', [], { pesan: 'record for pasien-rahasia-7: HTTP 403', waktu: 'x', akun: 'dokter-a' })
+assert.match(galatMilikku, /The server refused a clinical change/)
+assert.equal(tampil('dokter-b', [], { pesan: 'record for pasien-rahasia-7: HTTP 403', waktu: 'x', akun: 'dokter-a' }), '', 'penolakan milik dokter A tampil pada dokter B')
+assert.equal(tampil('dokter-a', []), '', 'banner memakan tempat saat tidak ada yang tertunda')
+
+console.log('status-sinkron-klinis: tulisan sendiri dapat dikirim ulang, akun lain hanya dihitung, tanpa penulis menunggu pengakuan')
+process.exit(0)
