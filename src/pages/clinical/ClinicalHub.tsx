@@ -19,6 +19,7 @@ const MentalHealthClinicalResearchLab = lazy(() => import('../../components/Ment
 const ClinicalInteropSection = lazy(() => import('./ClinicalInteropSection'))
 const ClinicalToClaimShieldWorkbench = lazy(() => import('../../components/clinical/ClinicalToClaimShieldWorkbench'))
 const ClinicalMedSciStudyStudio = lazy(() => import('../../components/clinical/ClinicalMedSciStudyStudio'))
+const PaperClinisPanel = lazy(() => import('../../components/clinical/PaperClinisPanel'))
 const ClinicalVisualAtlasDeck = lazy(() => import('../../components/clinical/ClinicalVisualAtlasDeck'))
 const VisualConsultWorkbench = lazy(() => import('../../components/clinical/VisualConsultWorkbench'))
 
@@ -353,6 +354,14 @@ export function ClinicalHub() {
         <WhenOpened>
           <Suspense fallback={<div className="py-3 text-xs text-white/50">Loading research lab…</div>}>
             <MentalHealthClinicalResearchLab />
+          </Suspense>
+        </WhenOpened>
+        </Fold>
+
+        <Fold label="PaperClinis" subtitle="Kirim naskah · telaah independen · keputusan editorial">
+        <WhenOpened>
+          <Suspense fallback={<div className="py-4 text-xs text-white/60">Memuat PaperClinis…</div>}>
+            <PaperClinisPanel />
           </Suspense>
         </WhenOpened>
         </Fold>
