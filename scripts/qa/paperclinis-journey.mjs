@@ -96,6 +96,8 @@ try {
   await r.page.locator(`#pc-role-${manuscriptId}`).selectOption('methodological_reviewer')
   await r.page.locator(`#pc-rec-${manuscriptId}`).selectOption('minor_revision')
   await r.page.locator(`#pc-notes-${manuscriptId}`).fill(reviewNote)
+  // The server refuses a review with no conflict-of-interest declaration, so the reviewer must tick it.
+  await r.page.locator(`#pc-coi-${manuscriptId}`).check()
   await target.getByRole('button', { name: 'Simpan telaah', exact: true }).click()
   const savedReview = target.locator('[data-review]').first()
   await savedReview.waitFor({ state: 'visible', timeout: 60_000 })

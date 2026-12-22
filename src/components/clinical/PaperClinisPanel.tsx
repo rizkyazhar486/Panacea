@@ -121,6 +121,9 @@ export default function PaperClinisPanel() {
   }, [title, licence, rightsOk, priceIdr, refresh])
 
   const sendReview = useCallback(async (id: string) => {
+    // Gerbangnya tetap di server (conflict_of_interest_declaration_required); penjagaan di sini
+    // hanya menyebut alasannya sebelum permintaan dikirim, bukan menggantikan gerbang itu.
+    if (!coi) { setNote('pernyataan konflik kepentingan belum dicentang; server menolak telaah tanpa pernyataan itu'); return }
     setBusy(true)
     try {
       await ask(`/api/orchestration/manuscripts/${encodeURIComponent(id)}/reviews`, {
@@ -261,8 +264,11 @@ export default function PaperClinisPanel() {
                         {RECOMMENDATIONS.map((r) => <option key={r} value={r}>{r}</option>)}
                       </select>
                     </span>
-                    <label className="flex items-center gap-2 text-xs text-white/70">
-                      <input type="checkbox" checked={coi} disabled={busy} onChange={(e) => setCoi(e.target.checked)} />
+                    <label className="flex items-center gap-2 text-xs text-white/70" htmlFor={`pc-coi-${m.manuscriptId}`}>
+                      <input
+                        id={`pc-coi-${m.manuscriptId}`} type="checkbox" checked={coi} disabled={busy}
+                        onChange={(e) => setCoi(e.target.checked)}
+                      />
                       Saya menyatakan konflik kepentingan
                     </label>
                     <span className="block">
