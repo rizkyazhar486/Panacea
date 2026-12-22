@@ -1,4 +1,4 @@
-// Jalur ginjal di panel stage yang sama: delapan langkah dari tubuh sampai molekul, satu paragraf bersumber,
+// Jalur ginjal di panel stage yang sama: sembilan langkah dari tubuh sampai molekul, satu paragraf bersumber,
 // dan tiga kelas kebenaran yang dipisah. Langkah kosong tetap bisa diklik dan menjelaskan mengapa kosong.
 
 import type { CSSProperties } from 'react'

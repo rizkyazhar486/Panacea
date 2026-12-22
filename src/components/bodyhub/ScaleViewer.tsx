@@ -14,7 +14,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import { ORGANELLE_STYLE } from '../../domains/body-exposure/engine/scale/scaleLadder.ts'
+import { classOfNode, classStyle } from '../../domains/body-exposure/engine/scale/regionSpecimens.ts'
 import { ikatanKovalen, keterbenaman } from '../../lib/molekul/ikatan.ts'
 import { residuStandar } from '../../lib/molekul/struktur.ts'
 import {
@@ -242,6 +242,15 @@ function membraneEdge(shader: { fragmentShader: string }) {
     #include <opaque_fragment>`)
 }
 
+/** A file in metres is drawn in millimetres: baked into the vertices, so parts, distances and offsets share one unit. */
+function toMillimetres(scene: THREE.Group): THREE.Group {
+  scene.traverse((node) => {
+    node.position.multiplyScalar(1000)
+    if (node instanceof THREE.Mesh) node.geometry.scale(1000, 1000, 1000)
+  })
+  return scene
+}
+
 function buildMesh(scene: THREE.Group, unit: LengthUnit | null): Specimen {
   interface Part { node: THREE.Mesh; cls: string; base: THREE.Vector3; centre: THREE.Vector3; size: THREE.Vector3; material: THREE.MeshStandardMaterial; colour: THREE.Color; opacity: number }
   const parts = new Map<string, Part>()
@@ -249,8 +258,8 @@ function buildMesh(scene: THREE.Group, unit: LengthUnit | null): Specimen {
   scene.updateMatrixWorld(true)
   scene.traverse((node) => {
     if (!(node instanceof THREE.Mesh)) return
-    const cls = String(node.userData.class ?? '')
-    const style = ORGANELLE_STYLE[cls] ?? { color: '#bbbbbb', opacity: 1 }
+    const cls = classOfNode(node.userData)
+    const style = classStyle(cls) ?? { color: '#bbbbbb', opacity: 1 }
     if (!node.geometry.getAttribute('normal')) node.geometry.computeVertexNormals()
     // Soft tissue under a studio light: a faint sheen and a thin wet coat, never plastic.
     const material = new THREE.MeshPhysicalMaterial({
@@ -293,7 +302,7 @@ function buildMesh(scene: THREE.Group, unit: LengthUnit | null): Specimen {
       return {
         key: part.node.uuid,
         title: nameOf(part),
-        detail: `${formatSize([part.size.x, part.size.y, part.size.z])} · measured bounding box`,
+        detail: `${formatSize([part.size.x, part.size.y, part.size.z], unit ?? undefined)} · measured bounding box`,
         centre: where(part),
         radius: part.size.length() / 2,
       }
@@ -791,7 +800,9 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
         fetch(specimen.url).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json() as Promise<MoleculeFile> }),
         loadElements(),
       ]).then(([molecule, table]) => buildAtoms(molecule, table, atomStyle))
-      : new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(specimen.url).then((gltf) => buildMesh(gltf.scene, declaredUnit(gltf.scene.userData)))
+      : new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(specimen.url).then((gltf) => (specimen.fileUnit === 'metre'
+        ? buildMesh(toMillimetres(gltf.scene), 'mm')
+        : buildMesh(gltf.scene, declaredUnit(gltf.scene.userData))))
     build.then((loaded) => {
       if (disposed) return
       built = loaded
@@ -839,7 +850,7 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
       relayout.current = null
       controller.current = null
     }
-  }, [specimen.url, specimen.kind, atomStyle])
+  }, [specimen.url, specimen.kind, specimen.fileUnit, atomStyle])
 
   useEffect(() => {
     hiddenRef.current = hiddenClasses

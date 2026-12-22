@@ -94,6 +94,8 @@ export function formatSize(size: readonly [number, number, number], unit = 'µm'
 /** One segmented object, named in the singular (the legend names each class in the plural). */
 const PART_NAMES: Readonly<Record<string, string>> = {
   nucleus_seg: 'Nucleus', mito_seg: 'Mitochondrion', er_seg: 'Endoplasmic reticulum', golgi_seg: 'Golgi apparatus', pm_seg: 'Plasma membrane',
+  'outer cortex of kidney': 'Outer cortex of kidney', 'renal column': 'Renal columns', 'renal pyramid': 'Renal pyramid', 'renal papilla': 'Renal papilla',
+  'hilum of kidney': 'Hilum of kidney', 'kidney capsule': 'Kidney capsule',
 }
 
 export function partName(cls: string, nodeName: string): string {
@@ -115,7 +117,7 @@ export function explodeOffset(part: readonly number[], centre: readonly number[]
 }
 
 /** Length units a specimen file can declare; anything else is not measured. */
-export type LengthUnit = 'Å' | 'µm'
+export type LengthUnit = 'Å' | 'µm' | 'mm'
 
 /** The unit a mesh file states in its scene extras, or null when it states none we can trust. */
 export function declaredUnit(extras: unknown): LengthUnit | null {
@@ -131,5 +133,6 @@ export function declaredUnit(extras: unknown): LengthUnit | null {
 export function formatDistance(value: number, unit: LengthUnit): string {
   const sig = (v: number) => (v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2))
   if (unit === 'Å') return value >= 10 ? `${sig(value / 10)} nm` : `${sig(value)} Å`
+  if (unit === 'mm') return value < 1 ? `${sig(value * 1000)} µm` : `${sig(value)} mm`
   return value < 1 ? `${sig(value * 1000)} nm` : `${sig(value)} µm`
 }

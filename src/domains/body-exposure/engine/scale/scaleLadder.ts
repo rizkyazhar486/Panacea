@@ -30,6 +30,8 @@ export interface ScaleSpecimen {
   classes?: readonly string[]
   /** Classes that start switched off because they would hide the rest (the ER wraps the whole cell). */
   startHidden?: readonly string[]
+  /** Set when the file is in metres (the glTF convention); the viewer then measures in millimetres. */
+  fileUnit?: 'metre'
 }
 
 export interface ScaleLevel {
@@ -156,10 +158,15 @@ export const ORGANELLE_STYLE: Readonly<Record<string, { label: string; color: st
 
 /** One line for the stage, honesty first: a real sample, not the person on screen, then whose and under what licence. */
 export function provenanceLine(specimen: ScaleSpecimen): string {
-  return `${isComputed(specimen) ? 'Computed structure' : 'Real sample'}, not this body · ${specimen.organism} · ${specimen.licence}`
+  return `${isComputed(specimen) ? 'Computed structure' : isReferenceModel(specimen) ? 'Reference model' : 'Real sample'}, not this body · ${specimen.organism} · ${specimen.licence}`
 }
 
 /** A computed conformer (not measured): it must never be called a real sample. */
 export function isComputed(specimen: ScaleSpecimen): boolean {
   return specimen.evidence.startsWith('Computed')
+}
+
+/** A modelled reference organ (see regionSpecimens.ts): anatomy built from a source body, not a sample of it. */
+export function isReferenceModel(specimen: ScaleSpecimen): boolean {
+  return specimen.evidence.startsWith('Reference model')
 }
