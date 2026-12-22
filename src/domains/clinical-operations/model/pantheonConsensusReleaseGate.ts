@@ -66,16 +66,24 @@ export type PantheonConsensusView =
   | { released: PantheonConsensusEvaluation; withheld: null; message: null; summary: PantheonSummary }
   | { released: null; withheld: PantheonWithholdReason; message: string; summary: PantheonSummary }
 
+/** Guideline titles and concerns quote fluid volumes and pressure targets. Those numbers are treatment, so they are cut out; kidney function (mL/min) is a measurement and stays. */
+const withoutTreatmentNumbers = (text: string): string =>
+  text.replace(/[≥≤<>]?\s?\d+(?:[.,]\d+)?(?:\s?[–-]\s?\d+)?\s?(?:mL\/kg|mL(?!\/min)|mmHg)\b/gi, ' [withheld]').replace(/ {2,}/g, ' ').trim()
+
 function summarize(e: PantheonConsensusEvaluation): PantheonSummary {
   const s = e.sepsisBundleStatus
   return {
     overallTriageTier: e.overallTriageTier,
-    conflicts: e.detectedGuidelineConflicts.map(({ conflictId, competingGuidelines, conflictDescription }) => ({ conflictId, competingGuidelines, conflictDescription })),
-    specialtyConcerns: e.agentVotes.map(({ specialty, agentName, urgencyTier, primaryConcern }) => ({ specialty, agentName, urgencyTier, primaryConcern })),
+    conflicts: e.detectedGuidelineConflicts.map(({ conflictId, competingGuidelines, conflictDescription }) => ({
+      conflictId,
+      competingGuidelines: [withoutTreatmentNumbers(competingGuidelines[0]), withoutTreatmentNumbers(competingGuidelines[1])] as [string, string],
+      conflictDescription: withoutTreatmentNumbers(conflictDescription),
+    })),
+    specialtyConcerns: e.agentVotes.map(({ specialty, agentName, urgencyTier, primaryConcern }) => ({ specialty, agentName, urgencyTier, primaryConcern: withoutTreatmentNumbers(primaryConcern) })),
     sepsisBundle: s && {
       bundleMetOnTime: s.bundleMetOnTime,
-      steps: Object.values(s.elementEvaluations).map(({ element, status }) => ({ element, status })),
-      sequenceBreachWarnings: s.sequenceBreachWarnings,
+      steps: Object.values(s.elementEvaluations).map(({ element, status }) => ({ element: element.replace('_30ML_KG', ''), status })),
+      sequenceBreachWarnings: s.sequenceBreachWarnings.map(withoutTreatmentNumbers),
     },
     truthClass: e.truthClass,
     auditDigestSha256: e.auditDigestSha256,

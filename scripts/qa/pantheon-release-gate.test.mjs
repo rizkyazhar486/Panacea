@@ -40,7 +40,8 @@ test('shipped state withholds every instruction, even with a valid-looking attes
     ]
     assert.ok(instructions.length > 10)
     for (const i of instructions) assert.equal(text.includes(i), false, i)
-    assert.doesNotMatch(text, /\d+(\.\d+)?\s?mL\b(?!\/)|norepinephrine|\bhold\b/i)
+    assert.doesNotMatch(text, /\d\s?mL(?!\/min)|\d\s?mmHg|30ML|norepinephrine|\bhold\b/i)
+    assert.match(text, /38 mL\/min/, 'measured kidney function stays')
   }
 })
 
@@ -72,4 +73,11 @@ test('no page or component calls a raw evaluator', () => {
   assert.ok(files.length > 500)
   const users = files.filter((f) => !f.startsWith('src/domains/clinical-operations/model/') && f !== 'src/domains/clinical/sepsisOneHourBundleCds.ts' && raw.test(readFileSync(f, 'utf8').replace(/^\s*\/\/.*$/gm, '')))
   assert.deepEqual(users, [])
+})
+
+test('the second Pantheon screen prints no directive or sepsis step from its own engine', () => {
+  const shown = /harmonizedProtocol|survivingSepsisOneHourBundle|evaluatePantheonMultiSpecialistConsensus/
+  const pages = readdirSync('src', { recursive: true, withFileTypes: true }).filter((d) => d.isFile() && d.name.endsWith('.tsx')).map((d) => join(d.parentPath, d.name))
+  assert.deepEqual(pages.filter((f) => shown.test(readFileSync(f, 'utf8'))), [])
+  assert.match(readFileSync('src/domains/omnicausalis/ui/OmnicausalisCommandDeck.tsx', 'utf8'), /data-treatment-withheld[^>]*>\{PANTHEON_WITHHELD_MESSAGE\}/)
 })

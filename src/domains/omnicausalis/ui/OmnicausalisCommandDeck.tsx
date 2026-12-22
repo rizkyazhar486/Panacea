@@ -5,13 +5,14 @@ import {
   DEFAULT_KALOLUMEN_LAYERS, NUSANTARA_FUNCTIONAL_DISHES, PROTEIN_FIGHTER_BOTS,
   evaluateBioEmuConformationalEnsemble, evaluateDeNovoBinderCandidate, evaluateKaloLumenReconstruction,
   evaluateLongevityEnergyBalance, evaluateLongevityNutritionAndExposome, evaluateMitochondrialAutophagyDynamics,
-  evaluateOmnicausalisMultiscaleCoupling, evaluateOneOsEncounterPayerHarmonization, evaluatePantheonMultiSpecialistConsensus,
+  evaluateOmnicausalisMultiscaleCoupling, evaluateOneOsEncounterPayerHarmonization,
   evaluateRemopReceptorOccupancy, evaluateSensoriumBiometricsAndGait, evaluateSepsisSafeguard,
   mapTextToVrmVisemeFrames, runProteinFighterArenaRound, translateUniversalDeviceEnvelope,
 } from '../engine/omnicausalisEngine.ts';
 import {
   OMNICAUSALIS_SAFETY_DISCLAIMER, type InteractionGrammarStage, type IonChannelTargetId,
 } from '../model/types.ts';
+import { PANTHEON_WITHHELD_MESSAGE } from '../../clinical-operations/model/pantheonConsensusReleaseGate.ts';
 
 const GRAMMAR_STAGES: readonly { readonly id: InteractionGrammarStage; readonly label: string; readonly prompt: string }[] = [
   { id: 'see', label: '1. See', prompt: 'Unified 7-Pillar Canonical Snapshot: Quantum Biology → UHD DICOM → CDSS → Zero-Loss EMR → Sensorium → Longevity.' },
@@ -79,11 +80,6 @@ export const OmnicausalisCommandDeck: React.FC = () => {
   const remopResult = useMemo(() => evaluateRemopReceptorOccupancy({
     agentName: 'norepinephrine', plasmaConcentrationNm: norepiNm, dissociationConstantKdNm: 40, hillCoefficient: 1.4,
   }), [norepiNm]);
-
-  const pantheonResult = useMemo(() => evaluatePantheonMultiSpecialistConsensus({
-    lvefPct: 34, meanArterialPressureMmHg: Math.round(sysBp * 0.72),
-    lactateMmolL: 3.2, egfrMlMin173m2: 38, paO2FiO2Ratio: 185,
-  }), [sysBp]);
 
   const oneOsResult = useMemo(() => evaluateOneOsEncounterPayerHarmonization({
     encounterId: 'ENC-JKT-2026-088', currentStage: 'universal_payer_claim', patientIdentityVerified: true,
@@ -229,8 +225,8 @@ export const OmnicausalisCommandDeck: React.FC = () => {
               <span style={{ fontWeight: 700, color: '#e2e8f0' }}>REMOP Occupancy: {(remopResult.payload.fractionalOccupancy * 100).toFixed(1)}%</span>
               <span style={{ color: '#fbbf24', fontWeight: 700 }}>Sign-Off Required: {String(sepsisResult.payload.requiresHumanPhysicianSignoff)} • Zero-Loss: {String(oneOsResult.payload.zeroLossContinuityVerified)}</span>
             </div>
-            <div style={{ fontSize: '0.6875rem', color: '#38bdf8', marginBottom: '0.25rem' }}>Pantheon: {pantheonResult.payload.harmonizedProtocol[0]?.directive}</div>
-            {sepsisResult.payload.survivingSepsisOneHourBundle.slice(0, 2).map((item) => <div key={item} style={{ fontSize: '0.6875rem', color: '#cbd5e1' }}>• {item}</div>)}
+            {/* Treatment directives and sepsis bundle steps wait for the same clinical release as the ICU console. */}
+            <div role="note" data-treatment-withheld style={{ fontSize: '0.75rem', color: '#e2e8f0' }}>{PANTHEON_WITHHELD_MESSAGE}</div>
           </div>
         </div>
 
