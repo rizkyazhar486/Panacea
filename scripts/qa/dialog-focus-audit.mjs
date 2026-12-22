@@ -16,7 +16,8 @@ const SABOTAGE = process.env.QA_SABOTASE === '1'
 const DIALOGS = [
   { route: '#/harian', button: /^Notifications/, dialog: 'Notifications' },
   { route: '#/harian', button: 'Search features, people, or hashtags', dialog: 'Search' },
-  { route: '#/harian', button: 'Open Eden AI assistant', dialog: 'Eden AI assistant' },
+  // The header button for Eden is desktop and tablet only by design (Shell.tsx); a phone reaches the same panel from the menu.
+  { route: '#/harian', button: 'Open Eden AI assistant', dialog: 'Eden AI assistant', only: 'desktop-1440x900' },
   { route: '#/clubs', button: /HOST$/, dialog: 'Host a meet' },
 ]
 const SCREENS = [{ name: 'mobile-390x844', width: 390, height: 844 }, { name: 'desktop-1440x900', width: 1440, height: 900 }]
@@ -36,7 +37,7 @@ try {
       if (sabotage) window.addEventListener('keydown', (e) => { if (e.key === 'Tab') e.stopImmediatePropagation() }, true)
     }, [session, login.token, SABOTAGE])
     const page = await ctx.newPage()
-    for (const item of DIALOGS) {
+    for (const item of DIALOGS.filter((d) => !d.only || d.only === screen.name)) {
       const problems = []
       try {
         await page.goto(APP + item.route, { waitUntil: 'domcontentloaded', timeout: 120000 })
