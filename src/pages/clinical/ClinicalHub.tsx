@@ -414,36 +414,36 @@ export function ClinicalHub() {
         <Fold label="Frontier & Surgical OS">
           <div className="space-y-3 border-t border-white/10 pt-3">
             <p className="text-[11px] leading-snug text-white/65">
-              Clinician-in-loop workflow links: pre-arrival zero-queue triage, draft AI-EMR sign-off, 3D/4D anatomical &amp; surgical simulation, and low-bandwidth 2G/Starlink sync (simulation &amp; draft only; clinical authority remains with licensed doctors).
+              Active: doctor review checklist, emergency card, 3D anatomy. Partial: frontier research hub. Planned: triage routing and low-bandwidth sync. Nothing here signs a record or replaces a licensed doctor.
             </p>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
               <Link
                 to="/doctor-review"
                 className="flex min-h-[48px] flex-col justify-center rounded-xl border border-emerald-400/35 bg-white/[0.03] px-3 py-2 text-xs font-bold text-white transition hover:border-emerald-400"
               >
-                <span>AI + Human Doctor Step-In</span>
-                <span className="text-[10px] font-normal text-emerald-300">Review &amp; sign draft notes / labs →</span>
+                <span>Doctor review checklist</span>
+                <span className="text-[10px] font-normal text-emerald-300">Active · notes on your screen, not a signature →</span>
               </Link>
               <Link
                 to="/emergency"
                 className="flex min-h-[48px] flex-col justify-center rounded-xl border border-cyan-400/30 bg-white/[0.03] px-3 py-2 text-xs font-bold text-white transition hover:border-cyan-400"
               >
-                <span>Zero-Queue Triage &amp; Emergency OS</span>
-                <span className="text-[10px] font-normal text-cyan-300">Live triage routing &amp; escalation →</span>
+                <span>Emergency card &amp; SOS call</span>
+                <span className="text-[10px] font-normal text-cyan-300">Active · call help and share location →</span>
               </Link>
               <Link
                 to="/body-explorer"
                 className="flex min-h-[48px] flex-col justify-center rounded-xl border border-white/15 bg-white/[0.03] px-3 py-2 text-xs font-bold text-white transition hover:border-emerald-400"
               >
                 <span>3D/4D Anatomy &amp; Surgical Orientation</span>
-                <span className="text-[10px] font-normal text-white/65">Interactive anatomical simulation studio →</span>
+                <span className="text-[10px] font-normal text-white/65">Active · explore the reference body →</span>
               </Link>
               <Link
                 to="/frontier-health"
                 className="flex min-h-[48px] flex-col justify-center rounded-xl border border-white/15 bg-white/[0.03] px-3 py-2 text-xs font-bold text-white transition hover:border-cyan-400"
               >
                 <span>Frontier Multiscale &amp; Bio-Discovery</span>
-                <span className="text-[10px] font-normal text-white/65">Research &amp; multiscale physiology hub →</span>
+                <span className="text-[10px] font-normal text-white/65">Partial · research hub, not for care decisions →</span>
               </Link>
             </div>
           </div>
