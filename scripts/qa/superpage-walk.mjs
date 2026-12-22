@@ -50,6 +50,7 @@ const fail = (kind, where, detail) => report.failures.push({ kind, where, detail
 async function context(role, viewport) {
   const ctx = await browser.newContext({ viewport: VIEWPORTS[viewport], acceptDownloads: true })
   await ctx.addInitScript(([session, token]) => {
+    if (location.origin === 'null') return // about:blank between pages has no storage; the app is not loaded there
     localStorage.setItem('panaceamed.session.v1', session)
     localStorage.setItem('pmd-token', token)
     localStorage.setItem('panacea_onboarded_v1', '1')
@@ -232,4 +233,9 @@ try {
 }
 console.log(`superpage-walk: ${report.surfaces.length} surfaces, ${report.links.length} link visits, ${report.buttons.length} buttons, ${report.ask.length} questions, ${report.failures.length} problems`)
 for (const f of report.failures) console.log(`- [${f.kind}] ${f.where}: ${f.detail}`)
+// Not failures, but part of the evidence: what the walk could not press, errors on linked pages, and very small targets.
+const note = (label, rows) => { console.log(`${label}: ${rows.length}`); for (const r of rows.slice(0, 60)) console.log(`  ${r}`) }
+note('buttons not pressed', report.buttons.filter((b) => !b.result.startsWith('ok') && b.result !== 'DEAD').map((b) => `${b.where} ${b.key}: ${b.result}`))
+note('script errors on linked pages', report.links.filter((l) => l.errors.length).map((l) => `${l.where}: ${l.errors[0]}`))
+note('targets under 24px on mobile', [...new Set(report.surfaces.flatMap((x) => x.small.map((t) => `${x.where.split('/')[2]}: ${t}`)))])
 process.exitCode = report.failures.length ? 1 : 0
