@@ -3,12 +3,13 @@
 // an address (?node=<id> on the atlas route), so a shared link, the browser's Back button and search all land
 // on the same place. Pure: no I/O, no clock, no randomness.
 //
-// Nothing is invented here. A structure is a place only when it has a cited explanation
-// (data/anatomyExplanations.ts) AND its mesh exists in the shipped atlas (scripts/uji/atlas-graph.mts checks the
-// mesh table against src/lib/bodyIndex.gen.ts). Its system comes from the same rule a 3D pick uses
-// (structureSystem.ts). A system without cited structures is a place with an honest empty list, not filler.
+// Nothing is invented here. A structure is a place only when it has a cited explanation (ALL_EXPLANATIONS in
+// data/anatomyExplanations.ts: organs and skeleton) AND its mesh exists in the shipped atlas
+// (scripts/uji/atlas-graph.mts checks the mesh table against src/lib/bodyIndex.gen.ts). Its system comes from the
+// same rule a 3D pick uses (structureSystem.ts). A system without cited structures is a place with an honest empty
+// list, not filler.
 
-import { ANATOMY_EXPLANATIONS, explanationFor, type AnatomyExplanation } from '../../data/anatomyExplanations.ts'
+import { ALL_EXPLANATIONS, explanationFor, type AnatomyExplanation } from '../../data/anatomyExplanations.ts'
 import { BODY_SYSTEM_SOURCE_WAVE, type BodySystemId } from '../../data/bodySystems.ts'
 import { systemsForStructure } from '../system-physiology/structureSystem.ts'
 import { RENAL_PATH, type RenalStep, type RenalStepId } from '../scale/renalPath.ts'
@@ -108,7 +109,52 @@ export const STRUCTURE_MESH: Readonly<Record<string, { mesh: string; layer: Atla
   'lymph-nodes': { mesh: 'Anterior axillary nodes.l', layer: 'lymphoid' },
   eyeball: { mesh: 'Anterior segment of eyeball.l', layer: 'nervous' },
   'inner-ear': { mesh: 'Cochlea.l', layer: 'nervous' },
+  // Wave 2: the skeleton (data/skeletalExplanations.ts), one representative mesh per page.
   'frontal-bone': { mesh: 'Frontal bone', layer: 'skeletal' },
+  'parietal-bone': { mesh: 'Parietal bone.l', layer: 'skeletal' },
+  'occipital-bone': { mesh: 'Occipital bone', layer: 'skeletal' },
+  'temporal-bone': { mesh: 'Temporal bone.l', layer: 'skeletal' },
+  'sphenoid-bone': { mesh: 'Sphenoid bone', layer: 'skeletal' },
+  'ethmoid-bone': { mesh: 'Ethmoid bone', layer: 'skeletal' },
+  'paranasal-sinuses': { mesh: 'Sinus of frontal bone', layer: 'skeletal' },
+  'zygomatic-bone': { mesh: 'Zygomatic bone.l', layer: 'skeletal' },
+  maxilla: { mesh: 'Maxilla.l', layer: 'skeletal' },
+  mandible: { mesh: 'Mandible', layer: 'skeletal' },
+  'small-facial-bones': { mesh: 'Lacrimal bone.l', layer: 'skeletal' },
+  'inferior-concha': { mesh: 'Inferior nasal concha bone.l', layer: 'skeletal' },
+  'nose-skeleton': { mesh: 'Nasal bone.l', layer: 'skeletal' },
+  hyoid: { mesh: 'Hyoid bone', layer: 'skeletal' },
+  ossicles: { mesh: 'Malleus.l', layer: 'skeletal' },
+  'larynx-cartilages': { mesh: 'Thyroid cartilage', layer: 'skeletal' },
+  teeth: { mesh: 'Upper medial incisor.l', layer: 'skeletal' },
+  atlas: { mesh: 'Atlas (C1)', layer: 'skeletal' },
+  axis: { mesh: 'Axis (C2)', layer: 'skeletal' },
+  'cervical-vertebrae': { mesh: 'Vertebra C3', layer: 'skeletal' },
+  'thoracic-vertebrae': { mesh: 'Vertebra T1', layer: 'skeletal' },
+  'lumbar-vertebrae': { mesh: 'Vertebra L1', layer: 'skeletal' },
+  sacrum: { mesh: 'Sacrum', layer: 'skeletal' },
+  coccyx: { mesh: 'Coccyx', layer: 'skeletal' },
+  sternum: { mesh: 'Body of sternum', layer: 'skeletal' },
+  ribs: { mesh: 'First rib.l', layer: 'skeletal' },
+  'costal-cartilages': { mesh: 'Costal cartilage of first rib.l', layer: 'skeletal' },
+  clavicle: { mesh: 'Clavicle.l', layer: 'skeletal' },
+  scapula: { mesh: 'Scapula.l', layer: 'skeletal' },
+  humerus: { mesh: 'Humerus.l', layer: 'skeletal' },
+  radius: { mesh: 'Radius.l', layer: 'skeletal' },
+  ulna: { mesh: 'Ulna.l', layer: 'skeletal' },
+  'carpal-bones': { mesh: 'Scaphoid bone.l', layer: 'skeletal' },
+  metacarpals: { mesh: 'First metacarpal bone.l', layer: 'skeletal' },
+  'hand-phalanges': { mesh: 'Proximal phalanx of first finger of hand.l', layer: 'skeletal' },
+  'hip-bone': { mesh: 'Hip bone.l', layer: 'skeletal' },
+  femur: { mesh: 'Femur.l', layer: 'skeletal' },
+  patella: { mesh: 'Patella.l', layer: 'skeletal' },
+  tibia: { mesh: 'Tibia.l', layer: 'skeletal' },
+  fibula: { mesh: 'Fibula.l', layer: 'skeletal' },
+  talus: { mesh: 'Talus.l', layer: 'skeletal' },
+  calcaneus: { mesh: 'Calcaneus.l', layer: 'skeletal' },
+  midfoot: { mesh: 'Navicular bone.l', layer: 'skeletal' },
+  metatarsals: { mesh: 'First metatarsal bone.l', layer: 'skeletal' },
+  'foot-phalanges': { mesh: 'Proximal phalanx of first finger of foot.l', layer: 'skeletal' },
 }
 
 /**
@@ -198,6 +244,14 @@ export const TARGET_MESH: Readonly<Record<string, { mesh: string | null; parts: 
   'integumentary-surface/surface': { mesh: 'Angle of mouth.l', parts: 8 },
 }
 
+/**
+ * Organ groups that are a region of many bones. Their representative mesh is one bone with a page of its own, and
+ * that page describes the bone, not the region, so the group keeps its own place and address beside it.
+ */
+const REGION_GROUPS: ReadonlySet<string> = new Set([
+  'musculoskeletal/skeleton', 'musculoskeletal/skull', 'musculoskeletal/shoulder', 'musculoskeletal/hip', 'musculoskeletal/knee',
+])
+
 /** Kidney-path steps below the organ, with the address each one gets. */
 const RENAL_BELOW_ORGAN: Readonly<Partial<Record<RenalStepId, string>>> = {
   'korteks-nefron': 'kidney-cortex-nephron',
@@ -237,14 +291,14 @@ function build(): AtlasGraph {
   for (const system of BODY_SYSTEM_SOURCE_WAVE) {
     add({ id: systemNodeId(system.id), kind: 'system', title: `${system.label} system`, eyebrow: 'Body system', parent: BODY_NODE_ID, systems: [system.id], explanation: null, step: null, organ: null, action: { kind: 'system', system: system.id } })
   }
-  const explained = new Set(ANATOMY_EXPLANATIONS.filter((x) => STRUCTURE_MESH[x.id]).map((x) => x.id))
+  const explained = new Set(ALL_EXPLANATIONS.filter((x) => STRUCTURE_MESH[x.id]).map((x) => x.id))
   for (const system of BODY_SYSTEM_SOURCE_WAVE) {
     for (const target of system.targets) {
       const entry = TARGET_MESH[`${system.id}/${target.id}`]
       const layer = target.file.replace(/\.glb$/, '') as AtlasLayerId
       if (!entry) { dropped.push(`${system.id}/${target.id}`); continue }
-      // A target whose mesh has a cited page is that page; it is not listed twice.
-      const page = entry.mesh ? explanationFor(entry.mesh) : undefined
+      // A target whose mesh has a cited page is that page; it is not listed twice. A region of many bones is not.
+      const page = entry.mesh && !REGION_GROUPS.has(`${system.id}/${target.id}`) ? explanationFor(entry.mesh) : undefined
       if (page && explained.has(page.id)) continue
       const id = nodes.has(target.id) || explained.has(target.id) ? `${system.id}-${target.id}` : target.id
       add({
@@ -254,7 +308,7 @@ function build(): AtlasGraph {
       })
     }
   }
-  for (const explanation of ANATOMY_EXPLANATIONS) {
+  for (const explanation of ALL_EXPLANATIONS) {
     const target = STRUCTURE_MESH[explanation.id]
     const read = target ? systemsForStructure(target.mesh, target.layer) : null
     if (!target || !read?.ok || read.systems.length === 0) { dropped.push(explanation.id); continue }
