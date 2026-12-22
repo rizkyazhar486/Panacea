@@ -308,6 +308,8 @@ export type SubscribeCreatorOutcome =
     authorBalance?: number
     ownerBalance?: number
   }
+  | { kind: 'author_not_found' }
+  | { kind: 'already_subscribed'; expires: string }
   | { kind: 'insufficient_balance'; price: number; balance: number }
   | { kind: 'storage_unavailable' }
 
@@ -331,6 +333,8 @@ export async function subscribeCreatorMongo(opts: {
   if (!authorEmail || !Number.isFinite(price) || price <= 0 || !Number.isFinite(days) || days <= 0) {
     return { kind: 'storage_unavailable' }
   }
+  // Without a creator account the author's share would leave the buyer and reach nobody.
+  if (!opts.authorUserId) return { kind: 'author_not_found' }
   const now = opts.now ?? new Date()
   const nowIso = now.toISOString()
   const expires = new Date(now.getTime() + days * 86_400_000).toISOString()
@@ -347,6 +351,12 @@ export async function subscribeCreatorMongo(opts: {
     if (!debited) {
       const bal = saldoOf(await wallets.findOne({ _id: opts.subscriber.id }, { session }))
       throw new AbortTx<SubscribeCreatorOutcome>({ kind: 'insufficient_balance', price, balance: bal })
+    }
+    // Read after the wallet write: concurrent repeats conflict on the wallet, retry, and see the winner's row here.
+    // Expiry restarts from "now", so charging an active subscriber again would sell them nothing.
+    const active = await opts.db.collection(KOLEKSI_IRISAN.creatorSubs).findOne({ _id: subKey }, { session })
+    if (active && Date.parse(String(active.expires)) > now.getTime()) {
+      throw new AbortTx<SubscribeCreatorOutcome>({ kind: 'already_subscribed', expires: String(active.expires) })
     }
 
     const txs: LedgerTxDoc[] = []

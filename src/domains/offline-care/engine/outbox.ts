@@ -102,6 +102,11 @@ export function failBatch(q: OutboxQueue, opIds: string[], now: string, reason: 
   }
 }
 
+/** Petugas menekan Sinkronkan atau sinyal baru kembali: entri yang sedang menunggu jeda mundur boleh dicoba sekarang. */
+export function releaseBackoff(q: OutboxQueue, now: string): OutboxQueue {
+  return { ...q, entries: q.entries.map((e) => (e.state === 'pending' && ms(e.nextAttemptAt) > ms(now) ? { ...e, nextAttemptAt: now } : e)) }
+}
+
 /** Terapkan hasil per operasi dari server. Operasi tanpa hasil dianggap gagal sementara. */
 export function applyResults(q: OutboxQueue, sent: string[], results: ServerOpResult[], now: string): OutboxQueue {
   const byId = new Map(results.map((r) => [r.opId, r]))
