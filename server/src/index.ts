@@ -22,7 +22,6 @@ import { config, features } from './config.js'
 import {
   balance,
   txsFor,
-  credit,
   getWalletBalanceDurable,
   reserveWalletWithdrawalDurable,
   finalizeWalletWithdrawalDurable,
@@ -114,15 +113,15 @@ import {
   allReminders,
   findUserBySelfPatientId,
   getUserByEmail,
-  addCreatorSub,
   activeCreatorSubs,
   addManualTopup,
   listManualTopups,
-  setManualTopupStatus,
+  decideManualTopupDurable,
+  unlockClinicalCalcDurable,
+  subscribeCreatorDurable,
+  decideApplicationDurable,
   addApplication,
   listApplications,
-  setApplicationStatus,
-  getApplication,
   setApplicationVerdict,
   isEarlyAdopter,
   earlyAdopterInfo,
@@ -538,17 +537,19 @@ app.get('/api/clinical-calculators/access', requireAuth, (req, res) => {
   const unlocked = free || !!getSettings(u.id).clinicalCalcUnlocked
   res.json({ unlocked, free, ...clinicalCalcInfo() })
 })
-app.post('/api/clinical-calculators/unlock-pnc', requireAuth, (req, res) => {
+app.post('/api/clinical-calculators/unlock-pnc', requireAuth, async (req, res) => {
   const u = (req as express.Request & { user: User }).user
-  if (isClinicalCalcFree(u.id) || getSettings(u.id).clinicalCalcUnlocked) {
+  if (isClinicalCalcFree(u.id)) {
     return res.json({ ok: true, unlocked: true, balance: balance(u.id) })
   }
-  if (balance(u.id) < CLINICAL_CALC_PRICE_PNC) {
-    return res.status(402).json({ error: 'insufficient_balance', price: CLINICAL_CALC_PRICE_PNC, balance: balance(u.id) })
+  const out = await unlockClinicalCalcDurable(u, CLINICAL_CALC_PRICE_PNC)
+  if (out.kind === 'storage_unavailable') {
+    return res.status(503).json({ error: 'storage_unavailable' })
   }
-  credit(u.id, -CLINICAL_CALC_PRICE_PNC, 'purchase', 'Buka akses Kalkulator Klinis (500 PNC)')
-  saveSettings(u.id, { clinicalCalcUnlocked: true })
-  res.json({ ok: true, unlocked: true, balance: balance(u.id) })
+  if (out.kind === 'insufficient_balance') {
+    return res.status(402).json({ error: 'insufficient_balance', price: out.price, balance: out.balance })
+  }
+  res.json({ ok: true, unlocked: true, balance: out.balance })
 })
 
 // --- Visual Consultation (every organ system on the shared twin) ---
@@ -979,20 +980,20 @@ app.get('/api/wallet/topups', requireAuth, (req, res) => {
   if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
   res.json({ requests: listManualTopups() })
 })
-app.post('/api/wallet/topups/decide', requireAuth, (req, res) => {
+app.post('/api/wallet/topups/decide', requireAuth, async (req, res) => {
   const u = (req as express.Request & { user: User }).user
   if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
   const { id, approve } = req.body as { id?: string; approve?: boolean }
-  const t = setManualTopupStatus(String(id || ''), approve ? 'approved' : 'rejected')
-  if (!t) return res.status(404).json({ error: 'not_found_or_decided' })
+  const out = await decideManualTopupDurable(u, String(id || ''), Boolean(approve))
+  if (out.kind === 'storage_unavailable') return res.status(503).json({ error: 'storage_unavailable' })
+  if (out.kind === 'not_found_or_decided') return res.status(404).json({ error: 'not_found_or_decided' })
+  const t = out.request as { userId: string; amountPnc: number; email: string }
   if (approve) {
-    credit(t.userId, t.amountPnc, 'deposit', `Top-up manual disetujui (Rp${t.amountIdr.toLocaleString('id-ID')})`)
     notify(t.userId, { title: 'Top-up approved ✅', body: `${t.amountPnc} PNC added to your balance.`, url: './#/billing' }, 'notifTransactions').catch(() => {})
   } else {
     notify(t.userId, { title: 'Top-up declined', body: `Your ${t.amountPnc} PNC top-up was not approved. Contact an admin if you have questions.`, url: './#/billing' }, 'notifTransactions').catch(() => {})
   }
-  addAudit(u, approve ? 'wallet.topup_approve' : 'wallet.topup_reject', `${t.amountPnc} PNC · ${t.email}`)
-  res.json({ ok: true, request: t, balance: balance(t.userId) })
+  res.json({ ok: true, request: out.request, balance: out.balance })
 })
 
 // --- professional onboarding applications (doctor/writer/verifier) ---
@@ -1022,23 +1023,21 @@ app.get('/api/applications', requireAuth, (req, res) => {
   if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
   res.json({ applications: listApplications() })
 })
-app.post('/api/applications/decide', requireAuth, (req, res) => {
+app.post('/api/applications/decide', requireAuth, async (req, res) => {
   const u = (req as express.Request & { user: User }).user
   if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
   const { id, grant } = req.body as { id?: string; grant?: boolean }
-  // Satu keputusan per permohonan: UI hanya memutuskan baris `pending`. Tanpa penjaga ini, `rejected` setelah `granted`
-  // meninggalkan akun tetap terverifikasi (strStatus) padahal permohonannya tercatat ditolak. Pencabutan lewat /api/doctors/:id/verify.
-  const sebelum = getApplication(String(id || ''))
-  if (!sebelum) return res.status(404).json({ error: 'not_found' })
-  if (sebelum.status !== 'pending') return res.status(409).json({ error: 'already_decided' })
-  const a = setApplicationStatus(sebelum.id, grant ? 'granted' : 'rejected')
-  if (!a) return res.status(404).json({ error: 'not_found' })
+  // Satu keputusan per permohonan secara atomik (ACID pada MongoDB): cegah race/double-decision antar instans.
+  const out = await decideApplicationDurable(u, String(id || ''), Boolean(grant))
+  if (out.kind === 'storage_unavailable') return res.status(503).json({ error: 'storage_unavailable' })
+  if (out.kind === 'not_found') return res.status(404).json({ error: 'not_found' })
+  if (out.kind === 'already_decided') return res.status(409).json({ error: 'already_decided' })
+  const a = out.application as { userId: string; role: string; email: string }
   notify(a.userId, grant
     ? { title: 'Access approved ✅', body: `Your ${a.role} registration was approved. Full access is now active.`, url: './#/' }
     : { title: 'Registration reviewed', body: `Your ${a.role} registration was not approved. Please contact an admin.`, url: './#/' },
   ).catch(() => {})
-  addAudit(u, grant ? 'application.grant' : 'application.reject', `${a.role} · ${a.email}`)
-  res.json({ ok: true, application: a })
+  res.json({ ok: true, application: out.application })
 })
 
 // --- payments ---
@@ -2295,26 +2294,22 @@ app.get('/api/creator/subs', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
   res.json({ authors: activeCreatorSubs(u.id), price: config.creatorSubPnc })
 })
-app.post('/api/creator/subscribe', requireAuth, (req, res) => {
+app.post('/api/creator/subscribe', requireAuth, async (req, res) => {
   const u = (req as express.Request & { user: User }).user
   const authorEmail = String((req.body as { authorEmail?: string }).authorEmail || '').toLowerCase()
   if (!authorEmail) return res.status(400).json({ error: 'missing_author' })
   if (authorEmail === u.email.toLowerCase()) return res.status(400).json({ error: 'self_subscribe' })
   const price = config.creatorSubPnc
   const adminCut = Math.min(config.creatorSubAdminPnc, price)
-  const authorCut = price - adminCut
-  if (balance(u.id) < price) return res.status(402).json({ error: 'insufficient_balance', price, balance: balance(u.id) })
-
   const author = getUserByEmail(authorEmail)
-  // Move PNC: subscriber pays, author gets 75, platform/owner gets 25.
-  credit(u.id, -price, 'purchase', `Langganan kreator @${authorEmail}`)
-  if (author) credit(author.id, authorCut, 'payout', `Royalti langganan dari ${u.email}`)
   const owner = getUserByEmail(config.ownerEmail)
-  if (owner) credit(owner.id, adminCut, 'deposit', `Komisi platform langganan @${authorEmail}`)
-
-  const expires = addCreatorSub(u.id, authorEmail)
-  if (author) notify(author.id, { title: 'New subscriber 🎉', body: `You earned ${authorCut} PNC from a creator subscription.`, url: './#/' }).catch(() => {})
-  res.json({ ok: true, balance: balance(u.id), expires, authorCut, adminCut })
+  const out = await subscribeCreatorDurable(u, authorEmail, author, owner, price, adminCut)
+  if (out.kind === 'storage_unavailable') return res.status(503).json({ error: 'storage_unavailable' })
+  if (out.kind === 'author_not_found') return res.status(404).json({ error: 'author_not_found' })
+  if (out.kind === 'already_subscribed') return res.status(409).json({ error: 'already_subscribed', expires: out.expires })
+  if (out.kind === 'insufficient_balance') return res.status(402).json({ error: 'insufficient_balance', price: out.price, balance: out.balance })
+  if (author) notify(author.id, { title: 'New subscriber 🎉', body: `You earned ${out.authorCut} PNC from a creator subscription.`, url: './#/' }).catch(() => {})
+  res.json({ ok: true, balance: out.balance, expires: out.expires, authorCut: out.authorCut, adminCut: out.adminCut })
 })
 
 // --- in-app notification inbox ---
