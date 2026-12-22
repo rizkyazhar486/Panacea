@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react'
 import {
   computeCardiacHemodynamicsAndPciFlow,
   computeCoupledOrganCascade,
-  computeEndocrineMetabolicHomeostasis,
   computeEnzymeInhibitionKinetics,
   computeGibbsFreeEnergyKjPerMol,
   computeGoldmanHodgkinKatzMv,
@@ -80,9 +79,10 @@ export function MultiscaleRealityExplorer({ onBukaOrgan }: MultiscaleRealityExpl
       svrDynSecPerCm5: svrDyn,
       coronaryDiameterStenosis01: stenosisPct / 100,
       fastingGlucoseMgPerDl: fastingGlucose,
+      fastingInsulinUuPerMl: fastingInsulin,
       sglt2InhibitionFraction01: sglt2BlockPct / 100,
     }),
-    [fio2Pct, barrierUm, edvMl, svrDyn, stenosisPct, fastingGlucose, sglt2BlockPct],
+    [fio2Pct, barrierUm, edvMl, svrDyn, stenosisPct, fastingGlucose, fastingInsulin, sglt2BlockPct],
   )
   const ppiOut = useMemo(
     () => computeEnzymeInhibitionKinetics({
@@ -103,15 +103,9 @@ export function MultiscaleRealityExplorer({ onBukaOrgan }: MultiscaleRealityExpl
     }),
     [antibodyNm, variantFoldShift],
   )
-  const endoOut = useMemo(
-    () => computeEndocrineMetabolicHomeostasis({
-      fastingGlucoseMgPerDl: fastingGlucose,
-      fastingInsulinUuPerMl: fastingInsulin,
-      gfrMlPerMin: coupledOut.ok ? coupledOut.renal.coupledGfrMlPerMin : 125,
-      sglt2InhibitionFraction01: sglt2BlockPct / 100,
-    }),
-    [fastingGlucose, fastingInsulin, coupledOut, sglt2BlockPct],
-  )
+  // Share the cascade result, including its failure state. Never substitute a reference GFR.
+  const endoOut = coupledOut.ok ? coupledOut.metabolic : coupledOut
+  const showCascade = pathway.solverDomain === 'resp_fick' || pathway.solverDomain === 'renal_gfr' || pathway.solverDomain === 'coupled_cascade'
 
   return (
     <section
@@ -230,7 +224,23 @@ export function MultiscaleRealityExplorer({ onBukaOrgan }: MultiscaleRealityExpl
           </div>
         )}
 
-        {(pathway.solverDomain === 'resp_fick' || pathway.solverDomain === 'renal_gfr' || pathway.solverDomain === 'coupled_cascade') && (
+        {!coupledOut.ok && (showCascade || pathway.solverDomain === 'endo_metabolic') && (
+          <div role="status" className="space-y-1 rounded-lg border border-amber-300/40 p-3 text-amber-100">
+            <strong>Educational simulation unavailable</strong>
+            <div>{coupledOut.reason}</div>
+            {pathway.solverDomain === 'endo_metabolic' && (
+              <button
+                type="button"
+                className="min-h-11 rounded-lg border border-current px-3"
+                onClick={() => setPathwayId('renal-nephron-raas')}
+              >
+                Review renal inputs
+              </button>
+            )}
+          </div>
+        )}
+
+        {showCascade && (
           <div data-coupled-cascade-lab="v1" className="space-y-2.5">
             <div className="grid gap-2.5 sm:grid-cols-2">
               <label className="block space-y-1">

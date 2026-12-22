@@ -23,6 +23,10 @@ const PDB = {
   '3RGK': 'Human myoglobin (muscular oxygen-storage globin with haem cofactor)',
   '1REX': 'Human lysozyme (innate mucosal antimicrobial glycoside hydrolase)',
   '1R42': 'Human ACE2 receptor (cardiovascular RAAS peptidase ectodomain)',
+  '1HNY': 'Human pancreatic alpha-amylase (digestive carbohydrate hydrolase)',
+  '2V0Z': 'Human renin in complex with aliskiren (renal RAAS aspartyl protease)',
+  '2WJ7': 'Human alphaB-crystallin (lens chaperone, sensory/eye)',
+  '4ZRY': 'Human keratin-1 / keratin-10 coil 2B heterodimer (epidermal intermediate filament)',
 }
 
 const PROTEIN_ATOMS = new Set(['N', 'CA', 'C', 'O', 'CB'])
