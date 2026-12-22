@@ -202,6 +202,54 @@
       "sha256Original": "f53771ba65482ac76de721ad7d02fe771087545573100aa6e9a744b4cc7bc9a7",
       "file": "1r42.pdb",
       "licence": "wwPDB, CC0 1.0"
+    },
+    {
+      "id": "1hny",
+      "kind": "pdb",
+      "pdbId": "1HNY",
+      "title": "Human pancreatic alpha-amylase (digestive carbohydrate hydrolase)",
+      "method": "X-RAY DIFFRACTION",
+      "resolutionA": 1.8,
+      "sourceUrl": "https://files.rcsb.org/download/1HNY.pdb",
+      "sha256Original": "0716a375b003da324fc01b122f5aac0a0111ac519b599d7477a8d160af7b4e26",
+      "file": "1hny.pdb",
+      "licence": "wwPDB, CC0 1.0"
+    },
+    {
+      "id": "2v0z",
+      "kind": "pdb",
+      "pdbId": "2V0Z",
+      "title": "Human renin in complex with aliskiren (renal RAAS aspartyl protease)",
+      "method": "X-RAY DIFFRACTION",
+      "resolutionA": 2.2,
+      "sourceUrl": "https://files.rcsb.org/download/2V0Z.pdb",
+      "sha256Original": "c99cab49ef204b3e30d7d0a82d3dca782eb59d60db4b80c442446d67161a535a",
+      "file": "2v0z.pdb",
+      "licence": "wwPDB, CC0 1.0"
+    },
+    {
+      "id": "2wj7",
+      "kind": "pdb",
+      "pdbId": "2WJ7",
+      "title": "Human alphaB-crystallin (lens chaperone, sensory/eye)",
+      "method": "X-RAY DIFFRACTION",
+      "resolutionA": 2.63,
+      "sourceUrl": "https://files.rcsb.org/download/2WJ7.pdb",
+      "sha256Original": "2c70af3ec6d782ea41258c87741ac25f9b82faf250947cd83cf10e0542435c73",
+      "file": "2wj7.pdb",
+      "licence": "wwPDB, CC0 1.0"
+    },
+    {
+      "id": "4zry",
+      "kind": "pdb",
+      "pdbId": "4ZRY",
+      "title": "Human keratin-1 / keratin-10 coil 2B heterodimer (epidermal intermediate filament)",
+      "method": "X-RAY DIFFRACTION",
+      "resolutionA": 3.3,
+      "sourceUrl": "https://files.rcsb.org/download/4ZRY.pdb",
+      "sha256Original": "585d80b1adbeb1e6ecec3a1ae0e83883499c6ac710526ccdbdb6da47a3a0e97a",
+      "file": "4zry.pdb",
+      "licence": "wwPDB, CC0 1.0"
     }
   ]
 }

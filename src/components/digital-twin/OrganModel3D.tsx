@@ -1,100 +1,156 @@
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { visibleOrganBounds } from './visibleOrganBounds'
+import { firstPickableHit, isolateSourceNodes, sourceNameOf } from './organPicking'
 import { layarBerubah, type TitikLayar } from '../../lib/layarBerubah'
 import { mulaiLoopTerjaga } from '../../lib/loopRenderTerjaga'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { body3dPixelRatio } from '../../lib/body3dQuality'
 import { disposeOwnedObject3DResources } from '../../lib/bodyExposure/threeOwnedResourceDisposal'
-import { jalurModel, type OrganModel } from '../../lib/organModels'
+import { BP3D_DIRECT_SA_IDS, jalurModel, type OrganModel } from '../../lib/organModels'
 import { namaBagianAtlas } from '../../domains/body-exposure/engine/namaBagianAtlas'
 import { selubungAtlas } from '../../domains/body-exposure/engine/selubungAtlas'
+import { tissueShading } from '../../domains/body-exposure/engine/tissueShading'
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
-function rapikanPermukaan(mesh: THREE.Mesh) {
+export interface SelectedOrganPartInfo { label: string; concept?: string; sourceId?: string }
+interface PartEntry { meshes: THREE.Mesh[]; materials: THREE.MeshStandardMaterial[]; concept?: string; sourceId?: string }
+
+const isTranslucentShell = (organId: string, rawName: string) =>
+  selubungAtlas(rawName) || (organId === 'pancreas-ducts' && /parenchyma of pancreas/i.test(rawName))
+
+function applyTissuePolish(mesh: THREE.Mesh, organId: string) {
+  const rawName = String(mesh.userData.originalName || mesh.name || '')
+  const sh = tissueShading(rawName), translucent = isTranslucentShell(organId, rawName)
+  const list = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+  const cloned = list.map((mat) => {
+    const m = mat instanceof THREE.MeshStandardMaterial ? mat.clone() : mat
+    if (m instanceof THREE.MeshStandardMaterial) {
+      m.metalness = 0; m.roughness = sh.roughness; m.envMapIntensity = 0.24
+      m.userData.warnaAsal = m.color.clone()
+      m.userData.baseOpacity = translucent ? (organId === 'pancreas-ducts' ? 0.46 : 0.22) : m.opacity
+      m.userData.baseTransparent = translucent || m.transparent
+      if (translucent) { m.transparent = true; m.opacity = m.userData.baseOpacity; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = 1; m.polygonOffsetUnits = 1 }
+      m.needsUpdate = true
+    }
+    return m
+  })
+  mesh.material = Array.isArray(mesh.material) ? cloned : cloned[0]
+}
+
+function rapikanPermukaan(mesh: THREE.Mesh, organId: string) {
   const awal = mesh.geometry
   if (!awal?.isBufferGeometry) return
   let geom = awal
-  try {
-    const las = mergeVertices(awal, 1e-4)
-    if (las !== awal) {
-      mesh.geometry = las
-      awal.dispose()
-      geom = las
-    }
-  } catch {
-    geom = awal
+  if (organId !== 'orbital-nerves') {
+    try { const las = mergeVertices(awal, 1e-4); if (las !== awal) { mesh.geometry = las; awal.dispose(); geom = las } } catch { geom = awal }
   }
   geom.computeVertexNormals()
-  const nama = String(mesh.userData.originalName || mesh.name || '')
-  if (!selubungAtlas(nama)) return
-  const daftar = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
-  for (const mat of daftar) {
-    const m = mat as THREE.MeshStandardMaterial
-    if (!m || !('opacity' in m)) continue
-    m.transparent = true
-    m.opacity = 0.22
-    m.depthWrite = false
-    m.polygonOffset = true
-    m.polygonOffsetFactor = 1
-    m.polygonOffsetUnits = 1
-    m.needsUpdate = true
-  }
+  applyTissuePolish(mesh, organId)
 }
 
-function namaBagianKena(obj: THREE.Object3D | null): string {
-  let cur = obj
+function labelStruktur(obj: THREE.Object3D | null | undefined, organId: string): string {
+  if (!obj) return ''
+  const { originalName, inferredSide, sourceId } = obj.userData
+  const raw = String(originalName || obj.name || '')
+  if (inferredSide && raw) {
+    const sisi = inferredSide === 'left' ? 'Kiri' : inferredSide === 'right' ? 'Kanan' : 'Tidak diketahui'
+    return `${sisi} (inferensi) · ${raw} · ${sourceId}`
+  }
+  if (BP3D_DIRECT_SA_IDS.has(organId) && raw) return raw
+  let cur: THREE.Object3D | null = obj
   while (cur) {
     const nama = namaBagianAtlas(String(cur.userData.originalName || cur.name || ''))
     if (nama) return nama
     cur = cur.parent
   }
-  return ''
+  return raw
 }
-
-// Penampil satu organ dari dekat. Nama bagian datang dari ketukan pada mesh.
 
 interface Props {
   organ: OrganModel
-  /** Hotspot yang sedang dipilih, kalau ada. */
   selected?: string | null
   onSelect?: (hotspotId: string | null) => void
-  /** Tinggi wadah. Dossier memakai 300px; viewer atlas memakai tinggi panggung. */
+  onPartChange?: (part: SelectedOrganPartInfo | null) => void
   tinggiClass?: string
 }
 
-export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300px]' }: Props) {
+export function OrganModel3D({ organ, selected, onSelect, onPartChange, tinggiClass = 'h-[300px]' }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const [loading, setLoading] = useState(true)
   const [pct, setPct] = useState(0)
   const [fatal, setFatal] = useState('')
-  // Posisi layar tiap hotspot, dihitung ulang tiap frame. Titiknya digambar
-  // sebagai HTML di atas kanvas, bukan sebagai objek 3D: teksnya jadi tetap
-  // tajam, bisa dibaca pembaca layar, dan sasaran sentuhnya cukup besar di
-  // ponsel tanpa ikut membesar saat model diperbesar.
   const [layar, setLayar] = useState<Record<string, { x: number; y: number; depan: boolean }>>({})
   const [bagian, setBagian] = useState('')
+  const [isolated, setIsolated] = useState(false)
+  const [slicePct, setSlicePct] = useState(0)
+  const [backdrop, setBackdrop] = useState<'studio-dark' | 'clinical-slate'>('studio-dark')
+  const [parts, setParts] = useState<Map<string, PartEntry>>(new Map())
+  const clipPlaneRef = useRef<THREE.Plane>(new THREE.Plane(new THREE.Vector3(0, -1, 0), 10))
+  const modelBoundsYRef = useRef<{ min: number; max: number }>({ min: -1.5, max: 1.5 })
+  const desiredTargetRef = useRef<THREE.Vector3 | null>(null)
+  const desiredCamPosRef = useRef<THREE.Vector3 | null>(null)
   const onSelectRef = useRef(onSelect)
   onSelectRef.current = onSelect
+  const onPartChangeRef = useRef(onPartChange)
+  onPartChangeRef.current = onPartChange
+
+  useEffect(() => {
+    const entry = bagian ? parts.get(bagian) : undefined
+    parts.forEach((p, nama) => {
+      const isSelected = nama === bagian
+      for (const mesh of p.meshes) mesh.visible = !isolated || !bagian || isSelected
+      for (const material of p.materials) {
+        if (material.userData.warnaAsal) material.color.copy(material.userData.warnaAsal)
+        if (isSelected) {
+          if (organ.id === 'orbital-nerves') { material.color.setHex(0xff3814); material.emissive.setHex(0xab1600) }
+          else { material.emissive.setHex(0x1e6b4f); material.emissiveIntensity = 0.65 }
+          if (isolated) { material.transparent = false; material.opacity = 1; material.depthWrite = true }
+        } else {
+          material.emissive.setHex(0); material.emissiveIntensity = 1
+          material.transparent = Boolean(material.userData.baseTransparent)
+          material.opacity = typeof material.userData.baseOpacity === 'number' ? material.userData.baseOpacity : 1
+          material.depthWrite = !material.transparent
+        }
+        material.needsUpdate = true
+      }
+    })
+    if (entry && entry.meshes.length > 0 && organ.id !== 'orbital-nerves') {
+      const box = new THREE.Box3()
+      for (const m of entry.meshes) box.expandByObject(m)
+      if (!box.isEmpty()) desiredTargetRef.current = box.getCenter(new THREE.Vector3())
+    } else if (!bagian) desiredTargetRef.current = new THREE.Vector3(0, 0, 0)
+    onPartChangeRef.current?.(bagian ? { label: bagian, concept: entry?.concept, sourceId: entry?.sourceId } : null)
+  }, [bagian, isolated, parts, organ.id])
+
+  useEffect(() => {
+    const { min, max } = modelBoundsYRef.current
+    clipPlaneRef.current.constant = slicePct <= 0 ? max + 5 : max - (slicePct / 100) * Math.max(max - min, 0.2) * 0.85
+  }, [slicePct])
 
   useEffect(() => {
     const container = containerRef.current
     if (!container) return
 
-    // Ganti organ memakai ulang komponen yang sama: tanpa reset ini status
-    // "selesai" organ sebelumnya bocor ke organ berikutnya.
     setLoading(true)
     setPct(0)
     setFatal('')
     setBagian('')
+    setIsolated(false)
+    setSlicePct(0)
+    setParts(new Map())
+    desiredTargetRef.current = null
+    desiredCamPosRef.current = null
 
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const scene = new THREE.Scene()
-    const camera = new THREE.PerspectiveCamera(38, 1, 0.01, 100)
+    const camera = new THREE.PerspectiveCamera(36, 1, 0.01, 100)
     let renderer: THREE.WebGLRenderer
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' })
     } catch {
       setFatal('This device could not start 3D graphics (WebGL).')
       setLoading(false)
@@ -103,33 +159,46 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
     renderer.setClearColor(0x000000, 0)
     renderer.outputColorSpace = THREE.SRGBColorSpace
     renderer.toneMapping = THREE.ACESFilmicToneMapping
-    // Penanda kanvas supaya gerbang browser bisa memeriksa TEPAT panel ini di
-    // halaman yang memuat beberapa kanvas sekaligus.
+    renderer.toneMappingExposure = 0.95
+    renderer.localClippingEnabled = true
     renderer.domElement.dataset.organModel3d = 'true'
-    // Kanvas hanya gambar; ketergunaan ada di wadah berlabel dan titik HTML-nya.
     renderer.domElement.setAttribute('aria-hidden', 'true')
     container.appendChild(renderer.domElement)
 
-    scene.add(new THREE.AmbientLight(0xffffff, 0.9))
-    const key = new THREE.DirectionalLight(0xffffff, 1.1)
-    key.position.set(2, 3, 4)
+    let pmrem: THREE.PMREMGenerator | null = null
+    let envRt: THREE.WebGLRenderTarget | null = null
+    try {
+      pmrem = new THREE.PMREMGenerator(renderer)
+      envRt = pmrem.fromScene(new RoomEnvironment(), 0.04)
+      scene.environment = envRt.texture
+    } catch {
+      // Fall back cleanly to direct 3-point lights when PMREM is unavailable.
+    }
+
+    scene.add(new THREE.HemisphereLight(0xdce8ff, 0x161b26, 0.32))
+    const key = new THREE.DirectionalLight(0xfff4e6, 0.9)
+    key.position.set(2.4, 3.6, 4.2)
     scene.add(key)
-    const rim = new THREE.DirectionalLight(0xffffff, 0.4)
-    rim.position.set(-3, 1, -3)
+    const rim = new THREE.DirectionalLight(0x9dc7ff, 0.44)
+    rim.position.set(-3.2, 1.6, -2.8)
     scene.add(rim)
+    const edge = new THREE.DirectionalLight(0xffe4cc, 0.22)
+    edge.position.set(0.4, -2.2, -3.5)
+    scene.add(edge)
 
     const controls = new OrbitControls(camera, renderer.domElement)
     controls.enablePan = false
     controls.enableDamping = true
-    controls.autoRotate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    controls.autoRotateSpeed = 0.7
+    controls.dampingFactor = 0.08
+    controls.minDistance = 1.1
+    controls.maxDistance = 10
+    controls.autoRotate = !reducedMotion
+    controls.autoRotateSpeed = 0.65
 
     const resize = () => {
       const w = container.clientWidth
       const h = container.clientHeight
       if (w < 2 || h < 2) return
-      // Resolusi dibatasi kebijakan bersama (DPR dan anggaran piksel), bukan
-      // devicePixelRatio mentah: ponsel 3x tidak perlu menggambar 9x piksel.
       const mobile = window.matchMedia('(max-width: 640px)').matches
       renderer.setPixelRatio(body3dPixelRatio(w, h, window.devicePixelRatio || 1, mobile))
       renderer.setSize(w, h)
@@ -147,42 +216,60 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
     loader.load(
       `${import.meta.env.BASE_URL}${jalurModel(organ)}`,
       (gltf) => {
-        // Berkas bisa selesai terurai SETELAH komponen dilepas; adegan yang
-        // sudah tidak dipasang itu harus dibuang di sini, tak ada yang lain akan.
         if (disposed) {
           disposeOwnedObject3DResources(gltf.scene)
           return
         }
         group = gltf.scene
-        const nodes = gltf.parser.json.nodes as Array<{ name?: string }> | undefined
+        const nodes = gltf.parser.json.nodes as Array<{ name?: string; extras?: Record<string, unknown> }> | undefined
         if (nodes) {
           gltf.scene.traverse((obj) => {
             const assoc = gltf.parser.associations.get(obj) as { nodes?: number } | undefined
             const nodeIndex = assoc?.nodes
-            if (nodeIndex !== undefined && nodes[nodeIndex]?.name) {
-              obj.userData.originalName = nodes[nodeIndex].name
+            if (nodeIndex !== undefined && nodes[nodeIndex]) {
+              if (nodes[nodeIndex].name) obj.userData.originalName = nodes[nodeIndex].name
+              const ex = nodes[nodeIndex].extras
+              if (ex) {
+                if (typeof ex.concept === 'string') obj.userData.concept = ex.concept
+                if (typeof ex.sourceId === 'string') obj.userData.sourceId = ex.sourceId
+                if (typeof ex.inferredSide === 'string') obj.userData.inferredSide = ex.inferredSide
+              }
             }
           })
         }
         const sourceNodes = organ.visibleSourceNodes ? new Set(organ.visibleSourceNodes) : null
-        const matched = new Set<string>()
+        const missingSourceNodes = sourceNodes ? isolateSourceNodes(group, sourceNodes) : []
+        const pilihan = new Map<string, PartEntry>()
         group.traverse((obj) => {
-          if (!(obj as THREE.Mesh).isMesh) return
-          const sourceName = String(obj.userData.originalName || obj.name || '')
-          if (sourceNodes && !sourceNodes.has(sourceName)) {
-            obj.visible = false
-            return
+          const mesh = obj as THREE.Mesh
+          if (!mesh.isMesh) return
+          if (sourceNodes && !sourceNodes.has(sourceNameOf(obj))) return
+          rapikanPermukaan(mesh, organ.id)
+          const mats = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]).filter(
+            (m): m is THREE.MeshStandardMaterial => m instanceof THREE.MeshStandardMaterial,
+          )
+          for (const m of mats) m.clippingPlanes = [clipPlaneRef.current]
+          const label = labelStruktur(mesh, organ.id)
+          if (label && mats.length) {
+            const cur = pilihan.get(label) ?? {
+              meshes: [],
+              materials: [],
+              concept: typeof mesh.userData.concept === 'string' ? mesh.userData.concept : undefined,
+              sourceId: typeof mesh.userData.sourceId === 'string' ? mesh.userData.sourceId : undefined,
+            }
+            cur.meshes.push(mesh)
+            cur.materials.push(...mats)
+            pilihan.set(label, cur)
           }
-          matched.add(sourceName)
-          rapikanPermukaan(obj as THREE.Mesh)
         })
-        if (sourceNodes && matched.size !== sourceNodes.size) {
+        if (missingSourceNodes.length > 0) {
           disposeOwnedObject3DResources(group)
           group = null
           setFatal('One or more reference structures are missing from this model.')
           setLoading(false)
           return
         }
+        if (pilihan.size) setParts(pilihan)
         // Model dinormalkan ke ukuran & titik pusat yang sama, karena berkas
         // aslinya tidak sepakat soal skala — tanpa ini ginjal bisa datang
         // sebesar otak.
@@ -200,16 +287,19 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
         }
         const size = box.getSize(new THREE.Vector3())
         const center = box.getCenter(new THREE.Vector3())
-        const skala = 2.6 / Math.max(size.x, size.y, size.z, 0.001)
+        const fit = BP3D_DIRECT_SA_IDS.has(organ.id) ? 2.35 * Math.min(1, camera.aspect) : 2.6
+        const skala = fit / Math.max(size.x, size.y, size.z, 0.001)
         group.scale.setScalar(skala)
         group.position.set(-center.x * skala, -center.y * skala, -center.z * skala)
         scene.add(group)
+
+        const normBox = new THREE.Box3().setFromObject(group)
+        modelBoundsYRef.current = { min: normBox.min.y, max: normBox.max.y }
+        clipPlaneRef.current.constant = normBox.max.y + 5
+
         camera.position.set(0, 0.4, 4.6)
         controls.target.set(0, 0, 0)
         controls.update()
-        // Jumlah mesh yang benar-benar masuk ke adegan. Inilah yang membedakan
-        // "berkas terunduh" dari "model tergambar": unduhan berstatus 200 lalu
-        // ditolak pemuat memberi nol di sini, tanpa satu pun galat jaringan.
         let jumlahMesh = 0
         group.traverse((o) => { if (o.visible && (o as THREE.Mesh).isMesh) jumlahMesh += 1 })
         renderer.domElement.dataset.organMesh = String(jumlahMesh)
@@ -230,13 +320,12 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
     }
     renderer.domElement.addEventListener('webglcontextlost', onContextLost)
 
-    // Berhenti berputar begitu pengguna menyentuh — memutar sendiri itu
-    // undangan, bukan sesuatu yang harus dilawan saat orang mau mengarahkan.
     const raycaster = new THREE.Raycaster()
     const pointer = new THREE.Vector2()
     let tekan: { x: number; y: number } | null = null
     const onDown = (e: PointerEvent) => {
       controls.autoRotate = false
+      desiredCamPosRef.current = null
       tekan = { x: e.clientX, y: e.clientY }
     }
     const onUp = (e: PointerEvent) => {
@@ -250,8 +339,8 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
       pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1
       pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1
       raycaster.setFromCamera(pointer, camera)
-      const kena = raycaster.intersectObject(group, true).find((h) => h.object.visible && (h.object as THREE.Mesh).isMesh)
-      setBagian(namaBagianKena(kena?.object ?? null))
+      const kena = firstPickableHit(raycaster.intersectObject(group, true), clipPlaneRef.current)
+      setBagian(labelStruktur(kena?.object ?? null, organ.id))
     }
     renderer.domElement.addEventListener('pointerdown', onDown)
     renderer.domElement.addEventListener('pointerup', onUp)
@@ -259,9 +348,24 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
     const v = new THREE.Vector3()
     let layarTerakhir: TitikLayar | null = null
     function animate() {
+      if (desiredTargetRef.current) {
+        if (reducedMotion || controls.target.distanceTo(desiredTargetRef.current) < 0.008) {
+          controls.target.copy(desiredTargetRef.current)
+          desiredTargetRef.current = null
+        } else {
+          controls.target.lerp(desiredTargetRef.current, 0.16)
+        }
+      }
+      if (desiredCamPosRef.current) {
+        if (reducedMotion || camera.position.distanceTo(desiredCamPosRef.current) < 0.015) {
+          camera.position.copy(desiredCamPosRef.current)
+          desiredCamPosRef.current = null
+        } else {
+          camera.position.lerp(desiredCamPosRef.current, 0.16)
+        }
+      }
       controls.update()
       renderer.render(scene, camera)
-      // Proyeksikan tiap hotspot ke koordinat layar.
       if (group) {
         const w = container!.clientWidth
         const h = container!.clientHeight
@@ -274,17 +378,15 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
           next[spot.id] = {
             x: ((v.x + 1) / 2) * w,
             y: ((1 - v.y) / 2) * h,
-            // Titik di sisi belakang organ diredupkan supaya tidak tampak
-            // mengambang di depan padahal ada di baliknya.
             depan: jarakKamera < camera.position.length() + 0.4,
           }
         }
         if (layarBerubah(layarTerakhir, next)) { layarTerakhir = next; setLayar(next) }
       }
     }
-    // OrbitControls' dolly helpers are not a reliable public camera-command API.
-    // Move the perspective camera along its target ray, preserving OrbitControls limits.
+
     const zoomCamera = (factor: number) => {
+      desiredCamPosRef.current = null
       const offset = camera.position.clone().sub(controls.target)
       const previous = offset.length()
       if (!Number.isFinite(previous) || previous <= 0) return
@@ -293,8 +395,12 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
       controls.update()
     }
     const onCameraCommand = (e: Event) => {
-      const custom = e as CustomEvent<{ action?: string }>
+      const custom = e as CustomEvent<{ action?: string; backdrop?: 'studio-dark' | 'clinical-slate' }>
       const action = custom.detail?.action
+      if (action === 'backdrop' && (custom.detail?.backdrop === 'studio-dark' || custom.detail?.backdrop === 'clinical-slate')) {
+        setBackdrop(custom.detail.backdrop)
+        return
+      }
       if (!action || !['zoomIn', 'zoomOut', 'reset', 'front', 'back'].includes(action)) return
       controls.autoRotate = false
       if (action === 'zoomIn') {
@@ -302,15 +408,21 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
       } else if (action === 'zoomOut') {
         zoomCamera(1.2)
       } else if (action === 'reset') {
+        setIsolated(false)
+        setSlicePct(0)
+        desiredTargetRef.current = null
+        desiredCamPosRef.current = null
         camera.position.set(0, 0.4, 4.6)
         controls.target.set(0, 0, 0)
         controls.update()
       } else if (action === 'front') {
         const dist = camera.position.distanceTo(controls.target)
+        desiredCamPosRef.current = null
         camera.position.set(0, 0.2, dist)
         controls.update()
       } else if (action === 'back') {
         const dist = camera.position.distanceTo(controls.target)
+        desiredCamPosRef.current = null
         camera.position.set(0, 0.2, -dist)
         controls.update()
       }
@@ -327,20 +439,28 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
       renderer.domElement.removeEventListener('pointerdown', onDown)
       renderer.domElement.removeEventListener('pointerup', onUp)
       controls.dispose()
-      // Geometri, material, dan tekstur milik adegan ini dilepas dari GPU,
-      // lalu konteksnya dilepas eksplisit: tanpa itu, membuka banyak organ
-      // berturut-turut menghabiskan batas konteks WebGL peramban.
+      envRt?.dispose()
+      pmrem?.dispose()
+      scene.environment = null
       disposeOwnedObject3DResources(scene)
       renderer.renderLists.dispose()
       renderer.dispose()
       renderer.forceContextLoss()
       if (renderer.domElement.parentNode === container) container.removeChild(renderer.domElement)
     }
-  }, [organ])
+  }, [organ.id])
+
+  const partNames = [...parts.keys()]
+  const showPartControls = !loading && !fatal && partNames.length > 1
+  const pickerLabel = organ.id === 'orbital-nerves' ? 'Pilih struktur orbita' : `Pilih struktur ${organ.label}`
 
   return (
     <div
-      className={`relative w-full overflow-hidden rounded-2xl bg-gradient-to-b from-neutral-100 to-neutral-200 dark:from-neutral-900 dark:to-neutral-950 ${tinggiClass}`}
+      className={`relative w-full overflow-hidden rounded-2xl ${
+        backdrop === 'clinical-slate'
+          ? 'bg-gradient-to-b from-[#1e293b] via-[#273449] to-[#172030]'
+          : 'bg-gradient-to-b from-[#0d121a] via-[#131b27] to-[#0b0f17]'
+      } ${tinggiClass}`}
       role="region"
       aria-label={`${organ.label} source 3D model`}
       aria-busy={loading}
@@ -352,7 +472,6 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
         if (!pos || loading || fatal) return null
         const aktif = selected === spot.id
         return (
-          // Sasaran sentuh 44 px; penanda yang terlihat tetap kecil di dalamnya.
           <button
             key={spot.id}
             type="button"
@@ -386,9 +505,33 @@ export function OrganModel3D({ organ, selected, onSelect, tinggiClass = 'h-[300p
           <p className="text-center text-xs leading-relaxed text-neutral-500">{fatal}</p>
         </div>
       )}
+      {showPartControls && (
+        <div data-organ-part-controls="true" className={organ.id === 'orbital-nerves'
+          ? 'absolute inset-x-4 top-16 z-10 mx-auto flex w-2/3 max-w-xs flex-wrap items-center justify-center gap-1.5'
+          : 'absolute left-3 top-14 z-10 flex max-w-[66%] flex-wrap items-center gap-1.5 rounded-xl border border-white/15 bg-black/65 p-1.5 text-white shadow-lg backdrop-blur-md'}>
+          <select aria-label={pickerLabel} value={bagian} onChange={(e) => { setBagian(e.target.value); if (!e.target.value) setIsolated(false) }} className="min-h-9 max-w-[200px] rounded-lg bg-neutral-900 px-2 text-xs text-white">
+            <option value="">{pickerLabel}</option>
+            {partNames.map((nama) => <option key={nama}>{nama}</option>)}
+          </select>
+          {bagian && (
+            <button type="button" aria-pressed={isolated} onClick={() => setIsolated((v) => !v)}
+              className={`min-h-9 rounded-lg border px-2.5 text-[11px] font-bold transition ${isolated ? 'border-emerald-400 bg-emerald-500 text-neutral-950' : 'border-white/25 bg-white/10 text-white hover:bg-white/20'}`}>
+              {isolated ? 'Tampilkan semua' : 'Isolasi'}
+            </button>
+          )}
+          {organ.id !== 'orbital-nerves' && (
+            <label className="flex items-center gap-1.5 px-1 text-[10px] font-semibold text-white/90">
+              <span>Potong</span>
+              <input type="range" min={0} max={100} step={5} value={slicePct} aria-label="Potongan melintang" onChange={(e) => setSlicePct(Number(e.target.value))} className="h-2 w-16 accent-emerald-400" />
+            </label>
+          )}
+        </div>
+      )}
       {!loading && !fatal && (
-        <p className="pointer-events-none absolute bottom-1.5 left-0 right-0 text-center text-[10px] text-neutral-500" aria-live="polite">
-          {bagian || '3D ready · drag to rotate · tap a part to name it'}
+        <p className={BP3D_DIRECT_SA_IDS.has(organ.id)
+          ? 'pointer-events-none absolute inset-x-2 bottom-20 mx-auto w-fit max-w-[92%] rounded-lg bg-black/80 px-3 py-1 text-center text-xs text-white'
+          : 'pointer-events-none absolute bottom-1.5 left-0 right-0 text-center text-[10px] text-white/70'} aria-live="polite">
+          {bagian || (organ.id === 'orbital-nerves' ? 'Pilih dari daftar atau ketuk saraf' : organ.id === 'dentition' ? 'Ketuk gigi atau gusi untuk melihat namanya' : '3D ready · drag to rotate · tap a part to name it')}
         </p>
       )}
     </div>

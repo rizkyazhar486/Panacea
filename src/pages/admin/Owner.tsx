@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useStore, uid, PLATFORM_FEE, TOKEN_TO_IDR, OWNER_EMAIL } from '../../lib/store'
 import { Card, SectionTitle, Badge, Button, inputClass, SkeletonRows } from '../../components/ui'
 import { IconChartUp, IconToken, IconUsers, IconStore, IconShield, IconPlus, IconLock, IconCheck, IconBell, IconSend, IconSparkle } from '../../components/icons'
-import { api, backendEnabled, type AuditEntry, type DoctorRow, type Stats, type ManualTopup, type Application, type UserDirectoryRow, type FeedbackEntry } from '../../lib/api'
+import { api, backendEnabled, type AuditEntry, type DoctorRow, type Stats, type ManualTopup, type WithdrawalRow, type Application, type UserDirectoryRow, type FeedbackEntry } from '../../lib/api'
 import { tr } from '../../lib/i18n'
 import { useBahasa } from '../../lib/useBahasa'
 
@@ -55,6 +55,8 @@ export function Owner() {
       {backendEnabled && <ApplicationsPanel />}
 
       {backendEnabled && <ManualTopupPanel />}
+
+      {backendEnabled && isOwner && <WithdrawalReconcilePanel />}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat icon={<IconWalletDot />} label="Subscriptions" value={`${subsRevenue} PNC`} sub="recurring" />
@@ -804,6 +806,126 @@ function ManualTopupPanel() {
               <div key={r.id} className="flex items-center justify-between rounded-lg border border-neutral-100 px-3 py-1.5 text-xs">
                 <span>{r.name} · {r.amountPnc} PNC</span>
                 <Badge tone={r.status === 'approved' ? 'brand' : 'critical'}>{r.status === 'approved' ? 'Approved' : 'Rejected'}</Badge>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </Card>
+  )
+}
+
+function WithdrawalReconcilePanel() {
+  const [rows, setRows] = useState<WithdrawalRow[] | null>(null)
+  const [busy, setBusy] = useState('')
+  const [err, setErr] = useState('')
+  const [notes, setNotes] = useState<Record<string, { ref?: string; reason?: string }>>({})
+
+  function load() {
+    setErr('')
+    api.listWithdrawals()
+      .then(setRows)
+      .catch((e) => {
+        setRows([])
+        setErr(e instanceof Error && e.message === 'withdrawal_storage_unavailable'
+          ? 'Withdrawal ledger storage is unavailable right now.'
+          : 'Failed to load withdrawals (requires an Owner account).')
+      })
+  }
+  useEffect(load, [])
+
+  async function reconcile(row: WithdrawalRow, action: 'confirm_paid' | 'confirm_failed_refund') {
+    const draft = notes[row.id] ?? {}
+    const reason = (draft.reason ?? '').trim()
+    const referenceNo = (draft.ref ?? '').trim()
+    if (action === 'confirm_failed_refund' && !reason) {
+      setErr('Enter a verified failure reason before issuing a refund.')
+      return
+    }
+    setBusy(row.id)
+    setErr('')
+    try {
+      await api.reconcileWithdrawal(row.id, {
+        action,
+        ...(referenceNo ? { referenceNo } : {}),
+        ...(reason ? { reason } : {}),
+      })
+      load()
+    } catch (e) {
+      const code = e instanceof Error ? e.message : ''
+      if (code === 'invalid_state_transition') setErr('This withdrawal was already finalized by another operator.')
+      else if (code === 'reason_required') setErr('A verified failure reason is required to refund.')
+      else if (code === 'withdrawal_storage_unavailable') setErr('Withdrawal ledger storage is unavailable; no changes were made.')
+      else setErr('Reconciliation failed; check server logs before retrying.')
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const openStatuses = new Set<WithdrawalRow['status']>(['reserved', 'pending_reconciliation', 'queued', 'manual'])
+  const open = (rows ?? []).filter((r) => openStatuses.has(r.status))
+  const settled = (rows ?? []).filter((r) => !openStatuses.has(r.status)).slice(0, 10)
+  const toneFor = (s: WithdrawalRow['status']) =>
+    s === 'processed' ? 'brand' : s === 'failed_refunded' ? 'critical' : s === 'pending_reconciliation' ? 'critical' : 'high'
+
+  return (
+    <Card>
+      <SectionTitle
+        icon={<IconShield size={20} />}
+        title="Withdrawals — Reconciliation"
+        subtitle="Verify uncertain or queued payouts against Iris/bank settlement before finalizing"
+        right={<Badge tone={open.length ? 'high' : 'brand'}>{open.length} open</Badge>}
+      />
+      {err && <p className="mb-2 text-xs font-semibold text-accent" role="alert">{err}</p>}
+      {!rows && !err && <SkeletonRows rows={2} />}
+      {rows && open.length === 0 && !err && <p className="text-sm text-neutral-500">No open withdrawals require reconciliation.</p>}
+      <div className="space-y-2.5">
+        {open.map((r) => {
+          const draft = notes[r.id] ?? {}
+          return (
+            <div key={r.id} className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/70 p-3 dark:border-amber-500/30 dark:bg-amber-950/20">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-sm font-bold">{r.userEmail} · {r.amountPnc} PNC (Rp{r.amountIdr.toLocaleString('id-ID')})</div>
+                  <div className="text-xs text-neutral-600 dark:text-neutral-300">{r.bank} · {r.accountNumber} · {r.accountHolder}{r.referenceNo ? ` · Ref ${r.referenceNo}` : ''}</div>
+                </div>
+                <Badge tone={toneFor(r.status)}>{r.status}</Badge>
+              </div>
+              {r.detail && <p className="text-xs text-neutral-600 dark:text-neutral-300">{r.detail}</p>}
+              <div className="grid gap-2 sm:grid-cols-2">
+                <input
+                  className={inputClass}
+                  placeholder="Provider/bank reference (for paid)"
+                  value={draft.ref ?? ''}
+                  onChange={(e) => setNotes((prev) => ({ ...prev, [r.id]: { ...prev[r.id], ref: e.target.value } }))}
+                />
+                <input
+                  className={inputClass}
+                  placeholder="Verified reason (required for refund)"
+                  value={draft.reason ?? ''}
+                  onChange={(e) => setNotes((prev) => ({ ...prev, [r.id]: { ...prev[r.id], reason: e.target.value } }))}
+                />
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button onClick={() => void reconcile(r, 'confirm_paid')} disabled={busy === r.id} className="!px-3 !py-1.5 text-xs">
+                  <IconCheck size={14} /> Confirm Paid
+                </Button>
+                <Button variant="outline" onClick={() => void reconcile(r, 'confirm_failed_refund')} disabled={busy === r.id} className="!px-3 !py-1.5 text-xs">
+                  Confirm Failed &amp; Refund
+                </Button>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+      {settled.length > 0 && (
+        <div className="mt-4">
+          <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-neutral-500">Recently Finalized</div>
+          <div className="space-y-1">
+            {settled.map((r) => (
+              <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-neutral-100 px-3 py-1.5 text-xs dark:border-white/10">
+                <span>{r.userEmail} · {r.amountPnc} PNC{r.referenceNo ? ` · ${r.referenceNo}` : ''}</span>
+                <Badge tone={toneFor(r.status)}>{r.status}</Badge>
               </div>
             ))}
           </div>
