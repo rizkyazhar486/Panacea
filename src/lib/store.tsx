@@ -5,9 +5,10 @@ import { resolveAutoResumeAccount, resolveLegacySessionAccount, rememberAccountP
 import { normalisasiDaftarPasien } from './normalisasiPasien'
 import { hariIni } from './tanggal'
 import { api, backendEnabled, type BackendPost } from './api'
-import { kirimAtauAntre, kurasAntrean, PERISTIWA_SINKRON, type JenisOperasi, type OperasiKlinis, type TerimaBalasan } from './antreanKlinis'
+import { bacaAntrean, kirimAtauAntre, kurasAntrean, PERISTIWA_SINKRON, type JenisOperasi, type OperasiKlinis, type TerimaBalasan } from './antreanKlinis'
 import { buildPersistedSnapshot } from './state/storePersistScope'
-import { catatProfilServer, snapshotTanpaTranskripBaru, stateSaatDimuat, stateSaatGantiPasien, stateSaatSesiBerakhir } from './governance/transkripKlinisBrowser'
+import { akhiriSesiRs, penandaSesiRs, penyimpanSesiIni } from './governance/penjagaPenyimpananRs'
+import { catatProfilServer, modeRumahSakit, snapshotTanpaTranskripBaru, stateSaatDimuat, stateSaatGantiPasien, stateSaatSesiBerakhir } from './governance/transkripKlinisBrowser'
 import { createListenerSet } from './state/storeSnapshotScope'
 import type {
   AppState,
@@ -82,11 +83,16 @@ const kabarSinkron = () => { try { window.dispatchEvent(new Event(PERISTIWA_SINK
 function sinkronKlinis(jenis: JenisOperasi, patientId: string, payload: unknown, terima?: TerimaBalasan) {
   if (!backendEnabled) return
   const op: OperasiKlinis = { opId: `${jenis}-${patientId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, jenis, patientId, payload, dibuat: new Date().toISOString() }
-  void kirimAtauAntre(localStorage, op, kirimOperasiKlinis, terima).then(kabarSinkron)
+  void kirimAtauAntre(penyimpanSesiIni(localStorage), op, kirimOperasiKlinis, terimaSesiIni(terima)).then(kabarSinkron)
+}
+// Mode RS: balasan yang tiba setelah pengguna berganti tidak masuk ke state pengguna baru.
+function terimaSesiIni(terima?: TerimaBalasan): TerimaBalasan | undefined {
+  const sesi = penandaSesiRs()
+  return terima && ((op, hasil) => { if (sesi === penandaSesiRs()) terima(op, hasil) })
 }
 export function kurasSinkronKlinis(terima?: TerimaBalasan): Promise<unknown> {
   if (!backendEnabled) return Promise.resolve()
-  return kurasAntrean(localStorage, kirimOperasiKlinis, terima).then(kabarSinkron)
+  return kurasAntrean(penyimpanSesiIni(localStorage), kirimOperasiKlinis, terimaSesiIni(terima)).then(kabarSinkron)
 }
 
 export function uid(): string {
@@ -579,6 +585,16 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
     api.health().then((h) => catatProfilServer(h.deploymentProfile)).catch(() => {})
   }, [])
 
+  // Mode RS: tulisan yang belum sampai server hanya ada di memori tab ini, jadi menutup tab diperingatkan dulu.
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const ingatkan = (e: BeforeUnloadEvent) => {
+      if (modeRumahSakit() && bacaAntrean(localStorage).length > 0) e.preventDefault()
+    }
+    window.addEventListener('beforeunload', ingatkan)
+    return () => window.removeEventListener('beforeunload', ingatkan)
+  }, [])
+
   // Persist everything EXCEPT the session account, so each visit starts at the
   // public landing and the role can be chosen freely (fixes role being "stuck").
   // Heavy media (uploaded photo/video data URLs) is stripped up front rather than
@@ -626,12 +642,15 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
   const hydratedFor = useRef<string>('')
   useEffect(() => {
     const email = state.account?.email
+    // Mode RS membuang data klinis saat keluar, jadi masuk lagi harus mengambilnya ulang.
+    if (!email && modeRumahSakit()) hydratedFor.current = ''
     if (!backendEnabled || !email || hydratedFor.current === email) return
     hydratedFor.current = email
+    const sesi = penandaSesiRs() // mode RS: jawaban untuk pengguna yang sudah keluar diabaikan
     api
       .clinical()
       .then((data) =>
-        setState((st) => ({
+        setState((st) => (sesi !== penandaSesiRs() ? st : {
           ...st,
           patients: normalisasiDaftarPasien(data.patients).length ? normalisasiDaftarPasien(data.patients) : st.patients,
           vitals: { ...st.vitals, ...(data.vitals ?? {}) },
@@ -650,7 +669,7 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
     api
       .getSettings()
       .then((remote) => {
-        if (remote && Object.keys(remote).length) {
+        if (sesi === penandaSesiRs() && remote && Object.keys(remote).length) {
           setState((st) => {
             const next = { ...st, settings: { ...st.settings, ...remote } }
             if (remote.strStatus && st.account?.role === 'dokter') {
@@ -857,9 +876,10 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
         })),
       login: (account) => {
         try { localStorage.removeItem('panacea.explicit_logout.v1') } catch { /* ignore */ }
+        if (modeRumahSakit() && state.account?.email !== account.email) akhiriSesiRs()
         return setState((stSebelum) => {
           // Mode RS: sesi baru dimulai tanpa percakapan sementara sesi sebelumnya.
-          const st = stateSaatSesiBerakhir(stSebelum)
+          const st = stSebelum.account?.email === account.email ? stateSaatSesiBerakhir(stSebelum) : stateSaatSesiBerakhir(stSebelum, seed)
           const identifiedAccount = normalizeLocalHealthIdentity(account)
           // A patient gets their OWN record, built from registration details
           // (no dummy data). Existing self-patient records retain all previously
@@ -905,8 +925,9 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
       },
       logout: () => {
         clearSession()
+        if (modeRumahSakit()) akhiriSesiRs()
         try { localStorage.setItem('panacea.explicit_logout.v1', '1') } catch { /* ignore */ }
-        return setState((st) => stateSaatSesiBerakhir({ ...st, account: null }))
+        return setState((st) => stateSaatSesiBerakhir({ ...st, account: null }, seed))
       },
       syncWalletBalance: (balance) =>
         setState((st) => (st.wallet.balance === balance ? st : { ...st, wallet: { ...st.wallet, balance } })),
