@@ -38,6 +38,8 @@ const PUBLIC: readonly string[] = [
   'GET /api/posts',
   'GET /api/push/key',
   'GET /api/sports/f1',
+  'GET /api/pre-consultation/shared/:token',
+  'POST /api/pre-consultation/shared/:token/answers',
   'GET /api/visual-consult/shared/:token',
   'POST /api/visual-consult/shared/:token/teach-back',
   'GET /api/sports/leagues',
@@ -167,6 +169,9 @@ const SESSION: readonly string[] = [
 ]
 
 const CLINICIAN: readonly string[] = [
+  'GET /api/pre-consultation/intakes',
+  'POST /api/pre-consultation/intakes',
+  'POST /api/pre-consultation/intakes/:id/revoke',
   'GET /api/visual-consult/catalog',
   'GET /api/visual-consult/sessions',
   'POST /api/visual-consult/sessions',

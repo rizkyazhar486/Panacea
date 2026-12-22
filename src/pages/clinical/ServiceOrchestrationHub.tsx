@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { API_BASE } from '../../lib/api'
+import { Prosa } from '../../components/ui/Prosa'
 import { useStore } from '../../lib/store'
 import {
   buildIcePreConsultationSummary,
@@ -204,6 +205,21 @@ async function orchestrationFetch<T>(path: string, init?: RequestInit): Promise<
   return data as T
 }
 
+interface PreConsultationIntakeRow {
+  id: string
+  visitLabel: string
+  status: 'open' | 'submitted' | 'revoked'
+  createdAt: string
+  shareToken: string
+  expiresAt: string
+  submission?: {
+    at: string
+    redFlags: string[]
+    answeredPrompts: number
+    answers: { reason: string; ideas?: string; concerns?: string; expectations?: string; functionalImpact?: string }
+  }
+}
+
 const DEFAULT_SDM_OPTIONS = [
   {
     optionId: 'lifestyle_plus_firstline',
@@ -309,6 +325,70 @@ export function ServiceOrchestrationHub() {
   const [expectations, setExpectations] = useState('')
   const [functionalImpact, setFunctionalImpact] = useState('')
   const [redFlagsText, setRedFlagsText] = useState('')
+
+  // Stage 1 of the four-stage companion: the patient writes this before the
+  // visit, from a link with no account (src/pages/clinical/IntakePraKonsultasi).
+  // Until now these five fields could only be typed here, by the clinician,
+  // from memory of what the patient said — which is the opposite of preserving
+  // the patient's own words. Loading an answered intake fills the same fields
+  // with what the patient actually wrote. Server: /api/pre-consultation.
+  const [intakes, setIntakes] = useState<PreConsultationIntakeRow[]>([])
+  const [intakeLabel, setIntakeLabel] = useState('')
+  const [intakeNote, setIntakeNote] = useState('')
+  const [intakeLink, setIntakeLink] = useState<string | null>(null)
+  const [intakeNotice, setIntakeNotice] = useState<string | null>(null)
+
+  const refreshIntakes = useCallback(async () => {
+    try {
+      const r = await orchestrationFetch<{ intakes: PreConsultationIntakeRow[] }>('/api/pre-consultation/intakes')
+      setIntakes(r.intakes ?? [])
+    } catch (err) {
+      setIntakeNotice(`Daftar intake tidak bisa dimuat: ${err instanceof Error ? err.message : 'gagal'}`)
+    }
+  }, [])
+
+  const openIntake = useCallback(async () => {
+    if (!intakeLabel.trim()) return
+    try {
+      const r = await orchestrationFetch<{ intake: PreConsultationIntakeRow; sharePath: string }>('/api/pre-consultation/intakes', {
+        method: 'POST',
+        body: JSON.stringify({ visitLabel: intakeLabel.trim(), ...(intakeNote.trim() ? { clinicianNote: intakeNote.trim() } : {}) }),
+      })
+      setIntakeLink(`${window.location.origin}${r.sharePath}`)
+      setIntakeNotice(null)
+      setIntakeLabel(''); setIntakeNote('')
+      await refreshIntakes()
+    } catch (err) {
+      const code = err instanceof Error ? err.message : 'gagal'
+      setIntakeNotice(code === 'identifier_in_text'
+        ? 'Label kunjungan tidak boleh memuat nomor telepon, email atau nomor identitas. Tautan ini sengaja tidak menyimpan identitas pasien.'
+        : `Intake tidak dibuat: ${code}`)
+    }
+  }, [intakeLabel, intakeNote, refreshIntakes])
+
+  const revokeIntake = useCallback(async (id: string) => {
+    try {
+      await orchestrationFetch(`/api/pre-consultation/intakes/${id}/revoke`, { method: 'POST' })
+      await refreshIntakes()
+    } catch (err) {
+      setIntakeNotice(`Pencabutan gagal: ${err instanceof Error ? err.message : 'gagal'}`)
+    }
+  }, [refreshIntakes])
+
+  // The patient's words go into the ICE fields unchanged. Red flags come from
+  // the server's match on those same words, so the brief below is built from
+  // one list, not a second one kept in the browser.
+  const loadIntakeIntoIce = useCallback((row: PreConsultationIntakeRow) => {
+    const a = row.submission?.answers
+    if (!a) return
+    setVerbatim(a.reason)
+    setIdeas(a.ideas ?? '')
+    setConcerns(a.concerns ?? '')
+    setExpectations(a.expectations ?? '')
+    setFunctionalImpact(a.functionalImpact ?? '')
+    setRedFlagsText((row.submission?.redFlags ?? []).join(', '))
+    setIntakeNotice(`Jawaban pasien dari "${row.visitLabel}" dimuat apa adanya ke bagian 1.`)
+  }, [])
   const [conditionId, setConditionId] = useState<string>(CANONICAL_CONDITION_EXPLANATIONS[0].id)
   const [explanationLevel, setExplanationLevel] = useState<ExplanationLevel>('level2_patient_actionable')
   const [teachBack, setTeachBack] = useState<TeachBackItem[]>([
@@ -814,6 +894,76 @@ export function ServiceOrchestrationHub() {
 
       {tab === 'understanding' && (
         <section className="space-y-5" aria-label="Human Understanding Studio">
+          <div className="pmd-surface-card p-5 text-slate-900 dark:text-white" aria-labelledby="intake-link-title" data-pre-consultation-intake="v1">
+            <h2 id="intake-link-title" className="text-lg font-extrabold">Intake sebelum kunjungan (tahap 1)</h2>
+            <Prosa kelas="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+              {'Buka satu intake untuk kunjungan yang akan datang, lalu berikan tautannya (atau QR-nya) kepada pasien. Pasien mengisinya tanpa akun, sebelum datang, dengan kata-katanya sendiri. Jangan tulis identitas pasien pada label — tautan ini memang tidak menyimpannya.'}
+            </Prosa>
+            <div className="mt-3 grid gap-2 md:grid-cols-2">
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
+                Label kunjungan (tanpa identitas pasien)
+                <input
+                  value={intakeLabel}
+                  onChange={(e) => setIntakeLabel(e.target.value)}
+                  placeholder="Poli jantung, Senin pagi"
+                  className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm font-normal dark:border-white/15 dark:bg-white/5"
+                />
+              </label>
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
+                Catatan untuk pasien (opsional)
+                <input
+                  value={intakeNote}
+                  onChange={(e) => setIntakeNote(e.target.value)}
+                  placeholder="Isi sebelum datang, agar waktu konsultasi dipakai untuk memeriksa."
+                  className="mt-1 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-2.5 text-sm font-normal dark:border-white/15 dark:bg-white/5"
+                />
+              </label>
+            </div>
+            <div className="mt-2.5 flex flex-wrap gap-2">
+              <button type="button" onClick={() => void openIntake()} disabled={!intakeLabel.trim()} className="min-h-11 rounded-lg bg-slate-900 px-4 text-xs font-black text-white disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900">
+                Buka intake dan buat tautan
+              </button>
+              <button type="button" onClick={() => void refreshIntakes()} className="min-h-11 rounded-lg border border-slate-300 px-4 text-xs font-bold text-slate-700 dark:border-white/15 dark:text-slate-200">
+                Muat daftar intake
+              </button>
+            </div>
+            {intakeLink && (
+              <p className="mt-2.5 break-all rounded-lg border border-emerald-500/30 bg-emerald-500/[.08] p-2.5 font-mono text-[11.5px] text-emerald-900 dark:text-emerald-100" data-intake-link>
+                {intakeLink}
+              </p>
+            )}
+            {intakeNotice && <p className="mt-2 text-[11.5px] font-bold text-amber-700 dark:text-amber-200">{intakeNotice}</p>}
+            {intakes.length > 0 && (
+              <ul className="mt-3 space-y-2">
+                {intakes.map((row) => (
+                  <li key={row.id} className="rounded-lg border border-slate-200/70 p-2.5 text-[11.5px] dark:border-white/10">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-bold">{row.visitLabel}</span>
+                      <span className="font-mono">{row.status === 'submitted' ? 'sudah diisi' : row.status === 'revoked' ? 'dicabut' : 'menunggu pasien'}</span>
+                    </div>
+                    {row.submission && (
+                      <p className="mt-1 text-slate-600 dark:text-slate-300">
+                        {row.submission.answeredPrompts} dari 5 pertanyaan dijawab
+                        {row.submission.redFlags.length > 0 && <strong className="text-rose-700 dark:text-rose-300"> · perlu dilihat lebih dulu: {row.submission.redFlags.join(' · ')}</strong>}
+                      </p>
+                    )}
+                    <div className="mt-1.5 flex flex-wrap gap-2">
+                      {row.submission && (
+                        <button type="button" onClick={() => loadIntakeIntoIce(row)} className="min-h-9 rounded-md bg-emerald-700 px-3 text-[11px] font-black text-white">
+                          Muat jawaban pasien ke bagian 1
+                        </button>
+                      )}
+                      {row.status === 'open' && (
+                        <button type="button" onClick={() => void revokeIntake(row.id)} className="min-h-9 rounded-md border border-slate-300 px-3 text-[11px] font-bold text-slate-700 dark:border-white/15 dark:text-slate-200">
+                          Cabut tautan
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
           <div className="pmd-surface-card p-5 text-slate-900 dark:text-white">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-extrabold">1. Pre-Consultation ICE Intake (Exact Patient Verbatim Preserved)</h2>
