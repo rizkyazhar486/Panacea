@@ -141,11 +141,16 @@ try {
   await step('akun B di perangkat yang sama: tidak ada perbandingan', async () => {
     await page.evaluate(() => sessionStorage.removeItem('qa-user'))
     await asUser(B)
+    // A hash-only goto is a same-document navigation and does not rerun init
+    // scripts, so reload to start a fresh document signed in as B.
+    await page.reload()
     await openPace4()
+    const who = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) || '{}')?.account?.email, SESSION_KEY)
+    assert.equal(who, B.email, `sesi aktif ${who}, bukan B`)
     await sleep(1000)
     assert.equal(await page.getByText('Apple Health runs').count(), 0, 'B melihat lari Apple Health A')
     assert.equal(await page.getByText(/Perubahan sejak lari sebelumnya|Tidak dibandingkan/).count(), 0)
-    return { isolated: true }
+    return { isolated: true, session: who }
   })
 
   await step('tidak ada galat halaman tak tertangani', async () => {
