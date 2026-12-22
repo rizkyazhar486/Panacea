@@ -22,6 +22,8 @@ export function useOfflineCare(apiBase: string) {
   const [unlockError, setUnlockError] = useState<{ code: string; left?: string } | null>(null)
   const vaultRef = useRef<EncryptedVault | null>(null)
   const repoRef = useRef<OfflineCareRepository | null>(null)
+  const busyRef = useRef(false)
+  const againRef = useRef(false) // ada permintaan sinkron selama putaran berjalan: ulangi sekali lagi sesudahnya
   const transport = useMemo(() => createHttpTransport({ apiBase }), [apiBase])
 
   useEffect(() => {
@@ -63,22 +65,29 @@ export function useOfflineCare(apiBase: string) {
 
   const lock = useCallback(() => { vaultRef.current?.lock(); setWs(null); setPhase('locked') }, [])
 
-  const sync = useCallback(async () => {
+  /** `segera`: petugas menekan tombol atau sinyal baru kembali, jadi tidak menunggu jeda mundur. */
+  const sync = useCallback(async (segera = false) => {
     const repo = repoRef.current
-    if (!repo || !repo.vault.isUnlocked() || syncing) return
+    if (!repo || !repo.vault.isUnlocked()) return
+    if (busyRef.current) { againRef.current = true; return }
+    busyRef.current = true
     setSyncing(true)
     try {
-      const r = await runSync(repo, transport, nowIso, webCryptoSha256)
-      setLastReport(r)
-      if (r.outcome === 'device_revoked_wiped') { setWs(null); setPhase('setup'); return }
-      await refresh()
+      let r: SyncReport
+      do {
+        againRef.current = false
+        r = await runSync(repo, transport, nowIso, webCryptoSha256, { ignoreBackoff: segera })
+        setLastReport(r)
+        if (r.outcome === 'device_revoked_wiped') { setWs(null); setPhase('setup'); return }
+        await refresh()
+      } while (againRef.current && r.outcome === 'complete')
     } catch { setLastReport({ outcome: 'offline', sent: 0, applied: 0, conflicts: 0, rejected: 0, batches: 0 }) }
-    finally { setSyncing(false) }
-  }, [transport, refresh, syncing])
+    finally { busyRef.current = false; setSyncing(false) }
+  }, [transport, refresh])
 
   // Sinkron otomatis: saat sinyal kembali dan berkala selama daring. Tidak ada polling saat offline (hemat baterai).
   useEffect(() => {
-    const up = () => { setOnline(true); void sync() }
+    const up = () => { setOnline(true); void sync(true) }
     const down = () => setOnline(false)
     window.addEventListener('online', up)
     window.addEventListener('offline', down)

@@ -333,6 +333,81 @@ const sha = webCryptoSha256
   assert.equal(summarize((await repo.load()).queue).pending, 0)
 }
 
+// ===== Skenario 11: petugas menyimpan lagi selagi unggahan berjalan (sinyal lambat) =====
+{
+  const clock = clockFrom('2026-12-14T00:00:00.000Z')
+  const server = fakeServer(clock)
+  const { repo } = await newClinic(clock)
+  const p = await repo.registerPatient({ name: 'Pasien Sintetis K' }, clock.now())
+  const s = await repo.saveEncounter({ patientId: (p as any).id, draft: draft('Demam (sintetis)') }, clock.now())
+  const eid = (s as any).encounter.id as string
+  const dasar = transportFor(server, { mode: 'online' })
+  let pasienBaru = ''
+  let sekali = true
+  const lambat: SyncTransport = {
+    deviceStatus: dasar.deviceStatus,
+    sendBatch: async (d, ops) => {
+      const res = await dasar.sendBatch(d, ops)
+      if (sekali) {
+        sekali = false
+        // Jawaban server belum tiba; petugas mengoreksi kunjungan yang sama dan mendaftarkan pasien lain.
+        assert.equal((await repo.saveEncounter({ id: eid, patientId: (p as any).id, draft: draft('Demam 5 hari, ruam (sintetis)') }, clock.now())).ok, true)
+        pasienBaru = ((await repo.registerPatient({ name: 'Pasien Sintetis L' }, clock.now())) as any).id
+      }
+      return res
+    },
+  }
+  const r = await runSync(repo, lambat, clock.now, sha)
+  assert.equal(r.outcome, 'complete')
+  const ws = await repo.load()
+  assert.equal(server.rekam.get(`${(p as any).id}/${eid}`)?.anamnesis.keluhanUtama, 'Demam 5 hari, ruam (sintetis)', 'koreksi selama unggahan sampai ke server')
+  assert.equal(server.pasien.has(pasienBaru), true, 'pasien yang didaftarkan selama unggahan sampai ke server')
+  assert.equal(ws.encounters.find((e) => e.id === eid)?.status, 'synced')
+  assert.equal(summarize(ws.queue).pending + summarize(ws.queue).inflight, 0)
+}
+
+// ===== Skenario 12: unggahan gagal, sinyal kembali, petugas menekan Sinkronkan =====
+{
+  const clock = clockFrom('2026-12-14T00:00:00.000Z')
+  const server = fakeServer(clock)
+  const net = { mode: 'drop-response' as Net }
+  const { repo } = await newClinic(clock)
+  const p = await repo.registerPatient({ name: 'Pasien Sintetis M' }, clock.now())
+  await repo.saveEncounter({ patientId: (p as any).id, draft: draft('Batuk (sintetis)') }, clock.now())
+  const t = transportFor(server, net)
+  assert.equal((await runSync(repo, t, clock.now, sha)).outcome, 'offline')
+  net.mode = 'online'
+  clock.advance(1_000) // jauh di bawah jeda mundur 5 detik
+  assert.equal((await runSync(repo, t, clock.now, sha)).sent, 0, 'percobaan otomatis tetap menghormati jeda mundur')
+  const r = await runSync(repo, t, clock.now, sha, { ignoreBackoff: true })
+  assert.equal(r.outcome, 'complete')
+  assert.ok(r.sent > 0, 'permintaan petugas atau sinyal kembali tidak menunggu jeda mundur')
+  assert.equal(summarize((await repo.load()).queue).pending, 0)
+  assert.equal(server.rekam.size, 1, 'kiriman ulang tidak menggandakan rekam')
+}
+
+// ===== Skenario 13: layar terkunci saat catatan belum disimpan =====
+{
+  const clock = clockFrom('2026-12-14T00:00:00.000Z')
+  const { repo, vault, store } = await newClinic(clock)
+  const p = (await repo.registerPatient({ name: 'Pasien Sintetis N' }, clock.now())) as any
+  assert.equal(await repo.getWorkingDraft(), undefined, 'tanpa isian tertunda tidak ada yang dipulihkan')
+  const isian = { patientId: p.id, draft: draft('Belum disimpan (sintetis)'), vitalText: { heartRateBpm: '9' }, updatedAt: clock.now() }
+  const antreanSebelum = (await repo.load()).queue
+  await repo.setWorkingDraft(isian)
+  assert.ok(![...store.raw.values()].some((v) => JSON.stringify(v).includes('Belum disimpan')), 'isian tertunda terenkripsi')
+  vault.lock()
+  assert.equal(await repo.getWorkingDraft(), undefined, 'terkunci: isian tertunda tidak terbaca')
+  await assert.rejects(repo.setWorkingDraft(isian), (e: any) => e instanceof VaultError && e.code === 'locked')
+  await vault.unlock(PIN)
+  assert.deepEqual(await repo.getWorkingDraft(), isian, 'isian tertunda pulih utuh, termasuk angka yang belum lengkap')
+  const ws = await repo.load()
+  assert.equal(ws.encounters.length, 0, 'isian tertunda belum menjadi kunjungan')
+  assert.deepEqual(ws.queue, antreanSebelum, 'isian tertunda tidak masuk antrean sinkron')
+  await repo.setWorkingDraft(null)
+  assert.equal(await repo.getWorkingDraft(), undefined)
+}
+
 // ===== Skenario 10: validasi entri & kunci =====
 {
   const clock = clockFrom('2026-12-14T00:00:00.000Z')
@@ -351,4 +426,4 @@ const sha = webCryptoSha256
   await assert.rejects(EncryptedVault.open(memoryStore()).initialize('111111', clock.now(), ITER), (e: any) => e.code === 'weak_pin')
 }
 
-console.log('offline-care-scenarios: tanpa internet, unggahan terputus, duplikat, restart, bandwidth sempit, rekam rusak, pembaruan bersamaan, perangkat hilang/dicabut, 30 hari offline, pemulihan gagal sinkron: lulus (sintetis, bukan validasi klinis)')
+console.log('offline-care-scenarios: tanpa internet, unggahan terputus, duplikat, restart, bandwidth sempit, rekam rusak, pembaruan bersamaan, perangkat hilang/dicabut, 30 hari offline, pemulihan gagal sinkron, simpan selama unggahan, kirim ulang atas permintaan, isian tertunda: lulus (sintetis, bukan validasi klinis)')

@@ -91,6 +91,29 @@ try {
   assert.equal((await db1.collection(KOLEKSI_IRISAN.wallets).findOne({ _id: 'u-author' }))?.saldo, 75)
   assert.equal((await db1.collection(KOLEKSI_IRISAN.wallets).findOne({ _id: 'owner-1' }))?.saldo, 25)
 
+  // 3b. Funds for five, five concurrent repeats -> still charged ONCE; after expiry a renewal is charged again.
+  await db1.collection(KOLEKSI_IRISAN.wallets).insertOne({ _id: 'u-rich', saldo: 500 })
+  const richSub = (i: number, authorUserId: string | null, now?: Date) => subscribeCreatorMongo({
+    client: i % 2 === 0 ? c1 : c2,
+    db: i % 2 === 0 ? db1 : db2,
+    subscriber: { id: 'u-rich', email: 'rich@example.com' },
+    authorEmail: 'doc@example.com',
+    authorUserId,
+    ownerUserId: 'owner-1',
+    pricePnc: 100,
+    adminCutPnc: 25,
+    now,
+  })
+  const richSaldo = async () => (await db1.collection(KOLEKSI_IRISAN.wallets).findOne({ _id: 'u-rich' }))?.saldo
+  assert.deepEqual(await richSub(0, null), { kind: 'author_not_found' })
+  assert.equal(await richSaldo(), 500, 'a creator without an account never costs the buyer anything')
+  const richRes = await Promise.all([0, 1, 2, 3, 4].map((i) => richSub(i, 'u-author')))
+  assert.equal(richRes.filter((r) => r.kind === 'ok').length, 1)
+  assert.equal(richRes.filter((r) => r.kind === 'already_subscribed').length, 4)
+  assert.equal(await richSaldo(), 400, 'refused repeats roll their debit back')
+  assert.equal((await richSub(1, 'u-author', new Date(Date.now() + 31 * 86_400_000))).kind, 'ok')
+  assert.equal(await richSaldo(), 300)
+
   // 4. Concurrent grant vs reject on one application -> exactly one winner, consistent strStatus.
   await db1.collection(KOLEKSI_IRISAN.applications).insertOne({
     _id: 'app-race-1',
