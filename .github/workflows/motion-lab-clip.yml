@@ -11,6 +11,7 @@ on:
       - 'src/pages/bodyhub/motion/**'
       - 'src/domains/personal-health/adapters/pose*'
       - 'src/domains/personal-health/engine/poseVideoKinematics.ts'
+      - 'src/components/bodyhub/AtlasViewer3D.tsx'
       - 'src/components/bodyhub/render/createBodyRenderer*'
       - 'public/bodyexposure/adult_male.rig_rom.glb'
       - 'scripts/qa/motion-lab-clip-smoke.mjs'

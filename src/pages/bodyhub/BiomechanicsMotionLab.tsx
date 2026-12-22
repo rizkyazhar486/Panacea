@@ -466,6 +466,7 @@ export default function BiomechanicsMotionLab() {
               bagian={MUSCLE_PARTS}
               lesi={group.nodeNames}
               tinggi={430}
+              tenang={analysis === 'running'}
             />
           </div>
           {rightPane === 'rig' && (
