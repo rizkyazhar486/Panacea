@@ -36,9 +36,46 @@ async function openLab(options, { webgl = true } = {}) {
   await lab.locator('input[type="file"]').setInputFiles(clip)
   await lab.getByText(/ready\. Duration 3\.\d seconds/).waitFor({ state: 'attached' })
   await lab.getByRole('button', { name: 'Analyze motion' }).click()
-  await page.waitForFunction(() => ['done', 'error'].includes(document.querySelector('[data-motion-analysis]')?.dataset.motionAnalysis), null, { timeout: 240_000 })
+  await analysisEnd(page, lab, errors)
   return { context, page, lab, errors }
 }
+
+// Logs progress while the model runs, so a CI log tells a slow runner from a stuck analysis.
+async function analysisEnd(page, lab, errors) {
+  const panel = lab.locator('[data-motion-analysis]')
+  const start = Date.now()
+  let last = ''
+  while (Date.now() - start < 240_000) {
+    const state = await panel.getAttribute('data-motion-analysis')
+    const seconds = ((Date.now() - start) / 1000).toFixed(0)
+    if (state === 'done' || state === 'error') { console.log(`analysis ${state} after ${seconds} s`); return }
+    const text = (await panel.getByText(/Tracking landmarks/).textContent({ timeout: 5_000 }).catch(() => '')).trim()
+    if (text !== last) { console.log(`${seconds} s: ${text}`); last = text }
+    await page.waitForTimeout(2_000)
+  }
+  await page.screenshot({ path: `${out}/analysis-timeout.png` }).catch(() => {})
+  throw new Error(`analysis did not finish in 240 s, last seen "${last}"; page errors: ${errors.join(' | ') || 'none'}`)
+}
+
+// Where the walker is in the clip, read by eye from the frames (clip pixels, shoulders to toes and hand to hand).
+const WALKER = { 0.4: [770, 145, 878, 405], 0.9: [622, 145, 795, 405], 1.4: [483, 140, 665, 403] }
+
+/** Box around the clearly drawn landmarks, in clip pixels. */
+const overlayBox = (page) => page.evaluate(() => {
+  const canvas = document.querySelector('[data-pose-overlay]')
+  const video = document.querySelector('[data-biomechanics-motion-lab] video')
+  const { width, height } = canvas
+  const alpha = canvas.getContext('2d').getImageData(0, 0, width, height).data
+  const box = [Infinity, Infinity, -Infinity, -Infinity]
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    if (alpha[(y * width + x) * 4 + 3] < 200) continue
+    box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y)
+  }
+  const scale = Math.min(width / video.videoWidth, height / video.videoHeight)
+  const left = (width - video.videoWidth * scale) / 2
+  const top = (height - video.videoHeight * scale) / 2
+  return box.map((v, i) => Math.round((v - (i % 2 ? top : left)) / scale))
+})
 
 async function seek(page, t) {
   await page.evaluate((time) => new Promise((resolve) => {
@@ -71,7 +108,11 @@ async function run(name, options) {
       const caption = await lab.getByText(/limb segments tracked/).textContent()
       const tracked = Number(caption.match(/(\d+)\/10/)[1])
       check(tracked >= 6, `only ${tracked}/10 segments tracked at ${t} s`)
-      samples.push({ t, tracked, angles: await rows(), shot: await rig.screenshot() })
+      const box = await overlayBox(page)
+      const off = Math.max(...box.map((v, i) => Math.abs(v - WALKER[t][i])))
+      console.log(`${name} ${t} s: landmarks span ${box}, walker is at ${WALKER[t]}, largest gap ${off} px`)
+      check(off <= 40, `the landmarks are ${off} px off the walker at ${t} s`)
+      samples.push({ t, tracked, box, angles: await rows(), shot: await rig.screenshot() })
       await panes.screenshot({ path: `${out}/${name}-${t}s.png` })
     }
     // The skeleton moves with the video: different moments differ, and the same moment gives the same picture.
@@ -115,7 +156,7 @@ async function runWithoutWebgl() {
 let failed = null
 const results = []
 try {
-  results.push(await run('desktop', { viewport: { width: 1440, height: 900 }, recordVideo: { dir: out, size: { width: 1440, height: 900 } } }))
+  results.push(await run('desktop', { viewport: { width: 1440, height: 900 } }))
   results.push(await run('phone', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }))
   results.push(await runWithoutWebgl())
 } catch (error) {
