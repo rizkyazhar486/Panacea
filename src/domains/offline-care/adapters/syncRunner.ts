@@ -1,7 +1,7 @@
 // Menjalankan sinkron ketika ada sinyal. Semua I/O lewat port (transport, repository, jam),
 // sehingga skenario putus koneksi, restart dan bandwidth buruk bisa diuji tanpa jaringan.
 import type { OfflineEncounter, OutboxEntry, OutboxQueue, ServerOpResult } from '../model/types.ts'
-import { applyResults, failBatch, pruneDone, recoverExpiredLeases, takeBatch } from '../engine/outbox.ts'
+import { applyResults, failBatch, pruneDone, recoverExpiredLeases, releaseBackoff, takeBatch } from '../engine/outbox.ts'
 import { canonicalJson, type Sha256 } from '../engine/canonical.ts'
 import { encounterToRecord } from '../engine/soapToRecord.ts'
 import type { OfflineCareRepository } from './offlineCareRepository.ts'
@@ -64,20 +64,14 @@ async function applyToEncounters(repo: OfflineCareRepository, batch: OutboxEntry
     else if (r.status === 'conflict') conflicts++
     else rejected++
     if (entry.kind !== 'encounter.upsert') continue
-    const enc = await repo.getEncounter(entry.entityId).catch(() => undefined)
-    if (!enc) continue
-    let next: OfflineEncounter = enc
-    if (r.status === 'applied' || r.status === 'unchanged') {
-      const masihTerbaru = enc.revision === entry.revision
-      next = { ...enc, syncBase: r.syncBase ?? enc.syncBase, syncedRevision: entry.revision, status: masihTerbaru ? 'synced' : 'queued', lastError: undefined, conflict: undefined }
-    } else if (r.status === 'conflict') {
-      next = { ...enc, status: 'conflict', conflict: { reason: r.reason, fields: r.fields, server: r.server, serverBase: r.serverBase ?? null, detectedAt: now } }
-    } else if (r.status === 'rejected') {
-      next = { ...enc, status: 'rejected', lastError: r.error }
-    } else {
-      continue
-    }
-    await repo.putEncounter(next)
+    await repo.updateEncounter(entry.entityId, (enc): OfflineEncounter => {
+      if (r.status === 'applied' || r.status === 'unchanged') {
+        const masihTerbaru = enc.revision === entry.revision
+        return { ...enc, syncBase: r.syncBase ?? enc.syncBase, syncedRevision: entry.revision, status: masihTerbaru ? 'synced' : 'queued', lastError: undefined, conflict: undefined }
+      }
+      if (r.status === 'conflict') return { ...enc, status: 'conflict', conflict: { reason: r.reason, fields: r.fields, server: r.server, serverBase: r.serverBase ?? null, detectedAt: now } }
+      return r.status === 'rejected' ? { ...enc, status: 'rejected', lastError: r.error } : enc
+    })
   }
   return { applied, conflicts, rejected }
 }
@@ -91,7 +85,7 @@ export async function runSync(
   transport: SyncTransport,
   clock: () => string,
   sha256: Sha256,
-  opts: { maxBatches?: number } = {},
+  opts: { maxBatches?: number; ignoreBackoff?: boolean } = {},
 ): Promise<SyncReport> {
   const report: SyncReport = { outcome: 'complete', sent: 0, applied: 0, conflicts: 0, rejected: 0, batches: 0 }
   if (!repo.vault.isUnlocked()) return { ...report, outcome: 'locked' }
@@ -111,24 +105,30 @@ export async function runSync(
     return { ...report, outcome: 'device_revoked_wiped' }
   }
 
-  let q = recoverExpiredLeases(ws.queue, clock())
+  // Setiap perubahan antrean diterapkan pada isi terbarunya: petugas bisa menyimpan selagi unggahan berjalan.
+  let q = await repo.updateQueue((cur) => {
+    const pulih = recoverExpiredLeases(cur, clock())
+    return opts.ignoreBackoff ? releaseBackoff(pulih, clock()) : pulih
+  })
   const maxBatches = opts.maxBatches ?? 200
   while (report.batches < maxBatches) {
     const now = clock()
     const payloads = await buildPayloads(repo, q, sha256)
-    const taken = takeBatch(q, now, (e) => payloads.get(e.opId) ?? null)
-    if (taken.batch.length === 0) break
-    q = taken.queue
-    await repo.saveQueue(q)
+    let batch: OutboxEntry[] = []
+    q = await repo.updateQueue((cur) => {
+      const taken = takeBatch(cur, now, (e) => payloads.get(e.opId) ?? null)
+      batch = taken.batch
+      return taken.queue
+    })
+    if (batch.length === 0) break
     report.batches++
-    report.sent += taken.batch.length
-    const ids = taken.batch.map((b) => b.opId)
-    const res = await transport.sendBatch(deviceId, taken.batch.map((b) => b.payload!))
+    report.sent += batch.length
+    const ids = batch.map((b) => b.opId)
+    const res = await transport.sendBatch(deviceId, batch.map((b) => b.payload!))
     const after = clock()
     if (res.kind === 'ok') {
-      q = applyResults(q, ids, res.results, after)
-      await repo.saveQueue(q)
-      const c = await applyToEncounters(repo, taken.batch, res.results, after)
+      q = await repo.updateQueue((cur) => applyResults(cur, ids, res.results, after))
+      const c = await applyToEncounters(repo, batch, res.results, after)
       report.applied += c.applied; report.conflicts += c.conflicts; report.rejected += c.rejected
       continue
     }
@@ -137,14 +137,12 @@ export async function runSync(
       return { ...report, outcome: 'device_revoked_wiped' }
     }
     const reason = res.kind === 'timeout' ? 'timeout' : res.kind === 'network' ? 'offline' : res.status === 413 ? 'too_large' : 'server_error'
-    q = failBatch(q, ids, after, reason)
-    await repo.saveQueue(q)
+    q = await repo.updateQueue((cur) => failBatch(cur, ids, after, reason))
     if (reason === 'too_large' || (reason === 'timeout' && q.batchSize > 1)) continue
     report.outcome = res.kind === 'http' && res.status === 401 ? 'needs_login' : reason === 'server_error' ? 'server_error' : 'offline'
     break
   }
-  q = pruneDone(q, clock())
-  await repo.saveQueue(q)
+  await repo.updateQueue((cur) => pruneDone(cur, clock()))
   await repo.saveDevice({ ...ws.device, lastSyncAt: clock() })
   return report
 }
