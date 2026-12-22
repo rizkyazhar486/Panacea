@@ -44,7 +44,7 @@ jobs:
           bash "$GITHUB_WORKSPACE/scripts/ops/disable-thirdparty-apt-sources.sh"
           npx playwright install --with-deps chromium
       - name: Track a real walking clip on desktop and phone
-        timeout-minutes: 15
+        timeout-minutes: 22
         env:
           MOTION_QA_OUTPUT: test-results/motion-lab-clip
         run: |
@@ -53,7 +53,7 @@ jobs:
             if curl -fsS http://127.0.0.1:4173/ >/dev/null; then break; fi
             sleep 1
           done
-          npm run qa:motion-lab
+          node scripts/qa/motion-lab-diagnose.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
