@@ -11,6 +11,9 @@ on:
       - 'scripts/qa/bidirectional-spatial-encounter-e2e.mjs'
       - 'scripts/qa/oblique-panel-mobile.mts'
       - 'scripts/qa/pre-consultation-intake-journey.mjs'
+      - 'scripts/qa/paperclinis-journey.mjs'
+      - 'src/components/clinical/PaperClinisPanel.tsx'
+      - 'src/pages/clinical/ClinicalHub.tsx'
       - 'src/pages/clinical/IntakePraKonsultasi.tsx'
       - 'src/pages/clinical/ServiceOrchestrationHub.tsx'
       - 'server/src/domains/preConsultation/**'
@@ -109,6 +112,10 @@ jobs:
           # menulis dengan kata-katanya sendiri, lalu dokter membacanya kembali persis. Server NYATA, aplikasi NYATA.
           fresh_server prakonsultasi
           QA_OUT="$RUNNER_TEMP/pre-consultation-intake-evidence.json" QA_URL=http://localhost:5190/ QA_API=http://127.0.0.1:18790 OWNER_EMAIL=owner-f1@example.com node scripts/qa/pre-consultation-intake-journey.mjs || rc=1
+          # PaperClinis: penulis mengirim naskah dari hub Clinical, penelaah independen menelaah
+          # dari hub yang sama, penulis membaca telaahnya kembali. Server NYATA, aplikasi NYATA.
+          fresh_server paperclinis
+          QA_OUT="$RUNNER_TEMP/paperclinis-evidence.json" QA_URL=http://localhost:5190/ QA_API=http://127.0.0.1:18790 OWNER_EMAIL=owner-f1@example.com node scripts/qa/paperclinis-journey.mjs || rc=1
           fresh_server resilience
           QA_OUT="$RUNNER_TEMP/user-journey-resilience-evidence.json" QA_URL=http://localhost:5190/ node scripts/qa/user-journey-resilience.mjs || rc=1
           for mode in bocor overflow; do
@@ -164,6 +171,7 @@ jobs:
             ${{ runner.temp }}/user-journey-spatial-evidence.json
             ${{ runner.temp }}/oblique-panel-mobile-evidence.json
             ${{ runner.temp }}/pre-consultation-intake-evidence.json
+            ${{ runner.temp }}/paperclinis-evidence.json
             ${{ runner.temp }}/user-journey-resilience-evidence.json
             ${{ runner.temp }}/user-journey-resilience-negatif-bocor.json
             ${{ runner.temp }}/user-journey-resilience-negatif-overflow.json

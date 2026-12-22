@@ -711,10 +711,22 @@ export class PublishingVerifierManager {
     return this.manuscripts.get(manuscriptId)
   }
 
-  listManuscripts(viewerUserId?: string): ManuscriptRecord[] {
-    return [...this.manuscripts.values()].filter(
-      (m) => m.state === 'PUBLISHED' || (Boolean(viewerUserId) && m.authorUserId === viewerUserId),
-    )
+  /**
+   * Naskah yang boleh dibaca penampil: yang sudah terbit, miliknya sendiri, dan — bagi penelaah
+   * (VERIFIER_ROLES di httpRoutes) — antrean telaah milik orang lain. Antrean ini TIDAK menambah
+   * wewenang: recordIndependentReview sudah mengizinkan penelaah bukan-penulis menelaah naskah mana
+   * pun, jadi tanpa daftar ini penelaah punya izin menelaah tetapi tidak punya cara menemukan
+   * naskahnya. Keadaan yang sudah selesai (ditolak, ditarik, dicabut) tidak masuk antrean.
+   */
+  listManuscripts(viewerUserId?: string, viewerIsReviewer = false): ManuscriptRecord[] {
+    const ANTREAN_TELAAH: ReadonlySet<ManuscriptRecord['state']> = new Set([
+      'SUBMITTED', 'EDITORIAL_SCREENING', 'REVIEWER_ASSIGNMENT', 'PEER_REVIEW', 'REVISION', 'EDITORIAL_DECISION',
+    ])
+    return [...this.manuscripts.values()].filter((m) => {
+      if (m.state === 'PUBLISHED') return true
+      if (Boolean(viewerUserId) && m.authorUserId === viewerUserId) return true
+      return viewerIsReviewer && Boolean(viewerUserId) && m.authorUserId !== viewerUserId && ANTREAN_TELAAH.has(m.state)
+    })
   }
 
   submitManuscript(input: {
