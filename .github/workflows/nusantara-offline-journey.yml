@@ -1,0 +1,64 @@
+name: Nusantara offline journey
+# Klinik Lapangan offline: peramban nyata seukuran HP + build nyata + API nyata, data sintetis.
+on:
+  pull_request:
+    paths:
+      - 'nusantara/**'
+      - 'public/nusantara/**'
+      - 'src/app/nusantaraMain.tsx'
+      - 'src/domains/offline-care/**'
+      - 'server/src/modules/offlineSync/**'
+      - 'scripts/qa/nusantara-offline-journey.mjs'
+      - '.github/workflows/nusantara-offline-journey.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'nusantara/**'
+      - 'public/nusantara/**'
+      - 'src/app/nusantaraMain.tsx'
+      - 'src/domains/offline-care/**'
+      - 'server/src/modules/offlineSync/**'
+      - 'scripts/qa/nusantara-offline-journey.mjs'
+      - '.github/workflows/nusantara-offline-journey.yml'
+permissions:
+  contents: read
+jobs:
+  nusantara-offline-journey:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm ci
+        working-directory: server
+      - name: Install browser
+        run: |
+          npm install --no-save --no-package-lock @playwright/test@1.55.0
+          bash "$GITHUB_WORKSPACE/scripts/ops/disable-thirdparty-apt-sources.sh"
+          npx playwright install --with-deps chromium
+      - name: Build frontend against the local API
+        run: VITE_API_URL=http://127.0.0.1:18790 npx vite build
+      - name: Offline clinic journey at phone size
+        env:
+          QA_DIR: ${{ runner.temp }}/nusantara-evidence
+          QA_OWNER: owner-nusantara@example.com
+        run: |
+          (cd server && OWNER_EMAIL="$QA_OWNER" ALLOW_DEV_LOGIN=true CORS_ORIGINS=http://localhost:5190 \
+            PANACEA_DATA_FILE="$RUNNER_TEMP/nusantara-data.json" PORT=18790 npx tsx src/index.ts > "$RUNNER_TEMP/nusantara-server.log" 2>&1) &
+          npx vite preview --host 127.0.0.1 --port 5190 --strictPort > "$RUNNER_TEMP/nusantara-preview.log" 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:18790/api/health >/dev/null && curl -fsS http://127.0.0.1:5190/nusantara/ >/dev/null; then break; fi
+            sleep 1
+          done
+          QA_URL=http://localhost:5190/ node scripts/qa/nusantara-offline-journey.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nusantara-offline-evidence
+          path: |
+            ${{ runner.temp }}/nusantara-evidence/
+            ${{ runner.temp }}/nusantara-server.log
