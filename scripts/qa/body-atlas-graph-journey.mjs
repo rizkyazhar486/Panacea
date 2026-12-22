@@ -214,8 +214,17 @@ async function journey(browser, screen) {
     assert.equal(await dialog.count(), 1, 'search dialog opens from the keyboard')
     // Software rendering can delay the dialog's own focus by seconds, so the query goes straight into its field.
     const field = page.locator('[data-atlas-search-dialog] input')
+    // Leave the pointer resting on the second result, then let new results appear under it: Enter must still open the first.
+    await field.fill('system')
+    await page.waitForFunction(() => document.querySelectorAll('[data-atlas-search-hit^="system-"]').length > 1)
+    const second = await page.locator('[data-atlas-search-hit]').nth(1).boundingBox()
+    await page.mouse.move(second.x + 20, second.y + second.height / 2 - 4)
+    await page.mouse.move(second.x + 24, second.y + second.height / 2)
+    await page.waitForFunction(() => document.querySelectorAll('[data-atlas-search-dialog] [role="option"]')[1]?.getAttribute('aria-selected') === 'true')
     await field.fill('kidney')
     await page.waitForFunction(() => document.querySelector('[data-atlas-search-hit]')?.getAttribute('data-atlas-search-hit') === 'kidney')
+    await page.waitForTimeout(500)
+    assert.equal(await page.locator('[data-atlas-search-dialog] [role="option"]').first().getAttribute('aria-selected'), 'true', 'a resting pointer does not take the selection from the first result')
     await field.press('Enter')
     await expectPlace(page, 'kidney', screen, result.steps, 'search → Kidney')
     const sources = page.locator('[data-atlas-key-facts="kidney"] button[aria-expanded]')

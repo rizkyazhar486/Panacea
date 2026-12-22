@@ -258,9 +258,10 @@ export function AtlasSearchDialog({ open, onClose, onGo }: AtlasSearchDialogProp
         <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: '0.08em', textTransform: 'uppercase', color: TONE.faint, margin: '10px 4px 4px' }}>{query.trim() ? 'Results' : 'Explore anatomy'}</div>
         <ul id={listId} role="listbox" aria-label="Places" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
           {hits.length === 0 && <li style={{ padding: '8px 10px', fontSize: 13, color: TONE.dim }}>No place with that name. The stage’s own search finds every named mesh.</li>}
+          {/* Only a pointer that really moves takes the selection: results that appear under a resting one leave Enter on the first. */}
           {hits.map((hit, i) => (
             <li key={hit.id} role="option" aria-selected={i === active}>
-              <button type="button" data-atlas-search-hit={hit.id} className="as-focus as-hover" style={{ ...listButton, background: i === active ? TONE.raised : 'transparent', justifyContent: 'space-between' }} onMouseEnter={() => setActive(i)} onClick={() => choose(hit)}>
+              <button type="button" data-atlas-search-hit={hit.id} className="as-focus as-hover" style={{ ...listButton, background: i === active ? TONE.raised : 'transparent', justifyContent: 'space-between' }} onMouseMove={(e) => { if (e.movementX || e.movementY) setActive(i) }} onClick={() => choose(hit)}>
                 <span>{hit.title}</span><span style={{ fontSize: 11, color: TONE.faint }}>{hit.eyebrow}</span>
               </button>
             </li>
