@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from 'node:util'
-import { DAFTAR_BUTIR, KOLOM_PENILAIAN, isiButir, kunciButir, rekamBertandaTangan } from './drafUntukPasien.js'
+import { DAFTAR_BUTIR, KOLOM_PENILAIAN, adaPenulisLain, isiButir, kunciButir, rekamBertandaTangan } from './drafUntukPasien.js'
 // Integritas rekam AI-EMR di server.
 //
 // Sebelumnya server menyimpan rekam apa adanya dari klien: tanda tangan hanyalah
@@ -104,7 +104,8 @@ function terapkanPersetujuanOperasi(lama: any | undefined, r: any, penulis: Penu
   const bolehBaru = penulis.pasienSendiri === true && isiTetap && rekamBertandaTangan(lama) && rekamBertandaTangan(r)
   r.surgery.consent = r.surgery.consent.map((c: any) => {
     const l = tahapLama.get(String(c?.stage))
-    if (c?.agreed === true && l?.agreed === true && isiTetap) return l
+    // Persetujuan lama tanpa pemberi yang dicap server pada draf tak bertanda tangan tidak dibawa: tidak terbukti milik pasien.
+    if (c?.agreed === true && l?.agreed === true && isiTetap && (l.olehId || rekamBertandaTangan(lama))) return l
     if (c?.agreed === true && bolehBaru) return { stage: c.stage, agreed: true, at: kini.toISOString(), olehId: penulis.id }
     return { stage: c?.stage, agreed: false }
   })
@@ -177,19 +178,23 @@ function terapkanAsalIsian(lama: any | undefined, r: any, penulis: Penulis, kini
     keluar[k] = { asal, olehId: penulis.id, pada: kini.toISOString() }
   }
   const cap = (k: string) => ({ asal: deklarasi[k]?.asal === 'AI' ? 'AI' as const : penulis.klinisi ? 'Dokter' as const : 'Pengguna' as const, olehId: penulis.id, pada: kini.toISOString() })
+  // Data lama tanpa cap yang disimpan ulang pasien: jejak penulis lain dibekukan sebagai cap, supaya suntingan pasien
+  // pada kolom lain tidak menghapus satu-satunya bukti bahwa isi ini bukan tulisannya.
+  const capWarisan = penulis.pasienSendiri && adaPenulisLain(lama, penulis.id) ? { asal: 'AI' as const, olehId: 'penulis-lama-tidak-tercatat', pada: kini.toISOString() } : undefined
+  const capTetap = (k: string) => { const c = asalLama[k] ?? capWarisan; if (c) keluar[k] = c }
   // Kolom penilaian klinis dan butir: siapa yang terakhir mengubah ISINYA, agar draf bisa ditahan dari pasien (drafUntukPasien.ts).
   // Disimpan di sini, bukan di butirnya, karena asalIsian tidak ikut dalam perbandingan tanda tangan.
   for (const k of KOLOM_PENILAIAN) {
     if (kosong(r?.[k])) continue
     const isi = (x: any) => (k === 'surgery' ? tanpaPersetujuan(x) : x)
-    if (lama && isDeepStrictEqual(isi(lama[k]), isi(r[k]))) { if (asalLama[k]) keluar[k] = asalLama[k]; continue }
+    if (lama && isDeepStrictEqual(isi(lama[k]), isi(r[k]))) { capTetap(k); continue }
     keluar[k] = cap(k)
   }
   for (const d of DAFTAR_BUTIR) {
     const petaLama = new Map<string, any>((Array.isArray(lama?.[d]) ? lama[d] : []).map((x: any) => [String(x?.id), x]))
     for (const b of Array.isArray(r[d]) ? r[d] : []) {
       const k = kunciButir(d, b?.id), l = petaLama.get(String(b?.id))
-      if (l && isDeepStrictEqual(isiButir(l), isiButir(b))) { if (asalLama[k]) keluar[k] = asalLama[k]; continue }
+      if (l && isDeepStrictEqual(isiButir(l), isiButir(b))) { if (!b?.carriedFrom || asalLama[k]) capTetap(k); continue }
       keluar[k] = cap(k)
     }
   }

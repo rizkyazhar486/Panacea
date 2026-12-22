@@ -8,11 +8,14 @@ import { isDeepStrictEqual } from 'node:util'
 // - tulisan pasien sendiri, butir rencana yang sudah diverifikasi klinisi, dan isi yang sudah pernah ditandatangani
 //   (identik dengan versi bertanda tangan di riwayat) tetap terlihat;
 // - simpanan dari pasien tidak dapat menghapus atau mengubah bagian yang ditahan: nilainya dikembalikan dari server.
+// - anamnesis dan pemeriksaan fisik (data teramati, bukan penilaian) tidak ditahan; keduanya punya cap asal sendiri;
+// - lembar edukasi dan temuan spasial buatan klinisi mengikuti aturan yang sama (bagian bawah berkas ini).
 // Murni: tanpa jam, acak atau I/O.
 
 /** Kolom penilaian klinis di tingkat atas rekam. Penulisnya dicap di asalIsian oleh rekamKlinis.ts. */
-export const KOLOM_PENILAIAN = ['primaryDiagnosis', 'prognosis', 'labEkgInterpretation', 'supportive', 'surgery', 'aiExamDraft'] as const
-export const DAFTAR_BUTIR = ['problems', 'plan'] as const
+export const KOLOM_PENILAIAN = ['primaryDiagnosis', 'prognosis', 'labEkgInterpretation', 'supportive', 'surgery', 'aiExamDraft', 'anthropometry'] as const
+/** careEpisodes menyalin judul dan kode diagnosis utama, jadi ia ditahan bersama diagnosisnya. */
+export const DAFTAR_BUTIR = ['problems', 'plan', 'careEpisodes'] as const
 
 export const rekamBertandaTangan = (r: any): boolean => Boolean(r?.signedAt && r?.signedById)
 
@@ -25,51 +28,70 @@ export function isiButir(b: any): Record<string, unknown> {
 
 const daftar = (x: unknown): any[] => (Array.isArray(x) ? x : [])
 
-/** Cap penulis bila ada. Data lama tanpa cap: gagal tertutup bila ada tanda klinisi/orang lain pernah menulis rekam ini. */
-function ditulisOrangLain(r: any, kunci: string, sumber: unknown, pembacaId: string): boolean {
+/** Ada jejak orang selain pembaca pernah menulis, memverifikasi atau menandatangani versi rekam ini. */
+export function adaPenulisLain(r: any, pembacaId: string): boolean {
+  const lain = (id: unknown) => Boolean(id) && id !== pembacaId
+  return Object.values(r?.asalIsian ?? {}).some((c: any) => lain(c?.olehId))
+    || lain(r?.signedById) || Boolean(r?.signedBy) || lain(r?.physicalExam?.verifiedById) || r?.physicalExam?.doctorVerified === true
+    || r?.primaryDiagnosis?.source === 'Dokter'
+    || [...daftar(r?.problems), ...daftar(r?.plan)].some((b) => b?.source === 'Dokter' || lain(b?.verifiedById))
+}
+
+/** Konteks pembaca: versi bertanda tangan, dan apakah isi TANPA cap penulis boleh dianggap milik pembaca. */
+interface Konteks { pembacaId: string; tertanda: readonly any[]; tanpaCapMilikPembaca: boolean }
+
+/**
+ * Data lama tanpa cap gagal tertutup: hanya dianggap tulisan pembaca bila ini rekam DIRI-nya dan tidak ada jejak
+ * penulis lain, baik di rekam sekarang maupun di versi mana pun di riwayat.
+ */
+function konteks(r: any, pembacaId: string, riwayat: readonly any[], rekamDiri: boolean): Konteks {
+  const versi = riwayat.filter((v) => v?.recordId === r?.id || v?.id === r?.id)
+  return {
+    pembacaId, tertanda: versi.filter(rekamBertandaTangan),
+    tanpaCapMilikPembaca: rekamDiri && ![r, ...versi].some((v) => adaPenulisLain(v, pembacaId)),
+  }
+}
+
+function ditulisOrangLain(r: any, kunci: string, k: Konteks): boolean {
   const oleh = r?.asalIsian?.[kunci]?.olehId
-  if (oleh) return oleh !== pembacaId
-  return sumber === 'Dokter' || Object.values(r?.asalIsian ?? {}).some((c: any) => c?.olehId && c.olehId !== pembacaId)
+  return oleh ? oleh !== k.pembacaId : !k.tanpaCapMilikPembaca
 }
 
-function kolomDitahan(r: any, k: string, pembacaId: string, tertanda: readonly any[]): boolean {
+function kolomDitahan(r: any, k: string, ktx: Konteks): boolean {
   if (r?.[k] === undefined || r[k] === null || r[k] === '') return false
-  return ditulisOrangLain(r, k, r[k]?.source, pembacaId) && !tertanda.some((v) => isDeepStrictEqual(v?.[k], r[k]))
+  return ditulisOrangLain(r, k, ktx) && !ktx.tertanda.some((v) => isDeepStrictEqual(v?.[k], r[k]))
 }
 
-function butirDitahan(r: any, b: any, d: string, pembacaId: string, tertanda: readonly any[]): boolean {
+function butirDitahan(r: any, b: any, d: string, ktx: Konteks): boolean {
   // Disalin server dari kunjungan bertanda tangan; begitu isinya diubah ia punya cap penulis baru.
   if (b?.carriedFrom && !r?.asalIsian?.[kunciButir(d, b?.id)]) return false
   if (d === 'plan' && b?.status === 'diverifikasi' && b?.verifiedById) return false
-  return ditulisOrangLain(r, kunciButir(d, b?.id), b?.source, pembacaId) && !tertanda.some((v) => daftar(v?.[d]).some((x) => isDeepStrictEqual(x, b)))
+  return ditulisOrangLain(r, kunciButir(d, b?.id), ktx) && !ktx.tertanda.some((v) => daftar(v?.[d]).some((x) => isDeepStrictEqual(x, b)))
 }
 
-const versiTertanda = (r: any, riwayat: readonly any[]) =>
-  riwayat.filter((v) => rekamBertandaTangan(v) && (v?.recordId === r?.id || v?.id === r?.id))
-
-/** Salinan rekam yang boleh dilihat pembaca pasien. Rekam bertanda tangan dikembalikan apa adanya. */
-export function rekamUntukPasien(r: any, pembacaId: string, riwayat: readonly any[] = []): any {
+/** Salinan rekam yang boleh dilihat pembaca pasien. Rekam bertanda tangan dikembalikan apa adanya. `rekamDiri`: id rekam ini id diri pembaca. */
+export function rekamUntukPasien(r: any, pembacaId: string, riwayat: readonly any[] = [], rekamDiri = false): any {
   if (!r || typeof r !== 'object' || rekamBertandaTangan(r)) return r
-  const tertanda = versiTertanda(r, riwayat)
+  const ktx = konteks(r, pembacaId, riwayat, rekamDiri)
   const keluar: any = { ...r }
   const ditahan: string[] = []
-  for (const k of KOLOM_PENILAIAN) if (kolomDitahan(r, k, pembacaId, tertanda)) { delete keluar[k]; ditahan.push(k) }
+  for (const k of KOLOM_PENILAIAN) if (kolomDitahan(r, k, ktx)) { delete keluar[k]; ditahan.push(k) }
   for (const d of DAFTAR_BUTIR) {
     if (!Array.isArray(r[d])) continue
-    const boleh = r[d].filter((b: any) => !butirDitahan(r, b, d, pembacaId, tertanda))
+    const boleh = r[d].filter((b: any) => !butirDitahan(r, b, d, ktx))
     if (boleh.length !== r[d].length) { keluar[d] = boleh; ditahan.push(d) }
   }
   return ditahan.length ? { ...keluar, menungguTandaTangan: ditahan } : r
 }
 
 /** Simpanan pasien di atas draf yang ditahan: bagian yang ditahan selalu kembali ke nilai server. */
-export function pulihkanYangDitahan(lama: any | undefined, baru: any, pembacaId: string, riwayat: readonly any[] = []): any {
+export function pulihkanYangDitahan(lama: any | undefined, baru: any, pembacaId: string, riwayat: readonly any[] = [], rekamDiri = false): any {
   const { menungguTandaTangan: _penanda, ...r } = baru ?? {}
   if (!lama || rekamBertandaTangan(lama)) return r
-  const tertanda = versiTertanda(lama, riwayat)
-  for (const k of KOLOM_PENILAIAN) if (kolomDitahan(lama, k, pembacaId, tertanda)) r[k] = structuredClone(lama[k])
+  const ktx = konteks(lama, pembacaId, riwayat, rekamDiri)
+  for (const k of KOLOM_PENILAIAN) if (kolomDitahan(lama, k, ktx)) r[k] = structuredClone(lama[k])
   for (const d of DAFTAR_BUTIR) {
-    const tahan = new Set(daftar(lama[d]).filter((b) => butirDitahan(lama, b, d, pembacaId, tertanda)).map((b) => String(b?.id)))
+    const tahan = new Set(daftar(lama[d]).filter((b) => butirDitahan(lama, b, d, ktx)).map((b) => String(b?.id)))
     if (!tahan.size) continue
     // Urutan server dipertahankan; butir baru dari pasien menyusul di belakang.
     const kiriman = new Map(daftar(r[d]).map((b) => [String(b?.id), b]))
@@ -85,12 +107,38 @@ export function pulihkanYangDitahan(lama: any | undefined, baru: any, pembacaId:
   return r
 }
 
-/** Terapkan rekamUntukPasien pada setiap tabel rekam milik pasien yang dibaca sebagai pasien (bukan klinisi). */
-export function klinisUntukPasien<C extends { records: Record<string, any>; recordEncounters?: Record<string, any[]>; recordHistory?: Record<string, any[]> }>(
-  c: C, pembacaId: string, dibacaSebagaiPasien: (patientId: string) => boolean,
+/**
+ * Lembar edukasi dibuat dari diagnosis pada draf, jadi yang dibuat orang lain baru keluar bila rekamnya bertanda tangan
+ * sekarang, atau pernah ditandatangani SETELAH lembar itu disimpan. Tanpa cap penulis: gagal tertutup, sama seperti rekam.
+ */
+export function edukasiBolehDilihatPasien(lembar: any, r: any, pembacaId: string, riwayat: readonly any[] = [], rekamDiri = false): boolean {
+  const oleh = lembar?.dicatatOleh?.id
+  if (oleh ? oleh === pembacaId : rekamDiri && ![r, ...riwayat].some((v) => adaPenulisLain(v, pembacaId))) return true
+  if (rekamBertandaTangan(r)) return true
+  const pada = lembar?.dicatatOleh?.pada
+  return riwayat.some((v) => rekamBertandaTangan(v) && (!pada || String(v.signedAt) >= String(pada)))
+}
+
+/**
+ * Temuan spasial: pasien melihat miliknya sendiri, atau versi yang sudah ditinjau klinisi (diverifikasi/diamandemen)
+ * setelah perubahan terakhirnya. Temuan klinisi yang belum ditinjau, ditolak, atau berubah setelah ditinjau ditahan.
+ */
+export function temuanBolehDilihatPasien(f: any, pembacaId: string): boolean {
+  if (f?.createdByUserId === pembacaId && daftar(f?.revisionHistory).every((v) => v?.authorUserId === pembacaId)) return true
+  const t = f?.review
+  return Boolean(t?.reviewerUserId) && (t.verdict === 'verified' || t.verdict === 'amended')
+    && String(t.reviewedAt) >= String(f?.updatedAt ?? f?.createdAt ?? '')
+}
+
+/** Terapkan aturan di atas pada setiap tabel milik pasien yang dibaca sebagai pasien (bukan klinisi). */
+export function klinisUntukPasien<C extends { records: Record<string, any>; recordEncounters?: Record<string, any[]>; recordHistory?: Record<string, any[]>; education?: Record<string, any> }>(
+  c: C, pembacaId: string, dibacaSebagaiPasien: (patientId: string) => boolean, rekamDiri: (patientId: string) => boolean = () => false,
 ): C {
-  const riwayat = (pid: string) => (c.recordHistory && Object.prototype.hasOwnProperty.call(c.recordHistory, pid) ? c.recordHistory[pid] : [])
-  const satu = (o: Record<string, any>) => Object.fromEntries(Object.entries(o).map(([pid, r]) => [pid, dibacaSebagaiPasien(pid) ? rekamUntukPasien(r, pembacaId, riwayat(pid)) : r]))
-  const banyak = (o: Record<string, any[]> | undefined) => o && Object.fromEntries(Object.entries(o).map(([pid, rs]) => [pid, dibacaSebagaiPasien(pid) ? daftar(rs).map((r) => rekamUntukPasien(r, pembacaId, riwayat(pid))) : rs]))
-  return { ...c, records: satu(c.records), recordEncounters: banyak(c.recordEncounters), recordHistory: banyak(c.recordHistory) } as C
+  const punya = (o: Record<string, any> | undefined, pid: string) => (o && Object.prototype.hasOwnProperty.call(o, pid) ? o[pid] : undefined)
+  const riwayat = (pid: string) => daftar(punya(c.recordHistory, pid))
+  const lihat = (pid: string, r: any) => rekamUntukPasien(r, pembacaId, riwayat(pid), rekamDiri(pid))
+  const satu = (o: Record<string, any>) => Object.fromEntries(Object.entries(o).map(([pid, r]) => [pid, dibacaSebagaiPasien(pid) ? lihat(pid, r) : r]))
+  const banyak = (o: Record<string, any[]> | undefined) => o && Object.fromEntries(Object.entries(o).map(([pid, rs]) => [pid, dibacaSebagaiPasien(pid) ? daftar(rs).map((r) => lihat(pid, r)) : rs]))
+  const education = c.education && Object.fromEntries(Object.entries(c.education).filter(([pid, l]) => !dibacaSebagaiPasien(pid) || edukasiBolehDilihatPasien(l, punya(c.records, pid), pembacaId, riwayat(pid), rekamDiri(pid))))
+  return { ...c, records: satu(c.records), recordEncounters: banyak(c.recordEncounters), recordHistory: banyak(c.recordHistory), ...(education ? { education } : {}) } as C
 }

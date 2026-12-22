@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { klinisUntukPasien, pulihkanYangDitahan, rekamUntukPasien } from '../src/domains/clinical-records/drafUntukPasien.js'
+import { edukasiBolehDilihatPasien, klinisUntukPasien, pulihkanYangDitahan, rekamUntukPasien, temuanBolehDilihatPasien } from '../src/domains/clinical-records/drafUntukPasien.js'
 import { persetujuanDitolak, terapkanSimpanRekam, tutupKunjungan } from '../src/domains/clinical-records/rekamKlinis.js'
 // Data sintetis. Tidak ada persetujuan klinis yang dinyatakan di sini.
 const kini = new Date('2026-12-22T08:00:00Z')
@@ -31,7 +31,23 @@ assert.equal(rekamUntukPasien(simpan(awal, structuredClone(awal), dokter).rekam,
 // 3. Data lama tanpa cap: gagal tertutup bila ada klinisi pernah menulis.
 assert.equal(rekamUntukPasien({ ...dasar, problems: [{ id: 'x', source: 'Dokter' }] }, 'p1').problems.length, 0)
 assert.equal(rekamUntukPasien({ ...dasar, problems: [{ id: 'x', source: 'AI' }], asalIsian: { 'anamnesis.rps': { asal: 'Dokter', olehId: 'd1' } } }, 'p1').problems.length, 0)
-assert.equal(rekamUntukPasien({ ...dasar, problems: [{ id: 'x', source: 'AI' }] }, 'p1').problems.length, 1)
+const tanpaCap = { ...dasar, prognosis: 'lama', problems: [{ id: 'x', source: 'AI' }] }
+assert.equal(rekamUntukPasien(tanpaCap, 'p1', [], true).problems.length, 1, 'rekam diri tanpa jejak orang lain')
+assert.equal(rekamUntukPasien(tanpaCap, 'p1').problems.length, 0, 'rekam praktik tanpa cap ditahan')
+assert.equal(rekamUntukPasien(tanpaCap, 'p1', [{ ...tanpaCap, asalIsian: { 'anamnesis.rps': { asal: 'Dokter', olehId: 'd1' } } }], true).prognosis, undefined, 'jejak di riwayat cukup untuk menahan')
+// 3b. Pasien menyunting satu-satunya kolom bercap dokter: penilaian lama tetap ditahan dan tidak tertimpa.
+const jejak = { ...tanpaCap, anamnesis: { keluhanUtama: 'k', rps: 'tulisan dokter' }, asalIsian: { 'anamnesis.rps': { asal: 'Dokter', olehId: 'd1' } } }
+const salinan = rekamUntukPasien(jejak, 'p1', [], true)
+const sunting = simpan(jejak, pulihkanYangDitahan(jejak, { ...salinan, anamnesis: { keluhanUtama: 'k', rps: 'suntingan pasien' } }, 'p1', [], true), pasien).rekam
+assert.equal(sunting.prognosis, 'lama'); assert.equal(sunting.problems.length, 1)
+assert.equal(rekamUntukPasien(sunting, 'p1', [], true).prognosis, undefined); assert.equal(rekamUntukPasien(sunting, 'p1', [], true).problems.length, 0)
+
+// 3c. Episode perawatan menyalin judul/kode diagnosis: ikut ditahan, dan kembali utuh setelah pasien menyimpan.
+const berEpisode = simpan(awal, { ...awal, primaryDiagnosis: { code: 'C50', title: 'RAHASIA' }, anthropometry: 'RAHASIA', careEpisodes: [{ id: 'ce1', title: 'RAHASIA', diagnosisCode: 'C50' }] }, dokter).rekam
+const tanpaEpisode = rekamUntukPasien(berEpisode, 'p1', [], true)
+assert.ok(!JSON.stringify(tanpaEpisode).includes('RAHASIA') && !JSON.stringify(tanpaEpisode).includes('C50'))
+assert.deepEqual(simpan(berEpisode, pulihkanYangDitahan(berEpisode, { ...tanpaEpisode, careEpisodes: [] }, 'p1', [], true), pasien).rekam.careEpisodes, berEpisode.careEpisodes)
+assert.equal(rekamUntukPasien(simpan(awal, { ...awal, careEpisodes: [{ id: 'ce2', title: 'milik pasien' }] }, pasien).rekam, 'p1', [], true).careEpisodes.length, 1)
 
 // 4. Simpanan pasien tidak menghapus, mengubah atau mengklaim bagian yang ditahan.
 const kirim = { ...lihat, anamnesis: { keluhanUtama: 'diperbarui pasien' }, prognosis: 'palsu', plan: [...lihat.plan, { id: 'b1', category: 'Definitif', text: 'ditimpa', source: 'AI', status: 'usulan' }, { id: 'b9', category: 'Follow-up', text: 'usul pasien', source: 'AI', status: 'usulan' }],
@@ -74,6 +90,10 @@ assert.equal(agreed(simpan(sah, { ...sah, surgery: { ...sah.surgery, procedure: 
 assert.equal(agreed(simpan(sah, { ...sah, surgery: { ...sah.surgery, consent: tahap(false) } }, pasien).rekam), false, 'pasien boleh menarik persetujuan')
 assert.equal(agreed(simpan(sah, { ...sah, prognosis: 'x' }, dokter).rekam), true, 'perubahan di luar operasi tidak menghapus persetujuan')
 
+// 7b. Persetujuan lama tanpa pemberi bercap pada draf tidak dibawa ke rekam yang kemudian ditandatangani.
+const setujuTanpaBukti = { ...draf, surgery: { ...draf.surgery, consent: tahap(true) } }
+assert.equal(agreed(simpan(setujuTanpaBukti, { ...setujuTanpaBukti, signedAt: 'niat' }, dokter).rekam), false)
+
 // 8. Pengesampingan keamanan dicap server dan gugur bila isi butir berubah.
 const klaim = { reason: 'alasan klinis sintetis', by: 'Dr. Palsu', at: '1999-01-01T00:00:00Z', findingIds: ['f1'] }
 const denganKlaim = (r: any, extra = {}) => ({ ...r, plan: r.plan.map((b: any) => (b.id === 'b1' ? { ...b, ...extra, safetyOverride: klaim } : b)) })
@@ -88,4 +108,26 @@ assert.equal(b1(simpan(kesamping, teksLain, dokter).rekam).safetyOverride, undef
 const c = klinisUntukPasien({ records: { a: draf, b: draf }, recordEncounters: { a: [draf] }, recordHistory: { a: [draf] } }, 'p1', (pid) => pid === 'a')
 assert.equal(c.records.b, draf)
 for (const r of [c.records.a, c.recordEncounters!.a[0], c.recordHistory!.a[0]]) assert.equal(r.prognosis, undefined)
+
+// 10. Lembar edukasi dari draf klinisi baru keluar setelah tanda tangan; milik pasien sendiri selalu terlihat.
+const lembar = (id: string, pada = '2026-12-22T07:30:00Z') => ({ diagnosis: 'sintetis', dicatatOleh: { id, klinisi: id !== 'p1', pada } })
+assert.equal(edukasiBolehDilihatPasien(lembar('d1'), draf, 'p1', [], true), false)
+assert.equal(edukasiBolehDilihatPasien(lembar('d1'), ttd, 'p1', [], true), true)
+assert.equal(edukasiBolehDilihatPasien(lembar('d1'), revisi.rekam, 'p1', [revisi.arsip], true), true, 'sudah ada saat ditandatangani')
+assert.equal(edukasiBolehDilihatPasien(lembar('d1', '2026-12-22T09:00:00Z'), revisi.rekam, 'p1', [revisi.arsip], true), false, 'dibuat setelah tanda tangan, dari draf baru')
+assert.equal(edukasiBolehDilihatPasien(lembar('p1'), draf, 'p1'), true)
+assert.equal(edukasiBolehDilihatPasien({ diagnosis: 'x' }, draf, 'p1', [], true), false, 'tanpa cap di atas draf dokter')
+assert.equal(edukasiBolehDilihatPasien({ diagnosis: 'x' }, undefined, 'p1', [], true), true)
+const e = klinisUntukPasien({ records: { a: draf, b: draf }, education: { a: lembar('d1'), b: lembar('d1') } }, 'p1', (pid) => pid === 'a')
+assert.deepEqual(Object.keys(e.education!), ['b'])
+
+// 11. Temuan spasial: milik sendiri, atau ditinjau klinisi setelah perubahan terakhir.
+const temuan = { createdByUserId: 'd1', createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-02T00:00:00Z', revisionHistory: [{ authorUserId: 'd1' }] }
+const tinjau = (verdict: string, reviewedAt = '2026-01-03T00:00:00Z') => ({ ...temuan, review: { reviewerUserId: 'd1', verdict, reviewedAt } })
+assert.equal(temuanBolehDilihatPasien(temuan, 'p1'), false)
+assert.equal(temuanBolehDilihatPasien(tinjau('verified'), 'p1'), true)
+assert.equal(temuanBolehDilihatPasien(tinjau('rejected'), 'p1'), false)
+assert.equal(temuanBolehDilihatPasien(tinjau('verified', '2026-01-01T12:00:00Z'), 'p1'), false, 'diubah setelah ditinjau')
+assert.equal(temuanBolehDilihatPasien({ ...temuan, createdByUserId: 'p1', revisionHistory: [{ authorUserId: 'p1' }] }, 'p1'), true)
+assert.equal(temuanBolehDilihatPasien({ ...temuan, createdByUserId: 'p1' }, 'p1'), false, 'ditambahi klinisi, belum ditinjau')
 console.log('drafUntukPasien: draf tak bertanda tangan ditahan, persetujuan & pengesampingan dicap server: lulus')

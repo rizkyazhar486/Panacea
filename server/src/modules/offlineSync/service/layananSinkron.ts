@@ -78,17 +78,19 @@ function terapkanSatu(k: KonteksSinkron, penulis: Penulis, op: OperasiSinkron): 
   }
   if (!k.bolehPasien(op.patientId)) return { opId: op.opId, status: 'rejected', error: 'forbidden' }
   const lama = k.repo.ambilRekam(op.patientId, op.record.id)
+  // Dasar sinkron memuat isi SOAP lengkap, jadi ia juga harus dari salinan yang boleh dilihat pembaca.
+  const dasar = (rekam: any) => dasarSinkronDari((k.rekamUntukPembaca ? k.rekamUntukPembaca(op.patientId, rekam) : rekam) as { id: string })
   const kiriman = k.pulihkanYangDitahan ? { ...op, record: k.pulihkanYangDitahan(op.patientId, lama, op.record) as typeof op.record } : op
   const keputusan = putuskanUpsert(kiriman, lama)
   if (keputusan.aksi === 'tanpa-perubahan') {
-    return { opId: op.opId, status: 'unchanged', recordId: op.record.id, ...(lama ? { syncBase: dasarSinkronDari(lama as { id: string }) } : {}) }
+    return { opId: op.opId, status: 'unchanged', recordId: op.record.id, ...(lama ? { syncBase: dasar(lama) } : {}) }
   }
   if (keputusan.aksi === 'konflik') {
     k.audit(`offline_sync.conflict:${keputusan.alasan}`, op.patientId)
     return {
       opId: op.opId, status: 'conflict', recordId: op.record.id, reason: keputusan.alasan, fields: keputusan.bidang,
       server: keputusan.server && lama && k.rekamUntukPembaca ? ambilBidangSoap(k.rekamUntukPembaca(op.patientId, lama)) : keputusan.server,
-      ...(lama ? { serverBase: dasarSinkronDari(lama as { id: string }) } : {}),
+      ...(lama ? { serverBase: dasar(lama) } : {}),
     }
   }
   if (!penulis.klinisi && !k.aturan.pemeriksaanTetapSama(lama?.physicalExam, keputusan.rekam.physicalExam)) {
@@ -101,7 +103,7 @@ function terapkanSatu(k: KonteksSinkron, penulis: Penulis, op: OperasiSinkron): 
   k.audit('offline_sync.emr_save', op.patientId)
   return {
     opId: op.opId, status: 'applied', recordId: hasil.rekam.id, fieldsChanged: keputusan.bidangDiubah, created: keputusan.dibuatBaru,
-    syncBase: dasarSinkronDari(hasil.rekam),
+    syncBase: dasar(hasil.rekam),
   }
 }
 
