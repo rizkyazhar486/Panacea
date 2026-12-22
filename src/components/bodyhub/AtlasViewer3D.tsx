@@ -25,12 +25,7 @@ export interface AtlasViewerProps {
   tinggi?: number
   onPilih?: (nama: string | null) => void
   dipilih?: string | null
-  /** Hentikan denyut sorotan (gambar hanya bila perlu) selama halaman memakai prosesor untuk pekerjaan berat. */
-  tenang?: boolean
 }
-
-/** Bawaan yang stabil: larik baru di tiap render akan membangunkan penggambaran tanpa ada yang berubah. */
-const KOSONG: string[] = []
 
 /** Nama ini harus mengikuti sanitizer yang dipakai GLTFLoader/PropertyBinding. */
 function namaBersih(s: string): string {
@@ -49,15 +44,14 @@ const JUMLAH_PARTIKEL = 90
 export function AtlasViewer3D({
   berkas,
   bagian,
-  lesi = KOSONG,
-  hilir = KOSONG,
+  lesi = [],
+  hilir = [],
   jalur = null,
   hr = 72,
   wilayah = null,
   tinggi = 300,
   onPilih,
   dipilih = null,
-  tenang = false,
 }: AtlasViewerProps) {
   const wadahRef = useRef<HTMLDivElement>(null)
   const [muat, setMuat] = useState(true)
@@ -66,8 +60,8 @@ export function AtlasViewer3D({
   const [sentuh, setSentuh] = useState<string | null>(null)
 
   // Props dinamis dibaca melalui ref agar mengganti penyakit/flow tidak memuat ulang GLB.
-  const propRef = useRef({ lesi, hilir, jalur, hr, wilayah, dipilih, tenang })
-  propRef.current = { lesi, hilir, jalur, hr, wilayah, dipilih, tenang }
+  const propRef = useRef({ lesi, hilir, jalur, hr, wilayah, dipilih })
+  propRef.current = { lesi, hilir, jalur, hr, wilayah, dipilih }
   const bagianRef = useRef(bagian)
   bagianRef.current = bagian
   const onPilihRef = useRef(onPilih)
@@ -76,7 +70,7 @@ export function AtlasViewer3D({
 
   useEffect(() => {
     invalidateRef.current?.()
-  }, [lesi, hilir, jalur, hr, wilayah, dipilih, tenang])
+  }, [lesi, hilir, jalur, hr, wilayah, dipilih])
 
   // Renderer dimiliki efek terpisah di bawah: dibuat sekali (WebGPU bila ada adapter, WebGL2 bila
   // tidak) dan dipakai ulang saat model berganti, karena pembuatannya kini asinkron.
@@ -282,13 +276,13 @@ export function AtlasViewer3D({
       if (!penjaga.hidup || contextLost || !inViewport || !documentVisible) return
 
       const dt = Math.min(jam.getDelta(), 0.1)
-      const { lesi: L, hilir: H, jalur: J, hr: HR, wilayah: W, dipilih: D, tenang: diam } = propRef.current
+      const { lesi: L, hilir: H, jalur: J, hr: HR, wilayah: W, dipilih: D } = propRef.current
       const detik = jam.getElapsedTime()
 
       const setLesi = new Set(L.map((s) => s.toLowerCase()))
       const setHilir = new Set(H.map((s) => s.toLowerCase()))
       const adaSorot = setLesi.size > 0 || setHilir.size > 0
-      const denyut = diam ? 0.8 : 0.55 + 0.45 * Math.sin(detik * 6.0)
+      const denyut = 0.55 + 0.45 * Math.sin(detik * 6.0)
       const setJalur = new Set((J?.urutan ?? []).map((n) => n.toLowerCase()))
 
       const kunciBaru = `${[...setLesi].sort().join('|')}::${[...setHilir].sort().join('|')}::${W ?? ''}::${J?.id ?? ''}`
@@ -393,7 +387,7 @@ export function AtlasViewer3D({
       }
       // Anatomi diam tidak membutuhkan GPU terus-menerus. Kamera, denyut lesi
       // dan aliran tetap kontinu; perubahan props/model/ukuran membangunkannya.
-      if (adaTujuan || cameraMoving || (setLesi.size > 0 && !diam) || (J && lintasan.length >= 2)) startRendering()
+      if (adaTujuan || cameraMoving || setLesi.size > 0 || (J && lintasan.length >= 2)) startRendering()
     }
 
     const onHilang = (e: Event) => {

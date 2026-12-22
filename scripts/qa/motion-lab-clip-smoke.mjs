@@ -13,7 +13,9 @@ mkdirSync(out, { recursive: true })
 const check = (ok, message) => { if (!ok) throw new Error(message) }
 const browser = await chromium.launch({
   headless: true,
-  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-webgl', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+  // WebGL runs in software here. Do not add --use-angle=swiftshader: it also composites the page through software GL, so
+  // the page's animated blurs hold up the model's frame reads (measured 5.6 s per frame, against 0.06 s without it).
+  args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
 })
 
 async function openLab(options, { webgl = true } = {}) {
@@ -26,19 +28,6 @@ async function openLab(options, { webgl = true } = {}) {
       }
     })
   }
-  // Draw calls per canvas, to see what shares the processor with the pose model.
-  await context.addInitScript(() => {
-    window.__draws = {}
-    for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
-      const original = WebGL2RenderingContext.prototype[name]
-      WebGL2RenderingContext.prototype[name] = function (...args) {
-        const { dataset, width, height } = this.canvas
-        const key = dataset?.atlasViewer3d ? 'atlas' : dataset?.retargetedRig ? 'rig' : `other ${width}x${height}`
-        window.__draws[key] = (window.__draws[key] ?? 0) + 1
-        return original.apply(this, args)
-      }
-    }
-  })
   const page = await context.newPage()
   page.setDefaultTimeout(60_000)
   const errors = []
@@ -58,24 +47,16 @@ async function analysisEnd(page, lab, errors) {
   const panel = lab.locator('[data-motion-analysis]')
   const start = Date.now()
   let last = ''
-  const atlas = []
   while (Date.now() - start < 240_000) {
     const state = await panel.getAttribute('data-motion-analysis')
     const seconds = ((Date.now() - start) / 1000).toFixed(0)
-    const draws = await page.evaluate(() => window.__draws)
-    if (state === 'done' || state === 'error') {
-      console.log(`analysis ${state} after ${seconds} s; atlas draw calls at each look: ${atlas.join(' ')}; all: ${JSON.stringify(draws)}`)
-      // The highlight pulse used to redraw the atlas all through the analysis and starve the model.
-      check(atlas.at(-1) === atlas[Math.floor(atlas.length / 2)], 'the muscle atlas kept drawing while the video was analysed')
-      return
-    }
-    atlas.push(draws.atlas ?? 0)
+    if (state === 'done' || state === 'error') { console.log(`analysis ${state} after ${seconds} s`); return }
     const text = (await panel.getByText(/Tracking landmarks/).textContent({ timeout: 5_000 }).catch(() => '')).trim()
     if (text !== last) { console.log(`${seconds} s: ${text}`); last = text }
     await page.waitForTimeout(2_000)
   }
   await page.screenshot({ path: `${out}/analysis-timeout.png` }).catch(() => {})
-  throw new Error(`analysis did not finish in 240 s, last seen "${last}"; atlas draw calls: ${atlas.join(' ')}; all: ${JSON.stringify(await page.evaluate(() => window.__draws))}; page errors: ${errors.join(' | ') || 'none'}`)
+  throw new Error(`analysis did not finish in 240 s, last seen "${last}"; page errors: ${errors.join(' | ') || 'none'}`)
 }
 
 // Where the walker is in the clip, read by eye from the frames (clip pixels, shoulders to toes and hand to hand).

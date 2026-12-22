@@ -11,7 +11,6 @@ on:
       - 'src/pages/bodyhub/motion/**'
       - 'src/domains/personal-health/adapters/pose*'
       - 'src/domains/personal-health/engine/poseVideoKinematics.ts'
-      - 'src/components/bodyhub/AtlasViewer3D.tsx'
       - 'src/components/bodyhub/render/createBodyRenderer*'
       - 'public/bodyexposure/adult_male.rig_rom.glb'
       - 'scripts/qa/motion-lab-clip-smoke.mjs'
@@ -44,7 +43,7 @@ jobs:
           bash "$GITHUB_WORKSPACE/scripts/ops/disable-thirdparty-apt-sources.sh"
           npx playwright install --with-deps chromium
       - name: Track a real walking clip on desktop and phone
-        timeout-minutes: 22
+        timeout-minutes: 15
         env:
           MOTION_QA_OUTPUT: test-results/motion-lab-clip
         run: |
@@ -53,7 +52,7 @@ jobs:
             if curl -fsS http://127.0.0.1:4173/ >/dev/null; then break; fi
             sleep 1
           done
-          node scripts/qa/motion-lab-diagnose.mjs
+          npm run qa:motion-lab
       - uses: actions/upload-artifact@v4
         if: always()
         with:
