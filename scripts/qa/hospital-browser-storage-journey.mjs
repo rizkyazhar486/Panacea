@@ -61,7 +61,11 @@ try {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
   const page = await ctx.newPage()
   const errors = []
-  page.on('pageerror', (e) => errors.push(String(e.message)))
+  // Permintaan yang gagal selagi jaringan sengaja diputus memang diharapkan; dicatat terpisah, bukan disembunyikan.
+  const galatLuring = []
+  let luring = false
+  const putus = async (ya) => { if (ya) luring = true; await ctx.setOffline(ya); if (!ya) { await page.waitForTimeout(500); luring = false } }
+  page.on('pageerror', (e) => { const m = String(e.message); (luring && /failed to fetch|networkerror|load failed|dynamically imported module/i.test(m) ? galatLuring : errors).push(m) })
   page.on('dialog', (d) => { void d.accept() })
   // Halaman statis se-origin: penyimpanan yang sama, tanpa kode aplikasi.
   const keStatis = () => page.goto(`${APP}logo-mark.png`)
@@ -94,8 +98,10 @@ try {
     }, [JSON.stringify({ loginAt: Date.now(), account: { id: d.user.id, email: d.user.email, name, role: 'dokter', strStatus: 'verified', isOwner: false, isSubscriber: false, loggedAt: new Date().toISOString() } }), d.token])
   }
   const buka = async (rute) => { await page.goto(`${APP}#/`); await page.goto(`${APP}#${rute}`); }
-  const keluhan = () => page.locator('div', { has: page.getByText('Chief Complaint', { exact: true }) }).locator('textarea').first()
+  // Setelah tersimpan, server mencap asal isian dan label menjadi "Chief Complaint" + lencana, jadi label dicocokkan dari awalannya.
+  const keluhan = () => page.locator('label', { hasText: /^\s*Chief Complaint/ }).locator('xpath=following-sibling::textarea')
 
+  try {
   await pasangSesi(dokterA, 'Dokter A Sintetis')
 
   await step('dokter menulis SOAP lewat halaman rekam dan server menyimpannya', async () => {
@@ -138,13 +144,13 @@ try {
     })
 
     await step('jaringan putus: tertahan di memori, disebut di layar, disk bersih, lalu terkirim', async () => {
-      await ctx.setOffline(true)
+      await putus(true)
       await keluhan().fill(LURING)
       await page.getByRole('button', { name: 'Save Changes' }).click()
       await page.getByText('only held in this tab').first().waitFor({ timeout: 20000 })
       await page.waitForTimeout(800)
       // Tab kedua se-origin membaca localStorage yang sama tanpa menutup tab yang menahan antrean.
-      await ctx.setOffline(false)
+      await putus(false)
       const lain = await ctx.newPage()
       await lain.goto(`${APP}logo-mark.png`)
       const teks = await lain.evaluate(() => JSON.stringify(Object.fromEntries(Array.from({ length: localStorage.length }, (_, i) => [localStorage.key(i), localStorage.getItem(localStorage.key(i))]))))
@@ -155,12 +161,12 @@ try {
 
     await step('menutup tab dengan tulisan belum terkirim memunculkan peringatan, dan berhenti setelah terkirim', async () => {
       const dicegah = () => page.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented })
-      await ctx.setOffline(true)
+      await putus(true)
       await keluhan().fill(`${LURING}-2`)
       await page.getByRole('button', { name: 'Save Changes' }).click()
       await page.getByText('only held in this tab').first().waitFor({ timeout: 20000 })
       assert.equal(await dicegah(), true, 'penutupan tab harus diperingatkan saat ada tulisan tertunda')
-      await ctx.setOffline(false)
+      await putus(false)
       await sampai('tulisan kedua di server', async () => (await rekamServer()).includes(`${LURING}-2`))
       await sampai('peringatan berhenti', async () => !(await dicegah()))
     })
@@ -180,7 +186,12 @@ try {
     })
     await step('disk peramban bersih di akhir', () => periksaDisk('akhir'))
   }
-  await step('tanpa galat halaman tak tertangani', async () => { assert.deepEqual(errors, []) })
+  await step('tanpa galat halaman tak tertangani', async () => { assert.deepEqual(errors, []); return { galatSaatLuring: galatLuring } })
+  } catch (e) {
+    // Data di sini seluruhnya sintetis, jadi layar boleh dicetak untuk menemukan sebabnya.
+    console.error('LAYAR SAAT GAGAL', page.url(), (await page.locator('body').innerText().catch(() => '')).slice(0, 2500))
+    throw e
+  }
 } catch (e) { failed = e; console.error(e) } finally { await browser.close() }
 writeFileSync(OUT, JSON.stringify({ profil: PROFIL, lulus: !failed, langkah: results }, null, 2))
 for (const r of results) console.log(r.ok ? 'PASS' : 'FAIL', r.step, r.detail ? JSON.stringify(r.detail) : '')
