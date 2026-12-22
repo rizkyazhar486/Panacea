@@ -1,7 +1,7 @@
 // Use-case sinkronisasi offline: menerapkan batch operasi dari satu perangkat terdaftar.
 // Tanpa HTTP, tanpa SQL. Penyimpanan, akses pasien dan aturan simpan rekam disuntikkan.
 import {
-  BATAS_OPERASI_PER_BATCH, dasarSinkronDari, kunciIdempoten, putuskanUpsert, validasiOperasi,
+  BATAS_OPERASI_PER_BATCH, ambilBidangSoap, dasarSinkronDari, kunciIdempoten, putuskanUpsert, validasiOperasi,
   type HasilOperasi, type OperasiSinkron,
 } from '../domain/sinkronOffline.js'
 
@@ -37,6 +37,9 @@ export interface AturanRekam {
 export interface KonteksSinkron {
   repo: RepoSinkron
   aturan: AturanRekam
+  /** Opsional untuk pemanggil non-HTTP; rute selalu mengisinya (lihat drafUntukPasien.ts). */
+  rekamUntukPembaca?(patientId: string, rekam: Record<string, any>): Record<string, any>
+  pulihkanYangDitahan?(patientId: string, lama: Record<string, any> | undefined, rekam: Record<string, any>): Record<string, any>
   bolehPasien(patientId: string): boolean
   /**
    * Sama dengan POST /api/clinical/patient: klinisi boleh membuat pasien praktik BARU (id belum ada, bukan id
@@ -75,14 +78,16 @@ function terapkanSatu(k: KonteksSinkron, penulis: Penulis, op: OperasiSinkron): 
   }
   if (!k.bolehPasien(op.patientId)) return { opId: op.opId, status: 'rejected', error: 'forbidden' }
   const lama = k.repo.ambilRekam(op.patientId, op.record.id)
-  const keputusan = putuskanUpsert(op, lama)
+  const kiriman = k.pulihkanYangDitahan ? { ...op, record: k.pulihkanYangDitahan(op.patientId, lama, op.record) as typeof op.record } : op
+  const keputusan = putuskanUpsert(kiriman, lama)
   if (keputusan.aksi === 'tanpa-perubahan') {
     return { opId: op.opId, status: 'unchanged', recordId: op.record.id, ...(lama ? { syncBase: dasarSinkronDari(lama as { id: string }) } : {}) }
   }
   if (keputusan.aksi === 'konflik') {
     k.audit(`offline_sync.conflict:${keputusan.alasan}`, op.patientId)
     return {
-      opId: op.opId, status: 'conflict', recordId: op.record.id, reason: keputusan.alasan, fields: keputusan.bidang, server: keputusan.server,
+      opId: op.opId, status: 'conflict', recordId: op.record.id, reason: keputusan.alasan, fields: keputusan.bidang,
+      server: keputusan.server && lama && k.rekamUntukPembaca ? ambilBidangSoap(k.rekamUntukPembaca(op.patientId, lama)) : keputusan.server,
       ...(lama ? { serverBase: dasarSinkronDari(lama as { id: string }) } : {}),
     }
   }

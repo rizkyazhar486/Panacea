@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util'
+import { DAFTAR_BUTIR, KOLOM_PENILAIAN, isiButir, kunciButir, rekamBertandaTangan } from './drafUntukPasien.js'
 // Integritas rekam AI-EMR di server.
 //
 // Sebelumnya server menyimpan rekam apa adanya dari klien: tanda tangan hanyalah
@@ -12,7 +13,8 @@ import { isDeepStrictEqual } from 'node:util'
 //    login, jam server), bukan nama yang dikirim klien.
 // 3. Rekam yang sudah ditandatangani tidak pernah hilang: setiap simpanan yang
 //    mengubahnya mengarsipkan versi sebelumnya ke riwayat (append-only), termasuk draf.
-export interface Penulis { id: string; nama: string; klinisi: boolean }
+/** `pasienSendiri`: sesi milik pasien rekam ini (akun diri atau tertaut). Hanya sesi itu yang dapat memberi persetujuan. */
+export interface Penulis { id: string; nama: string; klinisi: boolean; pasienSendiri?: boolean }
 
 // Full-object writes may echo an existing examination, but cannot change its
 // content or verification metadata from a non-clinician session. Key order is
@@ -74,6 +76,46 @@ function isiTertandaTetapSama(lama: any, baru: any) {
   return sama(tanpaCapKlinis(lama), tanpaCapKlinis(baru))
 }
 
+// Pengesampingan blokir keamanan (safetyOverride) membuka verifikasi butir yang diblokir CDSS, jadi identitas dan
+// waktunya dicap server seperti tanda tangan. Bukan klinisi: klaim baru dibuang. Klaim lama hanya bertahan bila klaim
+// dan isi butirnya tidak berubah; isi yang berubah harus ditinjau ulang.
+function capPengesampingan(l: any | undefined, b: any, klaim: any, penulis: Penulis, kini: Date): any | undefined {
+  if (!klaim || typeof klaim !== 'object') return undefined
+  const isiTetap = Boolean(l) && sama(l.text, b.text) && sama(l.category, b.category)
+  if (l?.safetyOverride && sama(l.safetyOverride, klaim)) return isiTetap ? klaim : undefined
+  if (!penulis.klinisi) return undefined
+  return {
+    reason: String(klaim.reason ?? ''), by: penulis.nama, byId: penulis.id, at: kini.toISOString(),
+    findingIds: Array.isArray(klaim.findingIds) ? klaim.findingIds.map(String) : [],
+  }
+}
+
+const tanpaPersetujuan = (surgery: any) => { const { consent: _c, ...isi } = surgery ?? {}; return isi }
+
+/**
+ * Persetujuan tindakan per tahap. Setuju hanya sah bila (1) diberikan dari sesi pasien rekam ini, dan (2) rekomendasi
+ * operasinya persis yang sudah ditandatangani klinisi di server. Waktu dan pemberi dicap server. Isi operasi yang
+ * berubah membatalkan persetujuan lama. Menarik persetujuan selalu boleh.
+ */
+function terapkanPersetujuanOperasi(lama: any | undefined, r: any, penulis: Penulis, kini: Date): void {
+  if (!Array.isArray(r?.surgery?.consent)) return
+  const tahapLama = new Map<string, any>((Array.isArray(lama?.surgery?.consent) ? lama.surgery.consent : []).map((c: any) => [String(c?.stage), c]))
+  const isiTetap = isDeepStrictEqual(tanpaPersetujuan(lama?.surgery), tanpaPersetujuan(r.surgery))
+  const bolehBaru = penulis.pasienSendiri === true && isiTetap && rekamBertandaTangan(lama) && rekamBertandaTangan(r)
+  r.surgery.consent = r.surgery.consent.map((c: any) => {
+    const l = tahapLama.get(String(c?.stage))
+    if (c?.agreed === true && l?.agreed === true && isiTetap) return l
+    if (c?.agreed === true && bolehBaru) return { stage: c.stage, agreed: true, at: kini.toISOString(), olehId: penulis.id }
+    return { stage: c?.stage, agreed: false }
+  })
+}
+
+/** Ada tahap yang diminta "setuju" tetapi tidak dicatat server: dipakai untuk jejak audit, tidak mengubah apa pun. */
+export function persetujuanDitolak(diminta: any, tersimpan: any): boolean {
+  const sah = new Set((Array.isArray(tersimpan?.surgery?.consent) ? tersimpan.surgery.consent : []).filter((c: any) => c?.agreed === true).map((c: any) => String(c.stage)))
+  return (Array.isArray(diminta?.surgery?.consent) ? diminta.surgery.consent : []).some((c: any) => c?.agreed === true && !sah.has(String(c?.stage)))
+}
+
 // Asal per butir (masalah & rencana). Butir yang baru atau berubah mengambil asal
 // dari PENULIS yang terautentikasi, bukan dari klien:
 // - non-klinisi: masalah -> source 'AI'; rencana -> source 'AI', status 'usulan',
@@ -96,7 +138,9 @@ function terapkanAsalPerButir(lama: any | undefined, r: any, penulis: Penulis, k
   if (Array.isArray(r.plan)) r.plan = r.plan.map((b: any) => {
     const l = rencanaLama.get(String(b?.id))
     if (l && sama(l, b)) return b
-    const { verifiedById: _a, verifiedAt: _b, ...isi } = b ?? {}
+    const { verifiedById: _a, verifiedAt: _b, safetyOverride: klaim, ...tanpaKlaim } = b ?? {}
+    const pengesampingan = capPengesampingan(l, b, klaim, penulis, kini)
+    const isi = { ...tanpaKlaim, ...(pengesampingan ? { safetyOverride: pengesampingan } : {}) }
     if (!penulis.klinisi) return { ...isi, source: 'AI', status: 'usulan' }
     const teksBerubah = Boolean(l) && !(sama(l.text, b.text) && sama(l.category, b.category))
     const out: any = { ...isi, source: teksBerubah || isi.source !== 'AI' ? 'Dokter' : 'AI' }
@@ -132,6 +176,23 @@ function terapkanAsalIsian(lama: any | undefined, r: any, penulis: Penulis, kini
     const asal = deklarasi[k]?.asal === 'AI' ? 'AI' : penulis.klinisi ? 'Dokter' : 'Pengguna'
     keluar[k] = { asal, olehId: penulis.id, pada: kini.toISOString() }
   }
+  const cap = (k: string) => ({ asal: deklarasi[k]?.asal === 'AI' ? 'AI' as const : penulis.klinisi ? 'Dokter' as const : 'Pengguna' as const, olehId: penulis.id, pada: kini.toISOString() })
+  // Kolom penilaian klinis dan butir: siapa yang terakhir mengubah ISINYA, agar draf bisa ditahan dari pasien (drafUntukPasien.ts).
+  // Disimpan di sini, bukan di butirnya, karena asalIsian tidak ikut dalam perbandingan tanda tangan.
+  for (const k of KOLOM_PENILAIAN) {
+    if (kosong(r?.[k])) continue
+    const isi = (x: any) => (k === 'surgery' ? tanpaPersetujuan(x) : x)
+    if (lama && isDeepStrictEqual(isi(lama[k]), isi(r[k]))) { if (asalLama[k]) keluar[k] = asalLama[k]; continue }
+    keluar[k] = cap(k)
+  }
+  for (const d of DAFTAR_BUTIR) {
+    const petaLama = new Map<string, any>((Array.isArray(lama?.[d]) ? lama[d] : []).map((x: any) => [String(x?.id), x]))
+    for (const b of Array.isArray(r[d]) ? r[d] : []) {
+      const k = kunciButir(d, b?.id), l = petaLama.get(String(b?.id))
+      if (l && isDeepStrictEqual(isiButir(l), isiButir(b))) { if (asalLama[k]) keluar[k] = asalLama[k]; continue }
+      keluar[k] = cap(k)
+    }
+  }
   r.asalIsian = keluar
 }
 
@@ -160,7 +221,10 @@ export function terapkanSimpanRekam(lama: any | undefined, baru: any, penulis: P
   const r = structuredClone(baru ?? {})
   // Status tinjauan klinis milik server, bukan klien: belum ada peninjau terdaftar, jadi klaim "sudah ditinjau" tidak pernah disimpan.
   if (r.clinically_reviewed !== undefined && r.clinically_reviewed !== false) r.clinically_reviewed = false
+  delete r.menungguTandaTangan // penanda tampilan dari drafUntukPasien.ts, bukan isi rekam
   const fisikLama = lama?.physicalExam ?? {}
+  // Persetujuan pasien bukan perubahan klinis: updatedAt dari klien tidak boleh membatalkan tanda tangan dokter.
+  if (penulis.pasienSendiri && rekamBertandaTangan(lama) && isiKlinisTetapSama(lama, { ...r, updatedAt: lama.updatedAt })) r.updatedAt = lama.updatedAt
   if (!penulis.klinisi) {
     // Cap tanda tangan hanya tetap bila cap itu sendiri identik DAN isi klinis
     // tidak berubah. Tanpa aturan kedua ini, pasien dapat mengubah anamnesis /
@@ -229,6 +293,7 @@ export function terapkanSimpanRekam(lama: any | undefined, baru: any, penulis: P
       }
     }
   }
+  terapkanPersetujuanOperasi(lama, r, penulis, kini)
   terapkanAsalPerButir(lama, r, penulis, kini)
   terapkanAsalIsian(lama, r, penulis, kini)
   const berubah = lama && !isDeepStrictEqual(lama, r)
