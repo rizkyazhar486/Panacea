@@ -64,6 +64,14 @@ if (import.meta.url === new URL(`file://${process.argv[1]}`).href) {
   const baseline = process.env.SHOT_BASELINE && existsSync(process.env.SHOT_BASELINE) ? JSON.parse(readFileSync(process.env.SHOT_BASELINE, 'utf8')) : null
   if (!process.env.SHOT_REPORT_ONLY && (baseline || process.env.CI)) { // SHOT_REPORT_ONLY=1: hanya ukur (dipakai sekali untuk memperoleh baseline dari lingkungan CI sendiri)
     const gagal = bandingkanSemua(grid, baseline)
-    if (gagal.length) { console.error('screenshot-regresi GAGAL:\n - ' + gagal.join('\n - ')); process.exitCode = 1 }
+    if (gagal.length) {
+      console.error('screenshot-regresi GAGAL:\n - ' + gagal.join('\n - ')); process.exitCode = 1
+      // Grid acuan dan terukur per baris, supaya letak perubahan terbaca dari log job (artefak tidak selalu dapat diunduh).
+      for (const k of Object.keys(grid).filter((k) => gagal.some((g) => g.startsWith(k + ':')))) {
+        const baris = (g) => Array.from({ length: BARIS }, (_, b) => (g ?? []).slice(b * KOLOM, (b + 1) * KOLOM).join(' '))
+        const acuan = baris(baseline?.grid?.[k]), ukur = baris(grid[k])
+        console.error(`${k} acuan -> terukur\n` + acuan.map((a, b) => `  baris ${b}: ${a}  ->  ${ukur[b]}`).join('\n'))
+      }
+    }
   }
 }
