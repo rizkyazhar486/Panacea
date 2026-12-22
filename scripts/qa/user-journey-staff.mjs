@@ -8,6 +8,7 @@
 // (lab: intake -> menunggu tinjauan; perawat: juga menyampaikan/menutup; keduanya tidak meninjau); pencabutan; logout mencabut token; 390x844 dan 1440x900.
 import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'
+import { settleAtTop } from './shared/settleAtTop.mjs'
 
 const pw = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const chromium = pw.chromium ?? pw.default.chromium
@@ -89,8 +90,7 @@ try {
       await page.getByPlaceholder('nama@email.com').waitFor({ timeout: 30000 })
     }
     const logout = async (page) => {
-      // Instant, not smooth: a smooth scroll to the top is still travelling when the click starts (see user-journey-e2e.mjs).
-      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+      await settleAtTop(page)
       const direct = page.getByRole('button', { name: 'Log out', exact: true })
       if (await direct.first().isVisible().catch(() => false)) { await direct.first().click(); return }
       const account = page.getByRole('button', { name: 'Menu akun dan keluar' })
