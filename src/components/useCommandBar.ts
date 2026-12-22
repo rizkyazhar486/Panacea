@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   DEFAULT_COMMAND_BAR_THRESHOLDS,
+  createUserScrollTracker,
+  isScrollKey,
   nextCommandBarState,
   type CommandBarState,
   type CommandBarThresholds,
@@ -36,6 +38,8 @@ export function useCommandBar(
     // menyala puluhan kali per detik, dan menyetel state pada tiap peristiwa
     // membuat React merender jauh lebih sering daripada layar menggambar.
     let dijadwalkan = false
+    const pelacak = createUserScrollTracker()
+    let gulirPengguna = false
 
     const nilai = () => {
       dijadwalkan = false
@@ -43,6 +47,8 @@ export function useCommandBar(
       const focusWithin = !!ref.current && ref.current.contains(document.activeElement)
       const tapAtTop = ketukanAtas.current
       ketukanAtas.current = false
+      const userScroll = gulirPengguna
+      gulirPengguna = false
 
       /* MASUKANNYA DIPOTRET DULU, BARU REF-nya DIPERBARUI.
          Sebelum ini `previousScrollY.current` dibaca DI DALAM updater
@@ -63,6 +69,7 @@ export function useCommandBar(
         focusWithin,
         tapAtTop,
         navigated: performance.now() < navigasiSampai.current,
+        userScroll,
       }
       previousScrollY.current = scrollY
       setState((current) => nextCommandBarState(current, masukan, thresholds))
@@ -72,6 +79,20 @@ export function useCommandBar(
       if (dijadwalkan) return
       dijadwalkan = true
       window.requestAnimationFrame(nilai)
+    }
+
+    // Hanya gulir yang digerakkan pengguna yang boleh menyingkirkan bilah (lihat `userScroll` di lib/interaction/commandBar).
+    const padaGulir = () => {
+      if (pelacak.scrolled(performance.now())) gulirPengguna = true
+      jadwalkan()
+    }
+    const padaIsyaratGulir = () => pelacak.gesture(performance.now())
+    const padaTombol = (event: KeyboardEvent) => {
+      if (isScrollKey(event.key)) pelacak.gesture(performance.now())
+    }
+    const padaBilahGulir = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse') return
+      if (event.button === 1 || event.clientX >= document.documentElement.clientWidth) pelacak.gesture(performance.now(), true)
     }
 
     const padaPenunjuk = (event: PointerEvent) => {
@@ -120,7 +141,11 @@ export function useCommandBar(
 
     window.addEventListener('popstate', padaNavigasi)
     window.addEventListener('hashchange', padaNavigasi)
-    window.addEventListener('scroll', jadwalkan, { passive: true })
+    window.addEventListener('scroll', padaGulir, { passive: true })
+    window.addEventListener('wheel', padaIsyaratGulir, { passive: true })
+    window.addEventListener('touchmove', padaIsyaratGulir, { passive: true })
+    window.addEventListener('keydown', padaTombol)
+    window.addEventListener('pointerdown', padaBilahGulir, { passive: true })
     window.addEventListener('pointermove', padaPenunjuk, { passive: true })
     window.addEventListener('pointerleave', padaPenunjukKeluar, { passive: true })
     window.addEventListener('pointerdown', padaKetukan, { passive: true })
@@ -131,7 +156,11 @@ export function useCommandBar(
     return () => {
       window.removeEventListener('popstate', padaNavigasi)
       window.removeEventListener('hashchange', padaNavigasi)
-      window.removeEventListener('scroll', jadwalkan)
+      window.removeEventListener('scroll', padaGulir)
+      window.removeEventListener('wheel', padaIsyaratGulir)
+      window.removeEventListener('touchmove', padaIsyaratGulir)
+      window.removeEventListener('keydown', padaTombol)
+      window.removeEventListener('pointerdown', padaBilahGulir)
       window.removeEventListener('pointermove', padaPenunjuk)
       window.removeEventListener('pointerleave', padaPenunjukKeluar)
       window.removeEventListener('pointerdown', padaKetukan)
