@@ -153,7 +153,7 @@ export default function PaperClinisPanel() {
   return (
     <div data-paperclinis="v1" className="space-y-4 text-sm">
       <Prosa kelas="text-[13px] leading-relaxed text-white/60">
-        PaperClinis memakai mesin naskah yang sudah ada di server: penulis mengirim, penelaah independen menelaah, editor memutuskan. Servernya menolak telaah yang ditulis AI, menolak penulis yang menelaah naskahnya sendiri, dan menolak penelaah yang STR/SIP-nya belum diverifikasi; status STR/SIP diambil dari verifikasi server, bukan dari isian penelaah. Tidak ada DOI dan tidak ada pengindeksan di sini.
+        PaperClinis memakai mesin naskah yang sudah ada di server: penulis mengirim, penelaah independen menelaah, editor memutuskan. Servernya menolak telaah yang ditulis AI, menolak penulis yang menelaah naskahnya sendiri, dan menolak penelaah yang STR/SIP-nya belum diverifikasi; status STR/SIP diambil dari verifikasi server, bukan dari isian penelaah. Daftar di bawah menampilkan naskah yang sudah terbit, naskah Anda sendiri, dan — bagi dokter dan verifikator — antrean telaah milik orang lain; akun pasien tidak melihat naskah yang belum terbit. Tidak ada DOI dan tidak ada pengindeksan di sini.
       </Prosa>
 
       <form

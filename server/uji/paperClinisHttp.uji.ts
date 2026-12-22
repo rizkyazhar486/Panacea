@@ -43,6 +43,20 @@ try {
   assert.equal(mine.status, 200)
   assert.ok((mine.body.manuscripts as { manuscriptId: string }[]).some((m) => m.manuscriptId === ms.manuscriptId))
 
+  // 3b. The review queue: a verified reviewer sees someone else's submitted manuscript, which is
+  //     the only way a reviewer can find work. This grants no new authority — recordIndependentReview
+  //     already lets a non-author reviewer review any manuscript — it only makes the queue findable.
+  const antrean = await call('GET', '/api/orchestration/manuscripts', reviewer.token)
+  assert.equal(antrean.status, 200)
+  assert.ok((antrean.body.manuscripts as { manuscriptId: string }[]).some((m) => m.manuscriptId === ms.manuscriptId),
+    'penelaah tidak melihat antrean telaah, jadi telaah tidak akan pernah bisa dimulai')
+
+  // 3c. A patient account is not a reviewer, so an unpublished manuscript stays out of their list.
+  const bukanPenelaah = await call('GET', '/api/orchestration/manuscripts', patient.token)
+  assert.equal(bukanPenelaah.status, 200)
+  assert.equal((bukanPenelaah.body.manuscripts as { manuscriptId: string }[]).some((m) => m.manuscriptId === ms.manuscriptId),
+    false, 'akun pasien melihat naskah yang belum terbit')
+
   // 4. A patient account cannot review and cannot decide.
   assert.deepEqual((await call('POST', `/api/orchestration/manuscripts/${ms.manuscriptId}/reviews`, patient.token,
     { recommendation: 'accept' })).body, { error: 'verifier_role_required' })
@@ -105,7 +119,7 @@ try {
   assert.notEqual((await call('POST', '/api/orchestration/manuscripts/ms_does_not_exist/decision', reviewer.token,
     { decision: 'PUBLISHED' })).status, 200)
 
-  console.log('paperclinis: submit, list, role gates, unverified refused, server-derived STR/SIP, AI review refused, no self-review, decision OK')
+  console.log('paperclinis: submit, list, review queue visible to reviewers only, role gates, unverified refused, server-derived STR/SIP, AI review refused, no self-review, decision OK')
 } finally {
   await running.stop()
 }
