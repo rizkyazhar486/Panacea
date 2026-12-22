@@ -32,16 +32,13 @@ function DeckGlyph({ glyph }: { glyph: FeatureGlyphId }) {
   )
 }
 
-function DeckMiniSpark({ kind, values, pct }: { kind: FeatureChartKind; values: readonly number[]; pct: number }) {
+function DeckMiniSpark({ kind, values }: { kind: FeatureChartKind; values: readonly number[] }) {
   if (kind === 'ring') {
     const r = 7
-    const c = 2 * Math.PI * r
-    const dash = (pct / 100) * c
     return (
       <svg viewBox="0 0 36 18" width="34" height="16" aria-hidden="true">
         <circle cx="9" cy="9" r={r} fill="none" stroke="currentColor" strokeOpacity="0.2" strokeWidth="2.2" />
-        <circle cx="9" cy="9" r={r} fill="none" stroke="#22d3ee" strokeWidth="2.2" strokeDasharray={`${dash.toFixed(1)} ${c.toFixed(1)}`} transform="rotate(-90 9 9)" />
-        <text x="19" y="12" fill="currentColor" fontSize="7.5" fontWeight="800" fontFamily="monospace">{pct}</text>
+        <circle cx="9" cy="9" r={r} fill="none" stroke="#22d3ee" strokeWidth="2.2" strokeDasharray="4.4 2.93" />
       </svg>
     )
   }
@@ -179,7 +176,7 @@ export function HomeCommandDeck() {
               >
                 <DeckGlyph glyph={vis.glyph} />
                 <span>{feature.label}</span>
-                <DeckMiniSpark kind={vis.chartKind} values={vis.chartValues} pct={vis.gaugePct} />
+                <DeckMiniSpark kind={vis.chartKind} values={vis.chartValues} />
               </Link>
             )
           })}
@@ -264,7 +261,7 @@ export function HomeCommandDeck() {
                               <span className="panacea-command-result-title">{feature.label}</span>
                               <span className="sr-only panacea-command-result-meta">{domainOf(feature)}</span>
                             </span>
-                            <DeckMiniSpark kind={vis.chartKind} values={vis.chartValues} pct={vis.gaugePct} />
+                            <DeckMiniSpark kind={vis.chartKind} values={vis.chartValues} />
                           </Link>
                         </li>
                       )

@@ -21,13 +21,13 @@ export type ReviewRecord = {
   termsAccepted: true; createdAt: string; supersedes: string | null; authorUserId: string | null
 }
 export type WithdrawalRecord = { id: string; type: 'withdrawal'; taskId: string; supersedes: string; createdAt: string; authorUserId: string }
-export type HumanReviewEntry = ReviewRecord | WithdrawalRecord
+export type HumanReviewEntry = ReviewRecord | WithdrawalRecord | import('./attestation.js').AttestationRecord
 
 export type Rejection =
   | 'ai-author-forbidden' | 'terms-not-accepted' | 'invalid-task' | 'invalid-version' | 'invalid-decision' | 'missing-scope'
   | 'invalid-checklist' | 'attribution-incomplete' | 'possible-patient-data' | 'authority-claim' | 'unknown-supersedes'
   | 'supersedes-other-task' | 'not-withdrawable' | 'not-author' | 'already-withdrawn' | 'invalid-clock'
-export type Result<T> = { ok: true; value: T } | { ok: false; reason: Rejection }
+export type Result<T, R = Rejection> = { ok: true; value: T } | { ok: false; reason: R }
 
 const TASK_ID = /^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+){1,6}$/
 const VERSION = /^[0-9a-f]{7,40}$/
@@ -39,7 +39,8 @@ const PATIENT_DATA = [/\b\d{16}\b/, /(?:\+62|\b0)8\d{8,11}\b/, /[^\s@]+@[^\s@]+\
 const AUTHORITY = /\b(?:clinically validated|approved for (?:clinical )?use|compliant|certified|licensed|legal(?:ly)? approved|consent (?:given|granted))\b/i
 
 const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '')
-const leaks = (s: string) => PATIENT_DATA.some((re) => re.test(s))
+export const leaksPatientData = (s: string) => PATIENT_DATA.some((re) => re.test(s))
+const leaks = leaksPatientData
 
 /** Validasi satu review baru terhadap aturan §3–§4. `history` = log saat ini (untuk `supersedes`). */
 export function createReview(input: ReviewInput, author: Author, history: readonly HumanReviewEntry[], at: string, id: string, supersedes: string | null = null): Result<ReviewRecord> {
@@ -69,7 +70,7 @@ export function createReview(input: ReviewInput, author: Author, history: readon
   if (freeText.some(leaks)) return { ok: false, reason: 'possible-patient-data' }
   if (AUTHORITY.test(scope)) return { ok: false, reason: 'authority-claim' }
   if (supersedes !== null) {
-    const prev = history.find((e) => e.id === supersedes && e.type === 'review')
+    const prev = history.find((e): e is ReviewRecord => e.id === supersedes && e.type === 'review')
     if (!prev) return { ok: false, reason: 'unknown-supersedes' }
     if (prev.taskId !== taskId) return { ok: false, reason: 'supersedes-other-task' }
   }
@@ -80,8 +81,9 @@ export function createReview(input: ReviewInput, author: Author, history: readon
 export function withdrawReview(reviewId: string, author: Author, history: readonly HumanReviewEntry[], at: string, id: string): Result<WithdrawalRecord> {
   if (author.kind !== 'human') return { ok: false, reason: 'ai-author-forbidden' }
   if (!Number.isFinite(Date.parse(at))) return { ok: false, reason: 'invalid-clock' }
-  const prev = history.find((e): e is ReviewRecord => e.id === reviewId && e.type === 'review')
-  if (!prev) return { ok: false, reason: 'unknown-supersedes' }
+  const found = history.find((e) => e.id === reviewId && (e.type === 'review' || e.type === 'attestation'))
+  if (!found || found.type === 'withdrawal') return { ok: false, reason: 'unknown-supersedes' }
+  const prev = found.type === 'review' ? found : { ...found, taskId: found.featureId }
   if (!prev.authorUserId) return { ok: false, reason: 'not-withdrawable' }
   if (prev.authorUserId !== author.userId) return { ok: false, reason: 'not-author' }
   if (history.some((e) => e.type === 'withdrawal' && e.supersedes === reviewId)) return { ok: false, reason: 'already-withdrawn' }

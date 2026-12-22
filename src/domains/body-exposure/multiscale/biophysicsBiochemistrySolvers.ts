@@ -642,11 +642,7 @@ export type CoupledOrganCascadeResult =
         readonly netFiltrationPressureMmHg: number
         readonly coupledGfrMlPerMin: number
       }
-      readonly metabolic: {
-        readonly filteredGlucoseLoadMgPerMin: number
-        readonly effectiveTmGMgPerMin: number
-        readonly glycosuriaMgPerMin: number
-      }
+      readonly metabolic: Extract<EndocrineMetabolicResult, { ok: true }>
       readonly provenance: SolverProvenance
     }
   | SolverFailure
@@ -672,6 +668,7 @@ export function computeCoupledOrganCascade(params: {
   readonly pBsMmHg?: number
   readonly piGcMmHg?: number
   readonly fastingGlucoseMgPerDl?: number
+  readonly fastingInsulinUuPerMl?: number
   readonly sglt2InhibitionFraction01?: number
 }): CoupledOrganCascadeResult {
   const patm = params.patmMmHg ?? 760
@@ -772,7 +769,7 @@ export function computeCoupledOrganCascade(params: {
   // 4. Renal GFR -> Metabolic Filtered Glucose & SGLT2 Coupling
   const met = computeEndocrineMetabolicHomeostasis({
     fastingGlucoseMgPerDl: glucose,
-    fastingInsulinUuPerMl: 8,
+    fastingInsulinUuPerMl: params.fastingInsulinUuPerMl === undefined ? 8 : params.fastingInsulinUuPerMl,
     gfrMlPerMin: gfr,
     sglt2InhibitionFraction01: sglt2Block,
   })
@@ -808,11 +805,7 @@ export function computeCoupledOrganCascade(params: {
       netFiltrationPressureMmHg: r2(nfp),
       coupledGfrMlPerMin: r2(gfr),
     },
-    metabolic: {
-      filteredGlucoseLoadMgPerMin: met.filteredGlucoseLoadMgPerMin,
-      effectiveTmGMgPerMin: met.effectiveTmGMgPerMin,
-      glycosuriaMgPerMin: met.glycosuriaMgPerMin,
-    },
+    metabolic: met,
     provenance: {
       equation: 'PAO2 -> Fick PaO2 -> Bohr P50(pH) -> Hill SaO2 -> CaO2(canonical) -> DO2=10·CO·CaO2 -> MAP(CO,SVR) -> Renal Autoregulation Pgc(MAP) -> Starling GFR -> SGLT2 Filtered Glucose',
       source: 'West Respiratory Physiology 11e; Boron & Boulpaep 3e; Guyton & Hall 14e; StatPearls Oxygen Transport (PMID 30855920)',
