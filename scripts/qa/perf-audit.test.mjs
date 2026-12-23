@@ -35,3 +35,18 @@ test('workflow builds production output and runs audit on all main PRs', () => {
   assert.equal((workflow.match(/scripts\/qa\/perf-stats\.mjs'/g) ?? []).length, 1, 'push watches perf stats')
   assert.match(workflow, /  pull_request:\n    branches: \[main\]\npermissions:/, 'PRs always run audit')
 })
+
+test('geometry audit uses fresh synthetic API and data after performance audit', () => {
+  const job = workflow.split('\n  perf-audit:')[1]
+  assert.ok(job.includes('exec node --import tsx src/index.ts'), 'track the actual server process')
+  assert.match(job, /start_api "\$RUNNER_TEMP\/perf-data\.json"/)
+  const perf = job.indexOf('node scripts/qa/perf-audit.mjs || rc=1')
+  const stop = job.indexOf('kill "$api" 2>/dev/null || true', perf)
+  const wait = job.indexOf('wait "$api" || true', stop)
+  const fresh = job.indexOf('start_api "$RUNNER_TEMP/f2-geometry-data.json"', wait)
+  const check = job.indexOf('node scripts/qa/home-hero-geometry.mjs || rc=1', fresh)
+  assert.ok(perf >= 0 && stop > perf && wait > stop && fresh > wait && check > fresh)
+  assert.match(job.slice(wait, fresh), /Previous synthetic API still responds/)
+  assert.match(job.slice(fresh, check), /if wait_api; then/)
+  assert.match(job.slice(check), /rc=1[\s\S]*exit \$rc/)
+})
