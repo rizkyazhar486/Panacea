@@ -69,7 +69,11 @@ async function open(page, hash) {
   await page.getByRole('button', { name: 'Notifications' }).first().waitFor({ timeout: 45000 })
   await settle(page)
 }
-const unfold = (page) => page.evaluate(() => { document.querySelectorAll('main details, [class*="home"] details').forEach((d) => { d.removeAttribute('name'); d.open = true }) })
+const unfold = (page) => page.evaluate(() => { document.querySelectorAll('main details, [class*="home"] details').forEach((d) => {
+  d.removeAttribute('name'); d.open = true
+  // An information bubble floats over its neighbours when open; leave those closed, a person would not open them all at once.
+  if ([...d.children].some((c) => c.tagName !== 'SUMMARY' && ['absolute', 'fixed'].includes(getComputedStyle(c).position))) d.open = false
+}) })
 const facts = (page) => page.evaluate(() => {
   const root = document.documentElement
   const text = document.body.innerText
@@ -120,8 +124,11 @@ async function walkSurface(role, viewport, surface) {
 const OBSERVE = () => {
   if (window.__walk) return
   const w = window.__walk = { noisy: new WeakSet(), learning: true, hits: 0 }
-  const mark = (list) => { for (const m of list) { const el = m.target.nodeType === 1 ? m.target : m.target.parentElement; if (!el) continue; if (w.learning) w.noisy.add(el); else if (!w.noisy.has(el)) w.hits += 1 } }
+  const mark = (list) => { for (const m of list) { if (m.attributeName === 'data-walk') continue; const el = m.target.nodeType === 1 ? m.target : m.target.parentElement; if (!el) continue; if (w.learning) w.noisy.add(el); else if (!w.noisy.has(el)) w.hits += 1 } }
   new MutationObserver(mark).observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true })
+  // Effects that leave the DOM alone: a carousel that scrolls, the print dialog, the clipboard.
+  document.addEventListener('scroll', (e) => { if (!w.learning && e.target !== document) w.hits += 1 }, true)
+  window.print = () => { w.hits += 1 }
   for (const store of [Storage.prototype]) { const set = store.setItem; store.setItem = function (...a) { if (!w.learning) w.hits += 1; return set.apply(this, a) } }
 }
 const listButtons = (page) => page.evaluate(() => {
@@ -130,7 +137,7 @@ const listButtons = (page) => page.evaluate(() => {
     const base = `${b.tagName}|${(b.getAttribute('aria-label') || b.innerText || b.title || '').trim().replace(/\s+/g, ' ').slice(0, 60)}`
     const n = (seen.get(base) ?? 0) + 1; seen.set(base, n)
     b.setAttribute('data-walk', `${base}|${n}`)
-    return { key: `${base}|${n}`, selected: b.getAttribute('aria-pressed') === 'true' || b.getAttribute('aria-selected') === 'true' || b.getAttribute('aria-current') === 'page' }
+    return { key: `${base}|${n}`, selected: b.getAttribute('aria-pressed') === 'true' || b.getAttribute('aria-selected') === 'true' || (b.hasAttribute('aria-current') && b.getAttribute('aria-current') !== 'false') }
   })
 })
 const REACH = async (el) => {
@@ -151,7 +158,7 @@ const REACH = async (el) => {
   }
   return { why }
 }
-async function pressButtons(role, viewport, surface) {
+async function pressButtons(role, viewport, surface, part = 0, parts = 1) {
   const where = `${role.role}/${viewport}/${surface.id}`
   // Reduced motion: decorative loops must not decide whether a control counts as pressable.
   const ctx = await context(role, viewport, { reducedMotion: 'reduce' })
@@ -164,14 +171,14 @@ async function pressButtons(role, viewport, surface) {
   ctx.on('page', (p) => { if (p !== page) { side += 1; p.close().catch(() => {}) } })
   const ready = async () => { await open(page, surface.hash); await unfold(page); await settle(page, 1200); await page.evaluate(OBSERVE); await page.waitForTimeout(1500); return listButtons(page) }
   try {
-    const all = await ready()
+    const all = (await ready()).filter((_, i) => i % parts === part)
     const started = Date.now()
     let dirty = false
     for (const b of all) {
       if (SKIP_BUTTON.test(b.key)) continue
       if (Date.now() - started > Number(process.env.QA_BUTTON_BUDGET_MS || 480000)) { report.buttons.push({ where, key: b.key, result: 'not reached (time budget)' }); continue }
       if (dirty) { await ready(); dirty = false }
-      await listButtons(page)
+      const now = await listButtons(page)
       let target = page.locator(`[data-walk=${JSON.stringify(b.key)}]`).first()
       if (!(await target.count()) || !(await target.isVisible())) { await ready(); target = page.locator(`[data-walk=${JSON.stringify(b.key)}]`).first() }
       if (!(await target.count())) { report.buttons.push({ where, key: b.key, result: 'gone' }); continue }
@@ -192,7 +199,7 @@ async function pressButtons(role, viewport, surface) {
       const after = await page.evaluate(() => ({ hash: location.hash, hits: window.__walk?.hits ?? 1, dialogs: document.querySelectorAll('[role="dialog"], dialog[open]').length, focusInput: ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) })).catch(() => ({ hash: '', hits: 1, dialogs: 0 }))
       if (!result) {
         const worked = after.hash !== before.hash || after.hits > 0 || after.dialogs !== before.dialogs || after.focusInput || network > n0 || side > s0
-        result = worked ? 'ok' : b.selected ? 'ok (already selected)' : 'DEAD'
+        result = worked ? 'ok' : (now.find((x) => x.key === b.key) ?? b).selected ? 'ok (already selected)' : /^BUTTON\|Reset/.test(b.key) ? 'not judged: a reset with nothing changed yet' : 'DEAD'
       }
       if (after.hash !== before.hash || after.dialogs !== before.dialogs) dirty = true
       report.buttons.push({ where, key: b.key, result })
@@ -251,10 +258,10 @@ try {
   }))
   await pool(linkJobs, 4)
 
-  await pool([
-    ...SURFACES.map((s) => () => pressButtons(ROLES[0], 'mobile', s)),
-    ...SURFACES.map((s) => () => pressButtons(ROLES[1], 'desktop', s)),
-  ], 3)
+  // Clinical and the widget board hold most of the controls, so they are shared out over several browser contexts.
+  const PARTS = { clinical: 4, 'home-tools': 2 }
+  const shared = (role, viewport) => SURFACES.flatMap((s) => Array.from({ length: PARTS[s.id] ?? 1 }, (_, i) => () => pressButtons(role, viewport, s, i, PARTS[s.id] ?? 1)))
+  await pool([...shared(ROLES[1], 'desktop'), ...shared(ROLES[0], 'mobile')], 4)
 
   await pool(['clinical', 'for-you'].flatMap((id) => ['button', 'enter'].map((how) => () => ask(ROLES[0], SURFACES.find((s) => s.id === id), how))), 2)
 } finally {

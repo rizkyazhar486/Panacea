@@ -171,9 +171,9 @@ export function ForYouHub() {
   }, [score])
 
   const saveBudget = () => {
-    if (typeof window !== 'undefined' && budget.trim()) {
-      window.localStorage.setItem('pm_for_you_budget_note', budget.trim())
-    }
+    // An emptied note is a change too: without the removal it said "Saved" and the old note came back on the next visit.
+    if (budget.trim()) window.localStorage.setItem('pm_for_you_budget_note', budget.trim())
+    else window.localStorage.removeItem('pm_for_you_budget_note')
     setSaved(true)
     window.setTimeout(() => setSaved(false), 1200)
   }
