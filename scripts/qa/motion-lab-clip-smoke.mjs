@@ -32,13 +32,28 @@ async function openLab(options, { webgl = true } = {}) {
   page.setDefaultTimeout(60_000)
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
-  await page.goto(url, { waitUntil: 'domcontentloaded' })
-  await page.getByRole('button', { name: 'Motion biomechanics', exact: true }).click()
+  const start = Date.now()
+  const step = (text) => console.log(`${((Date.now() - start) / 1000).toFixed(0)} s: ${text}`)
   const lab = page.locator('[data-biomechanics-motion-lab="v1"]')
-  await lab.locator('input[type="file"]').setInputFiles(clip)
-  await lab.getByText(/ready\. Duration 3\.\d seconds/).waitFor({ state: 'attached' })
-  await lab.getByRole('button', { name: 'Analyze motion' }).click()
-  await analysisEnd(page, lab, errors)
+  try {
+    await page.goto(url, { waitUntil: 'domcontentloaded' })
+    await page.getByRole('button', { name: 'Motion biomechanics', exact: true }).click()
+    await lab.waitFor({ state: 'attached' })
+    step('lab open')
+    // The atlas on the same page loads its models on the main thread, which in software WebGL can hold up the file input.
+    await page.getByText('Loading anatomy', { exact: false }).first().waitFor({ state: 'hidden', timeout: 120_000 })
+    step('atlas loaded')
+    await lab.locator('input[type="file"]').setInputFiles(clip)
+    await lab.getByText(/ready\. Duration 3\.\d seconds/).waitFor({ state: 'attached' })
+    step('clip loaded')
+    await lab.getByRole('button', { name: 'Analyze motion' }).click()
+    await analysisEnd(page, lab, errors)
+  } catch (error) {
+    step(`stopped; page errors: ${errors.join(' | ') || 'none'}`)
+    await page.screenshot({ path: `${out}/open-failure.png` }).catch(() => {})
+    await context.close()
+    throw error
+  }
   return { context, page, lab, errors }
 }
 
