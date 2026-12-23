@@ -291,5 +291,6 @@ for (const b of report.buttons) if (!b.result.startsWith('ok')) reasons[b.result
 note('why not pressed (count)', Object.entries(reasons).sort((a, b) => b[1] - a[1]).map(([why, n]) => `${n} x ${why}`))
 note('buttons not pressed', report.buttons.filter((b) => !b.result.startsWith('ok') && b.result !== 'DEAD').map((b) => `${b.where} ${b.key}: ${b.result}`))
 note('script errors on linked pages', report.links.filter((l) => l.errors.length).map((l) => `${l.where}: ${l.errors[0]}`))
+note('pages that needed a second try to open', slowStarts)
 note('targets under 24px on mobile', [...new Set(report.surfaces.flatMap((x) => x.small.map((t) => `${x.where.split('/')[2]}: ${t}`)))])
 process.exitCode = report.failures.length ? 1 : 0
