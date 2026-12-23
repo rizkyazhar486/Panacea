@@ -3,11 +3,8 @@ import { BatasKlaimKesehatan } from '../components/BatasKlaimKesehatan'
 
 export function DeviceSyncHub() {
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-3 pb-10">
-      <DeviceQuickSyncCard />
-      <div className="flex justify-end px-1">
-        <BatasKlaimKesehatan permukaan="wellness.health-profile" />
-      </div>
+    <div className="mx-auto w-full max-w-[1580px] space-y-4 pb-10">
+      <DeviceQuickSyncCard headerBadge={<BatasKlaimKesehatan permukaan="wellness.health-profile" className="inline-block" />} />
     </div>
   )
 }

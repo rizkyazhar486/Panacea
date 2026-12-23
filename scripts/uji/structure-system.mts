@@ -2,7 +2,7 @@
 // yang tidak tercakup harus berkata begitu — tidak meminjam sistem tetangga.
 //   - aturan diuji berpasangan (yang diterima hanya berbeda pada kondisi yang menolak);
 //   - cakupan diukur pada indeks tubuh SUNGGUHAN (src/lib/bodyIndex.gen.ts) dan dikunci sebagai ratchet:
-//     enam lapisan 100% terpetakan ke tepat satu sistem; visceral ≤29 tak terpetakan, ≤1 ambigu (pankreas).
+//     enam lapisan 100% terpetakan ke tepat satu sistem; visceral 0 tak terpetakan, 1 ambigu (pankreas).
 import assert from 'node:assert/strict'
 import { INDEKS_TUBUH } from '../../src/lib/bodyIndex.gen.ts'
 import { MAX_STRUCTURE_NAME_LENGTH, systemsForStructure } from '../../src/domains/body-exposure/engine/system-physiology/structureSystem.ts'
@@ -30,8 +30,8 @@ gagal('menerima_seri_tepat_menyimpan_semua_sistem_berurutan_kanonik', () => {
 })
 
 gagal('menerima_berkas_menentukan_kandidat', () => {
-  // "pelvis" adalah petunjuk kerangka; di berkas visceral ia bukan petunjuk apa pun.
-  assert.deepEqual(sistem('Renal pelvis', 'visceral'), { ok: true, systems: [], basis: 'unmatched' })
+  // "pelvis" adalah petunjuk kerangka; di berkas visceral hanya "renal pelvis" yang petunjuk (urinarius).
+  assert.deepEqual(sistem('Renal pelvis', 'visceral'), { ok: true, systems: ['urinary'], basis: 'hint' })
   assert.deepEqual(sistem('Pelvis', 'skeletal'), { ok: true, systems: ['musculoskeletal'], basis: 'hint' }, 'berpasangan: di berkas kerangka ia petunjuk')
 })
 
@@ -42,9 +42,11 @@ gagal('menerima_pengecualian_bernama_hanya_di_berkas_saraf', () => {
 })
 
 gagal('menerima_bawaan_berkas_dan_pemilik_tunggal', () => {
-  assert.deepEqual(sistem('Hippocampus', 'nervous'), { ok: true, systems: ['nervous'], basis: 'file-default' })
+  assert.deepEqual(sistem('Nucleus proprius', 'nervous'), { ok: true, systems: ['nervous'], basis: 'file-default' })
+  assert.deepEqual(sistem('Hippocampus', 'nervous'), { ok: true, systems: ['nervous'], basis: 'hint' }, 'berpasangan: hipokampus kini punya target sendiri')
   assert.deepEqual(sistem('Adductor longus', 'muscular'), { ok: true, systems: ['musculoskeletal'], basis: 'file-default' })
-  assert.deepEqual(sistem('Left coronary artery', 'cardiovascular'), { ok: true, systems: ['cardiovascular'], basis: 'single-owner' })
+  assert.deepEqual(sistem('Splenic artery', 'cardiovascular'), { ok: true, systems: ['cardiovascular'], basis: 'single-owner' })
+  assert.deepEqual(sistem('Left coronary artery', 'cardiovascular'), { ok: true, systems: ['cardiovascular'], basis: 'hint' }, 'berpasangan: koroner kini punya target sendiri')
   assert.deepEqual(sistem('Femur', 'skeletal'), { ok: true, systems: ['musculoskeletal'], basis: 'hint' })
   assert.deepEqual(sistem('Spleen', 'lymphoid'), { ok: true, systems: ['lymphatic-immune'], basis: 'hint' })
   // surface.glb ditandai allSourceNodes: petunjuknya ("surface") tidak dipakai, pemilik tunggal yang menentukan.
@@ -53,7 +55,21 @@ gagal('menerima_bawaan_berkas_dan_pemilik_tunggal', () => {
 })
 
 gagal('menolak_tanpa_menebak_di_berkas_banyak_pemilik', () => {
-  assert.deepEqual(sistem('Greater omentum', 'visceral'), { ok: true, systems: [], basis: 'unmatched' })
+  assert.deepEqual(sistem('Struktur tanpa nama', 'visceral'), { ok: true, systems: [], basis: 'unmatched' })
+  assert.deepEqual(sistem('Greater omentum', 'visceral'), { ok: true, systems: ['digestive'], basis: 'hint' }, 'berpasangan: omentum punya petunjuk')
+})
+
+gagal('anatomi_lengkap_tiap_sistem', () => {
+  assert.deepEqual(sistem('Adenohypophysis', 'visceral').systems, ['endocrine'], 'hipofisis → endokrin')
+  assert.deepEqual(sistem('Pineal gland', 'visceral').systems, ['endocrine'])
+  assert.deepEqual(sistem('Pleura', 'visceral').systems, ['respiratory'])
+  assert.deepEqual(sistem('Parotid gland', 'visceral').systems, ['digestive'])
+  assert.deepEqual(sistem('Pancreatic duct', 'visceral').systems, ['digestive'], 'saluran pankreas eksokrin, bukan endokrin')
+  assert.deepEqual(sistem('Vermiform appendix', 'visceral').systems, ['digestive'])
+  assert.deepEqual(sistem('Oropharynx', 'visceral').systems, ['sensory-ent'], 'faring → THT')
+  assert.deepEqual(sistem('Seminal gland', 'visceral').systems, ['reproductive'])
+  assert.deepEqual(sistem('Vestibulocochlear nerve (VIII)', 'nervous').systems, ['sensory-ent'], 'saraf telinga → indra, seperti saraf optik')
+  assert.deepEqual(sistem('Vagus nerve (X)', 'nervous').systems, ['nervous'], 'berpasangan: saraf kranial lain tetap saraf')
 })
 
 gagal('menerima_tanpa_peduli_huruf_dan_spasi', () => {
@@ -109,9 +125,9 @@ gagal('cakupan_indeks_nyata', () => {
     assert.equal(catat.satu, catat.total, `${lapisan}: ${catat.total - catat.satu} struktur tidak terpetakan ke tepat satu sistem (${[...catat.ambigu, ...catat.kosong].slice(0, 5).join(', ')})`)
   }
   const visceral = perLapisan.visceral
-  assert.ok(visceral.kosong.length <= 29, `visceral tak terpetakan naik ke ${visceral.kosong.length} (batas 29, hanya boleh turun)`)
+  assert.deepEqual(visceral.kosong, [], 'setiap struktur visceral punya sistem')
   assert.deepEqual(visceral.ambigu, ['Pancreas'], 'satu-satunya struktur ambigu adalah pankreas')
-  assert.ok(visceral.satu >= 72, `visceral terpetakan turun ke ${visceral.satu} (terukur 72)`)
+  assert.equal(visceral.satu, visceral.total - 1, 'semua visceral kecuali pankreas tepat satu sistem')
 })
 
-console.log('structure → system: hint/longest/tie/file/exception rules paired; real index — 6 layers fully mapped, visceral ≤29 unmapped, 1 ambiguous (pancreas)')
+console.log('structure → system: hint/longest/tie/file/exception rules paired; real index — 6 layers fully mapped, visceral 0 unmapped, 1 ambiguous (pancreas)')

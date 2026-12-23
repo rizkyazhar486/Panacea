@@ -6,6 +6,7 @@ import {
   getGlobalOperationUniverseStats,
 } from '../../lib/globalOperationUniverse'
 import { UniversalOperationSimulationConsole } from './UniversalOperationSimulationConsole'
+import { SearchableSelect } from '../ui/SearchableSelect'
 
 export function GlobalOperationUniverseCoverage() {
   const stats = useMemo(() => getGlobalOperationUniverseStats(ALL_SURGICAL_PROCEDURES), [])
@@ -59,11 +60,11 @@ export function GlobalOperationUniverseCoverage() {
           </div>
           <label className="min-w-0 sm:w-[360px]">
             <span className="sr-only">Choose generic operation</span>
-            <select value={genericId} onChange={(event) => setGenericId(event.target.value)} className="dark h-11 w-full rounded-2xl border border-white/10 bg-[#07111a] px-3 text-xs font-bold text-white outline-none">
+            <SearchableSelect value={genericId} onChange={(event) => setGenericId(event.target.value)} className="dark h-11 w-full rounded-2xl border border-white/10 bg-[#07111a] px-3 text-xs font-bold text-white outline-none">
               {GLOBAL_GENERIC_OPERATION_PROCEDURES.map((item) => (
                 <option key={item.id} value={item.id}>{item.name} · {item.domain}</option>
               ))}
-            </select>
+            </SearchableSelect>
           </label>
         </div>
         {genericProcedure && (

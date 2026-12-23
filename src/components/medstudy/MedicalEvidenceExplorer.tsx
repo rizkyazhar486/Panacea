@@ -11,6 +11,7 @@ import {
   type BridgeEvidenceRef,
 } from '../../lib/knowledgeBridgeHandoff'
 import { BatasKlaimKesehatan } from '../BatasKlaimKesehatan'
+import { SearchableSelect } from '../ui/SearchableSelect'
 
 type SourceKey = 'all' | 'literature' | 'ontology' | 'trials' | 'drugLabels'
 
@@ -213,10 +214,10 @@ export function MedicalEvidenceExplorer({
                 <span className="rounded-full bg-white px-2.5 py-1 text-[9px] font-black text-emerald-800 dark:bg-white/10 dark:text-emerald-200">{bridgeEvidence.length}/8 selected</span>
               </div>
               <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_auto]">
-                <select value={selectedKey} onChange={(event) => setSelectedKey(event.target.value)} className="min-h-10 min-w-0 rounded-xl border border-emerald-200 bg-white px-3 text-[10px] font-semibold text-neutral-800 outline-none dark:border-emerald-400/20 dark:bg-neutral-950 dark:text-white" aria-label="Choose evidence to send to Knowledge Bridge">
+                <SearchableSelect value={selectedKey} onChange={(event) => setSelectedKey(event.target.value)} className="min-h-10 min-w-0 rounded-xl border border-emerald-200 bg-white px-3 text-[10px] font-semibold text-neutral-800 outline-none dark:border-emerald-400/20 dark:bg-neutral-950 dark:text-white" aria-label="Choose evidence to send to Knowledge Bridge">
                   <option value="">Choose a source from these results…</option>
                   {evidenceOptions.map((item) => <option key={item.key} value={item.key}>{item.source} · {item.title.slice(0, 100)}</option>)}
-                </select>
+                </SearchableSelect>
                 <button type="button" disabled={!selectedKey || bridgeEvidence.length >= 8} onClick={addSelectedEvidence} className="rounded-xl bg-emerald-700 px-4 py-2.5 text-[10px] font-black text-white disabled:opacity-40">Add source</button>
               </div>
               {bridgeEvidence.length > 0 && (

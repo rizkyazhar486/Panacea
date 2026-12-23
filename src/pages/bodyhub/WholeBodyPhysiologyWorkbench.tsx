@@ -1,4 +1,8 @@
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
+import { Fold } from '../../shared/ui/Fold'
+import { WhenOpened } from '../../shared/ui/WhenOpened'
+
+const Temporal4DAndInverseDynamicsPanel = lazy(() => import('./Temporal4DAndInverseDynamicsPanel'))
 import {
   WHOLE_BODY_COUPLING_LOOPS,
   WHOLE_BODY_PHYSIOLOGY_BOUNDARY,
@@ -153,9 +157,10 @@ export default function WholeBodyPhysiologyWorkbench() {
                 </div>
 
                 <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <button type="button" className="min-h-10 rounded-2xl border border-cyan-300/35 bg-cyan-300/[.1] px-3 text-[10px] font-black text-cyan-100">
+                  {/* The selected system is where the graph starts; it does nothing when pressed, so it is not a button. */}
+                  <span aria-current="true" className="inline-flex min-h-10 items-center rounded-2xl border border-cyan-300/35 bg-cyan-300/[.1] px-3 text-[10px] font-black text-cyan-100">
                     {selectedSystem.shortLabel}
-                  </button>
+                  </span>
                   <span className="text-white/25">→</span>
                   {connectedSystems.map((system) => (
                     <button
@@ -264,6 +269,16 @@ export default function WholeBodyPhysiologyWorkbench() {
               <NeuroFascicularReflexDeck />
             </div>
           )}
+
+          <div className="mt-3">
+            <Fold label="4D Temporal Axis · 24h Circadian & 0–100y Lifespan">
+              <WhenOpened>
+                <Suspense fallback={<div className="p-3 text-xs text-cyan-200">Loading 4D Temporal Physiology…</div>}>
+                  <Temporal4DAndInverseDynamicsPanel initialMode="temporal" />
+                </Suspense>
+              </WhenOpened>
+            </Fold>
+          </div>
 
           <div className="mt-3 rounded-2xl border border-white/8 bg-black/25 p-3 text-[9px] leading-relaxed text-white/40">
             <span className="font-black text-white/60">Boundary:</span> {WHOLE_BODY_PHYSIOLOGY_BOUNDARY}

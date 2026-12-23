@@ -38,6 +38,8 @@ export interface Citra {
   jarakPiksel?: [number, number]
   tebalIrisMm?: number
   nomorIris?: number
+  bitTersimpan?: number
+  bitTertinggi?: number
   /** Keempat UID ini dipertahankan apa adanya untuk identitas dan batas registrasi. */
   sopInstanceUid?: string
   studyInstanceUid?: string
@@ -94,6 +96,8 @@ const T = {
   fotometrik: tagDari(0x0028, 0x0004),
   jarakPiksel: tagDari(0x0028, 0x0030),
   bitDialokasikan: tagDari(0x0028, 0x0100),
+  bitTersimpan: tagDari(0x0028, 0x0101),
+  bitTertinggi: tagDari(0x0028, 0x0102),
   representasiPiksel: tagDari(0x0028, 0x0103),
   pusatJendela: tagDari(0x0028, 0x1050),
   lebarJendela: tagDari(0x0028, 0x1051),
@@ -223,6 +227,25 @@ function angkaJamak(dv: DataView, u: Unsur | undefined, minimum: number): number
   return values
 }
 
+/**
+ * Ekstrak nilai piksel sesuai DICOM PS3.5 §8.1.1 & §8.2: menggeser ke posisi
+ * Bit Tertinggi (HighBit), menutupi tepat BitsStored bit (membuang overlay / bit
+ * cadangan di luar BitsStored), lalu memperluas tanda bila PixelRepresentation = 1.
+ */
+export function ekstrakPikselDicom(
+  rawUint: number,
+  bitTersimpan: number,
+  bitTertinggi: number,
+  bertanda: boolean,
+): number {
+  const geser = bitTertinggi - (bitTersimpan - 1)
+  const topeng = (1 << bitTersimpan) - 1
+  const nilaiBit = (rawUint >>> geser) & topeng
+  if (!bertanda) return nilaiBit
+  const bitTanda = 1 << (bitTersimpan - 1)
+  return (nilaiBit & bitTanda) !== 0 ? nilaiBit - (1 << bitTersimpan) : nilaiBit
+}
+
 export function bacaDicom(buffer: ArrayBuffer): Hasil<Citra> {
   if (buffer.byteLength < 140) return { ok: false, alasan: 'File is too small to be a DICOM image' }
   const dv = new DataView(buffer)
@@ -272,7 +295,19 @@ export function bacaDicom(buffer: ArrayBuffer): Hasil<Citra> {
   if (bitAlokasi !== 8 && bitAlokasi !== 16) {
     return { ok: false, alasan: `Unsupported bit depth (${bitAlokasi} bits allocated)` }
   }
-  const bertanda = (angka(dv, ds.get(T.representasiPiksel)) ?? 0) === 1
+  const bitTersimpan = angka(dv, ds.get(T.bitTersimpan)) ?? bitAlokasi
+  if (!Number.isInteger(bitTersimpan) || bitTersimpan < 1 || bitTersimpan > bitAlokasi) {
+    return { ok: false, alasan: `Invalid BitsStored (${bitTersimpan}) for BitsAllocated (${bitAlokasi})` }
+  }
+  const bitTertinggi = angka(dv, ds.get(T.bitTertinggi)) ?? (bitTersimpan - 1)
+  if (!Number.isInteger(bitTertinggi) || bitTertinggi < bitTersimpan - 1 || bitTertinggi >= bitAlokasi) {
+    return { ok: false, alasan: `Invalid HighBit (${bitTertinggi}) for BitsStored (${bitTersimpan}) and BitsAllocated (${bitAlokasi})` }
+  }
+  const rep = angka(dv, ds.get(T.representasiPiksel)) ?? 0
+  if (rep !== 0 && rep !== 1) {
+    return { ok: false, alasan: `Unsupported PixelRepresentation (${rep})` }
+  }
+  const bertanda = rep === 1
   const oktetPerPiksel = bitAlokasi / 8
   const bingkai = Math.max(1, Math.floor(angka(dv, ds.get(T.jumlahBingkai)) ?? 1))
   const perBingkai = baris * kolom
@@ -284,14 +319,18 @@ export function bacaDicom(buffer: ArrayBuffer): Hasil<Citra> {
 
   const kemiringan = angka(dv, ds.get(T.kemiringan)) ?? 1
   const intersep = angka(dv, ds.get(T.intersep)) ?? 0
+  const geser = bitTertinggi - (bitTersimpan - 1)
+  const topeng = (1 << bitTersimpan) - 1
+  const bitTanda = 1 << (bitTersimpan - 1)
+  const rentangTanda = 1 << bitTersimpan
 
   const nilai = new Float32Array(total)
   let minimum = Infinity, maksimum = -Infinity
   for (let i = 0; i < total; i++) {
     const off = piksel.awal + i * oktetPerPiksel
-    const mentah = oktetPerPiksel === 1
-      ? (bertanda ? dv.getInt8(off) : dv.getUint8(off))
-      : (bertanda ? dv.getInt16(off, true) : dv.getUint16(off, true))
+    const rawUint = oktetPerPiksel === 1 ? dv.getUint8(off) : dv.getUint16(off, true)
+    const nilaiBit = (rawUint >>> geser) & topeng
+    const mentah = bertanda && (nilaiBit & bitTanda) !== 0 ? nilaiBit - rentangTanda : nilaiBit
     const v = mentah * kemiringan + intersep
     nilai[i] = v
     if (v < minimum) minimum = v
@@ -318,6 +357,8 @@ export function bacaDicom(buffer: ArrayBuffer): Hasil<Citra> {
       jarakPiksel: jarak ? [jarak[0], jarak[1]] : undefined,
       tebalIrisMm: angka(dv, ds.get(T.tebalIris)),
       nomorIris: angka(dv, ds.get(T.nomorIris)),
+      bitTersimpan,
+      bitTertinggi,
       sopInstanceUid: teks(dv, ds.get(T.sopInstanceUid)),
       studyInstanceUid: teks(dv, ds.get(T.studyInstanceUid)),
       seriesInstanceUid: teks(dv, ds.get(T.seriesInstanceUid)),

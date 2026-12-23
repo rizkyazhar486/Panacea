@@ -327,3 +327,26 @@ export function computeRepeatedMeasuresAnova(
       'Repeated-measures longitudinal ANOVA across matched multi-system indices. Exploratory statistical feedback; not clinician-reviewed.',
   }
 }
+
+/**
+ * Reads groups the user typed, one per line as `Label: 64, 62, 66`. Lines without a colon or without a
+ * single number are reported back instead of being dropped silently.
+ */
+export function parseAnovaGroupsText(text: string): { readonly groups: AnovaGroupSample[]; readonly rejectedLines: string[] } {
+  const groups: AnovaGroupSample[] = []
+  const rejectedLines: string[] = []
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim()
+    if (!line) continue
+    const colon = line.indexOf(':')
+    const values = colon > 0
+      ? line.slice(colon + 1).split(/[,;\s]+/).filter(Boolean).map(Number)
+      : []
+    if (colon <= 0 || values.length === 0 || values.some((v) => !Number.isFinite(v))) {
+      rejectedLines.push(line)
+      continue
+    }
+    groups.push({ label: line.slice(0, colon).trim(), values })
+  }
+  return { groups, rejectedLines }
+}

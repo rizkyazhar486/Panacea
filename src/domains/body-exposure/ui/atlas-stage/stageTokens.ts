@@ -116,12 +116,26 @@ export const subtleButton: CSSProperties = {
  * Static text, scoped to the stage root; no user data is ever interpolated into it.
  */
 export const STAGE_CSS = `
-[data-atlas-stage] .as-root { height: calc(100vh - 104px); height: calc(100dvh - 104px); }
+[data-atlas-stage] .as-root { min-height: 0; height: auto; }
 [data-atlas-stage] button, [data-atlas-stage] input { font: inherit; }
 [data-atlas-stage] .as-focus:focus-visible { outline: 2px solid ${TONE.ref}; outline-offset: 2px; }
+[data-atlas-projection="phone"] .as-scale-pick { max-width: 132px; text-overflow: ellipsis; }
 [data-atlas-stage] .as-root input.as-search-input { background-color: transparent !important; border-color: transparent !important; }
 [data-atlas-stage] .as-field:focus-within { border-color: ${TONE.ref}; box-shadow: 0 0 0 2px rgba(92, 214, 255, 0.3); }
 [data-atlas-stage] .as-hover:hover { border-color: ${TONE.lineStrong}; background: rgba(148, 197, 255, 0.12); }
+[data-atlas-spatial-dock]:empty { display: none; }
+[data-atlas-spatial-dock] [data-spatial-panel] {
+  position: absolute;
+  z-index: 20;
+  right: 14px;
+  bottom: calc(100% + 8px);
+  width: min(14rem, calc(100vw - 2rem));
+  max-height: min(26rem, var(--atlas-spatial-room));
+}
+[data-atlas-spatial-dock="down"] [data-spatial-panel] {
+  top: calc(100% + 8px);
+  bottom: auto;
+}
 [data-atlas-stage] .as-scroll { scrollbar-width: none; }
 [data-atlas-stage] .as-scroll::-webkit-scrollbar { display: none; }
 [data-atlas-stage] .as-panel-scroll { scrollbar-width: thin; scrollbar-color: rgba(148, 197, 255, 0.3) transparent; }

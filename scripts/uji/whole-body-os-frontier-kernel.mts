@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { buildCockpitReadout } from '../../src/domains/personal-health/engine/bodyCockpitReadout.ts'
 import {
   buildSystemBoard,
@@ -112,7 +112,11 @@ for (const file of [
   assert.doesNotMatch(txt, /<video[^>]*autoPlay/s, `${file} must not force autoPlay looping videos`)
 }
 const analyzer = readFileSync('src/app/BodyAnalyzerPage.tsx', 'utf8')
-assert.match(analyzer, /BodyAnalysisCommandDeck/)
+// Body analysis runs inside the Body superpage stage itself, not behind a text deck of links to other pages.
+assert.doesNotMatch(analyzer, /BodyAnalysisCommandDeck/)
+// The same stage as /body-exposure and /fitness-hub, scale ladder included, never a second copy of it.
+assert.match(analyzer, /<BodyAtlasStage focusSystem=\{system\} \/>/)
 assert.doesNotMatch(analyzer, /omniscience/i)
+assert.equal(existsSync('src/components/bodyhub/BodyAnalysisCommandDeck.tsx'), false, 'the text deck stays deleted, not parked')
 
 console.log('whole-body-os-frontier-kernel: OK')

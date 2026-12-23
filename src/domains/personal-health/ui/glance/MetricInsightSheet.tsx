@@ -87,14 +87,49 @@ export function MetricInsightContent({ metricId, series, today, boundary, onNavi
   )
 
   return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 16, color: ink.ink }}>
-        <div ref={heroRef} tabIndex={-1} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: 10, outline: 'none' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14, color: ink.ink }}>
+        <div
+          ref={heroRef}
+          tabIndex={-1}
+          data-pmd-native="true"
+          className="focus:outline-none focus-visible:outline-none"
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+            outline: 'none',
+            boxShadow: 'none',
+          }}
+        >
           <div style={{ minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 6 }}>
-              <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 3, background: hue, alignSelf: 'center' }} />
-              <span style={{ fontSize: 40, fontWeight: 800, letterSpacing: '-.03em', lineHeight: 1 }}>{latest ? withUnit(latest.value, metric.digits, '') : '—'}</span>
-              {latest && metric.unit && <span style={{ fontSize: 14, fontWeight: 700, color: ink.secondary }}>{metric.unit}</span>}
-            </div>
+            {latest ? (
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+                <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 999, background: hue, alignSelf: 'center' }} />
+                <span style={{ fontSize: 40, fontWeight: 800, letterSpacing: '-.03em', lineHeight: 1 }}>{withUnit(latest.value, metric.digits, '')}</span>
+                {metric.unit && <span style={{ fontSize: 14, fontWeight: 700, color: ink.secondary }}>{metric.unit}</span>}
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                <span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: 999, background: hue }} />
+                <span style={{ fontSize: 22, fontWeight: 700, letterSpacing: '-.02em', lineHeight: 1.15, color: ink.ink }}>
+                  No data yet
+                </span>
+                <span
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 600,
+                    padding: '2px 8px',
+                    borderRadius: 999,
+                    background: dark ? 'rgba(255,255,255,.08)' : '#f1f5f9',
+                    color: ink.secondary,
+                  }}
+                >
+                  90d window
+                </span>
+              </div>
+            )}
             <div style={{ marginTop: 6, fontSize: 12, color: ink.muted }}>
               {/* No source is named: the daily history keeps numbers only, and the vitals' single `source` names the
                   last sync of the whole snapshot, not the device behind this signal. */}
@@ -105,10 +140,30 @@ export function MetricInsightContent({ metricId, series, today, boundary, onNavi
         </div>
 
         {!latest ? (
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, padding: '14px 16px 4px', borderRadius: 16, border: `1px dashed ${ink.grid}`, fontSize: 14, lineHeight: 1.5, color: ink.secondary }}>
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'flex-start',
+              gap: 12,
+              padding: '14px 16px',
+              borderRadius: 16,
+              background: dark ? 'rgba(255,255,255,.04)' : '#f8fafc',
+              border: `1px solid ${ink.grid}`,
+              fontSize: 13,
+              lineHeight: 1.5,
+              color: ink.secondary,
+            }}
+          >
             <span>Nothing to chart yet — a missing day is shown as missing, never as zero.</span>
             {/* On its own line at full touch height, not a small link inside the sentence. */}
-            <Link to="/health-data" onClick={onNavigate} style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center', color: ink.ink, fontWeight: 700 }}>
+            <Link
+              to="/health-data"
+              onClick={onNavigate}
+              data-pmd-native="true"
+              className="inline-flex min-h-[40px] items-center justify-center rounded-xl px-4 text-xs font-semibold text-white transition hover:brightness-95 active:scale-[0.98]"
+              style={{ backgroundColor: '#00a857', color: '#ffffff', textDecoration: 'none' }}
+            >
               Connect or import device data →
             </Link>
           </div>
@@ -184,10 +239,28 @@ export function MetricInsightContent({ metricId, series, today, boundary, onNavi
         )}
 
         <p style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: ink.muted }}>{metric.about} {INSIGHT_BOUNDARY}</p>
-        {boundary}
-        <Link to={metric.deepLink} onClick={onNavigate} style={{ alignSelf: 'flex-start', minHeight: 44, display: 'inline-flex', alignItems: 'center', fontSize: 14, fontWeight: 800, color: ink.ink }}>
-          Open the {metric.label} page →
-        </Link>
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 10,
+            paddingTop: 10,
+            borderTop: `1px solid ${ink.grid}`,
+          }}
+        >
+          <Link
+            to={metric.deepLink}
+            onClick={onNavigate}
+            data-pmd-native="true"
+            className="inline-flex min-h-[38px] items-center rounded-xl border border-black/10 bg-slate-50 px-3.5 text-xs font-semibold transition hover:border-emerald-500/40 hover:bg-emerald-50/50 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10"
+            style={{ color: ink.ink, textDecoration: 'none' }}
+          >
+            Open the {metric.label} page →
+          </Link>
+          {boundary && <div className="shrink-0">{boundary}</div>}
+        </div>
       </div>
   )
 }
@@ -201,7 +274,7 @@ export function MetricInsightSheet({ onClose, ...content }: MetricInsightSheetPr
       title={metric?.label ?? 'Not available'}
       subtitle={metric ? 'Your recorded history' : undefined}
       ariaLabel={metric ? `${metric.label}: your recorded history` : 'Signal not available'}
-      maxWidth="xl"
+      maxWidth="lg"
     >
       <MetricInsightContent {...content} onNavigate={onClose} />
     </AdaptiveDialog>

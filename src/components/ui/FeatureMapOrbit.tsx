@@ -38,7 +38,7 @@ type IconComponent = ComponentType<{ size?: number }>
 export type FeatureMapOrbitProps = { icons: Readonly<Record<SuperPageId, IconComponent>>; hub?: SuperPageId }
 
 const WORLD_COLORS: Readonly<Record<SuperPageId, string>> = {
-  human: '#22d3ee', health: '#34d399', clinical: '#fb7185', explore: '#a78bfa', simulate: '#fbbf24', records: '#60a5fa', 'for-you': '#f472b6',
+  home: '#22d3ee', body: '#34d399', clinical: '#fb7185', 'for-you': '#f472b6',
 }
 
 const SOCIAL_HUB_WIDGETS: ReadonlyArray<{ to: string; short: string; color: string; glyph: FeatureGlyphId }> = [
@@ -57,14 +57,13 @@ export function FeatureGlyphSvg({ glyph, size = 18 }: { glyph: FeatureGlyphId; s
   )
 }
 
-export function FeatureMiniChart({ kind, values, pct, color = '#22d3ee' }: { kind: FeatureChartKind; values: readonly number[]; pct: number; color?: string }) {
+export function FeatureMiniChart({ kind, values, color = '#22d3ee' }: { kind: FeatureChartKind; values: readonly number[]; color?: string }) {
   if (kind === 'ring') {
-    const r = 9, c = 2 * Math.PI * r, dash = (Math.max(15, Math.min(98, pct)) / 100) * c
+    const r = 9
     return (
       <svg viewBox="0 0 48 24" width="46" height="22" aria-hidden="true" focusable="false">
         <circle cx="13" cy="12" r={r} fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="2.6" />
-        <circle cx="13" cy="12" r={r} fill="none" stroke={color} strokeWidth="2.6" strokeLinecap="round" strokeDasharray={`${dash.toFixed(1)} ${c.toFixed(1)}`} transform="rotate(-90 13 12)" />
-        <text x="27" y="15" fill={color} fontSize="8.5" fontWeight="800" fontFamily="monospace">{pct}%</text>
+        <circle cx="13" cy="12" r={r} fill="none" stroke={color} strokeWidth="2.6" strokeDasharray="5.6 3.82" />
       </svg>
     )
   }
@@ -87,7 +86,6 @@ export function FeatureMiniChart({ kind, values, pct, color = '#22d3ee' }: { kin
       <svg viewBox="0 0 48 24" width="46" height="22" aria-hidden="true" focusable="false">
         <circle cx="14" cy="12" r="9.5" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="0.9" />
         <polygon points={pts.join(' ')} fill={`${color}33`} stroke={color} strokeWidth="1.5" />
-        <text x="27" y="15" fill="#e6fbff" fontSize="8" fontWeight="800" fontFamily="monospace">{pct}</text>
       </svg>
     )
   }
@@ -171,8 +169,8 @@ export function FeatureMapOrbit({ icons, hub = FEATURE_MAP_HOME_HUB }: FeatureMa
           <circle cx="50" cy="50" r="37" />
           <circle cx="50" cy="50" r="24" strokeDasharray="0.8 2.2" />
           <circle cx="50" cy="50" r="18" />
-          <path className="pmd-feature-map__tick" d="M50 2v3 M50 95v3 M2 50h3 M95 50h3" />
-          <polygon points="50,23 73,37 70,63 50,75 28,62 30,36" fill="rgba(34, 211, 238, 0.08)" stroke="rgba(103, 232, 249, 0.35)" strokeWidth="0.4" />
+          <path className="pmd-feature-map__tick" d="M50 1.5v2.5 M50 96v2.5 M1.5 50h2.5 M96 50h2.5" />
+          <polygon points="50,24 72.52,37 72.52,63 50,76 27.48,63 27.48,37" fill="rgba(34, 211, 238, 0.08)" stroke="rgba(103, 232, 249, 0.35)" strokeWidth="0.4" />
           {points.map((point, index) => (
             <g key={index}>
               <path
@@ -374,7 +372,7 @@ export function FeatureMapOrbit({ icons, hub = FEATURE_MAP_HOME_HUB }: FeatureMa
                     <span className="pmd-feature-map__widget-logo" style={{ color: accent, borderColor: `${accent}44` }}>
                       <FeatureGlyphSvg glyph={w.glyph} size={17} />
                     </span>
-                    <FeatureMiniChart kind={w.chartKind} values={w.chartValues} pct={w.gaugePct} color={accent} />
+                    <FeatureMiniChart kind={w.chartKind} values={w.chartValues} color={accent} />
                   </div>
                   <strong className="pmd-feature-map__widget-title">{w.shortLabel}</strong>
                 </Link>

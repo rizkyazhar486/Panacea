@@ -11,6 +11,9 @@
 // pasien, sedangkan resep dimaksudkan untuk dibagikan. Sidik berkas sudah cukup.
 import type { LapisanVolume } from './lapisanVolume'
 import { BIDANG_AWAL, JARAK_MAKS, type BidangMiring } from './bidangPotong'
+import { poseDariJson, type PoseIris } from './pencitraan/bidangIris'
+import type { ModeSlab } from './pencitraan/irisMiring'
+import { pengukuranDariJson, type PengukuranIrisan } from './pencitraan/sesiIrisan'
 
 export const FORMAT_RESEP = 'panacea-volume-recipe'
 export const VERSI_RESEP = 1
@@ -19,6 +22,7 @@ export const VERSI_RENDERER = 'volume-layers-1'
 
 export type ModeResep = 'volume' | 'permukaan' | 'keduanya' | 'radiograf' | 'lapisan'
 const MODE: readonly ModeResep[] = ['volume', 'permukaan', 'keduanya', 'radiograf', 'lapisan']
+const SLABS: readonly ModeSlab[] = ['tunggal', 'mip', 'minip', 'rata']
 
 export interface DataResep {
   jumlahBerkas: number
@@ -40,6 +44,20 @@ export interface ParameterResep {
   lapisan: LapisanVolume[]
   /** Bidang potong miring; resep lama tanpa bidang dimuat dengan bidang mati. */
   bidang?: BidangMiring
+  /** Pose irisan miring 6-DoF ruang pasien untuk pemotongan 3D (opsional). */
+  poseIris?: PoseIris
+  /** Status aktif & balik pemotongan 3D berdasarkan pose ruang pasien (opsional). */
+  potongPose?: { aktif: boolean; balik: boolean }
+  /** Mode slab ketebalan irisan miring (opsional). */
+  slab?: { mode: ModeSlab; tebalMm: number }
+  /** Posisi kursor voksel MPR sinkron (opsional). */
+  kursor?: { x: number; y: number; z: number }
+  /** Jendela tingkat keabuan 2D / bidang potong 3D (opsional). */
+  jendela?: { pusat: number; lebar: number }
+  /** Tampilkan irisan bernilai jendela pada bidang potong 3D (opsional). */
+  irisTampil?: boolean
+  /** Daftar pengukuran jarak 3D dalam mm (opsional). */
+  pengukuran?: PengukuranIrisan[]
 }
 export interface ResepRender {
   format: typeof FORMAT_RESEP
@@ -86,6 +104,57 @@ export function bacaResep(json: unknown): ResepRender {
     nama: String(l?.nama ?? '').slice(0, 60), bawah: angka(l?.bawah, -1e6, 1e6), atas: angka(l?.atas, -1e6, 1e6),
     warna: /^#[0-9a-f]{6}$/i.test(l?.warna) ? l.warna : '#ffffff', opasitas: angka(l?.opasitas, 0, 1), aktif: l?.aktif === true,
   })) : []
+  let poseIris: PoseIris | undefined
+  if (p.poseIris !== undefined) {
+    const parsedPose = poseDariJson(p.poseIris)
+    if (!parsedPose) throw new Error('recipe oblique pose is malformed')
+    poseIris = parsedPose
+  }
+  let potongPose: { aktif: boolean; balik: boolean } | undefined
+  if (p.potongPose !== undefined) {
+    if (!p.potongPose || typeof p.potongPose !== 'object' || typeof p.potongPose.aktif !== 'boolean') {
+      throw new Error('recipe patient-space cut toggle is malformed')
+    }
+    potongPose = { aktif: p.potongPose.aktif, balik: p.potongPose.balik === true }
+  }
+  let slab: { mode: ModeSlab; tebalMm: number } | undefined
+  if (p.slab !== undefined) {
+    if (!p.slab || typeof p.slab !== 'object' || !SLABS.includes(p.slab.mode)) {
+      throw new Error('recipe slab mode is malformed')
+    }
+    slab = { mode: p.slab.mode, tebalMm: angka(p.slab.tebalMm, 0, 200) }
+  }
+  let kursor: { x: number; y: number; z: number } | undefined
+  if (p.kursor !== undefined) {
+    if (
+      !p.kursor || typeof p.kursor !== 'object' ||
+      !Number.isInteger(p.kursor.x) || !Number.isInteger(p.kursor.y) || !Number.isInteger(p.kursor.z) ||
+      p.kursor.x < 0 || p.kursor.y < 0 || p.kursor.z < 0 ||
+      p.kursor.x > 4096 || p.kursor.y > 4096 || p.kursor.z > 4096
+    ) {
+      throw new Error('recipe cursor coordinates are malformed')
+    }
+    kursor = { x: p.kursor.x, y: p.kursor.y, z: p.kursor.z }
+  }
+  let jendela: { pusat: number; lebar: number } | undefined
+  if (p.jendela !== undefined) {
+    if (!p.jendela || typeof p.jendela !== 'object') throw new Error('recipe window level is malformed')
+    jendela = { pusat: angka(p.jendela.pusat, -1e6, 1e6), lebar: angka(p.jendela.lebar, 1e-3, 2e6) }
+  }
+  let irisTampil: boolean | undefined
+  if (p.irisTampil !== undefined) {
+    if (typeof p.irisTampil !== 'boolean') throw new Error('recipe 3D slice toggle is malformed')
+    irisTampil = p.irisTampil
+  }
+  let pengukuran: PengukuranIrisan[] | undefined
+  if (p.pengukuran !== undefined) {
+    if (!Array.isArray(p.pengukuran) || p.pengukuran.length > 32) throw new Error('recipe measurements list is malformed')
+    pengukuran = p.pengukuran.map((item: unknown) => {
+      const parsed = pengukuranDariJson(item)
+      if (!parsed) throw new Error('recipe measurement entry is malformed')
+      return parsed
+    })
+  }
   return {
     format: FORMAT_RESEP, versi: VERSI_RESEP, renderer: String(r.renderer ?? ''), dibuat: String(r.dibuat ?? ''),
     data: {
@@ -101,6 +170,13 @@ export function bacaResep(json: unknown): ResepRender {
         aktif: p.bidang.aktif === true, kemiringanDerajat: angka(p.bidang.kemiringanDerajat, 0, 180),
         putaranDerajat: angka(p.bidang.putaranDerajat, 0, 360), posisi: angka(p.bidang.posisi, -JARAK_MAKS, JARAK_MAKS),
       },
+      ...(poseIris !== undefined ? { poseIris } : {}),
+      ...(potongPose !== undefined ? { potongPose } : {}),
+      ...(slab !== undefined ? { slab } : {}),
+      ...(kursor !== undefined ? { kursor } : {}),
+      ...(jendela !== undefined ? { jendela } : {}),
+      ...(irisTampil !== undefined ? { irisTampil } : {}),
+      ...(pengukuran !== undefined ? { pengukuran } : {}),
     },
     batas: BATAS_RESEP,
   }

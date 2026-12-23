@@ -1,4 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import type { SpatialCommand } from './SpatialHandControls'
+import { applyAtlasRepresentation, type AtlasRepresentation } from './atlasRepresentation'
+import { makeAtlasParticles } from './atlasParticles'
+
+const SpatialHandControls = lazy(() => import('./SpatialHandControls'))
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
@@ -61,6 +66,24 @@ export const ANATOMY_LAYERS: AnatomyLayer[] = [
   { key: 'visceral', label: 'Organs', file: 'visceral.glb', defaultOn: false },
   { key: 'lymphoid', label: 'Lymphatic', file: 'lymphoid.glb', defaultOn: false },
 ]
+
+/**
+ * The sense organs of the head (eye, ear, nose, throat), lifted out of the system files by
+ * scripts/bangun/ekstrak-organ-indera.mjs. Each node names the system it came from (userData.source); the root
+ * lists the system nodes it stands in for (userData.replaces), which are hidden while it is on the stage.
+ */
+const SENSE_ORGANS = { key: 'sensory', label: 'Sense organs', file: 'sensory.glb' } as const
+
+const layerLabel = (key: string) => ANATOMY_LAYERS.find((l) => l.key === key)?.label ?? (key === SENSE_ORGANS.key ? SENSE_ORGANS.label : key)
+
+/**
+ * Takes a node out of drawing and picking without touching its children: object layers are not inherited, so a
+ * shell over the eye can go while the aqueous chamber nested under it stays.
+ */
+function setDrawn(obj: THREE.Object3D, drawn: boolean) {
+  if (drawn) obj.layers.set(0)
+  else obj.layers.disableAll()
+}
 
 /** "Rectus femoris muscle.l" -> "Rectus femoris muscle (left)" */
 export function humanizeStructureName(raw: string): string {
@@ -132,7 +155,7 @@ function isDescendantOf(obj: THREE.Object3D, ancestor: THREE.Object3D): boolean 
  * diseksi, atau teks bantu sumber yang disembunyikan.
  */
 function kandidatPilih(obj: THREE.Object3D): PickCandidate {
-  let visible = true
+  let visible = obj.layers.isEnabled(0)
   for (let p: THREE.Object3D | null = obj; p; p = p.parent) {
     if (!p.visible) { visible = false; break }
   }
@@ -285,6 +308,8 @@ interface Props {
   motion: MotionState
   unfold: number
   dissect: number
+  /** Keep the head's sense organs on the stage whatever the layers (they belong to several systems). */
+  senses?: boolean
   /** `layer` is the atlas file the tapped structure came from (absent when it cannot be resolved). */
   onPick: (rawName: string, label: string, layer?: AnatomyLayer['key']) => void
   /** Replaces the default tall stage so a caller can keep one fact in the same viewport. */
@@ -301,6 +326,8 @@ interface Props {
   bodyMotion?: BodyMotionPlan | null
   /** The device could not keep up with the simulation light even at its slowest pace, so the light was stopped. */
   onBodyMotionStall?: () => void
+  /** Opt-in visual camera interaction on reference anatomy only. */
+  spatialInteraction?: boolean
 }
 
 function latarGradasi(atas: number, bawah: number): THREE.Texture {
@@ -323,7 +350,7 @@ function latarGradasi(atas: number, bawah: number): THREE.Texture {
 // Ganti dengan material fisik dielektrik per jenis jaringan (warna sumber tetap).
 // Pencahayaan studio mode anatomi: ambient rendah + key/rim kuat memberi
 // pemodelan bentuk (chiaroscuro) sehingga relief otot terbaca, bukan siluet datar.
-const STUDIO = { ambient: 0.12, key: 1.7, fill: 0.35, rim: 1.1, env: 0.55 } as const
+const STUDIO = { ambient: 0.26, key: 2.25, fill: 0.72, rim: 1.65, env: 0.92 } as const
 
 function shadeTissue(material: THREE.Material): THREE.Material {
   if (!(material instanceof THREE.MeshStandardMaterial)) return material.clone()
@@ -348,10 +375,35 @@ function shadeTissue(material: THREE.Material): THREE.Material {
     clearcoatRoughness: s.clearcoatRoughness,
     sheen: s.sheen,
     sheenRoughness: s.sheenRoughness,
-    sheenColor: material.color.clone().lerp(new THREE.Color(1, 1, 1), 0.35),
+    sheenColor: material.color.clone().lerp(new THREE.Color(s.tissue === 'muscle' || s.tissue === 'viscera' || s.tissue === 'skin' ? 0xffd2be : 0xffffff), 0.42),
   })
   fisik.userData = { ...material.userData, body3dTissue: s.tissue }
   return fisik
+}
+
+/** Opacity of the skin while it lies over a deeper system (Rizky's spec: baseOpacity 0.12 for 'surface'). */
+export const SKIN_VEIL_OPACITY = 0.12
+/** Raycast stand-in for the veiled skin: it reports no hits, so taps reach the structures under it. */
+const tanpaRaycast: THREE.Mesh['raycast'] = () => {}
+/** Cosmetic nodes of the Z-Anatomy surface file; the regions of the skin are everything else. */
+const SKIN_DRESSING = /^(Hairs of head|Pubic hairs|Eyelashes|Hairs of eyebrow|Take a picture)/
+/** One matte, neutral skin tone for the whole surface, as on a plaster surface-anatomy model. */
+const SKIN_PLATE = new THREE.Color(0xb3ada5)
+
+function plateSkin(mesh: THREE.Mesh) {
+  for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+    if (!(material instanceof THREE.MeshStandardMaterial) || material.name === 'Flat_Nail') continue
+    material.color.copy(SKIN_PLATE)
+    material.vertexColors = false
+    material.roughness = 0.9
+    material.metalness = 0
+    // The tissue sheen is a warm skin glow; on the plate it would tint the neutral tone back to peach.
+    if (material instanceof THREE.MeshPhysicalMaterial) {
+      material.sheen = 0
+      material.clearcoat = 0
+    }
+    material.needsUpdate = true
+  }
 }
 
 function cloneLayerMaterials(root: THREE.Group) {
@@ -394,17 +446,30 @@ export function Body3D({
   motion: _motion,
   unfold,
   dissect,
+  senses = false,
   onPick,
   stageClassName,
   homeFrame,
   bodyMotion = null,
   onBodyMotionStall,
+  spatialInteraction = false,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
+  const spatialCommandRef = useRef<(command: SpatialCommand) => void>(() => undefined)
+  const [spatialUnfold, setSpatialUnfold] = useState<number | null>(null)
+  const displayedUnfold = spatialInteraction && renderMode === 'anatomy' ? spatialUnfold ?? unfold : unfold
+  const [representation, setRepresentation] = useState<AtlasRepresentation>('surface')
+  const [particleSpread, setParticleSpread] = useState<number | null>(null)
+  const particlesRef = useRef<ReturnType<typeof makeAtlasParticles>>(null)
+  const particlesEnabled = spatialInteraction && renderMode === 'anatomy' && particleSpread !== null
   const homeFrameRef = useRef(homeFrame)
   homeFrameRef.current = homeFrame
   const flyToRef = useRef<(pose: CameraPose, limits: { minDistance: number; maxDistance: number }) => void>(() => undefined)
   const groupsRef = useRef<Partial<Record<AnatomyLayer['key'], THREE.Group>>>({})
+  const senseRef = useRef<THREE.Group | null>(null)
+  const [senseReady, setSenseReady] = useState(0)
+  /** Every mounted anatomy root, the sense organs included: what a tap or a search can reach. */
+  const mountedGroups = () => [...Object.values(groupsRef.current), senseRef.current].filter((g): g is THREE.Group => !!g)
   const layersRef = useRef(layers)
   layersRef.current = layers
   const loadGenerationRef = useRef(new Body3dLayerLoadGeneration())
@@ -452,8 +517,8 @@ export function Body3D({
     }
     renderer.setClearColor(0x0a0a0f, 1)
     renderer.outputColorSpace = THREE.SRGBColorSpace
-    renderer.toneMapping = THREE.NeutralToneMapping
-    renderer.toneMappingExposure = 1.1
+    renderer.toneMapping = THREE.ACESFilmicToneMapping
+    renderer.toneMappingExposure = 1.18
     renderer.localClippingEnabled = true
     container.appendChild(renderer.domElement)
     rendererRef.current = renderer
@@ -463,13 +528,27 @@ export function Body3D({
     // sementaranya langsung dilepas setelah render target terbentuk.
     const pmrem = new THREE.PMREMGenerator(renderer)
     const ruang = new RoomEnvironment()
-    const lingkungan = pmrem.fromScene(ruang, 0.04)
+    // Three sculptural clinical-studio softbox panels baked into PMREM for wet-organ & muscle rim highlights
+    const softboxGeo = new THREE.PlaneGeometry(5, 3)
+    const keyBox = new THREE.Mesh(softboxGeo, new THREE.MeshBasicMaterial({ color: 0xfff3e2, side: THREE.DoubleSide }))
+    keyBox.position.set(4, 5, 4); keyBox.lookAt(0, 1, 0)
+    const rimBox = new THREE.Mesh(softboxGeo, new THREE.MeshBasicMaterial({ color: 0x7dd3fc, side: THREE.DoubleSide }))
+    rimBox.position.set(-4.5, 3, -4.5); rimBox.lookAt(0, 1, 0)
+    const topBox = new THREE.Mesh(softboxGeo, new THREE.MeshBasicMaterial({ color: 0xeef6ff, side: THREE.DoubleSide }))
+    topBox.position.set(0, 7, 1); topBox.lookAt(0, 0, 0)
+    ruang.add(keyBox, rimBox, topBox)
+    const lingkungan = pmrem.fromScene(ruang, 0.035)
+    softboxGeo.dispose()
+    ;(keyBox.material as THREE.Material).dispose()
+    ;(rimBox.material as THREE.Material).dispose()
+    ;(topBox.material as THREE.Material).dispose()
     ruang.dispose()
     scene.environment = lingkungan.texture
     scene.environmentIntensity = STUDIO.env
     pmrem.dispose()
 
-    latarRef.current = latarGradasi(0x141922, 0x05070b)
+    // Neutral grey ground, as in an anatomy atlas plate: no tint competes with tissue colour.
+    latarRef.current = latarGradasi(0x2b2d31, 0x131417)
     scene.background = latarRef.current
 
     const ambient = new THREE.AmbientLight(0xffffff, STUDIO.ambient)
@@ -480,7 +559,7 @@ export function Body3D({
     const fill = new THREE.DirectionalLight(0xe8f0ff, STUDIO.fill)
     fill.position.set(-3, 1, -2)
     scene.add(fill)
-    const tepi = new THREE.DirectionalLight(0xdce8ff, STUDIO.rim)
+    const tepi = new THREE.DirectionalLight(0xbbeeff, STUDIO.rim)
     tepi.position.set(-2.5, 2.5, -3)
     scene.add(tepi)
     lightsRef.current = { ambient, key, fill, tepi }
@@ -658,9 +737,11 @@ export function Body3D({
       downPos = null
       if (moved > 6) return
       toPointer(e)
+      pickAtPointer()
+    }
+    const pickAtPointer = () => {
       raycaster.setFromCamera(pointer, camera)
-      const targets = Object.values(groupsRef.current).filter((g): g is THREE.Group => !!g)
-      const hits = raycaster.intersectObjects(targets, true)
+      const hits = raycaster.intersectObjects(mountedGroups(), true)
       // Yang dipilih adalah benda terdekat yang BENAR-BENAR terlihat: lapisan yang dipudarkan diseksi dan
       // simpul yang disembunyikan dilewati, sehingga ketukan menembus ke struktur padat di baliknya.
       const pilih = firstPickableIndex(hits.map((hit) => kandidatPilih(hit.object)))
@@ -670,13 +751,44 @@ export function Body3D({
       while (obj && !obj.userData.originalName) obj = obj.parent
       if (obj) {
         const rawName = obj.userData.originalName as string
-        const sourceLayer = ANATOMY_LAYERS.find((def) => {
-          const group = groupsRef.current[def.key]
-          return Boolean(group && isDescendantOf(hitObject, group))
-        })
+        const sense = senseRef.current
+        const sourceLayer = sense && isDescendantOf(hitObject, sense)
+          ? ANATOMY_LAYERS.find((def) => def.key === obj?.userData.source)
+          : ANATOMY_LAYERS.find((def) => {
+            const group = groupsRef.current[def.key]
+            return Boolean(group && isDescendantOf(hitObject, group))
+          })
         publishAnatomySourceSelection(rawName, sourceLayer?.file)
         onPickRef.current(rawName, humanizeStructureName(rawName), sourceLayer?.key)
       }
+    }
+    spatialCommandRef.current = (command) => {
+      if (document.hidden || !inViewport || contextLifecycle.isLost()) return
+      if (command.kind === 'spread' || command.kind === 'unfold') {
+        if (!Number.isFinite(command.amount)) return
+        const amount = Math.max(0, Math.min(1, command.amount))
+        if (command.kind === 'unfold') setSpatialUnfold(amount)
+        else setParticleSpread(amount)
+        return
+      }
+      if (command.kind === 'pick') {
+        if (![command.x,command.y].every(n => Number.isFinite(n) && n >= 0 && n <= 1)) return
+        pointer.set(command.x*2-1,1-command.y*2)
+        pickAtPointer(); return
+      }
+      penerbangan = null
+      const relative = camera.position.clone().sub(controls.target)
+      const spherical = new THREE.Spherical().setFromVector3(relative)
+      if (command.kind === 'orbit') {
+        if (![command.x,command.y].every(n => Number.isFinite(n) && Math.abs(n) <= 0.06)) return
+        spherical.theta -= command.x * 4
+        spherical.phi = Math.max(0.08, Math.min(Math.PI-0.08,spherical.phi + command.y*4))
+      } else if (command.kind === 'zoom') {
+        if (!Number.isFinite(command.factor) || command.factor < 0.94 || command.factor > 1.06) return
+        spherical.radius = Math.max(controls.minDistance,Math.min(controls.maxDistance,spherical.radius*command.factor))
+      }
+      camera.position.copy(new THREE.Vector3().setFromSpherical(spherical).add(controls.target))
+      controls.update(); requestRender()
     }
     renderer.domElement.addEventListener('pointerdown', onPointerDown)
     renderer.domElement.addEventListener('pointerup', onPointerUp)
@@ -767,6 +879,7 @@ export function Body3D({
     requestRender()
 
     return () => {
+      spatialCommandRef.current = () => undefined
       requestRenderRef.current = () => undefined
       flyToRef.current = () => undefined
       penerbangan = null
@@ -792,11 +905,10 @@ export function Body3D({
       }
       highlightedMeshesRef.current.clear()
       runtimeRootLifecycle.dispose()
-      for (const group of Object.values(groupsRef.current)) {
-        if (group) disposeLayerMaterials(group)
-      }
+      for (const group of mountedGroups()) disposeLayerMaterials(group)
       for (const def of ANATOMY_LAYERS) clearAnatomySourceNodes(def.file)
       groupsRef.current = {}
+      senseRef.current = null
 
       lingkungan.dispose()
       latarRef.current?.dispose()
@@ -854,8 +966,16 @@ export function Body3D({
                 obj.visible = false
                 return
               }
+              // Skin is shown as a surface-anatomy plate: the regions only. Hair, lashes and brows are cosmetic
+              // dressing that made the reference body read as a game avatar, so they stay out of the scene.
+              if (def.key === 'surface' && SKIN_DRESSING.test(name)) {
+                obj.visible = false
+                return
+              }
               sourceNodeNames.push(name)
             })
+            // The skin meshes sit under the named region nodes without names of their own, so the plate is a pass of its own.
+            if (def.key === 'surface') clone.traverse((obj) => { if (obj instanceof THREE.Mesh) plateSkin(obj) })
             publishAnatomySourceNodes(def.file, sourceNodeNames)
             groupsRef.current[def.key] = clone
             runtimeRootLifecycle.publish(def.file, clone)
@@ -948,6 +1068,66 @@ export function Body3D({
     }
   }, [layers, retryNonce])
 
+  // Organ indera kepala: satu berkas kecil, dipasang di atas lapisan apa pun selama `senses`.
+  useEffect(() => {
+    const scene = sceneRef.current
+    if (!scene) return
+    const have = senseRef.current
+    if (!senses) {
+      if (have) {
+        scene.remove(have)
+        disposeLayerMaterials(have)
+        senseRef.current = null
+        setSenseReady((n) => n + 1)
+        requestRenderRef.current()
+      }
+      return
+    }
+    if (have) return
+    let live = true
+    const { key, file } = SENSE_ORGANS
+    setFailedLayers((s) => { const n = new Set(s); n.delete(key); return n })
+    setLoadingLayers((s) => new Set(s).add(key))
+    loadLayer(file, (pct) => { if (live) setProgress((p) => ({ ...p, [key]: pct })) })
+      .then((group) => {
+        if (!live || sceneRef.current !== scene) return
+        const clone = group.clone(true)
+        cloneLayerMaterials(clone)
+        senseRef.current = clone
+        scene.add(clone)
+        setSenseReady((n) => n + 1)
+        requestRenderRef.current()
+      })
+      .catch(() => {
+        modelCache.delete(file)
+        if (live) setFailedLayers((s) => new Set(s).add(key))
+      })
+      .finally(() => {
+        if (live) setLoadingLayers((s) => { const n = new Set(s); n.delete(key); return n })
+      })
+    return () => { live = false }
+  }, [senses, retryNonce])
+
+  // Selama organ indera terpasang, salinannya di berkas sistem (dan cangkang wilayah yang menutupi bola mata)
+  // tidak digambar: satu struktur, satu permukaan.
+  useEffect(() => {
+    let replaced = new Set<string>()
+    senseRef.current?.traverse((obj) => {
+      if (Array.isArray(obj.userData.replaces)) replaced = new Set(obj.userData.replaces as string[])
+    })
+    for (const def of ANATOMY_LAYERS) {
+      groupsRef.current[def.key]?.traverse((obj) => {
+        const name = obj.userData.originalName as string | undefined
+        if (!name) return
+        const drawn = !replaced.has(name)
+        if (obj instanceof THREE.Mesh) setDrawn(obj, drawn)
+        // A node with several primitives keeps its meshes as unnamed children.
+        for (const child of obj.children) if (child instanceof THREE.Mesh && !child.userData.originalName) setDrawn(child, drawn)
+      })
+    }
+    requestRenderRef.current()
+  }, [senseReady, layers, loadingLayers])
+
   // Terapkan modalitas radiologi. Plane yang sama diperbarui in-place supaya
   // cache material selalu membaca posisi slice slider terbaru.
   useEffect(() => {
@@ -1000,6 +1180,21 @@ export function Body3D({
     requestRenderRef.current()
   }, [renderMode, ctWindow, slicePlane, slicePos, loadingLayers])
 
+  const activeRepresentation = spatialInteraction && renderMode === 'anatomy' ? representation : 'surface'
+  useEffect(() => {
+    if (!spatialInteraction) return
+    const materials = new Set<THREE.Material>()
+    for (const group of mountedGroups()) {
+      for (const owned of group.userData.body3dOwnedMaterials ?? []) materials.add(owned)
+    }
+    // Selected mesh clones retain their selection highlight and camera pose.
+    for (const [mesh, entry] of highlightedMeshesRef.current) {
+      if (materials.has(entry.baseMaterial)) materials.add(mesh.material as THREE.Material)
+    }
+    for (const material of materials) applyAtlasRepresentation(material, activeRepresentation)
+    requestRenderRef.current()
+  }, [activeRepresentation, spatialInteraction, renderMode, loadingLayers, senseReady])
+
   // Membuka tubuh dan kedalaman diseksi. Opacity X-ray tidak boleh ditimpa:
   // dissection mengalikan opacity dasar modalitas dan menjaga depthWrite=false.
   useEffect(() => {
@@ -1012,7 +1207,10 @@ export function Body3D({
       const group = groupsRef.current[def.key]
       if (!group) continue
       const kunci = def.key as KunciLapisan
-      const buram = keburaman(kunci, dissect)
+      // Skin over deeper systems is a faint veil (12 %) that taps go straight through, so the organs under it
+      // read clearly and are what a tap selects. When skin itself is the depth on show it stays solid and pickable.
+      const kulitTipis = kunci === 'surface' && keburaman(kunci, dissect) < 1
+      const buram = kulitTipis ? Math.min(keburaman(kunci, dissect), SKIN_VEIL_OPACITY) : keburaman(kunci, dissect)
       const dalam = KEDALAMAN[kunci]
 
       group.traverse((obj) => {
@@ -1028,13 +1226,14 @@ export function Body3D({
           const g = geserBuka(
             { x: pd.x, y: pd.y, z: pd.z },
             { x: pusat.x, y: pusat.y, z: pusat.z },
-            unfold,
+            displayedUnfold,
             dalam,
           )
           obj.position.set(asal.x + g.x, asal.y + g.y, asal.z + g.z)
         }
 
         if (obj instanceof THREE.Mesh) {
+          if (kunci === 'surface') obj.raycast = kulitTipis ? tanpaRaycast : THREE.Mesh.prototype.raycast
           const entry = highlightedMeshesRef.current.get(obj)
           const active = Array.isArray(obj.material) ? obj.material : [obj.material]
           const daftar = entry && entry.baseMaterial !== obj.material
@@ -1056,7 +1255,7 @@ export function Body3D({
       })
     }
     requestRenderRef.current()
-  }, [unfold, dissect, layers, loadingLayers, renderMode])
+  }, [displayedUnfold, dissect, layers, loadingLayers, renderMode, activeRepresentation, senseReady])
 
   // Rencana gerak berganti (skenario, jeda): satu bingkai cukup untuk memulai atau memadamkan cahaya; selama
   // rencana aktif, renderFrame meminta bingkai berikutnya sendiri.
@@ -1080,7 +1279,7 @@ export function Body3D({
       }
     }
 
-    const groups = Object.values(groupsRef.current).filter((g): g is THREE.Group => !!g)
+    const groups = mountedGroups()
     const focusBox = focusKeywords && focusKeywords.length > 0 ? new THREE.Box3() : null
     for (const group of groups) {
       group.traverse((obj) => {
@@ -1131,7 +1330,28 @@ export function Body3D({
       }
     }
     requestRenderRef.current()
-  }, [highlighted, focusKeywords, loadingLayers, renderMode])
+  }, [highlighted, focusKeywords, loadingLayers, renderMode, senseReady])
+
+  // Derived particles share the scene, camera, source geometry, and render scheduler.
+  useEffect(() => {
+    const scene = sceneRef.current
+    if (!particlesEnabled || !scene) return
+    const points = makeAtlasParticles(mountedGroups(), obj => firstPickableIndex([kandidatPilih(obj)]) === 0)
+    if (!points) return
+    particlesRef.current = points
+    scene.add(points)
+    requestRenderRef.current()
+    return () => {
+      scene.remove(points); points.geometry.dispose(); points.material.dispose()
+      if (particlesRef.current === points) particlesRef.current = null
+      requestRenderRef.current()
+    }
+  }, [particlesEnabled, layers, loadingLayers, senseReady, displayedUnfold, dissect, highlighted, focusKeywords])
+  useEffect(() => {
+    if (!particlesRef.current || particleSpread === null) return
+    particlesRef.current.scale.setScalar(1 + particleSpread * 0.7)
+    requestRenderRef.current()
+  }, [particleSpread, particlesEnabled, layers, loadingLayers, senseReady, displayedUnfold, dissect, highlighted, focusKeywords])
 
   const isLoading = loadingLayers.size > 0
   // Initial anatomy load may cover the empty viewer, but once at least one
@@ -1142,6 +1362,7 @@ export function Body3D({
   return (
     <div className={stageClassName ?? 'relative -mx-5 -mt-5 mb-3 h-[68vh] max-h-[820px] min-h-[480px] overflow-hidden rounded-t-2xl bg-gradient-to-b from-neutral-900 to-neutral-950'}>
       <div ref={containerRef} className="h-full w-full touch-none" />
+      {spatialInteraction && !fatal && renderMode === 'anatomy' && <Suspense fallback={null}><SpatialHandControls onCommand={command => spatialCommandRef.current(command)} particles={particleSpread} onParticles={setParticleSpread} representation={representation} onRepresentation={setRepresentation} unfold={displayedUnfold} onUnfold={setSpatialUnfold} /></Suspense>}
       {fatal && (
         <div className="absolute inset-0 flex items-center justify-center p-5">
           <p className="text-center text-xs leading-relaxed text-neutral-300">{fatal}</p>
@@ -1168,12 +1389,11 @@ export function Body3D({
               {hasLoadedLayer ? 'Adding anatomy layer…' : 'Loading anatomy…'}
             </span>
             {[...loadingLayers].map((k) => {
-              const def = ANATOMY_LAYERS.find((l) => l.key === k)
               const pct = Math.round((progress[k] ?? 0) * 100)
               return (
                 <div key={k} className="mt-1.5">
                   <div className="flex justify-between text-[10px] text-neutral-300">
-                    <span>{def?.label ?? k}</span><span>{pct}%</span>
+                    <span>{layerLabel(k)}</span><span>{pct}%</span>
                   </div>
                   <div className="mt-0.5 h-1 overflow-hidden rounded-full bg-white/15">
                     <div className="h-full rounded-full bg-brand transition-[width]" style={{ width: `${pct}%` }} />
@@ -1191,7 +1411,7 @@ export function Body3D({
           aria-live="polite"
         >
           <span className="min-w-0 leading-relaxed">
-            Couldn’t load: {[...failedLayers].map((k) => ANATOMY_LAYERS.find((l) => l.key === k)?.label ?? k).join(', ')}.
+            Couldn’t load: {[...failedLayers].map(layerLabel).join(', ')}.
           </span>
           <button
             type="button"

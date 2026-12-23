@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Prosa } from '../../components/Prosa'
-import { Card, SectionTitle, Badge } from '../../components/ui'
+import { Card, SectionTitle, Badge, SearchableSelect } from '../../components/ui'
 import { IconSun } from '../../components/icons'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 
@@ -99,9 +99,9 @@ export function SunExposure() {
 
         <div className="mt-3">
           <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-neutral-500">Your skin type (Fitzpatrick scale)</div>
-          <select className="w-full min-h-[44px] rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20" value={skinId} onChange={(e) => setSkinId(Number(e.target.value))}>
+          <SearchableSelect className="w-full min-h-[44px] rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20" value={skinId} onChange={(e) => setSkinId(Number(e.target.value))}>
             {SKIN_TYPES.map((s) => <option key={s.id} value={s.id}>{s.label} — {s.desc}</option>)}
-          </select>
+          </SearchableSelect>
         </div>
 
         {status === 'loading' && <p className="mt-4 text-sm text-neutral-500">Getting your local UV index…</p>}

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Prosa } from '../../components/Prosa'
 import { Link } from 'react-router-dom'
 import { useStore, uid } from '../../lib/store'
-import { Card, SectionTitle, Badge, Button, Field, inputClass } from '../../components/ui'
+import { Card, SectionTitle, Badge, Button, Field, inputClass, SearchableSelect } from '../../components/ui'
 import { IconPlan, IconCheck, IconPlus, IconSparkle, IconShield } from '../../components/icons'
 import { evaluatePlanSafety, scorePlanItem, WEIGHTS } from '../../lib/cdss'
 import { checkInteractions } from '../../lib/ddi'
@@ -236,7 +236,7 @@ export function Planning() {
         <div className="flex flex-wrap items-end gap-3">
           <div className="w-40">
             <Field label="Category">
-              <select
+              <SearchableSelect
                 className={inputClass}
                 value={newCat}
                 onChange={(e) => setNewCat(e.target.value as PlanItem['category'])}
@@ -246,7 +246,7 @@ export function Planning() {
                     {CAT_LABEL[c] ?? c}
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
             </Field>
           </div>
           <div className="min-w-[240px] flex-1">

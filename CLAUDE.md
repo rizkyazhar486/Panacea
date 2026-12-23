@@ -1,5 +1,7 @@
 # Panaceamed.id — Standar Proyek untuk AI Agent (v2)
 
+> **North Star (owner, 2026-12-04), for every AI model:** read [`docs/governance/NORTH_STAR_PROTOCOL.md`](docs/governance/NORTH_STAR_PROTOCOL.md) before picking work. It defines the superpages, the wearable → longitudinal state → body system → superpage data spine, the 10-step workflow and the zero-fabrication rules that every feature must serve.
+
 > **Governance v2 (read first):** work selection, acceptance, verification, stabilization and roles are defined in
 > [`docs/governance/README.md`](docs/governance/README.md) and machine-checked by `node scripts/qa/acceptance-v2.mjs`.
 > Where process text below conflicts with it, `docs/governance/` wins. Product doctrine and safety rules below are unchanged.
@@ -254,7 +256,17 @@ Bagian wajib: **Ringkasan · Perubahan · Validasi (checklist) · Risiko & batas
 
 Strategi merge: **squash merge** ke `main` (riwayat linear, satu commit per PR). Hotfix: PR kecil langsung dari `hotfix/*`, tetap wajib CI hijau.
 
-### 6.3 Pelaporan
+### 6.3 Selalu sinkron dulu, dan jangan biarkan PR menggantung — cegah fitur duplikat
+
+> Alasan aturan ini: reviewer manusia (dr. Rizky) sering tidak sempat merge PR. PR yang menumpuk tanpa merge membuat agent lain mengira kapabilitasnya belum ada dan membangunnya ulang — fitur jadi duplikat.
+
+- **Selalu `git fetch origin && git pull --ff-only` (branch sendiri: `git rebase origin/main`) sebelum mulai kerja, sebelum membuka PR, dan lagi sebelum setiap push** — bukan hanya sekali di awal sesi. `main` lokal yang basi menyembunyikan commit yang sudah masuk dan memicu konflik yang seharusnya tidak terjadi.
+- **PR terbuka yang belum di-merge tetap dihitung "kapabilitas sudah ada".** Sebelum membangun fitur baru, cek `gh pr list --state open` (tambahkan `--search <kata kunci>` bila perlu) selain `git grep`/baca `src` — tidak cukup hanya memeriksa `main`. Bila sudah ada PR terbuka yang mengerjakan hal serupa, perluas/rekonsiliasi PR itu; jangan buka PR kedua yang duplikat.
+- **Setiap PR wajib berakhir di status final** (merge atau close beralasan), tidak menggantung tanpa batas waktu. Membuka PR bukan tanda tugas selesai: kawal PR (pakai skill `/steward` atau alur `/ship`) sampai CI hijau, review independen tuntas, dan PR benar-benar merge atau close.
+- Bila CI sudah hijau pada SHA terakhir, review independen dari lane/model lain sudah tuntas (lihat `docs/governance/JOB_DESCRIPTIONS.md`), tetapi PR tetap menggantung lama hanya karena reviewer manusia belum sempat, **jangan menunggu tanpa batas dan jangan buka PR baru untuk kapabilitas yang sama**: ikuti proses *guarded merge* di `docs/governance/README.md`/`AGENT_ENTRYPOINT.md` (integrator lane; tidak pernah merge saat merah; tidak pernah menjadi reviewer atas PR sendiri) — ini melengkapi, bukan mengganti, aturan "agent tidak merge PR sendiri" di §6.2 butir 2.
+- Hanya **Claude** yang boleh mengambil alih (merapikan konflik, push, close, atau menggantikan) branch/PR milik agent lain (arahan pemilik 2026-10-23, lihat `docs/governance/JOB_DESCRIPTIONS.md`); agent lain cukup meninggalkan review comment atau baris TASK_BOARD untuk Claude — jangan menimpa/menghapus branch agent lain begitu saja.
+
+### 6.4 Pelaporan
 
 Laporan kemajuan konkret: SHA/nomor PR, kapabilitas yang berubah, hasil uji, status CI, blocker tersisa. Jangan klaim build/test/CI/deploy/validasi klinis tanpa bukti. Bedakan "berfungsi secara teknis" / "ditinjau klinis" / "tervalidasi klinis".
 
@@ -262,7 +274,8 @@ Laporan kemajuan konkret: SHA/nomor PR, kapabilitas yang berubah, hasil uji, sta
 
 ## 7. Checklist sebelum membuka PR
 
-- [ ] Sudah cek apakah kapabilitas ini ada di repo (tidak duplikat).
+- [ ] Sudah `git fetch origin && git pull --ff-only`/rebase ke `main` terbaru sebelum mulai dan sebelum membuka PR.
+- [ ] Sudah cek apakah kapabilitas ini ada di repo **dan** di PR terbuka (`gh pr list --state open`) — tidak duplikat (lihat §6.3: PR terbuka yang belum di-merge tetap dihitung "sudah ada").
 - [ ] Dependensi arah §2.1 dipatuhi (tidak ada `lib` → `components`).
 - [ ] Tidak ada logika/konstanta yang disalin; komponen berulang diekstrak.
 - [ ] Input dari boundary divalidasi; error/loading/empty state tertangani; tidak ada tombol mati.
@@ -316,7 +329,7 @@ Dokumen lain **tidak** dimuat otomatis — baca sendiri sesuai tugas:
 | Body Exposure / 3D / atlas | `DOCS/body-exposure/BODY-3D-ASSET-PIPELINE.md`, bagian "Body Exposure" di `governance/doctrine/PANACEA_OWNER_DIRECTIVES.md` |
 | Visit OS / realtime / WebRTC | bagian "Visit OS" di `governance/doctrine/PANACEA_OWNER_DIRECTIVES.md`, `server/src/visitRealtimePolicy.ts` |
 | Sport / rescue / environment | `DOCS/sport/UNIVERSAL-SPORT-OS.md`, `DOCS/sport/SPORT-ADVENTURE-RESCUE-OS.md`, `DOCS/environment/ENVIRONMENT-SOURCE-ADAPTER.md` |
-| UI/UX & navigasi | `DOCS/product/RUTHLESS-SIMPLICITY.md`, `DOCS/product/SUPERPAGE-SEMANTIC-DEPTH.md` |
+| UI/UX & navigasi | `DOCS/product/design-system/APPLE_ECOSYSTEM_UI_UX_STANDARD.md`, `docs/product/ADAPTIVE_RESPONSIVE_DESIGN_SYSTEM.md`, `docs/product/FRONTEND_UI_CSS_STANDARDS.md`, `DOCS/product/RUTHLESS-SIMPLICITY.md`, `DOCS/product/SUPERPAGE-SEMANTIC-DEPTH.md` |
 | Keputusan arsitektur | `DOCS/adr/` (mulai `0001-domain-first-clean-architecture.md`) |
 | Nambah file ke `src/pages`/`components`/`lib`/domain folder, **atau nambah dokumen `.md` baru ke `docs/`/`DOCS/`** | `DOCS/FOLDER-STRUCTURE-STANDARD.md` (batas 15 file per folder flat, peta domain `docs/`, kapan & cara pecah ke subfolder) |
 

@@ -7,10 +7,15 @@ const CellLab = lazy(() => import('./CellLab').then((module) => ({ default: modu
 const AlphaGenomeAtlas = lazy(() => import('./AlphaGenomeAtlas'))
 const VertikalMolekulerPanel = lazy(() => import('./VertikalMolekulerPanel'))
 const MolecularChemistryStage = lazy(() => import('./MolecularChemistryStage'))
+const VirtualHistologyMicroscope = lazy(() => import('./VirtualHistologyMicroscope'))
+const CompleteOrganAtlasStage = lazy(() => import('./CompleteOrganAtlasStage'))
+const SkinLayersVisual = lazy(() => import('../../domains/body-exposure/ui/SkinLayersVisual'))
+const InvertedNippleVisual = lazy(() => import('../../domains/body-exposure/ui/InvertedNippleVisual'))
 
 interface SemanticMicroscopeStageProps {
   scale: BodySemanticScale
   selectedSystemId: BodySystemId
+  onOpenGenome?: () => void
 }
 
 const SYSTEM_LABEL: Partial<Record<BodySystemId, string>> = {
@@ -65,7 +70,7 @@ function NamedTargets({ targets }: { targets: readonly string[] }) {
   )
 }
 
-export default function SemanticMicroscopeStage({ scale, selectedSystemId }: SemanticMicroscopeStageProps) {
+export default function SemanticMicroscopeStage({ scale, selectedSystemId, onOpenGenome }: SemanticMicroscopeStageProps) {
   const systemLabel = SYSTEM_LABEL[selectedSystemId] ?? selectedSystemId
   // A system may own more than one requirement record (reproductive splits
   // male/female, sensory-ent splits eye/ear, integumentary-surface splits
@@ -73,11 +78,49 @@ export default function SemanticMicroscopeStage({ scale, selectedSystemId }: Sem
   // not just the first record found.
   const namedTargets = ownRequirementsForSystem(selectedSystemId).flatMap((item) => item.examples)
 
+  if (scale === 'organ') {
+    return (
+      <section className="space-y-3">
+        <Suspense fallback={<Loader label="20-Organ 3D Atlas Gallery" />}>
+          <CompleteOrganAtlasStage selectedSystemId={selectedSystemId} />
+        </Suspense>
+        {selectedSystemId === 'integumentary-surface' && (
+          <Suspense fallback={<Loader label="nipple and areola education" />}>
+            <InvertedNippleVisual />
+          </Suspense>
+        )}
+      </section>
+    )
+  }
+
   if (scale === 'tissue') {
     return (
-      <SourceGap title={systemLabel + ' tissue microanatomy'} targets={namedTargets}>
-        Panacea has reached the resolution boundary of the gross atlas. A tissue view should load only when a source-backed histology or microanatomy asset is registered for this system; the engine must not manufacture a microscopic layer by enlarging the organ mesh.
-      </SourceGap>
+      <section className="space-y-3">
+        {selectedSystemId === 'integumentary-surface' && (
+          <Suspense fallback={<Loader label="layered skin model" />}>
+            <SkinLayersVisual />
+          </Suspense>
+        )}
+        <SourceGap title={systemLabel + ' tissue microanatomy'} targets={namedTargets}>
+          Panacea has reached the resolution boundary of the gross atlas. A tissue view should load only when a source-backed histology or microanatomy asset is registered for this system; the engine must not manufacture a microscopic layer by enlarging the organ mesh.
+        </SourceGap>
+        <Suspense fallback={<Loader label="Virtual Histology Microscope" />}>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-cyan-400/25 bg-cyan-500/10 p-3 text-xs">
+        <div>
+          <div className="font-bold text-cyan-200">Real 3D WebGL Histology &amp; Cellular Specimens Available</div>
+          <div className="text-slate-300">Inspect 360° PBR 3D Striated Muscle Fascicles, Columnar Epithelium with waving cilia, Neural Networks, Evans-Fung RBCs, Multipolar Neurons &amp; Mitochondria.</div>
+        </div>
+        <a
+          href="#/fitness-hub?view=life-continuum"
+          data-real-3d-histology-link="true"
+          className="inline-flex min-h-11 items-center rounded-xl border border-cyan-400/40 bg-cyan-500/20 px-3.5 text-xs font-bold text-white hover:bg-cyan-500/30"
+        >
+          Open Real 3D Tissue &amp; Cell Stage ↗
+        </a>
+      </div>
+      <VirtualHistologyMicroscope selectedSystemId={selectedSystemId} />
+        </Suspense>
+      </section>
     )
   }
 
@@ -97,7 +140,7 @@ export default function SemanticMicroscopeStage({ scale, selectedSystemId }: Sem
     return (
       <section className="space-y-3">
         <Suspense fallback={<Loader label="molecular chemistry reference" />}>
-          <MolecularChemistryStage selectedSystemId={selectedSystemId} />
+          <MolecularChemistryStage selectedSystemId={selectedSystemId} onOpenGenome={onOpenGenome} />
         </Suspense>
         {selectedSystemId === 'respiratory' ? (
           <Suspense fallback={<Loader label="respiratory molecular vertical" />}>

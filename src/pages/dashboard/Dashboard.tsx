@@ -2,11 +2,12 @@ import { useState, useEffect } from 'react'
 import { StatusSinkronKlinis } from '../../components/StatusSinkronKlinis'
 import { Link } from 'react-router-dom'
 import { useStore, uid } from '../../lib/store'
-import { Card, SectionTitle, Badge, Button, Field, inputClass } from '../../components/ui'
+import { Card, SectionTitle, Badge, Button, Field, inputClass, SearchableSelect } from '../../components/ui'
 import { IconHeart, IconShield, IconPlus, IconSparkle } from '../../components/icons'
 import { computeBmi, ageFromDob } from '../../lib/anthro'
 import { GrowthChart } from '../../components/GrowthChart'
 import { api, backendEnabled } from '../../lib/api'
+import { buildAiInsightContext } from '../../lib/governance/aiPatientContext'
 import { detectDrift, driftSummary } from '../../lib/physiologicalDrift'
 import { ResilienceQuoteCard } from '../../components/ResilienceQuoteCard'
 import { ManualClinicalFlowsheet } from '../../components/ManualClinicalFlowsheet'
@@ -341,9 +342,9 @@ function AddPatientForm({ onAdd }: { onAdd: (p: Patient) => void }) {
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <Field label="Name"><input className={inputClass} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Patient name" autoFocus /></Field>
       <Field label="Sex">
-        <select className={inputClass} value={f.sex} onChange={(e) => setF({ ...f, sex: e.target.value })}>
+        <SearchableSelect className={inputClass} value={f.sex} onChange={(e) => setF({ ...f, sex: e.target.value })}>
           <option value="L">Male</option><option value="P">Female</option>
-        </select>
+        </SearchableSelect>
       </Field>
       <Field label="Age"><input className={inputClass} type="number" value={f.age} onChange={(e) => setF({ ...f, age: e.target.value })} /></Field>
       <Field label="Blood Type"><input className={inputClass} value={f.bloodType} onChange={(e) => setF({ ...f, bloodType: e.target.value })} placeholder="O+" /></Field>
@@ -406,12 +407,10 @@ function AiClinicalInsight({ patient, vitals, supportive }: { patient: Patient; 
     const vitalsLine = latest
       ? `BP ${latest.systolic}/${latest.diastolic} mmHg, pulse ${latest.heartRate}/min, RR ${latest.respRate}/min, temp ${latest.tempC}°C, SpO2 ${latest.spo2}%${latest.glucose ? `, blood glucose ${latest.glucose} mg/dL` : ''}`
       : 'no vital signs recorded yet'
-    const labsLine = supportive.length
-      ? supportive.slice(0, 8).map((s) => `${s.name} ${s.value}${s.unit ?? ''}${s.flag && s.flag !== 'normal' ? ` (${s.flag})` : ''}`).join('; ')
-      : 'no supportive results recorded yet'
-    const context = `Patient: ${patient.name}, ${patient.sex === 'L' ? 'male' : 'female'}, ${ageFromDob(patient.dob)} years old. Chronic conditions: ${patient.chronicConditions.join(', ') || '-'}. Allergies: ${patient.allergies.join(', ') || '-'}.\nLatest vital signs: ${vitalsLine}.\nLatest supportive results: ${labsLine}.`
+    // No name, MRN or date of birth leaves for the external model.
+    const context = buildAiInsightContext({ patient, ageYears: ageFromDob(patient.dob), vitalsLine, supportive })
     try {
-      const r = await api.aiMessages({ model: 'claude-sonnet-4-6', system: INSIGHT_SYSTEM, messages: [{ role: 'user', content: context }], max_tokens: 500 })
+      const r = await api.aiMessages({ model: 'claude-sonnet-5-5', system: INSIGHT_SYSTEM, messages: [{ role: 'user', content: context }], max_tokens: 500 })
       setText(r.text)
     } catch {
       setErr('AI Clinical Insight failed to load. Make sure the server & AI key are active.')

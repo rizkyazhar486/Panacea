@@ -405,3 +405,29 @@ export function alihkanWidget(id: string): string[] {
   simpanWidget(next)
   return next
 }
+
+export interface PintasanKelompok {
+  kategori: string
+  items: WidgetDef[]
+}
+
+/**
+ * Pintasan di Beranda dikelompokkan per kategori, bukan satu kolom rata
+ * sepanjang layar: makin banyak kartu yang seseorang nyalakan, makin penting
+ * ada jeda untuk memindai, bukan sekadar menggulir.
+ *
+ * Urutan kategori mengikuti kemunculan pertamanya di `items` (bukan abjad),
+ * supaya tetap sinkron dengan urutan yang sama yang dipakai pemilih widget.
+ */
+export function kelompokkanPintasan(items: WidgetDef[]): PintasanKelompok[] {
+  const urutan: string[] = []
+  const peta = new Map<string, WidgetDef[]>()
+  for (const item of items) {
+    if (!peta.has(item.kategori)) {
+      peta.set(item.kategori, [])
+      urutan.push(item.kategori)
+    }
+    peta.get(item.kategori)!.push(item)
+  }
+  return urutan.map((kategori) => ({ kategori, items: peta.get(kategori)! }))
+}

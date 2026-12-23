@@ -5,7 +5,7 @@
  * 5000 atau albumin 0,01 lolos gerbang `> 0` dan menghasilkan koreksi raksasa dengan pita. Rentang adalah batas kewajaran
  * masukan, BUKAN ambang klinis. Alat bantu; kalsium terionisasi terukur lebih andal pada kasus kritis/borderline.
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 export const CA_RANGES = {
   totalCa: { min: 2, max: 20, name: 'measured total calcium', unit: ' mg/dL' },

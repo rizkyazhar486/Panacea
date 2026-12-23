@@ -1,12 +1,12 @@
 {
- "_catatan": "Anggaran muatan awal F2 (scripts/qa/bundle-budget.mjs). Mengukur apa yang dirujuk dist/index.html: stylesheet pemblokir render, JS (modul + defer + modulepreload), gzip level 9. Metodologi: parse tag, baca berkas dari dist/, berkas yang dirujuk tapi hilang = galat, stylesheet lintas-origin dihitung sebagai pemblokir tetapi tidak diukur. Bukan waktu muat: audit UX memakai server dev Vite (muatMsMaks ~30-40 detik, kompilasi dingin) dan runner berderau, jadi detik tidak digerbang. Diukur lokal pada main ad48a2b25 (vite build): cssBlokirBerkas 15, cssBlokirGzip 111813, cssBlokirEksternal 2 (Google Fonts), jsBerkas 8, jsGzip 248975, jsBlokirBerkas 0, totalGzip 360788. Batas byte = terukur + 3%; hitungan berkas = terukur (jsBerkas +2 karena pemisahan chunk Vite dapat menambah modulepreload). Ini BATAS, bukan klaim 15 stylesheet render-blocking itu baik: temuan terbuka (788 KB CSS mentah dari ui-iterations/ dimuat sebelum render). Angka hanya boleh turun; ganti dengan pengukuran CI + 3% bila CI berbeda.",
+ "_catatan": "Anggaran muatan awal F2 (scripts/qa/bundle-budget.mjs). Mengukur apa yang dirujuk dist/index.html: stylesheet pemblokir render, JS (modul + defer + modulepreload), gzip level 9. Metodologi: parse tag, baca berkas dari dist/, berkas yang dirujuk tapi hilang = galat, stylesheet lintas-origin dihitung sebagai pemblokir tetapi tidak diukur. Bukan waktu muat. Diukur ulang setelah lima lapisan JS statis ui-iterations/*.js digabung jadi SATU berkas ter-hash saat build (scripts/vite/bundleStaticUiJs.mjs; sumber di public/ dan server dev tidak berubah), pasangan dari penggabungan 13 lapisan CSS yang sudah ada. Gzip bekerja per berkas, jadi lima lapisan yang mirip tidak pernah saling memampatkan: 9.669 byte gzip terpisah, 8.055 byte disambung. Terukur lokal (vite build): cssBlokirBerkas 2, cssBlokirGzip 99443, cssBlokirEksternal 2 (Google Fonts), jsBerkas 4, jsGzip 202417, jsBlokirBerkas 0, totalGzip 301860. Sebelumnya: 2 / 99439 / 2 / 8 / 203980 / 0 / 303419. PERINGATAN METODOLOGI yang ditemukan 2026-12-19: angka CI lebih besar ~190 byte daripada build lokal, karena alur kerja deploy menyetel VITE_API_URL dan Vite menanamkan nilainya ke dalam bundel. Baseline ini diukur lokal, jadi SISA RUANG harus menutupi selisih itu; pada batas lama (204000) sisanya tinggal 20 byte dan satu fitur sebesar 16 byte sudah cukup untuk menjatuhkan gerbangnya. Batas byte = terukur + sisa ruang untuk selisih CI; hitungan berkas = terukur + 2 (pemisahan chunk Vite dapat menambah modulepreload). Temuan terbuka yang TERSISA: 2 stylesheet lintas-origin Google Fonts masih memblokir render. Angka hanya boleh turun.",
  "batas": {
-  "cssBlokirBerkas": 15,
-  "cssBlokirGzip": 115200,
+  "cssBlokirBerkas": 2,
+  "cssBlokirGzip": 100000,
   "cssBlokirEksternal": 2,
-  "jsBerkas": 10,
-  "jsGzip": 256500,
+  "jsBerkas": 6,
+  "jsGzip": 203500,
   "jsBlokirBerkas": 0,
-  "totalGzip": 371700
+  "totalGzip": 303500
  }
 }

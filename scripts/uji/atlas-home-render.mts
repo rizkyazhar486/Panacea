@@ -33,18 +33,22 @@ gagal('lebar-proyeksi-dan-keluar-dari-kulit-global', () => {
   assert.match(lebar, /data-atlas-stage="v2"/); assert.match(lebar, /data-atlas-projection="wide"/)
   assert.match(lebar, /data-pmd-unclamped="true"/); assert.match(lebar, /data-pmd-liquid="off"/)
 })
-gagal('lebar-penampil-hanya-memasang-kulit', () => {
+// Atlas dibuka di lapisan otot: render anatomi, bukan cangkang kulit yang terbaca sebagai avatar. Pelat pembuka
+// hanya otot + rangka di kedua proyeksi: pembuluh, saraf, limfe dan organ (~24 MB) sebagian besar tertutup otot,
+// dan di GL perangkat lunak (runner CI tanpa GPU) memuat semuanya membuat satu frame bisa melewati 60 detik.
+const PELAT_PEMBUKA = ['muscular', 'skeletal']
+gagal('lebar-penampil-mulai-dari-otot', () => {
   assert.equal(diterima.length, 1, 'penampil harus dirender tepat sekali')
-  assert.deepEqual([...penampilLebar.layers], ['surface']); assert.equal(penampilLebar.dissect, 0)
+  assert.deepEqual([...penampilLebar.layers], PELAT_PEMBUKA); assert.equal(penampilLebar.dissect, 1)
   assert.deepEqual(penampilLebar.highlighted, []); assert.deepEqual(penampilLebar.focusKeywords, [], 'kata fokus kosong, bukan null: kamera tidak boleh dipulangkan tiap render')
-  assert.match(lebar, /data-stub-viewer="surface"/)
+  assert.match(lebar, new RegExp(`data-stub-viewer="${PELAT_PEMBUKA.join(',')}"`))
 })
 gagal('bingkai-awal-adalah-seluruh-tubuh', () => { const f = regionFrameById('all'); assert.ok(f.ok); assert.deepEqual(penampilLebar.homeFrame, f.ok ? f.frame : null); assert.equal(typeof penampilLebar.onPick, 'function') })
 gagal('lebar-rel-kedalaman-tujuh-perhentian-satu-terpilih', () => {
   assert.match(lebar, /data-atlas-depth-rail="v1"/); assert.match(lebar, /role="radiogroup"/)
   for (let d = 0; d <= 6; d += 1) assert.match(lebar, new RegExp(`data-depth-stop="${d}"`), `perhentian ${d}`)
   assert.equal(hitung(lebar, /data-depth-stop="/g), 7); assert.equal(hitung(lebar, /role="radio" aria-checked="true"/g), 1); assert.equal(hitung(lebar, /role="radio" aria-checked="false"/g), 6)
-  assert.match(lebar, /aria-label="Skin, depth 1 of 7" tabindex="0" data-depth-stop="0"/, 'kulit terpilih dan satu-satunya yang bisa ditab')
+  assert.match(lebar, /aria-label="Muscles, depth 2 of 7" tabindex="0" data-depth-stop="1"/, 'otot terpilih dan satu-satunya yang bisa ditab')
   assert.equal(hitung(lebar, /tabindex="-1" data-depth-stop="/g), 6, 'enam perhentian lain dijangkau dengan panah, bukan Tab')
   for (const n of ['Skin', 'Muscles', 'Vessels', 'Nerves', 'Lymph', 'Organs', 'Skeleton']) assert.match(lebar, new RegExp(`>${n}</span>`), `label rel ${n}`)
 })
@@ -66,8 +70,8 @@ gagal('tiga-tahap-satu-terpilih', () => {
 gagal('lebar-panel-seluruh-tubuh-dengan-tujuh-lapisan', () => {
   assert.match(lebar, /data-testid="atlas-side-panel"/); assert.match(lebar, /Whole-Body Exploration/); assert.match(lebar, /Anatomical Architecture/)
   assert.equal(hitung(lebar, /type="checkbox"/g), 7)
-  assert.equal(hitung(lebar, /type="checkbox"[^>]*checked=""/g), 7, 'mode kupas di layar lebar: ketujuh lapisan diminta')
-  assert.equal(hitung(lebar, />Shown · /g), 1, 'hanya kulit yang benar-benar tampil'); assert.equal(hitung(lebar, />Behind the skin · /g), 6)
+  assert.equal(hitung(lebar, /type="checkbox"[^>]*checked=""/g), 2, 'pelat pembuka: otot dan rangka diminta, lima lainnya tidak diunduh')
+  assert.equal(hitung(lebar, />Shown · /g), 2, 'otot dan rangka tampil'); assert.equal(hitung(lebar, />Hidden · /g), 5, 'kulit dan lapisan dalam tersembunyi')
   for (const u of ['1.0 MB', '5.6 MB', '12 MB', '7.8 MB', '0.7 MB', '3.7 MB', '2.7 MB']) assert.ok(lebar.includes(u), `ukuran ${u}`)
 })
 gagal('penanda-kebenaran-selalu-terlihat', () => { assert.match(lebar, /Reference anatomy · not a scan of you/); assert.match(lebar, /Peeled body/) })
@@ -93,12 +97,13 @@ gagal('ponsel-proyeksi-lembar-mengintip', () => {
   assert.match(ponsel, /bottom:148px"><div data-stub-viewer=/, 'kanvas berakhir tepat di atas lembar yang mengintip'); assert.match(ponsel, /Tap any structure/)
   assert.match(ponsel, /aria-label="Open the inspector" aria-expanded="false"/)
 })
-gagal('ponsel-kontrol-yang-sama-tetap-ada', () => {
-  assert.deepEqual([...penampilPonsel.layers], ['surface']); assert.equal(hitung(ponsel, /data-depth-stop="/g), 7)
-  assert.equal(hitung(/aria-label="Frame a body region"[^>]*>(.*?)<\/div>/s.exec(ponsel)?.[1] ?? '', /<button/g), 7)
-  assert.match(ponsel, /aria-label="Search a structure"/); assert.match(ponsel, /aria-label="Reset to whole body"/)
-  assert.equal(hitung(ponsel, /role="tab"/g), 3)
-  for (const n of ['>Anatomy<', '>Physiology<', '>Clinical<']) assert.ok(ponsel.includes(n), `label pendek ${n}`)
+gagal('ponsel-panggung-sederhana-tubuh-tidak-tertutup', () => {
+  // Ponsel mulai sederhana: tubuh, tujuh kata kedalaman di lembar, "More" dan reset. Cari, wilayah dan tahap ada di balik "More".
+  assert.deepEqual([...penampilPonsel.layers], ['muscular', 'skeletal']); assert.equal(hitung(ponsel, /data-depth-stop="/g), 7)
+  assert.match(ponsel, /aria-orientation="horizontal"/, 'kata kedalaman berbaris di bawah tubuh')
+  assert.match(ponsel, /data-atlas-more[^>]*aria-pressed="false"|aria-pressed="false"[^>]*data-atlas-more/); assert.match(ponsel, /aria-label="Reset to whole body"/)
+  assert.doesNotMatch(ponsel, /aria-label="Frame a body region"/); assert.doesNotMatch(ponsel, /aria-label="Search a structure"/)
+  assert.equal(hitung(ponsel, /role="tab"/g), 0)
   assert.doesNotMatch(ponsel, />1\. Anatomy</, 'label panjang meluap di 390px; hanya sebagai aria-label')
 })
 gagal('ponsel-lembar-mengintip-tidak-menyisakan-kontrol-tersembunyi', () => {
@@ -107,8 +112,8 @@ gagal('ponsel-lembar-mengintip-tidak-menyisakan-kontrol-tersembunyi', () => {
 })
 gagal('ponsel-mulai-dari-pelat-fokus-yang-ringan', () => {
   assert.match(ponsel, /data-atlas-plate="focus"/, 'ponsel: satu sistem + rangka per kedalaman, bukan enam lapisan sekaligus')
-  assert.match(lebar, /data-atlas-plate="peeled"/, 'berpasangan: layar lebar mulai dari tubuh terkupas')
-  assert.match(ponsel, /data-atlas-depth="0"/); assert.match(lebar, /data-atlas-depth="0"/)
+  assert.match(lebar, /data-atlas-plate="focus"/, 'layar lebar juga dibuka di pelat fokus; tubuh terkupas baru setelah kedalaman digeser')
+  assert.match(ponsel, /data-atlas-depth="1"/); assert.match(lebar, /data-atlas-depth="1"/)
 })
 gagal('panggung-menyatakan-cakupan-gelap-di-kedua-proyeksi', () => {
   // Panggung gelap di KEDUA tema aplikasi: tanpa cakupan ini panel ber-`dark:` yang diproyeksikan ke sini saat aplikasi
@@ -140,7 +145,8 @@ gagal('gaya-tanpa-important-dan-gerak-opt-in', () => {
 })
 gagal('akar-komposisi-menyambung-penampil-bersama', () => {
   const rute = readFileSync('src/app/BodyExposureAtlasRoute.tsx', 'utf8')
-  assert.match(rute, /from '\.\.\/components\/bodyhub\/Body3D'/); assert.match(rute, /<BodyExposureAtlasHome Viewer=\{AtlasViewer\} sendCamera=\{sendCamera\} \/>/)
+  assert.match(rute, /from '\.\.\/components\/bodyhub\/Body3D'/); assert.match(rute, /<BodyExposureAtlasHome Viewer=\{AtlasViewer\} sendCamera=\{sendCamera\} ScaleViewer=\{ScaleViewer\} latestLab=\{latestLab\} focusSystem=\{focusSystem\} ScenarioPicker=\{SearchableSelect\} node=\{node\} onNode=\{goNode\} \/>/)
+  assert.match(rute, /from '\.\.\/components\/bodyhub\/ScaleViewer'/)
   assert.match(rute, /homeFrame=\{homeFrame\}/); assert.match(rute, /'panacea:body3d-camera'/)
   assert.match(readFileSync('src/main.tsx', 'utf8'), /const BodyExposureAtlasHome = lazy\(\(\) => import\('\.\/app\/BodyExposureAtlasRoute'\)\)/)
 })

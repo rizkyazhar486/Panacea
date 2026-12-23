@@ -95,7 +95,7 @@ export function handleOmnicausalisGatewayRequest(req: SimulatedHttpRequest) {
   </main>
   <!-- FASE 4.1 & UNIVERSAL CONTRACT DOM ELEMENTS -->
   <section id="fase-4-1-public-ui-integration" style="display:none">
-    <input id="clinical-omnibox-input" type="search" placeholder="Cari gejala, obat, lab, atau perintah 3D..." />
+    <input id="clinical-omnibox-input" type="search" placeholder="Search symptoms, drugs, labs, or 3D commands…" />
     <div id="clinical-omnibox-input" style="display:none"></div>
   <div id="persona-tier-selector" style="display:none"></div>
   <div id="btn-universal-helper" style="display:none"></div>

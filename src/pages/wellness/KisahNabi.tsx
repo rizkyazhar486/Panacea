@@ -3,6 +3,8 @@ import { Card, SectionTitle } from '../../components/ui'
 import { IconShield } from '../../components/icons'
 import { NABI, NAMA_25, BATAS, type Nabi } from '../../lib/kisahNabi'
 import { AyatTerambil } from '../../components/AyatTerambil'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Kisah para nabi.
@@ -43,7 +45,7 @@ function Kartu({ n }: { n: Nabi }) {
       {buka && (
         <div className="space-y-3 px-3 pb-3">
           <div>
-            <div className="text-[10px] font-black uppercase tracking-wide text-neutral-400">Ringkasan</div>
+            <div className="text-[10px] font-black uppercase tracking-wide text-neutral-400">{tr('Summary')}</div>
             <p className="mt-1 text-[13px] leading-[1.7] text-ink dark:text-neutral-200">{n.ringkasId}</p>
           </div>
           <div>
@@ -88,7 +90,7 @@ function Kartu({ n }: { n: Nabi }) {
           {n.pelajaran.length > 0 && (
             <div className="rounded-xl bg-emerald-500/10 p-2.5">
               <div className="text-[10px] font-black uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
-                Yang lazim diambil pembaca
+                {tr('What readers commonly take from it')}
               </div>
               <ul className="mt-1 space-y-1">
                 {n.pelajaran.map((t, i) => (
@@ -113,12 +115,13 @@ function Kartu({ n }: { n: Nabi }) {
 }
 
 export function KisahNabi() {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   return (
     <div className="mx-auto max-w-2xl space-y-4 pb-24">
       <SectionTitle
         icon={<IconShield />}
         title="Stories of the prophets"
-        subtitle="Ringkasan kisahnya, dan ayat yang memuatnya — diambil, bukan ditulis"
+        subtitle={tr('A summary of each story, and the verses that carry it — fetched, not written')}
       />
 
       <div className="space-y-2">
@@ -127,7 +130,7 @@ export function KisahNabi() {
 
       <Card className="!p-4">
         <div className="text-[12px] font-black text-ink dark:text-white">
-          Dua puluh lima nama yang disebut dalam Al-Qur&apos;an
+          {tr('The twenty-five names mentioned in the Qur’an')}
         </div>
         <p className="mt-1.5 text-[12.5px] leading-relaxed text-neutral-600 dark:text-neutral-300">
           {NAMA_25.join(' · ')}

@@ -5,6 +5,7 @@ import { JENIS_LAB } from '../../lib/lab'
 import { evaluasiAturanLab, LABEL_KEADAAN, periksaAturanLab } from '../../lib/aturanLabDokter'
 import type { LongitudinalPatientState } from '../../lib/panaceaLongitudinalState'
 import { BatasKlaimKesehatan } from '../BatasKlaimKesehatan'
+import { SearchableSelect } from '../ui/SearchableSelect'
 
 // Dokter menyusun cek harian untuk satu pasien (lewat izin yang sama dengan
 // berbagi lab) dan membaca laporan. Prioritas/aturan terpicu DIHITUNG ULANG di
@@ -100,10 +101,10 @@ export function RencanaHarianDokter({ izinId, state }: { izinId: string; state?:
               <input value={q.prompt} onChange={(e) => setQs(qs.map((x, k) => (k === i ? { ...x, prompt: e.target.value } : x)))} placeholder={`Question ${i + 1}`} aria-label={`Question ${i + 1}`}
                 className="rounded-md border border-white/15 bg-transparent px-2 py-1 text-[12px] text-white" />
               <div className="flex flex-wrap items-center gap-2 text-[11px] text-white/70">
-                <select value={q.kind} aria-label={`Answer type ${i + 1}`} onChange={(e) => setQs(qs.map((x, k) => (k === i ? { ...x, kind: e.target.value as Q['kind'], tandai: false } : x)))}
+                <SearchableSelect value={q.kind} aria-label={`Answer type ${i + 1}`} onChange={(e) => setQs(qs.map((x, k) => (k === i ? { ...x, kind: e.target.value as Q['kind'], tandai: false } : x)))}
                   className="rounded-md border border-white/15 bg-transparent px-1 py-0.5 text-white">
                   <option value="boolean">Yes / No</option><option value="number">Number</option><option value="text">Text</option>
-                </select>
+                </SearchableSelect>
                 <label><input type="checkbox" checked={q.required} onChange={(e) => setQs(qs.map((x, k) => (k === i ? { ...x, required: e.target.checked } : x)))} /> required</label>
                 {q.kind === 'boolean' && <label><input type="checkbox" checked={q.tandai} onChange={(e) => setQs(qs.map((x, k) => (k === i ? { ...x, tandai: e.target.checked } : x)))} /> flag "yes" for review today</label>}
               </div>
@@ -118,12 +119,12 @@ export function RencanaHarianDokter({ izinId, state }: { izinId: string; state?:
               return (
                 <div key={i} className="grid gap-1 text-[11px] text-white/70">
                   <div className="flex flex-wrap items-center gap-1">
-                    <select value={a.jenis} aria-label={`Measurement ${i + 1}`} onChange={(e) => ubah({ jenis: e.target.value })} className="rounded-md border border-white/15 bg-transparent px-1 py-0.5 text-white">
+                    <SearchableSelect value={a.jenis} aria-label={`Measurement ${i + 1}`} onChange={(e) => ubah({ jenis: e.target.value })} className="rounded-md border border-white/15 bg-transparent px-1 py-0.5 text-white">
                       {PILIHAN_PENGUKURAN.map((x) => <option key={x.id} value={x.id}>{x.nama}</option>)}
-                    </select>
-                    <select value={a.op} aria-label={`Comparison ${i + 1}`} onChange={(e) => ubah({ op: e.target.value as AturanLab['op'] })} className="rounded-md border border-white/15 bg-transparent px-1 py-0.5 text-white">
+                    </SearchableSelect>
+                    <SearchableSelect value={a.op} aria-label={`Comparison ${i + 1}`} onChange={(e) => ubah({ op: e.target.value as AturanLab['op'] })} className="rounded-md border border-white/15 bg-transparent px-1 py-0.5 text-white">
                       <option value="gte">≥</option><option value="lte">≤</option>
-                    </select>
+                    </SearchableSelect>
                     <input inputMode="decimal" value={a.ambang} onChange={(e) => ubah({ ambang: e.target.value })} aria-label={`Threshold ${i + 1}`} aria-invalid={Boolean(g.ambang)} className="w-16 rounded-md border border-white/15 aria-[invalid=true]:border-amber-400 bg-transparent px-1 py-0.5 text-white" />
                     <span>{j?.satuan}</span>
                     <span>· result within</span>

@@ -19,7 +19,7 @@ try {
       localStorage.setItem('panacea_onboarded_v1', '1')
       localStorage.setItem('panacea_assessment_prompt_v1', '1')
     }, fixture)
-    await page.goto(`${origin}/#/clinical`, { waitUntil: 'domcontentloaded' })
+    await page.goto(`${origin}/#/clinical/patients`, { waitUntil: 'domcontentloaded' })
     const adult = page.getByText('Adult BMI', { exact: true }).locator('..')
     await adult.waitFor()
     const value = await adult.innerText()

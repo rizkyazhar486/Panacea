@@ -1,4 +1,4 @@
-import { FITUR_DARI_HUB } from './katalogFitur'
+import type { FITUR_DARI_HUB as KatalogHub } from './katalogFitur'
 import { WIDGETS } from './homeWidgets'
 import { NAV_UNTUK_PENGATURAN } from '../data/navPengaturan'
 import { rupa, type Rupa } from './kategoriRupa'
@@ -25,11 +25,25 @@ import { rupa, type Rupa } from './kategoriRupa'
 // halamannya dipasang, dan halaman dipasang saat berpindah.
 // ─────────────────────────────────────────────────────────────────────────────
 
+// KATALOG DIMUAT TERPISAH. katalogFitur besar (~30 KB sumber) dan ui.tsx ada
+// di bundel awal, jadi impor langsung menarik seluruh katalog ke muatan awal
+// dan melewati anggaran F2 (scripts/qa/bundle-budget.mjs). Katalog baru diminta
+// saat sebuah alamat tidak ditemukan di menu atau daftar widget, supaya halaman
+// yang sudah tercakup (termasuk beranda) tidak menambah permintaan jaringan.
+// Setelah katalog tiba, peta dibangun ulang sekali.
+let katalog: typeof KatalogHub | null = null
+let katalogDiminta = false
 let peta: Map<string, string> | null = null
+
+function mintaKatalog(): void {
+  if (katalogDiminta || typeof window === 'undefined') return
+  katalogDiminta = true
+  void import('./katalogFitur').then((m) => { katalog = m.FITUR_DARI_HUB; peta = null }).catch(() => { katalogDiminta = false })
+}
 
 function bangunPeta(): Map<string, string> {
   const m = new Map<string, string>()
-  for (const f of FITUR_DARI_HUB) m.set(f.to, f.grup)
+  for (const f of katalog ?? []) m.set(f.to, f.grup)
   // Menu didahulukan atas katalog hub: bila sebuah alamat ada di keduanya,
   // grup menu yang dipakai, sebab itu yang dilihat orang di navigasi.
   for (const n of NAV_UNTUK_PENGATURAN) m.set(n.to, n.group)
@@ -62,5 +76,7 @@ export function rupaRute(rute = ruteSekarang()): Rupa {
     const g = peta.get(induk)
     if (g) return rupa(g)
   }
+  // Beranda ('/') tidak ada di katalog, jadi tidak perlu memintanya di sana.
+  if (!katalog && rute !== '/') mintaKatalog()
   return rupa('Home')
 }

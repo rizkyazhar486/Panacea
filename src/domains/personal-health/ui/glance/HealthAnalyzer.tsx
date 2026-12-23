@@ -37,20 +37,6 @@ export interface HealthAnalyzerProps {
 
 const ARROW = { below: '↓', within: '•', above: '↑' } as const
 
-/** The existing collectors on this page, by anchor id. Opening one also opens the fold it sits in. */
-const CONNECT: ReadonlyArray<{ id: string; label: string; icon: string }> = [
-  { id: 'hd-bluetooth', label: 'Bluetooth', icon: 'M7 7l10 10-5 5V2l5 5L7 17' },
-  { id: 'hd-import', label: 'Import · scan', icon: 'M12 3v12m0 0l-4-4m4 4l4-4M4 17v3h16v-3' },
-  { id: 'hd-sync', label: 'Auto sync', icon: 'M8 3h8l1 4H7zM8 21h8l1-4H7zM6 7h12v10H6z' },
-]
-
-function goTo(id: string) {
-  const el = document.getElementById(id)
-  if (!el) return
-  el.querySelectorAll('details').forEach((d) => { d.open = true })
-  el.scrollIntoView({ behavior: 'smooth', block: 'start' })
-}
-
 /** The typical day as a dial: spokes grow once on arrival, the highest hour drawn strongest. */
 function DayTile({ day, tone, label, source }: { day: TypicalDay; tone: string; label: string; source: string }) {
   const c = day.size / 2
@@ -159,23 +145,10 @@ export function HealthAnalyzer({ readSeries, today, typicalDays }: HealthAnalyze
   const wkValues = wk?.days.flatMap((d) => d.values) ?? []
   const wkDomain: [number, number] | null = wkValues.length ? [Math.min(...wkValues), Math.max(...wkValues)] : null
 
-  const connect = (
-    <nav className="ha-connect" aria-label="Add data">
-      {CONNECT.map((c) => (
-        <button key={c.id} type="button" className="ha-connect-btn" onClick={() => goTo(c.id)}>
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden><path d={c.icon} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
-          <span>{c.label}</span>
-        </button>
-      ))}
-    </nav>
-  )
-
   // Nothing has arrived yet: nine blank chips and an empty coverage grid would only repeat "no data" twice.
-  // Show the ways in and one sentence instead.
   if (withData.length === 0) {
     return (
       <section className="ha" aria-label="Health data analyzer">
-        {connect}
         <p className="ha-empty">{cov.sentence}</p>
       </section>
     )
@@ -183,8 +156,6 @@ export function HealthAnalyzer({ readSeries, today, typicalDays }: HealthAnalyze
 
   return (
     <section className="ha" aria-label="Health data analyzer">
-      {connect}
-
       {board.rows.length + board.building.length > 1 && <RangeBoardTile board={board} dark={dark} />}
 
       <div className="ha-chips" role="group" aria-label="Signals">

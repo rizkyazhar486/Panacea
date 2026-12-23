@@ -9,7 +9,7 @@
 //    keadaan kosong pada simpan berikutnya;
 // 3. kegagalan simpan MongoDB dan ukuran dokumen yang mendekati batas 16 MB
 //    dicatat dan tampak di /api/health, bukan ditelan `.catch(() => {})`.
-import { renameSync, writeFileSync } from 'node:fs'
+import { chmodSync, renameSync, writeFileSync } from 'node:fs'
 
 export const BATAS_DOKUMEN_MONGO = 16 * 1024 * 1024
 export const AMBANG_PERINGATAN = 12 * 1024 * 1024
@@ -29,9 +29,10 @@ export const status: StatusSimpan = {
   ukuranTerakhirByte: 0, mendekatiBatas: false, berkasRusakDipindah: null,
 }
 
-export function tulisAtomik(jalur: string, isi: string): void {
+export function tulisAtomik(jalur: string, isi: string, mode?: number): void {
   const tmp = `${jalur}.${process.pid}.tmp`
-  writeFileSync(tmp, isi)
+  writeFileSync(tmp, isi, mode !== undefined ? { mode } : undefined)
+  if (mode !== undefined) chmodSync(tmp, mode)
   renameSync(tmp, jalur)
 }
 

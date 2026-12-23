@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Card, SectionTitle, Field, inputClass, Badge, Button } from '../../components/ui'
+import { Card, SectionTitle, Field, inputClass, Badge, Button, SearchableSelect } from '../../components/ui'
 import { IconActivity, IconHeart, IconCheck } from '../../components/icons'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 
@@ -176,9 +176,9 @@ export function InitialAssessment() {
         <Card className="!p-5">
           <SectionTitle icon={<IconHeart size={20} />} title="Quality of Life Screening" subtitle="Choose a reference instrument (a short adaptation, not the licensed official version)" />
           <Field label="Instrument">
-            <select className={inputClass} value={a.qolInstrument} onChange={(e) => setA((x) => ({ ...x, qolInstrument: e.target.value, qolAnswers: [] }))}>
+            <SearchableSelect className={inputClass} value={a.qolInstrument} onChange={(e) => setA((x) => ({ ...x, qolInstrument: e.target.value, qolAnswers: [] }))}>
               {Object.keys(QOL_INSTRUMENTS).map((k) => <option key={k}>{k}</option>)}
-            </select>
+            </SearchableSelect>
           </Field>
           <p className="mt-2 text-[10px] leading-relaxed text-neutral-500">{QOL_INSTRUMENTS[a.qolInstrument].note}</p>
           <div className="mt-3 space-y-3">

@@ -1,0 +1,47 @@
+{
+  "schema": "panacea.security-control-register/v1",
+  "asOf": "2026-12-21",
+  "baseCommit": "13779f55d933e453f5a004c238ba683636463286",
+  "statusValues": ["enforced", "pending-merge", "partial", "missing"],
+  "disclaimer": "Engineering self-assessment from the repository. Not a certification, not regulatory approval, not an independent penetration test.",
+  "assets": [
+    { "id": "web-app", "kind": "spa", "host": "cloudflare-workers-assets", "holdsPhi": "browser-only", "evidence": ["wrangler.toml", "public/_headers"] },
+    { "id": "api", "kind": "node-express", "host": "render", "holdsPhi": true, "evidence": ["render.yaml", "server/src/index.ts"] },
+    { "id": "store", "kind": "mongodb-or-json-file", "holdsPhi": true, "evidence": ["server/src/store.ts", "server/src/simpanAman.ts", "server/src/domains/security/backupRestore.ts"] },
+    { "id": "ai-provider", "kind": "external-llm", "providers": ["anthropic", "openrouter"], "holdsPhi": "receives-clinical-text", "evidence": ["server/src/ai.ts", "server/src/domains/security/clinicalAiEgressGuard.ts", "server/src/domains/ai/localRuntime.ts"] },
+    { "id": "payments", "kind": "external", "providers": ["midtrans"], "holdsPhi": false },
+    { "id": "wearable-webhook", "kind": "inbound-webhook", "holdsPhi": true, "evidence": ["server/src/index.ts"] },
+    { "id": "satusehat", "kind": "external-fhir", "holdsPhi": true },
+    { "id": "ci", "kind": "github-actions", "holdsPhi": false, "evidence": [".github/workflows/"] }
+  ],
+  "controls": [
+    { "id": "SEC-AUTH-01", "name": "Authenticated sessions, revocable on logout", "status": "enforced", "tests": ["server/uji/authSessionHttp.uji.ts"] },
+    { "id": "SEC-AUTH-02", "name": "Session token algorithm pinned to HS256", "status": "enforced", "pr": 3324, "tests": ["server/uji/jwtAlgPin.uji.ts"] },
+    { "id": "SEC-AUTH-03", "name": "Production refuses to start without JWT secret", "status": "enforced", "evidence": ["server/src/config.ts"] },
+    { "id": "SEC-AC-01", "name": "Every route has one access decision, checked against a real server", "status": "enforced", "tests": ["server/uji/routeAccessDecisions.uji.ts"] },
+    { "id": "SEC-AC-02", "name": "Patients reach only own and linked records (anti-IDOR)", "status": "enforced", "tests": ["server/uji/rbacKlinis.uji.ts", "server/uji/reservedPatientIdsHttp.uji.ts"] },
+    { "id": "SEC-AC-03", "name": "Clinicians reach only their care team (incl. orchestration & visits)", "status": "enforced", "pr": 3342, "tests": ["server/uji/clinicianTenantReadHttp.uji.ts", "server/uji/aksesKlinis.uji.ts", "server/uji/staffStore.uji.ts", "server/uji/orchestrationPersistenceAndSecurity.uji.ts"] },
+    { "id": "SEC-AC-04", "name": "Break-glass emergency access with reason and expiry (incl. orchestration & visits)", "status": "enforced", "pr": 3329, "spec": "DOCS/governance/decisions/EXT_F1_A_RBAC_DECISION.md", "tests": ["server/uji/breakGlassHttp.uji.ts", "server/uji/orchestrationPersistenceAndSecurity.uji.ts"] },
+    { "id": "SEC-AC-05", "name": "Hospital (organization) tenant boundary", "status": "missing" },
+    { "id": "SEC-AC-06", "name": "Platform operator separated from clinical data", "status": "missing" },
+    { "id": "SEC-WEB-01", "name": "CSRF protection for cookie-authenticated writes", "status": "enforced", "pr": 3324, "tests": ["server/uji/csrfOrigin.uji.ts"] },
+    { "id": "SEC-WEB-02", "name": "Content-Security-Policy on the web app", "status": "partial", "note": "frame-ancestors only; session token in localStorage" },
+    { "id": "SEC-WEB-03", "name": "Rate limiting on API, auth and webhook", "status": "enforced", "evidence": ["server/src/index.ts"] },
+    { "id": "SEC-AUD-01", "name": "Clinical audit trail with session actor, server time, and keyed HMAC chain", "status": "enforced", "pr": 3337, "tests": ["server/uji/auditTrailHttp.uji.ts", "server/uji/auditChainHttp.uji.ts"] },
+    { "id": "SEC-PRIV-01", "name": "PHI kept out of logs", "status": "enforced", "tests": ["server/uji/logPrivacyHttp.uji.ts"] },
+    { "id": "SEC-AI-01", "name": "Server-side AI egress guard (identifiers, secrets, prompt injection, hospital local-only mode)", "status": "partial", "note": "NFKC/zero-width normalization, formatted+standalone Indonesian NIK, reversed contact PHI, expanded app/provider secret rules, multimodal/tool_result inspection, Indonesian prompt-injection rules, plus #3334 hospital default-deny local AI; arbitrary free-text names remain outside pattern rules", "tests": ["server/uji/aiRequestPolicy.uji.ts", "server/uji/hospitalAiEgressHttp.uji.ts"] },
+    { "id": "SEC-AI-02", "name": "No name or MRN in AI patient context block", "status": "enforced", "pr": 3314 },
+    { "id": "SEC-DATA-01", "name": "Encryption at rest controlled by the application", "status": "missing", "note": "Pending open PR #3352 review" },
+    { "id": "SEC-DATA-02", "name": "Backup with a tested restore", "status": "partial", "pr": 3344, "note": "Encrypted AES-256-GCM backup and fail-closed restore verified for synthetic file-store; managed MongoDB snapshots/PITR and scheduled operational restore drills remain infrastructure scope", "tests": ["server/uji/simpanAman.uji.ts"] },
+    { "id": "SEC-DATA-03", "name": "Retention policy", "status": "partial", "evidence": ["governance/RETENTION_POLICY.json"] },
+    { "id": "SEC-SC-01", "name": "Dependency vulnerability audit in CI", "status": "partial", "evidence": [".github/workflows/dependency-audit.yml"] },
+    { "id": "SEC-ASSURE-01", "name": "Independent human penetration test", "status": "missing", "scope": "docs/security/PENTEST_SCOPE.md" }
+  ],
+  "residualRisks": [
+    { "id": "RISK-01", "text": "Owner account reads all clinical data (audited)", "owner": "platform-owner" },
+    { "id": "RISK-02", "text": "Clinical text processed by external AI providers in public profile; DPA and residency decision needed (hospital profile denies external AI via #3334)", "owner": "platform-owner" },
+    { "id": "RISK-03", "text": "Second-opinion queue visible to every verified doctor in public profile (disabled in hospital profile)", "owner": "platform-owner" },
+    { "id": "RISK-04", "text": "Orchestration care-team scoping (#3342) and audited break-glass continuity are enforced, but cross-hospital organizationId tenant isolation (SEC-AC-05) and multi-writer persistence remain open", "owner": "platform-owner" },
+    { "id": "RISK-05", "text": "API on a free hosting plan without an SLA", "owner": "platform-owner" }
+  ]
+}

@@ -6,6 +6,8 @@ import { getWorkouts } from '../../lib/workoutStore'
 import { localCalorieDay, loggedCaloriesToday } from '../../domains/personal-health/engine/loggedCalories'
 import { weeklyWorkoutDurations } from '../../domains/personal-health/engine/weeklyWorkoutDurations'
 import { riwayatMinum } from '../../lib/kebiasaanHarian'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Empat widget yang membaca RENTANG WAKTU LEBIH PANJANG daripada tujuh hari.
@@ -24,10 +26,11 @@ import { riwayatMinum } from '../../lib/kebiasaanHarian'
 // ─────────────────────────────────────────────────────────────────────────────
 
 function Kepala({ judul, ke }: { judul: string; ke: string }) {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   return (
     <div className="mb-2 flex items-baseline justify-between gap-2">
       <h2 className="t-kecil font-black uppercase tracking-wide text-neutral-500">{judul}</h2>
-      <Link to={ke} className="t-kecil flex min-h-[40px] items-center font-bold text-brand">Buka →</Link>
+      <Link to={ke} className="t-kecil flex min-h-[40px] items-center font-bold text-brand">{tr('Open')} →</Link>
     </div>
   )
 }

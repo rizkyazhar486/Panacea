@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Prosa } from '../../../components/Prosa'
-import { Card, SectionTitle, Field, inputClass, Badge } from '../../../components/ui'
+import { Card, SectionTitle, Field, inputClass, Badge, SearchableSelect } from '../../../components/ui'
 import { IconActivity } from '../../../components/icons'
 import { CopyNote } from '../../../components/CopyNote'
 import { BatasKlaimSkorTerbit } from '../../../components/BatasKlaimSkorTerbit'
@@ -111,7 +111,7 @@ export function BradenScale() {
       <Card className="!p-5 space-y-3">
         {SUBSCALES.map((sub) => (
           <Field key={sub.key} label={sub.label}>
-            <select
+            <SearchableSelect
               className={inputClass}
               value={vals[sub.key] ?? ''}
               onChange={(e) => setVals((v) => ({ ...v, [sub.key]: e.target.value === '' ? null : Number(e.target.value) }))}
@@ -120,7 +120,7 @@ export function BradenScale() {
               {sub.options.map((o) => (
                 <option key={o.pts} value={o.pts}>{o.label} ({o.pts})</option>
               ))}
-            </select>
+            </SearchableSelect>
           </Field>
         ))}
       </Card>

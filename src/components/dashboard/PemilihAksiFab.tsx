@@ -8,6 +8,7 @@ import {
   type AssistiveGestureMap,
   type AssistivePreferences,
 } from '../../lib/interaction/assistive'
+import { SearchableSelect } from '../ui/SearchableSelect'
 
 // Pemilih tindakan tombol melayang.
 //
@@ -116,14 +117,14 @@ export function PemilihAksiFab({ tutup }: { tutup: () => void }) {
               {GESTURE_ROWS.map(({ key, label }) => (
                 <label key={key} className="grid min-h-[48px] grid-cols-[116px_minmax(0,1fr)] items-center gap-3 rounded-xl border border-neutral-200 px-3 dark:border-white/10">
                   <span className="text-[12px] font-bold text-neutral-600 dark:text-neutral-300">{label}</span>
-                  <select
+                  <SearchableSelect
                     value={prefs.gestures[key]}
                     onChange={(event) => setGesture(key, event.target.value)}
                     aria-label={`${label} action`}
                     className="min-h-[40px] min-w-0 rounded-lg bg-transparent text-[12px] font-bold text-ink outline-none dark:text-white"
                   >
                     {gestureOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
-                  </select>
+                  </SearchableSelect>
                 </label>
               ))}
             </div>

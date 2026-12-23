@@ -434,87 +434,100 @@ export function encodeCode128Pattern(text: string): Code128BarsResult {
   return { totalModules: x, bars }
 }
 
-export interface VitalityCardModel {
-  readonly id: 'wearables_readiness' | 'biological_mirror' | 'tokenized_pass_care'
+/** Satu pembacaan vitals yang sudah diformat. `value` '—' berarti belum terekam. */
+export interface VitalityReading {
+  /** Kunci stabil; memilih warna segmen cincin. */
+  readonly key: 'heart' | 'hrv' | 'spo2' | 'sleep'
+  readonly label: string
+  readonly value: string
+  readonly unit?: string
+}
+
+/**
+ * Satu panel vitals untuk Body Exposure.
+ *
+ * Menggantikan tiga kartu bergulir: kartu lama mencampur status koneksi, pintu ke
+ * Longevity Center, dan EMV pass yang sudah punya tabnya sendiri. Satu layar =
+ * satu fokus = satu aksi utama (CLAUDE.md §9).
+ */
+export interface VitalitySummaryModel {
   readonly badge: string
   readonly title: string
   readonly summary: string
   readonly statusTone: 'live' | 'warn' | 'muted'
-  readonly metrics: readonly { readonly label: string; readonly value: string }[]
+  /** Pembacaan besar di dalam cincin. */
+  readonly primary: VitalityReading
+  /** Tiga pembacaan pendamping. */
+  readonly secondary: readonly VitalityReading[]
+  /** Jumlah pembacaan yang benar-benar terekam, dari `primary` + `secondary`. */
+  readonly availableCount: number
+  readonly totalCount: number
+  /** Satu aksi utama, menyesuaikan apakah sudah ada sinyal. */
   readonly actionLabel: string
   readonly actionHref: string
+  /** Satu baris kedalaman longitudinal; bukan kartu tersendiri. */
+  readonly depthLabel: string
+  readonly depthHref: string
 }
 
-export function buildVitalityBioScrollCards(params: {
+const EMPTY = '\u2014'
+
+function reading(
+  key: VitalityReading['key'],
+  label: string,
+  value: number | null,
+  unit: string,
+  format: (n: number) => string,
+): VitalityReading {
+  return { key, label, value: value == null ? EMPTY : format(value), unit }
+}
+
+/**
+ * Membangun satu panel vitals dari sinyal yang benar-benar terekam.
+ * Tidak pernah menebak: sensor kosong tetap '\u2014'.
+ */
+export function buildVitalitySummary(params: {
   readonly wearableSnapshot: WearableHubSnapshot
-  readonly emvPass: EmvPassResult
   readonly longitudinal?: LongitudinalSnapshot | null
-}): readonly VitalityCardModel[] {
-  const { wearableSnapshot: ws, emvPass, longitudinal } = params
+}): VitalitySummaryModel {
+  const { wearableSnapshot: ws, longitudinal } = params
   const s = ws.summaryVitals
 
   const hasAnySignal = ws.recordedSignalsCount > 0
   const elevatedHr = s.hrBpm != null && s.hrBpm >= 95
   const shortSleep = s.sleepH != null && s.sleepH < 6
-  const card1Tone: VitalityCardModel['statusTone'] = !hasAnySignal ? 'muted' : elevatedHr || shortSleep ? 'warn' : 'live'
 
-  const { totalEvents: activityEvents, sleepDays } = countLongitudinalEvents(longitudinal)
-
-  return Object.freeze([
-    {
-      id: 'wearables_readiness',
-      badge: `25 WEARABLE HUB · ${ws.devicesWithData}/25 WITH SIGNAL`,
-      title: hasAnySignal
-        ? `${ws.recordedSignalsCount} Live Biometric Channels Synchronized`
-        : 'Connect a Wearable or Sync Your Health Data',
-      summary: hasAnySignal
-        ? 'Real signals from Bluetooth LE straps/watches, rings, patches, and health imports sync directly into Panacea canonical vitals.'
-        : 'No wearable readings recorded yet. Pair a heart-rate band below or sync your Health Profile without invented numbers.',
-      statusTone: card1Tone,
-      metrics: [
-        { label: 'Resting HR', value: s.hrBpm != null ? `${Math.round(s.hrBpm)} bpm` : '—' },
-        { label: 'HRV RMSSD', value: s.hrvMs != null ? `${Math.round(s.hrvMs)} ms` : '—' },
-        { label: 'SpO2', value: s.spo2Pct != null ? `${s.spo2Pct.toFixed(1).replace(/\.0$/, '')}%` : '—' },
-        { label: 'Resp / Sleep', value: s.respRate != null ? `${Math.round(s.respRate)}/m` : s.sleepH != null ? `${s.sleepH.toFixed(1)} h` : '—' },
-      ],
-      actionLabel: 'Open Health Data Sync',
-      actionHref: '#/fitness-hub?view=health-data',
-    },
-    {
-      id: 'biological_mirror',
-      badge: 'LONGITUDINAL TRAJECTORY · CLINICAL MIRROR',
-      title: activityEvents > 0 || sleepDays > 0
-        ? `${sleepDays} Sleep Days & ${activityEvents} Longitudinal Events`
-        : 'Longitudinal Baseline Needs Recorded Observations',
-      summary: 'Connects recorded recovery, arterial load, temperature, and sleep consistency to your 3D anatomy view without guessed age claims.',
-      statusTone: activityEvents > 0 || sleepDays > 0 ? 'live' : 'muted',
-      metrics: [
-        { label: 'Blood Pressure', value: s.bpText ?? '—' },
-        { label: 'VO2max', value: s.vo2max != null ? `${s.vo2max.toFixed(1)}` : '—' },
-        { label: 'Steps', value: s.steps != null ? Math.round(s.steps).toLocaleString('en-US') : '—' },
-        { label: 'Skin/Body Temp', value: s.tempC != null ? `${s.tempC.toFixed(1)}°C` : '—' },
-      ],
-      actionLabel: 'Longevity Center',
-      actionHref: '#/fitness-hub?view=longevity',
-    },
-    {
-      id: 'tokenized_pass_care',
-      badge: 'EMV TOKENIZED PASS · CARE CONTINUITY',
-      title: emvPass.ok
-        ? `Rotating Token Pass (${emvPass.secondsRemaining}s Window)`
-        : 'Sign In to Activate Rotating Medical Token Pass',
-      summary: emvPass.ok
-        ? 'Account-bound EMV Luhn token with real allergies/conditions status and clinician-review boundary (clinicallyReviewed: false).'
-        : 'Authenticated session required so tokenized passes never expose unverified or demo identity fields.',
-      statusTone: emvPass.ok ? 'live' : 'muted',
-      metrics: [
-        { label: 'Token dPAN', value: emvPass.ok ? `•••• ${emvPass.tokenizedDevicePanFull.slice(-4)}` : 'Locked' },
-        { label: 'Dynamic dCVV', value: emvPass.ok ? emvPass.dynamicDcvv : '—' },
-        { label: 'Allergies', value: emvPass.ok ? emvPass.emergencyFacts.allergiesLabel : 'Sign in required' },
-        { label: 'Clinical Review', value: 'Draft only (false)' },
-      ],
-      actionLabel: emvPass.ok ? 'Clinical Hub' : 'Account & Profile',
-      actionHref: emvPass.ok ? '#/clinical-hub' : '#/profile',
-    },
+  const primary = reading('heart', 'Rest HR', s.hrBpm, 'bpm', (n) => `${Math.round(n)}`)
+  const secondary: readonly VitalityReading[] = Object.freeze([
+    reading('hrv', 'HRV', s.hrvMs, 'ms', (n) => `${Math.round(n)}`),
+    reading('spo2', 'SpO\u2082', s.spo2Pct, '%', (n) => n.toFixed(1).replace(/\.0$/, '')),
+    reading('sleep', 'Sleep', s.sleepH, 'h', (n) => n.toFixed(1)),
   ])
+
+  const all = [primary, ...secondary]
+  const availableCount = all.filter((item) => item.value !== EMPTY).length
+
+  const { totalEvents, sleepDays } = countLongitudinalEvents(longitudinal)
+  const hasHistory = totalEvents > 0 || sleepDays > 0
+
+  return Object.freeze({
+    badge: `WEARABLE HUB \u00b7 ${ws.devicesWithData}/${ws.totalCatalogDevices} WITH SIGNAL`,
+    title: hasAnySignal
+      ? `${ws.recordedSignalsCount} Live Biometric Channels Synchronized`
+      : 'Connect a Wearable or Sync Your Health Data',
+    summary: hasAnySignal
+      ? 'Recorded signals from paired straps, watches, rings, patches and health imports, shown next to your 3D anatomy view.'
+      : 'No wearable readings recorded yet. Pair a heart-rate band or sync your Health Profile without invented numbers.',
+    statusTone: !hasAnySignal ? 'muted' : elevatedHr || shortSleep ? 'warn' : 'live',
+    primary,
+    secondary,
+    availableCount,
+    totalCount: all.length,
+    actionLabel: hasAnySignal ? 'Open Health Data Sync' : 'Connect a wearable',
+    actionHref: '#/fitness-hub?view=health-data',
+    depthLabel: hasHistory
+      ? `Longitudinal trajectory \u00b7 ${sleepDays} sleep days, ${totalEvents} events`
+      : 'Longitudinal trajectory needs recorded observations',
+    depthHref: '#/fitness-hub?view=longevity',
+  })
 }

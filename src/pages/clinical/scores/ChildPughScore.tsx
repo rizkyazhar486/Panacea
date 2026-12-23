@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Card, SectionTitle, Field, inputClass, Badge } from '../../../components/ui'
+import { Card, SectionTitle, Field, inputClass, Badge, SearchableSelect } from '../../../components/ui'
 import { IconActivity } from '../../../components/icons'
 import { ScoreTrend } from '../../../components/ScoreTrend'
 import { CopyNote } from '../../../components/CopyNote'
@@ -66,18 +66,18 @@ export function ChildPughScore() {
         </div>
         <div className="mt-3 grid grid-cols-1 gap-3">
           <Field label="Ascites">
-            <select className={inputClass} value={ascites} onChange={(e) => setAscites(Number(e.target.value) as Level)}>
+            <SearchableSelect className={inputClass} value={ascites} onChange={(e) => setAscites(Number(e.target.value) as Level)}>
               {ASCITES_OPTS.map((o) => (
                 <option key={o.pts} value={o.pts}>{o.label} ({o.pts} pt)</option>
               ))}
-            </select>
+            </SearchableSelect>
           </Field>
           <Field label="Hepatic encephalopathy">
-            <select className={inputClass} value={enceph} onChange={(e) => setEnceph(Number(e.target.value) as Level)}>
+            <SearchableSelect className={inputClass} value={enceph} onChange={(e) => setEnceph(Number(e.target.value) as Level)}>
               {ENCEPH_OPTS.map((o) => (
                 <option key={o.pts} value={o.pts}>{o.label} ({o.pts} pt)</option>
               ))}
-            </select>
+            </SearchableSelect>
           </Field>
         </div>
       </Card>

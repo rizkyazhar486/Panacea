@@ -25,11 +25,14 @@ const CANDIDATE_ITEMS: readonly IrtAssessmentItem[] = Object.freeze([
 export interface GoldenJourneyWorkbenchProps {
   readonly initialStep?: GoldenJourneyStepIndex;
   readonly onReturnToAnatomy?: (bookmark: BodyExposureViewportBookmark) => void;
+  /** Live 3D heart supplied by the host page; the domain layer does not import rendering components. */
+  readonly anatomyViewport?: React.ReactNode;
 }
 
 export const GoldenJourneyWorkbench: React.FC<GoldenJourneyWorkbenchProps> = ({
   initialStep = 1,
   onReturnToAnatomy,
+  anatomyViewport,
 }) => {
   const { isDesktop } = useAdaptive();
   const navigate = useNavigate();
@@ -292,8 +295,6 @@ export const GoldenJourneyWorkbench: React.FC<GoldenJourneyWorkbenchProps> = ({
                 <li><b>Ontology Reference:</b> Foundational Model of Anatomy (<code>FMA:7101</code> Left Ventricle)</li>
                 <li><b>UBERON Cross-Reference:</b> <code>UBERON:0002084</code> (heart left ventricle)</li>
                 <li><b>Current Scale:</b> {activeContract.requiredScaleLevel}</li>
-                <li><b>3D Camera Target (LPS mm):</b> [12.5, -18.0, 4.2]</li>
-                <li><b>Cross-Section Plane Normal:</b> [0, 0, 1] (axial transverse plane)</li>
               </ul>
               <div style={{ marginTop: '1rem', padding: '0.75rem', borderRadius: '0.5rem', backgroundColor: '#0369a1', color: '#e0f2fe', fontSize: '0.75rem' }}>
                 💡 <b>Teaching Note:</b> The 3D Digital Twin maintains unbroken coordinate space as the view zooms from whole body (L0) through organ (L2), chamber (L3), myocardium (L4), down to sarcomeric cross-bridges and Ca²⁺-induced Ca²⁺ release (L7/L8).
@@ -305,10 +306,11 @@ export const GoldenJourneyWorkbench: React.FC<GoldenJourneyWorkbenchProps> = ({
                 <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#94a3b8', marginBottom: '0.5rem' }}>
                   Anatomical Viewport Snapshot
                 </div>
-                <div style={{ height: '140px', borderRadius: '0.5rem', backgroundColor: '#0f172a', border: '1px dashed #334155', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: '0.25rem' }}>
-                  <span style={{ fontSize: '2rem' }}>🫀</span>
-                  <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#f1f5f9' }}>Left Ventricular Myocardium (L3)</span>
-                  <span style={{ fontSize: '0.6875rem', color: '#64748b' }}>FMA:7101 · Mesh Active</span>
+                <div style={{ borderRadius: '0.5rem', backgroundColor: '#0f172a', border: '1px solid #334155', overflow: 'hidden' }}>
+                  {anatomyViewport ?? (
+                    <div style={{ padding: '1rem', fontSize: '0.75rem', color: '#94a3b8' }}>3D view unavailable here.</div>
+                  )}
+                  <div style={{ padding: '0.5rem 0.75rem', fontSize: '0.6875rem', color: '#94a3b8' }}>Whole heart, beating · drag to rotate</div>
                 </div>
               </div>
               <button

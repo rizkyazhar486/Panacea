@@ -2,11 +2,152 @@
   padding-block: 0;
 }
 
+/* Pure Apple hairline surfaces inside Widgets: override .kaca & :root:not(.dark) .kaca::before aurora layers */
+:root .rel-widget-rumah .kaca,
+:root .rel-widget-rumah .home-fun-mini__card .kaca {
+  background: var(--surface-primary, #ffffff);
+  background-image: none;
+  animation: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border: 1px solid var(--separator, rgba(15, 23, 42, 0.08));
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+:root.dark .rel-widget-rumah .kaca,
+:root.dark .rel-widget-rumah .home-fun-mini__card .kaca {
+  background: var(--surface-secondary, rgba(255, 255, 255, 0.03));
+  background-image: none;
+  border-color: var(--separator, rgba(255, 255, 255, 0.09));
+  box-shadow: none;
+}
+
+:root .rel-widget-rumah .kaca::before,
+:root .rel-widget-rumah .kaca::after,
+:root.dark .rel-widget-rumah .kaca::before,
+:root.dark .rel-widget-rumah .kaca::after {
+  content: none;
+  display: none;
+  background: none;
+  animation: none;
+}
+
+/* Summary instrument carousel (Tumpukan) — Light Mode legibility & Apple hairline frame */
+html:not(.dark) .rel-widget-rumah .widget-instrument-v5 {
+  color: #0f172a;
+}
+
+html:not(.dark) .rel-widget-rumah .widget-instrument-kicker-v5,
+html:not(.dark) .rel-widget-rumah .widget-instrument-state-v5,
+html:not(.dark) .rel-widget-rumah .widget-instrument-label-v5,
+html:not(.dark) .rel-widget-rumah .widget-instrument-count-v5 {
+  color: #64748b;
+}
+
+html:not(.dark) .rel-widget-rumah .widget-instrument-title-v5 {
+  color: #0f172a;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+html:not(.dark) .rel-widget-rumah .widget-instrument-shell-v5 {
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  border-radius: 20px;
+  background: #ffffff;
+  padding: 14px;
+}
+
+.dark .rel-widget-rumah .widget-instrument-shell-v5 {
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.03);
+  padding: 14px;
+}
+
+:root .rel-widget-rumah .widget-instrument-slide-v5,
+:root.dark .rel-widget-rumah .widget-instrument-slide-v5 {
+  padding: 2px 6px;
+}
+
+:root .rel-widget-rumah .widget-instrument-slide-v5 .kaca,
+:root.dark .rel-widget-rumah .widget-instrument-slide-v5 .kaca {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 2px 4px;
+}
+
+.rel-widget-rumah .widget-instrument-edit-v5,
+html:not(.dark) .rel-widget-rumah .widget-instrument-edit-v5 {
+  color: #00a857;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.dark .rel-widget-rumah .widget-instrument-edit-v5 {
+  color: #34d399;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.rel-widget-rumah .widget-instrument-edit-v5 button:hover {
+  text-decoration: underline;
+}
+
+.rel-widget-rumah .widget-instrument-edit-v5 button:focus-visible {
+  outline: 2px solid rgba(0, 168, 87, 0.45);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+html:not(.dark) .rel-widget-rumah .widget-instrument-nav-v5 {
+  color: #334155;
+  border: 1px solid rgba(15, 23, 42, 0.10);
+  background: #f8fafc;
+}
+
+html:not(.dark) .rel-widget-rumah .widget-instrument-dot-v5::before {
+  background: rgba(15, 23, 42, 0.22);
+}
+
+html:not(.dark) .rel-widget-rumah .widget-instrument-dot-v5.is-active::before {
+  background: #00a857;
+}
+
 .rel-widget-rumah .widget-instrument-head-v5 {
   border-radius: 0;
   padding: 0 2px;
+  align-items: center;
   -webkit-backdrop-filter: none!important;
   backdrop-filter: none!important;
+}
+
+.rel-widget-rumah .widget-instrument-tools-v5 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rel-widget-rumah .widget-instrument-count-v5 {
+  min-height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background-color: rgba(15, 23, 42, 0.06);
+  font-size: 11px;
+  font-weight: 700;
+  color: #475569;
+}
+
+.dark .rel-widget-rumah .widget-instrument-count-v5 {
+  background-color: rgba(255, 255, 255, 0.09);
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.rel-widget-rumah .widget-instrument-edit-v5,
+.rel-widget-rumah .widget-instrument-edit-v5 button {
+  min-height: 32px;
+  white-space: nowrap;
 }
 
 .rel-widget-rumah .widget-instrument-dot-v5,
@@ -20,10 +161,10 @@
   border: 0!important;
 }
 
-.rel-widget-rumah .widget-instrument-kicker-v5,
-.rel-widget-rumah .widget-instrument-label-v5,
-.rel-widget-rumah .widget-instrument-state-v5,
-.rel-widget-rumah .widget-instrument-count-v5 {
+.dark .rel-widget-rumah .widget-instrument-kicker-v5,
+.dark .rel-widget-rumah .widget-instrument-label-v5,
+.dark .rel-widget-rumah .widget-instrument-state-v5,
+.dark .rel-widget-rumah .widget-instrument-count-v5 {
   color: rgba(255,255,255,.62);
 }
 
@@ -34,21 +175,24 @@
    utuh tanpa membuat Home padat secara visual. */
 .home-fun-mini {
   min-width: 0;
-  margin-block: 0 1.25rem;
+  margin-block: 0;
 }
 
 .home-fun-mini__head {
-  min-height: 44px;
+  min-height: 36px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
+  margin-bottom: 8px;
   padding-inline: 2px;
 }
 
 .home-fun-mini__head > div {
-  display: grid;
-  gap: 2px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
 }
 
 .home-fun-mini__head h2,
@@ -60,35 +204,35 @@
 
 .home-fun-mini__head h2 {
   margin: 0;
-  color: #1e293b;
+  color: #64748b;
   font-size: 11px;
-  font-weight: 900;
-  letter-spacing: .08em;
+  font-weight: 800;
+  letter-spacing: .06em;
   text-transform: uppercase;
 }
 
 .dark .home-fun-mini__head h2 {
-  color: rgba(255,255,255,.82);
+  color: rgba(255,255,255,.78);
 }
 
 .home-fun-mini__head span {
-  color: #64748b;
-  font-size: 9px;
-  font-weight: 700;
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 600;
 }
 
 .dark .home-fun-mini__head span {
-  color: rgba(255,255,255,.62);
+  color: rgba(255,255,255,.52);
 }
 
 .home-fun-mini__head button {
-  min-height: 40px;
+  min-height: 36px;
   flex: 0 0 auto;
   border: 0;
   background-color: transparent;
-  color: #0b7a4b;
-  font-size: 10px;
-  font-weight: 850;
+  color: #00a857;
+  font-size: 12px;
+  font-weight: 700;
   cursor: pointer;
 }
 
@@ -102,6 +246,7 @@ html:not(.dark) .home-fun-mini__card h2.t-kecil {
 
 .home-fun-mini__rail {
   display: flex;
+  align-items: stretch;
   gap: 12px;
   min-width: 0;
   overflow-x: auto;
@@ -126,25 +271,37 @@ html:not(.dark) .home-fun-mini__card h2.t-kecil {
 }
 
 .home-fun-mini__card {
-  min-height: 184px;
+  display: flex;
+  flex-direction: column;
+  min-height: 156px;
   padding: 14px;
-  border: 1px solid rgba(0,0,0,.08);
-  border-radius: 28px;
-  background-color: #ffffff;
+  border: 1px solid var(--separator, rgba(15, 23, 42, 0.08));
+  border-radius: 20px;
+  background-color: var(--surface-primary, #ffffff);
   color: #0f172a;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
   overflow: hidden;
 }
 
 .dark .home-fun-mini__card {
   border: 1px solid rgba(255,255,255,.10);
-  background-color: #0b0d0c;
+  background-color: rgba(255, 255, 255, 0.03);
   color: white;
   box-shadow: none;
 }
 
 .home-fun-mini__card > section {
   min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.home-fun-mini__card > section > .kaca {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
 }
 
 .home-fun-mini__card .kaca {

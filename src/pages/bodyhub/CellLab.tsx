@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { Cell3D, keteranganCuplikan } from '../../components/Cell3D'
 import {
   ORGANEL, JALUR_METABOLIK, RANTAI, ringkasJalur, neracaGlukosa, neracaAsamLemak,
@@ -11,6 +11,9 @@ import {
   type DeNovoBinderCandidate,
 } from '../../domains/quantum-biology/index.ts'
 import { SubcellularMitochondrialAutophagyConsole } from '../../domains/quantum-biology/ui/SubcellularMitochondrialAutophagyConsole.tsx'
+import { SearchableSelect } from '../../components/ui/SearchableSelect'
+import { SPECIMENS } from '../../domains/body-exposure/engine/scale/scaleLadder'
+import { REAL_CELL_CLASS, realCellHidden } from '../../domains/body-exposure/engine/scale/realCellView'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // LABORATORIUM SEL — organel dalam tiga dimensi, dan biokimia yang berjalan di
@@ -24,23 +27,33 @@ import { SubcellularMitochondrialAutophagyConsole } from '../../domains/quantum-
 // yang tidak punya mitokondria tetap hidup.
 // ─────────────────────────────────────────────────────────────────────────────
 
-type Tab = 'sel' | 'glikolisis' | 'tca' | 'rantai' | 'neraca' | 'mitokondria' | 'quantum-binder'
+const CellularImmunology3DViewport = lazy(() => import('./CellularImmunology3DViewport'))
+const ScaleViewer = lazy(() => import('../../components/bodyhub/ScaleViewer').then((m) => ({ default: m.ScaleViewer })))
+
+const CellGemmaCrisprAllergyPanel = lazy(() => import('../../components/bodyhub/CellGemmaCrisprAllergyPanel'))
+
+type Tab = 'atlas-sel' | 'sel' | 'glikolisis' | 'tca' | 'rantai' | 'neraca' | 'mitokondria' | 'quantum-binder' | 'cellgemma-crispr'
 
 const TABS: Array<{ id: Tab; label: string }> = [
-  { id: 'sel', label: 'Cell' },
+  { id: 'atlas-sel', label: '3D Cells · Blood · Antibody · Cytokines' },
+  { id: 'sel', label: 'Organelles (3D Cell)' },
   { id: 'glikolisis', label: 'Glycolysis' },
   { id: 'tca', label: 'TCA cycle' },
   { id: 'rantai', label: 'Respiratory chain' },
   { id: 'neraca', label: 'ATP balance' },
   { id: 'mitokondria', label: 'Mitophagy & Dynamics' },
   { id: 'quantum-binder', label: 'Quantum AMR Binder' },
+  { id: 'cellgemma-crispr', label: 'CellGemma · CRISPR · IgE' },
 ]
 
 export function CellLab() {
-  const [tab, setTab] = useState<Tab>('sel')
+  const [tab, setTab] = useState<Tab>('atlas-sel')
+  const [sliceDepth, setSliceDepth] = useState<number>(1.5)
   const [organel, setOrganel] = useState<string | null>(null)
   const [tahapAktif, setTahapAktif] = useState(0)
   const [antarjemput, setAntarjemput] = useState<Antarjemput>('malat-aspartat')
+  const [pandangSel, setPandangSel] = useState<'nyata' | 'diagram'>('nyata')
+  const hiddenReal = useMemo(() => realCellHidden(organel), [organel])
 
   const dipilih = ORGANEL.find((o) => o.kunci === organel)
   const neraca = useMemo(() => neracaGlukosa(antarjemput), [antarjemput])
@@ -116,9 +129,66 @@ export function CellLab() {
         ))}
       </div>
 
+      {tab === 'cellgemma-crispr' && (
+        <Suspense fallback={<div className="rounded-2xl border border-white/10 bg-slate-950 p-6 font-mono text-xs text-slate-300">Loading CellGemma, CRISPR-Cas9 &amp; IgE Research Console…</div>}>
+          <CellGemmaCrisprAllergyPanel />
+        </Suspense>
+      )}
+
+      {tab === 'atlas-sel' && (
+        <Suspense fallback={<div className="grid place-items-center rounded-2xl border border-white/10 bg-slate-950 p-6 font-mono text-xs text-slate-300" style={{ height: 300 }}>Loading 3D Blood, Immune, Antibody &amp; Cytokine Studio…</div>}>
+          <CellularImmunology3DViewport />
+        </Suspense>
+      )}
+
       {tab === 'sel' && (
         <>
-          <Cell3D disorot={organel} onPilih={setOrganel} tinggi={320} />
+          <div role="group" aria-label="Cell view" className="flex gap-1.5 text-[11px] font-bold">
+            {([['nyata', 'Real cell · electron microscopy'], ['diagram', 'Teaching diagram']] as const).map(([k, label]) => (
+              <button key={k} type="button" aria-pressed={pandangSel === k} onClick={() => setPandangSel(k)}
+                className={`rounded-full border px-3 py-1 ${pandangSel === k ? 'border-cyan-500 bg-cyan-500/15 text-cyan-700 dark:text-cyan-300' : 'border-neutral-300 text-neutral-600 dark:border-white/15 dark:text-slate-300'}`}>
+                {label}
+              </button>
+            ))}
+          </div>
+          {pandangSel === 'nyata' ? (
+            <div data-real-cell>
+              <div className="relative overflow-hidden rounded-2xl bg-slate-950" style={{ height: 380 }}>
+                <Suspense fallback={<div className="grid h-full place-items-center font-mono text-xs text-slate-300">Loading the real cell…</div>}>
+                  <ScaleViewer specimen={SPECIMENS['cell-macrophage']!} atomStyle="element" hiddenClasses={hiddenReal} />
+                </Suspense>
+              </div>
+              <p className="mt-1 text-[11px] leading-snug text-neutral-500">
+                A real cultured macrophage imaged by focused-ion-beam electron microscopy at 4 nm voxels, with organelles segmented by machine learning.
+                Source: OpenOrganelle, Janelia COSEM, dataset jrc_macrophage-2 (CC BY 4.0). It is a sample cell, not taken from you.
+                {organel && !REAL_CELL_CLASS[organel] && ' This dataset does not segment the organelle you picked; open the teaching diagram to see it.'}
+              </p>
+            </div>
+          ) : (
+          <Cell3D disorot={organel} onPilih={setOrganel} sliceDepth={sliceDepth} tinggi={340} />
+          )}
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-neutral-200/70 bg-neutral-100/70 px-3 py-2 text-[11px] dark:border-white/10 dark:bg-white/[.04]">
+            <label htmlFor="cell-slice-depth" className="shrink-0 font-bold text-neutral-700 dark:text-slate-200">
+              Cross-section slice ({sliceDepth > 8.5 ? 'Whole cell' : `${sliceDepth.toFixed(1)} µm`})
+            </label>
+            <input
+              id="cell-slice-depth"
+              type="range"
+              min={-9}
+              max={10.5}
+              step={0.5}
+              value={sliceDepth}
+              onChange={(e) => setSliceDepth(Number(e.target.value))}
+              className="min-w-[140px] flex-1 accent-cyan-500"
+            />
+            <button
+              type="button"
+              onClick={() => setSliceDepth(1.5)}
+              className="rounded-full border border-neutral-300 px-2.5 py-0.5 text-[10px] font-bold text-neutral-700 hover:bg-neutral-200 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10"
+            >
+              Equator
+            </button>
+          </div>
           <p className="text-[11px] leading-snug text-neutral-500">
             The cell is cut open — a whole sphere would show only the membrane. Tap an organelle to isolate it.
             Reference-scale dimensions are typical estimates in micrometres, normalized against a 20 µm teaching cell;
@@ -450,7 +520,7 @@ export function CellLab() {
               <label htmlFor="select-target-id" style={{ fontSize: '11px', fontWeight: 700, color: '#e2e8f0', display: 'block', marginBottom: '0.375rem' }}>
                 Select Pathogen AMR Target:
               </label>
-              <select
+              <SearchableSelect
                 id="select-target-id"
                 value={selectedTargetId}
                 onChange={(e) => setSelectedTargetId(e.target.value)}
@@ -461,7 +531,7 @@ export function CellLab() {
                     {t.organism}: {t.targetName} ({t.pdbAccessionReference})
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
               <div style={{ marginTop: '0.5rem', fontSize: '10px', color: '#94a3b8' }}>
                 <b>Epitope:</b> <span style={{ fontFamily: 'monospace', color: '#38bdf8' }}>{currentEpitopeTarget.epitopeSequence}</span>
                 <div style={{ marginTop: '0.125rem', color: '#64748b' }}>{currentEpitopeTarget.clinicalSignificance}</div>

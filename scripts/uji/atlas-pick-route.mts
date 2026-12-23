@@ -34,9 +34,11 @@ gagal('tanpa_dek_membuka_kartu_sistem_tanpa_target_klinis', () => {
 })
 
 gagal('berpasangan_lapisan_sama_hanya_dek_yang_berbeda', () => {
-  // Visceral keduanya: hati dimodelkan dek, omentum tidak dan tidak dipetakan ke sistem mana pun.
+  // Visceral keduanya: hati dimodelkan dek; omentum tidak, jadi membuka kartu sistem pencernaannya.
   assert.equal(pilih('Liver', 'visceral').basis, 'deck')
-  assert.deepEqual(pilih('Greater omentum', 'visceral'), BELUM)
+  assert.deepEqual(pilih('Greater omentum', 'visceral'), {
+    basis: 'system', couplingContext: null, physiologyView: 'systems', systems: ['digestive'], systemFocus: 'digestive', clinicalTool: null,
+  })
 })
 
 gagal('berpasangan_nama_otot_yang_dimodelkan_dek', () => {
@@ -78,9 +80,10 @@ gagal('indeks_nyata_tanpa_target_pinjaman', () => {
     }
   }
   // Terukur saat perbaikan: 1.494 struktur unik; 490 dulu jatuh ke target jantung. Menambah dek atau pemetaan
-  // sistem mengubah angka ini — ubah secara sadar; "belum terpetakan" hanya boleh turun.
+  // sistem mengubah angka ini — ubah secara sadar; "belum terpetakan" hanya boleh turun (24 → 0 setelah
+  // anatomi tiap sistem dilengkapi).
   assert.equal(unik.size, 1494)
-  assert.deepEqual(hitung, { deck: 1004, system: 466, unmapped: 24 })
+  assert.deepEqual(hitung, { deck: 1004, system: 490, unmapped: 0 })
 })
 
-console.log('pick route: decks kept for the 1004 structures they model; 466 open their system card with no clinical target; 24 unmapped; invalid input fails closed')
+console.log('pick route: decks kept for the 1004 structures they model; 490 open their system card with no clinical target; 0 unmapped; invalid input fails closed')

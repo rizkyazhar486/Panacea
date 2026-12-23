@@ -79,6 +79,11 @@ export type StageLayerPlan =
       occluded: AtlasLayerId[]
       /** Dissection depth to hand to the viewer so that `solid` is opaque and `ghost` is faint. */
       dissect: number
+      /**
+       * Keep the sense organs of the head (eye, ear, nose, throat) on the stage. They belong to several systems,
+       * so a one-layer plate would otherwise show empty orbits; behind opaque skin they are not mounted.
+       */
+      senses: boolean
     }
   | { ok: false; error: StageLayerError }
 
@@ -92,6 +97,15 @@ export function isAtlasDepth(depth: unknown): depth is number {
 export function layerAtDepth(depth: number): AtlasLayerId | null {
   if (!isAtlasDepth(depth)) return null
   return ATLAS_DEPTH_ORDER.find((layer) => KEDALAMAN[layer] === depth) ?? null
+}
+
+/**
+ * The plate a stage follows while the person has not picked one. Every screen opens on 'focus': at the opening
+ * muscle depth a peeled body would also download vessels, nerves, lymph and organs (about 24 MB) only to keep them
+ * mostly behind the muscle. Once the person moves the depth, a wide stage follows the peeled body.
+ */
+export function followedPlate(wide: boolean, depthMoved: boolean): AtlasPlateMode {
+  return wide && depthMoved ? 'peeled' : 'focus'
 }
 
 /** Whether a plate shows a layer before any personal override. */
@@ -124,11 +138,13 @@ export function planStageLayers(request: StageLayerRequest): StageLayerPlan {
       ghost: [],
       occluded: wanted.filter((layer) => layer !== ATLAS_SHELL_LAYER),
       dissect: 0,
+      // The skin shell is open at the palpebral fissures; without the globes the face reads as empty sockets.
+      senses: true,
     }
   }
 
   // The viewer fades every layer shallower than `dissect`; the shallowest solid layer therefore sets it.
   const dissect = wanted.length ? Math.min(...wanted.map((layer) => KEDALAMAN[layer])) : depth
   const ghost = dissect >= ATLAS_GHOST_FROM_DEPTH && overrides[ATLAS_SHELL_LAYER] !== false ? [ATLAS_SHELL_LAYER] : []
-  return { ok: true, focus, mount: [...ghost, ...wanted], solid: wanted, ghost, occluded: [], dissect }
+  return { ok: true, focus, mount: [...ghost, ...wanted], solid: wanted, ghost, occluded: [], dissect, senses: wanted.length > 0 }
 }

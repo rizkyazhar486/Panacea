@@ -35,12 +35,18 @@ test('simplicity contract preserves safety and progressive disclosure', async ()
 
 test('Body Exposure spatial mode removes the floating assistive control', async () => {
   const shell = await source('src/components/layout/Shell.tsx')
+  const superPages = await source('src/lib/superPages.ts')
   const fab = await source('src/components/layout/FabNavigasi.tsx')
 
   assert.match(
     shell,
-    /loc\.pathname === '\/fitness-hub' && new URLSearchParams\(loc\.search\)\.get\('view'\) === 'body-exposure'/,
-    'Shell must classify the Body Exposure query view as spatial',
+    /const spatialSurface = isSpatialSurface\(loc\.pathname, loc\.search\)/,
+    'Shell must classify spatial surfaces through the shared rule',
+  )
+  assert.match(
+    superPages,
+    /pathname === '\/fitness-hub' && new URLSearchParams\(search\)\.get\('view'\) === 'body-exposure'/,
+    'the shared rule must classify the Body Exposure query view as spatial',
   )
   assert.match(
     fab,

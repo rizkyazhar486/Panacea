@@ -35,8 +35,13 @@ test('ringan: data sistem tubuh, jembatan fisiologi dan OS fisiologi tidak menye
   assert.ok(bytes < LIGHT_LIMIT_BYTES, `light entry bundles to ${bytes} bytes, limit ${LIGHT_LIMIT_BYTES}`)
 })
 
-/** Batas atas mesin fisiologi per sistem (byte, termifikasi). Sekarang ~95 kB, hampir semuanya teks graf edukasi. */
-const ENGINE_LIMIT_BYTES = 120_000
+/**
+ * Batas atas mesin fisiologi per sistem (byte, termifikasi). Sekarang ~120 kB, hampir semuanya teks graf edukasi
+ * dan target anatomi tiap sistem (naik dari ~95 kB saat domain sensorik/THT dan anatomi 11 sistem dilengkapi).
+ * Yang dijaga adalah pemisahnya: indeks tubuh sendiri lebih dari 300 kB, jadi batas 150 kB tetap gagal begitu
+ * indeks itu terseret.
+ */
+const ENGINE_LIMIT_BYTES = 150_000
 
 test('ringan: mesin fisiologi per sistem (katalog, perencana, struktur → sistem) tidak menyeret indeks tubuh', async () => {
   const { inputs, bytes } = await bundle([

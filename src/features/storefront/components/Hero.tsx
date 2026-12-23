@@ -52,7 +52,7 @@ export function Hero() {
 
         <div className="hero__visual">
           <motion.div className="hero__image-wrap" style={{ y: reduceMotion ? 0 : imageY }}>
-            <img src="/images/hero-products.webp" alt="Three PanaceaMed amber glass supplement jars arranged on brushed steel plinths with a botanical leaf" fetchPriority="high" />
+            <img src="/images/hero-products.webp" alt="Three PanaceaMed amber glass supplement jars arranged on brushed steel plinths with a botanical leaf" {...({ fetchpriority: 'high' } as Record<string, string>)} />
           </motion.div>
           <motion.div className="hero__badge" style={{ y: reduceMotion ? 0 : badgeY }} aria-label="Save 20 percent with a Private Vault">
             <span>SAVE</span><strong>20%</strong><span>WITH A VAULT</span>

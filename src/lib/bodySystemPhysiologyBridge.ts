@@ -69,9 +69,9 @@ export const BODY_SYSTEM_PHYSIOLOGY_BRIDGE: readonly BodySystemPhysiologyBridge[
   },
   {
     atlasSystemId: 'sensory-ent',
-    physiologySystemIds: ['nervous'],
-    fidelity: 'contextual',
-    rationale: 'Sensory and ENT structures do not have a one-to-one whole-body physiology domain; neural control is shown only as the closest systems-level context.',
+    physiologySystemIds: ['sensory-ent', 'nervous'],
+    fidelity: 'compound',
+    rationale: 'Special-sense transduction and upper aerodigestive function have their own physiology domain; the nervous domain carries the central processing the senses feed.',
   },
   {
     atlasSystemId: 'integumentary-surface',

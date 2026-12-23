@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { NORMAL, SKENARIO, simulate } from '../../src/lib/bodySim.ts'
-import { planScenarioMotion } from '../../src/domains/body-exposure/engine/body-motion/bodyMotion.ts'
+import { MOTION_SCENARIOS, planScenarioMotion } from '../../src/domains/body-exposure/engine/body-motion/bodyMotion.ts'
 
 const gagal = (nama: string, f: () => void) => { try { f() } catch (e) { throw new Error(`[${nama}] ${(e as Error).message}`) } }
 
@@ -38,15 +38,32 @@ gagal('kendali-menampilkan-angka-simulator', () => {
   assert.match(html, /data-sim-dial="normal"/)
   assert.match(html, new RegExp(`>${rest.cardiacOutput.toFixed(1)}<`), 'curah jantung tampil dari simulate(), satu desimal')
   assert.match(html, /Cardiac output/); assert.match(html, />Simulated</)
-  for (const s of SKENARIO) assert.ok(html.includes(`>${s.label}</option>`), `skenario "${s.label}" hilang dari pilihan`)
-  assert.equal((html.match(/<option /g) ?? []).length, SKENARIO.length, 'tidak ada skenario karangan di luar simulator')
+  // Pemilih skenario kini SearchableSelect: daftarnya dirender di portal saat dibuka, bukan sebagai <option> di SSR.
+  // Jaminan yang sama tetap diuji, hanya pada sumber daftarnya: setiap skenario simulator ditawarkan, dan
+  // tidak ada satu pun pilihan di luar simulator.
+  assert.deepEqual(
+    MOTION_SCENARIOS.map((s) => ({ key: s.key, label: s.label })),
+    SKENARIO.map((s) => ({ key: s.key, label: s.label })),
+    'daftar pilihan harus persis skenario simulator, tanpa tambahan atau yang hilang',
+  )
+  const dialSrc = readFileSync('src/domains/body-exposure/ui/atlas-stage/SimulationDial.tsx', 'utf8')
+  assert.match(dialSrc, /options=\{MOTION_SCENARIOS\.map/, 'pemilih skenario harus memetakan MOTION_SCENARIOS, bukan daftar tulisan tangan')
+  assert.doesNotMatch(dialSrc, /<option/, 'tidak boleh ada daftar skenario kedua yang ditulis manual')
+  assert.match(html, /data-sim-scenario-select="true"/, 'pemilih skenario hilang dari panggung')
+  const terpilih = SKENARIO.find((s) => s.key === 'normal')
+  assert.ok(terpilih && html.includes(terpilih.label), 'label skenario terpilih harus terbaca tanpa membuka daftar')
+})
+gagal('kendali-simulasi-dirender-sekali-di-bawah-panggung', () => {
+  assert.equal((html.match(/data-sim-dial=/g) ?? []).length, 1)
+  assert.match(html, /<div[^>]*data-docked-simulation-deck="true" style="margin-top:8px"><div[^>]*data-sim-dial="normal"/)
 })
 gagal('penampil-menerima-penerima-jeda-otomatis', () => {
   assert.equal(typeof diterima[0]?.onMotionStall, 'function', 'panggung harus bisa diberi tahu bila perangkat tak sanggup')
   assert.doesNotMatch(html, /data-sim-stalled/, 'awal: belum ada jeda otomatis')
 })
-gagal('lapisan-awal-kulit-menawarkan-lihat-ke-dalam', () => {
-  assert.match(html, /data-sim-see-inside/, 'pada kedalaman kulit organ yang menyala belum terpasang')
+gagal('pelat-pembuka-otot-menawarkan-lihat-ke-dalam', () => {
+  // Atlas dibuka di pelat fokus otot + rangka; organ yang menyala belum diunduh, jadi tawaran lihat-ke-dalam tampil.
+  assert.match(html, /data-sim-see-inside/, 'pada pelat pembuka organ yang menyala belum terpasang')
 })
 gagal('tombol-jeda-bernama-dan-cukup-besar', () => {
   assert.match(html, /aria-label="Pause simulation"/); assert.match(html, /aria-pressed="true"/)
@@ -78,19 +95,23 @@ gagal('organ-tampak-tanpa-tombol-lihat-ke-dalam', () => {
   assert.doesNotMatch(dial({ insideHidden: false }), /data-sim-see-inside/)
   assert.match(dial({ insideHidden: true }), /data-sim-see-inside/)
 })
-gagal('hasil-sistem-terlipat-di-ponsel-terbuka-di-desktop', () => {
+gagal('hasil-sistem-terlipat-pada-kedua-tata-letak', () => {
   const compact = dial({ compact: true })
   const wide = dial({ compact: false })
-  assert.match(compact, /<details>/)
-  assert.match(wide, /<details open=""/)
+  // Di ponsel kartu mulai terlipat menjadi satu cip agar tubuh tidak tertutup; angka utamanya tetap terbaca.
+  assert.match(compact, /data-sim-dial-collapsed/); assert.doesNotMatch(compact, /<details/)
+  assert.match(compact, /L\/min/)
+  assert.match(wide, /<details[^>]*data-sim-outputs/)
+  assert.doesNotMatch(wide, /<details[^>]*\sopen=/)
   const motion = planScenarioMotion('normal')
   assert.ok(motion.ok)
-  for (const markup of [compact, wide]) {
+  for (const markup of [wide]) {
     for (const value of [
       motion.readout.mapMmHg.toFixed(0) + ' mmHg',
       motion.readout.sao2Pct.toFixed(0) + '%',
       motion.readout.urineMlPerHour.toFixed(0) + ' mL/h',
-    ]) assert.ok(markup.includes('>' + value + '</dd>'))
+    // The value opens its <dd>; the scenario-vs-rest bar may follow inside the same <dd> (a <dl> group holds only dt/dd).
+    ]) assert.ok(new RegExp('<dd[^>]*>' + value.replace(/[.*+?^${}()|[\]\\%]/g, '\\$&') + '(</dd>|<svg)').test(markup), value)
   }
 })
 gagal('grafik-membandingkan-skenario-dengan-istirahat', () => {

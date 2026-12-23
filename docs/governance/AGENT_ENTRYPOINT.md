@@ -7,7 +7,7 @@ Panaceamed is **built and run by AI**. Humans are optional reviewers, never a de
 ## 1. Start in 60 seconds
 
 1. `git fetch origin main` and record the exact SHA. Do not trust numbers in any document older than that SHA.
-2. Read in this order, stop when you have enough: this file → [README.md](README.md) (loop + 7 rules) → [TASK_BOARD.md](TASK_BOARD.md) → the row's criterion in `governance/ACCEPTANCE_V2.json` → [SUPER_INTELLIGENCE_CAPABILITIES.md](SUPER_INTELLIGENCE_CAPABILITIES.md) for your task class. Product safety doctrine lives in `AGENTS.md`/`CLAUDE.md`; this folder only governs *process*.
+2. Read in this order, stop when you have enough: this file → [README.md](README.md) (loop + 7 rules) → [TASK_BOARD.md](TASK_BOARD.md) → the row's criterion in `governance/ACCEPTANCE_V2.json` → [SUPER_INTELLIGENCE_CAPABILITIES.md](SUPER_INTELLIGENCE_CAPABILITIES.md) for your task class. Then read [NORTH_STAR_PROTOCOL.md](NORTH_STAR_PROTOCOL.md): the product target every task must serve. Product safety doctrine lives in `AGENTS.md`/`CLAUDE.md`; this folder only governs *process*.
 3. Pick the top `READY` row nobody claimed, or the first failing check on `main` (red main outranks everything). Claim it by editing its row in your PR.
 4. Run `node scripts/qa/acceptance-v2.mjs` and `node --test scripts/qa/task-catalog.test.mjs` to see where the project stands.
 

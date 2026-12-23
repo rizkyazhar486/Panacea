@@ -51,7 +51,7 @@ const TEKS: Record<string, [string, string]> = {
 }
 
 export function kodeUntuk(jenis: string) {
-  const p = PETA[jenis]
+  const p = Object.hasOwn(PETA, jenis) ? PETA[jenis] : undefined
   if (!p) return null
   const t = VERIFIED_METRIC_TERMS.find((x) => x.key === p[0] && x.system === LOINC_SYSTEM)
   if (!t || t.ucum !== p[1]) return null // gagal tertutup bila registry berubah
@@ -73,7 +73,7 @@ export function logKeBundelFhir(log: LogLab, pasienRef: string, dibuat: string) 
   const entry: { fullUrl: string; resource: Record<string, unknown> }[] = []
   for (const [jenis, daftar] of Object.entries(log)) {
     const t = kodeUntuk(jenis)
-    const teks = TEKS[jenis]
+    const teks = Object.hasOwn(TEKS, jenis) ? TEKS[jenis] : undefined
     if (!t && !teks) continue // jenis tak dikenal tidak diekspor
     for (const b of daftar) {
       const id = `lab-${b.id}`

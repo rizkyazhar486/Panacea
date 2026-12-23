@@ -8,6 +8,7 @@ import {
   uid,
   type User,
 } from '../../store.js'
+import { canAccessCareTeamPatient } from '../orchestration/httpRoutes.js'
 
 type AuthenticatedRequest = Request & { user: User }
 
@@ -19,7 +20,10 @@ function doctor(req: Request): User | null {
 export function mountVisitRoutes(app: Express) {
   app.get('/api/visits', requireAuth, (req, res) => {
     const user = (req as AuthenticatedRequest).user
-    res.json({ visits: listVisitMembershipsForUser(user.id) })
+    const visits = listVisitMembershipsForUser(user.id).filter(
+      (visit) => visit.patientUserId === user.id || canAccessCareTeamPatient(user, visit.patientUserId),
+    )
+    res.json({ visits })
   })
 
   app.post('/api/visits', requireAuth, (req, res) => {
@@ -29,6 +33,10 @@ export function mountVisitRoutes(app: Express) {
     const patientUserId = String(req.body?.patientUserId ?? '').trim()
     const visitId = String(req.body?.visitId ?? '').trim() || uid()
     if (!patientUserId) return res.status(400).json({ error: 'patientUserId_required' })
+    if (!canAccessCareTeamPatient(clinician, patientUserId)) {
+      addAudit(clinician, 'visit.care_team_denied')
+      return res.status(403).json({ error: 'no access to this patient record' })
+    }
 
     try {
       const visit = saveVisitMembership({
@@ -55,6 +63,10 @@ export function mountVisitRoutes(app: Express) {
       if (!current) return res.status(404).json({ error: 'visit_not_found' })
       if (current.clinicianUserId !== clinician.id) {
         return res.status(403).json({ error: 'not_assigned_clinician' })
+      }
+      if (!canAccessCareTeamPatient(clinician, current.patientUserId)) {
+        addAudit(clinician, `visit.${action}_care_team_denied`)
+        return res.status(403).json({ error: 'no access to this patient record' })
       }
 
       try {

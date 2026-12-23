@@ -3,13 +3,40 @@ import { tr } from '../../../lib/i18n'
 import { useBahasa } from '../../../lib/useBahasa'
 import { SIMPLE_ROUTE } from '../model/simpleActions'
 
-/** Satu tautan besar di atas beranda penuh: jalan masuk untuk orang yang kewalahan. */
+/** Jalan masuk tenang menuju Layar Sederhana bagi pengguna yang menginginkan antarmuka ringkas. */
 export function SimpleModeInvite() {
   useBahasa()
   return (
-    <Link to={SIMPLE_ROUTE} data-testid="simple-invite"
-      style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12, minHeight: 72, padding: '12px 16px', margin: '8px 0', borderRadius: 16, background: '#1d4ed8', color: '#fff', fontSize: 22, fontWeight: 800, textDecoration: 'none', textAlign: 'center', whiteSpace: 'normal', overflowWrap: 'anywhere' }}>
-      <span aria-hidden="true">👆</span>{tr('Too many buttons? Tap here for the simple screen')}
-    </Link>
+    <div className="flex justify-end" data-pmd-unclamped="true" data-pmd-liquid="off">
+      <Link
+        to={SIMPLE_ROUTE}
+        data-testid="simple-invite"
+        className="pmd-surface-grouped inline-flex min-h-[38px] items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
+        style={{
+          color: 'var(--text-primary)',
+          textDecoration: 'none',
+          whiteSpace: 'normal',
+          overflowWrap: 'anywhere',
+        }}
+      >
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.9"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+          style={{ color: 'var(--accent-brand)', flexShrink: 0 }}
+        >
+          <rect x="3" y="5" width="18" height="14" rx="7" />
+          <circle cx="9" cy="12" r="3" />
+        </svg>
+        <span>{tr('Simple view')}</span>
+        <span aria-hidden style={{ color: 'var(--text-tertiary)' }}>→</span>
+      </Link>
+    </div>
   )
 }

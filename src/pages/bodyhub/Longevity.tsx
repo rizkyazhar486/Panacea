@@ -6,6 +6,7 @@ import { PrefillBadge } from '../../components/HealthSnapshot'
 import { pushBiometrics, mergeHealthCache } from '../../lib/profile'
 import { mergeVitals, getVitals } from '../../lib/healthVitals'
 import { useVitals } from '../../lib/useVitals'
+import { ambilLab } from '../../lib/lab'
 import { ShareStatCard } from '../../components/ShareStatCard'
 import { PanelKebugaranIlmiah } from '../../components/PanelKebugaranIlmiah'
 import { bahanOtomatis } from '../../lib/bugarOtomatis'
@@ -206,56 +207,140 @@ export function Longevity() {
 
   // Active sub-tab in Precision Bioenergetics fold
   const [bioTab, setBioTab] = useState<'phenoage' | 'organs' | 'kleiber' | 'micronutrients' | 'cgm'>('phenoage')
+  const [useOrganExample, setUseOrganExample] = useState(false)
+  const [organNlrInput, setOrganNlrInput] = useState('')
+  const [cgmInput, setCgmInput] = useState('')
+  const [useCgmExample, setUseCgmExample] = useState(false)
 
-  const phenoResult = useMemo(() => calculateLevinePhenoAge({
-    chronologicalAgeYears: d.age || 30,
-    albuminGPerDl: phenoAlbumin,
-    creatinineMgPerDl: phenoCreatinine,
-    serumGlucoseMgPerDl: phenoGlucose,
-    cReactiveProteinMgPerL: phenoCrp,
-    lymphocytePercent: phenoLymph,
-    meanCellVolumeFl: phenoMcv,
-    redCellDistributionWidthPercent: phenoRdw,
-    alkalinePhosphataseUPerL: phenoAlp,
-    whiteBloodCellCount10e3PerUl: phenoWbc,
-  }), [d.age, phenoAlbumin, phenoCreatinine, phenoGlucose, phenoCrp, phenoLymph, phenoMcv, phenoRdw, phenoAlp, phenoWbc])
+  const latestLabValues = useMemo(() => {
+    const lab = ambilLab()
+    const pick = (key: string): number | undefined => {
+      const list = lab[key]
+      if (!Array.isArray(list) || list.length === 0) return undefined
+      const last = list[list.length - 1]
+      return typeof last?.nilai === 'number' && Number.isFinite(last.nilai) && last.nilai > 0 ? last.nilai : undefined
+    }
+    return {
+      egfr: pick('egfr'),
+      creatinine: pick('kreatinin'),
+      bun: pick('bun'),
+      alt: pick('sgpt'),
+      ast: pick('sgot'),
+      albumin: pick('albumin'),
+      fastingGlucose: pick('gdp'),
+      hba1c: pick('hba1c'),
+      triglycerides: pick('tg'),
+      ldl: pick('ldl'),
+      hsCrp: pick('crp'),
+      wbc: pick('wbc'),
+    }
+  }, [bioTab])
 
-  const organResult = useMemo(() => evaluateMultiOrganBiologicalAge({
-    chronologicalAge: d.age || 30,
-    cardiovascular: {
-      systolicBp: d.sbp > 0 ? d.sbp : 120,
-      restingHr: d.rhr > 0 ? d.rhr : 62,
-      vo2Max: d.vo2 > 0 ? d.vo2 : 38,
-      ldlCholesterol: d.ldl > 0 ? d.ldl : 105,
-      hsCrp: phenoCrp,
-    },
-    renal: {
-      egfr: 95,
-      creatinine: phenoCreatinine,
-      bun: 15,
-    },
-    hepatic: {
-      alt: 25,
-      ast: 22,
-      albumin: phenoAlbumin,
-    },
-    metabolic: {
-      fastingGlucose: phenoGlucose,
-      hba1c: d.hba1c > 0 ? d.hba1c : 5.2,
-      triglycerides: 110,
-      waistHipRatio: d.whr > 0 ? d.whr : 0.84,
-    },
-    immune: {
-      wbc: phenoWbc,
-      hsCrp: phenoCrp,
-      neutrophilToLymphocyteRatio: 2.1,
-    },
-    neuromuscular: {
-      gripStrengthKg: d.grip > 0 ? d.grip : 38,
-      balanceSeconds: d.balance > 0 ? d.balance : 30,
-      sleepHours: d.sleepH > 0 ? d.sleepH : 7.5,
-    },
-  }), [d.age, d.sbp, d.rhr, d.vo2, d.ldl, phenoCrp, phenoCreatinine, phenoAlbumin, phenoGlucose, d.hba1c, d.whr, phenoWbc, d.grip, d.balance, d.sleepH])
+  const phenoState = useMemo(() => {
+    if (!isi.age || d.age <= 0) {
+      return { ok: false as const, error: 'Set your chronological age above to compute Levine PhenoAge (no assumed default age).' }
+    }
+    try {
+      return {
+        ok: true as const,
+        result: calculateLevinePhenoAge({
+          chronologicalAgeYears: d.age,
+          albuminGPerDl: phenoAlbumin,
+          creatinineMgPerDl: phenoCreatinine,
+          serumGlucoseMgPerDl: phenoGlucose,
+          cReactiveProteinMgPerL: phenoCrp,
+          lymphocytePercent: phenoLymph,
+          meanCellVolumeFl: phenoMcv,
+          redCellDistributionWidthPercent: phenoRdw,
+          alkalinePhosphataseUPerL: phenoAlp,
+          whiteBloodCellCount10e3PerUl: phenoWbc,
+        }),
+      }
+    } catch (e) {
+      return { ok: false as const, error: e instanceof Error ? e.message : 'Enter strictly positive numeric values for all biomarkers.' }
+    }
+  }, [isi.age, d.age, phenoAlbumin, phenoCreatinine, phenoGlucose, phenoCrp, phenoLymph, phenoMcv, phenoRdw, phenoAlp, phenoWbc])
+  const phenoResult = phenoState.ok ? phenoState.result : null
+
+  const parsedOrganNlr = (() => {
+    const v = Number(organNlrInput.trim())
+    return organNlrInput.trim() !== '' && Number.isFinite(v) && v > 0 ? v : undefined
+  })()
+  const missingOrganInputs = useMemo(() => {
+    const missing: string[] = []
+    if (!isi.age || !(d.age > 0)) missing.push('Age')
+    if (!(d.sbp > 0)) missing.push('Systolic BP')
+    if (!(d.rhr > 0)) missing.push('Resting HR')
+    if (!(d.vo2 > 0)) missing.push('VO₂max')
+    if (!(d.ldl > 0) && latestLabValues.ldl === undefined) missing.push('LDL')
+    if (latestLabValues.egfr === undefined) missing.push('eGFR')
+    if (latestLabValues.creatinine === undefined) missing.push('Creatinine')
+    if (latestLabValues.bun === undefined) missing.push('BUN')
+    if (latestLabValues.alt === undefined) missing.push('ALT (SGPT)')
+    if (latestLabValues.ast === undefined) missing.push('AST (SGOT)')
+    if (latestLabValues.albumin === undefined) missing.push('Albumin')
+    if (latestLabValues.fastingGlucose === undefined) missing.push('Fasting glucose')
+    if (!(d.hba1c > 0) && latestLabValues.hba1c === undefined) missing.push('HbA1c')
+    if (latestLabValues.triglycerides === undefined) missing.push('Triglycerides')
+    if (!(d.whr > 0)) missing.push('Waist-to-hip ratio')
+    if (latestLabValues.wbc === undefined) missing.push('WBC')
+    if (latestLabValues.hsCrp === undefined) missing.push('hs-CRP')
+    if (parsedOrganNlr === undefined) missing.push('NLR')
+    if (!(d.grip > 0)) missing.push('Grip strength')
+    if (!(d.balance > 0)) missing.push('Balance')
+    if (!(d.sleepH > 0)) missing.push('Sleep')
+    return missing
+  }, [isi.age, d.age, d.sbp, d.rhr, d.vo2, d.ldl, d.hba1c, d.whr, d.grip, d.balance, d.sleepH, latestLabValues, parsedOrganNlr])
+
+  const organResult = useMemo(() => {
+    if (missingOrganInputs.length > 0 && !useOrganExample) return null
+    const ageVal = isi.age && d.age > 0 ? d.age : 40
+    const sbpVal = d.sbp > 0 ? d.sbp : 120
+    const rhrVal = d.rhr > 0 ? d.rhr : 62
+    const vo2Val = d.vo2 > 0 ? d.vo2 : 38
+    const ldlVal = d.ldl > 0 ? d.ldl : (latestLabValues.ldl ?? 105)
+    const hba1cVal = d.hba1c > 0 ? d.hba1c : (latestLabValues.hba1c ?? 5.2)
+    const whrVal = d.whr > 0 ? d.whr : 0.84
+    const gripVal = d.grip > 0 ? d.grip : 38
+    const balanceVal = d.balance > 0 ? d.balance : 30
+    const sleepVal = d.sleepH > 0 ? d.sleepH : 7.5
+    return evaluateMultiOrganBiologicalAge({
+      chronologicalAge: ageVal,
+      cardiovascular: {
+        systolicBp: sbpVal,
+        restingHr: rhrVal,
+        vo2Max: vo2Val,
+        ldlCholesterol: ldlVal,
+        hsCrp: latestLabValues.hsCrp ?? 0.6,
+      },
+      renal: {
+        egfr: latestLabValues.egfr ?? 95,
+        creatinine: latestLabValues.creatinine ?? 0.9,
+        bun: latestLabValues.bun ?? 15,
+      },
+      hepatic: {
+        alt: latestLabValues.alt ?? 25,
+        ast: latestLabValues.ast ?? 22,
+        albumin: latestLabValues.albumin ?? 4.5,
+      },
+      metabolic: {
+        fastingGlucose: latestLabValues.fastingGlucose ?? 85,
+        hba1c: hba1cVal,
+        triglycerides: latestLabValues.triglycerides ?? 110,
+        waistHipRatio: whrVal,
+      },
+      immune: {
+        wbc: latestLabValues.wbc ?? 5.8,
+        hsCrp: latestLabValues.hsCrp ?? 0.6,
+        neutrophilToLymphocyteRatio: parsedOrganNlr ?? 2.1,
+      },
+      neuromuscular: {
+        gripStrengthKg: gripVal,
+        balanceSeconds: balanceVal,
+        sleepHours: sleepVal,
+      },
+    })
+  }, [missingOrganInputs.length, useOrganExample, isi.age, d.age, d.sbp, d.rhr, d.vo2, d.ldl, d.hba1c, d.whr, d.grip, d.balance, d.sleepH, latestLabValues, parsedOrganNlr])
 
   const kleiberResult = useMemo(() => calculateKleiberBioenergetics({
     bodyMassKg,
@@ -273,17 +358,33 @@ export function Longevity() {
     serumHsCrpMgPerL: phenoCrp,
   }), [elemFeMg, isHemeFe, elemZnMg, elemCaMg, elemVitCMg, phenoCrp])
 
-  const cgmResult = useMemo(() => analyzeContinuousGlucoseVariability([
+  const REFERENCE_CGM_EXAMPLE = useMemo(() => [
     { timestampIso: '2026-11-03T00:00:00Z', glucoseMgPerDl: 84 },
     { timestampIso: '2026-11-03T03:00:00Z', glucoseMgPerDl: 81 },
     { timestampIso: '2026-11-03T06:00:00Z', glucoseMgPerDl: 85 },
-    { timestampIso: '2026-11-03T08:30:00Z', glucoseMgPerDl: phenoGlucose > 0 ? phenoGlucose + 25 : 110 },
-    { timestampIso: '2026-11-03T11:00:00Z', glucoseMgPerDl: phenoGlucose > 0 ? phenoGlucose + 5 : 90 },
-    { timestampIso: '2026-11-03T13:00:00Z', glucoseMgPerDl: phenoGlucose > 0 ? phenoGlucose + 32 : 118 },
+    { timestampIso: '2026-11-03T08:30:00Z', glucoseMgPerDl: 110 },
+    { timestampIso: '2026-11-03T11:00:00Z', glucoseMgPerDl: 90 },
+    { timestampIso: '2026-11-03T13:00:00Z', glucoseMgPerDl: 118 },
     { timestampIso: '2026-11-03T16:00:00Z', glucoseMgPerDl: 89 },
-    { timestampIso: '2026-11-03T19:00:00Z', glucoseMgPerDl: phenoGlucose > 0 ? phenoGlucose + 28 : 112 },
+    { timestampIso: '2026-11-03T19:00:00Z', glucoseMgPerDl: 112 },
     { timestampIso: '2026-11-03T22:00:00Z', glucoseMgPerDl: 92 },
-  ]), [phenoGlucose])
+  ], [])
+  const parsedCgmSamples = useMemo(() => {
+    const tokens = cgmInput.split(/[\s,;]+/).map((t) => t.trim()).filter(Boolean)
+    const values = tokens.map((t) => Number(t)).filter((v) => Number.isFinite(v) && v >= 20 && v <= 500)
+    return values.map((glucoseMgPerDl, idx) => ({
+      timestampIso: new Date(Date.UTC(2026, 0, 1, 0, idx * 15)).toISOString(),
+      glucoseMgPerDl,
+    }))
+  }, [cgmInput])
+  const activeCgmSamples = parsedCgmSamples.length > 0 ? parsedCgmSamples : (useCgmExample ? REFERENCE_CGM_EXAMPLE : [])
+  const cgmSourceLabel = parsedCgmSamples.length > 0
+    ? `Entered readings (${parsedCgmSamples.length} values)`
+    : (useCgmExample ? 'SIMULATED_EDUCATIONAL · Reference trace (not from your sensor)' : '')
+  const cgmResult = useMemo(
+    () => (activeCgmSamples.length > 0 ? analyzeContinuousGlucoseVariability(activeCgmSamples) : null),
+    [activeCgmSamples],
+  )
 
   // Kunci di sini dipetakan ke penyimpanan vitals bersama, bukan hanya ke tiga
   // kolom seperti sebelumnya — tekanan darah sistolik dan rasio pinggang-pinggul
@@ -573,25 +674,33 @@ export function Longevity() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
               <div style={{ borderRadius: '12px', border: '1px solid rgba(255,255,255,0.1)', padding: '12px', backgroundColor: 'rgba(0,0,0,0.2)' }}>
                 <div style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'rgba(255,255,255,0.6)' }}>Phenotypic Age</div>
-                <div style={{ fontSize: '28px', fontWeight: '800', marginTop: '4px', color: '#00BF63' }}>
-                  {phenoResult.phenotypicAgeYears} <span style={{ fontSize: '14px', fontWeight: 'normal', color: 'rgba(255,255,255,0.6)' }}>yrs</span>
-                </div>
-                <div style={{ marginTop: '6px', fontSize: '11px' }}>
-                  Delta: <b style={{ color: phenoResult.phenotypicAgeDeltaYears <= 0 ? '#00BF63' : '#ef4444' }}>
-                    {phenoResult.phenotypicAgeDeltaYears > 0 ? `+${phenoResult.phenotypicAgeDeltaYears}` : phenoResult.phenotypicAgeDeltaYears} yrs
-                  </b> ({phenoResult.agingPaceCategory.replace('-', ' ')})
-                </div>
-                <div style={{ marginTop: '4px', fontSize: '10px', color: 'rgba(255,255,255,0.6)' }}>
-                  10-Yr Mortality Hazard: <b>{phenoResult.tenYearMortalityRiskPercent}%</b>
-                </div>
+                {phenoResult ? (
+                  <>
+                    <div style={{ fontSize: '28px', fontWeight: '800', marginTop: '4px', color: '#00BF63' }}>
+                      {phenoResult.phenotypicAgeYears} <span style={{ fontSize: '14px', fontWeight: 'normal', color: 'rgba(255,255,255,0.6)' }}>yrs</span>
+                    </div>
+                    <div style={{ marginTop: '6px', fontSize: '11px' }}>
+                      Delta: <b style={{ color: phenoResult.phenotypicAgeDeltaYears <= 0 ? '#00BF63' : '#ef4444' }}>
+                        {phenoResult.phenotypicAgeDeltaYears > 0 ? `+${phenoResult.phenotypicAgeDeltaYears}` : phenoResult.phenotypicAgeDeltaYears} yrs
+                      </b> ({phenoResult.agingPaceCategory.replace('-', ' ')})
+                    </div>
+                    <div style={{ marginTop: '4px', fontSize: '10px', color: 'rgba(255,255,255,0.6)' }}>
+                      10-Yr Mortality Hazard: <b>{phenoResult.tenYearMortalityRiskPercent}%</b>
+                    </div>
+                  </>
+                ) : (
+                  <div style={{ marginTop: '6px', fontSize: '11px', color: '#fcd34d' }}>
+                    {phenoState.ok ? '' : phenoState.error}
+                  </div>
+                )}
               </div>
 
               <div style={{ borderRadius: '12px', border: '1px solid rgba(255,255,255,0.1)', padding: '12px', backgroundColor: 'rgba(0,0,0,0.2)' }}>
                 <div style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'rgba(255,255,255,0.6)' }}>Gold-Standard Citation</div>
                 <div style={{ fontSize: '11px', fontWeight: 'bold', marginTop: '4px' }}>Levine ME et al. Aging. 2018;10(4):573-641</div>
                 <div style={{ fontSize: '10px', marginTop: '4px', color: 'rgba(255,255,255,0.6)' }}>PMID: 29676998 · NHANES III & IV validated Gompertz proportional hazard estimator</div>
-                <div style={{ marginTop: '6px', fontSize: '10px', color: '#a7f3d0' }}>
-                  Pure algorithmic implementation · zero synthetic data invention
+                <div style={{ marginTop: '6px', fontSize: '10px', color: '#fde68a' }}>
+                  Interactive reference inputs — not synced patient lab results
                 </div>
               </div>
             </div>
@@ -651,7 +760,7 @@ export function Longevity() {
                   </tr>
                 </thead>
                 <tbody>
-                  {phenoResult.biomarkerDeviations.map((b) => (
+                  {(phenoResult?.biomarkerDeviations ?? []).map((b) => (
                     <tr key={b.biomarker} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
                       <td style={{ padding: '6px 10px', fontWeight: 'bold' }}>{b.biomarker}</td>
                       <td style={{ padding: '6px 10px' }}>{b.observedValue} {b.unit}</td>
@@ -679,37 +788,77 @@ export function Longevity() {
         {/* Tab 2: Organ Biological Ages */}
         {bioTab === 'organs' && (
           <div style={{ marginTop: '14px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.1)', backgroundColor: 'rgba(0,0,0,0.2)', padding: '10px 14px' }}>
-              <div>
-                <div style={{ fontSize: '10px', textTransform: 'uppercase', color: 'rgba(255,255,255,0.6)' }}>Weakest-Link Accelerating Organ</div>
-                <div style={{ fontSize: '14px', fontWeight: 'bold', color: '#f59e0b', marginTop: '2px' }}>
-                  {organResult.weakestLinkOrgan.label} (+{organResult.weakestLinkOrgan.deltaYears} yrs)
-                </div>
-              </div>
-              <div style={{ textAlign: 'right' }}>
-                <div style={{ fontSize: '10px', textTransform: 'uppercase', color: 'rgba(255,255,255,0.6)' }}>System Resilience</div>
-                <div style={{ fontSize: '18px', fontWeight: '800', color: '#00BF63' }}>{organResult.systemResilienceScore} / 100</div>
-              </div>
+            <div style={{ marginBottom: '10px', display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', justifyContent: 'space-between' }}>
+              <label style={{ fontSize: '10px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                NLR (optional lab ratio):
+                <input
+                  type="number"
+                  step="0.1"
+                  placeholder="not recorded"
+                  value={organNlrInput}
+                  onChange={(e) => setOrganNlrInput(e.target.value)}
+                  style={{ width: '96px', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.2)', backgroundColor: 'rgba(0,0,0,0.4)', padding: '4px 8px', fontSize: '11px', color: 'inherit' }}
+                />
+              </label>
+              <label style={{ fontSize: '10px', display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={useOrganExample}
+                  onChange={(e) => setUseOrganExample(e.target.checked)}
+                />
+                <span>Simulate missing fields (educational example)</span>
+              </label>
             </div>
+            {organResult ? (
+              <>
+                <div style={{ marginBottom: '10px', fontSize: '10px', color: useOrganExample && missingOrganInputs.length > 0 ? '#fde68a' : '#86efac' }}>
+                  {useOrganExample && missingOrganInputs.length > 0
+                    ? `SIMULATED_EDUCATIONAL · clinically_reviewed=false · Missing fields filled with reference example values: ${missingOrganInputs.join(', ')}.`
+                    : 'Computed from recorded metrics and your synced lab log · clinically_reviewed=false.'}
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.1)', backgroundColor: 'rgba(0,0,0,0.2)', padding: '10px 14px' }}>
+                  <div>
+                    <div style={{ fontSize: '10px', textTransform: 'uppercase', color: 'rgba(255,255,255,0.6)' }}>Weakest-Link Accelerating Organ</div>
+                    <div style={{ fontSize: '14px', fontWeight: 'bold', color: '#f59e0b', marginTop: '2px' }}>
+                      {organResult.weakestLinkOrgan.label} (+{organResult.weakestLinkOrgan.deltaYears} yrs)
+                    </div>
+                  </div>
+                  <div style={{ textAlign: 'right' }}>
+                    <div style={{ fontSize: '10px', textTransform: 'uppercase', color: 'rgba(255,255,255,0.6)' }}>System Resilience</div>
+                    <div style={{ fontSize: '18px', fontWeight: '800', color: '#00BF63' }}>{organResult.systemResilienceScore} / 100</div>
+                  </div>
+                </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '10px', marginTop: '12px' }}>
-              {organResult.organProfiles.map((p) => (
-                <div key={p.systemKey} style={{ borderRadius: '10px', border: '1px solid rgba(255,255,255,0.1)', padding: '10px', backgroundColor: 'rgba(255,255,255,0.02)' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '11px', fontWeight: 'bold' }}>{p.label}</span>
-                    <span style={{ fontSize: '12px', fontWeight: 'bold', color: p.deltaYears <= 0 ? '#00BF63' : '#ef4444' }}>
-                      {p.biologicalAge} yrs
-                    </span>
-                  </div>
-                  <div style={{ fontSize: '10px', marginTop: '4px', color: 'rgba(255,255,255,0.6)' }}>
-                    Delta: {p.deltaYears > 0 ? `+${p.deltaYears}` : p.deltaYears} yrs vs baseline
-                  </div>
-                  <div style={{ marginTop: '6px', fontSize: '9px', color: 'rgba(255,255,255,0.5)' }}>
-                    {p.primaryContributors.join(' · ')}
-                  </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '10px', marginTop: '12px' }}>
+                  {organResult.organProfiles.map((p) => (
+                    <div key={p.systemKey} style={{ borderRadius: '10px', border: '1px solid rgba(255,255,255,0.1)', padding: '10px', backgroundColor: 'rgba(255,255,255,0.02)' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontSize: '11px', fontWeight: 'bold' }}>{p.label}</span>
+                        <span style={{ fontSize: '12px', fontWeight: 'bold', color: p.deltaYears <= 0 ? '#00BF63' : '#ef4444' }}>
+                          {p.biologicalAge} yrs
+                        </span>
+                      </div>
+                      <div style={{ fontSize: '10px', marginTop: '4px', color: 'rgba(255,255,255,0.6)' }}>
+                        Delta: {p.deltaYears > 0 ? `+${p.deltaYears}` : p.deltaYears} yrs vs baseline
+                      </div>
+                      <div style={{ marginTop: '6px', fontSize: '9px', color: 'rgba(255,255,255,0.5)' }}>
+                        {p.primaryContributors.join(' · ')}
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
+              </>
+            ) : (
+              <div style={{ borderRadius: '10px', border: '1px solid rgba(253,230,138,0.35)', backgroundColor: 'rgba(253,230,138,0.06)', padding: '12px', fontSize: '11px' }}>
+                <div style={{ fontWeight: 'bold', color: '#fde68a' }}>Organ-age profile withheld — missing recorded inputs</div>
+                <div style={{ marginTop: '6px', fontSize: '10px', color: 'rgba(255,255,255,0.75)' }}>
+                  Missing ({missingOrganInputs.length}): {missingOrganInputs.join(', ')}.
+                </div>
+                <div style={{ marginTop: '6px', fontSize: '10px', color: 'rgba(255,255,255,0.6)' }}>
+                  Record missing blood markers in your Lab Log or enable the educational simulation toggle above.
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -815,29 +964,60 @@ export function Longevity() {
         {/* Tab 5: CGM Glycemic Excursions */}
         {bioTab === 'cgm' && (
           <div style={{ marginTop: '14px' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px' }}>
-              <div style={{ borderRadius: '10px', border: '1px solid rgba(255,255,255,0.1)', padding: '10px', backgroundColor: 'rgba(0,0,0,0.2)' }}>
-                <div style={{ fontSize: '10px', textTransform: 'uppercase', color: 'rgba(255,255,255,0.6)' }}>Longevity TIR (70-140)</div>
-                <div style={{ fontSize: '20px', fontWeight: '800', marginTop: '4px', color: '#00BF63' }}>{cgmResult.timeInRangeLongevityPercent}%</div>
-                <div style={{ fontSize: '9px', marginTop: '4px', color: 'rgba(255,255,255,0.5)' }}>Target &gt; 85% for longevity</div>
-              </div>
-              <div style={{ borderRadius: '10px', border: '1px solid rgba(255,255,255,0.1)', padding: '10px', backgroundColor: 'rgba(0,0,0,0.2)' }}>
-                <div style={{ fontSize: '10px', textTransform: 'uppercase', color: 'rgba(255,255,255,0.6)' }}>Glycemic CV%</div>
-                <div style={{ fontSize: '20px', fontWeight: '800', marginTop: '4px', color: cgmResult.coefficientOfVariationPercent <= 36 ? '#00BF63' : '#ef4444' }}>
-                  {cgmResult.coefficientOfVariationPercent}%
-                </div>
-                <div style={{ fontSize: '9px', marginTop: '4px', color: 'rgba(255,255,255,0.5)' }}>Target &le; 36% (SD = {cgmResult.standardDeviationMgPerDl} mg/dL)</div>
-              </div>
-              <div style={{ borderRadius: '10px', border: '1px solid rgba(255,255,255,0.1)', padding: '10px', backgroundColor: 'rgba(0,0,0,0.2)' }}>
-                <div style={{ fontSize: '10px', textTransform: 'uppercase', color: 'rgba(255,255,255,0.6)' }}>MAGE & J-Index</div>
-                <div style={{ fontSize: '20px', fontWeight: '800', marginTop: '4px' }}>
-                  {cgmResult.meanAmplitudeOfGlycemicExcursionsMage} <span style={{ fontSize: '11px', fontWeight: 'normal' }}>mg/dL</span>
-                </div>
-                <div style={{ fontSize: '9px', marginTop: '4px', color: 'rgba(255,255,255,0.5)' }}>
-                  J = {cgmResult.jIndex} · LBGI = {cgmResult.lowBloodGlucoseIndexLbgi} · HBGI = {cgmResult.highBloodGlucoseIndexHbgi}
-                </div>
-              </div>
+            <div style={{ marginBottom: '10px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <label style={{ fontSize: '10px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                Glucose readings (mg/dL, comma- or space-separated, 20–500):
+                <textarea
+                  rows={2}
+                  placeholder="Enter your readings (e.g. 88, 102, 118, 94, 86)"
+                  value={cgmInput}
+                  onChange={(e) => setCgmInput(e.target.value)}
+                  style={{ borderRadius: '6px', border: '1px solid rgba(255,255,255,0.2)', backgroundColor: 'rgba(0,0,0,0.4)', padding: '6px 8px', fontSize: '11px', color: 'inherit' }}
+                />
+              </label>
+              <label style={{ fontSize: '10px', display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={useCgmExample}
+                  onChange={(e) => setUseCgmExample(e.target.checked)}
+                />
+                <span>Load reference educational trace (simulated, not from a CGM sensor)</span>
+              </label>
             </div>
+            {cgmResult ? (
+              <>
+                <div style={{ marginBottom: '8px', fontSize: '10px', color: parsedCgmSamples.length > 0 ? '#86efac' : '#fde68a' }}>
+                  {cgmSourceLabel} · clinically_reviewed=false
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px' }}>
+                  <div style={{ borderRadius: '10px', border: '1px solid rgba(255,255,255,0.1)', padding: '10px', backgroundColor: 'rgba(0,0,0,0.2)' }}>
+                    <div style={{ fontSize: '10px', textTransform: 'uppercase', color: 'rgba(255,255,255,0.6)' }}>Longevity TIR (70-140)</div>
+                    <div style={{ fontSize: '20px', fontWeight: '800', marginTop: '4px', color: '#00BF63' }}>{cgmResult.timeInRangeLongevityPercent}%</div>
+                    <div style={{ fontSize: '9px', marginTop: '4px', color: 'rgba(255,255,255,0.5)' }}>Target &gt; 85% for longevity</div>
+                  </div>
+                  <div style={{ borderRadius: '10px', border: '1px solid rgba(255,255,255,0.1)', padding: '10px', backgroundColor: 'rgba(0,0,0,0.2)' }}>
+                    <div style={{ fontSize: '10px', textTransform: 'uppercase', color: 'rgba(255,255,255,0.6)' }}>Glycemic CV%</div>
+                    <div style={{ fontSize: '20px', fontWeight: '800', marginTop: '4px', color: cgmResult.coefficientOfVariationPercent <= 36 ? '#00BF63' : '#ef4444' }}>
+                      {cgmResult.coefficientOfVariationPercent}%
+                    </div>
+                    <div style={{ fontSize: '9px', marginTop: '4px', color: 'rgba(255,255,255,0.5)' }}>Target &le; 36% (SD = {cgmResult.standardDeviationMgPerDl} mg/dL)</div>
+                  </div>
+                  <div style={{ borderRadius: '10px', border: '1px solid rgba(255,255,255,0.1)', padding: '10px', backgroundColor: 'rgba(0,0,0,0.2)' }}>
+                    <div style={{ fontSize: '10px', textTransform: 'uppercase', color: 'rgba(255,255,255,0.6)' }}>MAGE & J-Index</div>
+                    <div style={{ fontSize: '20px', fontWeight: '800', marginTop: '4px' }}>
+                      {cgmResult.meanAmplitudeOfGlycemicExcursionsMage} <span style={{ fontSize: '11px', fontWeight: 'normal' }}>mg/dL</span>
+                    </div>
+                    <div style={{ fontSize: '9px', marginTop: '4px', color: 'rgba(255,255,255,0.5)' }}>
+                      J = {cgmResult.jIndex} · LBGI = {cgmResult.lowBloodGlucoseIndexLbgi} · HBGI = {cgmResult.highBloodGlucoseIndexHbgi}
+                    </div>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <div style={{ borderRadius: '10px', border: '1px solid rgba(253,230,138,0.35)', backgroundColor: 'rgba(253,230,138,0.06)', padding: '12px', fontSize: '11px', color: '#fde68a' }}>
+                No CGM readings loaded yet — enter readings above or toggle the simulated reference trace.
+              </div>
+            )}
             <div style={{ marginTop: '8px', fontSize: '9px', color: 'rgba(255,255,255,0.5)' }}>
               Citations: {LONGEVITY_LITERATURE_SOURCES.continuousGlucoseVariability.citation} (PMID: {LONGEVITY_LITERATURE_SOURCES.continuousGlucoseVariability.pmid})
             </div>

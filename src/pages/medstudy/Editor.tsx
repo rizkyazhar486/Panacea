@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useStore, uid } from '../../lib/store'
-import { Card, SectionTitle, Button, Field, inputClass, Badge } from '../../components/ui'
+import { Card, SectionTitle, Button, Field, inputClass, Badge, SearchableSelect } from '../../components/ui'
 import { IconBook, IconUpload, IconScissors, IconCheck, IconSparkle } from '../../components/icons'
 import { verifyMaterial } from '../../lib/ai'
 import { validateMaterialPrice } from '../../domains/marketplace'
@@ -57,10 +57,14 @@ export function Editor() {
       rating: 0,
     }
     uploadMaterial(m)
-    setStatus('Sent to Claude AI verification…')
-    const review = await verifyMaterial(state.settings, m)
-    setMaterialAIReview(m.id, review)
-    setStatus(review.verdict === 'approved' ? 'Passed AI ✓ — awaiting Subspecialist/Professor verifier.' : 'AI requested revisions.')
+    setStatus('Saved locally — running AI pre-screen…')
+    try {
+      const review = await verifyMaterial(state.settings, m)
+      setMaterialAIReview(m.id, review)
+      setStatus(review.verdict === 'approved' ? 'AI pre-screen complete — awaiting specialist verifier.' : 'AI pre-screen requested revisions.')
+    } catch {
+      setStatus('Saved locally — AI review is unavailable, so the item remains awaiting review without a fabricated score.')
+    }
     setTitle(''); setBody(''); setSpecialty('')
   }
 
@@ -79,14 +83,14 @@ export function Editor() {
           <Field label="Title"><input className={inputClass} value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
           <Field label="Specialty / Topic"><input className={inputClass} value={specialty} onChange={(e) => setSpecialty(e.target.value)} /></Field>
           <Field label="Category">
-            <select className={inputClass} value={category} onChange={(e) => setCategory(e.target.value as MaterialCategory)}>
+            <SearchableSelect className={inputClass} value={category} onChange={(e) => setCategory(e.target.value as MaterialCategory)}>
               {(['Catatan', 'Materi', 'Jurnal', 'Artikel'] as MaterialCategory[]).map((c) => <option key={c} value={c}>{CAT_LABELS[c]}</option>)}
-            </select>
+            </SearchableSelect>
           </Field>
           <Field label="Exam Track">
-            <select className={inputClass} value={exam} onChange={(e) => setExam(e.target.value as ExamTrack)}>
+            <SearchableSelect className={inputClass} value={exam} onChange={(e) => setExam(e.target.value as ExamTrack)}>
               {(['USMLE', 'UKMPPD', 'Umum'] as ExamTrack[]).map((c) => <option key={c} value={c}>{EXAM_LABELS[c]}</option>)}
-            </select>
+            </SearchableSelect>
           </Field>
         </div>
       </Card>
@@ -116,7 +120,7 @@ export function Editor() {
           {status && <Badge tone="brand"><IconSparkle size={12} /> {status}</Badge>}
         </div>
         <p className="mt-2 flex items-center gap-1.5 text-xs text-neutral-500">
-          <IconCheck size={12} className="text-brand" /> Pipeline: Write → Claude AI → Verifier (Subspecialist/Professor) → Published on Marketplace.
+          <IconCheck size={12} className="text-brand" /> Pipeline: Write → AI Review → Verifier (Subspecialist/Professor) → Published on Marketplace.
         </p>
       </Card>
     </div>

@@ -81,20 +81,38 @@ export interface PhenoAgeEvaluationResult {
 
 /**
  * Calculates Levine PhenoAge using the 2018 published NHANES Gompertz proportional hazard model.
- * Pure, deterministic, fail-closed function.
+ * Pure, deterministic, fail-closed function: throws RangeError on missing, non-finite, or non-positive inputs.
  */
 export function calculateLevinePhenoAge(input: LevineBiomarkersInput): PhenoAgeEvaluationResult {
-  const age = Math.max(18, Math.min(120, input.chronologicalAgeYears || 30));
-  const albGPerL = Math.max(10, Math.min(60, (input.albuminGPerDl || 4.5) * 10)); // g/L
-  const creatUmolPerL = Math.max(20, Math.min(1200, (input.creatinineMgPerDl || 0.9) * 88.4)); // umol/L
-  const glucMmolPerL = Math.max(2, Math.min(30, (input.serumGlucoseMgPerDl || 90) / 18.018)); // mmol/L
-  const crpMgPerDl = Math.max(0.01, Math.min(50, (input.cReactiveProteinMgPerL || 0.8) / 10)); // mg/dL
+  const requiredFields: ReadonlyArray<readonly [string, number]> = [
+    ['chronologicalAgeYears', input.chronologicalAgeYears],
+    ['albuminGPerDl', input.albuminGPerDl],
+    ['creatinineMgPerDl', input.creatinineMgPerDl],
+    ['serumGlucoseMgPerDl', input.serumGlucoseMgPerDl],
+    ['cReactiveProteinMgPerL', input.cReactiveProteinMgPerL],
+    ['lymphocytePercent', input.lymphocytePercent],
+    ['meanCellVolumeFl', input.meanCellVolumeFl],
+    ['redCellDistributionWidthPercent', input.redCellDistributionWidthPercent],
+    ['alkalinePhosphataseUPerL', input.alkalinePhosphataseUPerL],
+    ['whiteBloodCellCount10e3PerUl', input.whiteBloodCellCount10e3PerUl],
+  ];
+  for (const [label, value] of requiredFields) {
+    if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
+      throw new RangeError(`calculateLevinePhenoAge requires strictly positive, finite ${label}.`);
+    }
+  }
+
+  const age = Math.max(18, Math.min(120, input.chronologicalAgeYears));
+  const albGPerL = Math.max(10, Math.min(60, input.albuminGPerDl * 10)); // g/L
+  const creatUmolPerL = Math.max(20, Math.min(1200, input.creatinineMgPerDl * 88.4)); // umol/L
+  const glucMmolPerL = Math.max(2, Math.min(30, input.serumGlucoseMgPerDl / 18.018)); // mmol/L
+  const crpMgPerDl = Math.max(0.01, Math.min(50, input.cReactiveProteinMgPerL / 10)); // mg/dL
   const lnCrp = Math.log(crpMgPerDl);
-  const lymph = Math.max(5, Math.min(60, input.lymphocytePercent || 30)); // %
-  const mcv = Math.max(60, Math.min(120, input.meanCellVolumeFl || 90)); // fL
-  const rdw = Math.max(8, Math.min(25, input.redCellDistributionWidthPercent || 12.5)); // %
-  const alp = Math.max(15, Math.min(350, input.alkalinePhosphataseUPerL || 65)); // U/L
-  const wbc = Math.max(1, Math.min(30, input.whiteBloodCellCount10e3PerUl || 6.0)); // 10^3/uL
+  const lymph = Math.max(5, Math.min(60, input.lymphocytePercent)); // %
+  const mcv = Math.max(60, Math.min(120, input.meanCellVolumeFl)); // fL
+  const rdw = Math.max(8, Math.min(25, input.redCellDistributionWidthPercent)); // %
+  const alp = Math.max(15, Math.min(350, input.alkalinePhosphataseUPerL)); // U/L
+  const wbc = Math.max(1, Math.min(30, input.whiteBloodCellCount10e3PerUl)); // 10^3/uL
 
   // Levine 2018 Table 1 linear predictor (xb)
   const xb =
@@ -131,7 +149,7 @@ export function calculateLevinePhenoAge(input: LevineBiomarkersInput): PhenoAgeE
       observedValue: input.albuminGPerDl,
       unit: 'g/dL',
       referenceOptimal: '4.4 - 5.0 g/dL',
-      contributionScore: -0.336 * (input.albuminGPerDl - 4.5),
+      contributionScore: -0.336 * (albGPerL / 10 - 4.5),
       impact: input.albuminGPerDl >= 4.4 ? 'longevity-protective' : input.albuminGPerDl < 3.8 ? 'pro-aging' : 'neutral',
     },
     {
@@ -139,7 +157,7 @@ export function calculateLevinePhenoAge(input: LevineBiomarkersInput): PhenoAgeE
       observedValue: input.creatinineMgPerDl,
       unit: 'mg/dL',
       referenceOptimal: '0.7 - 1.0 mg/dL',
-      contributionScore: 0.84 * (input.creatinineMgPerDl - 0.9),
+      contributionScore: 0.84 * (creatUmolPerL / 88.4 - 0.9),
       impact: input.creatinineMgPerDl > 1.2 ? 'pro-aging' : 'longevity-protective',
     },
     {
@@ -147,7 +165,7 @@ export function calculateLevinePhenoAge(input: LevineBiomarkersInput): PhenoAgeE
       observedValue: input.serumGlucoseMgPerDl,
       unit: 'mg/dL',
       referenceOptimal: '75 - 88 mg/dL',
-      contributionScore: 0.0108 * (input.serumGlucoseMgPerDl - 85),
+      contributionScore: 0.0108 * (glucMmolPerL * 18.018 - 85),
       impact: input.serumGlucoseMgPerDl > 99 ? 'pro-aging' : input.serumGlucoseMgPerDl <= 88 ? 'longevity-protective' : 'neutral',
     },
     {
@@ -155,7 +173,7 @@ export function calculateLevinePhenoAge(input: LevineBiomarkersInput): PhenoAgeE
       observedValue: input.cReactiveProteinMgPerL,
       unit: 'mg/L',
       referenceOptimal: '< 0.5 mg/L',
-      contributionScore: 0.0954 * Math.log((input.cReactiveProteinMgPerL || 0.1) / 10),
+      contributionScore: 0.0954 * lnCrp,
       impact: input.cReactiveProteinMgPerL > 2.0 ? 'pro-aging' : input.cReactiveProteinMgPerL < 0.8 ? 'longevity-protective' : 'neutral',
     },
     {
@@ -163,7 +181,7 @@ export function calculateLevinePhenoAge(input: LevineBiomarkersInput): PhenoAgeE
       observedValue: input.redCellDistributionWidthPercent,
       unit: '%',
       referenceOptimal: '11.5 - 12.8 %',
-      contributionScore: 0.3306 * (input.redCellDistributionWidthPercent - 12.5),
+      contributionScore: 0.3306 * (rdw - 12.5),
       impact: input.redCellDistributionWidthPercent > 13.5 ? 'pro-aging' : 'longevity-protective',
     },
     {
@@ -171,7 +189,7 @@ export function calculateLevinePhenoAge(input: LevineBiomarkersInput): PhenoAgeE
       observedValue: input.lymphocytePercent,
       unit: '%',
       referenceOptimal: '28 - 38 %',
-      contributionScore: -0.012 * (input.lymphocytePercent - 32),
+      contributionScore: -0.012 * (lymph - 32),
       impact: input.lymphocytePercent < 20 ? 'pro-aging' : 'longevity-protective',
     },
   ];

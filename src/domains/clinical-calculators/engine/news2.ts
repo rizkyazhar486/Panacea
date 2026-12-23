@@ -7,7 +7,7 @@
  * tak sah. Rentang sengaja LONGGAR agar pembacaan kritis yang nyata tidak ditolak; mereka batas kewajaran masukan, BUKAN
  * ambang klinis. Alat bantu; selalu ikuti protokol eskalasi institusi. Skala SpO₂ 2 (gagal napas hiperkapnik) tidak diimplementasikan.
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 export const NEWS2_RANGES = {
   rr: { min: 1, max: 80, name: 'respiration rate', unit: ' /min' },

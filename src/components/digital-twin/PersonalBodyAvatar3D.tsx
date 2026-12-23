@@ -460,20 +460,20 @@ export function PersonalBodyAvatar3D({ compact = false }: { compact?: boolean } 
   return (
     <section className="dark overflow-hidden rounded-[26px] border border-white/10 bg-[#071018] text-white shadow-2xl">
       <div ref={mountRef} className={compact ? "h-[300px] w-full sm:h-[340px]" : "h-[360px] w-full sm:h-[430px]"} role="img" aria-label="Personalized 3D body character" />
-      <div className="border-t border-white/10 p-3">
-        <div className="flex flex-wrap gap-2 text-[10px] font-bold text-white/75">
-          <span className="rounded-full bg-white/10 px-2 py-1">{Math.round(input.heightCm)} cm</span>
-          <span className="rounded-full bg-white/10 px-2 py-1">{Math.round(input.weightKg)} kg</span>
-          <span className="rounded-full bg-white/10 px-2 py-1">BMI {input.bmi.toFixed(1)}</span>
+      <div className="border-t border-white/10 p-2.5">
+        <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold tabular-nums text-white/80">
+          <span className="whitespace-nowrap rounded-full bg-white/10 px-2 py-0.5">{Math.round(input.heightCm)} cm</span>
+          <span className="whitespace-nowrap rounded-full bg-white/10 px-2 py-0.5">{Math.round(input.weightKg)} kg</span>
+          <span className="whitespace-nowrap rounded-full bg-white/10 px-2 py-0.5">BMI {input.bmi.toFixed(1)}</span>
           {/* Lingkar ini BUKAN hiasan: keduanya keliling penampang mesh yang
               benar-benar dirender, jadi angka di layar dan sosok di layar
               berasal dari bentuk yang sama. */}
           {bentuk && (
             <>
-              <span className="rounded-full bg-white/10 px-2 py-1">
+              <span className="whitespace-nowrap rounded-full bg-white/10 px-2 py-0.5">
                 Chest {Math.round(lingkarPenampangCm(bentuk, 'dada'))} cm
               </span>
-              <span className="rounded-full bg-white/10 px-2 py-1">
+              <span className="whitespace-nowrap rounded-full bg-white/10 px-2 py-0.5">
                 Waist {Math.round(lingkarPenampangCm(bentuk, 'pinggang'))} cm
               </span>
             </>
@@ -482,11 +482,11 @@ export function PersonalBodyAvatar3D({ compact = false }: { compact?: boolean } 
               nyata, chip ini tidak ditampilkan sama sekali — bukan diisi
               perkiraan yang tampak seperti pengukuran. */}
           {input.bodyFatPct !== undefined && (
-            <span className="rounded-full bg-white/10 px-2 py-1">
+            <span className="whitespace-nowrap rounded-full bg-white/10 px-2 py-0.5">
               Body fat {input.bodyFatPct.toFixed(1)}%
             </span>
           )}
-          {input.bodyType && <span className="rounded-full bg-brand/20 px-2 py-1 text-emerald-200">{input.bodyType}</span>}
+          {input.bodyType && <span className="whitespace-nowrap rounded-full bg-brand/20 px-2 py-0.5 text-emerald-200">{input.bodyType}</span>}
         </div>
         {!compact && (
           <p className="mt-2 text-[10px] leading-relaxed text-white/70">

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { CLINICAL_INDEX_COUNTS } from '../../domains/medstudyhub/data/clinicalIndexCounts.gen'
 import { Link } from 'react-router-dom'
 import type { Pratinjau } from '../../lib/pratinjauBeranda'
 import { hitungRangkaian, PERINGATAN_RANGKAIAN } from '../../lib/rangkaian'
@@ -133,13 +134,14 @@ function UbinKosong({ ke, judul }: { ke: string; judul: string; garis?: string }
   return (
     <Link
       to={ke}
-      className="group flex min-h-[56px] items-center justify-between rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 px-3.5 py-2 transition-all hover:border-emerald-300 hover:bg-emerald-50/40 active:scale-[0.99] dark:border-white/10 dark:bg-white/[0.02] dark:hover:border-emerald-500/30"
+      className="pmd-surface-card group flex min-h-[52px] items-center justify-between px-3.5 py-2 transition hover:border-emerald-500/40 active:scale-[0.99]"
+      style={{ borderRadius: '14px' }}
     >
-      <div className="flex flex-col min-w-0">
-        <span className="t-mikro font-black uppercase tracking-wider text-slate-600 dark:text-slate-400">{judul}</span>
+      <div className="flex min-w-0 flex-col">
+        <span className="text-[10.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{judul}</span>
         <span className="text-[11px] font-medium text-slate-400 dark:text-slate-500">No logs yet</span>
       </div>
-      <span className="flex items-center gap-1 rounded-xl border border-black/5 bg-white px-2.5 py-1 text-[11px] font-bold text-emerald-600 shadow-2xs transition-colors group-hover:border-emerald-600 group-hover:bg-emerald-600 group-hover:text-white dark:border-white/10 dark:bg-white/10 dark:text-emerald-400">
+      <span className="shrink-0 rounded-full border border-black/8 bg-slate-50 px-2.5 py-0.5 text-[11px] font-semibold text-[#00a857] transition group-hover:border-emerald-600 group-hover:bg-emerald-600 group-hover:text-white dark:border-white/10 dark:bg-white/10 dark:text-emerald-400">
         + Log
       </span>
     </Link>
@@ -280,75 +282,41 @@ export function UbinRangkaian({ tanggal }: { tanggal: string[] }) {
 /**
  * Ubin isi klinis: berapa banyak yang benar-benar ada di dalam aplikasi.
  *
- * Angkanya DIHITUNG dari berkas datanya, tidak ditulis tangan. Angka yang
- * ditulis tangan akan menjadi salah pada penambahan data berikutnya, dan angka
- * yang salah di beranda merusak kepercayaan pada seluruh angka lain di sini.
+ * Angkanya DIHITUNG dari berkas datanya, tidak ditulis tangan: CLINICAL_INDEX_COUNTS
+ * dibuat oleh scripts/bangun/gen-clinical-index-counts.mjs dari data yang sama, dan
+ * scripts/qa/clinical-index-counts.test.mjs gagal bila angkanya tidak lagi cocok.
  *
- * Berkas datanya berukuran ratusan kilobyte dan tidak boleh ikut terunduh oleh
- * orang yang hanya membuka beranda. Kartu tetap menempati tempat yang sama,
- * tetapi ketiga sumber baru diminta ketika kartu mendekati viewport; pada mode
- * low-memory kami menunggu sampai kartu benar-benar terlihat.
+ * Dulu ubin ini mengunduh skdiDiseaseNotes (3,6 MB mentah, ~1,1 MB gzip), referensi
+ * terapi dan riwayat OSCE hanya untuk menghitung panjangnya, setiap kali beranda
+ * digulir mendekatinya. Di ponsel itu berarti ~1,2 MB data seluler dan main thread
+ * yang tersumbat demi tiga angka.
  */
 export function UbinKlinis() {
-  const ref = useRef<HTMLDivElement>(null)
-  const [siap, setSiap] = useState(false)
-  const [n, setN] = useState<{ penyakit: number; obat: number; stasiun: number } | null>(null)
-
-  useEffect(() => {
-    if (siap) return
-    const node = ref.current
-    if (!node || typeof IntersectionObserver === 'undefined') {
-      setSiap(true)
-      return
-    }
-
-    const lowMemory = document.documentElement.classList.contains('pmd-low-memory')
-    const observer = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return
-      observer.disconnect()
-      setSiap(true)
-    }, { rootMargin: lowMemory ? '0px' : '140px 0px' })
-
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [siap])
-
-  useEffect(() => {
-    if (!siap) return
-    let batal = false
-    Promise.all([
-      import('../../lib/skdiDiseaseNotes'),
-      import('../../lib/skdiTherapyReference'),
-      import('../../lib/osceUkmppdRiwayat'),
-    ])
-      .then(([d, t, o]) => {
-        if (batal) return
-        setN({
-          penyakit: Object.keys(d.SKDI_DISEASE_NOTES).length,
-          obat: t.SKDI_ENTRIES.length,
-          stasiun: o.RIWAYAT_OSCE.length,
-        })
-      })
-      .catch(() => { /* ubin tetap menampilkan keadaan memuat, tanpa angka palsu */ })
-    return () => { batal = true }
-  }, [siap])
-
+  const n = CLINICAL_INDEX_COUNTS
   return (
-    <div ref={ref} className="col-span-2">
-      <Ubin ke="/med-study" judul="Clinical" lebar>
-        {n ? (
-          /* Tiga angka pada satu baris. Ini isi katalog, bukan angka tubuh
-             siapa pun, jadi tidak ada tren yang dapat digambar — yang jujur
-             hanyalah jumlahnya. */
-          <div className="flex items-end justify-between gap-2">
+    <div data-pmd-unclamped="true" data-pmd-liquid="off">
+      <div className="mb-2 flex min-h-[30px] items-center justify-between gap-2">
+        <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Clinical Index</h2>
+        <Link to="/med-study" className="text-[11px] font-semibold text-[#00a857] hover:underline dark:text-emerald-400">Open library →</Link>
+      </div>
+      <Link
+        to="/med-study"
+        className="pmd-surface-card block px-4 py-3 transition hover:border-emerald-500/40 active:scale-[0.99]"
+        style={{ borderRadius: '18px' }}
+      >
+        {/* Tiga angka katalog dalam grid 3 kolom seimbang di dalam kartu separuh layar (tanpa spasi kosong melebar). */}
+        <div className="grid grid-cols-3 divide-x divide-black/8 dark:divide-white/10">
+          <div className="pr-3">
             <Angka label="diseases" nilai={String(n.penyakit)} />
+          </div>
+          <div className="px-3">
             <Angka label="drugs" nilai={String(n.obat)} />
+          </div>
+          <div className="pl-3">
             <Angka label="stations" nilai={String(n.stasiun)} />
           </div>
-        ) : (
-          <p className="t-kecil text-neutral-400">{siap ? 'Calculating…' : 'Loads when visible.'}</p>
-        )}
-      </Ubin>
+        </div>
+      </Link>
     </div>
   )
 }
@@ -470,7 +438,15 @@ function DaftarRincian({ baris }: { baris: BarisRincian[] }) {
  * membuat orang berhenti membacanya, dan sesudah itu widget yang benar-benar
  * penting pun ikut tidak terbaca.
  */
-export function PapanWidget({ pratinjau, tanggalCatatan }: { pratinjau: Pratinjau[]; tanggalCatatan: string[] }) {
+export function PapanWidget({
+  pratinjau,
+  tanggalCatatan,
+  hideQuickTools = false,
+}: {
+  pratinjau: Pratinjau[]
+  tanggalCatatan: string[]
+  hideQuickTools?: boolean
+}) {
   const { state } = useStore()
   const [pilihan, setPilihan] = useState<string[]>(ambilWidget)
   const [aturBuka, setAturBuka] = useState(false)
@@ -551,151 +527,137 @@ export function PapanWidget({ pratinjau, tanggalCatatan }: { pratinjau: Pratinja
     ambilRiwayat().length > 0
 
   return (
-    <>
-    {/* YANG PERTAMA TERLIHAT DI BERANDA, dan ia berdiri SENDIRI — tidak masuk
-        ke dalam tumpukan yang harus digeser.
-        Sebelumnya yang pertama terlihat adalah grafik denyut dan tekanan
-        darah. Keduanya berguna dan tetap ada, hanya tidak lagi menyapa lebih
-        dahulu: aplikasi yang membuka harinya dengan angka penyakit membuat
-        pemakainya merasa seperti pasien, dan orang yang merasa seperti pasien
-        menutup aplikasinya. Alasan lengkapnya di kepala lib/semangat.ts. */}
-    {pilihan.includes('semangat') && <div className="mb-5"><UbinSemangat /></div>}
-
-    {/* QUICK TOOLS: tiga mini-app yang memang punya state dan aksi langsung.
-        Sebelumnya Timer, Focus, dan Breathing terkubur di dalam Summary carousel
-        bersama puluhan widget lain. Mereka tetap memakai komponen kanonik yang
-        sama — tidak ada versi palsu atau duplikat logika — tetapi sekarang
-        punya jalur horizontal sendiri yang dapat ditemukan dan dipakai segera. */}
-    <section className="home-fun-mini" aria-label="Quick live tools">
-      <div className="home-fun-mini__head">
-        <div className="min-w-0">
-          <h2>Quick tools</h2>
-          <span>Timer · focus · breathing</span>
+    <div className="space-y-3.5">
+    {/* Balanced Apple Bento: Left 5 cols (Good Morning + Watching) | Right 7 cols (Quick Tools + Summary carousel) */}
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
+      {pilihan.includes('semangat') && (
+        <div className="min-w-0 space-y-3.5 lg:col-span-5">
+          <UbinSemangat />
+          {pilihan.includes('pantauan') && <UbinPantauan />}
         </div>
-        <button type="button" onClick={() => setAturBuka(true)}>Manage</button>
-      </div>
-      <div className="home-fun-mini__rail">
-        {pilihan.includes('pewaktu') && (
-          <article className="home-fun-mini__card" data-tool="timer"><UbinPewaktu /></article>
-        )}
-        {pilihan.includes('fokus') && (
-          <article className="home-fun-mini__card" data-tool="focus"><UbinFokus /></article>
-        )}
-        {pilihan.includes('napas') && (
-          <article className="home-fun-mini__card" data-tool="breathing"><UbinNapas /></article>
-        )}
-        {!pilihan.some((id) => id === 'pewaktu' || id === 'fokus' || id === 'napas') && (
-          <button type="button" className="home-fun-mini__add" onClick={() => setAturBuka(true)}>
-            <strong>Add quick tools</strong>
-            <span>Choose Timer, Focus, or Breathing →</span>
-          </button>
-        )}
-      </div>
-    </section>
+      )}
 
-    {/* TUMPUKAN: widget lebar berbagi satu petak dan digeser mendatar.
-        Empat widget lebar berdiri sendiri-sendiri memakai empat kali tinggi
-        yang sama; ditumpuk, ketiganya memakai tinggi satu widget. Yang masuk
-        ke sini hanya widget yang memang selebar layar — widget separuh lebar
-        tetap berdampingan seperti biasa, karena menumpuk dua benda yang muat
-        berdampingan justru menambah pekerjaan tangan tanpa menghemat apa pun. */}
-    <Tumpukan
-      judul="Summary"
-      /* Tombol pengaturnya ikut pindah ke sini bersama widgetnya. Sebelum ini
-         ia menumpang di kepala bagian "Widget" — dan ketika bagian itu dihapus
-         karena seluruh isinya sudah pindah ke tumpukan, satu-satunya jalan
-         mengatur widget ikut terhapus bersamanya. */
-      aksi={
-        <button onClick={() => setAturBuka(true)} className="t-kecil flex min-h-[40px] shrink-0 items-center whitespace-nowrap font-bold text-brand">
-          Manage widgets
-        </button>
-      }
-      /* DITULIS SEBAGAI ELEMEN <Komponen />, BUKAN DIPANGGIL SEBAGAI FUNGSI.
-         Percobaan pertama memanggil UBIN_LEBAR.salat?.() untuk memeriksa
-         apakah ada isinya sebelum dimasukkan ke tumpukan. Itu memanggil
-         komponen React sebagai fungsi biasa, sedangkan komponen itu memakai
-         useState dan useEffect — dan hook yang dijalankan di luar pohon render
-         menjatuhkan seluruh halaman ke layar "Something went wrong".
-         Ketersediaan datanya diperiksa lewat lib, bukan dengan menjalankan
-         komponennya. */
-      anak={[
-        ...(pilihan.includes('kebugaran') && hitungPelatih()
-          ? [{ kunci: 'kebugaran', isi: <UbinPelatihLebar /> }] : []),
-        ...(pilihan.includes('salat') ? [{ kunci: 'salat', isi: <UbinSalat /> }] : []),
-        ...(pilihan.includes('pantauan') ? [{ kunci: 'pantauan', isi: <UbinPantauan /> }] : []),
-        ...(pilihan.includes('skorTim') ? [{ kunci: 'skorTim', isi: <UbinSkor /> }] : []),
-        ...(pilihan.includes('tidurLebar') ? [{ kunci: 'tidurLebar', isi: <UbinTidurLebar /> }] : []),
-        ...(pilihan.includes('giziLebar') ? [{ kunci: 'giziLebar', isi: <UbinGiziLebar /> }] : []),
-        ...(pilihan.includes('motivasi') ? [{ kunci: 'motivasi', isi: <UbinMotivasi /> }] : []),
-        ...(pilihan.includes('lingkungan') ? [{ kunci: 'lingkungan', isi: <UbinLingkungan /> }] : []),
-        ...(pilihan.includes('pangan') ? [{ kunci: 'pangan', isi: <UbinPangan /> }] : []),
-        ...(pilihan.includes('obatPengingat') ? [{ kunci: 'obatPengingat', isi: <UbinObatPengingat /> }] : []),
-        ...(pilihan.includes('beban') ? [{ kunci: 'beban', isi: <UbinBeban /> }] : []),
-        ...(pilihan.includes('ukurBerkala') ? [{ kunci: 'ukurBerkala', isi: <UbinUkurBerkala /> }] : []),
-        ...(pilihan.includes('skrining') ? [{ kunci: 'skrining', isi: <UbinSkrining /> }] : []),
-        ...(pilihan.includes('amsler') ? [{ kunci: 'amsler', isi: <UbinAmsler /> }] : []),
-        ...(pilihan.includes('layar') ? [{ kunci: 'layar', isi: <UbinLayar /> }] : []),
-        ...(pilihan.includes('peregangan') ? [{ kunci: 'peregangan', isi: <UbinPeregangan /> }] : []),
-        ...(pilihan.includes('tekananSebar') ? [{ kunci: 'tekananSebar', isi: <UbinTekananPagiSore /> }] : []),
-        ...(pilihan.includes('rangkaian') ? [{ kunci: 'rangkaian', isi: <UbinRangkaianKebiasaan /> }] : []),
-        ...(pilihan.includes('jetlag') ? [{ kunci: 'jetlag', isi: <UbinJetLag /> }] : []),
-        ...(pilihan.includes('nadiPanjang') ? [{ kunci: 'nadiPanjang', isi: <UbinNadiPanjang /> }] : []),
-        ...(pilihan.includes('tidur14') ? [{ kunci: 'tidur14', isi: <UbinTidurDuaPekan /> }] : []),
-        ...(pilihan.includes('muatanPekan') ? [{ kunci: 'muatanPekan', isi: <UbinMuatanPekan /> }] : []),
-        ...(pilihan.includes('kaloriBanding') ? [{ kunci: 'kaloriBanding', isi: <UbinKaloriBanding /> }] : []),
-        ...(pilihan.includes('tdee') ? [{ kunci: 'tdee', isi: <UbinTdee /> }] : []),
-        ...(pilihan.includes('ayatHarian') ? [{ kunci: 'ayatHarian', isi: <UbinAyat /> }] : []),
-        ...(pilihan.includes('hitungHari') ? [{ kunci: 'hitungHari', isi: <UbinHitungHari /> }] : []),
-        ...(pilihan.includes('ringHarian') ? [{ kunci: 'ringHarian', isi: <UbinRingHarian /> }] : []),
-        ...(pilihan.includes('kepatuhan') ? [{ kunci: 'kepatuhan', isi: <UbinKepatuhan /> }] : []),
-        ...(pilihan.includes('beratTren') ? [{ kunci: 'beratTren', isi: <UbinBeratTren /> }] : []),
-        ...(pilihan.includes('lab') ? [{ kunci: 'lab', isi: <UbinLab /> }] : []),
-        ...(pilihan.includes('tenaga') ? [{ kunci: 'tenaga', isi: <UbinTenaga /> }] : []),
-        ...(pilihan.includes('hidrasi2') ? [{ kunci: 'hidrasi2', isi: <UbinHidrasi /> }] : []),
-        ...(pilihan.includes('cahaya') ? [{ kunci: 'cahaya', isi: <UbinCahaya /> }] : []),
-        ...(pilihan.includes('tangga') ? [{ kunci: 'tangga', isi: <UbinTangga /> }] : []),
-        ...(pilihan.includes('vo2tren') ? [{ kunci: 'vo2tren', isi: <UbinVo2Tren /> }] : []),
-        ...(pilihan.includes('komposisi') ? [{ kunci: 'komposisi', isi: <UbinKomposisi /> }] : []),
-        ...(pilihan.includes('suplemen') ? [{ kunci: 'suplemen', isi: <UbinSuplemen /> }] : []),
-        ...(pilihan.includes('suhuEkstrem') ? [{ kunci: 'suhuEkstrem', isi: <UbinSuhuEkstrem /> }] : []),
-        ...(pilihan.includes('hrv') ? [{ kunci: 'hrv', isi: <UbinHrv /> }] : []),
-        ...(pilihan.includes('tahapTidur') ? [{ kunci: 'tahapTidur', isi: <UbinTahapTidur /> }] : []),
-        ...(pilihan.includes('efisiensiTidur') ? [{ kunci: 'efisiensiTidur', isi: <UbinEfisiensiTidur /> }] : []),
-        ...(pilihan.includes('lajuNapas') ? [{ kunci: 'lajuNapas', isi: <UbinLajuNapas /> }] : []),
-        ...(pilihan.includes('saturasi') ? [{ kunci: 'saturasi', isi: <UbinSaturasi /> }] : []),
-        ...(pilihan.includes('suhu') ? [{ kunci: 'suhu', isi: <UbinSuhu /> }] : []),
-        ...(pilihan.includes('zona2') ? [{ kunci: 'zona2', isi: <UbinZona2 /> }] : []),
-        ...(pilihan.includes('hrr') ? [{ kunci: 'hrr', isi: <UbinPemulihanDenyut /> }] : []),
-        ...(pilihan.includes('utangTidur') ? [{ kunci: 'utangTidur', isi: <UbinUtangTidur /> }] : []),
-        ...(pilihan.includes('tekanan') ? [{ kunci: 'tekanan', isi: <UbinTekanan /> }] : []),
-        ...(pilihan.includes('duduk') ? [{ kunci: 'duduk', isi: <UbinDuduk /> }] : []),
-        ...(pilihan.includes('mata') ? [{ kunci: 'mata', isi: <UbinMata /> }] : []),
-        ...(pilihan.includes('puasa') ? [{ kunci: 'puasa', isi: <UbinPuasa /> }] : []),
-        ...(pilihan.includes('kopi') ? [{ kunci: 'kopi', isi: <UbinKopi /> }] : []),
-        ...(pilihan.includes('kabar') ? [{ kunci: 'kabar', isi: <UbinKabar /> }] : []),
-        ...(pilihan.includes('pengingat') ? [{ kunci: 'pengingat', isi: <UbinNotifikasi /> }] : []),
-        ...(pilihan.includes('inspirasi') ? [{ kunci: 'inspirasi', isi: <UbinInspirasi /> }] : []),
-        ...(pilihan.includes('ringkasanKarya') ? [{ kunci: 'ringkasanKarya', isi: <UbinRingkasanKarya /> }] : []),
-        ...(pilihan.includes('soalHarian') ? [{ kunci: 'soalHarian', isi: <UbinSoal /> }] : []),
-        ...(pilihan.includes('kartuBelajar') ? [{ kunci: 'kartuBelajar', isi: <UbinKartuBelajar /> }] : []),
-        ...(pilihan.includes('obatCepat') ? [{ kunci: 'obatCepat', isi: <Suspense fallback={null}><UbinObat /></Suspense> }] : []),
-        ...(pilihan.includes('kalkulatorCepat') ? [{ kunci: 'kalkulatorCepat', isi: <Suspense fallback={null}><UbinKalkulator /></Suspense> }] : []),
-        ...(pilihan.includes('stasiunSering') ? [{ kunci: 'stasiunSering', isi: <Suspense fallback={null}><UbinStasiun /></Suspense> }] : []),
-        ...(pilihan.includes('konsistensi') && adaJejak
-          ? [{ kunci: 'konsistensi', isi: <PetaKonsistensi /> }] : []),
-        ...((state.wallet?.balance ?? 0) > 0
-          ? [{ kunci: 'dompet', isi: <UbinDompet saldoLokal={state.wallet?.balance ?? 0} /> }] : []),
-      ]}
-    />
+      <div className={`min-w-0 space-y-3.5 ${pilihan.includes('semangat') ? 'lg:col-span-7' : 'lg:col-span-12'}`}>
+        {/* QUICK TOOLS: tiga mini-app yang memang punya state dan aksi langsung.
+            Automatically paused here whenever the Quick Tools Control Center popup
+            is open so timers/breathing never render twice at once. */}
+        {!hideQuickTools && (
+        <section
+          className="home-fun-mini"
+          aria-label="Quick live tools"
+        >
+          <div className="home-fun-mini__head">
+            <div className="min-w-0">
+              <h2>Quick tools</h2>
+              <span>Timer · focus · breathing</span>
+            </div>
+            <button type="button" onClick={() => setAturBuka(true)}>Manage</button>
+          </div>
+          <div className="home-fun-mini__rail">
+            {pilihan.includes('pewaktu') && (
+              <article className="home-fun-mini__card" data-tool="timer"><UbinPewaktu /></article>
+            )}
+            {pilihan.includes('fokus') && (
+              <article className="home-fun-mini__card" data-tool="focus"><UbinFokus /></article>
+            )}
+            {pilihan.includes('napas') && (
+              <article className="home-fun-mini__card" data-tool="breathing"><UbinNapas /></article>
+            )}
+            {!pilihan.some((id) => id === 'pewaktu' || id === 'fokus' || id === 'napas') && (
+              <button type="button" className="home-fun-mini__add" onClick={() => setAturBuka(true)}>
+                <strong>Add quick tools</strong>
+                <span>Choose Timer, Focus, or Breathing →</span>
+              </button>
+            )}
+          </div>
+        </section>
+        )}
+
+        {/* Summary carousel sits neatly beneath Quick Tools in the 7-col right bento (zero empty gap, no 1200px stretch) */}
+        <Tumpukan
+          judul="Summary"
+          aksi={
+            <button type="button" data-pmd-native="true" data-touch-compact="true" onClick={() => setAturBuka(true)} className="text-xs font-semibold text-[#00a857] hover:underline">
+              Manage widgets
+            </button>
+          }
+          anak={[
+            ...(pilihan.includes('kebugaran') && hitungPelatih()
+              ? [{ kunci: 'kebugaran', isi: <UbinPelatihLebar /> }] : []),
+            ...(pilihan.includes('salat') ? [{ kunci: 'salat', isi: <UbinSalat /> }] : []),
+            ...(pilihan.includes('skorTim') ? [{ kunci: 'skorTim', isi: <UbinSkor /> }] : []),
+            ...(pilihan.includes('tidurLebar') ? [{ kunci: 'tidurLebar', isi: <UbinTidurLebar /> }] : []),
+            ...(pilihan.includes('giziLebar') ? [{ kunci: 'giziLebar', isi: <UbinGiziLebar /> }] : []),
+            ...(pilihan.includes('motivasi') ? [{ kunci: 'motivasi', isi: <UbinMotivasi /> }] : []),
+            ...(pilihan.includes('lingkungan') ? [{ kunci: 'lingkungan', isi: <UbinLingkungan /> }] : []),
+            ...(pilihan.includes('pangan') ? [{ kunci: 'pangan', isi: <UbinPangan /> }] : []),
+            ...(pilihan.includes('obatPengingat') ? [{ kunci: 'obatPengingat', isi: <UbinObatPengingat /> }] : []),
+            ...(pilihan.includes('beban') ? [{ kunci: 'beban', isi: <UbinBeban /> }] : []),
+            ...(pilihan.includes('ukurBerkala') ? [{ kunci: 'ukurBerkala', isi: <UbinUkurBerkala /> }] : []),
+            ...(pilihan.includes('skrining') ? [{ kunci: 'skrining', isi: <UbinSkrining /> }] : []),
+            ...(pilihan.includes('amsler') ? [{ kunci: 'amsler', isi: <UbinAmsler /> }] : []),
+            ...(pilihan.includes('layar') ? [{ kunci: 'layar', isi: <UbinLayar /> }] : []),
+            ...(pilihan.includes('peregangan') ? [{ kunci: 'peregangan', isi: <UbinPeregangan /> }] : []),
+            ...(pilihan.includes('tekananSebar') ? [{ kunci: 'tekananSebar', isi: <UbinTekananPagiSore /> }] : []),
+            ...(pilihan.includes('rangkaian') ? [{ kunci: 'rangkaian', isi: <UbinRangkaianKebiasaan /> }] : []),
+            ...(pilihan.includes('jetlag') ? [{ kunci: 'jetlag', isi: <UbinJetLag /> }] : []),
+            ...(pilihan.includes('nadiPanjang') ? [{ kunci: 'nadiPanjang', isi: <UbinNadiPanjang /> }] : []),
+            ...(pilihan.includes('tidur14') ? [{ kunci: 'tidur14', isi: <UbinTidurDuaPekan /> }] : []),
+            ...(pilihan.includes('muatanPekan') ? [{ kunci: 'muatanPekan', isi: <UbinMuatanPekan /> }] : []),
+            ...(pilihan.includes('kaloriBanding') ? [{ kunci: 'kaloriBanding', isi: <UbinKaloriBanding /> }] : []),
+            ...(pilihan.includes('tdee') ? [{ kunci: 'tdee', isi: <UbinTdee /> }] : []),
+            ...(pilihan.includes('ayatHarian') ? [{ kunci: 'ayatHarian', isi: <UbinAyat /> }] : []),
+            ...(pilihan.includes('hitungHari') ? [{ kunci: 'hitungHari', isi: <UbinHitungHari /> }] : []),
+            ...(pilihan.includes('ringHarian') ? [{ kunci: 'ringHarian', isi: <UbinRingHarian /> }] : []),
+            ...(pilihan.includes('kepatuhan') ? [{ kunci: 'kepatuhan', isi: <UbinKepatuhan /> }] : []),
+            ...(pilihan.includes('beratTren') ? [{ kunci: 'beratTren', isi: <UbinBeratTren /> }] : []),
+            ...(pilihan.includes('lab') ? [{ kunci: 'lab', isi: <UbinLab /> }] : []),
+            ...(pilihan.includes('tenaga') ? [{ kunci: 'tenaga', isi: <UbinTenaga /> }] : []),
+            ...(pilihan.includes('hidrasi2') ? [{ kunci: 'hidrasi2', isi: <UbinHidrasi /> }] : []),
+            ...(pilihan.includes('cahaya') ? [{ kunci: 'cahaya', isi: <UbinCahaya /> }] : []),
+            ...(pilihan.includes('tangga') ? [{ kunci: 'tangga', isi: <UbinTangga /> }] : []),
+            ...(pilihan.includes('vo2tren') ? [{ kunci: 'vo2tren', isi: <UbinVo2Tren /> }] : []),
+            ...(pilihan.includes('komposisi') ? [{ kunci: 'komposisi', isi: <UbinKomposisi /> }] : []),
+            ...(pilihan.includes('suplemen') ? [{ kunci: 'suplemen', isi: <UbinSuplemen /> }] : []),
+            ...(pilihan.includes('suhuEkstrem') ? [{ kunci: 'suhuEkstrem', isi: <UbinSuhuEkstrem /> }] : []),
+            ...(pilihan.includes('hrv') ? [{ kunci: 'hrv', isi: <UbinHrv /> }] : []),
+            ...(pilihan.includes('tahapTidur') ? [{ kunci: 'tahapTidur', isi: <UbinTahapTidur /> }] : []),
+            ...(pilihan.includes('efisiensiTidur') ? [{ kunci: 'efisiensiTidur', isi: <UbinEfisiensiTidur /> }] : []),
+            ...(pilihan.includes('lajuNapas') ? [{ kunci: 'lajuNapas', isi: <UbinLajuNapas /> }] : []),
+            ...(pilihan.includes('saturasi') ? [{ kunci: 'saturasi', isi: <UbinSaturasi /> }] : []),
+            ...(pilihan.includes('suhu') ? [{ kunci: 'suhu', isi: <UbinSuhu /> }] : []),
+            ...(pilihan.includes('zona2') ? [{ kunci: 'zona2', isi: <UbinZona2 /> }] : []),
+            ...(pilihan.includes('hrr') ? [{ kunci: 'hrr', isi: <UbinPemulihanDenyut /> }] : []),
+            ...(pilihan.includes('utangTidur') ? [{ kunci: 'utangTidur', isi: <UbinUtangTidur /> }] : []),
+            ...(pilihan.includes('tekanan') ? [{ kunci: 'tekanan', isi: <UbinTekanan /> }] : []),
+            ...(pilihan.includes('duduk') ? [{ kunci: 'duduk', isi: <UbinDuduk /> }] : []),
+            ...(pilihan.includes('mata') ? [{ kunci: 'mata', isi: <UbinMata /> }] : []),
+            ...(pilihan.includes('puasa') ? [{ kunci: 'puasa', isi: <UbinPuasa /> }] : []),
+            ...(pilihan.includes('kopi') ? [{ kunci: 'kopi', isi: <UbinKopi /> }] : []),
+            ...(pilihan.includes('kabar') ? [{ kunci: 'kabar', isi: <UbinKabar /> }] : []),
+            ...(pilihan.includes('pengingat') ? [{ kunci: 'pengingat', isi: <UbinNotifikasi /> }] : []),
+            ...(pilihan.includes('inspirasi') ? [{ kunci: 'inspirasi', isi: <UbinInspirasi /> }] : []),
+            ...(pilihan.includes('ringkasanKarya') ? [{ kunci: 'ringkasanKarya', isi: <UbinRingkasanKarya /> }] : []),
+            ...(pilihan.includes('soalHarian') ? [{ kunci: 'soalHarian', isi: <UbinSoal /> }] : []),
+            ...(pilihan.includes('kartuBelajar') ? [{ kunci: 'kartuBelajar', isi: <UbinKartuBelajar /> }] : []),
+            ...(pilihan.includes('obatCepat') ? [{ kunci: 'obatCepat', isi: <Suspense fallback={null}><UbinObat /></Suspense> }] : []),
+            ...(pilihan.includes('kalkulatorCepat') ? [{ kunci: 'kalkulatorCepat', isi: <Suspense fallback={null}><UbinKalkulator /></Suspense> }] : []),
+            ...(pilihan.includes('stasiunSering') ? [{ kunci: 'stasiunSering', isi: <Suspense fallback={null}><UbinStasiun /></Suspense> }] : []),
+            ...(pilihan.includes('konsistensi') && adaJejak
+              ? [{ kunci: 'konsistensi', isi: <PetaKonsistensi /> }] : []),
+            ...((state.wallet?.balance ?? 0) > 0
+              ? [{ kunci: 'dompet', isi: <UbinDompet saldoLokal={state.wallet?.balance ?? 0} /> }] : []),
+          ]}
+        />
+      </div>
+    </div>
 
     <BilahTubuh daftar={bilah} />
 
     <UbinGrafik />
 
-    {/* Ubin ringkas: pintu biasa yang menunjukkan angkanya sendiri (cincin,
-        batang tujuh hari, atau garis tren) alih-alih hanya lambang dan nama.
-        Masing-masing menyerah (mengembalikan null) bila datanya belum ada. */}
-    <div className="grid grid-cols-2 gap-fluid">
+    {/* Ubin ringkas: pintu biasa yang menunjukkan angkanya sendiri */}
+    <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
       {pilihan.includes('langkahRingkas') && <UBIN_LANGSUNG.langkahRingkas />}
       {pilihan.includes('latihanRingkas') && <UBIN_LANGSUNG.latihanRingkas />}
       {pilihan.includes('tidurRingkas') && <UBIN_LANGSUNG.tidurRingkas />}
@@ -703,15 +665,9 @@ export function PapanWidget({ pratinjau, tanggalCatatan }: { pratinjau: Pratinja
       {pilihan.includes('aerobikRingkas') && <UBIN_LANGSUNG.aerobikRingkas />}
     </div>
 
-    {/* JUDUL "KEADAAN ANDA" DIHAPUS, BUKAN DIKOSONGKAN.
-        Sesudah wilayah yang bergrafik dikeluarkan, bagian ini kerap hanya
-        berisi satu ubin — dan judul bagian di atas satu ubin adalah judul yang
-        tidak membagi apa pun. Ubin yang tersisa naik ke atas tanpa judul; isi
-        klinis pindah ke bawah rincian tubuh, tempat angka-angka katalog memang
-        lebih masuk akal dibaca. */}
     {pratinjau.some((p) => !bergrafik.includes(p.id)) && (
       <section>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
           {pratinjau.filter((p) => !bergrafik.includes(p.id)).map((p) => <UbinAngka key={p.id} p={p} />)}
         </div>
       </section>
@@ -719,15 +675,25 @@ export function PapanWidget({ pratinjau, tanggalCatatan }: { pratinjau: Pratinja
 
     <DaftarRincian baris={rincian} />
 
-    <section className="grid grid-cols-2 gap-fluid">
+    {/* Clinical Index sits full-width beneath the 4 metric tiles when Watching is paired under Good Morning */}
+    {!pilihan.includes('semangat') && pilihan.includes('pantauan') ? (
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
+        <div className="min-w-0 lg:col-span-6">
+          <UbinPantauan />
+        </div>
+        <div className="min-w-0 lg:col-span-6">
+          <UbinKlinis />
+        </div>
+      </div>
+    ) : (
       <UbinKlinis />
-    </section>
+    )}
 
     {adaGrafik && <KartuGrafikOlahraga />}
 
 
     {aturBuka && <PemilihWidget tutup={() => setAturBuka(false)} />}
-    </>
+    </div>
   )
 }
 

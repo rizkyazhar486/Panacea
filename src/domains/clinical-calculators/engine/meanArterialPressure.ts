@@ -2,7 +2,7 @@
  * MAP = (sistolik + 2 × diastolik) / 3, dengan label interpretasi yang dipindahkan dari halaman tanpa perubahan ambang
  * (< 60 sangat rendah, ≤ 100 normal, di atasnya tinggi). Tampilan pendukung keputusan, bukan diagnosis.
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 // Batas kewarasan masukan (bukan ambang klinis).
 export const SYSTOLIC_MMHG = { min: 40, max: 300 } as const

@@ -6,6 +6,8 @@ import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 import { parseServingField, sanitizeServings, estimateRecordedFood, readPersonalHealthStorageScope, readToolkitStorage, writeToolkitStorage } from '../../domains/personal-health'
 import { matchesPersonalHealthAccount, type PersonalHealthStorageScope } from '../../shared/kernel/personalHealthStorageScope'
 import { useStore } from '../../lib/store'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Carbon-Footprint Diet Calculator — estimates the greenhouse-gas footprint of
@@ -90,7 +92,7 @@ function CarbonDietForm({ scope }: { scope: DietScope }) {
   return (
     <div className="mx-auto max-w-2xl space-y-5 pb-24">
       <Card className="!p-5">
-        <SectionTitle icon={<IconLeaf size={20} />} title="Carbon-Footprint Diet Calculator" subtitle="Perkirakan jejak gas rumah kaca pola makan Anda dari jumlah sajian per pekan" />
+        <SectionTitle icon={<IconLeaf size={20} />} title="Carbon-Footprint Diet Calculator" subtitle={tr('Estimate your diet’s greenhouse-gas footprint from servings per week')} />
         <BatasKlaimKesehatan permukaan="longevity.carbon-diet" />
         <p className="mt-2 text-[13px] leading-relaxed text-neutral-500">
           Enter how many servings of each food you eat in a typical <b>week</b>. This uses global-average
@@ -180,6 +182,7 @@ function CarbonDietForm({ scope }: { scope: DietScope }) {
 }
 
 export function CarbonDiet() {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const { account } = useStore()
   const [, refresh] = useState(0)
   useEffect(() => {

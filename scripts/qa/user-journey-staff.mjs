@@ -46,6 +46,8 @@ try {
   const dokter = await devLogin('dokter-staf@example.com', 'dokter')
   assert.equal((await call('POST', `/api/doctors/${dokter.user.id}/verify`, owner.token, { status: 'verified' })).status, 200, 'pemilik memverifikasi dokter sintetis')
   const dokterAktif = dokter
+  // Tim perawatan (2026-12-13): dokter meninjau hanya pasien yang ditugaskan pemilik.
+  assert.equal((await call('POST', '/api/owner/staff-assignments', owner.token, { userId: dokter.user.id, patientId: 'p-f1-tugas' })).status, 200, 'pemilik menugaskan dokter ke pasien tugas')
   // Fixture perawat/lab (F1). Akun mendaftar sendiri (jatuh ke pasien); owner memberi peran dan penugasan di langkah api-rbac.
   // Pembatas /api/auth (30 per 15 menit) tidak dilonggarkan, jadi akun dipakai ulang lintas viewport (login minimum).
   const P_TUGAS = 'p-f1-tugas'; const P_LAIN = 'p-f1-bukan-tugas'
@@ -87,10 +89,13 @@ try {
       await page.getByPlaceholder('nama@email.com').waitFor({ timeout: 30000 })
     }
     const logout = async (page) => {
-      await page.evaluate(() => window.scrollTo(0, 0))
+      // Instant, not smooth: a smooth scroll to the top is still travelling when the click starts (see user-journey-e2e.mjs).
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
       const direct = page.getByRole('button', { name: 'Log out', exact: true })
       if (await direct.first().isVisible().catch(() => false)) { await direct.first().click(); return }
-      await page.getByRole('button', { name: 'Menu akun dan keluar' }).click()
+      const account = page.getByRole('button', { name: 'Menu akun dan keluar' })
+      await account.waitFor({ state: 'visible' })
+      await account.click()
       await page.getByRole('button', { name: 'Log out' }).click()
     }
     const masuk = (page) => page.getByRole('button', { name: /^Masuk( \/ Daftar Gratis)?$/ }).first()

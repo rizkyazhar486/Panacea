@@ -1,0 +1,97 @@
+PANACEAMED LEVELS OF ORGANISATION — REAL SPECIMENS BELOW THE BODY
+==================================================================
+Every level below the body is a real sample shown for its level. It is a semantic link, not a spatial zoom:
+none of these specimens is taken from the reference body or from any person using the app.
+Built with scripts/bangun/ekstrak-sel-openorganelle.mjs and scripts/bangun/ekstrak-molekul-pdb.mjs, retrieved 2026-11-28.
+OpenOrganelle data: Janelia COSEM, accessed on 2026-11-28 from https://registry.opendata.aws/janelia-cosem.
+
+tissue-liver.glb
+  level: Tissue
+  content: jrc_mus-liver: nucleus_seg (30 largest), mito_seg (200 largest); 400 nm vertex clustering
+  source: OpenOrganelle, Janelia COSEM, https://registry.opendata.aws/janelia-cosem
+  licence: CC BY 4.0
+  evidence: FIB-SEM volume EM, machine-learning segmentation
+  sha256: 66f883f21b243614ad195c01c320ae79f42106c9f008cc44baee3a32633bc3ac
+
+cell-macrophage.glb
+  level: Cell
+  content: jrc_macrophage-2: pm, nucleus, mito, er, golgi within 13 µm of the nucleus; 120 nm vertex clustering
+  source: OpenOrganelle, Janelia COSEM, https://registry.opendata.aws/janelia-cosem
+  licence: CC BY 4.0
+  evidence: FIB-SEM volume EM, machine-learning segmentation
+  sha256: 2e99b1dc59b9a4fc5c204baf418437c7eaaa64108c41ef2bfdfb5c3c03fad3b3
+
+mitochondrion.glb
+  level: Organelle
+  content: jrc_macrophage-2: mito_seg 380, LOD 1; 40 nm vertex clustering
+  source: OpenOrganelle, Janelia COSEM, https://registry.opendata.aws/janelia-cosem
+  licence: CC BY 4.0
+  evidence: FIB-SEM volume EM, machine-learning segmentation
+  sha256: 1461034316a7eadd0c3a95357e817d3a3b5aa5694b8c462d1bc51d95f2504276
+
+hemoglobin-4hhb.json
+  level: Molecule/Atom
+  content: PDB 4HHB, waters removed, altloc A
+  source: RCSB PDB, https://www.rcsb.org/structure/4HHB
+  licence: CC0 1.0
+  evidence: X-ray crystallography
+  fields: element, chain, residue, resSeq, atomName, xyz (centred, ångström)
+  sha256: 03eb949204a06deff1cb353c42c598dbd731596b4f2f91cf267dc51b1059a9db
+
+dna-1bna.json
+  level: Molecule/Atom
+  content: PDB 1BNA, waters removed, altloc A
+  source: RCSB PDB, https://www.rcsb.org/structure/1BNA
+  licence: CC0 1.0
+  evidence: X-ray crystallography
+  fields: element, chain, residue, resSeq, atomName, xyz (centred, ångström)
+  sha256: b93b110eaf5ff90c5ba167cfa37b7e84ba786223b15d18839e3fa6626b001abf
+
+actin-1atn.json
+  level: Molecule/Atom
+  content: PDB 1ATN, waters removed, altloc A
+  source: RCSB PDB, https://www.rcsb.org/structure/1ATN
+  licence: CC0 1.0
+  evidence: X-ray crystallography
+  fields: element, chain, residue, resSeq, atomName, xyz (centred, ångström)
+  sha256: 78021999342e3d3b83cde6de23c5a7b2d901b7162ea761ece6f29825366b040e
+
+insulin-3i40.json
+  level: Molecule/Atom
+  content: PDB 3I40, waters removed, altloc A
+  source: RCSB PDB, https://www.rcsb.org/structure/3I40
+  licence: CC0 1.0
+  evidence: X-ray crystallography
+  fields: element, chain, residue, resSeq, atomName, xyz (centred, ångström)
+  sha256: fa8ff3a356413bbaab41d618d585f7b9a5961e766ecafe27a29424b9a5005150
+
+elements.json
+  level: Atom
+  content: 16 elements: CPK colour, van der Waals radius, configuration
+  source: PubChem periodic table, https://pubchem.ncbi.nlm.nih.gov/rest/pug/periodictable/JSON
+  licence: not stated in the file; NCBI data-use policy applies (https://www.ncbi.nlm.nih.gov/home/about/policies/)
+  evidence: Reference data
+  sha256: 5ff37cd373a48950ea2791fa083deac3e9270efe7917eb7a654857cb0831d243
+
+organelle-kidney-cortex.glb
+  level: Organelle (kidney path)
+  content: jrc_mus-kidney, manual ground-truth annotation crop156: nucleus, mitochondria (9), lysosomes, peroxisomes,
+           endosomes, basement membrane; plasma membrane and ER left out (their source meshes are 105 MB and 83 MB);
+           crop-wall triangles removed; 40 nm vertex clustering. About 2.4 µm across: part of one cell, not a whole cell.
+  tissue: renal cortex of a wild-type 8-week-old C57BL/6 mouse (dataset description, janelia.figshare.com 22561228);
+          the source does not state which cell type this crop sits in.
+  source: OpenOrganelle, Janelia COSEM / CellMap, https://registry.opendata.aws/janelia-cosem, EM DOI 10.25378/janelia.16913035
+  licence: CC BY 4.0
+  evidence: FIB-SEM volume EM at 8 nm voxels, manual annotation
+  built with: SEL_NM=40 node scripts/bangun/ekstrak-sel-openorganelle.mjs jrc_mus-kidney <out> 'groundtruth/crop156/nuc=nucleus_seg:*5' 'groundtruth/crop156/mito=mito_seg:*40' 'groundtruth/crop156/lyso=lyso_seg:*10' 'groundtruth/crop156/perox=perox_seg:*10' 'groundtruth/crop156/endo=endo_seg:*40' 'groundtruth/crop156/bm=bm_seg:*5'
+  retrieved: 2026-12-17
+  sha256: 9f4990e5626061b0217df2a092cdb7bd36a94edc6bc67f7f78d10c6e14cb38a1
+
+atp-5957.json
+  level: Molecule/Atom (kidney path)
+  content: ATP, PubChem CID 5957, computed 3D conformer, 47 atoms including hydrogens; converted from public/molecules/atp.sdf
+  source: NCBI PubChem, https://pubchem.ncbi.nlm.nih.gov/compound/5957 (see public/molecules/CREDITS.txt)
+  licence: Public domain (US Government work)
+  evidence: computed conformer in vacuum, not an experimental structure
+  built with: node scripts/bangun/sdf-ke-skala.mjs public/molecules/atp.sdf 5957 ATP <out>
+  sha256: e2348e248037138e07bb8341d3992ff077c6f43573e18adb5ef723d7090eeaa5

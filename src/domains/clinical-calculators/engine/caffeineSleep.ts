@@ -4,7 +4,7 @@
  * waktu paruh, dan jam divalidasi (dulu porsi negatif atau 1e9 lolos dan jam kosong menghasilkan NaN). Porsi/mg kosong = 0 (tidak minum),
  * itu jawaban sah; nilai yang tidak masuk akal ditolak. Rentang = batas kewajaran masukan, BUKAN batas aman kafein. Estimasi edukasi.
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 export type CaffeineDrink = Readonly<{ label: string; icon: string; mg: number }>
 export const CAFFEINE_DRINKS: readonly CaffeineDrink[] = [

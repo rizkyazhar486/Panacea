@@ -8,6 +8,7 @@ import {
   ambilSesiSuhu, catatSesiSuhu, hariSejak, tanggalHariIni,
 } from '../../lib/kebiasaanHarian'
 import { BatasKlaimKesehatan } from '../BatasKlaimKesehatan'
+import { SearchableSelect } from '../ui/SearchableSelect'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Delapan widget harian dari data yang sudah dicatat aplikasi ini, ditambah dua
@@ -362,7 +363,7 @@ export function UbinSuplemen() {
               aria-label="Supplement name"
               className="t-kecil min-w-0 flex-1 rounded-xl border border-neutral-200 bg-transparent px-2.5 py-2 text-ink dark:border-white/12 dark:text-white"
             />
-            <select
+            <SearchableSelect
               value={waktu}
               onChange={(e) => setWaktu(e.target.value as 'pagi' | 'siang' | 'malam')}
               aria-label="Time to take"
@@ -371,7 +372,7 @@ export function UbinSuplemen() {
               <option value="pagi">Morning</option>
               <option value="siang">Afternoon</option>
               <option value="malam">Evening</option>
-            </select>
+            </SearchableSelect>
             <button
               onClick={() => { tambahSuplemen(nama, waktu); setNama(''); setBuka(false) }}
               className="t-kecil shrink-0 rounded-xl bg-brand px-3 font-bold text-white"

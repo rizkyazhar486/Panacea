@@ -67,8 +67,39 @@ try {
   }
   assert.equal((await call('GET', '/api/health-profile/webhook-token')).status, 401, 'reading a token needs a session')
   assert.equal((await call('POST', '/api/health-profile/webhook-token/rotate')).status, 401, 'rotating a token needs a session')
+  assert.equal((await call('DELETE', '/api/health-profile/webhook-token')).status, 401, 'revoking a token needs a session')
 
-  console.log('healthWebhookTokenHttp: only issued tokens accepted (prototype names rejected, no pollution or error leak), per-account writes, rotation, token secrecy; passed')
+  // 5. Explicit revocation invalidates the webhook token immediately, survives restart, and leaves audit trail without secret exposure.
+  assert.equal((await call('GET', '/api/health-profile/webhook-token?create=0', alice.token)).body.active, true)
+  const delRes = await call('DELETE', '/api/health-profile/webhook-token', alice.token)
+  assert.equal(delRes.status, 200)
+  assert.equal(delRes.body.ok, true)
+  assert.equal(delRes.body.revoked, true)
+  assert.equal(delRes.body.active, false)
+  assert.equal((await post(rotated)).status, 404, 'revoked token must be rejected immediately')
+  const peekAfterRevoke = await call('GET', '/api/health-profile/webhook-token?create=0', alice.token)
+  assert.equal(peekAfterRevoke.status, 200)
+  assert.equal(peekAfterRevoke.body.token, null)
+  assert.equal(peekAfterRevoke.body.active, false)
+  assert.equal((await post(bobToken)).status, 200, "revoking alice's token must not affect bob's token")
+
+  await running.restart()
+  assert.equal((await post(rotated)).status, 404, 'revocation must survive server restart')
+  assert.equal((await call('GET', '/api/health-profile/webhook-token?create=0', alice.token)).body.token, null)
+
+  const owner = await call('POST', '/api/auth/dev-login', undefined, { email: 'webhook-owner@localhost.test', role: 'owner', name: 'Owner' })
+  assert.equal(owner.status, 200)
+  const auditRes = await call('GET', '/api/audit', owner.body.token)
+  assert.equal(auditRes.status, 200)
+  const actions = new Set((auditRes.body.entries as Array<{ action: string }>).map((e) => e.action))
+  assert.ok(actions.has('health_webhook.token_rotated'))
+  assert.ok(actions.has('health_webhook.token_revoked'))
+  const auditSerialized = JSON.stringify(auditRes.body)
+  for (const secret of [aliceToken, rotated, bobToken]) {
+    assert.ok(!auditSerialized.includes(secret), 'audit log must never expose raw webhook tokens')
+  }
+
+  console.log('healthWebhookTokenHttp: only issued tokens accepted (prototype names rejected, no pollution or error leak), per-account writes, rotation, revocation, restart persistence & token secrecy; passed')
 } finally {
   await running.stop()
 }

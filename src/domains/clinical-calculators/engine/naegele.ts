@@ -8,7 +8,7 @@
  * hari EDD menjadi 280 + 2 × koreksi (mis. 294 hari untuk siklus 35 hari). Untuk siklus 28 hari hasilnya identik.
  * Tampilan pendukung keputusan; konfirmasi dengan USG trimester pertama tetap dianjurkan.
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 const DAY_MS = 86_400_000
 

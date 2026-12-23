@@ -93,3 +93,16 @@ console.log('labFhir: LOINC hanya dari registry terverifikasi (hs-CRP tidak diko
   }
   console.log('labFhir: tinjauan klinisi tervalidasi (tes wajib, catatan ≤500, cek ulang hari ini–2 tahun)')
 }
+
+// Prototype-inherited object keys (toString, constructor, etc.) must never emit malformed FHIR Observations.
+{
+  const protoBundle = logKeBundelFhir(
+    { toString: [{ id: 'proto-1', value: 1, unit: 'u', at: '2026-12-01' }], constructor: [{ id: 'proto-2', value: 2, unit: 'u', at: '2026-12-01' }] } as never,
+    'Patient/p1',
+    '2026-12-01T00:00:00Z',
+  )
+  assert.equal(protoBundle.entry.filter((e) => e.resource.resourceType === 'Observation').length, 0)
+  assert.equal(kodeUntuk('toString'), null)
+  assert.equal(kodeUntuk('constructor'), null)
+  console.log('labFhir: prototype-inherited keys rejected before FHIR export')
+}

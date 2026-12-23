@@ -4,6 +4,7 @@ import { pushStatus, type PushStatus } from '../../lib/push'
 import { DiagnosaNotifikasi } from '../DiagnosaNotifikasi'
 import { SaklarNotifikasi } from '../SaklarNotifikasi'
 import { muatSetelan, simpanSetelan } from '../../lib/adzan'
+import { SearchableSelect } from '../ui/SearchableSelect'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Satu tempat untuk menyalakan pengingat: latihan harian, gol tim, dan adzan.
@@ -106,6 +107,14 @@ export function UbinNotifikasi() {
   const [push, setPush] = useState<PushStatus>('disabled')
   const [setelan, setSetelan] = useState<Setelan>({})
   const [adzan, setAdzan] = useState(() => muatSetelan())
+  const [galat, setGalat] = useState<string | null>(null)
+
+  const muatSetelanServer = () => {
+    if (!backendEnabled) return
+    void api.getSettings()
+      .then((s) => { setSetelan((s ?? {}) as Setelan); setGalat(null) })
+      .catch(() => setGalat('Could not load reminder settings from the server.'))
+  }
 
   useEffect(() => {
     void pushStatus().then(setPush)
@@ -113,18 +122,23 @@ export function UbinNotifikasi() {
     // halaman. Sebelum penjaga ini, satu jawaban kosong dari server membuat
     // seluruh beranda berganti menjadi layar "Something went wrong" — dan yang
     // hilang bukan hanya widget pengingatnya, melainkan semuanya.
-    if (backendEnabled) void api.getSettings().then((s) => setSetelan((s ?? {}) as Setelan)).catch(() => {})
+    muatSetelanServer()
   }, [])
 
   const simpanServer = async (patch: Setelan) => {
-    setSetelan((s) => ({ ...s, ...patch }))
+    let sebelumnya: Setelan = {}
+    setSetelan((s) => { sebelumnya = s; return { ...s, ...patch } })
     if (!backendEnabled) return
     try {
       // Selisih zona waktu ikut disimpan setiap kali, bukan sekali saat
       // mendaftar: orang berpindah zona waktu, dan pengingat pukul 17.00 yang
       // berbunyi pukul 20.00 sesudah terbang adalah pengingat yang rusak.
       await api.saveSettings({ ...patch, tzOffsetMin: -new Date().getTimezoneOffset() })
-    } catch { /* gagal simpan — saklar tetap sesuai yang dilihat, dicoba lagi nanti */ }
+      setGalat(null)
+    } catch {
+      setSetelan(sebelumnya)
+      setGalat('Could not save reminder change — previous setting restored.')
+    }
   }
 
   const pushNyala = push === 'enabled'
@@ -145,8 +159,13 @@ export function UbinNotifikasi() {
             hijau beserta kesunyian. */}
         {!pushNyala && (
           <div className="py-2">
-            <SaklarNotifikasi onSelesai={() => { void pushStatus().then(setPush); if (backendEnabled) void api.getSettings().then((s) => setSetelan((s ?? {}) as Setelan)).catch(() => {}) }} />
+            <SaklarNotifikasi onSelesai={() => { void pushStatus().then(setPush); muatSetelanServer() }} />
           </div>
+        )}
+        {galat && (
+          <p role="alert" className="t-mikro py-1.5 font-semibold text-amber-700 dark:text-amber-300">
+            {galat}
+          </p>
         )}
 
         <div className="border-t border-neutral-100 dark:border-white/10">
@@ -197,7 +216,7 @@ export function UbinNotifikasi() {
             catatan={pushNyala ? `${setelan.salatLeadMin ?? 5} menit sebelumnya · ${setelan.salatKota ?? adzan.kota}` : 'Turn notifications on first'}
             kanan={
               <span className="flex shrink-0 items-center gap-2">
-                <select
+                <SearchableSelect
                   value={String(setelan.salatLeadMin ?? 5)}
                   onChange={(e) => void simpanServer({ salatLeadMin: Number(e.target.value), salatKota: adzan.kota, salatNegara: adzan.negara, salatMetode: adzan.metode } as Setelan)}
                   aria-label="How many minutes before the prayer time"
@@ -206,7 +225,7 @@ export function UbinNotifikasi() {
                   {[0, 2, 5, 10, 15].map((m) => (
                     <option key={m} value={m}>{m === 0 ? 'tepat' : `${m} mnt`}</option>
                   ))}
-                </select>
+                </SearchableSelect>
                 <Saklar
                   label="Pre-prayer reminder"
                   nyala={!!setelan.notifSalat && pushNyala}
@@ -282,14 +301,14 @@ export function UbinNotifikasi() {
               <span className="t-kecil block truncate font-bold text-ink dark:text-white">At most per day</span>
               <span className="t-mikro block truncate text-neutral-400">Once the quota is used up, the rest wait until tomorrow</span>
             </span>
-            <select
+            <SearchableSelect
               value={String(setelan.notifKuota ?? 6)}
               onChange={(e) => void simpanServer({ notifKuota: Number(e.target.value) })}
               aria-label="Daily notification quota"
               className="t-kecil shrink-0 rounded-lg border border-neutral-200 bg-transparent px-1.5 py-1 tabular-nums text-ink dark:border-white/12 dark:text-white"
             >
               {[2, 4, 6, 8, 12].map((n) => <option key={n} value={n}>{n}</option>)}
-            </select>
+            </SearchableSelect>
           </div>
 
           <div className="flex items-center gap-2 border-t border-neutral-100 py-2 dark:border-white/10">

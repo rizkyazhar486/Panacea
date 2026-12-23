@@ -7,8 +7,8 @@
  * (kolesterol 1e9, AST 1e9) lolos gerbang `> 0`. Rentang = batas kewajaran masukan, BUKAN ambang klinis; populasi validasi tiap skor
  * (mis. Framingham 30–74 tahun) tetap catatan di halaman. Alat bantu diskusi dengan dokter, bukan keputusan klinis.
  */
-import { cvdBand, framinghamCVD } from '../../../lib/riskModels'
-import { inRange } from './inputs'
+import { cvdBand, framinghamCVD } from '../../../lib/riskModels.ts'
+import { inRange } from './inputs.ts'
 
 type Spec = Readonly<{ min: number; max: number; name: string; unit: string }>
 export const RISK_RANGES = {

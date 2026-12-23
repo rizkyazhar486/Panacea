@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, type PharmProfile, type DrugLabelInfo, type DrugClass } from '../../lib/api'
+import { api, GalatApi, type PharmProfile, type DrugLabelInfo, type DrugClass } from '../../lib/api'
 import { sitesForDrug, keywordsOf, layersOf, type DrugSite } from '../../lib/drugAnatomy'
 import type { AnatomyLayer } from '../../components/Body3D'
 import { FaersOrganSafetyMap } from './FaersOrganSafetyMap'
@@ -92,13 +92,28 @@ export function DrugSection({ onHighlightSites }: Props) {
     // Profil kelas dan teks label diambil bersamaan: keduanya berdiri sendiri,
     // dan obat yang punya kelas tapi tanpa label AS (atau sebaliknya) tetap
     // harus menampilkan bagian yang ada.
-    const [p, l] = await Promise.all([
-      api.drugPharmacology(name).catch(() => null),
-      api.drugInfo(name).catch(() => null),
+    const [pRes, lRes] = await Promise.allSettled([
+      api.drugPharmacology(name),
+      api.drugInfo(name),
     ])
+    const isNotFound = (reason: unknown) => reason instanceof GalatApi && reason.status === 404
+    const p = pRes.status === 'fulfilled' ? pRes.value : null
+    const l = lRes.status === 'fulfilled' ? lRes.value : null
+    const pFailed = pRes.status === 'rejected' && !isNotFound(pRes.reason)
+    const lFailed = lRes.status === 'rejected' && !isNotFound(lRes.reason)
     setProfile(p)
     setLabel(l)
-    if (!p && !l) setError(`Nothing found for "${name}". Try the international generic name (e.g. "metoprolol", not a local brand).`)
+    if (!p && !l) {
+      if (pFailed || lFailed) {
+        setError(`Could not load drug data for "${name}" from the server. Check your connection and try again.`)
+      } else {
+        setError(`Nothing found for "${name}". Try the international generic name (e.g. "metoprolol", not a local brand).`)
+      }
+    } else if (pFailed) {
+      setError('Pharmacology details could not be loaded from the server; showing the FDA label only.')
+    } else if (lFailed) {
+      setError('Official FDA label could not be loaded from the server; showing pharmacology details only.')
+    }
     setLoading(false)
   }
 

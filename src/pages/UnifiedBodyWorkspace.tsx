@@ -10,6 +10,8 @@ import { BatasKlaimKesehatan } from '../components/BatasKlaimKesehatan'
 import { useOptionalStore } from '../lib/store'
 import { useOptionalLongitudinalState } from '../lib/useLongitudinalState'
 import { getVitals } from '../lib/healthVitals'
+import { SearchableSelect } from '../components/ui/SearchableSelect'
+import { AdaptiveDialog } from '../shared/adaptive/AdaptiveDialog'
 
 const BodyComposition = lazy(() => import('./bodyhub/BodyComposition').then((m) => ({ default: m.BodyComposition })))
 const BodyExposureOS = lazy(() => import('./bodyhub/BodyExposureOS').then((m) => ({ default: m.BodyExposureOS })))
@@ -29,13 +31,23 @@ const UniversalCompactBodyCockpit = lazy(() =>
 const DigitalTwinScanFlow = lazy(() =>
   import('../components/scan/DigitalTwinScanFlow').then((m) => ({ default: m.DigitalTwinScanFlow })),
 )
+const RealityViewCockpit = lazy(() =>
+  import('../components/reality-view/RealityViewCockpit').then((m) => ({ default: m.RealityViewCockpit })),
+)
+const LifeOrganization3DStage = lazy(() => import('./bodyhub/LifeOrganization3DStage'))
 
-type BodyView = 'body' | 'body-exposure' | 'body-tools' | 'character' | 'training' | 'ranked' | 'workout' | 'recovery' | 'numbers' | 'nutrition' | 'health-data' | 'labs' | 'longevity' | 'vitapulse'
+type BodyView = 'body' | 'life-continuum' | 'body-exposure' | 'reality-view' | 'twin-studio' | 'body-tools' | 'character' | 'training' | 'ranked' | 'workout' | 'recovery' | 'numbers' | 'nutrition' | 'health-data' | 'labs' | 'longevity' | 'vitapulse'
 type View = { key: BodyView; label: string; short: string; component: ComponentType; childTab?: string; description: string }
+
+// Each lens owns its main content. The Body overview owns the whole-body atlas.
+const BodyAtlasStage = lazy(() => import('../app/BodyExposureAtlasRoute').then((m) => ({ default: m.BodyAtlasStage })))
 
 const VIEWS: View[] = [
   { key: 'body', label: 'Your Body', short: 'Body', component: BodyComposition, description: 'Body composition and core metrics.' },
-  { key: 'body-exposure', label: 'Body Exposure', short: 'Body Exposure', component: BodyExposureOS, description: '3D anatomy, CAD/CAE, and organ atlas.' },
+  { key: 'life-continuum', label: 'Life 3D (12 Levels)', short: 'Life 3D', component: LifeOrganization3DStage, description: 'Real 3D biological organization from Quantum, Atom, Molecule & Cell to Organ, Organism, Population, Ecosystem & Biosphere.' },
+  { key: 'body-exposure', label: 'Deep anatomy tools', short: 'Deep anatomy', component: BodyExposureOS, description: 'Multiscale, simulation projector, imaging and organ tools around the same body.' },
+  { key: 'reality-view', label: 'Reality View', short: 'Reality View', component: RealityViewCockpit, description: 'System ontology, life-stage cohorts and the time axis.' },
+  { key: 'twin-studio', label: 'Twin studio', short: 'Twin studio', component: DigitalTwinScanFlow, description: 'Digital twin scan, CAD/CAE, skin, brain/OSA and statistics tools.' },
   { key: 'body-tools', label: 'Body & Skin Tools', short: 'Body Tools', component: BodyToolkit, description: 'Skin checks and body region logs.' },
   { key: 'character', label: '3D Character', short: '3D Character', component: ShapeForming, description: 'Parametric 3D twin proportions.' },
   { key: 'training', label: 'Training', short: 'Training', component: PusatLatihan, childTab: 'rencana', description: 'Plans and training progression.' },
@@ -50,11 +62,16 @@ const VIEWS: View[] = [
   { key: 'vitapulse', label: 'VitaPulse', short: 'VitaPulse', component: VitaPulse, description: 'Compact vitality overview.' },
 ]
 const VALID = new Set(VIEWS.map((view) => view.key))
-const PRIMARY_VIEW_KEYS = new Set<BodyView>(['body', 'body-exposure', 'training', 'ranked', 'recovery', 'nutrition', 'health-data'])
+// The daily lenses on the one body. Deep anatomy, Reality View and the twin studio stay one choice away under
+// More features: they are tools around the body, not competing first screens.
+const PRIMARY_VIEW_KEYS = new Set<BodyView>(['body', 'training', 'ranked', 'recovery', 'nutrition', 'health-data'])
 
 const BODY_DEPTH_BY_VIEW: Record<BodyView, string> = {
   body: 'today',
+  'life-continuum': 'domain',
   'body-exposure': 'domain',
+  'reality-view': 'domain',
+  'twin-studio': 'domain',
   'body-tools': 'domain',
   character: 'domain',
   training: 'domain',
@@ -93,10 +110,15 @@ export function UnifiedBodyWorkspace() {
   const active = VIEWS.find((view) => view.key === activeKey) ?? VIEWS[0]
   const Active = active.component
   const isExposure = activeKey === 'body-exposure'
+  const isCharacter = activeKey === 'character'
+  const showAtlas = activeKey === 'body'
   const primaryViews = VIEWS.filter((view) => PRIMARY_VIEW_KEYS.has(view.key))
   const secondaryViews = VIEWS.filter((view) => !PRIMARY_VIEW_KEYS.has(view.key))
   const secondaryValue = secondaryViews.some((view) => view.key === activeKey) ? activeKey : ''
   const workspaceRailRef = useRef<HTMLDivElement | null>(null)
+  const [infoOpen, setInfoOpen] = useState(false)
+  const [compModalOpen, setCompModalOpen] = useState(false)
+  const [toolsModalOpen, setToolsModalOpen] = useState(false)
 
   useLayoutEffect(() => {
     const rail = workspaceRailRef.current
@@ -132,13 +154,16 @@ export function UnifiedBodyWorkspace() {
 
   return (
     <div className="mx-auto w-full max-w-[1580px] space-y-4 pb-10">
-      <PanaceaZoneNav />
+      <div className="lg:hidden">
+        <PanaceaZoneNav />
+      </div>
 
-      {/* `dark` menandai bahwa permukaan ini memang gelap apa pun tema
-          aplikasinya. Seluruh gaya `dark:` dan lapisan pemetaan `.dark`
-          bergantung pada kelas itu; tanpa penandanya komponen di dalam sini
-          merender versi terangnya di atas latar hitam. */}
-      <section className={`dark relative overflow-hidden grid gap-4 rounded-[24px] border border-white/[.075] bg-[#020306] p-3.5 shadow-[0_18px_60px_rgba(0,0,0,.24)] sm:p-4 ${isExposure ? 'lg:grid-cols-1' : 'lg:grid-cols-[minmax(0,1fr)_340px]'}`}>
+      {/* Apple Light/Theme-aware single-row navigation bar — keeps 3D Atlas as the 1-screen focused dark stage */}
+      <section
+        className="pmd-surface-card relative rounded-[20px] p-2.5 sm:px-3.5 sm:py-2.5"
+        data-pmd-unclamped="true"
+        data-pmd-liquid="off"
+      >
         <div className="relative min-w-0">
           {/* Keep one semantic page title without duplicating the visible
               Body Exposure identity owned by BodyExposureOS. */}
@@ -148,122 +173,233 @@ export function UnifiedBodyWorkspace() {
               role="tablist" (ARIA: tablist hanya memiliki tab; axe aria-required-children). */}
           <div
             ref={workspaceRailRef}
-            className={`no-scrollbar flex snap-x gap-1.5 overflow-x-auto pb-1 ${isExposure ? 'mt-3' : ''}`}
+            className={`no-scrollbar flex flex-wrap items-center justify-between gap-2 ${isExposure ? 'mt-1' : ''}`}
             data-body-workspace-rail="v1"
           >
-            <div role="tablist" aria-label="Your Body workspace" data-one-shape="aria" className="flex shrink-0 gap-1.5">
-            <OneShape />
-            {primaryViews.map((view) => {
-              const selected = activeKey === view.key
-              const exposureTab = view.key === 'body-exposure'
-              return (
-                <button
-                  key={view.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  onClick={() => select(view)}
-                  className={`min-h-[42px] shrink-0 snap-start rounded-full border px-3.5 text-[11px] font-black transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/50 ${
-                    selected
-                      ? 'border-transparent text-black'
-                      : exposureTab
-                        ? 'border-white/15 bg-white/[.055] text-white/85 hover:bg-white/[.09]'
-                        : 'border-white/[.08] bg-white/[.035] text-white/75 hover:border-white/15 hover:bg-white/[.055] hover:text-white'
-                  }`}
-                >
-                  {view.short}
-                </button>
-              )
-            })}
-            </div>
-            <label className="shrink-0">
-              <span className="sr-only">More features</span>
-              <select
-                aria-label="More features"
-                value={secondaryValue}
-                onChange={(event) => {
-                  const target = VIEWS.find((view) => view.key === event.target.value)
-                  if (target) select(target)
+            <div className="no-scrollbar flex min-w-0 items-center gap-2 overflow-x-auto">
+              <div
+                role="tablist"
+                aria-label="Your Body workspace"
+                data-one-shape="aria"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full p-1"
+                style={{
+                  backgroundColor: 'var(--surface-secondary)',
+                  border: '1px solid var(--separator)',
                 }}
-                className="min-h-[42px] rounded-full border border-white/10 bg-white/[.04] px-3 text-[11px] font-black text-white outline-none"
               >
-                <option value="">More features</option>
-                {secondaryViews.map((view) => <option key={view.key} value={view.key}>{view.short}</option>)}
-              </select>
-            </label>
-          </div>
+                <OneShape />
+                {primaryViews.map((view) => {
+                  const selected = activeKey === view.key
+                  return (
+                    <button
+                      key={view.key}
+                      type="button"
+                      data-pmd-native="true"
+                      role="tab"
+                      aria-selected={selected}
+                      onClick={() => select(view)}
+                      className="min-h-[38px] shrink-0 snap-start cursor-pointer rounded-full px-3.5 text-xs font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40"
+                      style={
+                        selected
+                          ? {
+                              backgroundColor: 'var(--surface-primary)',
+                              color: 'var(--text-primary)',
+                              boxShadow: '0 1px 3px rgba(0, 0, 0, 0.08)',
+                              border: '1px solid var(--separator)',
+                            }
+                          : {
+                              backgroundColor: 'transparent',
+                              color: 'var(--text-secondary)',
+                              border: '1px solid transparent',
+                            }
+                      }
+                    >
+                      {view.short}
+                    </button>
+                  )
+                })}
+              </div>
 
-          {/* Satu ⓘ untuk semua penjelasan: deskripsi tampilan, cara pakai, dan
-              tangga kedalaman. Sebelumnya ketiganya tampil terbuka di layar
-              pertama dan menambah 8 tombol sebelum isi apa pun. */}
-          <details className="mt-2 rounded-[14px] border border-white/[.065] bg-white/[.02] px-3 py-2 text-[11px] text-white/60">
-            <summary className="flex min-h-8 cursor-pointer list-none items-center gap-2 font-black text-white/72">
-              <span aria-hidden className="grid h-5 w-5 place-items-center rounded-full border border-white/20 text-[10px]">i</span>
-              About {active.label}
-            </summary>
-            <p className="mt-2 leading-relaxed">{active.description}</p>
-            <ol className="mt-2 grid gap-1 leading-relaxed">
-              {[
-                'Start with My Body or Body Exposure.',
-                'Use the six primary destinations for daily work.',
-                'Everything else stays preserved under More features.',
-              ].map((langkah, i) => (
-                <li key={langkah} className="flex gap-2"><span className="font-black text-[#a5f3fc]">{i + 1}</span>{langkah}</li>
-              ))}
-            </ol>
-            <div className="mt-2">
-              <SurfaceDepthNavigator
-                surface="your-body"
-                activeStopId={BODY_DEPTH_BY_VIEW[activeKey]}
-                onSelect={selectDepth}
-              />
+              <label className="shrink-0">
+                <span className="sr-only">More features</span>
+                <SearchableSelect
+                  aria-label="More features"
+                  value={secondaryValue}
+                  onChange={(event) => {
+                    const target = VIEWS.find((view) => view.key === event.target.value)
+                    if (target) select(target)
+                  }}
+                  className="min-h-[40px] cursor-pointer rounded-full px-3.5 text-xs font-semibold outline-none"
+                  style={{
+                    backgroundColor: 'var(--surface-primary)',
+                    color: 'var(--text-primary)',
+                    border: '1px solid var(--separator)',
+                  }}
+                >
+                  <option value="">More features</option>
+                  {secondaryViews.map((view) => <option key={view.key} value={view.key}>{view.short}</option>)}
+                </SearchableSelect>
+              </label>
             </div>
-          </details>
-          <BatasKlaimKesehatan permukaan="body.workspace" className="mt-2" />
-        </div>
 
-        {!isExposure && (
-          <div className="relative lg:sticky lg:top-24 lg:self-start">
-            <PersonalBodyUnifiedSurface compact defaultFocus="identity" shareable cameraCapture />
+            <div className="flex shrink-0 items-center gap-1.5">
+              {showAtlas ? (
+                <>
+                  <button
+                    type="button"
+                    data-pmd-native="true"
+                    onClick={() => { setCompModalOpen(true); requestAnimationFrame(() => document.getElementById('body-composition-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })) }}
+                    aria-expanded={compModalOpen}
+                    aria-controls="body-composition-panel"
+                    className="min-h-[44px] cursor-pointer rounded-full px-3 text-xs font-semibold transition hover:brightness-95"
+                    style={{
+                      backgroundColor: 'var(--surface-secondary)',
+                      color: 'var(--text-primary)',
+                      border: '1px solid var(--separator)',
+                    }}
+                  >
+                    Composition &amp; Vitals
+                  </button>
+                  <button
+                    type="button"
+                    data-pmd-native="true"
+                    onClick={() => setToolsModalOpen(true)}
+                    aria-haspopup="dialog"
+                    className="min-h-[44px] cursor-pointer rounded-full px-3 text-xs font-semibold transition hover:brightness-95"
+                    style={{
+                      backgroundColor: 'var(--surface-secondary)',
+                      color: 'var(--text-primary)',
+                      border: '1px solid var(--separator)',
+                    }}
+                  >
+                    All 97 Tools
+                  </button>
+                </>
+              ) : null}
+
+              <button
+                type="button"
+                data-pmd-native="true"
+                onClick={() => setInfoOpen((v) => !v)}
+                aria-expanded={infoOpen}
+                aria-label={`About ${active.label}`}
+                title={`About ${active.label}`}
+                style={{
+                  width: 44,
+                  minWidth: 44,
+                  height: 44,
+                  minHeight: 44,
+                  backgroundColor: 'var(--surface-secondary)',
+                  color: 'var(--text-secondary)',
+                  border: '1px solid var(--separator)',
+                }}
+                className="grid shrink-0 cursor-pointer place-items-center rounded-full text-xs font-bold transition hover:brightness-95"
+              >
+                <span aria-hidden>i</span>
+                <span className="sr-only">About {active.label}</span>
+              </button>
+
+              <BatasKlaimKesehatan permukaan="body.workspace" />
+            </div>
           </div>
-        )}
+
+          {infoOpen ? (
+            <div
+              className="mt-2 rounded-2xl border px-3.5 py-2.5 text-xs"
+              style={{
+                backgroundColor: 'var(--surface-secondary)',
+                borderColor: 'var(--separator)',
+                color: 'var(--text-secondary)',
+              }}
+            >
+              <div className="font-semibold" style={{ color: 'var(--text-primary)' }}>
+                About {active.label}
+              </div>
+              <p className="mt-1 leading-relaxed">{active.description}</p>
+              <ol className="mt-2 grid gap-1 leading-relaxed">
+                {[
+                  'Open Body to explore anatomy.',
+                  'Use Composition & Vitals for baseline measurements.',
+                  'Open More features or All 97 Tools for specialist calculators.',
+                ].map((langkah, i) => (
+                  <li key={langkah} className="flex gap-2">
+                    <span className="font-bold text-[#047857] dark:text-emerald-400">{i + 1}</span>
+                    {langkah}
+                  </li>
+                ))}
+              </ol>
+              <div className="mt-2.5 rounded-xl bg-slate-900/95 p-1.5 dark:bg-white/[.04]">
+                <SurfaceDepthNavigator
+                  surface="your-body"
+                  activeStopId={BODY_DEPTH_BY_VIEW[activeKey]}
+                  onSelect={selectDepth}
+                />
+              </div>
+            </div>
+          ) : null}
+        </div>
       </section>
 
       <section role="tabpanel" aria-label={active.label} className="min-w-0 space-y-3">
-        {isExposure ? (
-          <Suspense fallback={<Loader exposure />}><Active /></Suspense>
-        ) : (
-          <PersonalBodySurfaceShown>
-            <Suspense fallback={<Loader />}><Active /></Suspense>
-          </PersonalBodySurfaceShown>
-        )}
-        {activeKey === 'body' && (
-          <Suspense fallback={<div className="p-4 text-xs text-white/50">Loading cockpit…</div>}>
-            <UniversalCompactBodyCockpit />
-          </Suspense>
-        )}
-        {(activeKey === 'body' || activeKey === 'body-exposure') && (
-          <details className="dark rounded-2xl border border-cyan-400/20 bg-[#05070b] p-3 text-white">
-            <summary
-              className="flex min-h-[44px] cursor-pointer list-none items-center justify-between font-mono text-[11px] font-bold uppercase tracking-[0.12em]"
-              style={{ color: '#a5f3fc' }}
-            >
-              <span>Digital Twin · CAD/CAE · Skin · Brain/OSA · ANOVA</span>
-              <span>OPEN ▾</span>
-            </summary>
-            <div className="mt-3">
-              <Suspense fallback={<div className="p-4 text-xs text-slate-200">Loading studio…</div>}>
-                <DigitalTwinScanFlow />
-              </Suspense>
+        {showAtlas ? (
+          <section aria-label="Body atlas" data-body-stage="v1" className="dark rounded-[24px] border border-white/[.075] bg-[#020306]">
+            <Suspense fallback={<Loader exposure />}><BodyAtlasStage /></Suspense>
+          </section>
+        ) : isCharacter ? (
+          <>
+            <div className="mx-auto w-full max-w-[720px]" data-body-workspace-personal>
+              <PersonalBodyUnifiedSurface compact defaultFocus="identity" shareable cameraCapture />
             </div>
-          </details>
+            <PersonalBodySurfaceShown>
+              <Suspense fallback={<Loader />}><Active /></Suspense>
+            </PersonalBodySurfaceShown>
+          </>
+        ) : (
+          <Suspense fallback={<Loader exposure={isExposure} />}><Active /></Suspense>
         )}
-        {['body', 'training', 'ranked', 'recovery', 'nutrition', 'health-data'].includes(activeKey) && (
+
+        {showAtlas && compModalOpen ? (
+          <section id="body-composition-panel" aria-label="Body composition and recorded numbers" className="pmd-surface-card space-y-4 rounded-[24px] p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="min-w-0 text-base font-extrabold text-slate-900 dark:text-white">Composition &amp; vitals</h2>
+              <button type="button" data-pmd-native="true" onClick={() => setCompModalOpen(false)} className="pmd-btn-secondary min-h-[44px] shrink-0 rounded-full px-4 text-xs font-semibold">Close</button>
+            </div>
+            <Suspense fallback={<Loader />}><BodyComposition /></Suspense>
+            <Suspense fallback={<div className="p-4 text-xs text-slate-500 dark:text-white/50">Loading cockpit…</div>}>
+              <UniversalCompactBodyCockpit />
+            </Suspense>
+            <YourBodyDailyStrip activeKey="health-data" />
+          </section>
+        ) : null}
+
+        {!showAtlas && ['training', 'ranked', 'recovery', 'nutrition', 'health-data'].includes(activeKey) && (
           <YourBodyDailyStrip activeKey={activeKey} />
         )}
       </section>
 
-      <SuperPageCapabilityRail domain="body" initialLimit={16} />
+      {!showAtlas && <SuperPageCapabilityRail domain="body" initialLimit={16} />}
+
+      {/* Modals dari Body overview — menjaga halaman Body fokus 1 layar penuh pada Atlas 3D */}
+
+      <AdaptiveDialog
+        isOpen={toolsModalOpen}
+        onClose={() => setToolsModalOpen(false)}
+        title="All Body Capabilities"
+        subtitle="Explore body composition, training, recovery, labs & genomics"
+        maxWidth="4xl"
+        footer={(
+          <button
+            type="button"
+            data-pmd-native="true"
+            onClick={() => setToolsModalOpen(false)}
+            className="pmd-btn-secondary w-full rounded-xl px-4 py-2 text-sm font-semibold sm:w-auto"
+          >
+            Done
+          </button>
+        )}
+      >
+        <SuperPageCapabilityRail domain="body" initialLimit={24} />
+      </AdaptiveDialog>
     </div>
   )
 }
@@ -301,12 +437,25 @@ function YourBodyDailyStrip({ activeKey }: { readonly activeKey: BodyView }) {
     : { title: 'Devices', detail: `${[rhr, hrv, sleep, steps, weight].filter((x) => x != null).length}/5 signals`, to: '/body-exposure', cta: 'Open hub' }
 
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '10px 14px', borderRadius: 16, border: '1px solid rgba(0, 191, 99, 0.28)', background: 'rgba(6, 12, 16, 0.85)', color: '#eef4ff' }}>
-      <div style={{ minWidth: 0 }}>
-        <div style={{ fontSize: 10, fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase', color: '#5ff2a7' }}>{copy.title}</div>
-        <div style={{ marginTop: 2, fontSize: 12, color: '#cbd5e1' }}>{copy.detail}</div>
+    <div
+      className="pmd-surface-card flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3"
+      data-pmd-unclamped="true"
+      data-pmd-liquid="off"
+    >
+      <div className="min-w-0">
+        <div className="text-[11px] font-bold uppercase tracking-wider text-[#047857] dark:text-emerald-400 dark:text-emerald-400">{copy.title}</div>
+        <div className="mt-0.5 text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>{copy.detail}</div>
       </div>
-      <Link to={copy.to} style={{ minHeight: 44, display: 'inline-flex', alignItems: 'center', padding: '0 12px', borderRadius: 999, border: '1px solid rgba(0,191,99,0.45)', background: 'rgba(0,191,99,0.14)', color: '#5ff2a7', fontSize: 11, fontWeight: 800, textDecoration: 'none' }}>
+      <Link
+        to={copy.to}
+        data-pmd-native="true"
+        className="inline-flex min-h-[44px] items-center rounded-full border px-4 text-xs font-semibold text-[#047857] dark:text-emerald-400 transition hover:border-emerald-500/40"
+        style={{
+          backgroundColor: 'var(--surface-secondary)',
+          borderColor: 'var(--separator)',
+          textDecoration: 'none',
+        }}
+      >
         {copy.cta} →
       </Link>
     </div>

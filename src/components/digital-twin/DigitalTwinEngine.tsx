@@ -19,6 +19,7 @@ import {
   type KnowledgeLayer,
   type ScaleNode,
 } from '../../lib/digitalTwin'
+import { SearchableSelect } from '../ui/SearchableSelect'
 
 const LegacyBodyExplorer = lazy(() => import('../../pages/bodyhub/BodyExplorerLegacy').then((m) => ({ default: m.BodyExplorer })))
 
@@ -229,9 +230,9 @@ export function DigitalTwinEngine() {
             )}
             {(renderMode === 'ct' || renderMode === 'mriT1' || renderMode === 'mriT2') && isMacro && (
               <div className="mt-3 grid gap-3 rounded-xl bg-neutral-50 p-3 dark:bg-white/5 md:grid-cols-[1fr_2fr]">
-                <select value={slicePlane} onChange={(e) => setSlicePlane(e.target.value as SlicePlane)} className="rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs dark:border-white/10 dark:bg-black/20">
+                <SearchableSelect value={slicePlane} onChange={(e) => setSlicePlane(e.target.value as SlicePlane)} className="rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs dark:border-white/10 dark:bg-black/20">
                   <option value="none">No slice</option><option value="axial">Axial</option><option value="coronal">Coronal</option><option value="sagittal">Sagittal</option>
-                </select>
+                </SearchableSelect>
                 <input type="range" min="0" max="1" step="0.01" value={slicePos} onChange={(e) => setSlicePos(Number(e.target.value))} className="accent-emerald-500" />
               </div>
             )}

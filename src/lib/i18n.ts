@@ -6,20 +6,32 @@ export type Lang = 'id' | 'en' | 'zh' | 'ar' | 'fr' | 'ja' | 'nl'
 const KEY = 'pmd-lang'
 const RTL: Lang[] = ['ar']
 
-export const LANGS: { id: Lang; native: string; en: string; flag: string }[] = [
-  { id: 'id', native: 'Bahasa Indonesia', en: 'Indonesian', flag: '🇮🇩' },
-  { id: 'en', native: 'English', en: 'English', flag: '🇬🇧' },
-  { id: 'zh', native: '中文', en: 'Mandarin', flag: '🇨🇳' },
-  { id: 'ar', native: 'العربية', en: 'Arabic', flag: '🇸🇦' },
-  { id: 'fr', native: 'Français', en: 'French', flag: '🇫🇷' },
-  { id: 'ja', native: '日本語', en: 'Japanese', flag: '🇯🇵' },
-  { id: 'nl', native: 'Nederlands', en: 'Dutch', flag: '🇳🇱' },
+// `siap` = kamusnya benar-benar ada. Bahasa yang kamusnya masih kosong tetap
+// DITAMPILKAN di pemilih — supaya rencananya terbaca — tetapi tidak bisa
+// dipilih. Menawarkan bahasa berkamus kosong lebih buruk daripada tidak
+// menawarkannya sama sekali: orang menekannya, tidak ada yang berubah, dan
+// yang mereka simpulkan adalah aplikasinya rusak, bukan terjemahannya belum ada.
+export const LANGS: { id: Lang; native: string; en: string; flag: string; siap: boolean }[] = [
+  { id: 'id', native: 'Bahasa Indonesia', en: 'Indonesian', flag: '🇮🇩', siap: true },
+  { id: 'en', native: 'English', en: 'English', flag: '🇬🇧', siap: true },
+  { id: 'zh', native: '中文', en: 'Mandarin', flag: '🇨🇳', siap: false },
+  { id: 'ar', native: 'العربية', en: 'Arabic', flag: '🇸🇦', siap: false },
+  { id: 'fr', native: 'Français', en: 'French', flag: '🇫🇷', siap: false },
+  { id: 'ja', native: '日本語', en: 'Japanese', flag: '🇯🇵', siap: false },
+  { id: 'nl', native: 'Nederlands', en: 'Dutch', flag: '🇳🇱', siap: false },
 ]
+
+/** Benar bila kamus bahasa itu sudah ada dan layak dipakai di seluruh aplikasi. */
+export function bahasaSiap(lang: Lang): boolean {
+  return LANGS.some((l) => l.id === lang && l.siap)
+}
 
 export function getLang(): Lang {
   try {
     const v = localStorage.getItem(KEY)
-    if (v && (LANGS as { id: Lang }[]).some((l) => l.id === v)) return v as Lang
+    // Hanya bahasa yang kamusnya siap. Preferensi lama yang tersimpan sebelum
+    // sebuah bahasa dikunci tidak boleh menghidupkannya kembali diam-diam.
+    if (v && bahasaSiap(v as Lang)) return v as Lang
   } catch {
     /* ignore */
   }
@@ -38,7 +50,12 @@ export function applyLang(lang: Lang) {
   root.dir = isRtl(lang) ? 'rtl' : 'ltr'
 }
 
-export function setLang(lang: Lang) {
+/**
+ * Pindah bahasa. Mengembalikan `false` dan TIDAK mengubah apa pun bila kamusnya
+ * belum ada — gagal tertutup, bukan berpindah ke layar yang separuh kosong.
+ */
+export function setLang(lang: Lang): boolean {
+  if (!bahasaSiap(lang)) return false
   try {
     localStorage.setItem(KEY, lang)
   } catch {
@@ -49,6 +66,7 @@ export function setLang(lang: Lang) {
   // memuatnya belakangan membuat layar sempat tampil dalam bahasa Inggris lalu
   // berkedip berganti — dan kedipan itu terlihat seperti kerusakan.
   void muatKamusKalimat(lang).then(umumkanBahasa)
+  return true
 }
 
 // Translation keys used by the Settings / appearance UI.

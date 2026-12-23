@@ -3,11 +3,14 @@ import { useStore } from '../../lib/store'
 import { PusatKesehatanRealtime } from '../social/Feed'
 import { VideoGallery } from '../../components/VideoGallery'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 // VitaPulse — pusat pemantauan kesehatan realtime: kalkulator (BMI, kalori,
 // cairan, tensi, VO2Max/Cooper), monitor vital, tidur, pengingat obat, berita,
 // edukasi, kuis, asisten AI & deteksi anomali, target, dan ringkasan.
 export function VitaPulse() {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const { account } = useStore()
   if (!account) return null
   return (
@@ -24,7 +27,7 @@ export function VitaPulse() {
         <VideoGallery
           icon={<span className="text-lg">🩺</span>}
           title="Educational Videos"
-          subtitle="Cara mengukur tanda vital dengan benar"
+          subtitle={tr('How to measure vital signs correctly')}
           videos={[
             { label: 'Measuring Blood Pressure', cue: 'Sit calmly for 5 min · arm resting on table at heart height · feet flat on floor · don\'t talk', url: 'https://d8j0ntlcm91z4.cloudfront.net/user_3FaS56ACS5VALa5WTIecT6KKkQf/hf_20260702_073025_ac2d37c3-a20e-45c4-ae71-ce92a0be4bc8.mp4' },
           ]}

@@ -3,7 +3,7 @@ import { Prosa } from '../../components/Prosa'
 import { Link } from 'react-router-dom'
 import { useJam } from '../../lib/useJam'
 import { AreaChart, Area, Line, ComposedChart, XAxis, YAxis, Tooltip, ResponsiveContainer, ReferenceLine } from 'recharts'
-import { Card, SectionTitle } from '../../components/ui'
+import { Card, SectionTitle, SearchableSelect } from '../../components/ui'
 import { IconChartUp, IconRun, IconTimer, IconActivity } from '../../components/icons'
 import { getWorkouts, mergeWorkouts } from '../../lib/workoutStore'
 import { parseWorkouts, hrMaxPerkiraan, fmtDurasi, fmtWorkoutDurasi, fmtPace, type ImportedWorkout } from '../../lib/workoutImport'
@@ -394,10 +394,10 @@ function Stat({ label, value, warna }: { label: string; value: string; warna: st
 
 function Pilih({ value, onChange, opsi }: { value: string; onChange: (v: string) => void; opsi: [string, string][] }) {
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value)}
+    <SearchableSelect value={value} onChange={(e) => onChange(e.target.value)}
       className="rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-sm text-white">
       {opsi.map(([v, l]) => <option key={v} value={v} className="bg-slate-900">{l}</option>)}
-    </select>
+    </SearchableSelect>
   )
 }
 

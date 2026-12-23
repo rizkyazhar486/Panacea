@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Fold } from '../../shared/ui/Fold'
 import { Prosa } from '../../components/Prosa'
 import { KolomAngka } from '../../components/KolomAngka'
-import { Card, SectionTitle, Field, inputClass, Badge, Button } from '../../components/ui'
+import { Card, SectionTitle, Field, inputClass, Badge, Button, SearchableSelect } from '../../components/ui'
 import { useVitals } from '../../lib/useVitals'
 import { useOptionalStore } from '../../lib/store'
 import { deretMetrik } from '../../lib/riwayatVitals'
@@ -23,6 +23,7 @@ import {
 // Persists locally so it works offline.
 // ─────────────────────────────────────────────────────────────────────────────
 
+const AntropometriPostur3D = lazy(() => import('../../components/digital-twin/AntropometriPostur3D'))
 const KEY = 'pm_bodycomp_v1'
 // Keadaan awal: isian tersimpan, lalu (hanya bila belum pernah tersimpan) profil bersama. Kolom yang tidak
 // diisi siapa pun tetap kosong; angka bawaan hanya menjaga rumus terdefinisi.
@@ -76,6 +77,15 @@ function RangeBar({ label, value, unit, lo, hi, max, danger }: {
   )
 }
 
+// WHO adult BMI bands, with the lower Asia-Pacific cut-offs (WHO WPRO 2000) that the body-type grid below also uses.
+function bmiKategori(bmi: number): string {
+  if (bmi < 18.5) return 'Underweight (WHO)'
+  if (bmi < 23) return 'Normal (WHO and Asia-Pacific)'
+  if (bmi < 25) return 'Normal by WHO · overweight by Asia-Pacific cut-off'
+  if (bmi < 30) return 'Overweight (WHO) · obese by Asia-Pacific cut-off'
+  return 'Obese (WHO)'
+}
+
 // 9-cell body-type grid (BMI × PBF) like InBody's Comprehensive Analysis.
 function BodyTypeGrid({ bmi, pbf, g }: { bmi: number; pbf: number; g: 'M' | 'F' }) {
   const pbfLo = g === 'M' ? 10 : 18, pbfHi = g === 'M' ? 20 : 28
@@ -83,7 +93,7 @@ function BodyTypeGrid({ bmi, pbf, g }: { bmi: number; pbf: number; g: 'M' | 'F' 
   const row = bmi >= 23 ? 0 : bmi >= 18.5 ? 1 : 2
   const CELLS = [
     ['Athletic', 'Overweight', 'Obesity'],
-    ['Muscular', 'Average', 'Mild Obesity'],
+    ['Muscular', 'Average', 'High fat, normal BMI'],
     ['Thin', 'Slightly Thin', 'Sarcopenic'],
   ]
   const label = CELLS[row][col]
@@ -91,16 +101,20 @@ function BodyTypeGrid({ bmi, pbf, g }: { bmi: number; pbf: number; g: 'M' | 'F' 
     <div>
       <div className="text-xs font-bold text-neutral-500">Body Type</div>
       <div className="text-2xl font-extrabold text-ink">{label}</div>
-      <div className="mt-2 grid grid-cols-3 gap-1">
-        {CELLS.flatMap((r, ri) => r.map((c, ci) => (
-          <div key={`${ri}${ci}`}
-            className={'relative rounded-lg p-2 text-[10px] font-bold leading-tight ' + (ri === row && ci === col ? 'bg-amber-100 text-amber-700 ring-2 ring-amber-400' : 'bg-neutral-50 text-neutral-500')}>
-            {c}
-            {ri === row && ci === col && <span className="absolute bottom-1 right-1 h-2.5 w-2.5 rounded-full bg-amber-500" />}
-          </div>
-        )))}
+      <div className="mt-2 grid grid-cols-3 gap-1.5">
+        {CELLS.flatMap((r, ri) => r.map((c, ci) => {
+          const active = ri === row && ci === col
+          return (
+            <div key={`${ri}${ci}`}
+              className={'flex min-h-[40px] items-center justify-between gap-1 rounded-lg px-2 py-1.5 text-[10px] font-bold leading-tight ' + (active ? 'bg-amber-100 text-amber-800 ring-2 ring-amber-400' : 'bg-neutral-50 text-neutral-500')}>
+              <span className="min-w-0 break-words">{c}</span>
+              {active && <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-amber-500" />}
+            </div>
+          )
+        }))}
       </div>
       <div className="mt-1 flex justify-between text-[10px] text-neutral-500"><span>Low PBF</span><span>Normal</span><span>High</span></div>
+      <p className="mt-2 text-[11px] leading-relaxed text-neutral-500">Rows: BMI ≥ 23, 18.5–22.9, &lt; 18.5 (Asia-Pacific). Columns: body fat below, within or above {pbfLo}–{pbfHi}%. A normal BMI with high body fat is still a fat-related risk, which is why the two are read together.</p>
     </div>
   )
 }
@@ -172,6 +186,7 @@ export function BodyComposition() {
   const [baruDisimpan, setBaruDisimpan] = useState<string | null>(null)
   const [useInBodyBfm, setUseInBodyBfm] = useState(false)
   const [quickOpen, setQuickOpen] = useState(false)
+  const [studio3dOpen, setStudio3dOpen] = useState(false)
   // Hanya isian nyata yang disimpan; sebelum ada satu pun isian, tidak ada yang ditulis (halaman lain membaca kunci ini).
   useEffect(() => {
     try { if (masukan.diisi.size > 0 || localStorage.getItem(KEY) != null) localStorage.setItem(KEY, JSON.stringify(serialisasi(masukan))) } catch { /* ignore */ }
@@ -237,10 +252,12 @@ export function BodyComposition() {
     const pbf = b.bfm > 0 ? (b.bfm / b.w) * 100 : navyBf(b)
     const fatMass = b.bfm > 0 ? b.bfm : (pbf / 100) * b.w
     const lean = b.w - fatMass
-    const smm = b.smm > 0 ? b.smm : lean * 0.55 // approx skeletal from lean
+    // Skeletal muscle and visceral fat are shown only when a scale or InBody measured them; neither is guessed.
+    const smm: number | null = b.smm > 0 ? b.smm : null
     const whr = b.waist / b.hip
     const basal = bmr(b)
-    const visceral = Math.max(1, Math.round((b.waist - (b.g === 'M' ? 78 : 70)) / 2 + pbf / 8))
+    const visceralRaw = vital.visceralFatLevel ?? vital.visceralFatIndex
+    const visceral: number | null = typeof visceralRaw === 'number' && visceralRaw > 0 ? visceralRaw : null
     // Cardio fitness ≈ VO2max tier + life-expectancy delta heuristic (Mandsager 2018 direction).
     const vo2Tier = b.vo2 >= 52 ? 'Elite' : b.vo2 >= 45 ? 'Excellent' : b.vo2 >= 38 ? 'Fair' : 'Low'
     const lifeBase = b.g === 'M' ? 72 : 76 // Indonesia approx
@@ -248,7 +265,7 @@ export function BodyComposition() {
     // adalah pilihan penulis, bukan hasil penelitian. Angkanya berguna untuk
     // melihat ARAH perubahan pada diri sendiri, bukan untuk dibandingkan
     // dengan orang lain atau dibaca sebagai tahun hidup.
-    const lifeAdj = (b.vo2 - 38) * 0.25 + (smm / b.w > 0.4 ? 2 : 0) - (whr > (b.g === 'M' ? 0.9 : 0.85) ? 2 : 0) - b.stress * 0.2 + (b.sleepH >= 7 ? 1 : -1)
+    const lifeAdj = (b.vo2 - 38) * 0.25 + (smm !== null && smm / b.w > 0.4 ? 2 : 0) - (whr > (b.g === 'M' ? 0.9 : 0.85) ? 2 : 0) - b.stress * 0.2 + (b.sleepH >= 7 ? 1 : -1)
     const lifeExp = Math.round(lifeBase + lifeAdj)
     // Restorative sleep = (REM + deep) / total.
     const restorative = b.sleepH > 0 ? ((b.remH + b.deepH) / b.sleepH) * 100 : 0
@@ -258,10 +275,8 @@ export function BodyComposition() {
     const readiness = Math.round(battery * 0.6 + Math.min(100, restorative * 2) * 0.4)
     // Pace of aging heuristic: 1.0 = normal.
     const aging = Math.max(0.6, Math.min(1.6, 1 + (38 - b.vo2) * 0.01 + b.stress * 0.02 - (b.sleepH - 7) * 0.05))
-    // InBody-like score.
-    const score = Math.max(20, Math.min(100, Math.round(80 + (smm / b.w - 0.42) * 100 - Math.max(0, pbf - (b.g === 'M' ? 20 : 28)) * 1.5)))
-    return { bmi, pbf, fatMass, lean, smm, whr, basal, visceral, vo2Tier, lifeExp, restorative, battery, readiness, aging, score }
-  }, [b])
+    return { bmi, pbf, fatMass, lean, smm, whr, basal, visceral, vo2Tier, lifeExp, restorative, battery, readiness, aging }
+  }, [b, vital])
 
   // Kolom yang sudah diisi perangkat diberi penanda ⌚ supaya angka yang
   // terisi sendiri tidak pernah disangka ketikan sendiri, dan koreksi manual
@@ -310,95 +325,165 @@ export function BodyComposition() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5 pb-24">
-      {/* Score + bento header */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {/* Nothing to score yet: one compact card across the row, so the form that fills it stays on the first screen. */}
-        <Card className={`!p-4 liquid-glass ${kurangSkor.length > 0 ? 'sm:col-span-2' : ''}`}>
-          <div className="flex items-center justify-between gap-2">
-            <div className="text-[10px] font-bold uppercase tracking-wide text-neutral-500">Composition Score</div>
-            {kurangSkor.length === 0 && (
-              <button type="button" onClick={() => setQuickOpen((x) => !x)}
-                style={{ minHeight: 32, padding: '0 10px', borderRadius: 999, border: '1px solid rgba(0,191,99,0.35)', fontSize: 10, fontWeight: 700, color: '#00bf63', background: 'transparent', cursor: 'pointer' }}>
-                {quickOpen ? 'Done' : 'Quick edit'}
-              </button>
-            )}
-          </div>
-          {kurangSkor.length === 0 ? (
-            <>
-              <div className="text-4xl font-extrabold text-brand-dark">{d.score}<span className="text-sm font-medium text-neutral-500"> /100</span></div>
-              <Badge tone={d.score >= 80 ? 'brand' : d.score >= 65 ? 'low' : 'critical'}>{d.score >= 80 ? 'Athletic' : d.score >= 65 ? 'Average' : 'Needs improvement'}</Badge>
-              <div className="mt-2 grid grid-cols-3 gap-2 text-[11px]">
-                <div><span className="text-neutral-500">BMI </span><b className="text-ink">{d.bmi.toFixed(1)}</b></div>
-                <div><span className="text-neutral-500">BMR </span><b className="text-ink">{d.basal} kcal</b></div>
-                <div><span className="text-neutral-500">Visceral </span><b className="text-ink">Lv {d.visceral}</b></div>
-              </div>
-            </>
-          ) : (
-            <div className="mt-2 flex items-center gap-3">
-              <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-dashed border-white/25 text-xl font-extrabold text-neutral-400" aria-label="No score yet">—</div>
-              <p className="text-[12px] leading-snug text-neutral-500" role="status">Enter your {kurangSkor.join(', ')} to see your score.</p>
-            </div>
-          )}
-          <BatasKlaimKesehatan permukaan="longevity.body-composition" />
-        </Card>
-        {/* The body type needs the same inputs as the score; until then it has nothing to say, so it takes no space. */}
-        {kurangSkor.length === 0
-          ? <Card className="!p-4 liquid-glass"><BodyTypeGrid bmi={d.bmi} pbf={d.pbf} g={b.g} /></Card>
-          : null}
-      </div>
-
-      {/* Quick Baseline 1-Klik Pill right in hero (zero route switch required) */}
-      {(kurangSkor.length > 0 || quickOpen) && (
-        <Card className="!p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <div className="text-xs font-bold text-ink">Quick Baseline Setup (1-Click)</div>
-              <div className="text-[11px] text-neutral-500">Fill what you know; results update live.</div>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => syncNow(false)} className="min-h-[44px] rounded-full bg-brand px-3.5 py-2 text-xs font-bold text-ink active:scale-95">
-                ⌚ Sync Wearable
-              </button>
-              <button type="button" onClick={() => setUseInBodyBfm((v) => !v)}
-                style={{ minHeight: 44, padding: '0 12px', borderRadius: 999, border: '1px solid rgba(148,163,184,0.35)', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>
-                {useInBodyBfm ? 'Use tape cm' : 'Have InBody Fat?'}
-              </button>
-            </div>
-          </div>
-          {syncNote && <p className="mt-2 rounded-xl bg-brand-50 px-3 py-2 text-[11px] font-semibold text-brand-dark">{syncNote}</p>}
-          <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Quick sex selection">
-            <span className="text-[11px] font-bold uppercase text-neutral-500">Sex:</span>
-            {(['M', 'F'] as const).map((sexVal) => {
-              const active = diisi.has('g') && b.g === sexVal
-              return (
-                <button key={sexVal} type="button" aria-pressed={active} onClick={() => u({ g: sexVal })}
-                  className={`min-h-[44px] rounded-full px-4 py-2 text-xs font-bold ${active ? 'bg-brand text-ink' : 'border border-black/10 text-neutral-600 dark:border-white/15 dark:text-neutral-300'}`}>
-                  {sexVal === 'M' ? 'Male' : 'Female'}
+    <div className="w-full space-y-4 pb-8" data-pmd-unclamped="true" data-pmd-liquid="off">
+      {/* Full-width 5+7 Apple Bento: Left 5 cols (Composition Score) | Right 7 cols (Quick Baseline Setup) */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
+        <div className="min-w-0 space-y-4 lg:col-span-5">
+          {/* Nothing to score yet: crisp Apple hairline surface card */}
+          <Card className="pmd-surface-card rounded-[20px] !p-5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Body Composition</div>
+              {kurangSkor.length === 0 && (
+                <button
+                  type="button"
+                  data-pmd-native="true"
+                  onClick={() => setQuickOpen((x) => !x)}
+                  className="min-h-[34px] cursor-pointer rounded-full border border-emerald-500/35 px-3 text-[11px] font-semibold text-[#065f46] dark:text-emerald-400 hover:bg-emerald-500/10"
+                >
+                  {quickOpen ? 'Done' : 'Quick edit'}
                 </button>
-              )
-            })}
-          </div>
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {num('Weight (kg)', 'w', 0.1)}
-            {num('Height (cm)', 'h')}
-            {num('Age', 'age')}
-            {useInBodyBfm ? (
+              )}
+            </div>
+            {kurangSkor.length === 0 ? (
               <>
-                {num('Fat Mass InBody (kg)', 'bfm', 0.1)}
-                {num('SMM InBody (kg, opt.)', 'smm', 0.1)}
+                <div className="mt-2 grid grid-cols-2 gap-3">
+                  <div>
+                    <div className="text-xs text-slate-500">BMI</div>
+                    <div className="text-3xl font-extrabold text-ink">{d.bmi.toFixed(1)}</div>
+                    <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">{bmiKategori(d.bmi)}</div>
+                  </div>
+                  <div>
+                    <div className="text-xs text-slate-500">Body fat</div>
+                    <div className="text-3xl font-extrabold text-ink">{d.pbf.toFixed(1)}%</div>
+                    <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      {b.bfm > 0 ? 'From your InBody fat mass' : 'US Navy tape estimate'} · reference {b.g === 'M' ? '10–20' : '18–28'}%
+                    </div>
+                  </div>
+                </div>
+                <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">BMR {d.basal} kcal/day (Mifflin-St Jeor). BMI alone cannot tell muscle from fat, so read it together with body fat.</p>
               </>
             ) : (
-              <>
-                {num('Waist (cm)', 'waist')}
-                {num('Neck (cm)', 'neck')}
-                {(!diisi.has('g') || b.g === 'F') && num('Hip (cm)', 'hip')}
-              </>
+              <div className="mt-3 flex items-center gap-3">
+                <div className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-dashed border-slate-300 text-lg font-extrabold text-slate-400 dark:border-white/25" aria-label="No score yet">—</div>
+                <p className="text-xs leading-snug text-slate-500 dark:text-slate-400" role="status">Enter your {kurangSkor.join(', ')} to see your BMI and body fat.</p>
+              </div>
             )}
-          </div>
-        </Card>
-      )}
+            <div className="mt-3">
+              <BatasKlaimKesehatan permukaan="longevity.body-composition" />
+            </div>
+          </Card>
+          {kurangSkor.length === 0 ? <Card className="pmd-surface-card rounded-[20px] !p-5"><BodyTypeGrid bmi={d.bmi} pbf={d.pbf} g={b.g} /></Card> : null}
+        </div>
 
+        {/* Quick Baseline 1-Click Setup right beside Score in 7 cols */}
+        {(kurangSkor.length > 0 || quickOpen) && (
+          <div className="min-w-0 lg:col-span-7">
+            <Card className="pmd-surface-card rounded-[20px] !p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div className="text-sm font-bold text-slate-900 dark:text-white">Quick Baseline Setup</div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">Fill what you know; results update live.</div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    data-pmd-native="true"
+                    onClick={() => syncNow(false)}
+                    className="min-h-[40px] cursor-pointer rounded-full bg-emerald-700 px-4 py-1.5 text-xs font-semibold text-white transition hover:brightness-95 active:scale-95"
+                  >
+                    Sync Wearable
+                  </button>
+                  <button
+                    type="button"
+                    data-pmd-native="true"
+                    onClick={() => setUseInBodyBfm((v) => !v)}
+                    className="min-h-[40px] cursor-pointer rounded-full border border-black/10 px-3.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-white/15 dark:text-slate-200"
+                  >
+                    {useInBodyBfm ? 'Use tape cm' : 'Have InBody Fat?'}
+                  </button>
+                </div>
+              </div>
+              {syncNote && <p className="mt-2.5 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">{syncNote}</p>}
+              <div className="mt-3.5 flex flex-wrap items-center gap-2" role="group" aria-label="Quick sex selection">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Sex:</span>
+                {(['M', 'F'] as const).map((sexVal) => {
+                  const active = diisi.has('g') && b.g === sexVal
+                  return (
+                    <button
+                      key={sexVal}
+                      type="button"
+                      data-pmd-native="true"
+                      aria-pressed={active}
+                      onClick={() => u({ g: sexVal })}
+                      className={`min-h-[38px] cursor-pointer rounded-full px-4 text-xs font-semibold transition ${
+                        active
+                          ? 'bg-emerald-700 text-white'
+                          : 'border border-black/10 text-slate-600 hover:bg-slate-50 dark:border-white/15 dark:text-slate-300'
+                      }`}
+                    >
+                      {sexVal === 'M' ? 'Male' : 'Female'}
+                    </button>
+                  )
+                })}
+              </div>
+              <div className="mt-3.5 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {num('Weight (kg)', 'w', 0.1)}
+                {num('Height (cm)', 'h')}
+                {num('Age', 'age')}
+                {useInBodyBfm ? (
+                  <>
+                    {num('Fat Mass InBody (kg)', 'bfm', 0.1)}
+                    {num('SMM InBody (kg, opt.)', 'smm', 0.1)}
+                  </>
+                ) : (
+                  <>
+                    {num('Waist (cm)', 'waist')}
+                    {num('Neck (cm)', 'neck')}
+                    {(!diisi.has('g') || b.g === 'F') && num('Hip (cm)', 'hip')}
+                  </>
+                )}
+              </div>
+            </Card>
+          </div>
+        )}
+      </div>
+
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-cyan-500/30 bg-neutral-950 px-4 py-3 text-white">
+          <div>
+            <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-cyan-300">
+              Visbody-Class Parametric 3D Scanner · Static Spinal Load
+            </div>
+            <div className="text-sm font-bold">3D Anthropometric Morph &amp; Posture Biomechanics Studio</div>
+          </div>
+          <button
+            type="button"
+            data-body-3d-anthropometry-toggle="true"
+            aria-expanded={studio3dOpen}
+            onClick={() => setStudio3dOpen((v) => !v)}
+            className="min-h-11 rounded-xl border border-cyan-400/50 bg-cyan-500/15 px-3.5 text-xs font-extrabold text-cyan-200 hover:bg-cyan-500/25"
+          >
+            {studio3dOpen ? 'Hide 3D Morph Studio' : 'Open 3D Morph & Posture Lab'}
+          </button>
+        </div>
+        {studio3dOpen && (
+          <Suspense fallback={<div className="rounded-2xl border border-cyan-500/20 bg-neutral-950 p-6 text-center font-mono text-xs text-cyan-200">Loading 3D Anthropometric Morph Studio…</div>}>
+            <AntropometriPostur3D
+              sex={b.g}
+              heightCm={b.h}
+              weightKg={b.w}
+              ageYears={b.age}
+              waistCm={b.waist}
+              hipCm={b.hip}
+              neckCm={b.neck}
+              bodyFatPct={b.bfm > 0 ? d.pbf : null}
+              skeletalMuscleKg={d.smm}
+            />
+          </Suspense>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:items-start">
       <Fold label="Measurements">
       {/* Inputs */}
       <Card className="!p-5">
@@ -406,7 +491,7 @@ export function BodyComposition() {
           icon={<IconActivity size={20} />}
           title="Body Composition & Longevity"
           subtitle="Filled in automatically from your Health Profile (Apple Health / WHOOP / etc.) — you can override any value by hand from a smart scale or an InBody printout"
-          right={<Button variant="outline" onClick={() => syncNow(false)}>🔄 Sync from Health Profile</Button>}
+          right={<Button variant="outline" onClick={() => syncNow(false)}>Sync from Health Profile</Button>}
         />
         {syncNote && <p className="mt-2 rounded-xl bg-brand-50 px-3 py-2 text-[11px] font-semibold text-brand-dark">{syncNote}</p>}
         <div className="mt-3 grid grid-cols-3 gap-3 sm:grid-cols-4">
@@ -414,10 +499,10 @@ export function BodyComposition() {
           {num('Height (cm)', 'h')}
           {num('Age', 'age')}
           <Field label="Sex">
-            <select className={inputClass} value={diisi.has('g') ? b.g : ''} onChange={(e) => u({ g: e.target.value })}>
+            <SearchableSelect className={inputClass} value={diisi.has('g') ? b.g : ''} onChange={(e) => u({ g: e.target.value })}>
               <option value="" disabled>Select</option>
               <option value="M">Male</option><option value="F">Female</option>
-            </select>
+            </SearchableSelect>
           </Field>
           {num('Waist (cm)', 'waist')}
           {num('Hip (cm)', 'hip')}
@@ -440,12 +525,12 @@ export function BodyComposition() {
         {kurangSkor.length > 0 && <p className="mt-3 rounded-xl bg-neutral-50 p-3 text-[11px] text-neutral-500" role="status">Enter your {kurangSkor.join(', ')} to see this analysis.</p>}
         {kurangSkor.length === 0 && <div className="mt-3 space-y-2.5">
           <RangeBar label="Body Weight" value={b.w} unit="kg" lo={18.5 * Math.pow(b.h / 100, 2)} hi={24.9 * Math.pow(b.h / 100, 2)} max={35 * Math.pow(b.h / 100, 2)} />
-          <RangeBar label="Skeletal Muscle Mass" value={d.smm} unit="kg" lo={b.w * 0.37} hi={b.w * 0.5} max={b.w * 0.6} />
+          {d.smm !== null && <RangeBar label="Skeletal Muscle Mass" value={d.smm} unit="kg" lo={b.w * 0.37} hi={b.w * 0.5} max={b.w * 0.6} />}
           <RangeBar label="Body Fat Mass" value={d.fatMass} unit="kg" lo={b.w * (b.g === 'M' ? 0.08 : 0.15)} hi={b.w * (b.g === 'M' ? 0.2 : 0.28)} max={b.w * 0.45} danger />
           <RangeBar label="BMI" value={d.bmi} unit="kg/m²" lo={18.5} hi={24.9} max={40} />
           <RangeBar label="Percent Body Fat" value={d.pbf} unit="%" lo={b.g === 'M' ? 10 : 18} hi={b.g === 'M' ? 20 : 28} max={50} danger />
           <RangeBar label="Waist-Hip Ratio" value={d.whr} unit="" lo={0.7} hi={b.g === 'M' ? 0.9 : 0.85} max={1.2} danger />
-          <RangeBar label="Visceral Fat Level" value={d.visceral} unit="Lv" lo={1} hi={9} max={20} danger />
+          {d.visceral !== null && <RangeBar label="Visceral Fat Level" value={d.visceral} unit="Lv" lo={1} hi={9} max={20} danger />}
           <RangeBar label="Lean Body Mass" value={d.lean} unit="kg" lo={b.w * 0.7} hi={b.w * 0.92} max={b.w} />
         </div>}
         <div className="mt-3 rounded-xl bg-neutral-50 p-3 text-[11px] leading-relaxed text-neutral-500">
@@ -458,7 +543,7 @@ export function BodyComposition() {
           ready={kurangSkor.length === 0}
           bmi={d.bmi}
           visceral={d.visceral}
-          smmRatio={b.w > 0 ? d.smm / b.w : 0}
+          smmRatio={d.smm !== null && b.w > 0 ? d.smm / b.w : null}
           whr={d.whr}
           sex={b.g}
           basal={d.basal}
@@ -567,8 +652,9 @@ export function BodyComposition() {
         )}
       </Card>
       </Fold>
+      </div>
 
-      <div className="rounded-2xl border border-neutral-100 bg-white p-3 text-center text-[10px] text-neutral-500">
+      <div className="pmd-surface-card rounded-2xl p-3 text-center text-[11px] text-slate-500 dark:text-slate-400">
         <IconMoon size={12} className="mr-1 inline" /> Estimates based on validated formulas (US Navy, Mifflin-St Jeor, Cooper) —
         not a substitute for clinical measurement. Data is stored on your device (offline-ready).
       </div>
@@ -665,8 +751,8 @@ function BodyAnalysisTrendAndAction({
 }: {
   readonly ready: boolean
   readonly bmi: number
-  readonly visceral: number
-  readonly smmRatio: number
+  readonly visceral: number | null
+  readonly smmRatio: number | null
   readonly whr: number
   readonly sex: 'M' | 'F'
   readonly basal: number
@@ -684,8 +770,8 @@ function BodyAnalysisTrendAndAction({
 
   const actions: string[] = []
   if (ready) {
-    if (visceral >= 10) actions.push('Visceral fat >= 10: prioritize 150–210 min/week Zone-2 aerobic movement & cut refined sugars.')
-    if (smmRatio < (sex === 'M' ? 0.42 : 0.36)) actions.push('Muscle mass below optimal band: add 2–3x progressive resistance sessions/week & distribute protein across meals.')
+    if (visceral !== null && visceral >= 10) actions.push('Visceral fat >= 10: prioritize 150–210 min/week Zone-2 aerobic movement & cut refined sugars.')
+    if (smmRatio !== null && smmRatio < (sex === 'M' ? 0.42 : 0.36)) actions.push('Muscle mass below optimal band: add 2–3x progressive resistance sessions/week & distribute protein across meals.')
     if (whr > (sex === 'M' ? 0.9 : 0.85)) actions.push(`Waist-hip ratio (${whr.toFixed(2)}) elevated: track waist weekly under fasting morning conditions.`)
     if (bmi < 18.5) actions.push(`BMI (${bmi.toFixed(1)}) underweight range: evaluate caloric surplus around BMR (${basal} kcal) with clinician/dietitian guidance.`)
     if (!actions.length) actions.push('Body composition within healthy reference bounds — keep resistance + aerobic consistency and weekly morning measurements.')

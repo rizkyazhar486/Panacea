@@ -50,7 +50,7 @@ export function HomeRecoveryVisuals() {
       <div className="pmd-recovery-head">
         <strong>Recovery</strong>
         <details>
-          <summary aria-label="About recovery tools">i</summary>
+          <summary data-touch-compact="true" aria-label="About recovery tools">i</summary>
           <p>Heat, water and cold modalities are grouped for access; evidence and safety differ by modality.</p>
         </details>
       </div>

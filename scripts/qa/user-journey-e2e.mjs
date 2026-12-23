@@ -111,11 +111,15 @@ try {
     const logout = async (page) => {
       const answered = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/auth/logout', { timeout: 60000 })
       answered.catch(() => {}) // a failed click is reported by the click itself, not as an unhandled rejection
-      await page.evaluate(() => window.scrollTo(0, 0))
+      // html scrolls smoothly, so a plain scrollTo(0, 0) is still travelling when the click starts and Playwright's own
+      // scroll-into-view cancels it partway down the page, where the command bar stays hidden (CI: owner logout, 1440x900).
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
       const direct = page.getByRole('button', { name: 'Log out', exact: true })
       if (await direct.first().isVisible().catch(() => false)) await direct.first().click()
       else {
-        await page.getByRole('button', { name: 'Menu akun dan keluar' }).click()
+        const account = page.getByRole('button', { name: 'Menu akun dan keluar' })
+        await account.waitFor({ state: 'visible' })
+        await account.click()
         await page.getByRole('button', { name: 'Log out' }).click()
       }
       const response = await answered
@@ -209,6 +213,8 @@ try {
       const nmLabDokter = `Troponin-dokter-${vp.name}`
       const seedDokter = await call('POST', '/api/lab-results', owner.token, { patientId: `p-f1-dokter-${vp.name}`, item: { name: nmLabDokter, value: 0.02, unit: 'ng/mL', collectedAt: '2026-10-09' }, source: 'lab-intake' })
       assert.equal(seedDokter.status, 201, 'seed hasil lab untuk tinjauan dokter')
+      // Tim perawatan (2026-12-13): dokter hanya melihat hasil pasien yang ditugaskan pemilik.
+      assert.equal((await call('POST', '/api/owner/staff-assignments', owner.token, { userId: dokter.user.id, patientId: `p-f1-dokter-${vp.name}` })).status, 200, 'pemilik menugaskan dokter ke pasien tinjauan')
       assert.equal((await call('POST', `/api/lab-results/${seedDokter.json.id}/advance`, owner.token, { to: 'pending_review' })).status, 200, 'hasil lab siap ditinjau dokter')
       await ctx.addInitScript(([s, t, k1, k2]) => {
         if (sessionStorage.getItem('__f1_dokter_init')) return

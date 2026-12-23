@@ -5,8 +5,8 @@
  * membaca TD diastolik kosong sebagai 0 (Number(...) || 0), sehingga skor bergeser −9 poin dan condong "iskemik".
  * Bukan pengganti CT scan; tampilan pendukung keputusan.
  */
-import { DIASTOLIC_MMHG } from './meanArterialPressure'
-import { inRange } from './inputs'
+import { DIASTOLIC_MMHG } from './meanArterialPressure.ts'
+import { inRange } from './inputs.ts'
 
 export type SirirajTone = 'critical' | 'low' | 'high'
 export type SirirajResult =

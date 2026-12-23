@@ -225,7 +225,8 @@ gagal('sistem-indeks-sebelas-tombol-bernama', () => {
   assert.equal(indeks.ok, true)
   if (!indeks.ok) return
   for (const row of indeks.rows) assert.ok(k.includes(`>${m.evidenceLine(row)}</span>`), `${row.id}: baris bukti dari rencana`)
-  assert.ok(k.includes('>Context only · 2 sourced mechanisms</span>'), 'jembatan kontekstual dinyatakan, mekanismenya sendiri tetap dihitung')
+  // Setiap sistem organ kini punya fisiologinya sendiri: tidak ada baris "Context only" di katalog nyata.
+  assert.ok(!k.includes('Context only'), 'tidak ada sistem yang hanya konteks')
 })
 gagal('sistem-baris-bukti-setiap-cabang', () => {
   const baris = (fidelity: string, mechanismCount: number, gapCount: number) => m.evidenceLine({ fidelity, mechanismCount, gapCount })
@@ -250,7 +251,7 @@ gagal('sistem-setiap-kartu-bersih-dan-sesuai-rencana', () => {
     assert.equal(hitung(k, /<a\b/g), sitasi, `${sistem.id}: satu tautan per sumber`)
     assert.equal(hitung(k, /<a\b[^>]*target="_blank" rel="noopener noreferrer"/g), sitasi, `${sistem.id}: tautan keluar aman`)
     for (const mech of v.mechanisms) for (const c of mech.citations) assert.ok(k.includes(`href="${c.url}"`), `${sistem.id}: ${c.url}`)
-    assert.equal(hitung(k, /<details\b/g), v.mechanisms.length + v.organGaps.length + (v.loops.length > 0 ? 1 : 0), `${sistem.id}: pengungkapan`)
+    assert.equal(hitung(k, /<details\b/g), v.mechanisms.length + v.organGaps.length + 1, `${sistem.id}: pengungkapan`)
     assert.equal(hitung(k, /<summary\b/g), hitung(k, /<details\b/g), `${sistem.id}: setiap pengungkapan punya ringkasan`)
     const simulasi = simulationsFor(sistem.id)
     for (const s of simulasi) assert.ok(k.includes(`>${s.label}</button>`), `${sistem.id}: tombol ${s.label}`)

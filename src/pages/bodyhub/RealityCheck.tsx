@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Prosa } from '../../components/Prosa'
-import { Card, SectionTitle, Field, inputClass, Badge } from '../../components/ui'
+import { Card, SectionTitle, Field, inputClass, Badge, SearchableSelect } from '../../components/ui'
 import { IconActivity, IconChartUp, IconHeart } from '../../components/icons'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 
@@ -89,9 +89,9 @@ function SugarCard() {
       <SectionTitle icon={<IconChartUp size={20} />} title="🥤 Sugar shock" subtitle="How much sugar is actually in your drink — in teaspoons" />
       <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="Drink">
-          <select className={inputClass} value={sel} onChange={(e) => setSel(+e.target.value)}>
+          <SearchableSelect className={inputClass} value={sel} onChange={(e) => setSel(+e.target.value)}>
             {DRINKS.map((dr, i) => <option key={dr.name} value={i}>{dr.name}</option>)}
-          </select>
+          </SearchableSelect>
         </Field>
         {DRINKS[sel].name === 'Custom' && (
           <Field label="Sugar (grams)"><input className={inputClass} type="number" value={custom || ''} onChange={(e) => setCustom(+e.target.value)} /></Field>

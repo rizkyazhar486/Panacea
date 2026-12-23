@@ -17,25 +17,51 @@ export function HealthSnapshot({ className = '' }: { className?: string }) {
   const src = typeof h.source === 'string' ? h.source : 'Manual'
 
   return (
-    <Link to="/health-data" className={'block rounded-2xl border border-brand/15 bg-brand-50/60 p-3 transition hover:border-brand/30 hover:bg-brand-50 ' + className}>
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-bold text-brand-dark">❤️ Health Data</span>
-        <span className="text-[10px] font-semibold text-neutral-500">Source: {src} · Edit →</span>
+    <section
+      aria-label="Health Data snapshot"
+      className={
+        'pmd-surface-card rounded-2xl border border-emerald-600/20 bg-emerald-50/55 p-4 text-slate-900 dark:border-emerald-400/20 dark:bg-emerald-950/20 dark:text-white ' +
+        className
+      }
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-extrabold text-emerald-800 dark:text-emerald-300">Health Data</span>
+        <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">Source: {src}</span>
       </div>
-      <BatasKlaimKesehatan permukaan="wellness.health-snapshot" className="mt-1 text-[10px] leading-snug text-neutral-500" />
+      <BatasKlaimKesehatan permukaan="wellness.health-snapshot" className="mt-1 text-[10px] leading-snug text-slate-500 dark:text-slate-400" />
       {stats.length ? (
-        <div className="mt-2 grid grid-cols-4 gap-2">
+        <div className="mt-2.5 grid grid-cols-4 gap-2">
           {stats.map((s) => (
-            <div key={s.label} className="text-center">
-              <div className="text-sm font-black text-ink">{s.value}<span className="text-[10px] font-semibold text-neutral-500">{s.unit}</span></div>
-              <div className="text-[10px] text-neutral-500">{s.label}</div>
+            <div key={s.label} className="pmd-surface-grouped rounded-xl px-2 py-1.5 text-center">
+              <div className="text-sm font-black text-slate-900 dark:text-white">
+                {s.value}
+                <span className="ml-0.5 text-[10px] font-semibold text-slate-500 dark:text-slate-400">{s.unit}</span>
+              </div>
+              <div className="text-[10px] text-slate-500 dark:text-slate-400">{s.label}</div>
             </div>
           ))}
         </div>
       ) : (
-        <p className="mt-1 text-[11px] text-neutral-500">No data yet — enter manually or copy from WHOOP / Apple Watch / Garmin.</p>
+        <p className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+          No vitals synced yet — log baseline measurements or pair a wearable to populate your Digital Twin.
+        </p>
       )}
-    </Link>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Link
+          to="/health-data"
+          className="inline-flex min-h-[44px] lg:min-h-[36px] flex-1 items-center justify-center rounded-xl border border-black/10 bg-white px-3 text-xs font-bold text-slate-800 transition hover:bg-slate-50 dark:border-white/15 dark:bg-white/10 dark:text-white dark:hover:bg-white/15"
+        >
+          + Add Measurements
+        </Link>
+        <Link
+          to="/sync"
+          style={{ backgroundColor: '#047857', color: '#ffffff' }}
+          className="inline-flex min-h-[44px] lg:min-h-[36px] flex-1 items-center justify-center rounded-xl px-3 text-xs font-bold transition hover:brightness-95"
+        >
+          Pair Device →
+        </Link>
+      </div>
+    </section>
   )
 }
 

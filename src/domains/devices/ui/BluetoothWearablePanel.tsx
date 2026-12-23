@@ -197,11 +197,14 @@ export function BluetoothWearablePanel({ onSave, previousRmssd = [], appleHealth
       {save.state === 'failed' && <p className="text-[11px] font-bold text-rose-600" role="alert">Couldn’t save. Try again.</p>}
       {ble.refusal && <p className="text-[11px] font-bold text-rose-600" role="alert" data-ble-refusal={ble.refusal}>{REFUSAL[ble.refusal]}</p>}
 
-      <details className="text-[11px] text-neutral-500 dark:text-neutral-400">
-        <summary className="min-h-[44px] cursor-pointer py-3 font-bold">How this works</summary>
-        <ul className="list-disc space-y-1 pl-4 leading-relaxed">
+      <details
+        data-pmd-unclamped="true"
+        className="rounded-2xl border border-black/10 bg-slate-50/70 px-3.5 py-1 text-[11px] text-slate-600 dark:border-white/10 dark:bg-white/[.03] dark:text-slate-300"
+      >
+        <summary className="min-h-[44px] cursor-pointer py-2.5 font-semibold text-slate-800 dark:text-slate-100">How this works</summary>
+        <ul className="list-disc space-y-1.5 pb-2.5 pl-4 leading-relaxed">
           <li>Panacea reads only the Bluetooth standard for heart rate, plus battery and the device’s name. A device’s own private data — sleep stages, steps — needs its app or an export.</li>
-          <li>Heart rate is what the device measured. HRV (RMSSD) is calculated from its beat-to-beat timing over 5 minutes, the conventional minimum recording (Shaffer & Ginsberg 2017).</li>
+          <li>Heart rate is what the device measured. HRV (RMSSD) is calculated from its beat-to-beat timing over 5 minutes, the conventional minimum recording (Shaffer &amp; Ginsberg 2017).</li>
           <li>Wrist and finger sensors time beats less precisely than chest straps. Readings are for your own trends, not a diagnosis.</li>
           <li>Nothing is sent anywhere until you press Save; it then joins your health data on this account.</li>
         </ul>

@@ -10,6 +10,7 @@ export type WholeBodySystemId =
   | 'musculoskeletal'
   | 'integumentary'
   | 'reproductive'
+  | 'sensory-ent'
 
 export interface WholeBodySystemModel {
   id: WholeBodySystemId
@@ -79,7 +80,7 @@ export const WHOLE_BODY_PHYSIOLOGY_SYSTEMS: readonly WholeBodySystemModel[] = [
     primaryRole: 'Coordinate sensation, motor output, autonomic tone and rapid multisystem control.',
     anatomyAnchors: ['brain', 'spinal cord', 'autonomic pathways', 'peripheral nerves'],
     physiologyAnchors: ['baroreflex', 'chemoreflex', 'motor control', 'thermoregulation', 'interoception'],
-    couplingTargets: ['cardiovascular', 'respiratory', 'endocrine', 'musculoskeletal', 'integumentary'],
+    couplingTargets: ['cardiovascular', 'respiratory', 'endocrine', 'musculoskeletal', 'integumentary', 'sensory-ent'],
     equation: 'Δresponse ∝ integrated sensory error × controller gain',
     equationNote: 'Control-systems abstraction only; it is not a validated patient autonomic model.',
   },
@@ -171,6 +172,17 @@ export const WHOLE_BODY_PHYSIOLOGY_SYSTEMS: readonly WholeBodySystemModel[] = [
     equation: 'axis output = pulsatile drive × target responsiveness',
     equationNote: 'Conceptual systems relationship only; no fertility or pregnancy inference is made.',
   },
+  {
+    id: 'sensory-ent',
+    label: 'Special senses and upper aerodigestive physiology',
+    shortLabel: 'Senses & ENT',
+    primaryRole: 'Transduce light, sound, head motion, odorants and tastants into neural signals, and coordinate the shared upper airway and swallowing pathway.',
+    anatomyAnchors: ['eye and retina', 'cochlea', 'vestibular labyrinth', 'olfactory epithelium', 'taste buds', 'pharynx and larynx'],
+    physiologyAnchors: ['phototransduction', 'accommodation and pupillary light reflex', 'cochlear mechanotransduction', 'vestibulo-ocular reflex', 'olfaction and gustation', 'swallowing and airway protection'],
+    couplingTargets: ['nervous', 'musculoskeletal', 'respiratory', 'digestive'],
+    equation: 'just-noticeable difference ΔI / I ≈ k (Weber fraction)',
+    equationNote: 'Psychophysics teaching relationship only; no visual, hearing, balance or swallowing assessment is made.',
+  },
 ]
 
 export const WHOLE_BODY_COUPLING_LOOPS: readonly WholeBodyCouplingLoop[] = [
@@ -182,6 +194,8 @@ export const WHOLE_BODY_COUPLING_LOOPS: readonly WholeBodyCouplingLoop[] = [
   { id: 'host-defense', label: 'Host-defense loop', path: ['integumentary', 'immune-lymphatic', 'cardiovascular', 'hepatic-metabolic'], teachingPoint: 'Barrier integrity, immune activation, circulation and substrate allocation form a whole-body defense network.' },
   { id: 'stress-control', label: 'Stress-control loop', path: ['nervous', 'endocrine', 'cardiovascular', 'hepatic-metabolic'], teachingPoint: 'Fast neural responses and slower endocrine responses coordinate perfusion and substrate availability.' },
   { id: 'reproductive-axis', label: 'Reproductive-endocrine loop', path: ['nervous', 'endocrine', 'reproductive'], teachingPoint: 'Hypothalamic-pituitary-gonadal signaling is a feedback network rather than an isolated organ pathway.' },
+  { id: 'gaze-balance', label: 'Gaze-balance loop', path: ['sensory-ent', 'nervous', 'musculoskeletal'], teachingPoint: 'Vestibular and visual input drive brainstem reflexes that steady gaze and posture during head and body movement.' },
+  { id: 'airway-swallow', label: 'Airway-swallow loop', path: ['sensory-ent', 'respiratory', 'digestive'], teachingPoint: 'The pharynx is shared by breathing and swallowing; laryngeal closure and brief apnea protect the airway during each swallow.' },
 ]
 
 export const WHOLE_BODY_PHYSIOLOGY_BOUNDARY =

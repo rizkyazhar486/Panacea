@@ -1,9 +1,9 @@
 import { useEffect, useState, useRef } from 'react'
 import { useStore, TOKEN_TO_IDR } from '../../lib/store'
 import { parseWithdrawAmount } from '../../domains/wallet/index.ts'
-import { Card, SectionTitle, Badge, Button, Field, inputClass } from '../../components/ui'
+import { Card, SectionTitle, Badge, Button, Field, inputClass, SearchableSelect } from '../../components/ui'
 import { IconWallet, IconToken, IconCheck, IconShield, IconUpload } from '../../components/icons'
-import { api, backendEnabled } from '../../lib/api'
+import { api, backendEnabled, type ManualTopup } from '../../lib/api'
 import { MANUAL_BANK } from '../../lib/payment'
 import { Portal } from '../../components/Portal'
 import type { SubscriptionPlan, TxType } from '../../lib/types'
@@ -40,7 +40,7 @@ const PLANS: {
     features: [
       'Multi-seat AI-EMR + patient identity integration',
       'Automatic patient education for all patients',
-      'Claude AI verification for internal templates',
+      'Hospital-approved template governance',
       'Priority support & onboarding',
     ],
   },
@@ -97,9 +97,9 @@ export function Billing() {
                 </div>
                 <div className="w-32">
                   <Field label="Bank">
-                    <select className={inputClass} value={bank} onChange={(e) => setBank(e.target.value)}>
+                    <SearchableSelect className={inputClass} value={bank} onChange={(e) => setBank(e.target.value)}>
                       {['BCA', 'Mandiri', 'BNI', 'BRI'].map((b) => <option key={b}>{b}</option>)}
-                    </select>
+                    </SearchableSelect>
                   </Field>
                 </div>
                 <Button
@@ -151,6 +151,11 @@ export function Billing() {
       {/* Plans */}
       <Card>
         <SectionTitle title="Choose a Subscription Plan" subtitle="For individual clinicians and for hospital institutions" />
+        {backendEnabled && (
+          <p role="status" className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-400/10 dark:text-amber-200">
+            AI-EMR plan purchases are paused while durable server settlement is finalized. Existing access is unchanged. Contact our team for institutional onboarding — please do not transfer money for these plans.
+          </p>
+        )}
         <div className="grid gap-4 md:grid-cols-2">
           {PLANS.map((pl) => {
             const active = subscription.plan === pl.id
@@ -177,14 +182,16 @@ export function Billing() {
                 <Button
                   className="mt-4 w-full"
                   variant={active ? 'outline' : 'primary'}
-                  disabled={active || wallet.balance < pl.price}
-                  onClick={() => setBuyPlan(pl.id)}
+                  disabled={backendEnabled || active || wallet.balance < pl.price}
+                  onClick={() => { if (!backendEnabled) setBuyPlan(pl.id) }}
                 >
-                  {active
+                  {backendEnabled
+                    ? 'Purchases paused'
+                    : active
                     ? 'Currently active'
                     : wallet.balance < pl.price
                       ? 'Insufficient balance — deposit first'
-                      : `Subscribe (${pl.price} PNC)`}
+                      : `Demo subscribe (${pl.price} PNC)`}
                 </Button>
               </div>
             )
@@ -192,7 +199,7 @@ export function Billing() {
         </div>
       </Card>
 
-      {buyPlan && (
+      {!backendEnabled && buyPlan && (
         <EmrPurchaseModal
           plan={buyPlan}
           price={PLANS.find((p) => p.id === buyPlan)?.price ?? 0}
@@ -200,7 +207,7 @@ export function Billing() {
           onConfirm={(seats) => {
             subscribe(buyPlan, seats)
             setBuyPlan(null)
-            setMsg('AI-EMR purchase successful — credentials received and under verification.')
+            setMsg('Demo AI-EMR subscription recorded locally only. No payment or credential verification occurred.')
             setTimeout(() => setMsg(''), 3000)
           }}
         />
@@ -310,10 +317,10 @@ function EmrPurchaseModal({
         ) : (
           <div className="mt-4 space-y-3">
             <Field label="Buyer Type">
-              <select className={inputClass} value={orgType} onChange={(e) => setOrgType(e.target.value as 'Hospital' | 'Institution')}>
+              <SearchableSelect className={inputClass} value={orgType} onChange={(e) => setOrgType(e.target.value as 'Hospital' | 'Institution')}>
                 <option>Hospital</option>
                 <option>Institution</option>
-              </select>
+              </SearchableSelect>
             </Field>
             <Field label={`${orgType === 'Hospital' ? 'Hospital' : 'Institution'} Name`}>
               <input className={inputClass} value={orgName} onChange={(e) => setOrgName(e.target.value)} placeholder={`e.g. ${orgType === 'Hospital' ? 'Sehat Sentosa Hospital' : 'City Health Department'}`} />
@@ -376,32 +383,45 @@ function ManualBankTransfer() {
   const [amount, setAmount] = useState(25)
   const [proof, setProof] = useState<string>('')
   const [reqMsg, setReqMsg] = useState('')
+  const [reqErr, setReqErr] = useState('')
+  const [submitting, setSubmitting] = useState(false)
   const [copied, setCopied] = useState(false)
   const proofRef = useRef<HTMLInputElement>(null)
 
   async function pickProof(file: File | null) {
     if (!file) return
-    if (file.size > 8 * 1024 * 1024) { setReqMsg('Proof photo is too large (max 8MB).'); return }
+    if (file.size > 8 * 1024 * 1024) { setReqErr('Proof photo is too large (max 8MB).'); return }
+    setReqErr('')
     const reader = new FileReader()
     reader.onload = () => setProof(String(reader.result || ''))
     reader.readAsDataURL(file)
   }
 
   async function submitManual() {
-    if (amount <= 0) { setReqMsg('Enter a PNC amount.'); return }
-    if (!proof) { setReqMsg('Upload a photo of the transfer proof first.'); return }
+    setReqMsg(''); setReqErr('')
+    if (!Number.isSafeInteger(amount) || amount <= 0) { setReqErr('Enter a whole positive PNC amount.'); return }
+    if (!proof) { setReqErr('Attach a photo of the transfer proof before confirming.'); return }
     const idr = (amount * TOKEN_TO_IDR).toLocaleString('en-GB')
-    try {
-      const key = 'pm_topup_proofs'
-      const list = JSON.parse(localStorage.getItem(key) || '[]')
-      list.unshift({ id: `tp_${Date.now()}`, amount, idr, proof, at: new Date().toISOString(), status: 'pending' })
-      localStorage.setItem(key, JSON.stringify(list.slice(0, 30)))
-    } catch { /* storage full — proof still sent via WhatsApp */ }
-    try {
-      await api.topupRequest(amount).catch(() => {})
-    } catch { /* ignore */ }
-    setReqMsg(`Transfer proof for ${amount} PNC (Rp${idr}) sent & awaiting verification. Balance is added automatically once the proof is verified.`)
-    const text = `Hello, I'd like to top up Panaceamed.id%0A%0AAmount: ${amount} PNC (Rp${idr})%0AI've transferred to ${MANUAL_BANK.bank} ${MANUAL_BANK.number} a.n. ${MANUAL_BANK.holder}.%0AI've attached the transfer proof (photo) in this chat.%0A%0APlease verify & add the balance. Thank you.`
+    let refId = ''
+    if (backendEnabled) {
+      setSubmitting(true)
+      try {
+        const res = await api.topupRequest(amount)
+        if (!res.ok || !res.request?.id) throw new Error('topup_request_unconfirmed')
+        refId = res.request.id
+      } catch (e) {
+        const code = e instanceof Error ? e.message : 'network_error'
+        setReqErr(code === 'bad_amount' ? 'Amount was rejected by the server.' : 'Could not record your top-up request on the server. Please retry before contacting admin — your balance has not changed.')
+        setSubmitting(false)
+        return
+      }
+      setSubmitting(false)
+    } else {
+      setReqMsg('Local demo mode: no server request was created. Transfer proof stays in memory only on this tab.')
+      return
+    }
+    setReqMsg(`Top-up request ${refId} recorded for ${amount} PNC (Rp${idr}) and awaiting owner approval. Attach the receipt photo in WhatsApp; the image is not stored in browser storage.`)
+    const text = `Hello, I'd like to top up Panaceamed.id%0A%0ARef: ${encodeURIComponent(refId)}%0AAmount: ${amount} PNC (Rp${idr})%0AI've transferred to ${MANUAL_BANK.bank} ${MANUAL_BANK.number} a.n. ${MANUAL_BANK.holder}.%0AI've attached the transfer proof (photo) in this chat.%0A%0APlease verify & approve the request. Thank you.`
     window.open(`https://wa.me/${MANUAL_BANK.waNumber}?text=${text}`, '_blank')
   }
 
@@ -456,38 +476,48 @@ function ManualBankTransfer() {
       </div>
 
       <div className="mt-3">
-        <Button onClick={submitManual} disabled={amount <= 0 || !proof} className="!bg-[#25D366] hover:!bg-[#1ebe5a]">
-          ✅ Send Proof & Confirm
+        <Button onClick={() => void submitManual()} disabled={submitting || !Number.isSafeInteger(amount) || amount <= 0 || !proof} className="!bg-[#25D366] hover:!bg-[#1ebe5a]">
+          {submitting ? 'Submitting…' : '✅ Record Request & Send Proof'}
         </Button>
       </div>
-      {reqMsg && <p className="mt-2 text-[12px] font-semibold text-brand-dark">{reqMsg}</p>}
-      <p className="mt-1 text-[11px] text-neutral-500">Admin: {MANUAL_BANK.waLabel} · balance is credited automatically once the proof is verified.</p>
+      {reqErr && <p role="alert" className="mt-2 text-[12px] font-semibold text-red-600">{reqErr}</p>}
+      {reqMsg && <p role="status" className="mt-2 text-[12px] font-semibold text-brand-dark">{reqMsg}</p>}
+      <p className="mt-1 text-[11px] text-neutral-500">Admin: {MANUAL_BANK.waLabel} · balance is credited only after the owner approves the server request.</p>
     </div>
   )
 }
 
-// Owner-only: verify queued transfer-proof photos and auto-credit PNC on approval.
-interface ProofReq { id: string; amount: number; idr: string; proof: string; at: string; status: 'pending' | 'verified' | 'rejected' }
+// Owner-only: review server-persisted top-up requests and credit only via the server API.
 function ProofVerification() {
-  const { depositTokens } = useStore()
-  const [reqs, setReqs] = useState<ProofReq[]>([])
-  const [view, setView] = useState<string>('')
+  const [reqs, setReqs] = useState<ManualTopup[]>([])
+  const [loading, setLoading] = useState(false)
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const [error, setError] = useState('')
 
-  function reload() {
-    try { setReqs(JSON.parse(localStorage.getItem('pm_topup_proofs') || '[]')) } catch { setReqs([]) }
+  async function reload() {
+    if (!backendEnabled) { setReqs([]); return }
+    setLoading(true); setError('')
+    try {
+      setReqs(await api.listTopups())
+    } catch {
+      setError('Could not load top-up requests from the server.')
+    } finally {
+      setLoading(false)
+    }
   }
-  useEffect(reload, [])
+  useEffect(() => { void reload() }, [])
 
-  function save(next: ProofReq[]) {
-    setReqs(next)
-    try { localStorage.setItem('pm_topup_proofs', JSON.stringify(next)) } catch { /* ignore */ }
-  }
-  function verify(r: ProofReq) {
-    depositTokens(r.amount, `Manual top-up verified (transfer proof) — ${r.amount} PNC`)
-    save(reqs.map((x) => (x.id === r.id ? { ...x, status: 'verified' } : x)))
-  }
-  function reject(r: ProofReq) {
-    save(reqs.map((x) => (x.id === r.id ? { ...x, status: 'rejected' } : x)))
+  async function decide(id: string, approve: boolean) {
+    if (!backendEnabled || busyId !== null) return
+    setBusyId(id); setError('')
+    try {
+      const res = await api.decideTopup(id, approve)
+      setReqs((prev) => prev.map((x) => (x.id === id ? res.request : x)))
+    } catch {
+      setError('Decision failed on the server. Refresh and verify before retrying.')
+    } finally {
+      setBusyId(null)
+    }
   }
 
   const pending = reqs.filter((r) => r.status === 'pending')
@@ -496,41 +526,33 @@ function ProofVerification() {
     <Card className="border-2 border-amber-300">
       <SectionTitle
         icon={<IconShield size={20} />}
-        title="Verify Transfer Proof (Owner)"
-        subtitle="Approve the proof → PNC is added automatically"
-        right={<Badge tone={pending.length ? 'high' : 'brand'}>{pending.length} pending</Badge>}
+        title="Verify Top-Up Requests (Owner)"
+        subtitle="Decisions credit or reject via the server wallet — never locally"
+        right={<div className="flex items-center gap-2"><Badge tone={pending.length ? 'high' : 'brand'}>{pending.length} pending</Badge>{backendEnabled && <button type="button" onClick={() => void reload()} disabled={loading} className="text-xs font-bold text-brand-dark underline disabled:opacity-50">{loading ? 'Loading…' : 'Refresh'}</button>}</div>}
       />
-      {reqs.length === 0 ? (
-        <p className="text-sm text-neutral-500">No transfer proofs submitted yet.</p>
+      {!backendEnabled && <p className="text-sm text-neutral-500">Backend offline — real bank-transfer verification requires the server API.</p>}
+      {error && <p role="alert" className="mb-2 text-xs font-semibold text-red-600">{error}</p>}
+      {backendEnabled && reqs.length === 0 && !loading ? (
+        <p className="text-sm text-neutral-500">No server top-up requests yet.</p>
       ) : (
         <div className="space-y-2">
           {reqs.map((r) => (
             <div key={r.id} className="flex items-center gap-3 rounded-xl border border-neutral-200 p-3">
-              <button onClick={() => setView(view === r.id ? '' : r.proof)} className="shrink-0">
-                <img src={r.proof} alt="proof" className="h-12 w-12 rounded-lg object-cover ring-1 ring-neutral-200" />
-              </button>
               <div className="min-w-0 flex-1">
-                <div className="text-sm font-bold">{r.amount} PNC <span className="font-normal text-neutral-500">· Rp{r.idr}</span></div>
-                <div className="text-[11px] text-neutral-500">{new Date(r.at).toLocaleString('en-GB')}</div>
+                <div className="text-sm font-bold">{r.amountPnc} PNC <span className="font-normal text-neutral-500">· Rp{r.amountIdr.toLocaleString('en-GB')} · {r.id}</span></div>
+                <div className="text-[11px] text-neutral-500">{r.email} · {new Date(r.at).toLocaleString('en-GB')}</div>
               </div>
               {r.status === 'pending' ? (
                 <div className="flex shrink-0 gap-2">
-                  <button onClick={() => verify(r)} className="rounded-lg bg-brand px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-dark">Verify</button>
-                  <button onClick={() => reject(r)} className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-bold text-red-500 hover:bg-red-50">Reject</button>
+                  <button type="button" disabled={busyId !== null} onClick={() => void decide(r.id, true)} className="rounded-lg bg-brand px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-dark disabled:opacity-50">Approve</button>
+                  <button type="button" disabled={busyId !== null} onClick={() => void decide(r.id, false)} className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-bold text-red-500 hover:bg-red-50 disabled:opacity-50">Reject</button>
                 </div>
               ) : (
-                <Badge tone={r.status === 'verified' ? 'brand' : 'high'}>{r.status === 'verified' ? 'Verified ✓' : 'Rejected'}</Badge>
+                <Badge tone={r.status === 'approved' ? 'brand' : 'high'}>{r.status === 'approved' ? 'Approved ✓' : 'Rejected'}</Badge>
               )}
             </div>
           ))}
         </div>
-      )}
-      {view && (
-        <Portal>
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-6" onClick={() => setView('')}>
-          <img src={view} alt="transfer proof" className="max-h-[80vh] max-w-full rounded-xl" />
-        </div>
-        </Portal>
       )}
     </Card>
   )
@@ -546,25 +568,52 @@ function BackendWallet() {
   const [accountNumber, setAccountNumber] = useState('')
   const [accountHolder, setAccountHolder] = useState('')
   const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [refreshErr, setRefreshErr] = useState('')
+  const [pendingKey, setPendingKey] = useState<{ sig: string; key: string } | null>(null)
+
+  function makeKey(prefix: string): string {
+    const bytes = new Uint8Array(12)
+    crypto.getRandomValues(bytes)
+    return `${prefix}_${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`
+  }
 
   function refresh() {
-    api.wallet().then((w) => { setBalance(w.balance); syncWalletBalance(w.balance) }).catch(() => {})
-    api.health().then((h) => setLive(h.features.payments)).catch(() => {})
+    setRefreshErr('')
+    api.wallet()
+      .then((w) => { setBalance(w.balance); syncWalletBalance(w.balance) })
+      .catch(() => setRefreshErr('Could not refresh server balance.'))
+    api.health()
+      .then((h) => setLive(h.features.payments))
+      .catch(() => setRefreshErr((prev) => prev || 'Could not verify payment server status.'))
   }
   useEffect(refresh, [])
 
   async function withdraw() {
+    if (busy) return
     if (!accountNumber.trim() || !accountHolder.trim()) {
       setMsg('Enter the account holder name & account number to withdraw funds.')
       return
     }
+    const parsed = parseWithdrawAmount(String(amount))
+    if (!parsed.ok) {
+      setMsg(parsed.reason)
+      return
+    }
+    const sig = JSON.stringify([parsed.amount, bank, accountNumber.trim(), accountHolder.trim()])
+    const idemKey = pendingKey?.sig === sig ? pendingKey.key : makeKey('wd')
+    setPendingKey({ sig, key: idemKey })
+    setBusy(true)
     try {
-      const r = await api.withdraw(amount, bank, accountNumber.trim(), accountHolder.trim())
+      const r = await api.withdraw(parsed.amount, bank, accountNumber.trim(), accountHolder.trim(), idemKey)
       setBalance(r.balance)
       syncWalletBalance(r.balance)
-      const idr = `Rp${(amount * TOKEN_TO_IDR).toLocaleString('en-GB')}`
+      setPendingKey(null)
+      const idr = `Rp${(parsed.amount * TOKEN_TO_IDR).toLocaleString('en-GB')}`
       setMsg(
-        r.payout?.status === 'processed'
+        r.status === 'pending_reconciliation'
+          ? `⏳ Withdrawal of ${idr} is awaiting provider reconciliation (ref ${r.withdrawalId ?? '-'}). Funds remain reserved; do not submit a duplicate request.`
+          : r.payout?.status === 'processed'
           ? `✅ ${idr} is being sent automatically (Iris) to ${bank} a.n. ${accountHolder}. Ref ${r.payout.referenceNo ?? '-'}.`
           : r.payout?.status === 'queued'
           ? `⏳ Withdrawal of ${idr} created & awaiting approval (Iris). Ref ${r.payout.referenceNo ?? '-'}.`
@@ -572,7 +621,26 @@ function BackendWallet() {
       )
     } catch (e) {
       const m = e instanceof Error ? e.message : 'Failed.'
-      setMsg(m === 'insufficient_funds' ? 'Insufficient balance.' : m === 'missing_account' ? 'Complete the account details.' : 'Failed to process withdrawal.')
+      if (m.includes('insufficient_funds') || m.includes('missing_account') || m.includes('payout_rejected') || m.includes('withdrawal_already_refunded')) {
+        setPendingKey(null)
+      }
+      setMsg(
+        m.includes('payout_status_uncertain')
+          ? 'Withdrawal status is uncertain after contacting the payout provider. Funds remain held for reconciliation — do not retry with a new request.'
+          : m.includes('withdrawal_in_progress')
+          ? 'A withdrawal request is already being processed. Please refresh in a moment.'
+          : m.includes('withdrawal_storage_unavailable')
+          ? 'Withdrawal service is temporarily unavailable. No funds were moved.'
+          : m.includes('payout_rejected')
+          ? 'The payout provider rejected this transfer and your reservation was refunded.'
+          : m.includes('insufficient_funds')
+          ? 'Insufficient balance.'
+          : m.includes('missing_account')
+          ? 'Complete the account details.'
+          : 'Failed to process withdrawal. Retrying the exact same request reuses its idempotency key.',
+      )
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -591,17 +659,20 @@ function BackendWallet() {
         </div>
         <Button variant="ghost" className="bg-white/15 text-white hover:bg-white/25" onClick={refresh}>Refresh</Button>
       </div>
+      {refreshErr && <p role="alert" className="mt-2 text-xs font-semibold text-amber-700">{refreshErr}</p>}
 
       <div className="mt-5 rounded-2xl border border-neutral-200 p-4">
         <div className="mb-2 text-sm font-semibold text-neutral-600">Withdraw funds to a bank account</div>
         <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Bank"><select className={inputClass} value={bank} onChange={(e) => setBank(e.target.value)}>{['Mandiri', 'BCA', 'BNI', 'BRI', 'BSI', 'CIMB Niaga', 'Permata'].map((b) => <option key={b}>{b}</option>)}</select></Field>
+          <Field label="Bank"><SearchableSelect className={inputClass} value={bank} onChange={(e) => setBank(e.target.value)}>{['Mandiri', 'BCA', 'BNI', 'BRI', 'BSI', 'CIMB Niaga', 'Permata'].map((b) => <option key={b}>{b}</option>)}</SearchableSelect></Field>
           <Field label="Account Number"><input className={inputClass} inputMode="numeric" value={accountNumber} onChange={(e) => setAccountNumber(e.target.value)} placeholder="e.g. 1260007276065" /></Field>
           <Field label="Account Holder Name"><input className={inputClass} value={accountHolder} onChange={(e) => setAccountHolder(e.target.value.toUpperCase())} placeholder="e.g. RIZKY MUHAMMAD AZRIS" /></Field>
         </div>
         <div className="mt-3 flex flex-wrap items-end gap-3">
           <div className="w-28"><Field label="Amount (PNC)"><input className={inputClass} type="number" value={amount} onChange={(e) => setAmount(Number(e.target.value))} /></Field></div>
-          <Button variant="outline" onClick={withdraw}>Withdraw Rp{(amount * TOKEN_TO_IDR).toLocaleString('en-GB')} to Bank</Button>
+          <Button variant="outline" onClick={withdraw} disabled={busy}>
+            {busy ? 'Submitting…' : `Withdraw Rp${(amount * TOKEN_TO_IDR).toLocaleString('en-GB')} to Bank`}
+          </Button>
         </div>
         <p className="mt-2 text-[11px] text-neutral-500">Funds are withdrawn to an account in your name. Make sure the details are correct — account errors are not the platform's responsibility.</p>
       </div>

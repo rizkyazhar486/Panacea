@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Prosa } from '../../components/Prosa'
 import { Link } from 'react-router-dom'
 import { Card, SectionTitle } from '../../components/ui'
@@ -20,11 +20,14 @@ import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 // anatomi dari kepala ke kaki. Yang paling berpengaruh dibaca lebih dulu.
 // ─────────────────────────────────────────────────────────────────────────────
 
+const UniversalVideoCoachAnalyzer = lazy(() => import('../../components/fitness/UniversalVideoCoachAnalyzer'))
+
 const URUT: Record<string, number> = { kuat: 0, sedang: 1, lemah: 2 }
 
 export function TeknikLari() {
   const [buka, setBuka] = useState<string | null>('irama')
   const [bukaFis, setBukaFis] = useState<string | null>(null)
+  const [videoCoachOpen, setVideoCoachOpen] = useState(false)
 
   const bagian = [...BAGIAN].sort((a, b) => URUT[a.bukti] - URUT[b.bukti])
 
@@ -47,6 +50,33 @@ export function TeknikLari() {
           bones of the foot.
         </p>
         <Prosa kelas="mt-2 text-[12px] leading-relaxed text-neutral-600">That's why each section below carries its own evidence rating, and the list is ordered from the most strongly supported. If your time is limited, work through the green ones first and leave the rest.</Prosa>
+      </Card>
+
+      {/* Unified Video Biomechanics & Multi-Sport AI Coach (lazy-loaded on demand) */}
+      <Card>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div className="text-[11px] font-black uppercase tracking-wide text-emerald-600">Video Biomechanics &amp; AI Coach</div>
+            <p className="mt-1 text-[12px] text-neutral-600">
+              Analyze Running, Tennis, Padel, Golf, Cycling, Swimming &amp; Strength on-device with real joint-angle kinematics.
+            </p>
+          </div>
+          <button
+            type="button"
+            aria-expanded={videoCoachOpen}
+            onClick={() => setVideoCoachOpen((v) => !v)}
+            className="min-h-11 rounded-xl bg-brand px-3.5 text-xs font-black text-ink"
+          >
+            {videoCoachOpen ? 'Hide Video Analyzer' : 'Open Video Biomechanics Coach'}
+          </button>
+        </div>
+        {videoCoachOpen && (
+          <div className="mt-3">
+            <Suspense fallback={<div className="rounded-2xl border border-neutral-200 p-4 text-xs text-neutral-500">Loading on-device biomechanics analyzer…</div>}>
+              <UniversalVideoCoachAnalyzer />
+            </Suspense>
+          </div>
+        )}
       </Card>
 
       {/* Teknik */}

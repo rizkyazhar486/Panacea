@@ -82,12 +82,15 @@ export function validasiButir(x: unknown, sekarang: Date): ButirHasil | undefine
 const bolehBaca = (a: Actor, rec: { tenantId: string; patientId: string }): boolean => {
   if (a.tenantId !== rec.tenantId) return false
   if (a.role === 'patient' || a.role === 'nurse' || a.role === 'lab-staff') return (a.patientIds ?? []).includes(rec.patientId)
+  // Klinisi dengan daftar pasien (tim perawatan) dibatasi pada daftar itu; tanpa daftar = perilaku lama (uji unit lama).
+  if (a.role === 'clinician' && a.patientIds !== undefined && !a.patientIds.includes(rec.patientId)) return false
   return STAFF_READ.includes(a.role)
 }
 
-/** Staf perawat/lab menulis hanya untuk pasien yang ditugaskan; klinisi dan admin tidak dibatasi di sini. */
+/** Staf perawat/lab dan klinisi (bila daftar tim diberikan) menulis hanya untuk pasien yang ditugaskan; admin tidak dibatasi di sini. */
 const bolehTulisPasien = (a: Actor, patientId: string): boolean =>
-  (a.role !== 'nurse' && a.role !== 'lab-staff') || (a.patientIds ?? []).includes(patientId)
+  a.role === 'clinician' ? (a.patientIds === undefined || a.patientIds.includes(patientId))
+  : (a.role !== 'nurse' && a.role !== 'lab-staff') || (a.patientIds ?? []).includes(patientId)
 
 // Aktor sistem (intake otomatis) tidak membaca data, tetapi boleh MENGAJUKAN transisi yang diizinkan
 // definisi siklus hidup (received -> pending_review); transisi lain ditolak dengan alasan eksplisit.

@@ -4,6 +4,7 @@ import { getWorkouts } from '../../lib/workoutStore'
 import type { ImportedWorkout } from '../../lib/workoutImport'
 import { HraContextBridge } from './HraContextBridge'
 import { HraResolvedAnatomyViewer } from './HraResolvedAnatomyViewer'
+import { SearchableSelect } from '../ui/SearchableSelect'
 
 function workoutTerms(workout: ImportedWorkout) {
   const name = workout.nama.toLowerCase()
@@ -60,9 +61,9 @@ export function WorkoutHraWorkbench() {
           <p className="mt-1 max-w-3xl text-[10px] leading-relaxed text-neutral-500 dark:text-neutral-400">The imported workout chooses an HRA anatomical context. HR, distance and duration below come from the session; the GLB remains fixed reference anatomy and is not presented as measured muscle activation.</p>
         </div>
         {workouts.length > 1 && (
-          <select value={selected.id} onChange={(event) => setSelectedId(event.target.value)} className="h-10 rounded-2xl border border-neutral-200 bg-neutral-50 px-3 text-[10px] font-bold text-neutral-800 dark:border-white/10 dark:bg-white/[.04] dark:text-white">
+          <SearchableSelect value={selected.id} onChange={(event) => setSelectedId(event.target.value)} className="h-10 rounded-2xl border border-neutral-200 bg-neutral-50 px-3 text-[10px] font-bold text-neutral-800 dark:border-white/10 dark:bg-white/[.04] dark:text-white">
             {workouts.slice(0, 25).map((item) => <option key={item.id} value={item.id}>{item.nama} · {new Date(item.mulai).toLocaleDateString()}</option>)}
-          </select>
+          </SearchableSelect>
         )}
       </div>
 

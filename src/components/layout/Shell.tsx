@@ -1,13 +1,13 @@
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { MenuPeran } from '../MenuPeran'
-import { PencarianGlobal } from '../PencarianGlobal'
+import { isSignedOutPatientLinkPath } from '../../lib/clinical/visualConsultRoute'
 import { useGestur } from '../../lib/useGestur'
 import { pasangKilau } from '../../lib/kilau'
 import { buatAlurKembali } from '../../lib/alurHalaman'
-import { useState, useEffect, useLayoutEffect, useCallback, useRef, lazy, Suspense, type ReactNode } from 'react'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
+import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef, lazy, Suspense, type ComponentType, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { LogoMark } from '../Logo'
-import { FabNavigasi } from '../FabNavigasi'
 import { kirimRingkasan } from '../../lib/ringkasan'
 import {
   IconDashboard,
@@ -42,19 +42,25 @@ import {
   IconSearch,
   IconBell,
   IconPhone,
+  IconCheck,
 } from '../icons'
 import { useStore } from '../../lib/store'
 import { getTheme, toggleTheme, type Theme } from '../../lib/theme'
 import { ageFromDob } from '../../lib/anthro'
-import { Badge } from '../ui'
+import { Badge, SearchableSelect } from '../ui'
 const Landing = lazy(() => import('../../pages/Landing').then((m) => ({ default: m.Landing })))
 const Login = lazy(() => import('../../pages/Login').then((m) => ({ default: m.Login })))
-import { ContactService } from '../ContactService'
-import { NotificationBell } from '../NotificationBell'
-import { InstallBanner } from '../InstallApp'
-import { PeringatanPenyimpanan } from '../PeringatanPenyimpanan'
-import { DailyQuoteBanner } from '../DailyQuoteBanner'
-import { OnboardingTour, AssessmentPrompt } from '../OnboardingTour'
+const MenuPeran = lazy(() => import('../MenuPeran').then((m) => ({ default: m.MenuPeran })))
+const PencarianGlobal = lazy(() => import('../PencarianGlobal').then((m) => ({ default: m.PencarianGlobal })))
+const FabNavigasi = lazy(() => import('../FabNavigasi').then((m) => ({ default: m.FabNavigasi })))
+const ContactService = lazy(() => import('../ContactService').then((m) => ({ default: m.ContactService })))
+const NotificationBell = lazy(() => import('../NotificationBell').then((m) => ({ default: m.NotificationBell })))
+const EdenPanel = lazy(() => import('../EdenPanel').then((m) => ({ default: m.EdenPanel })))
+const InstallBanner = lazy(() => import('../InstallApp').then((m) => ({ default: m.InstallBanner })))
+const PeringatanPenyimpanan = lazy(() => import('../PeringatanPenyimpanan').then((m) => ({ default: m.PeringatanPenyimpanan })))
+const DailyQuoteBanner = lazy(() => import('../DailyQuoteBanner').then((m) => ({ default: m.DailyQuoteBanner })))
+const OnboardingTour = lazy(() => import('../OnboardingTour').then((m) => ({ default: m.OnboardingTour })))
+const AssessmentPrompt = lazy(() => import('../OnboardingTour').then((m) => ({ default: m.AssessmentPrompt })))
 import { api, backendEnabled } from '../../lib/api'
 import { trackVisit, rankByUsage } from '../../lib/usage'
 import { promptInstall } from '../../lib/pwa'
@@ -63,7 +69,8 @@ import { NAV_UNTUK_PENGATURAN } from '../../data/navPengaturan'
 import { ambilTersembunyi, saring, langgananFitur } from '../../lib/fiturTersembunyi'
 import { autoIsiDariPerangkat } from '../../lib/autoIsi'
 import { useCommandBar } from '../useCommandBar'
-import { SUPER_PAGES, activeSuperPageForLocation, navigationHierarchyForRoute } from '../../lib/superPages'
+import { SUPER_PAGES, activeSuperPageForLocation, isSpatialSurface, navigationHierarchyForRoute, type SuperPageId } from '../../lib/superPages'
+import { edenAvailableOn } from '../../domains/one-os/engine/edenAvailability'
 import { judulRute } from '../../lib/judulRute'
 import '../../styles/command-bar.css'
 import '../../styles/superpage-convergence.css'
@@ -213,7 +220,7 @@ const KATALOG: Nav[] = [
   { to: '/evidence', label: 'Clinical Evidence', icon: IconStethoscope, roles: ['pasien', 'dokter', 'owner'], group: 'Clinical & AI' },
   { to: '/chatbot', label: 'AI Chatbot', icon: IconChat, roles: ['pasien', 'dokter'], group: 'Clinical & AI' },
   { to: '/second-opinion', label: 'Second Opinion', icon: IconStethoscope, roles: ['pasien', 'dokter', 'owner'], group: 'Clinical & AI' },
-  { to: '/clinical', label: 'Clinical Data', icon: IconHeart, roles: ['dokter'], group: 'Clinical & AI' },
+  { to: '/clinical/patients', label: 'Clinical Data', icon: IconHeart, roles: ['dokter'], group: 'Clinical & AI' },
   { to: '/emr', label: 'AI-EMR', icon: IconEMR, roles: ['dokter'], group: 'Clinical & AI' },
   { to: '/poli', label: 'Poli Flow', icon: IconStethoscope, roles: ['dokter', 'owner'], group: 'Clinical & AI' },
   { to: '/clinical-calculators', label: 'Clinical Calculators', icon: IconStethoscope, roles: ['pasien', 'dokter', 'owner'], group: 'Calculators & Labs' },
@@ -292,9 +299,18 @@ const KATALOG: Nav[] = [
 }
 export const SEMUA_TUJUAN = NAV_UNTUK_PENGATURAN
 
+// Gabungan menu harian + katalog lengkap, dihitung sekali di lingkup modul.
+//
+// Sebelumnya tiap render Shell membangun ulang `[...nav, ...KATALOG]` tiga kali
+// -- sekali untuk judul, sekali untuk rute aktif, sekali lagi di bawahnya --
+// padahal kedua sumbernya konstanta modul yang tidak pernah berubah. Shell
+// ikut dirender ulang di setiap perpindahan rute, jadi alokasi itu dibayar
+// tepat pada saat yang paling sensitif terhadap jank.
+const SEMUA_NAV: Nav[] = [...nav, ...KATALOG]
+
 // Pages that show the active-patient context. Patients see only their own data
 // (no selector); doctors manage patients via the selector.
-const PATIENT_PAGES = ['/clinical', '/chatbot', '/emr', '/planning', '/poli']
+const PATIENT_PAGES = ['/clinical/patients', '/chatbot', '/emr', '/planning', '/poli']
 
 const roleLabel: Record<Role, string> = {
   pasien: 'Customer/Patient',
@@ -313,7 +329,16 @@ const riskLabel: Record<string, string> = {
   immunocompromised: 'Immunocompromised',
 }
 
-export function Shell({ children }: { children: ReactNode }) {
+// The four superpages are the only primary destinations, on every screen size.
+const SUPERPAGE_ICONS = {
+  home: IconHome,
+  body: IconActivity,
+  clinical: IconStethoscope,
+  'for-you': IconUser,
+} satisfies Record<SuperPageId, typeof IconHome>
+
+export function Shell({ children, edenChat }: { children: ReactNode; edenChat?: ComponentType }) {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const { state, activePatient, setActivePatient, logout, setMode } = useStore()
   const loc = useLocation()
   const navigate = useNavigate()
@@ -348,6 +373,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const alurKembali = useRef<ReturnType<typeof buatAlurKembali> | null>(null)
   if (!alurKembali.current) alurKembali.current = buatAlurKembali()
   useEffect(() => {
+    if (isSignedOutPatientLinkPath(loc.pathname)) return
     const index = window.history.state?.idx
     alurKembali.current!.catat({ ...loc, index: Number.isInteger(index) ? index : undefined })
   }, [loc.pathname, loc.search, loc.hash, loc.key])
@@ -435,7 +461,22 @@ export function Shell({ children }: { children: ReactNode }) {
   useEffect(() => {
     setSpacesOpen(false)
     setUserMenuBuka(false)
-    trackVisit(loc.pathname)
+    // Pencatatan pemakaian ditunda ke saat utas utama senggang.
+    //
+    // trackVisit membaca localStorage, mem-parse JSON, menulisnya kembali, lalu
+    // menyimpannya -- semuanya sinkron. Dijalankan tepat saat rute berganti,
+    // kerja itu menumpang di frame yang sedang dipakai memasang halaman baru.
+    // Hitungannya tidak dibaca siapa pun sampai Beranda dirender berikutnya,
+    // jadi menundanya tidak mengubah apa pun yang dilihat pengguna.
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void }
+    if (isSignedOutPatientLinkPath(loc.pathname)) return
+    const jalankan = () => trackVisit(loc.pathname)
+    if (typeof w.requestIdleCallback === 'function') {
+      w.requestIdleCallback(jalankan, { timeout: 2000 })
+      return
+    }
+    const t = window.setTimeout(jalankan, 300)
+    return () => window.clearTimeout(t)
   }, [loc.pathname])
 
   const placeUserMenu = useCallback(() => {
@@ -500,6 +541,27 @@ export function Shell({ children }: { children: ReactNode }) {
   const [tersembunyi, setTersembunyi] = useState<string[]>(ambilTersembunyi)
   useEffect(() => langgananFitur(setTersembunyi), [])
 
+  // Turunan navigasi dimemoisasi.
+  //
+  // Ketiganya memindai daftar gabungan ~300 entri dan hanya berubah kalau rute,
+  // peran, atau daftar fitur tersembunyi berubah -- bukan setiap kali salah satu
+  // dari sembilan state Shell bergerak. Semuanya harus berada di atas return
+  // kondisional di bawah; hook yang dipanggil setelahnya membuat React crash
+  // saat rute berpindah antara Login dan halaman biasa.
+  const peranAktif = state.account?.role
+  const itemsNav = useMemo(
+    () => (peranAktif ? saring(nav.filter((n) => n.roles.includes(peranAktif)), tersembunyi) : []),
+    [peranAktif, tersembunyi],
+  )
+  const ruteNavAktif = useMemo(
+    () => SEMUA_NAV.find((n) => navMatches(n, loc.pathname)),
+    [loc.pathname],
+  )
+  const judulHalaman = useMemo(
+    () => judulRute(loc.pathname, itemsNav, SEMUA_NAV, navMatches),
+    [loc.pathname, itemsNav],
+  )
+
   // Harus berada SEBELUM return awal di bawah: hook yang dipanggil setelah
   // return kondisional membuat React crash ("rendered more hooks") saat rute
   // berpindah antara /design-demo atau Login dan halaman biasa.
@@ -511,6 +573,13 @@ export function Shell({ children }: { children: ReactNode }) {
   }, [])
 
 
+
+  // Eden's state lives above every early return so hook order never changes.
+  const superPageAktif = activeSuperPageForLocation(loc.pathname, loc.search, ruteNavAktif?.group ?? '')
+  const edenBoleh = Boolean(edenChat) && edenAvailableOn(superPageAktif)
+  const [edenBuka, setEdenBuka] = useState(false)
+  // Moving into For You closes Eden: the firewall keeps the clinical chat out of it.
+  useEffect(() => { if (!edenBoleh) setEdenBuka(false) }, [edenBoleh])
 
   // Halaman demo mandiri: butuh kanvas penuh sendiri (video layar penuh,
   // tanpa header/nav aplikasi), dan harus dapat diakses lewat URL langsung
@@ -547,7 +616,7 @@ export function Shell({ children }: { children: ReactNode }) {
               onClick={() => setMasukDariAtlas(true)}
               className="min-h-[40px] whitespace-nowrap rounded-full bg-gradient-to-b from-[#00BF63] to-[#0b7a4b] px-4 py-2 text-xs font-extrabold text-white shadow-md shadow-brand/20 transition hover:brightness-105 active:scale-95"
             >
-              Masuk / Sign In
+              {tr('Sign in')}
             </button>
           </div>
         </header>
@@ -557,32 +626,39 @@ export function Shell({ children }: { children: ReactNode }) {
   }
 
   // A person must be able to read privacy/control details before sign-in or consent.
-  if (!account && loc.pathname === '/legal') return (
-    <div className={`min-h-screen ${theme === 'dark' ? 'dark bg-[#070b10] text-white' : 'bg-neutral-50 text-neutral-900'}`}>
-      <header className="mx-auto max-w-3xl px-4 py-3">
-        <Link to="/" className="inline-flex min-h-11 items-center font-bold underline">Back to Panaceamed</Link>
+  if ((!account && loc.pathname === '/legal') || isSignedOutPatientLinkPath(loc.pathname)) return (
+    <div className={`pmd-surface-canvas min-h-screen ${theme === 'dark' ? 'dark' : ''}`} data-pmd-unclamped="true" data-pmd-liquid="off">
+      <header className="mx-auto flex max-w-5xl items-center justify-between px-4 py-5 sm:px-6">
+        <Link
+          to="/"
+          data-pmd-native="true"
+          className="pmd-btn-secondary inline-flex min-h-[44px] items-center gap-1.5 rounded-full px-4 text-xs font-semibold"
+        >
+          <span aria-hidden="true">‹</span>
+          <span>Back to Panaceamed</span>
+        </Link>
       </header>
-      <main className="mx-auto max-w-3xl px-4 pb-8">{children}</main>
+      <main className="mx-auto max-w-5xl px-4 pb-16 sm:px-6">{children}</main>
     </div>
   )
 
   if (!account) return <PublicEntry />
-  const items = saring(nav.filter((n) => n.roles.includes(account.role)), tersembunyi)
-  const judul = judulRute(loc.pathname, items, [...nav, ...KATALOG], navMatches)
-  const ruteAktif = [...nav, ...KATALOG].find((n) => navMatches(n, loc.pathname))
-  const superPageAktif = activeSuperPageForLocation(loc.pathname, loc.search, ruteAktif?.group ?? '')
-  const homeAktif = loc.pathname === '/' && superPageAktif === null
+  const items = itemsNav
+  const judul = judulHalaman
+  const ruteAktif = ruteNavAktif
   const judulBilah = loc.pathname === '/'
     ? judul
     : navigationHierarchyForRoute(loc.pathname, ruteAktif?.group ?? '', judul).join(' › ')
-  const judulBilahPonsel = loc.pathname === '/'
-    ? judul
+  const hierarkiPonsel = loc.pathname === '/'
+    ? [judul]
     : navigationHierarchyForRoute(
         loc.pathname,
         ruteAktif?.group ?? '',
         judul,
         { compactSuperPage: true },
-      ).join(' › ')
+      )
+  const konteksPonsel = hierarkiPonsel.length > 1 ? hierarkiPonsel.slice(0, -1).join(' › ') : ''
+  const judulUtamaPonsel = hierarkiPonsel[hierarkiPonsel.length - 1] ?? judul
   // Only doctors switch between patients; patients see their own data only.
   const showPatient = PATIENT_PAGES.includes(loc.pathname) && account.role === 'dokter'
   // Beranda ringkas — the user's most-used services (ranked by visit history),
@@ -591,11 +667,13 @@ export function Shell({ children }: { children: ReactNode }) {
     items.filter((n) => !['/', '/settings', '/legal', '/architecture'].includes(n.to)),
   ).slice(0, 8)
   const onHome = loc.pathname === '/'
-  const bodyExposureView = loc.pathname === '/fitness-hub' && new URLSearchParams(loc.search).get('view') === 'body-exposure'
-  const spatialSurface = loc.pathname.startsWith('/body-explorer') || bodyExposureView
+  const spatialSurface = isSpatialSurface(loc.pathname, loc.search)
 
   return (
-    <div className="pmd-spectral-shell relative flex min-h-screen w-full">
+    <div
+      style={spacesOpen ? { zIndex: 50 } : undefined}
+      className={`pmd-spectral-shell relative flex min-h-screen w-full${spacesOpen ? ' z-50' : ''}`}
+    >
       {/* Kop surat untuk cetak/PDF — tampil hanya saat mencetak, di tiap halaman */}
       <div className="print-letterhead">
         <LogoMark size={28} />
@@ -604,7 +682,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <div className="text-[10px] font-semibold uppercase tracking-wider text-neutral-500">Longevity Medical-AI · Official Document</div>
         </div>
       </div>
-      <div className="relative z-10 flex min-w-0 flex-1 flex-col w-full">
+      <div className={`relative ${spacesOpen ? 'z-50' : 'z-10'} flex min-w-0 flex-1 flex-col w-full`}>
         {/* Pita tangkap: selalu ada di tepi atas, tidak pernah ikut menyingkir.
             Inilah yang memanggil bilah kembali — mengandalkan hover pada
             bilahnya sendiri mustahil, karena bilah yang tersembunyi sudah tidak
@@ -614,9 +692,10 @@ export function Shell({ children }: { children: ReactNode }) {
         <header
           ref={pasangBilah}
           data-panacea-command-bar={keadaanBilah}
-          className="kaca panacea-command-bar sticky top-0 z-10 flex items-center justify-between gap-2 rounded-none border-x-0 border-t-0 px-4 py-3 sm:px-5"
+          style={spacesOpen ? { zIndex: 50 } : undefined}
+          className={`kaca panacea-command-bar sticky top-0 ${spacesOpen ? 'z-50' : 'z-10'} flex items-center justify-between gap-1.5 rounded-none border-x-0 border-t-0 px-3 py-3 sm:gap-2 sm:px-5`}
         >
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={() => setSpacesOpen((value) => !value)}
@@ -646,49 +725,44 @@ export function Shell({ children }: { children: ReactNode }) {
               title={judulBilah}
               data-navigation-hierarchy="v1"
             >
-              <span className="sm:hidden">{judulBilahPonsel}</span>
+              <span className="flex min-w-0 flex-col leading-tight sm:hidden">
+                {konteksPonsel && (
+                  <span className="truncate text-[10px] font-medium text-neutral-500 dark:text-neutral-400">
+                    {konteksPonsel} ›
+                  </span>
+                )}
+                <span className="truncate text-[13px] font-bold text-ink dark:text-white">
+                  {judulUtamaPonsel}
+                </span>
+              </span>
               <span className="hidden sm:inline">{judulBilah}</span>
             </h1>
           </div>
 
-          {/* 4 Clean Primary Speed Destinations: Home | Scan | Sync | Profile */}
+          {/* The four superpages: Home | Body | Clinical | For You */}
           <nav aria-label="Primary destinations" className="hidden items-center gap-1 md:flex">
-            {(
-              [
-                { to: '/', label: 'Home', end: true },
-                { to: '/scan', label: 'Scan', end: false },
-                { to: '/sync', label: 'Sync', end: false },
-                { to: '/profile', label: 'Profile', end: false },
-              ] as const
-            ).map((dest) => (
-              <NavLink
-                key={dest.to}
-                to={dest.to}
-                end={dest.end}
-                className={({ isActive }) =>
-                  `inline-flex min-h-[36px] items-center rounded-full px-3 text-xs font-bold transition ${
-                    isActive
+            {SUPER_PAGES.map((page) => {
+              const active = superPageAktif === page.id
+              return (
+                <Link
+                  key={page.id}
+                  to={page.to}
+                  aria-current={active ? 'page' : undefined}
+                  data-superpage-active={active ? 'true' : 'false'}
+                  className={`inline-flex min-h-[40px] items-center rounded-full px-3 text-xs font-bold transition ${
+                    active
                       ? 'bg-emerald-100 text-emerald-900 dark:bg-emerald-500/20 dark:text-emerald-200'
                       : 'text-neutral-700 hover:bg-black/5 hover:text-ink dark:text-slate-200 dark:hover:bg-white/10 dark:hover:text-white'
-                  }`
-                }
-              >
-                {dest.label}
-              </NavLink>
-            ))}
+                  }`}
+                >
+                  {page.label}
+                </Link>
+              )
+            })}
           </nav>
 
           {spacesOpen && (
             <div className="pmd-command-spaces" aria-label="Panacea spaces">
-              <Link
-                to="/"
-                className="pmd-command-space-link"
-                aria-current={homeAktif ? 'page' : undefined}
-                data-superpage-active={homeAktif ? 'true' : 'false'}
-                onClick={() => setSpacesOpen(false)}
-              >
-                <span>Home</span><span aria-hidden>⌂</span>
-              </Link>
               {SUPER_PAGES.map((space) => {
                 const active = superPageAktif === space.id
                 return (
@@ -705,6 +779,9 @@ export function Shell({ children }: { children: ReactNode }) {
                 )
               })}
               <div className="my-1 h-px bg-black/5 dark:bg-white/10" aria-hidden />
+              <NavLink to="/profile" className="pmd-command-space-link" onClick={() => setSpacesOpen(false)}>
+                <span>Profile</span><IconUser size={15} />
+              </NavLink>
               <NavLink to="/settings" className="pmd-command-space-link">
                 <span>Settings</span><IconSettings size={15} />
               </NavLink>
@@ -728,15 +805,29 @@ export function Shell({ children }: { children: ReactNode }) {
             </svg>
           </button>
 
-          <div className="no-scrollbar flex min-w-0 shrink items-center gap-2 overflow-x-auto sm:overflow-visible sm:gap-3">
-            {/* Pesan, dukungan, dan tema pindah ke laci menu -- lihat catatan
-                di atas soal delapan sasaran ketuk dalam satu bilah. Yang
-                tersisa di sini hanya yang benar-benar dipakai setiap hari. */}
-            <NotificationBell />
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+            {/* Pesan, dukungan, tema, dan QR pass di ponsel sudah tersedia lewat menu akun agar bilah 390px muat tanpa terpotong. */}
+            {edenBoleh && (
+              <button
+                type="button"
+                onClick={() => setEdenBuka(true)}
+                // Desktop and tablet only: the 390px bar has no room left (its own note above); on a phone Eden stays one tap away in the menu.
+                className="header-icon-btn hidden h-10 w-10 shrink-0 place-items-center rounded-full text-ink sm:grid"
+                aria-label="Open Eden AI assistant"
+                data-testid="header-eden-btn"
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z" />
+                </svg>
+              </button>
+            )}
+            <Suspense fallback={null}>
+              <NotificationBell />
+            </Suspense>
             <button
               type="button"
               onClick={() => setQrModalOpen('qr')}
-              className="grid h-9 w-9 place-items-center rounded-full border border-black/10 bg-white text-neutral-600 transition-colors hover:text-brand-dark dark:border-white/15 dark:bg-neutral-900 dark:text-neutral-200"
+              className="hidden h-9 w-9 place-items-center rounded-full border border-black/10 bg-white text-neutral-600 transition-colors hover:text-brand-dark dark:border-white/15 dark:bg-neutral-900 dark:text-neutral-200 sm:grid"
               title="QR Health Pass, Code-128 Barcode, Passkey & Data Vault"
               aria-label="Open QR Health Pass and Authenticator"
               data-testid="header-qr-pass-btn"
@@ -762,7 +853,9 @@ export function Shell({ children }: { children: ReactNode }) {
                 terpotong menjadi "Ber…" — lihat catatan di MenuPeran.tsx dan
                 UbinDompet.tsx. */}
             {account.isOwner && (
-              <MenuPeran peran={account.role} daftar={ALL} label={roleLabel} ganti={setMode} />
+              <Suspense fallback={null}>
+                <MenuPeran peran={account.role} daftar={ALL} label={roleLabel} ganti={setMode} />
+              </Suspense>
             )}
             {showPatient && (
               <div
@@ -775,7 +868,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 >
                   {activePatient.name.replace(/^[^ ]+ /, '').slice(0, 2).toUpperCase()}
                 </span>
-                <select
+                <SearchableSelect
                   value={state.activePatientId}
                   onChange={(e) => setActivePatient(e.target.value)}
                   className="max-w-[160px] cursor-pointer bg-transparent text-sm font-semibold outline-none"
@@ -785,7 +878,7 @@ export function Shell({ children }: { children: ReactNode }) {
                       {p.name} · {ageFromDob(p.dob)}y
                     </option>
                   ))}
-                </select>
+                </SearchableSelect>
               </div>
             )}
             {showPatient && (
@@ -802,31 +895,31 @@ export function Shell({ children }: { children: ReactNode }) {
                 ref={userBtnRef}
                 type="button"
                 onClick={() => setUserMenuBuka((prev) => !prev)}
-                className={`group flex items-center gap-2 rounded-full border bg-white py-1 pl-1.5 pr-3 text-xs font-bold shadow-xs transition-all duration-200 hover:border-brand/60 hover:shadow-md hover:ring-2 hover:ring-brand/20 dark:bg-neutral-900 ${
+                className={`group flex min-h-[40px] min-w-[40px] items-center justify-center gap-1.5 rounded-full border bg-white px-1.5 py-1 text-xs font-bold shadow-xs transition-all duration-200 hover:border-brand/60 hover:shadow-md hover:ring-2 hover:ring-brand/20 dark:bg-neutral-900 md:gap-2 md:pl-1.5 md:pr-3 ${
                   userMenuBuka
                     ? 'border-brand ring-2 ring-brand/30 dark:border-brand/70'
                     : 'border-black/10 hover:border-black/20 dark:border-white/15 dark:hover:border-white/30'
                 }`}
                 aria-label="Menu akun dan keluar"
-                title="Akun & Pengaturan (Klik untuk menu)"
+                title={tr('Account & settings')}
                 aria-expanded={userMenuBuka}
               >
                 {/* Avatar dengan titik indikator aktif */}
                 <div className="relative">
                   <span
                     className="grid h-7 w-7 place-items-center rounded-full text-[11px] font-black shadow-inner transition-transform group-hover:scale-105"
-                    style={{ backgroundColor: '#00BF63', color: '#0c1410' }}
+                    style={{ backgroundColor: '#047857', color: '#ffffff' }}
                   >
                     {account.name.slice(0, 2).toUpperCase()}
                   </span>
                   <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-neutral-900" />
                 </div>
 
-                <div className="flex flex-col items-start text-left leading-none">
-                  <span className="max-w-[84px] truncate font-bold text-neutral-800 dark:text-neutral-100 sm:max-w-[110px]">
+                <div className="hidden flex-col items-start text-left leading-none md:flex">
+                  <span className="max-w-[84px] truncate font-bold text-neutral-800 dark:text-neutral-100 md:max-w-[110px]">
                     {account.name.split(' ')[0]}
                   </span>
-                  <span className="hidden text-[9px] font-semibold capitalize text-neutral-400 dark:text-neutral-500 sm:inline">
+                  <span className="text-[9px] font-semibold capitalize text-neutral-400 dark:text-neutral-500">
                     {roleLabel[account.role] ? roleLabel[account.role].split(' ')[0] : account.role}
                   </span>
                 </div>
@@ -852,7 +945,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 <div
                   ref={userMenuPanelRef}
                   role="menu"
-                  aria-label="Menu Akun Pengguna"
+                  aria-label={tr('User account menu')}
                   style={{ top: `${userMenuPos.top}px`, right: `${userMenuPos.right}px` }}
                   className="fixed z-[100] w-72 origin-top-right overflow-hidden rounded-3xl border border-black/10 bg-white p-2 shadow-2xl dark:border-white/15 dark:bg-neutral-900 menu-turun"
                 >
@@ -861,7 +954,7 @@ export function Shell({ children }: { children: ReactNode }) {
                     <div className="relative">
                       <span
                         className="grid h-10 w-10 place-items-center rounded-2xl text-xs font-black shadow-inner"
-                        style={{ backgroundColor: '#00BF63', color: '#0c1410' }}
+                        style={{ backgroundColor: '#047857', color: '#ffffff' }}
                       >
                         {account.name.slice(0, 2).toUpperCase()}
                       </span>
@@ -885,7 +978,7 @@ export function Shell({ children }: { children: ReactNode }) {
                       className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-neutral-700 transition hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800"
                     >
                       <IconUser size={16} className="text-emerald-600 dark:text-emerald-400" />
-                      <span>Profil &amp; Rekam Medis</span>
+                      <span>{tr('Profile & medical records')}</span>
                     </NavLink>
                     <NavLink
                       to="/settings"
@@ -893,52 +986,54 @@ export function Shell({ children }: { children: ReactNode }) {
                       className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-neutral-700 transition hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800"
                     >
                       <IconSettings size={16} className="text-emerald-600 dark:text-emerald-400" />
-                      <span>Pengaturan Akun</span>
+                      <span>{tr('Account settings')}</span>
                     </NavLink>
                     <button
                       type="button"
+                      data-pmd-native="true"
                       onClick={() => {
                         setUserMenuBuka(false)
                         setQrModalOpen('qr')
                       }}
-                      className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-neutral-700 transition hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                      className="flex w-full items-center gap-2.5 rounded-xl bg-transparent px-3 py-2 text-left text-xs font-semibold text-neutral-700 transition hover:bg-neutral-100 dark:text-neutral-200 dark:hover:bg-neutral-800"
                     >
-                      <span className="text-sm">📱</span>
-                      <span>QR Pass, Passkey &amp; Recovery</span>
+                      <IconShield size={16} className="text-emerald-600 dark:text-emerald-400" />
+                      <span>{tr('QR Pass, Passkey & Recovery')}</span>
                     </button>
                   </div>
 
                   {/* Switch Role / Ganti Peran */}
                   <div className="border-t border-black/5 px-2 py-2 dark:border-white/10">
                     <div className="mb-1.5 flex items-center justify-between px-1 text-[10px] font-bold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">
-                      <span>Ganti Peran Aktif</span>
-                      <span className="rounded bg-neutral-100 px-1.5 py-0.5 text-[9px] font-semibold text-neutral-500 dark:bg-neutral-800">Cepat</span>
+                      <span>{tr('Switch active role')}</span>
+                      <span className="rounded bg-neutral-100 px-1.5 py-0.5 text-[9px] font-semibold text-neutral-500 dark:bg-neutral-800">{tr('Quick')}</span>
                     </div>
                     <div className="grid grid-cols-2 gap-1">
                       {([
-                        { r: 'pasien', label: 'Pasien', icon: '🩺' },
-                        { r: 'dokter', label: 'Dokter', icon: '👨‍⚕️' },
-                        { r: 'admin', label: 'Faskes / Klinik', icon: '🏥' },
-                        { r: 'verifikator', label: 'Verifikator', icon: '🔍' },
-                        { r: 'kontributor', label: 'Kontributor', icon: '✍️' },
-                      ] as const).map(({ r, label, icon }) => {
+                        { r: 'pasien', label: tr('Patient'), Icon: IconUser },
+                        { r: 'dokter', label: tr('Doctor'), Icon: IconStethoscope },
+                        { r: 'admin', label: tr('Facility / clinic'), Icon: IconHospital },
+                        { r: 'verifikator', label: tr('Verifier'), Icon: IconSearch },
+                        { r: 'kontributor', label: tr('Contributor'), Icon: IconBook },
+                      ] as const).map(({ r, label, Icon }) => {
                         const isCur = account.role === r
                         return (
                           <button
                             key={r}
                             type="button"
+                            data-pmd-native="true"
                             onClick={() => {
                               setMode(r as Role)
                             }}
-                            className={`flex items-center gap-1.5 rounded-xl px-2 py-1.5 text-[11px] font-semibold transition ${
+                            className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold transition ${
                               isCur
-                                ? 'bg-emerald-50 text-emerald-800 font-bold dark:bg-emerald-950/70 dark:text-emerald-300 ring-1 ring-emerald-500/40'
-                                : 'text-neutral-600 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800'
+                                ? 'bg-emerald-50 font-bold text-emerald-800 ring-1 ring-emerald-500/35 dark:bg-emerald-950/70 dark:text-emerald-300'
+                                : 'bg-transparent text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800'
                             }`}
                           >
-                            <span>{icon}</span>
-                            <span>{label}</span>
-                            {isCur && <span className="ml-auto text-[10px] text-emerald-600 dark:text-emerald-400">✓</span>}
+                            <Icon size={14} className={isCur ? 'text-emerald-600 dark:text-emerald-400' : 'text-neutral-500 dark:text-neutral-400'} />
+                            <span className="truncate">{label}</span>
+                            {isCur && <IconCheck size={12} className="ml-auto shrink-0 text-emerald-600 dark:text-emerald-400" />}
                           </button>
                         )
                       })}
@@ -949,17 +1044,18 @@ export function Shell({ children }: { children: ReactNode }) {
                   <div className="border-t border-black/5 p-1.5 dark:border-white/10">
                     <button
                       type="button"
+                      data-pmd-native="true"
                       onClick={() => {
                         setUserMenuBuka(false)
                         promptInstall()
                       }}
-                      className="flex w-full items-center justify-between rounded-2xl border border-black/5 bg-neutral-50/80 px-3 py-2 text-xs font-bold text-neutral-700 transition hover:bg-neutral-100 hover:border-black/10 dark:border-white/10 dark:bg-neutral-800/60 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                      className="flex w-full items-center justify-between rounded-2xl bg-neutral-100/80 px-3 py-2 text-xs font-semibold text-neutral-700 transition hover:bg-neutral-200/70 dark:bg-neutral-800/60 dark:text-neutral-200 dark:hover:bg-neutral-800"
                     >
                       <div className="flex items-center gap-2">
-                        <span className="text-sm">📲</span>
-                        <span>Pasang Aplikasi (Install App)</span>
+                        <IconPhone size={16} className="text-emerald-600 dark:text-emerald-400" />
+                        <span>{tr('Install App')}</span>
                       </div>
-                      <span className="text-[10px] font-semibold text-neutral-400">PWA</span>
+                      <span className="rounded bg-black/5 px-1.5 py-0.5 text-[10px] font-semibold text-neutral-500 dark:bg-white/10 dark:text-neutral-300">PWA</span>
                     </button>
                   </div>
 
@@ -967,18 +1063,16 @@ export function Shell({ children }: { children: ReactNode }) {
                   <div className="border-t border-black/5 p-1.5 dark:border-white/10">
                     <button
                       type="button"
+                      data-pmd-native="true"
                       onClick={() => {
                         setUserMenuBuka(false)
                         doLogout()
                       }}
-                      className="flex w-full items-center justify-between rounded-2xl border border-rose-200/70 bg-rose-50/80 px-3 py-2.5 text-xs font-bold text-rose-700 transition hover:bg-rose-100 hover:border-rose-300 dark:border-rose-900/50 dark:bg-rose-950/30 dark:text-rose-300 dark:hover:bg-rose-950/60"
-                      aria-label="Log out"
+                      className="flex w-full items-center gap-2 rounded-2xl bg-rose-50/90 px-3 py-2.5 text-xs font-bold text-rose-700 transition hover:bg-rose-100 dark:bg-rose-950/35 dark:text-rose-300 dark:hover:bg-rose-950/60"
+                      aria-label={tr('Log out')}
                     >
-                      <div className="flex items-center gap-2">
-                        <IconLogout size={16} className="text-rose-600 dark:text-rose-400" />
-                        <span>Keluar dari Akun (Log Out)</span>
-                      </div>
-                      <span className="text-[10px] font-semibold text-rose-500/80">Keluar ↵</span>
+                      <IconLogout size={16} className="text-rose-600 dark:text-rose-400" />
+                      <span>{tr('Log out')}</span>
                     </button>
                   </div>
                 </div>,
@@ -987,7 +1081,16 @@ export function Shell({ children }: { children: ReactNode }) {
             </div>
           </div>
         </header>
-        <PencarianGlobal buka={cariBuka} tutup={() => setCariBuka(false)} />
+        {cariBuka && (
+          <Suspense fallback={null}>
+            <PencarianGlobal buka={cariBuka} tutup={() => setCariBuka(false)} />
+          </Suspense>
+        )}
+        {edenBuka && edenBoleh && (
+          <Suspense fallback={null}>
+            {edenChat && <EdenPanel open onClose={() => setEdenBuka(false)} Chat={edenChat} />}
+          </Suspense>
+        )}
 
         {/* Umpan balik tarikan: tanpa ini gestur terasa seperti tidak terjadi
             apa-apa sampai tiba-tiba halaman berkedip. */}
@@ -1015,7 +1118,11 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
         )}
 
-        {onHome && <DailyQuoteBanner />}
+        {onHome && (
+          <Suspense fallback={null}>
+            <DailyQuoteBanner />
+          </Suspense>
+        )}
 
         {/* Isi halaman mengikuti jari saat digeser, lalu memantul pulih. Kelas
             transisi hanya dipasang SETELAH jari diangkat — bila dipasang selagi
@@ -1034,12 +1141,22 @@ export function Shell({ children }: { children: ReactNode }) {
              sudut kanan bawah, dan di sana ia menempati 12-68 px dari dasar
              layar. Dengan 64 px, empat piksel terakhir isi halaman berada
              tepat di bawahnya. */
-          className={`pmd-page-stage pmd-scroll-orchestrator w-full max-w-none flex-1 px-3 py-6 pb-20 sm:px-6 lg:px-8 xl:px-10 lg:pb-6 ${
+          className={`pmd-page-stage pmd-scroll-orchestrator w-full max-w-none flex-1 px-3 py-3.5 pb-24 sm:px-6 md:pb-6 lg:px-8 lg:pt-2.5 lg:pb-3 xl:px-10 ${
             menggeser ? 'geser-ikut' : 'geser-pulih'}`}
           style={geser ? { transform: `translate3d(${geser}px,0,0)` } : undefined}
         >
-          {onHome && account.role === 'owner' && <PeringatanPenyimpanan />}
-          {onHome && <div className="lg:hidden"><InstallBanner /></div>}
+          {onHome && account.role === 'owner' && (
+            <Suspense fallback={null}>
+              <PeringatanPenyimpanan />
+            </Suspense>
+          )}
+          {onHome && (
+            <div className="lg:hidden">
+              <Suspense fallback={null}>
+                <InstallBanner />
+              </Suspense>
+            </div>
+          )}
 
           <div key={`${loc.pathname}:${nonceSegar}`} className="page-enter w-full">
             {children}
@@ -1061,35 +1178,95 @@ export function Shell({ children }: { children: ReactNode }) {
           Di desktop (>= 1024px), navigasi menggunakan Header dan sidebar sesuai standar Dual-Projection. */}
       {['pasien', 'dokter', 'owner'].includes(account.role) && (
         <div className="lg:hidden">
-          <FabNavigasi
-            tersembunyi={keadaanBilah === 'hidden'}
-            onKembali={kembali}
-            tujuan={[
-              { to: '/', label: 'Home', ikon: <IconHome size={19} />, end: true },
-              { to: '/community', label: 'Community', ikon: <IconUsers size={19} /> },
-              { to: '/vitapulse', label: 'VitaPulse', ikon: <IconActivity size={19} /> },
-              { to: '/health-data', label: 'Device', ikon: <IconHeart size={19} /> },
-              { to: '/latihan', label: 'Training', ikon: <IconRun size={19} /> },
-              { to: '/sports-scores', label: 'Skor Langsung', ikon: <IconFlame size={19} /> },
-              { to: '/profile', label: 'Profile', ikon: <IconUser size={19} /> },
-            ]}
-            onCari={() => setCariBuka(true)}
-            onTambah={() => {
-              navigate('/feed')
-              setTimeout(() => window.dispatchEvent(new Event('panacea:compose')), 60)
-            }}
-          />
+          <Suspense fallback={null}>
+            <FabNavigasi
+              tersembunyi={keadaanBilah === 'hidden'}
+              onKembali={kembali}
+              tujuan={[
+                { to: '/', label: 'Home', ikon: <IconHome size={19} />, end: true },
+                { to: '/community', label: 'Community', ikon: <IconUsers size={19} /> },
+                { to: '/vitapulse', label: 'VitaPulse', ikon: <IconActivity size={19} /> },
+                { to: '/health-data', label: 'Device', ikon: <IconHeart size={19} /> },
+                { to: '/latihan', label: 'Training', ikon: <IconRun size={19} /> },
+                { to: '/sports-scores', label: 'Skor Langsung', ikon: <IconFlame size={19} /> },
+                { to: '/profile', label: 'Profile', ikon: <IconUser size={19} /> },
+              ]}
+              onCari={() => setCariBuka(true)}
+              onTambah={() => {
+                navigate('/feed')
+                setTimeout(() => window.dispatchEvent(new Event('panacea:compose')), 60)
+              }}
+            />
+          </Suspense>
         </div>
       )}
 
-      {onHome && ['pasien', 'dokter', 'owner'].includes(account.role) && <><OnboardingTour /><AssessmentPrompt /></>}
+      {onHome && ['pasien', 'dokter', 'owner'].includes(account.role) && (
+        <Suspense fallback={null}>
+          <OnboardingTour />
+          <AssessmentPrompt />
+        </Suspense>
+      )}
 
-      <ContactService buka={bantuanBuka} onTutup={() => setBantuanBuka(false)} />
+      {bantuanBuka && (
+        <Suspense fallback={null}>
+          <ContactService buka={bantuanBuka} onTutup={() => setBantuanBuka(false)} />
+        </Suspense>
+      )}
       {qrModalOpen && (
         <Suspense fallback={null}>
           <QrHealthPassModal open initialTab={qrModalOpen} onClose={() => setQrModalOpen(null)} />
         </Suspense>
       )}
+
+      {/* Global Mobile Bottom Navbar (< 768px): cermin langsung dari 4 superpage Desktop (Home · Body · Clinical · For You) */}
+      {typeof document !== 'undefined' &&
+        !spatialSurface &&
+        !spacesOpen &&
+        createPortal(
+          <nav
+            aria-label="Mobile bottom navigation"
+            data-pmd-unclamped="true"
+            className="pmd-surface-glass fixed inset-x-3 bottom-[max(10px,env(safe-area-inset-bottom))] z-40 grid grid-cols-4 items-center gap-1 rounded-[24px] p-1.5 md:hidden"
+            style={{
+              border: '1px solid var(--separator)',
+              boxShadow: '0 10px 28px rgba(15, 23, 42, 0.14)',
+            }}
+          >
+            {SUPER_PAGES.map((page) => {
+              const Icon = SUPERPAGE_ICONS[page.id]
+              const active = superPageAktif === page.id
+              return (
+                <Link
+                  key={`mobile-nav-${page.id}`}
+                  to={page.to}
+                  aria-current={active ? 'page' : undefined}
+                  data-superpage-active={active ? 'true' : 'false'}
+                  data-pmd-native="true"
+                  className="flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-[18px] px-1 py-1 text-[10px] font-semibold transition-colors focus:outline-none"
+                  style={
+                    active
+                      ? {
+                          backgroundColor: 'var(--surface-primary)',
+                          color: 'var(--accent-brand)',
+                          border: '1px solid var(--separator)',
+                          boxShadow: '0 1px 3px rgba(0, 0, 0, 0.08)',
+                        }
+                      : {
+                          backgroundColor: 'transparent',
+                          color: 'var(--text-secondary)',
+                          border: '1px solid transparent',
+                        }
+                  }
+                >
+                  <Icon size={17} />
+                  <span className="truncate">{page.shortLabel}</span>
+                </Link>
+              )
+            })}
+          </nav>,
+          document.body,
+        )}
     </div>
   )
 }

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useStore } from '../../lib/store'
 import { Prosa } from '../../components/Prosa'
 import { STRUCTURE_REVIEW_CHECKLIST, buildReviewRecord, recordApproves, reviewReadiness, type ReviewDecision, type StructureMethod, type StructureReviewRecord } from '../../domains/body-exposure/engine/structureReview.ts'
+import { SearchableSelect } from '../../components/ui/SearchableSelect'
 
 const BASE = `${import.meta.env.BASE_URL}bodyexposure/`
 const PAGE = 40
@@ -149,9 +150,9 @@ export function DoctorBodyReview() {
 
       <section className="grid gap-3 sm:grid-cols-4" aria-label="Review status">
         <label className="sm:col-span-2"><span className="block text-[9px] font-black uppercase tracking-[.14em] text-white/35">Body</span>
-          <select value={tag} onChange={(e) => setTag(e.target.value)} className="mt-2 min-h-[44px] w-full rounded-lg border border-white/10 bg-white/[.04] px-3 text-sm font-bold">
+          <SearchableSelect value={tag} onChange={(e) => setTag(e.target.value)} className="mt-2 min-h-[44px] w-full rounded-lg border border-white/10 bg-white/[.04] px-3 text-sm font-bold">
             {bodies.map((b) => <option key={b.tag} value={b.tag} className="text-black">{b.label}</option>)}
-          </select></label>
+          </SearchableSelect></label>
         <div className="border-b border-white/10 pb-3"><span className="block text-[9px] font-black uppercase tracking-[.14em] text-white/35">Structures</span><strong className="mt-2 block text-xl tabular-nums">{registry?.rows.length ?? '…'}</strong></div>
         <div className="border-b border-white/10 pb-3"><span className="block text-[9px] font-black uppercase tracking-[.14em] text-white/35">Clinically reviewed</span><strong data-testid="reviewed-count" className="mt-2 block text-xl tabular-nums">{reviewedIds.size}</strong></div>
       </section>
@@ -160,12 +161,12 @@ export function DoctorBodyReview() {
         <div className="flex flex-wrap gap-2">
           <input value={query} onChange={(e) => { setQuery(e.target.value); setPage(0) }} placeholder="Find a structure by name or ID" aria-label="Find a structure"
             className="min-h-[44px] min-w-0 flex-1 rounded-lg border border-white/10 bg-white/[.04] px-3 text-sm outline-none focus:border-white/25" />
-          <select value={system} onChange={(e) => { setSystem(e.target.value); setPage(0) }} aria-label="System" className="min-h-[44px] rounded-lg border border-white/10 bg-white/[.04] px-3 text-sm capitalize">
+          <SearchableSelect value={system} onChange={(e) => { setSystem(e.target.value); setPage(0) }} aria-label="System" className="min-h-[44px] rounded-lg border border-white/10 bg-white/[.04] px-3 text-sm capitalize">
             {systems.map((s) => <option key={s} value={s} className="text-black">{s === 'all' ? 'All systems' : s}</option>)}
-          </select>
-          <select value={filter} onChange={(e) => { setFilter(e.target.value as typeof filter); setPage(0) }} aria-label="Status" className="min-h-[44px] rounded-lg border border-white/10 bg-white/[.04] px-3 text-sm">
+          </SearchableSelect>
+          <SearchableSelect value={filter} onChange={(e) => { setFilter(e.target.value as typeof filter); setPage(0) }} aria-label="Status" className="min-h-[44px] rounded-lg border border-white/10 bg-white/[.04] px-3 text-sm">
             <option value="all" className="text-black">All structures</option><option value="open" className="text-black">Not reviewed</option><option value="reviewed" className="text-black">Reviewed</option><option value="model" className="text-black">Machine-segmented</option>
-          </select>
+          </SearchableSelect>
         </div>
         <ul className="divide-y divide-white/10 border-y border-white/10">
           {shown.map((r) => (
