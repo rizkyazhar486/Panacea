@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { WorkingDraft } from '../adapters/offlineCareRepository.ts'
 import type { OfflineEncounter, SoapDraft, SoapPlanCategory, VitalSigns } from '../model/types.ts'
 import { emptySoapDraft, parseVitalInput, validateSoapDraft, type ValidationIssue } from '../model/validation.ts'
 import type { Strings } from './strings.ts'
@@ -19,18 +20,32 @@ function issueText(s: Strings, i: ValidationIssue): string {
 interface Props {
   s: Strings
   encounter?: OfflineEncounter
+  /** Isian yang belum disimpan dari sebelum layar terkunci atau halaman dimuat ulang. */
+  restored?: WorkingDraft
+  onWorking(draft: SoapDraft, vitalText: Record<string, string>): void
   onSave(draft: SoapDraft): Promise<ValidationIssue[] | null>
   onClose(): void
   newId(): string
 }
 
-export function EncounterEditor({ s, encounter, onSave, onClose, newId }: Props) {
-  const [draft, setDraft] = useState<SoapDraft>(() => structuredClone(encounter?.draft ?? emptySoapDraft()))
-  const [vitalText, setVitalText] = useState<Record<string, string>>(() =>
+const WORKING_DELAY_MS = 400
+
+export function EncounterEditor({ s, encounter, restored, onWorking, onSave, onClose, newId }: Props) {
+  const [draft, setDraft] = useState<SoapDraft>(() => structuredClone(restored?.draft ?? encounter?.draft ?? emptySoapDraft()))
+  const [vitalText, setVitalText] = useState<Record<string, string>>(() => restored?.vitalText ??
     Object.fromEntries(VITAL_FIELDS.map(([k]) => [k, draft.objective.vitals[k] === undefined ? '' : String(draft.objective.vitals[k])])))
   const [issues, setIssues] = useState<ValidationIssue[]>([])
   const [busy, setBusy] = useState(false)
   const [savedAt, setSavedAt] = useState<string | null>(null)
+  const loaded = useRef({ draft, vitalText })
+  const workingTimer = useRef<number | undefined>(undefined)
+
+  // Simpan otomatis isian yang berubah ke brankas (belum menjadi kunjungan, belum masuk antrean sinkron).
+  useEffect(() => {
+    if (loaded.current.draft === draft && loaded.current.vitalText === vitalText) return
+    workingTimer.current = window.setTimeout(() => onWorking(draft, vitalText), WORKING_DELAY_MS)
+    return () => window.clearTimeout(workingTimer.current)
+  }, [draft, vitalText])
 
   const parsed = useMemo(() => {
     const vitals: VitalSigns = {}
@@ -52,6 +67,7 @@ export function EncounterEditor({ s, encounter, onSave, onClose, newId }: Props)
     const all = [...parsed.bad, ...validateSoapDraft(next)]
     setIssues(all)
     if (all.length) return
+    window.clearTimeout(workingTimer.current)
     setBusy(true)
     const res = await onSave(next)
     setBusy(false)
@@ -77,6 +93,7 @@ export function EncounterEditor({ s, encounter, onSave, onClose, newId }: Props)
         <button type="button" className="nu-btn nu-btn--primary" onClick={save} disabled={busy}>{s.saveVisit}</button>
       </header>
       <p className="nu-note">{s.draftNote}</p>
+      {restored && !savedAt && <p className="nu-toast" role="status">{s.restoredNote}</p>}
       {savedAt && <p className="nu-toast" role="status">✓ {s.saved} · {savedAt}</p>}
 
       <fieldset className="nu-card nu-soap nu-soap--s">

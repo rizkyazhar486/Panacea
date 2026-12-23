@@ -1,5 +1,6 @@
 // Klinik Lapangan PanaceaMed (Project Nusantara): satu layar, alur minimal yang tetap jalan tanpa internet dan tanpa AI.
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { WorkingDraft } from '../adapters/offlineCareRepository.ts'
 import { summarize } from '../engine/outbox.ts'
 import { EncounterEditor } from './EncounterEditor.tsx'
 import { ConflictView } from './ConflictView.tsx'
@@ -44,7 +45,7 @@ export function NusantaraApp({ apiBase }: { apiBase: string }) {
   const s = useMemo(() => pickStrings(typeof navigator === 'undefined' ? 'id' : navigator.language), [])
   const oc = useOfflineCare(apiBase)
   const shellReady = useOfflineShellReady()
-  const [editing, setEditing] = useState<{ patientId: string; encounterId?: string; key: string } | null>(null)
+  const [editing, setEditing] = useState<{ patientId: string; encounterId?: string; key: string; restored?: WorkingDraft } | null>(null)
   const [lockError, setLockError] = useState<string | null>(null)
   const [deviceLabel, setDeviceLabel] = useState('')
   const [notice, setNotice] = useState<string | null>(null)
@@ -61,9 +62,22 @@ export function NusantaraApp({ apiBase }: { apiBase: string }) {
   useEffect(() => {
     const r = oc.lastReport
     if (!r) return
-    const map: Partial<Record<typeof r.outcome, string>> = { needs_login: s.needsLogin, device_revoked_wiped: s.revokedWiped, server_error: s.serverError, not_enrolled: s.notEnrolled, wrong_account: s.wrongAccount, device_unknown: s.deviceUnknown }
+    const map: Partial<Record<typeof r.outcome, string>> = { needs_login: s.needsLogin, device_revoked_wiped: s.revokedWiped, server_error: s.serverError, not_enrolled: s.notEnrolled, offline: s.syncInterrupted, wrong_account: s.wrongAccount, device_unknown: s.deviceUnknown }
     setNotice(map[r.outcome] ?? null)
   }, [oc.lastReport, s])
+
+  // Terkunci: formulir ditutup. Terbuka lagi: isian yang belum disimpan dipulihkan dari brankas terenkripsi.
+  useEffect(() => {
+    if (oc.phase !== 'ready') { setEditing(null); return }
+    let batal = false
+    void oc.repo.current?.getWorkingDraft().then((w) => {
+      if (!batal && w) setEditing({ patientId: w.patientId, encounterId: w.encounterId, key: `restored:${w.updatedAt}`, restored: w })
+    }).catch(() => {})
+    return () => { batal = true }
+  }, [oc.phase, oc.repo])
+
+  const { repo: repoRef } = oc
+  const keepWorking = useCallback((w: WorkingDraft | null) => { void repoRef.current?.setWorkingDraft(w).catch(() => {}) }, [repoRef])
 
   if (oc.phase === 'loading') return <main className="nu-lock"><p className="nu-muted">…</p></main>
   if (oc.phase === 'unsupported') return <main className="nu-lock"><h1>{s.appTitle}</h1><p className="nu-error">IndexedDB / WebCrypto unavailable in this browser.</p></main>
@@ -103,7 +117,7 @@ export function NusantaraApp({ apiBase }: { apiBase: string }) {
         {ws?.device ? (
           <div className="nu-sync__row">
             <small className="nu-muted">{s.enrolled} {ws.device.label} · {s.lastSync}: {ws.device.lastSyncAt ? new Date(ws.device.lastSyncAt).toLocaleString() : s.never}</small>
-            <button type="button" className="nu-btn nu-btn--primary" disabled={oc.syncing || !oc.online} onClick={() => void oc.sync()}>{oc.syncing ? s.syncing : s.syncNow}</button>
+            <button type="button" className="nu-btn nu-btn--primary" disabled={oc.syncing || !oc.online} onClick={() => void oc.sync(true)}>{oc.syncing ? s.syncing : s.syncNow}</button>
           </div>
         ) : (
           <form className="nu-sync__enroll" onSubmit={async (e) => {
@@ -134,11 +148,13 @@ export function NusantaraApp({ apiBase }: { apiBase: string }) {
       ))}
 
       {editing ? (
-        <EncounterEditor key={editing.key} s={s} encounter={editingEncounter} newId={() => crypto.randomUUID()}
-          onClose={() => setEditing(null)}
+        <EncounterEditor key={editing.key} s={s} encounter={editingEncounter} restored={editing.restored} newId={() => crypto.randomUUID()}
+          onWorking={(draft, vitalText) => keepWorking({ patientId: editing.patientId, encounterId: editing.encounterId, draft, vitalText, updatedAt: new Date().toISOString() })}
+          onClose={() => { keepWorking(null); setEditing(null) }}
           onSave={async (draft) => {
             const r = await repo.saveEncounter({ id: editing.encounterId, patientId: editing.patientId, draft }, new Date().toISOString())
             if (!r.ok) return r.issues
+            keepWorking(null)
             setEditing({ ...editing, encounterId: r.encounter.id })
             await oc.refresh()
             if (oc.online) void oc.sync()
