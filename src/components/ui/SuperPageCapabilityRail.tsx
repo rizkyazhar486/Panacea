@@ -77,16 +77,13 @@ function RailGlyph({ glyph }: { glyph: FeatureGlyphId }) {
   )
 }
 
-function RailMiniChart({ kind, values, pct, color }: { kind: FeatureChartKind; values: readonly number[]; pct: number; color: string }) {
+function RailMiniChart({ kind, values, color }: { kind: FeatureChartKind; values: readonly number[]; color: string }) {
   if (kind === 'ring') {
     const r = 8
-    const c = 2 * Math.PI * r
-    const dash = (pct / 100) * c
     return (
       <svg viewBox="0 0 42 20" width="40" height="18" aria-hidden="true">
         <circle cx="11" cy="10" r={r} fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="2.4" />
-        <circle cx="11" cy="10" r={r} fill="none" stroke={color} strokeWidth="2.4" strokeDasharray={`${dash.toFixed(1)} ${c.toFixed(1)}`} transform="rotate(-90 11 10)" />
-        <text x="23" y="13" fill={color} fontSize="8" fontWeight="800" fontFamily="monospace">{pct}%</text>
+        <circle cx="11" cy="10" r={r} fill="none" stroke={color} strokeWidth="2.4" strokeDasharray="5 3.38" />
       </svg>
     )
   }
@@ -257,7 +254,7 @@ export function SuperPageCapabilityRail({ domain, initialLimit = 24 }: { domain:
                     <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-black/8 bg-white dark:border-white/15 dark:bg-black/40" style={{ color: config.accent }}>
                       <RailGlyph glyph={vis.glyph} />
                     </span>
-                    <RailMiniChart kind={vis.chartKind} values={vis.chartValues} pct={vis.gaugePct} color={config.accent} />
+                    <RailMiniChart kind={vis.chartKind} values={vis.chartValues} color={config.accent} />
                   </div>
                   <span className="sr-only">{feature.grup}</span>
                   <strong className="mt-1.5 line-clamp-1 text-[11px] font-semibold leading-tight text-slate-800 transition-colors group-hover:text-[#00a857] dark:text-white/90">

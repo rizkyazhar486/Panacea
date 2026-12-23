@@ -212,6 +212,30 @@ assert.equal(renalBad.ok, false)
     assert.equal(normal.provenance.clinicallyReviewed, false)
   }
 
+  // Reachable slider combinations. A failed cascade must withhold every dependent result.
+  const settings = {
+    fio2Fraction: 0.21, barrierThicknessUm: 0.5, edvMl: 160, esvMl: 50, svrDynSecPerCm5: 2400,
+    fastingGlucoseMgPerDl: 100, fastingInsulinUuPerMl: 20,
+  }
+  const unavailable = computeCoupledOrganCascade(settings)
+  assert.equal(unavailable.ok, false)
+  assert.equal('metabolic' in unavailable, false)
+  const zero = computeCoupledOrganCascade({ ...settings, edvMl: 70 })
+  assert.equal(zero.ok, true)
+  if (zero.ok) {
+    assert.equal(zero.renal.coupledGfrMlPerMin, 0)
+    assert.equal(zero.metabolic.filteredGlucoseLoadMgPerMin, 0)
+    assert.equal(zero.metabolic.impliedRenalThresholdMgPerDl, null)
+  }
+  const restored = computeCoupledOrganCascade({ ...settings, edvMl: 120, svrDynSecPerCm5: 1280 })
+  assert.equal(restored.ok, true)
+  if (restored.ok) {
+    assert.equal(restored.metabolic.homaIr, 4.94)
+    assert.equal(restored.metabolic.filteredGlucoseLoadMgPerMin, restored.renal.coupledGfrMlPerMin)
+    assert.equal(restored.metabolic.provenance.clinicallyReviewed, false)
+  }
+  assert.equal(computeCoupledOrganCascade({ ...settings, edvMl: 120, svrDynSecPerCm5: 1280, fastingInsulinUuPerMl: NaN }).ok, false)
+
   // Pathological 1: Alveolar fibrosis/edema (barrier 0.5 -> 2.5 um) lowers PaO2, SaO2, CaO2, and DO2 monotonically
   const edema = computeCoupledOrganCascade({
     fio2Fraction: 0.21, barrierThicknessUm: 2.5, edvMl: 120, esvMl: 50, svrDynSecPerCm5: 1280,
