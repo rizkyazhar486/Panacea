@@ -19,8 +19,9 @@ function near(actual, expected, tolerance, label) {
 }
 
 export function compareContact(native, officialBySource) {
-  if (native?.schema_version !== 1 || !Array.isArray(native.assets) || native.assets.length !== 2) throw new Error('invalid Blender report')
+  if (![1, 2].includes(native?.schema_version) || !Array.isArray(native.assets) || native.assets.length !== 2) throw new Error('invalid Blender report')
   const seen = new Set()
+  let namedMetricPairs = 0
   const differences = { floor_m: 0, speed_m_s: 0, slide_mm: 0, metric_pairs: 0 }
   for (const asset of native.assets) {
     if (seen.has(asset.source)) throw new Error('duplicate native source')
@@ -33,11 +34,20 @@ export function compareContact(native, officialBySource) {
       same(a.frames, b.frames, `${clip} frames`)
       same(a.loop_closed_duplicate_end_frame_dropped, b.loop_closed_duplicate_end_frame_dropped, `${clip} loop`)
       differences.floor_m = Math.max(differences.floor_m, near(a.floor_m, b.floor_m, lengthToleranceM, `${clip} floor`))
-      for (const kind of kinds) {
+      for (const kind of (native.schema_version === 2 ? [...kinds, 'heelCalcaneus', 'ballMT1'] : kinds)) {
         const left = a[kind], right = b[kind]
         if (!left || !right) throw new Error(`missing ${clip} ${kind}`)
+        const named = kind === 'heelCalcaneus' || kind === 'ballMT1'
+        if (named) {
+          same(left.landmark, right.landmark, clip + ' ' + kind + ' landmark identity')
+          same(left.landmark?.available_by_side, { L: true, R: true }, clip + ' ' + kind + ' bilateral availability')
+        }
         same(left.phases_by_side, right.phases_by_side, `${clip} ${kind} phase windows`)
         same(left.stance_phases, right.stance_phases, `${clip} ${kind} phase count`)
+        if (named && !(clip === 'RUN' && kind === 'heelCalcaneus') &&
+            (!left.stance_phases || !left.phases_by_side?.L?.length || !left.phases_by_side?.R?.length)) {
+          throw new Error(`${clip} ${kind}: missing required bilateral stance evidence`)
+        }
         if (!left.stance_phases) {
           if ('slide_rms_mm' in left || 'slide_rms_mm' in right) throw new Error(`${clip} ${kind}: invented no-stance metric`)
           continue
@@ -48,10 +58,12 @@ export function compareContact(native, officialBySource) {
           differences.slide_mm = Math.max(differences.slide_mm, near(left[field], right[field], slideToleranceMm, `${clip} ${kind} ${field}`))
         }
         differences.metric_pairs += 1
+        if (named) namedMetricPairs += 1
       }
     }
   }
   if (Object.keys(officialBySource).length !== seen.size) throw new Error('unexpected source-bound report')
+  if (native.schema_version === 2) differences.named_metric_pairs = namedMetricPairs
   return differences
 }
 
