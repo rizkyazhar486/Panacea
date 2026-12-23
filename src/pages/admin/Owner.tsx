@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useStore, uid, PLATFORM_FEE, TOKEN_TO_IDR, OWNER_EMAIL } from '../../lib/store'
 import { Card, SectionTitle, Badge, Button, inputClass, SkeletonRows } from '../../components/ui'
 import { IconChartUp, IconToken, IconUsers, IconStore, IconShield, IconPlus, IconLock, IconCheck, IconBell, IconSend, IconSparkle } from '../../components/icons'
-import { api, backendEnabled, type AuditEntry, type DoctorRow, type Stats, type ManualTopup, type Application, type UserDirectoryRow, type FeedbackEntry } from '../../lib/api'
+import { api, backendEnabled, type AuditEntry, type DoctorRow, type Stats, type ManualTopup, type WithdrawalRow, type Application, type UserDirectoryRow, type FeedbackEntry } from '../../lib/api'
 import { tr } from '../../lib/i18n'
 import { useBahasa } from '../../lib/useBahasa'
 
@@ -55,6 +55,8 @@ export function Owner() {
       {backendEnabled && <ApplicationsPanel />}
 
       {backendEnabled && <ManualTopupPanel />}
+
+      {backendEnabled && isOwner && <WithdrawalReconcilePanel />}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat icon={<IconWalletDot />} label="Subscriptions" value={`${subsRevenue} PNC`} sub="recurring" />
@@ -124,12 +126,13 @@ export function Owner() {
 function CompliancePanel() {
   const [audit, setAudit] = useState<AuditEntry[] | null>(null)
   const [sehat, setSehat] = useState<{ configured: boolean; env: string; note: string } | null>(null)
+  const [sehatErr, setSehatErr] = useState('')
   const [err, setErr] = useState('')
 
   useEffect(() => {
     if (!backendEnabled) return
     api.audit().then(setAudit).catch(() => setErr('Failed to load audit log (requires an active server).'))
-    api.satusehatStatus().then(setSehat).catch(() => {})
+    api.satusehatStatus().then(setSehat).catch(() => setSehatErr('Failed to load SATUSEHAT status from the server.'))
   }, [])
 
   const actionLabel: Record<string, string> = {
@@ -147,13 +150,17 @@ function CompliancePanel() {
           icon={<IconShield size={20} />}
           title="SATUSEHAT — Ministry of Health Interoperability"
           subtitle="Permenkes 24/2022 · FHIR R4 data exchange"
-          right={<Badge tone={sehat?.configured ? 'brand' : 'high'}>{sehat?.configured ? 'Connected' : 'Not configured'}</Badge>}
+          right={
+            <Badge tone={sehatErr ? 'critical' : !sehat ? 'neutral' : sehat.configured ? 'brand' : 'high'}>
+              {sehatErr ? 'Unavailable' : !sehat ? (backendEnabled ? 'Loading…' : 'Offline') : sehat.configured ? 'Connected' : 'Not configured'}
+            </Badge>
+          }
         />
         <div className="flex items-start gap-2 rounded-xl bg-neutral-50 p-3 text-sm text-neutral-600">
-          <span className={`mt-0.5 h-2.5 w-2.5 shrink-0 rounded-full ${sehat?.configured ? 'bg-brand' : 'bg-amber-400'}`} />
+          <span className={`mt-0.5 h-2.5 w-2.5 shrink-0 rounded-full ${sehatErr ? 'bg-red-500' : sehat?.configured ? 'bg-brand' : 'bg-amber-400'}`} />
           <div>
-            <div>{sehat?.note ?? (backendEnabled ? 'Loading status…' : 'Server not active.')}</div>
-            <div className="mt-0.5 text-[11px] text-neutral-500">Environment: {sehat?.env ?? 'sandbox'} · set SATUSEHAT_CLIENT_ID/SECRET on the server to enable.</div>
+            <div role={sehatErr ? 'alert' : undefined}>{sehatErr || (sehat?.note ?? (backendEnabled ? 'Loading status…' : 'Server not active.'))}</div>
+            <div className="mt-0.5 text-[11px] text-neutral-500">Environment: {sehat?.env ?? 'unknown'} · set SATUSEHAT_CLIENT_ID/SECRET on the server to enable.</div>
           </div>
         </div>
       </Card>
@@ -190,9 +197,14 @@ function CompliancePanel() {
 // Live platform metrics from the backend, refreshed on mount + every 30s.
 function RealtimeStats() {
   const [s, setS] = useState<Stats | null>(null)
+  const [err, setErr] = useState('')
+  const load = () => {
+    api.stats()
+      .then((next) => { setS(next); setErr('') })
+      .catch(() => setErr('Failed to load live statistics from the server.'))
+  }
   useEffect(() => {
     if (!backendEnabled) return
-    const load = () => api.stats().then(setS).catch(() => {})
     load()
     const id = setInterval(load, 30_000)
     return () => clearInterval(id)
@@ -212,10 +224,33 @@ function RealtimeStats() {
 
   return (
     <Card>
-      <SectionTitle icon={<IconChartUp size={20} />} title="Real-time Statistics" subtitle="Automatically refreshed every 30 seconds" right={<span className="flex items-center gap-1 text-[11px] font-bold text-brand-dark"><span className="h-2 w-2 animate-pulse rounded-full bg-brand" /> live</span>} />
-      {!s ? (
+      <SectionTitle
+        icon={<IconChartUp size={20} />}
+        title="Real-time Statistics"
+        subtitle="Automatically refreshed every 30 seconds"
+        right={
+          err ? (
+            <span className="flex items-center gap-1 text-[11px] font-bold text-red-600">
+              <span className="h-2 w-2 rounded-full bg-red-500" /> {s ? 'stale' : 'unavailable'}
+            </span>
+          ) : s ? (
+            <span className="flex items-center gap-1 text-[11px] font-bold text-brand-dark">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-brand" /> live
+            </span>
+          ) : (
+            <span className="text-[11px] font-semibold text-neutral-500">loading…</span>
+          )
+        }
+      />
+      {err && (
+        <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+          <span>{err}</span>
+          <button type="button" onClick={load} className="underline">Retry</button>
+        </div>
+      )}
+      {!s && !err ? (
         <SkeletonRows rows={2} />
-      ) : (
+      ) : !s ? null : (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             {tiles.map((t) => (
@@ -608,8 +643,13 @@ function FeedbackInboxPanel() {
   function load() { api.listFeedback().then(setRows).catch(() => setErr('Failed to load (requires an Owner account).')) }
   useEffect(load, [])
   async function markRead(id: string) {
-    setRows((rs) => rs && rs.map((r) => (r.id === id ? { ...r, read: true } : r)))
-    try { await api.markFeedbackRead(id) } catch { /* ignore */ }
+    setErr('')
+    try {
+      await api.markFeedbackRead(id)
+      setRows((rs) => rs && rs.map((r) => (r.id === id ? { ...r, read: true } : r)))
+    } catch {
+      setErr('Could not mark message as read on the server — please retry.')
+    }
   }
   const unread = (rows ?? []).filter((r) => !r.read)
   return (
@@ -766,6 +806,126 @@ function ManualTopupPanel() {
               <div key={r.id} className="flex items-center justify-between rounded-lg border border-neutral-100 px-3 py-1.5 text-xs">
                 <span>{r.name} · {r.amountPnc} PNC</span>
                 <Badge tone={r.status === 'approved' ? 'brand' : 'critical'}>{r.status === 'approved' ? 'Approved' : 'Rejected'}</Badge>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </Card>
+  )
+}
+
+function WithdrawalReconcilePanel() {
+  const [rows, setRows] = useState<WithdrawalRow[] | null>(null)
+  const [busy, setBusy] = useState('')
+  const [err, setErr] = useState('')
+  const [notes, setNotes] = useState<Record<string, { ref?: string; reason?: string }>>({})
+
+  function load() {
+    setErr('')
+    api.listWithdrawals()
+      .then(setRows)
+      .catch((e) => {
+        setRows([])
+        setErr(e instanceof Error && e.message === 'withdrawal_storage_unavailable'
+          ? 'Withdrawal ledger storage is unavailable right now.'
+          : 'Failed to load withdrawals (requires an Owner account).')
+      })
+  }
+  useEffect(load, [])
+
+  async function reconcile(row: WithdrawalRow, action: 'confirm_paid' | 'confirm_failed_refund') {
+    const draft = notes[row.id] ?? {}
+    const reason = (draft.reason ?? '').trim()
+    const referenceNo = (draft.ref ?? '').trim()
+    if (action === 'confirm_failed_refund' && !reason) {
+      setErr('Enter a verified failure reason before issuing a refund.')
+      return
+    }
+    setBusy(row.id)
+    setErr('')
+    try {
+      await api.reconcileWithdrawal(row.id, {
+        action,
+        ...(referenceNo ? { referenceNo } : {}),
+        ...(reason ? { reason } : {}),
+      })
+      load()
+    } catch (e) {
+      const code = e instanceof Error ? e.message : ''
+      if (code === 'invalid_state_transition') setErr('This withdrawal was already finalized by another operator.')
+      else if (code === 'reason_required') setErr('A verified failure reason is required to refund.')
+      else if (code === 'withdrawal_storage_unavailable') setErr('Withdrawal ledger storage is unavailable; no changes were made.')
+      else setErr('Reconciliation failed; check server logs before retrying.')
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const openStatuses = new Set<WithdrawalRow['status']>(['reserved', 'pending_reconciliation', 'queued', 'manual'])
+  const open = (rows ?? []).filter((r) => openStatuses.has(r.status))
+  const settled = (rows ?? []).filter((r) => !openStatuses.has(r.status)).slice(0, 10)
+  const toneFor = (s: WithdrawalRow['status']) =>
+    s === 'processed' ? 'brand' : s === 'failed_refunded' ? 'critical' : s === 'pending_reconciliation' ? 'critical' : 'high'
+
+  return (
+    <Card>
+      <SectionTitle
+        icon={<IconShield size={20} />}
+        title="Withdrawals — Reconciliation"
+        subtitle="Verify uncertain or queued payouts against Iris/bank settlement before finalizing"
+        right={<Badge tone={open.length ? 'high' : 'brand'}>{open.length} open</Badge>}
+      />
+      {err && <p className="mb-2 text-xs font-semibold text-accent" role="alert">{err}</p>}
+      {!rows && !err && <SkeletonRows rows={2} />}
+      {rows && open.length === 0 && !err && <p className="text-sm text-neutral-500">No open withdrawals require reconciliation.</p>}
+      <div className="space-y-2.5">
+        {open.map((r) => {
+          const draft = notes[r.id] ?? {}
+          return (
+            <div key={r.id} className="space-y-2 rounded-xl border border-amber-200 bg-amber-50/70 p-3 dark:border-amber-500/30 dark:bg-amber-950/20">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-sm font-bold">{r.userEmail} · {r.amountPnc} PNC (Rp{r.amountIdr.toLocaleString('id-ID')})</div>
+                  <div className="text-xs text-neutral-600 dark:text-neutral-300">{r.bank} · {r.accountNumber} · {r.accountHolder}{r.referenceNo ? ` · Ref ${r.referenceNo}` : ''}</div>
+                </div>
+                <Badge tone={toneFor(r.status)}>{r.status}</Badge>
+              </div>
+              {r.detail && <p className="text-xs text-neutral-600 dark:text-neutral-300">{r.detail}</p>}
+              <div className="grid gap-2 sm:grid-cols-2">
+                <input
+                  className={inputClass}
+                  placeholder="Provider/bank reference (for paid)"
+                  value={draft.ref ?? ''}
+                  onChange={(e) => setNotes((prev) => ({ ...prev, [r.id]: { ...prev[r.id], ref: e.target.value } }))}
+                />
+                <input
+                  className={inputClass}
+                  placeholder="Verified reason (required for refund)"
+                  value={draft.reason ?? ''}
+                  onChange={(e) => setNotes((prev) => ({ ...prev, [r.id]: { ...prev[r.id], reason: e.target.value } }))}
+                />
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button onClick={() => void reconcile(r, 'confirm_paid')} disabled={busy === r.id} className="!px-3 !py-1.5 text-xs">
+                  <IconCheck size={14} /> Confirm Paid
+                </Button>
+                <Button variant="outline" onClick={() => void reconcile(r, 'confirm_failed_refund')} disabled={busy === r.id} className="!px-3 !py-1.5 text-xs">
+                  Confirm Failed &amp; Refund
+                </Button>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+      {settled.length > 0 && (
+        <div className="mt-4">
+          <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-neutral-500">Recently Finalized</div>
+          <div className="space-y-1">
+            {settled.map((r) => (
+              <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-neutral-100 px-3 py-1.5 text-xs dark:border-white/10">
+                <span>{r.userEmail} · {r.amountPnc} PNC{r.referenceNo ? ` · ${r.referenceNo}` : ''}</span>
+                <Badge tone={toneFor(r.status)}>{r.status}</Badge>
               </div>
             ))}
           </div>

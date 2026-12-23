@@ -53,6 +53,10 @@ export interface OrganModel {
   jumlahBagian?: number
   /** Jalur di bawah public/, bila berkasnya bukan organs-atlas/<id>.glb. */
   berkas?: string
+  /** Optional exact source-node allowlist for a standalone regional view. */
+  visibleSourceNodes?: readonly string[]
+  referenceLabel?: string
+  referenceDetails?: string
 }
 
 /** Folder publik tempat berkas .glb organ ini berada. */
@@ -220,13 +224,55 @@ const UTAMA: OrganModel[] = [
   { id: 'obgin', focusKey: 'obgin', label: 'Female pelvis', scientificName: 'Pelvis feminina', accent: '#c58f9a', illustrated: false, hotspots: [], sumber: 'hubmap', jumlahBagian: 9, berkas: 'atlas/obgin.glb' },
 ]
 
-/** Setiap potongan rujukan yang boleh ditampilkan sebagai organ dari dekat. */
-export function daftarModelRujukan(): OrganModel[] {
+export const BP3D_DIRECT_SA_IDS = new Set([
+  'dentition',
+  'orbital-nerves',
+  'pancreas-ducts',
+  'brainstem-limbic',
+  'intestinal-tract',
+  'thymus',
+  'male-reproductive',
+])
+
+const DAFTAR_MODEL_RUJUKAN: OrganModel[] = (() => {
   const sudah = new Set(UTAMA.map((m) => m.focusKey))
   return [
     ...UTAMA,
+    {
+      id: 'pancreas-ducts', focusKey: 'pancreas', label: 'Pankreas', scientificName: 'Pancreas · Ductus pancreaticus',
+      accent: '#d8b46e', illustrated: false, hotspots: [], sumber: 'bodyparts3d', jumlahBagian: 8,
+    },
+    {
+      id: 'brainstem-limbic', focusKey: null, label: 'Batang otak', scientificName: 'Truncus encephali · Cerebellum · Diencephalon',
+      accent: '#9a78c2', illustrated: false, hotspots: [], sumber: 'bodyparts3d', jumlahBagian: 18,
+    },
+    {
+      id: 'intestinal-tract', focusKey: 'small-intestine', label: 'Usus', scientificName: 'Tractus gastrointestinalis',
+      accent: '#d78b77', illustrated: false, hotspots: [], sumber: 'bodyparts3d', jumlahBagian: 62,
+    },
+    {
+      id: 'thymus', focusKey: null, label: 'Timus', scientificName: 'Thymus',
+      accent: '#d8b58a', illustrated: false, hotspots: [], sumber: 'bodyparts3d', jumlahBagian: 2,
+    },
+    {
+      id: 'male-reproductive', focusKey: null, label: 'Prostat–testis', scientificName: 'Organa genitalia masculina interna',
+      accent: '#c58f9a', illustrated: false, hotspots: [], sumber: 'bodyparts3d', jumlahBagian: 8,
+    },
+    {
+      id: 'dentition', focusKey: null, label: 'Gigi & gusi', scientificName: 'Dentes et gingiva',
+      accent: '#da9086', illustrated: false, hotspots: [], sumber: 'bodyparts3d', jumlahBagian: 30,
+    },
+    {
+      id: 'orbital-nerves', focusKey: null, label: 'Saraf orbita', scientificName: 'Nervus ophthalmicus · Ganglion ciliare',
+      accent: '#54dbdf', illustrated: false, hotspots: [], sumber: 'bodyparts3d', jumlahBagian: 28,
+    },
     ...ORGAN_ATLAS.filter((m) => m.sumber === 'bodyparts3d' && !sudah.has(m.focusKey)),
   ]
+})()
+
+/** Setiap potongan rujukan yang boleh ditampilkan sebagai organ dari dekat. */
+export function daftarModelRujukan(): OrganModel[] {
+  return DAFTAR_MODEL_RUJUKAN
 }
 
 export function modelForFocus(focusKey: string): OrganModel | undefined {
@@ -235,8 +281,10 @@ export function modelForFocus(focusKey: string): OrganModel | undefined {
 
 /** Satu baris di layar pertama. Lisensi lengkap ada di catatanModel dan di bagian sumber. */
 export function barisAsal(m: OrganModel): string {
+  if (BP3D_DIRECT_SA_IDS.has(m.id)) return 'Model referensi · laki-laki dewasa · BodyParts3D 4.0 · CC BY-SA 2.1 JP'
   const n = m.jumlahBagian
   const hitung = n == null ? '' : `${n} structures · `
+  if (m.referenceLabel) return hitung + m.referenceLabel
   if (m.sumber === 'z-anatomy') return `${hitung}Z-Anatomy · not this person · revision unpinned`
   if (m.sumber === 'hubmap') return `${hitung}Visible Human female · not this person · revision unpinned`
   if (m.sumber === 'bodyparts3d') return `${hitung}BodyParts3D · not this person · revision unpinned`
@@ -245,8 +293,10 @@ export function barisAsal(m: OrganModel): string {
 
 /** Satu kalimat asal, sesuai berkas yang benar-benar dimuat. */
 export function catatanModel(m: OrganModel): string {
+  if (BP3D_DIRECT_SA_IDS.has(m.id)) return 'Model referensi · laki-laki dewasa · BodyParts3D 4.0 · CC BY-SA 2.1 JP'
   const n = m.jumlahBagian
   const hitung = n == null ? '' : n === 1 ? 'One named structure. ' : `${n} named structures. `
+  if (m.referenceDetails) return hitung + m.referenceDetails
   const batas = 'It is not this person’s anatomy, and the source revision of the cut is not pinned.'
   if (m.sumber === 'z-anatomy') {
     return `${hitung}Reference cut from Z-Anatomy (CC BY-SA 4.0), the same family as the full-body figure. ${batas}`

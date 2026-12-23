@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { startIsolatedServer } from './support/isolatedServer.ts'
+import { startIsolatedServer, assignCareTeam } from './support/isolatedServer.ts'
 // A4: real application HTTP, synthetic fixtures; no clinical approval implied.
 const running = await startIsolatedServer('examination-write', 'exam-owner@localhost.test')
 try {
@@ -9,6 +9,8 @@ try {
   const doctor = await login('exam-doctor@localhost.test', 'dokter')
   const patient = await login('exam-patient@localhost.test', 'pasien')
   assert.equal((await call('POST', `/api/doctors/${doctor.user.id}/verify`, owner.token, { status: 'verified' })).status, 200)
+  // Tim perawatan (2026-12-13): dokter hanya membaca/menulis pasien yang ditugaskan pemilik.
+  await assignCareTeam(call, owner.token, doctor.user.id, [`self-u-${patient.user.id}`])
   const patientId = `self-u-${patient.user.id}`
   const save = (token: string, record: any) => call('POST', '/api/clinical/record', token, { patientId, record })
   const base = { id: 'exam-record', patientId, anamnesis: { keluhanUtama: 'Synthetic' }, physicalExam: {}, plan: [], problems: [], references: [] }

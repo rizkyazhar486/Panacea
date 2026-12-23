@@ -195,52 +195,37 @@ export async function fetchRelatedArticles(question: string): Promise<PubmedArti
 }
 
 // ── Access control ───────────────────────────────────────────────────────────
-// Pricing: the first 10 accounts to ever open the engine are granted unlimited
-// free access forever ("founding users"). Everyone else gets a small free
-// allowance, then each query costs 150 PNC (= Rp150,000). The global first-10
-// claim is best-effort: it's persisted per device here and mirrored to the
-// backend when available (a server-authoritative counter is the real source of
-// truth once the backend endpoint is deployed).
+// Pricing policy (preview): 10 free local questions, then 150 PNC per query
+// (local wallet simulation; live server-side PNC billing is paused). Founding
+// unlimited-free slots MUST be issued by a server-authoritative counter, never
+// granted from per-device localStorage where every browser starts at 0.
 export const EVIDENCE_PRICE_PNC = 150
-export const EVIDENCE_FREE_ALLOWANCE = 10   // free lifetime questions for non-founding users
-export const EVIDENCE_FOUNDER_SLOTS = 10    // first N users are free forever
+export const EVIDENCE_FREE_ALLOWANCE = 10   // free local questions before preview wallet gate
+export const EVIDENCE_FOUNDER_SLOTS = 10    // reserved for future server-authoritative grants
 
 const USED_KEY = 'pmd_evidence_used_v1'
-const FOUNDER_KEY = 'pmd_evidence_founder_v1'   // '1' if this account claimed a founder slot
-const SLOTS_KEY = 'pmd_evidence_slots_v1'       // locally-seen count of claimed founder slots
 
 export function evidenceUsedCount(): number {
   try { return Math.max(0, parseInt(localStorage.getItem(USED_KEY) || '0', 10)) || 0 } catch { return 0 }
 }
 export function isEvidenceFounder(): boolean {
-  try { return localStorage.getItem(FOUNDER_KEY) === '1' } catch { return false }
+  // Fail closed: client-side localStorage cannot authorize lifetime free access.
+  return false
 }
 
-// Claim a founder slot on first visit if any of the first 10 remain. Returns
-// whether this user is a founder (unlimited free). Best-effort local counter.
+// Fail closed until a server-authoritative founding-slot endpoint exists.
 export function claimFounderIfEligible(): boolean {
-  try {
-    if (localStorage.getItem(FOUNDER_KEY) === '1') return true
-    const claimed = Math.max(0, parseInt(localStorage.getItem(SLOTS_KEY) || '0', 10)) || 0
-    if (claimed < EVIDENCE_FOUNDER_SLOTS) {
-      localStorage.setItem(SLOTS_KEY, String(claimed + 1))
-      localStorage.setItem(FOUNDER_KEY, '1')
-      return true
-    }
-    return false
-  } catch { return false }
+  return false
 }
 
 export interface EvidenceGate {
   founder: boolean
-  freeRemaining: number   // free questions left (Infinity for founders)
-  needsPayment: boolean   // true when the next query must be paid
+  freeRemaining: number   // free questions left
+  needsPayment: boolean   // true when the next query uses the local wallet gate
   pricePnc: number
 }
 
 export function evidenceGate(): EvidenceGate {
-  const founder = isEvidenceFounder()
-  if (founder) return { founder: true, freeRemaining: Infinity, needsPayment: false, pricePnc: 0 }
   const used = evidenceUsedCount()
   const freeRemaining = Math.max(0, EVIDENCE_FREE_ALLOWANCE - used)
   return { founder: false, freeRemaining, needsPayment: freeRemaining <= 0, pricePnc: EVIDENCE_PRICE_PNC }
@@ -319,7 +304,7 @@ export async function askClinicalEvidence(question: string, filters: EvidenceFil
       // server the reply will be machine-parsed — both are required for the
       // answer to come back as a bare object rather than chatty prose. The old
       // value here was an OpenRouter-style slug that matched no route at all.
-      model: 'claude-opus-4-8',
+      model: 'claude-opus-5-5',
       json: true,
       system: EVIDENCE_SYSTEM,
       messages: pesan,

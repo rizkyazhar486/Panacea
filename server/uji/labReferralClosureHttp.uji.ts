@@ -1,7 +1,7 @@
 // Lab & Referral Closure over real HTTP: the closing steps and every refusal, with status code, error name,
 // the rejected-audit entry and "nothing changed". Synthetic fixtures; lifecycle steps are workflow fixtures, not clinical approval.
 import assert from 'node:assert/strict'
-import { startIsolatedServer } from './support/isolatedServer.ts'
+import { startIsolatedServer, assignCareTeam } from './support/isolatedServer.ts'
 
 const ownerEmail = 'closure-owner@localhost.test'
 const running = await startIsolatedServer('lab-closure', ownerEmail)
@@ -17,6 +17,8 @@ try {
   const alice = await login('closure-alice@localhost.test', 'pasien')
   const bob = await login('closure-bob@localhost.test', 'pasien')
   assert.equal((await call('POST', `/api/doctors/${doctor.user.id}/verify`, owner.token, { status: 'verified' })).status, 200)
+  // Tim perawatan (2026-12-13): dokter hanya membaca/menulis pasien yang ditugaskan pemilik.
+  await assignCareTeam(call, owner.token, doctor.user.id, [alice, bob].map((a) => `self-u-${a.user.id}`))
   const pid = (u: { user: { id: string } }) => `self-u-${u.user.id}`
   for (const u of [alice, bob]) assert.equal((await call('POST', '/api/clinical/patient', doctor.token, { patient: { id: pid(u), name: 'Synthetic subject' } })).status, 200)
   const item = { name: 'Synthetic observation', valueText: 'fixture only', collectedAt: '2026-01-01' }

@@ -5,7 +5,7 @@
 
 import type { CSSProperties } from 'react'
 import {
-  MOLECULE_CHOICES, ORGANELLE_STYLE, SCALE_LEVELS, SPECIMENS,
+  MOLECULE_CHOICES, ORGANELLE_STYLE, SCALE_LEVELS, SPECIMENS, isComputed,
   type ScaleLevelId, type ScaleSpecimen,
 } from '../../engine/scale/scaleLadder'
 import { clinicalTests } from '../../engine/scale/clinicalLinks'
@@ -26,7 +26,7 @@ export function ScalePicker({ level, onLevel }: { level: ScaleLevelId; onLevel: 
         data-scale-picker
         value={level}
         onChange={(event) => onLevel(event.target.value as ScaleLevelId)}
-        className="as-focus"
+        className="as-focus as-scale-pick"
         style={{ ...glass, appearance: 'none', WebkitAppearance: 'none', borderRadius: 9999, color: TONE.text, fontSize: 13, fontWeight: 800, minHeight: TOUCH, padding: '0 30px 0 14px', cursor: 'pointer' }}
       >
         {SCALE_LEVELS.map((l) => <option key={l.id} value={l.id}>{l.label} · {l.typicalSize}</option>)}
@@ -87,7 +87,7 @@ export function ScaleSource({ specimen, atomStyle, latestLab }: { specimen: Scal
   return (
     <div data-scale-source={specimen.id} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div>
-        <div style={eyebrow}>Real specimen</div>
+        <div style={eyebrow}>{isComputed(specimen) ? 'Computed structure' : 'Real specimen'}</div>
         <div style={{ fontSize: 16, fontWeight: 800, color: TONE.text, marginTop: 4 }}>{specimen.label}</div>
         <p style={paragraph}>{specimen.relation}</p>
       </div>

@@ -25,7 +25,7 @@ function downloadOwned(m: Material, buyerId: string) {
   const meta = `Category: ${CAT_LABELS[m.category] ?? m.category} · ${EXAM_LABELS[m.exam] ?? m.exam} · ${m.specialty} · Author: ${m.authorName}`
   const body =
     `${m.description}\n\n` +
-    `This material has been verified by Claude AI & a specialist verifier (${ROLE_LABELS[m.verifierReview?.verifierRole ?? ''] ?? m.verifierReview?.verifierRole ?? 'Specialist'}).\n` +
+    `This material has been verified by AI pre-screen & a specialist verifier (${ROLE_LABELS[m.verifierReview?.verifierRole ?? ''] ?? m.verifierReview?.verifierRole ?? 'Specialist'}).\n` +
     `Original file: ${m.fileName} (${m.fileType}).\n\n` +
     `This document is licensed to the buyer with the ID below. Each page is watermarked with the buyer's ID; ` +
     `unauthorized copying or redistribution may be subject to legal action.`
@@ -33,7 +33,7 @@ function downloadOwned(m: Material, buyerId: string) {
 }
 
 export function Marketplace() {
-  const { state, account, buyMaterial, uploadMaterial, setMaterialAIReview, buyLongevitySub, setAuthorSubPrice, subscribeAuthor } = useStore()
+  const { state, account, buyMaterial, uploadMaterial, setMaterialAIReview, buySubscription, setAuthorSubPrice, subscribeAuthor } = useStore()
   const buyerId = account?.email ?? 'guest@panaceamed.id'
   const subActive = (authorEmail: string) => {
     const exp = state.authorSubs[authorEmail]
@@ -87,7 +87,7 @@ export function Marketplace() {
               </div>
               <div className="text-right">
                 <div className="text-2xl font-extrabold">Rp49.000<span className="text-sm font-medium text-white/90">/30 days</span></div>
-                <Button variant="outline" className="tombol-di-hijau mt-1" onClick={() => { buyLongevitySub(); notify(active ? 'AI Longevity subscription extended by 30 days.' : 'AI Longevity subscription active for 30 days.') }}>
+                <Button variant="outline" className="tombol-di-hijau mt-1" onClick={async () => { const r = await buySubscription('plus'); notify(r.ok ? (active ? 'Plus extended by 30 days. 49 PNC was charged.' : 'Plus is active for 30 days. 49 PNC was charged.') : r.reason ?? 'Payment failed.') }}>
                   {active ? 'Renew' : 'Subscribe Now'}
                 </Button>
               </div>
@@ -177,14 +177,18 @@ export function Marketplace() {
       <UploadPanel
         onUpload={async (m) => {
           uploadMaterial(m)
-          notify('Material uploaded — running Claude AI verification…')
-          const review = await verifyMaterial(state.settings, m)
-          setMaterialAIReview(m.id, review)
-          notify(
-            review.verdict === 'approved'
-              ? 'Passed AI verification ✓ — awaiting specialist verifier.'
-              : 'AI requested revisions. See the Verification tab.',
-          )
+          notify('Material saved locally — running AI pre-screen…')
+          try {
+            const review = await verifyMaterial(state.settings, m)
+            setMaterialAIReview(m.id, review)
+            notify(
+              review.verdict === 'approved'
+                ? 'AI pre-screen complete — awaiting specialist verifier.'
+                : 'AI pre-screen requested revisions. See the Verification tab.',
+            )
+          } catch {
+            notify('Material saved locally — AI review is unavailable, so it remains awaiting review.')
+          }
         }}
         authorId={buyerId}
         authorName={account?.name ?? 'Me'}

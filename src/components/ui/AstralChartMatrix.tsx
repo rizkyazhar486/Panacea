@@ -95,9 +95,8 @@ export function AstralChartMatrix() {
   const liveDbp = typeof vitals.diastolic === 'number' && vitals.diastolic > 30 ? Math.round(vitals.diastolic) : 76
   const liveHrv = typeof vitals.hrvMs === 'number' && vitals.hrvMs > 5 ? Math.round(vitals.hrvMs) : 64
   const liveRecovery = typeof vitals.recoveryPct === 'number' ? Math.round(vitals.recoveryPct) : 88
-  const provenanceLabel = hasObservedVitals && gainPct === 100
-    ? `OBSERVED · ${typeof vitals.source === 'string' && vitals.source ? vitals.source : 'Wearable'}`
-    : 'SIMULATION MODEL'
+  // Liver, renal and any vital without a reading always come from the model, so this panel is never fully observed.
+  const provenanceLabel = hasObservedVitals && gainPct === 100 ? 'PARTLY OBSERVED · REST SIMULATED' : 'SIMULATION MODEL'
 
   const envReport = useMemo(
     () =>
@@ -200,11 +199,7 @@ export function AstralChartMatrix() {
         <div className="flex flex-wrap items-center gap-1.5">
           <span
             data-astral-provenance
-            className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-black ${
-              hasObservedVitals && gainPct === 100
-                ? 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200'
-                : 'border-amber-400/45 bg-amber-500/15 text-amber-200'
-            }`}
+            className="rounded-full border border-amber-400/45 bg-amber-500/15 px-2.5 py-0.5 font-mono text-[10px] font-black text-amber-200"
           >
             {provenanceLabel}
           </span>
@@ -215,10 +210,10 @@ export function AstralChartMatrix() {
           >
             ᛒ {bleStatus}
           </button>
-          <Link to="/device-sync" className="inline-flex min-h-[34px] items-center rounded-xl border border-white/15 bg-white/5 px-2.5 font-mono text-[10px] font-bold text-slate-200 hover:border-cyan-400/40">
+          <Link to="/sync" className="inline-flex min-h-[34px] items-center rounded-xl border border-white/15 bg-white/5 px-2.5 font-mono text-[10px] font-bold text-slate-200 hover:border-cyan-400/40">
             Wi-Fi · Watch
           </Link>
-          <Link to="/scan-lab" className="inline-flex min-h-[34px] items-center rounded-xl border border-white/15 bg-white/5 px-2.5 font-mono text-[10px] font-bold text-slate-200 hover:border-cyan-400/40">
+          <Link to="/scan" className="inline-flex min-h-[34px] items-center rounded-xl border border-white/15 bg-white/5 px-2.5 font-mono text-[10px] font-bold text-slate-200 hover:border-cyan-400/40">
             Scan Lab
           </Link>
           <Link to="/health-data" className="inline-flex min-h-[34px] items-center rounded-xl border border-white/15 bg-white/5 px-2.5 font-mono text-[10px] font-bold text-slate-200 hover:border-cyan-400/40">

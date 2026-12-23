@@ -1,33 +1,69 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type SetStateAction } from 'react'
+import { useStore } from '../../lib/store'
+import {
+  readPersonalHealthStorageScope,
+  readToolkitStorage,
+  writeToolkitStorage,
+  sanitizeDailyChecklist,
+  sanitizeSugarStreakStart,
+  sanitizeWeeklyPlants,
+  coffeeFluidMl,
+  fastingElectrolytes,
+} from '../../domains/personal-health'
+import { matchesPersonalHealthAccount, type PersonalHealthStorageScope } from '../../shared/kernel/personalHealthStorageScope'
 import { Prosa } from '../../components/Prosa'
 import { kunciHari, hariIni } from '../../lib/tanggal'
 import { Card, SectionTitle, Field, inputClass, Badge } from '../../components/ui'
 import { IconFood } from '../../components/icons'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 import { parseNumberField } from '../../domains/clinical-calculators'
-import { coffeeFluidMl, fastingElectrolytes } from '../../domains/personal-health'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Nutrition Longevity Toolkit — six small real nutrition habit-trackers in
 // one page: a Mediterranean-diet daily checklist, a sugar-free streak
 // counter, an antioxidant color tracker, a weekly plant-diversity counter,
 // a coffee-hydration adjuster, and an electrolyte estimate for longer fasts.
-// Pure client-side state, localStorage-persisted, no external API.
+// Account-scoped via personal-health toolkitStorage adapter; guests keep
+// changes in memory only.
 // ─────────────────────────────────────────────────────────────────────────────
 
 type Tab = 'mediterranean' | 'sugar' | 'antioxidant' | 'plants' | 'coffee' | 'electrolyte'
+type ToolkitScope = Extract<PersonalHealthStorageScope, { kind: 'account' }> | null
+
+function useScopedValue<T>(
+  key: string,
+  scope: ToolkitScope,
+  sanitize: (value: unknown) => T,
+  serialize: (value: T) => unknown = (v) => v
+) {
+  const [value, setValue] = useState<T>(() => readToolkitStorage(key, scope, sanitize))
+  const [storageProblem, setStorageProblem] = useState<string | null>(null)
+  const update = (action: SetStateAction<T>) => {
+    const next = sanitize(serialize(typeof action === 'function' ? (action as (prev: T) => T)(value) : action))
+    if (scope && !writeToolkitStorage(key, scope, serialize(next))) {
+      setStorageProblem('Unable to save. Check your session and browser storage, then retry.')
+      return
+    }
+    setStorageProblem(null)
+    setValue(next)
+  }
+  return [value, update, storageProblem] as const
+}
 
 const MED_FOODS = ['Olive oil', 'Leafy greens', 'Whole grains', 'Legumes/beans', 'Nuts & seeds', 'Fatty fish', 'Fresh fruit', 'Tomatoes/vegetables', 'Herbs & garlic', 'Fermented dairy (yogurt/kefir)']
 const MED_KEY = 'pmd_med_checklist_v1'
-function MediterraneanChecklist() {
+function MediterraneanChecklist({ scope }: { scope: ToolkitScope }) {
   const today = hariIni()
-  const [done, setDone] = useState<Record<string, boolean>>(() => {
-    try { const s = JSON.parse(localStorage.getItem(MED_KEY) || '{}'); return s.day === today ? s.items : {} } catch { return {} }
-  })
-  useEffect(() => { try { localStorage.setItem(MED_KEY, JSON.stringify({ day: today, items: done })) } catch { /* ignore */ } }, [done, today])
+  const [done, setDone, storageProblem] = useScopedValue<Record<string, boolean>>(
+    MED_KEY,
+    scope,
+    (raw) => sanitizeDailyChecklist(raw, today, MED_FOODS),
+    (items) => ({ day: today, items })
+  )
   const count = Object.values(done).filter(Boolean).length
   return (
     <Card className="!p-5">
+      {storageProblem && <p role="alert" className="mb-2 text-xs text-red-600">{storageProblem}</p>}
       <div className="flex items-center justify-between">
         <p className="text-[13px] text-neutral-500">Check off what you ate today.</p>
         <Badge tone={count >= 6 ? 'brand' : 'low'}>{count}/{MED_FOODS.length}</Badge>
@@ -45,18 +81,23 @@ function MediterraneanChecklist() {
 }
 
 const SUGAR_KEY = 'pmd_sugar_streak_v1'
-function SugarStreak() {
-  const [start, setStart] = useState<number | null>(() => { const v = localStorage.getItem(SUGAR_KEY); return v ? Number(v) : null })
-  const days = start ? Math.floor((Date.now() - start) / 86400000) : 0
+function SugarStreak({ scope }: { scope: ToolkitScope }) {
+  const [start, setStart, storageProblem] = useScopedValue<number | null>(
+    SUGAR_KEY,
+    scope,
+    (raw) => sanitizeSugarStreakStart(raw, Date.now())
+  )
+  const days = start ? Math.max(0, Math.floor((Date.now() - start) / 86400000)) : 0
   return (
     <Card className="!p-6 text-center">
+      {storageProblem && <p role="alert" className="mb-2 text-xs text-red-600">{storageProblem}</p>}
       <p className="text-[13px] text-neutral-500">Days without refined/added sugar.</p>
       <div className="mt-3 text-5xl font-black text-brand-dark">{days}</div>
       <div className="text-[12px] text-neutral-500">day streak</div>
       <div className="mt-4 flex gap-2">
         {!start
-          ? <button onClick={() => { const t = Date.now(); setStart(t); localStorage.setItem(SUGAR_KEY, String(t)) }} className="flex-1 rounded-xl bg-brand py-2.5 text-sm font-bold text-white">Start streak</button>
-          : <button onClick={() => { localStorage.removeItem(SUGAR_KEY); setStart(null) }} className="flex-1 rounded-xl bg-red-50 py-2.5 text-sm font-bold text-red-600 dark:bg-red-500/10 dark:text-red-300">Had sugar — reset</button>}
+          ? <button onClick={() => setStart(Date.now())} className="flex-1 rounded-xl bg-brand py-2.5 text-sm font-bold text-white">Start streak</button>
+          : <button onClick={() => setStart(null)} className="flex-1 rounded-xl bg-red-50 py-2.5 text-sm font-bold text-red-600 dark:bg-red-500/10 dark:text-red-300">Had sugar — reset</button>}
       </div>
     </Card>
   )
@@ -68,15 +109,19 @@ const COLORS = [
   { name: 'Purple/Blue', emoji: '🟣', ex: 'blueberry, eggplant, purple cabbage' },
   { name: 'Orange/Yellow', emoji: '🟠', ex: 'carrot, mango, sweet potato' },
 ]
+const COLOR_NAMES = COLORS.map((c) => c.name)
 const ANTIOX_KEY = 'pmd_antioxidant_v1'
-function AntioxidantTracker() {
+function AntioxidantTracker({ scope }: { scope: ToolkitScope }) {
   const today = hariIni()
-  const [done, setDone] = useState<Record<string, boolean>>(() => {
-    try { const s = JSON.parse(localStorage.getItem(ANTIOX_KEY) || '{}'); return s.day === today ? s.items : {} } catch { return {} }
-  })
-  useEffect(() => { try { localStorage.setItem(ANTIOX_KEY, JSON.stringify({ day: today, items: done })) } catch { /* ignore */ } }, [done, today])
+  const [done, setDone, storageProblem] = useScopedValue<Record<string, boolean>>(
+    ANTIOX_KEY,
+    scope,
+    (raw) => sanitizeDailyChecklist(raw, today, COLOR_NAMES),
+    (items) => ({ day: today, items })
+  )
   return (
     <Card className="!p-5">
+      {storageProblem && <p role="alert" className="mb-2 text-xs text-red-600">{storageProblem}</p>}
       <p className="text-[13px] text-neutral-500">Different pigment colors mean different antioxidant compounds — aim for all four today.</p>
       <div className="mt-3 space-y-1.5">
         {COLORS.map((c) => (
@@ -95,16 +140,24 @@ function AntioxidantTracker() {
 }
 
 const PLANTS_KEY = 'pmd_plant_diversity_v1'
-function PlantDiversity() {
+function PlantDiversity({ scope }: { scope: ToolkitScope }) {
   const weekKey = useMemo(() => { const d = new Date(); const day = d.getDay(); d.setDate(d.getDate() - day); return kunciHari(d) }, [])
-  const [plants, setPlants] = useState<string[]>(() => {
-    try { const s = JSON.parse(localStorage.getItem(PLANTS_KEY) || '{}'); return s.week === weekKey ? s.list : [] } catch { return [] }
-  })
+  const [plants, setPlants, storageProblem] = useScopedValue<string[]>(
+    PLANTS_KEY,
+    scope,
+    (raw) => sanitizeWeeklyPlants(raw, weekKey),
+    (list) => ({ week: weekKey, list })
+  )
   const [text, setText] = useState('')
-  useEffect(() => { try { localStorage.setItem(PLANTS_KEY, JSON.stringify({ week: weekKey, list: plants })) } catch { /* ignore */ } }, [plants, weekKey])
-  const add = () => { if (!text.trim() || plants.includes(text.trim().toLowerCase())) { setText(''); return }; setPlants((p) => [...p, text.trim().toLowerCase()]); setText('') }
+  const add = () => {
+    const clean = text.trim().toLowerCase()
+    if (!clean || plants.includes(clean)) { setText(''); return }
+    setPlants((p) => [...p, clean])
+    setText('')
+  }
   return (
     <Card className="!p-5">
+      {storageProblem && <p role="alert" className="mb-2 text-xs text-red-600">{storageProblem}</p>}
       <div className="flex items-center justify-between">
         <p className="text-[13px] text-neutral-500">"Eat 30 different plants a week" — vegetables, fruit, whole grains, legumes, nuts, seeds, herbs and spices all count.</p>
         <Badge tone={plants.length >= 30 ? 'brand' : 'low'}>{plants.length}/30</Badge>
@@ -189,6 +242,19 @@ const TABS: { id: Tab; label: string }[] = [
 ]
 
 export function NutritionToolkit() {
+  const { account } = useStore()
+  const [, refresh] = useState(0)
+  useEffect(() => {
+    const changed = () => refresh((v) => v + 1)
+    window.addEventListener('storage', changed)
+    window.addEventListener('focus', changed)
+    const timer = window.setInterval(changed, 1000)
+    return () => { window.removeEventListener('storage', changed); window.removeEventListener('focus', changed); window.clearInterval(timer) }
+  }, [])
+  const remembered = readPersonalHealthStorageScope()
+  const scope = remembered.kind === 'account' && matchesPersonalHealthAccount(remembered, account) ? remembered : null
+  const blocked = remembered.kind === 'invalid' || (account !== null && !scope) || (account === null && remembered.kind === 'account')
+  const identityKey = scope?.token || 'anonymous'
   const [tab, setTab] = useState<Tab>('mediterranean')
   return (
     <div className="mx-auto max-w-2xl space-y-5 pb-24">
@@ -202,12 +268,19 @@ export function NutritionToolkit() {
         </div>
       </Card>
 
-      {tab === 'mediterranean' && <MediterraneanChecklist />}
-      {tab === 'sugar' && <SugarStreak />}
-      {tab === 'antioxidant' && <AntioxidantTracker />}
-      {tab === 'plants' && <PlantDiversity />}
-      {tab === 'coffee' && <CoffeeHydration />}
-      {tab === 'electrolyte' && <ElectrolyteCalc />}
+      {blocked ? (
+        <Card><p role="alert">Session changed. Reopen this page after signing in.</p></Card>
+      ) : (
+        <div key={identityKey}>
+          {!scope && <p className="mb-3 text-xs text-neutral-500">Sign in to save your logs. Guest changes remain only on this page.</p>}
+          {tab === 'mediterranean' && <MediterraneanChecklist scope={scope} />}
+          {tab === 'sugar' && <SugarStreak scope={scope} />}
+          {tab === 'antioxidant' && <AntioxidantTracker scope={scope} />}
+          {tab === 'plants' && <PlantDiversity scope={scope} />}
+          {tab === 'coffee' && <CoffeeHydration />}
+          {tab === 'electrolyte' && <ElectrolyteCalc />}
+        </div>
+      )}
 
       <div className="rounded-2xl border border-neutral-100 bg-white p-4 text-center text-[11px] leading-relaxed text-neutral-500 dark:border-white/10 dark:bg-white/5">
         Habit-tracking based on general nutrition-science patterns (Mediterranean diet, dietary

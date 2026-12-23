@@ -1,4 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type SetStateAction } from 'react'
+import { useStore } from '../../lib/store'
+import {
+  readPersonalHealthStorageScope,
+  readToolkitStorage,
+  writeToolkitStorage,
+  sanitizeReactionBestMs,
+  sanitizeStringList,
+  sanitizeDetoxSessions,
+  sanitizeDayList,
+} from '../../domains/personal-health'
+import { matchesPersonalHealthAccount, type PersonalHealthStorageScope } from '../../shared/kernel/personalHealthStorageScope'
 import { Prosa } from '../../components/Prosa'
 import { kunciHari, hariIni } from '../../lib/tanggal'
 import { Card, SectionTitle, Badge } from '../../components/ui'
@@ -9,11 +20,27 @@ import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 // Cognitive Longevity Toolkit — seven small real brain/stress tools in one
 // page: a pattern-recognition puzzle, a memory-match game, a reaction-time
 // test, a word-of-the-day widget, a stress inventory, a digital-detox
-// stopwatch, and a meditation streak calendar. Pure client-side, localStorage
-// persisted, no external API.
+// stopwatch, and a meditation streak calendar. Account-scoped via
+// personal-health toolkitStorage adapter; guests keep changes in memory only.
 // ─────────────────────────────────────────────────────────────────────────────
 
 type Tab = 'puzzle' | 'memory' | 'reaction' | 'word' | 'stress' | 'detox' | 'meditation' | 'stroop' | 'nback' | 'pattern' | 'tapping' | 'gonogo'
+type ToolkitScope = Extract<PersonalHealthStorageScope, { kind: 'account' }> | null
+
+function useScopedValue<T>(key: string, scope: ToolkitScope, sanitize: (value: unknown) => T) {
+  const [value, setValue] = useState<T>(() => readToolkitStorage(key, scope, sanitize))
+  const [storageProblem, setStorageProblem] = useState<string | null>(null)
+  const update = (action: SetStateAction<T>) => {
+    const next = sanitize(typeof action === 'function' ? (action as (prev: T) => T)(value) : action)
+    if (scope && !writeToolkitStorage(key, scope, next)) {
+      setStorageProblem('Unable to save. Check your session and browser storage, then retry.')
+      return
+    }
+    setStorageProblem(null)
+    setValue(next)
+  }
+  return [value, update, storageProblem] as const
+}
 
 const PUZZLES = [
   { seq: '2, 4, 8, 16, ?', answer: '32', hint: 'Each number doubles' },
@@ -95,14 +122,12 @@ function MemoryMatch() {
   )
 }
 
-function ReactionTime() {
+const REACTION_BEST_KEY = 'pmd_reaction_best_v1'
+function ReactionTime({ scope }: { scope: ToolkitScope }) {
   const [state, setState] = useState<'idle' | 'waiting' | 'go' | 'result' | 'early'>('idle')
   const [ms, setMs] = useState(0)
   // Rekor yang belum tercatat adalah "tidak diketahui" (null), bukan 0 ms: 0 ms akan terbaca sebagai waktu reaksi terbaik yang mustahil.
-  const [best, setBest] = useState<number | null>(() => {
-    const v = Number(localStorage.getItem('pmd_reaction_best_v1'))
-    return Number.isFinite(v) && v > 0 ? v : null
-  })
+  const [best, setBest, storageProblem] = useScopedValue<number | null>(REACTION_BEST_KEY, scope, sanitizeReactionBestMs)
   const startTs = useRef(0)
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -117,7 +142,7 @@ function ReactionTime() {
     if (state === 'go') {
       const t = Date.now() - startTs.current
       setMs(t)
-      if (best === null || t < best) { setBest(t); try { localStorage.setItem('pmd_reaction_best_v1', String(t)) } catch { /* ignore */ } }
+      if (best === null || t < best) setBest(t)
       setState('result')
     }
   }
@@ -127,6 +152,7 @@ function ReactionTime() {
 
   return (
     <Card className="!p-5 text-center">
+      {storageProblem && <p role="alert" className="mb-2 text-xs text-red-600">{storageProblem}</p>}
       <button onClick={onClick} className={`flex h-56 w-full items-center justify-center rounded-2xl text-lg font-black text-ink transition ${bg}`}>{label}</button>
       <p className="mt-3 text-[12px] text-neutral-500">Best: {best === null ? '—' : `${best}ms`}</p>
     </Card>
@@ -155,10 +181,9 @@ function WordOfDay() {
 }
 
 const STRESS_KEY = 'pmd_stress_inventory_v1'
-function StressInventory() {
-  const [items, setItems] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(STRESS_KEY) || '[]') } catch { return [] } })
+function StressInventory({ scope }: { scope: ToolkitScope }) {
+  const [items, setItems, storageProblem] = useScopedValue<string[]>(STRESS_KEY, scope, sanitizeStringList)
   const [text, setText] = useState('')
-  useEffect(() => { try { localStorage.setItem(STRESS_KEY, JSON.stringify(items)) } catch { /* ignore */ } }, [items])
   const add = () => { if (!text.trim()) return; setItems((s) => [...s, text.trim()]); setText('') }
   const move = (i: number, dir: -1 | 1) => setItems((s) => {
     const next = [...s]; const j = i + dir
@@ -169,6 +194,7 @@ function StressInventory() {
   const remove = (i: number) => setItems((s) => s.filter((_, x) => x !== i))
   return (
     <Card className="!p-5">
+      {storageProblem && <p role="alert" className="mb-2 text-xs text-red-600">{storageProblem}</p>}
       <p className="text-[13px] text-neutral-500">List what's stressing you, order it by what's actually worth your energy today, then discard what isn't.</p>
       <div className="mt-3 flex gap-2">
         <input className={inputClassLocal} placeholder="Add a stressor…" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} />
@@ -191,11 +217,10 @@ function StressInventory() {
 const inputClassLocal = 'flex-1 rounded-xl border border-neutral-200 bg-white px-3 py-2 text-sm outline-none focus:border-brand dark:border-white/10 dark:bg-white/5 dark:text-white'
 
 const DETOX_KEY = 'pmd_digital_detox_v1'
-function DigitalDetox() {
-  const [sessions, setSessions] = useState<number[]>(() => { try { return JSON.parse(localStorage.getItem(DETOX_KEY) || '[]') } catch { return [] } })
+function DigitalDetox({ scope }: { scope: ToolkitScope }) {
+  const [sessions, setSessions, storageProblem] = useScopedValue<number[]>(DETOX_KEY, scope, sanitizeDetoxSessions)
   const [running, setRunning] = useState(false)
   const [seconds, setSeconds] = useState(0)
-  useEffect(() => { try { localStorage.setItem(DETOX_KEY, JSON.stringify(sessions)) } catch { /* ignore */ } }, [sessions])
   useEffect(() => {
     if (!running) return
     const t = setInterval(() => setSeconds((s) => s + 1), 1000)
@@ -205,6 +230,7 @@ function DigitalDetox() {
   const totalMin = Math.round(sessions.reduce((a, b) => a + b, 0) / 60)
   return (
     <Card className="!p-6 text-center">
+      {storageProblem && <p role="alert" className="mb-2 text-xs text-red-600">{storageProblem}</p>}
       <p className="text-[13px] text-neutral-500">Track time spent away from your phone.</p>
       <div className="mt-3 text-4xl font-black tabular-nums text-brand-dark">{String(Math.floor(seconds / 60)).padStart(2, '0')}:{String(seconds % 60).padStart(2, '0')}</div>
       <button onClick={() => (running ? stop() : setRunning(true))} className={`mt-4 w-full rounded-xl py-2.5 text-sm font-bold ${running ? 'bg-red-50 text-red-600 dark:bg-red-500/10 dark:text-red-300' : 'bg-brand text-white'}`}>{running ? 'End session' : 'Start detox session'}</button>
@@ -521,9 +547,8 @@ function GoNoGoTest() {
 }
 
 const MEDITATION_KEY = 'pmd_meditation_streak_v1'
-function MeditationStreak() {
-  const [days, setDays] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem(MEDITATION_KEY) || '[]') } catch { return [] } })
-  useEffect(() => { try { localStorage.setItem(MEDITATION_KEY, JSON.stringify(days)) } catch { /* ignore */ } }, [days])
+function MeditationStreak({ scope }: { scope: ToolkitScope }) {
+  const [days, setDays, storageProblem] = useScopedValue<string[]>(MEDITATION_KEY, scope, sanitizeDayList)
   const today = hariIni()
   const doneToday = days.includes(today)
   const streak = useMemo(() => {
@@ -537,6 +562,7 @@ function MeditationStreak() {
   }, [days])
   return (
     <Card className="!p-6 text-center">
+      {storageProblem && <p role="alert" className="mb-2 text-xs text-red-600">{storageProblem}</p>}
       <div className="text-4xl font-black text-brand-dark">{streak} 🔥</div>
       <div className="text-[12px] text-neutral-500">day streak</div>
       <button
@@ -565,6 +591,19 @@ const TABS: { id: Tab; label: string }[] = [
 ]
 
 export function MindToolkit() {
+  const { account } = useStore()
+  const [, refresh] = useState(0)
+  useEffect(() => {
+    const changed = () => refresh((v) => v + 1)
+    window.addEventListener('storage', changed)
+    window.addEventListener('focus', changed)
+    const timer = window.setInterval(changed, 1000)
+    return () => { window.removeEventListener('storage', changed); window.removeEventListener('focus', changed); window.clearInterval(timer) }
+  }, [])
+  const remembered = readPersonalHealthStorageScope()
+  const scope = remembered.kind === 'account' && matchesPersonalHealthAccount(remembered, account) ? remembered : null
+  const blocked = remembered.kind === 'invalid' || (account !== null && !scope) || (account === null && remembered.kind === 'account')
+  const identityKey = scope?.token || 'anonymous'
   const [tab, setTab] = useState<Tab>('puzzle')
   return (
     <div className="mx-auto max-w-2xl space-y-5 pb-24">
@@ -578,18 +617,25 @@ export function MindToolkit() {
         </div>
       </Card>
 
-      {tab === 'puzzle' && <BrainPuzzle />}
-      {tab === 'memory' && <MemoryMatch />}
-      {tab === 'reaction' && <ReactionTime />}
-      {tab === 'word' && <WordOfDay />}
-      {tab === 'stress' && <StressInventory />}
-      {tab === 'detox' && <DigitalDetox />}
-      {tab === 'meditation' && <MeditationStreak />}
-      {tab === 'stroop' && <StroopTest />}
-      {tab === 'nback' && <DualNBack />}
-      {tab === 'pattern' && <PatternMatrix />}
-      {tab === 'tapping' && <FingerTappingTest />}
-      {tab === 'gonogo' && <GoNoGoTest />}
+      {blocked ? (
+        <Card><p role="alert">Session changed. Reopen this page after signing in.</p></Card>
+      ) : (
+        <div key={identityKey}>
+          {!scope && <p className="mb-3 text-xs text-neutral-500">Sign in to save your logs. Guest changes remain only on this page.</p>}
+          {tab === 'puzzle' && <BrainPuzzle />}
+          {tab === 'memory' && <MemoryMatch />}
+          {tab === 'reaction' && <ReactionTime scope={scope} />}
+          {tab === 'word' && <WordOfDay />}
+          {tab === 'stress' && <StressInventory scope={scope} />}
+          {tab === 'detox' && <DigitalDetox scope={scope} />}
+          {tab === 'meditation' && <MeditationStreak scope={scope} />}
+          {tab === 'stroop' && <StroopTest />}
+          {tab === 'nback' && <DualNBack />}
+          {tab === 'pattern' && <PatternMatrix />}
+          {tab === 'tapping' && <FingerTappingTest />}
+          {tab === 'gonogo' && <GoNoGoTest />}
+        </div>
+      )}
 
       <div className="rounded-2xl border border-neutral-100 bg-white p-4 text-center text-[11px] leading-relaxed text-neutral-500 dark:border-white/10 dark:bg-white/5">
         Casual brain games and self-tracking — engaging, not a clinical cognitive assessment. If you're

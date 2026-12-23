@@ -15,7 +15,7 @@
  * projections of the same state: phone sheet, wide panel). This file holds the state and the three stages.
  */
 
-import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAdaptive } from '../../../shared/adaptive/useAdaptive'
 import { CardiopulmonaryCouplingDeck } from './CardiopulmonaryCouplingDeck'
 import { SoftTissueBiomechanicsDeck } from './SoftTissueBiomechanicsDeck'
@@ -42,6 +42,11 @@ import { describeStructure } from '../engine/atlas-stage/structureInfo'
 import { routePick } from '../engine/atlas-stage/pickRoute'
 import type { AtlasCameraCommand, AtlasViewerComponent } from '../engine/atlas-stage/viewerContract'
 import { provenanceLine, specimenFor, type ScaleLevelId } from '../engine/scale/scaleLadder'
+import { isRenalStructure, renalStepForLevel, RENAL_PATH, type RenalStep, type RenalStepId } from '../engine/scale/renalPath'
+import { RenalEmptyStage, RenalPathPanel, RenalPathStart } from './atlas-stage/RenalPathPanel'
+import { AtlasExploreMenu, AtlasKeyFacts, AtlasKeys, AtlasNodeBar, AtlasNodeList, AtlasSearchDialog } from './atlas-stage/AtlasNodeShell'
+import { BODY_NODE_ID, atlasGraph, resolveNode, systemNodeId, type AtlasNode } from '../engine/atlas-graph/atlasGraph'
+import { explanationFor } from '../data/anatomyExplanations'
 import type { LatestLab, ScaleViewerComponent } from '../engine/scale/scaleViewerContract'
 import {
   decksFor,
@@ -69,6 +74,10 @@ interface BodyExposureAtlasHomeProps {
   focusSystem?: BodySystemId | null
   /** Searchable scenario picker from the composition root; the dial falls back to a plain select. */
   ScenarioPicker?: SimulationDialProps['ScenarioPicker']
+  /** The place on show (?node=<id>), kept in the address by the composition root; absent = kept here. */
+  node?: string | null
+  /** Goes to a place (null = the whole body); the root pushes it to the address so Back works. */
+  onNode?: (id: string | null) => void
 }
 
 const STAGES: readonly { id: AtlasStage; label: string; short: string }[] = [
@@ -100,11 +109,13 @@ const CLINICAL: readonly SegmentOption<ClinicalTool>[] = [
 ]
 const SYSTEM_LABEL = new Map<BodySystemId, string>(BODY_SYSTEM_SOURCE_WAVE.map((system) => [system.id, system.label]))
 
+/** Mesh ginjal yang dipilih jalur ginjal saat langkah skala dibuka tanpa pilihan sebelumnya. */
+const RENAL_KIDNEY_MESH = (() => { const g = RENAL_PATH.find((s) => s.id === 'ginjal'); return g?.action.kind === 'atlas' ? g.action.mesh : 'Kidney.l' })()
 const layerSpec = (id: AtlasLayerId | null) => ATLAS_LAYERS.find((layer) => layer.id === id) ?? null
 
 export { decksFor, type StructureCouplingContext }
 
-export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestLab, focusSystem = null, ScenarioPicker }: BodyExposureAtlasHomeProps) {
+export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestLab, focusSystem = null, ScenarioPicker, node: nodeProp, onNode }: BodyExposureAtlasHomeProps) {
   const { isDesktop } = useAdaptive()
   const [stage, setStage] = useState<AtlasStage>(focusSystem ? 'physiology' : 'anatomy')
   // Opens on the muscle layer: the atlas render reads as anatomy, where the bare skin shell read as an avatar.
@@ -139,7 +150,20 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
   const [scale, setScale] = useState<ScaleLevelId>('body')
   const [moleculeChoice, setMoleculeChoice] = useState<string | null>(null)
   const [hiddenClasses, setHiddenClasses] = useState<ReadonlySet<string>>(() => new Set())
+  // Jalur ginjal: langkah yang terakhir dibuka, atau null bila jalur belum/tidak dibuka.
+  const [renalStep, setRenalStep] = useState<RenalStepId | null>(null)
   const handleMotionStall = useCallback(() => { setSimRunning(false); setSimStalled(true) }, [])
+  // The place on show, like the reference's #kidney: from the address when the root keeps it, else kept here.
+  const [ownNode, setOwnNode] = useState<string | null>(null)
+  const node: AtlasNode = resolveNode(onNode ? nodeProp : ownNode)
+  const [searchOpen, setSearchOpen] = useState(false)
+  /** A place reached by tapping its mesh is already selected; its camera move would undo where the person looked. */
+  const reachedByPick = useRef<string | null>(null)
+  const goTo = useCallback((id: string) => {
+    const next = id === BODY_NODE_ID ? null : id
+    if (onNode) onNode(next)
+    else setOwnNode(next)
+  }, [onNode])
 
   const handleSelectScenario = useCallback((nextKey: string) => {
     setSimScenario(nextKey)
@@ -184,10 +208,16 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
   }, [])
 
   // A tap names the structure and highlights it; the camera stays where the person put it.
+  // It also moves the address to the structure's place (or its system's, when it has no cited page), as a click
+  // on a part does in the reference; the place's own camera move is skipped.
   const handlePick = useCallback((rawName: string, layer: AtlasLayerId | null) => {
     setFocusName(null)
     selectStructure(rawName, layer)
-  }, [selectStructure])
+    const explained = explanationFor(rawName)?.id
+    const system = routePick(describeStructure(rawName, layer)).systems[0]
+    const target = explained && atlasGraph().nodes.has(explained) ? explained : system ? systemNodeId(system) : null
+    if (target && target !== node.id) { reachedByPick.current = target; goTo(target) }
+  }, [selectStructure, goTo, node.id])
 
   // A search result may be deep inside the body: go to its depth, stop hiding its layer, then fly to it.
   const handleSearch = useCallback((hit: StageSearchHit) => {
@@ -242,7 +272,37 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
     setFocusName(selectedStructure.meshName)
     setRegionId('')
   }, [selectedStructure])
-  const clearSelection = useCallback(() => { setSelectedStructure(null); setCouplingContext(null); setSystemFocus(null); resetView() }, [resetView])
+  const clearSelection = useCallback(() => { setSelectedStructure(null); setCouplingContext(null); setSystemFocus(null); setRenalStep(null); resetView() }, [resetView])
+
+  // Satu langkah jalur ginjal, di viewer yang sama: atlas untuk tubuh sampai ginjal, tangga skala di bawahnya.
+  const runRenalStep = useCallback((step: RenalStep) => {
+    setRenalStep(step.id)
+    const action = step.action
+    if (action.kind === 'tubuh') {
+      setSelectedStructure(null); setCouplingContext(null); setScale('body'); setFocusName(null); setRegionId('all')
+      sendCamera({ action: 'reset' })
+      return
+    }
+    if (action.kind === 'wilayah') {
+      setScale('body')
+      setSelectedStructure(null); setCouplingContext(null)
+      const spec = layerSpec(action.layer)
+      if (spec) { setDepth(spec.peelRank); setDepthMoved(true) }
+      setOverrides((current) => { const next = { ...current }; if (next[action.layer] === false) delete next[action.layer]; return next })
+      frameRegion(action.region)
+      return
+    }
+    if (action.kind === 'atlas') {
+      setScale('body')
+      handleSearch({ name: action.mesh, layer: action.layer })
+      return
+    }
+    // Tingkat skala: spesimen dipilih dari struktur terpilih, jadi ginjal harus terpilih lebih dulu.
+    if (!isRenalStructure(selectedStructure?.cleanName)) selectStructure(RENAL_KIDNEY_MESH, 'visceral')
+    changeScale(action.level)
+  }, [changeScale, frameRegion, handleSearch, selectStructure, selectedStructure, sendCamera])
+  const startRenalPath = useCallback(() => runRenalStep(RENAL_PATH[0]), [runRenalStep])
+  const endRenalPath = useCallback(() => { runRenalStep(RENAL_PATH[0]); setRenalStep(null) }, [runRenalStep])
 
   // How the picked structure is coupled, for the badges: the same pure route the pick applied.
   const pickRoute = useMemo(() => (selectedStructure ? routePick(selectedStructure) : null), [selectedStructure])
@@ -256,6 +316,44 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
     // Peel the skin so the eye, ear and pharynx models (mounted only below the shell) are visible.
     if (focusSystem === 'sensory-ent') { changeDepth(1); frameRegion('head-neck') }
   }, [focusSystem, openSystem, frameRegion, changeDepth])
+  // Opening a place does what its address says on the one stage: the whole body, a system's depth, a structure,
+  // or a kidney-path step. Read through a ref so only a change of place runs it, not every render.
+  const nodeAction = useRef<(place: AtlasNode) => void>(() => {})
+  nodeAction.current = (place) => {
+    const action = place.action
+    if (action.kind === 'body') { setSelectedStructure(null); setCouplingContext(null); setRenalStep(null); setSystemFocus(null); resetView(); return }
+    if (action.kind === 'system' || action.kind === 'absent') {
+      setScale('body'); setSelectedStructure(null); setCouplingContext(null); setRenalStep(null)
+      const file = BODY_SYSTEM_SOURCE_WAVE.find((s) => s.id === action.system)?.targets[0]?.file
+      const spec = layerSpec(action.kind === 'absent' ? action.layer : (file?.replace(/\.glb$/, '') ?? null) as AtlasLayerId | null)
+      if (spec) changeDepth(spec.peelRank)
+      setFocusName(null); setRegionId('all'); sendCamera({ action: 'reset' })
+      openSystem(action.system)
+      return
+    }
+    if (action.kind === 'structure') { setScale('body'); handleSearch({ name: action.mesh, layer: action.layer }); return }
+    const step = RENAL_PATH.find((s) => s.id === action.step)
+    if (step) runRenalStep(step)
+  }
+  const nodeId = node.id
+  const firstPlace = useRef(true)
+  useEffect(() => {
+    const first = firstPlace.current
+    firstPlace.current = false
+    if (reachedByPick.current === nodeId) { reachedByPick.current = null; return }
+    // Opening on the whole body leaves the stage as it starts (a ?system= focus included).
+    if (first && nodeId === BODY_NODE_ID) return
+    const place = atlasGraph().nodes.get(nodeId)
+    if (place) nodeAction.current(place)
+  }, [nodeId])
+  const goParent = useCallback(() => goTo(node.parent ?? BODY_NODE_ID), [goTo, node.parent])
+  const openSearch = useCallback(() => setSearchOpen(true), [])
+  const openPlacePhysiology = useCallback((place: AtlasNode) => {
+    if (place.systems[0]) openSystem(place.systems[0])
+    setStage('physiology')
+    if (!isDesktop && sheet === 'peek') setSheet('half')
+  }, [openSystem, isDesktop, sheet])
+
   // A system card's "Simulate" hands its tab to the deck through the same context a structure pick uses.
   const simulate = useCallback((simulation: StageSimulation) => {
     setCouplingContext((current) => ({ ...(current ?? { physiology: simulation.deck, clinical: clinicalTool }), physiology: simulation.deck, softTissueTab: simulation.softTissueTab, wholeBodySystem: simulation.wholeBodySystem }))
@@ -293,7 +391,16 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
     </div>
   )
 
-  const anatomyBody = selectedStructure ? (
+  const renalSelected = isRenalStructure(selectedStructure?.cleanName)
+  // Langkah aktif: dari tingkat skala bila di bawah tubuh, selain itu langkah terakhir yang dibuka (atau ginjal bila dipilih manual).
+  const renalActive: RenalStepId | null = renalSelected && scale !== 'body'
+    ? renalStepForLevel(scale)?.id ?? null
+    : renalStep ?? (renalSelected ? 'ginjal' : null)
+  const renalPanel = renalActive ? <RenalPathPanel active={renalActive} onStep={runRenalStep} onBack={endRenalPath} /> : null
+
+  const anatomyBody = renalPanel && !selectedStructure ? renalPanel : selectedStructure ? (
+    <>
+    {renalPanel}
     <StructureCard
       structure={selectedStructure}
       layer={selectedLayer}
@@ -302,8 +409,12 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
       onPhysiology={() => openStage('physiology')}
       onClinical={() => openStage('clinical')}
     />
+    </>
   ) : (
-    <LayerList layers={ATLAS_LAYERS} depth={depth} mode={mode} plan={plan} overrides={overrides} onMode={setChosenMode} onToggle={toggleLayer} />
+    <>
+      <LayerList layers={ATLAS_LAYERS} depth={depth} mode={mode} plan={plan} overrides={overrides} onMode={setChosenMode} onToggle={toggleLayer} />
+      <RenalPathStart onStart={startRenalPath} />
+    </>
   )
 
   const physiologyBody = (
@@ -421,6 +532,10 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
       />
     ),
     tabs: <StageTabs tabs={STAGES} value={stage} compact={!isDesktop} onChange={openStage} />,
+    nodeBar: <AtlasNodeBar node={node} onGo={goTo} />,
+    nodeNav: isDesktop ? <AtlasNodeList node={node} onGo={goTo} /> : <AtlasExploreMenu node={node} onGo={goTo} />,
+    nodeFacts: <AtlasKeyFacts node={node} onGo={goTo} onPhysiology={openPlacePhysiology} inline={!isDesktop} />,
+    overlay: <><AtlasKeys onSearch={openSearch} onBack={goParent} /><AtlasSearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} onGo={goTo} /></>,
     inspectorHeader,
     inspectorBody: (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -431,6 +546,8 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
   const resetButton = <CameraButton label="Reset to whole body" onPress={resetView}><ResetGlyph /></CameraButton>
   const specimen = ScaleViewer ? specimenFor(scale, selectedStructure?.cleanName ?? null, moleculeChoice) : null
   const atomStyle = scale === 'atom' ? 'element' : 'chain'
+  // Di jalur ginjal, tingkat tanpa spesimen ginjal tampil kosong dengan alasannya, bukan tubuh atau organ lain.
+  const renalGap = ScaleViewer && !specimen && scale !== 'body' && renalSelected ? renalStepForLevel(scale) : null
   const choices = specimen && <ScaleChoices specimen={specimen} hiddenClasses={hiddenClasses} onToggleClass={toggleClass} onMolecule={setMoleculeChoice} />
   // Below the body the stage shows the specimen: its legend where the region chips were, its source in the inspector.
   const stageSlots: StageSlots = !ScaleViewer ? slots : {
@@ -443,7 +560,16 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
       referenceChip: <span data-scale-provenance style={{ display: 'block', fontSize: 11, color: TONE.dim, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{provenanceLine(specimen)}</span>,
       simulation: undefined,
       inspectorHeader: <ScaleSource specimen={specimen} atomStyle={atomStyle} latestLab={latestLab} />,
-      inspectorBody: null,
+      inspectorBody: renalPanel,
+    }),
+    ...(renalGap && {
+      viewer: <RenalEmptyStage step={renalGap} />,
+      rail: null,
+      regionChips: null,
+      referenceChip: <span data-scale-provenance style={{ display: 'block', fontSize: 11, color: TONE.dim }}>Jalur ginjal · tingkat ini kosong</span>,
+      simulation: undefined,
+      inspectorHeader: null,
+      inspectorBody: renalPanel,
     }),
   }
 
@@ -455,7 +581,7 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
         caption={`${ATLAS_LAYERS.length} source layers · Z-Anatomy`}
         panelOpen={isSidePanelOpen}
         onTogglePanel={() => setIsSidePanelOpen((open) => !open)}
-        cameraButtons={specimen ? resetButton : <>
+        cameraButtons={specimen || renalGap ? resetButton : <>
           <CameraButton label="Zoom in" onPress={() => sendCamera({ action: 'zoomIn' })}><span aria-hidden style={{ fontSize: 20, lineHeight: 1 }}>+</span></CameraButton>
           <CameraButton label="Zoom out" onPress={() => sendCamera({ action: 'zoomOut' })}><span aria-hidden style={{ fontSize: 20, lineHeight: 1 }}>−</span></CameraButton>
           <CameraButton label="Front view" onPress={() => sendCamera({ action: 'front' })}><span aria-hidden style={{ fontSize: 11, fontWeight: 800 }}>FRONT</span></CameraButton>
@@ -472,9 +598,9 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
       sheet={sheet}
       onSheet={setSheet}
       resetButton={resetButton}
-      depthWords={specimen ? choices : <DepthRail layers={ATLAS_LAYERS} depth={depth} labelled row onDepth={changeDepth} />}
-      depthBadge={!specimen && depthLayer && <DepthBadge layer={depthLayer} count={ATLAS_LAYERS.length} />}
-      peekTitle={specimen ? specimen.name : selectedStructure ? <>{selectedStructure.cleanName}{selectedStructure.side && <span style={{ color: TONE.dim, fontWeight: 600 }}> · {selectedStructure.side}</span>}</> : 'Tap any structure'}
+      depthWords={specimen ? choices : renalGap ? null : <DepthRail layers={ATLAS_LAYERS} depth={depth} labelled row onDepth={changeDepth} />}
+      depthBadge={!specimen && !renalGap && depthLayer && <DepthBadge layer={depthLayer} count={ATLAS_LAYERS.length} />}
+      peekTitle={specimen ? specimen.name : renalGap ? renalGap.label : selectedStructure ? <>{selectedStructure.cleanName}{selectedStructure.side && <span style={{ color: TONE.dim, fontWeight: 600 }}> · {selectedStructure.side}</span>}</> : node.id !== BODY_NODE_ID ? node.title : 'Tap any structure'}
       peekAction={!specimen && selectedStructure && (
         <button type="button" onClick={focusSelected} aria-label="Focus on this structure" className="as-focus as-fade" style={{ ...primaryButton, width: 'auto', minHeight: TOUCH, padding: '0 14px', flex: 'none' }}>Focus</button>
       )}

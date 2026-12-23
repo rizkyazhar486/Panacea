@@ -37,6 +37,9 @@ import { TerbitkanKodeTaut } from '../../components/TautanRekamPraktik'
 import { labelAsalIsian, labelAsalMasalah, labelAsalRencana } from '../../lib/asalButirEmr'
 import type { Anamnesis, EMRRecord, PhysicalExam, StatusSistemFisik, VitalSign } from '../../lib/types'
 import { supportiveDefaults } from '../../domains/clinical-operations/model/supportiveDefaults.ts'
+import { createManualEmptyEmrRecord, type FollowUpActor, type SupportiveResultTercatat } from '../../domains/clinical'
+import { FollowUpComparisonPanel } from '../../domains/clinical/ui/FollowUpComparisonPanel'
+import type { VitalTercatat } from '../../lib/emrLongitudinalBridge'
 
 // Send the current EMR to SATUSEHAT as a FHIR R4 Bundle (dokter/owner only).
 function SatusehatButton({ patient, record, vitals }: { patient: unknown; record: EMRRecord; vitals: unknown[] }) {
@@ -324,10 +327,61 @@ export function EMR() {
     return () => { active = false }
   }, [activePatient.id, record?.id, record?.updatedAt, strBlocked])
 
+  const followUpActor: FollowUpActor | null = useMemo(
+    () =>
+      acc?.id
+        ? {
+            id: acc.id,
+            role: acc.role,
+            strVerified: acc.strStatus === 'verified',
+            isOwner: acc.isOwner,
+          }
+        : null,
+    [acc],
+  )
+
+  // Derive care-team clinicians from recorded clinical provenance on this patient;
+  // if no clinician provenance exists yet on a brand-new manual chart, allow the active verified clinician.
+  const followUpCareTeamIds = useMemo(() => {
+    const ids = new Set<string>()
+    for (const enc of encounters) {
+      if (enc.signedById) ids.add(enc.signedById)
+      if (enc.physicalExam?.verifiedById) ids.add(enc.physicalExam.verifiedById)
+      for (const stamp of Object.values(enc.asalIsian ?? {})) {
+        if (stamp?.asal === 'Dokter' && stamp.olehId) ids.add(stamp.olehId)
+      }
+    }
+    for (const v of (state.vitals[activePatient.id] ?? []) as VitalTercatat[]) {
+      if (v.dicatatOleh?.klinisi && v.dicatatOleh.id) ids.add(v.dicatatOleh.id)
+    }
+    if (ids.size === 0 && canEditExam && acc?.id) ids.add(acc.id)
+    return [...ids]
+  }, [acc?.id, activePatient.id, canEditExam, encounters, state.vitals])
+
+  const followUpPolicy = useMemo(() => ({ careTeamIds: followUpCareTeamIds }), [followUpCareTeamIds])
+
   // STR gate — AI-EMR is restricted to clinicians with a verified STR/SIP.
   // Hooks stay above this return so changing auth state never changes hook order.
   if (strBlocked) return <StrGate str={acc?.str} />
-  if (!draft) return <EmptyEMR />
+  if (!draft) {
+    return (
+      <EmptyEMR
+        canStartManual={Boolean(canEditExam && activePatient.id !== 'none')}
+        onStartManual={() => {
+          const nowIso = new Date().toISOString()
+          const id =
+            typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+              ? `emr-${crypto.randomUUID()}`
+              : `emr-${Date.now()}`
+          const fresh = createManualEmptyEmrRecord(activePatient.id, nowIso, id)
+          setDraft(fresh)
+          setEncounters([fresh])
+          saveRecord(fresh)
+          setDirty(false)
+        }}
+      />
+    )
+  }
 
   const historicalReadOnly = Boolean(record && draft.id !== record.id)
   const systemFindings = buildFindings(draft.physicalExam)
@@ -437,6 +491,28 @@ export function EMR() {
             ))}
           </div>
         )}
+        <FollowUpComparisonPanel
+          patientId={activePatient.id}
+          encounters={encounters}
+          vitals={(state.vitals[activePatient.id] ?? []) as VitalTercatat[]}
+          supportive={(state.supportive[activePatient.id] ?? []) as SupportiveResultTercatat[]}
+          actor={followUpActor}
+          policy={followUpPolicy}
+          canInsertSoap={Boolean(canEditExam && !historicalReadOnly)}
+          onInsertIntoSoap={(objectiveText) => {
+            if (!canEditExam || historicalReadOnly) return
+            patch((r) => ({
+              ...r,
+              physicalExam: {
+                ...r.physicalExam,
+                vitalsNote: [r.physicalExam.vitalsNote?.trim(), objectiveText].filter(Boolean).join('\n\n'),
+                doctorVerified: false,
+              },
+              asalIsian: tanpaDeklarasi(r.asalIsian, 'physicalExam.vitalsNote'),
+              updatedAt: new Date().toISOString(),
+            }))
+          }}
+        />
       </Card>
 
       <VisitCommandCenter recordId={draft.id} embedded />
@@ -1241,22 +1317,29 @@ function EducationCard({ diagnosis }: { diagnosis: string }) {
   const { state, activePatient, saveEducation } = useStore()
   const sheet = state.education[activePatient.id]
   const [busy, setBusy] = useState(false)
+  const [genErr, setGenErr] = useState('')
   const subscribed = state.subscription.plan !== 'none'
 
   async function gen() {
     setBusy(true)
-    const vitals = state.vitals[activePatient.id] ?? []
-    const s = await generateEducation(
-      state.settings,
-      {
-        patient: activePatient,
-        latestVitals: vitals[vitals.length - 1],
-        supportive: state.supportive[activePatient.id] ?? [],
-      },
-      diagnosis,
-    )
-    saveEducation(activePatient.id, s)
-    setBusy(false)
+    setGenErr('')
+    try {
+      const vitals = state.vitals[activePatient.id] ?? []
+      const s = await generateEducation(
+        state.settings,
+        {
+          patient: activePatient,
+          latestVitals: vitals[vitals.length - 1],
+          supportive: state.supportive[activePatient.id] ?? [],
+        },
+        diagnosis,
+      )
+      saveEducation(activePatient.id, s)
+    } catch {
+      setGenErr('AI education generation is unavailable right now. No generic template was saved — author patient guidance manually.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -1276,6 +1359,7 @@ function EducationCard({ diagnosis }: { diagnosis: string }) {
           Automatic education generation is included in the subscription. You can still try it here.
         </div>
       )}
+      {genErr && <p role="alert" className="mb-3 rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 dark:bg-red-500/10 dark:text-red-300">{genErr}</p>}
       {!sheet ? (
         <p className="text-sm text-neutral-500">
           No education sheet yet. Press the button above to generate patient education about{' '}
@@ -1294,9 +1378,9 @@ function EducationDeck({ sheet }: { sheet: import('../../lib/types').EducationSh
     <div className="space-y-4">
       {/* Hero slide */}
       <div className="overflow-hidden rounded-2xl bg-gradient-to-br from-[#00BF63] to-[#0b7a4b] p-6 text-white">
-        <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-ink/70">Patient Education</div>
+        <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/80">Patient Education</div>
         <h3 className="mt-1 text-2xl font-extrabold leading-tight">{sheet.diagnosis}</h3>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink/90">{sheet.ringkas}</p>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/95">{sheet.ringkas}</p>
       </div>
 
       {/* Key actions — 1·2·3 cards */}
@@ -1351,18 +1435,30 @@ function EducationDeck({ sheet }: { sheet: import('../../lib/types').EducationSh
   )
 }
 
-function EmptyEMR() {
+function EmptyEMR({
+  canStartManual,
+  onStartManual,
+}: {
+  canStartManual: boolean
+  onStartManual: () => void
+}) {
   return (
     <Card className="mx-auto max-w-md text-center">
       <IconEMR size={40} className="mx-auto text-brand" />
       <h3 className="mt-3 text-lg font-bold">No medical record yet</h3>
       <p className="mt-1 text-sm text-neutral-500">
-        Start an intake in <b>AI Chatbot</b>, then press <b>"Draft AI-EMR"</b> to create a
-        medical record the doctor can verify.
+        Start a manual SOAP record directly (works even when AI is disabled), or start an intake in <b>AI Chatbot</b>.
       </p>
-      <Link to="/chatbot" className="mt-4 inline-block">
-        <Button>Open AI Chatbot</Button>
-      </Link>
+      <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+        {canStartManual && (
+          <Button onClick={onStartManual} data-emr-start-manual>
+            Start Manual SOAP Record
+          </Button>
+        )}
+        <Link to="/chatbot" className="inline-block">
+          <Button variant={canStartManual ? 'outline' : 'primary'}>Open AI Chatbot</Button>
+        </Link>
+      </div>
     </Card>
   )
 }

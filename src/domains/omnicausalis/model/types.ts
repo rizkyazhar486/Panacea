@@ -65,6 +65,8 @@ export interface SepsisScreeningInput {
 export interface SepsisSafeguardEvaluation {
   readonly qSofaScore: 0 | 1 | 2 | 3; readonly qSofaHighRisk: boolean; readonly sofaTotalScore: number;
   readonly organSubscores: { readonly respiration: number; readonly coagulation: number; readonly liver: number; readonly cardiovascular: number; readonly cns: number; readonly renal: number };
+  readonly unmeasuredSofaOrgans: readonly ('respiration' | 'coagulation' | 'liver' | 'cardiovascular' | 'renal')[];
+  readonly sofaAssessmentComplete: boolean;
   readonly survivingSepsisOneHourBundle: readonly string[]; readonly requiresHumanPhysicianSignoff: true;
 }
 export interface RemopReceptorDoseInput {

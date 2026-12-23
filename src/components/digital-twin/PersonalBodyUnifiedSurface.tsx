@@ -7,12 +7,18 @@ import { Portal } from '../Portal'
 import { SurfaceGuide } from '../SurfaceGuide'
 import { BatasKlaimKesehatan } from '../BatasKlaimKesehatan'
 import { AdaptiveDialog } from '../../shared/adaptive/AdaptiveDialog'
+import {
+  PERSONAL_BODY_CLINICAL_ROUTE,
+  personalBodyFocusOptions,
+  personalBodyProjectorDomain,
+  resolvePersonalBodyFocus,
+  type PersonalBodyClinicalAccess,
+  type PersonalBodyFocus,
+} from './personalBodyFocus.ts'
 
 const PersonalBodyGlassTelemetry = lazy(() => import('./PersonalBodyGlassTelemetry').then(m => ({ default: m.PersonalBodyGlassTelemetry })))
 const UnifiedHumanSimulationProjector = lazy(() => import('../../pages/bodyhub/UnifiedHumanSimulationProjector'))
 const PersonalAvatarCameraCapture = lazy(() => import('../../pages/bodyhub/PersonalAvatarCameraCapture'))
-
-type PersonalBodyFocus = 'identity' | 'anatomy' | 'clinical'
 
 interface PersonalBodyUnifiedSurfaceProps {
   compact?: boolean
@@ -22,6 +28,8 @@ interface PersonalBodyUnifiedSurfaceProps {
   title?: string
   mode?: 'full' | 'overview'
   onOpenFullBody?: () => void
+  /** `firewalled` on For You: no Clinical view, which can load EMR records; it links to the Clinical superpage instead. */
+  clinicalAccess?: PersonalBodyClinicalAccess
 }
 
 // Satu halaman, satu tubuh. Your Body merender permukaan ini di kepalanya DAN
@@ -52,11 +60,6 @@ function useCukupLebar(): boolean {
   return lebar
 }
 
-const FOCUS: Array<{ id: PersonalBodyFocus; label: string }> = [
-  { id: 'identity', label: 'You' },
-  { id: 'anatomy', label: 'Anatomy' },
-  { id: 'clinical', label: 'Clinical' },
-]
 
 export function PersonalBodyUnifiedSurface(props: PersonalBodyUnifiedSurfaceProps) {
   const sudahAda = useContext(SudahDitampilkan)
@@ -144,21 +147,17 @@ function PermukaanTubuh({
   title = 'My Body',
   mode = 'full',
   onOpenFullBody,
+  clinicalAccess = 'inline',
   onClose,
 }: PersonalBodyUnifiedSurfaceProps & { onClose?: () => void }) {
   const avatarRef = useRef<HTMLDivElement>(null)
-  const [focus, setFocus] = useState<PersonalBodyFocus>(mode === 'overview' ? 'identity' : defaultFocus)
+  const [focus, setFocus] = useState<PersonalBodyFocus>(() => resolvePersonalBodyFocus(defaultFocus, mode, clinicalAccess))
+  const focusOptions = personalBodyFocusOptions(clinicalAccess)
   const [systemId, setSystemId] = useState<BodySystemId>('cardiovascular')
   const [shareState, setShareState] = useState<'idle' | 'busy' | 'done' | 'error'>('idle')
   const [scanOpen, setScanOpen] = useState(false)
 
-  const domain = mode === 'overview'
-    ? 'personal-avatar'
-    : focus === 'clinical'
-      ? 'pathophysiology'
-      : focus === 'anatomy'
-        ? 'anatomy'
-        : 'personal-avatar'
+  const domain = personalBodyProjectorDomain(focus, mode, clinicalAccess)
 
   async function share() {
     const root = avatarRef.current
@@ -237,8 +236,8 @@ function PermukaanTubuh({
         </div>
 
         {mode !== 'overview' && (
-          <div className="pmd-surface-grouped grid grid-cols-3 gap-1 p-1" role="tablist" aria-label="Personal body view">
-            {FOCUS.map((item) => {
+          <div className={`pmd-surface-grouped grid ${focusOptions.length === 3 ? 'grid-cols-3' : 'grid-cols-2'} gap-1 p-1`} role="tablist" aria-label="Personal body view">
+            {focusOptions.map((item) => {
               const active = focus === item.id
               return (
                 <button
@@ -247,7 +246,7 @@ function PermukaanTubuh({
                   data-pmd-native="true"
                   role="tab"
                   aria-selected={active}
-                  onClick={() => setFocus(item.id)}
+                  onClick={() => setFocus(resolvePersonalBodyFocus(item.id, mode, clinicalAccess))}
                   className={`min-h-[38px] rounded-xl px-3 text-xs font-bold transition ${
                     active
                       ? 'bg-white text-slate-900 shadow-xs dark:bg-neutral-800 dark:text-white'
@@ -260,6 +259,15 @@ function PermukaanTubuh({
             })}
           </div>
         )}
+
+        {mode !== 'overview' && clinicalAccess === 'firewalled' ? (
+          <p data-personal-body-clinical-firewall="for-you" className="text-[11px] leading-relaxed text-slate-600 dark:text-white/65">
+            Clinical views and records stay in Clinical, away from your personal space.{' '}
+            <Link to={PERSONAL_BODY_CLINICAL_ROUTE} className="font-bold text-emerald-700 underline dark:text-emerald-300">
+              Open Clinical
+            </Link>
+          </p>
+        ) : null}
       </header>
 
       {/* compact diletakkan di kolom sempit (mis. 340px di UnifiedBodyWorkspace): dua kolom dipilih dari LEBAR KOTAKNYA

@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { buatRendererAman, tandaiTanpaWebgl } from '../../lib/rendererAman'
 import { mulaiLoopTerjaga } from '../../lib/loopRenderTerjaga'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
@@ -142,7 +143,10 @@ function DeepScene({ atlas, load, onProgress, onError }: { atlas: Atlas; load: L
     const scene = new THREE.Scene()
     scene.background = new THREE.Color(0x070a0d)
     const camera = new THREE.PerspectiveCamera(32, 1, 0.001, 100)
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
+    const renderer = buatRendererAman({ antialias: true, powerPreference: 'high-performance' })
+    if (!renderer) {
+      return tandaiTanpaWebgl(mount)
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, window.innerWidth < 768 ? 1.25 : 1.75))
     renderer.outputColorSpace = THREE.SRGBColorSpace
     renderer.toneMapping = THREE.ACESFilmicToneMapping

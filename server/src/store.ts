@@ -1,16 +1,67 @@
 // Minimal file-backed persistence (no native deps). For production swap for a
 // real database (Postgres/SQLite). Suitable for the demo backend.
+import { decidePurchase, entitlementsFrom, type PlanId } from './domains/payments/subscriptions.js'
+import { ensureSettlementCollections, settleSubscriptionMongo } from './domains/payments/mongoTransactionSettlement.js'
+import {
+  ensureAiConsultCollections,
+  finalizeAiConsultMongo,
+  reserveAiConsultMongo,
+  type AiConsultHoldRecord,
+  type FinalizeAiConsultInput,
+  type FinalizeAiConsultResult,
+  type ReserveAiConsultInput,
+  type ReserveAiConsultResult,
+} from './domains/payments/aiConsultLedger.js'
+import {
+  ensureOrderSettlementCollections,
+  failPaymentOrderMongo,
+  settlePaymentOrderMongo,
+  type OrderLike,
+  type SettleOrderResult,
+} from './domains/payments/orderSettlement.js'
+import {
+  ensureWithdrawalCollections,
+  finalizeWithdrawalMongo,
+  listWithdrawalsMongo,
+  readBalanceMongo,
+  reserveWithdrawalMongo,
+  withdrawalFingerprint,
+  type FinalizeWithdrawalInput,
+  type FinalizeWithdrawalResult,
+  type ReserveWithdrawalInput,
+  type ReserveWithdrawalResult,
+  type WithdrawalRecord,
+  type WithdrawalStatus,
+} from './domains/payments/walletWithdrawal.js'
+import {
+  decideApplicationMongo,
+  decideManualTopupMongo,
+  ensureDecisionCollections,
+  subscribeCreatorMongo,
+  unlockClinicalCalcMongo,
+  type DecideApplicationOutcome,
+  type DecideTopupOutcome,
+  type SubscribeCreatorOutcome,
+  type UnlockCalcOutcome,
+} from './domains/payments/decisionSettlement.js'
 import { isSignedCarePlan } from './domains/clinical-records/carePlan.js'
+import type { VisualConsultSession } from './domains/visualConsult/visualConsult.js'
+import type { PreConsultationIntake } from './domains/preConsultation/preConsultation.js'
 import { readFileSync, existsSync, appendFileSync, mkdirSync } from 'node:fs'
 import { isiConnect, muatConnect, pasangPenyimpan } from './connect.js'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { createHash, randomBytes } from 'node:crypto'
+import { diagnosaSinkron, type SyncDiagnosis, type SyncFinding, type WebhookDelivery } from './domains/push/syncDiagnosis.js'
+export type { SyncDiagnosis, SyncFinding, WebhookDelivery }
 import { KATALOG } from './domains/push/healthMetrics.js'
 import { tulisAtomik, amankanBerkasRusak, catatBerhasil, catatGagal, BATAS_DOKUMEN_MONGO } from './simpanAman.js'
 import { dokumenInti, muatIrisan, pasangIrisan, pastikanIndeksIrisan, simpanIrisan, VERSI_IRISAN, statistikTulisIrisan, semaiSidikTulis, semaiSidikInti, kanonLengkap } from './irisanPenyimpanan.js'
 import { ambilEncounter, daftarEncounter, daftarRiwayatEncounter, simpanEncounter } from './domains/clinical-records/rekamEncounter.js'
 import { tambahkanLangganan, type LanggananPush } from './domains/push/pushSubscription.js'
+import { kunciRantaiAudit, segelAudit, verifikasiRantaiAudit } from './domains/observability/rantaiAudit.js'
+import { periksaPenyimpananKeluar } from './domains/observability/egressKeluar.js'
+import { bukaTeks, galatKunci, kunciDataDiam, periksaKunciProfil, segelTeks, type KunciDiam } from './domains/security/enkripsiDiam.js'
 
 // Batas kewajaran masukan teks pos (bukan aturan klinis): cukup longgar untuk teks nyata, cukup ketat agar satu akun tak menggembungkan berkas data.
 export const MAKS_CAPTION_POS = 5000
@@ -107,6 +158,10 @@ export interface Clinical {
   rujukanKlinis?: Record<string, import('./modules/labResults/service/labResultsService.js').RujukanRekam>
   /** Penugasan staf (perawat/lab) per pasien: patientId -> id akun staf. Tanpa penugasan, staf tidak melihat data pasien mana pun. */
   penugasanStaf?: Record<string, string[]>
+  /** Kapan tim perawatan klinisi diisi awal dari jejak klinis (sekali saja; setelah itu hanya penugasan eksplisit). */
+  timPerawatanDiisiPada?: string
+  /** Akses darurat (break-glass) klinisi: append-only, terbatas waktu; lihat aksesKlinis.ts. */
+  aksesDarurat?: import('./domains/clinical-records/aksesKlinis.js').AksesDarurat[]
 }
 
 export interface VisitMembership {
@@ -125,7 +180,14 @@ function seedPatients(): any[] {
   return []
 }
 
+type SubscriptionReceipt = ReturnType<typeof entitlementsFrom> & {
+  ok: true; purchaseId: string; plan: PlanId; expires: string; balance: number
+}
+
 interface DB {
+  subscriptionReceipts?: Record<string, SubscriptionReceipt>
+  aiConsultHolds?: Record<string, AiConsultHoldRecord>
+  walletWithdrawals?: Record<string, WithdrawalRecord>
   users: User[]
   wallets: Record<string, number> // userId -> PNC balance
   txs: Tx[]
@@ -138,6 +200,8 @@ interface DB {
   notifications: Record<string, Notif[]> // userId -> in-app notification inbox
   creatorSubs: { subscriberId: string; authorEmail: string; at: string; expires: string }[]
   manualTopups?: ManualTopup[] // bank-transfer top-up requests awaiting owner approval
+  visualConsults?: VisualConsultSession[] // clinician-approved patient education sessions (no patient identity)
+  preConsultationIntakes?: PreConsultationIntake[] // stage-1 intakes a patient fills in before the visit (no patient identity)
   applications?: Application[] // professional onboarding applications (doctor/writer/verifier)
   healthProfiles?: Record<string, Record<string, any>> // email -> health data blob (manual/wearable)
   labShares?: { id: string; pasienEmail: string; dokterEmail: string; dibuat: string; berakhir: string; dicabut?: string }[]
@@ -169,6 +233,11 @@ interface DB {
   facilityLayouts?: Record<string, import('./domains/facility-architect/facilityStore.js').ServerFacilityLayoutRecord>
   orchestration?: Record<string, unknown> // persistent transactional orchestration runtime state
   spatialFindings?: Record<string, ServerSpatialFindingRecord[]> // persisted Body->EMR 3D volumetric spatial findings per patient
+  /** Project Nusantara: perangkat klinik offline terdaftar dan hasil operasi sinkron (kunci idempoten = sha256). */
+  offlineSync?: {
+    devices: Record<string, import('./modules/offlineSync/service/layananSinkron.js').Perangkat>
+    opResults: Record<string, { digest: string; hasil: import('./modules/offlineSync/domain/sinkronOffline.js').HasilOperasi; at: string }>
+  }
 }
 
 // A real patient/doctor-submitted price for a facility, optionally scoped to
@@ -355,6 +424,11 @@ let db: DB = {
 // collections. The rest of the state remains one document. Without MONGODB_URI
 // the process falls back to data.json, which still keeps a full copy.
 let mongoCol: any = null
+let mongoClient: any = null
+let settlementCollectionsReady = false
+let aiConsultCollectionsReady = false
+let withdrawalCollectionsReady = false
+let orderSettlementCollectionsReady = false
 let saveTimer: ReturnType<typeof setTimeout> | null = null
 let mongoSaveTail: Promise<void> = Promise.resolve()
 let irisanAktif = false
@@ -367,12 +441,23 @@ export function statistikTulisMongo() {
   return { irisan: { ...statistikTulisIrisan }, inti: { ...statistikTulisInti } }
 }
 
+// Kunci enkripsi saat disimpan (PANACEA_DATA_KEY), dibaca sekali. Kunci rusak = berhenti, bukan diam-diam menulis polos.
+let kunciDiamCache: KunciDiam | null | undefined
+function kunciDiam(): KunciDiam | null {
+  if (kunciDiamCache === undefined) {
+    try { kunciDiamCache = kunciDataDiam(process.env) } catch (e) { console.error(`[store] ${(e as Error).message}: refusing to start`); process.exit(1) }
+  }
+  return kunciDiamCache ?? null
+}
+
 function loadFile() {
   if (existsSync(DB_PATH)) {
     try {
-      db = JSON.parse(readFileSync(DB_PATH, 'utf-8'))
+      db = JSON.parse(bukaTeks(readFileSync(DB_PATH, 'utf-8'), kunciDiam(), 'data').teks)
       muatConnect(db.connect)
     } catch (e) {
+      // Berkas terenkripsi tanpa kunci yang cocok: jangan pindahkan, jangan timpa dengan keadaan kosong.
+      if (galatKunci(e)) { console.error(`[store] ${(e as Error).message}: refusing to start`); process.exit(1) }
       // Jangan biarkan simpan berikutnya menimpa berkas rusak dengan keadaan kosong.
       const ke = amankanBerkasRusak(DB_PATH)
       console.error(`[store] data file unreadable (${(e as Error).message}); moved to ${ke ?? '(move failed)'}; starting empty`)
@@ -415,8 +500,9 @@ function simpanSekarang() {
   try { db.connect = isiConnect() } catch { /* modul belum siap */ }
   // Local file (harmless; ephemeral on hosts like Render).
   const teks = JSON.stringify(db, null, 2)
+  const kunci = kunciDiam()
   try {
-    tulisAtomik(DB_PATH, teks)
+    tulisAtomik(DB_PATH, kunci ? segelTeks(teks, kunci, 'data') : teks, kunci ? 0o600 : undefined)
     if (!mongoCol) catatBerhasil(Buffer.byteLength(teks))
   } catch (e) {
     if (!mongoCol) { catatGagal(e); console.error('[store] file save failed:', (e as Error).message) }
@@ -442,7 +528,7 @@ export function arsipkan(nama: 'audit' | 'labAudit' | 'labReviews' | 'careReport
     })
     return true // scheduled, NOT a durability acknowledgement: Mongo async write failures remain an E4 limitation
   }
-  try { mkdirSync(ARSIP_DIR, { recursive: true }); appendFileSync(join(ARSIP_DIR, `${nama}.jsonl`), baris.map((b) => JSON.stringify(b)).join('\n') + '\n'); return true }
+  try { mkdirSync(ARSIP_DIR, { recursive: true }); appendFileSync(join(ARSIP_DIR, `${nama}.jsonl`), baris.map((b) => { const t = JSON.stringify(b); const k = kunciDiam(); return k ? segelTeks(t, k, 'arsip') : t }).join('\n') + '\n'); return true }
   catch (e) { catatGagal(e); console.error(`[store] archive ${nama} failed:`, (e as Error).message); return false }
 }
 
@@ -514,17 +600,28 @@ export async function initStore() {
   // benar-benar sampai ke penyimpanan, bukan hanya yang kebetulan juga
   // menulis catatan audit.
   pasangPenyimpan(save)
+  // Profil rumah sakit wajib mengenkripsi berkas data; kunci rusak menghentikan proses di kunciDiam().
+  try { periksaKunciProfil(process.env) } catch (e) { console.error(`[store] ${(e as Error).message}: refusing to start`); process.exit(1) }
+  kunciDiam()
   const uri = process.env.MONGODB_URI
   if (!uri) {
     loadFile()
     console.log('[store] file mode (set MONGODB_URI for permanent storage)')
     return
   }
+  // Profil rumah sakit: basis data di luar loopback/daftar izin = data pasien keluar. Gagal tertutup sebelum koneksi.
+  // Tanpa URI di log; proses berhenti alih-alih berjalan tanpa penyimpanan.
+  try { periksaPenyimpananKeluar(process.env, uri) } catch (e) { console.error(`[store] ${(e as Error).message}: refusing to start`); process.exit(1) }
   try {
     // Indirect specifier keeps tsc happy even before `npm install` adds the dep.
     const mongo: any = await import('mongodb' as string)
     const client = new mongo.MongoClient(uri)
     await client.connect()
+    mongoClient = client
+    settlementCollectionsReady = false
+    aiConsultCollectionsReady = false
+    withdrawalCollectionsReady = false
+    orderSettlementCollectionsReady = false
     const dbName = process.env.MONGODB_DB || 'panaceamed'
     mongoDb = client.db(dbName)
     mongoCol = mongoDb.collection('app')
@@ -554,6 +651,11 @@ export async function initStore() {
   } catch (e) {
     mongoCol = null
     mongoDb = null
+    mongoClient = null
+    settlementCollectionsReady = false
+    aiConsultCollectionsReady = false
+    withdrawalCollectionsReady = false
+    orderSettlementCollectionsReady = false
     irisanAktif = false
     loadFile()
     console.error('[store] MongoDB failed, using file mode:', (e as Error).message)
@@ -582,7 +684,7 @@ export function modeIrisan(): typeof VERSI_IRISAN | 'menyatu' {
 }
 
 export function uid(): string {
-  return Math.random().toString(36).slice(2) + Date.now().toString(36)
+  return randomBytes(12).toString('hex')
 }
 
 export function upsertUser(email: string, name: string, role: Role, picture?: string): User {
@@ -743,6 +845,742 @@ export function balance(userId: string): number {
 
 export function txsFor(userId: string): Tx[] {
   return db.txs.filter((t) => t.userId === userId).slice(0, 100)
+}
+
+// Only the isolated, single-writer file fixture has a synchronous commit point.
+// The normal Mongo queue spans collections and cannot acknowledge this operation.
+// Never fall back from Mongo or production to a local wallet.
+export function settleSubscription(user: User, plan: unknown, purchaseId: unknown, rate: number) {
+  if (typeof purchaseId !== 'string' || !/^[A-Za-z0-9_-]{16,96}$/.test(purchaseId)) {
+    return { status: 400, body: { error: 'invalid_purchase_id' } }
+  }
+  if (mongoCol || process.env.MONGODB_URI || process.env.NODE_ENV !== 'development' ||
+      process.env.PNC_SUBSCRIPTION_MODE !== 'isolated-file' || !process.env.PANACEA_DATA_FILE) {
+    return { status: 503, body: { error: 'atomic_subscription_storage_required' } }
+  }
+  const key = JSON.stringify([user.id, purchaseId])
+  const receipt = db.subscriptionReceipts?.[key]
+  if (receipt) return receipt.plan === plan
+    ? { status: 200, body: receipt }
+    : { status: 409, body: { error: 'purchase_id_conflict' } }
+
+  const now = new Date()
+  const decision = decidePurchase({ plan, balancePnc: balance(user.id), tokenToIdr: rate, settings: getSettings(user.id), now })
+  if (!decision.ok) {
+    const { ok: _ok, status, ...body } = decision
+    return { status, body }
+  }
+  // No await or external callbacks between reading the balance and committing.
+  // Stage only the collections touched by the canonical mutators. A queued
+  // microtask can only observe the committed snapshot or the restored original.
+  const previous = db
+  const pending = simpanTertunda
+  const { pricePnc, newExpiry, plan: selected } = decision
+  try {
+    db = { ...previous, wallets: { ...previous.wallets }, txs: [...previous.txs],
+      settings: { ...previous.settings }, subscriptionReceipts: { ...previous.subscriptionReceipts } }
+    ;(db as any).audit = [...((previous as any).audit ?? [])]
+    saveSettings(user.id, { [selected.settingKey]: newExpiry })
+    credit(user.id, -pricePnc, 'purchase', `Langganan ${selected.name} ${selected.days} hari (${pricePnc} PNC)`, purchaseId)
+    // Archive rotation is external I/O. Defer it to the next normal audit.
+    appendAudit(user, 'subscription.purchase', `${selected.id} · ${pricePnc} PNC · ${newExpiry} · ${purchaseId}`, false)
+    const body: SubscriptionReceipt = { ok: true, plan: selected.id, purchaseId, expires: newExpiry,
+      ...entitlementsFrom(getSettings(user.id), now), balance: balance(user.id) }
+    db.subscriptionReceipts![key] = body
+    db.connect = isiConnect()
+    const json = JSON.stringify(db, null, 2)
+    const k = kunciDiam()
+    tulisAtomik(DB_PATH, k ? segelTeks(json, k, 'data') : json, 0o600)
+    simpanTertunda = false
+    return { status: 200, body }
+  } catch {
+    db = previous
+    simpanTertunda = pending
+    return { status: 503, body: { error: 'subscription_commit_failed' } }
+  }
+}
+
+/**
+ * Single-writer MongoDB ACID subscription bridge.
+ *
+ * Keeps real-money PNC sales strictly paused (`503`) unless
+ * `PNC_MONGO_SALES_ENABLED === '1'` AND a MongoDB client is connected.
+ * When enabled, serializes directly onto `mongoSaveTail` so:
+ *   1. any pending debounced snapshot flushes to MongoDB BEFORE the tx opens,
+ *   2. no `simpanIrisan` write runs concurrently with the ACID transaction, and
+ *   3. only a freshly committed tx mirrors into in-memory `db` (replays never
+ *      overwrite newer balances or duplicate ledger rows).
+ * Multi-instance deployments require moving wallet/settings reads to MongoDB
+ * before enabling this flag.
+ */
+export async function settleSubscriptionDurable(
+  user: User,
+  plan: unknown,
+  purchaseId: unknown,
+  rate: number,
+): Promise<{ status: number; body: Record<string, unknown> }> {
+  if (process.env.PNC_MONGO_SALES_ENABLED !== '1' || !mongoClient || !mongoDb) {
+    const out = settleSubscription(user, plan, purchaseId, rate)
+    return { status: out.status, body: out.body as unknown as Record<string, unknown> }
+  }
+  const run = async (): Promise<{ status: number; body: Record<string, unknown> }> => {
+    flushSimpan()
+    if (saveTimer) {
+      clearTimeout(saveTimer)
+      saveTimer = null
+    }
+    await simpanMongo()
+    if (!settlementCollectionsReady) {
+      await ensureSettlementCollections(mongoDb)
+      settlementCollectionsReady = true
+    }
+    const res = await settleSubscriptionMongo({
+      client: mongoClient,
+      db: mongoDb,
+      user: { id: user.id, email: user.email },
+      plan,
+      purchaseId,
+      tokenToIdr: rate,
+      enabled: true,
+    })
+    if (res.status === 200 && res.committed) {
+      const { balance: nextBal, settingKey, expires, tx, audit } = res.committed
+      db.wallets[user.id] = nextBal
+      if (!db.settings) db.settings = {}
+      db.settings[user.id] = { ...(db.settings[user.id] ?? {}), [settingKey]: expires }
+      if (!db.txs.some((t) => t.id === tx.id)) db.txs.unshift(tx)
+      if (!Array.isArray((db as any).audit)) (db as any).audit = []
+      if (!(db as any).audit.some((a: { id?: string }) => a.id === audit.id)) (db as any).audit.unshift(audit)
+    }
+    return { status: res.status, body: res.body as unknown as Record<string, unknown> }
+  }
+  const resultPromise = mongoSaveTail.then(run)
+  mongoSaveTail = resultPromise.then(() => undefined, (e: unknown) => {
+    catatGagal(e)
+    console.error('[store] MongoDB settlement queue failed:', (e as Error).message)
+  })
+  return resultPromise
+}
+
+function withdrawalMongoRequiredButMissing(): boolean {
+  return (!mongoClient || !mongoDb) && (Boolean(process.env.MONGODB_URI) || process.env.NODE_ENV === 'production')
+}
+
+function persistFileSnapshotOrRollback(previous: DB, pending: boolean): boolean {
+  try {
+    db.connect = isiConnect()
+    const json = JSON.stringify(db, null, 2)
+    const k = kunciDiam()
+    tulisAtomik(DB_PATH, k ? segelTeks(json, k, 'data') : json, 0o600)
+    simpanTertunda = false
+    return true
+  } catch {
+    db = previous
+    simpanTertunda = pending
+    return false
+  }
+}
+
+export async function getWalletBalanceDurable(userId: string): Promise<number> {
+  if (mongoClient && mongoDb) {
+    return readBalanceMongo(mongoDb, userId)
+  }
+  return balance(userId)
+}
+
+export async function reserveWalletWithdrawalDurable(input: ReserveWithdrawalInput): Promise<ReserveWithdrawalResult> {
+  if (withdrawalMongoRequiredButMissing()) {
+    return { kind: 'error', status: 503, error: 'withdrawal_storage_unavailable' }
+  }
+  if (!mongoClient || !mongoDb) {
+    const now = input.now ?? new Date()
+    const at = now.toISOString()
+    const fingerprint = withdrawalFingerprint(input)
+    const all = db.walletWithdrawals ?? {}
+    if (input.idempotencyKey) {
+      const existing = Object.values(all).find(
+        (w) => w.userId === input.user.id && w.idempotencyKey === input.idempotencyKey,
+      )
+      if (existing) {
+        if (existing.fingerprint !== fingerprint) {
+          return { kind: 'error', status: 409, error: 'idempotency_key_conflict', withdrawalId: existing.id, withdrawalStatus: existing.status }
+        }
+        if (existing.status === 'reserved') {
+          return { kind: 'error', status: 409, error: 'withdrawal_in_progress', withdrawalId: existing.id, withdrawalStatus: existing.status }
+        }
+        return { kind: 'replay', record: { ...existing }, balance: balance(input.user.id) }
+      }
+    }
+    const curBal = balance(input.user.id)
+    if (curBal < input.amountPnc) {
+      return { kind: 'error', status: 400, error: 'insufficient_funds', balance: curBal }
+    }
+    const previous = db
+    const pending = simpanTertunda
+    const withdrawalId = `wd-${uid()}`
+    const record: WithdrawalRecord = {
+      id: withdrawalId,
+      userId: input.user.id,
+      userEmail: input.user.email,
+      amountPnc: input.amountPnc,
+      amountIdr: input.amountIdr,
+      bank: input.bank,
+      accountNumber: input.accountNumber,
+      accountHolder: input.accountHolder,
+      ...(input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : {}),
+      fingerprint,
+      status: 'reserved',
+      createdAt: at,
+      updatedAt: at,
+    }
+    const tx = {
+      id: uid(),
+      userId: input.user.id,
+      type: 'withdraw' as const,
+      amountPnc: -input.amountPnc,
+      note: `Tarik Rp${input.amountIdr.toLocaleString('id-ID')} ke ${input.bank} ${input.accountNumber} a.n. ${input.accountHolder} (reservasi)`,
+      at,
+      ref: withdrawalId,
+    }
+    db = {
+      ...previous,
+      wallets: { ...previous.wallets, [input.user.id]: curBal - input.amountPnc },
+      txs: [tx, ...previous.txs],
+      walletWithdrawals: { ...all, [withdrawalId]: record },
+    }
+    if (!persistFileSnapshotOrRollback(previous, pending)) {
+      return { kind: 'error', status: 503, error: 'withdrawal_commit_failed' }
+    }
+    return { kind: 'reserved', record: { ...record }, balance: balance(input.user.id), tx }
+  }
+
+  const run = async (): Promise<ReserveWithdrawalResult> => {
+    flushSimpan()
+    if (saveTimer) {
+      clearTimeout(saveTimer)
+      saveTimer = null
+    }
+    await simpanMongo()
+    if (!withdrawalCollectionsReady) {
+      await ensureWithdrawalCollections(mongoDb)
+      withdrawalCollectionsReady = true
+    }
+    const res = await reserveWithdrawalMongo(mongoClient, mongoDb, input)
+    if (res.kind === 'reserved') {
+      db.wallets[input.user.id] = res.balance
+      if (!db.txs.some((t) => t.id === res.tx.id)) db.txs.unshift(res.tx)
+      db.walletWithdrawals = { ...(db.walletWithdrawals ?? {}), [res.record.id]: res.record }
+    }
+    return res
+  }
+  const resultPromise = mongoSaveTail.then(run)
+  mongoSaveTail = resultPromise.then(() => undefined, (e: unknown) => {
+    catatGagal(e)
+    console.error('[store] MongoDB withdrawal reserve failed:', (e as Error).message)
+  })
+  return resultPromise
+}
+
+export async function finalizeWalletWithdrawalDurable(input: FinalizeWithdrawalInput): Promise<FinalizeWithdrawalResult> {
+  if (withdrawalMongoRequiredButMissing()) {
+    return { kind: 'error', status: 503, error: 'withdrawal_storage_unavailable' }
+  }
+  if (!mongoClient || !mongoDb) {
+    const allowedFrom: WithdrawalStatus[] = input.allowedFrom ?? ['reserved']
+    const all = db.walletWithdrawals ?? {}
+    const existing = Object.prototype.hasOwnProperty.call(all, input.withdrawalId) ? all[input.withdrawalId] : undefined
+    if (!existing) return { kind: 'not_found' }
+    if (!allowedFrom.includes(existing.status)) {
+      return { kind: 'conflict', record: { ...existing }, balance: balance(existing.userId) }
+    }
+    const now = input.now ?? new Date()
+    const at = now.toISOString()
+    const previous = db
+    const pending = simpanTertunda
+    const updated: WithdrawalRecord = {
+      ...existing,
+      status: input.targetStatus,
+      ...(input.referenceNo !== undefined ? { referenceNo: input.referenceNo } : {}),
+      ...(input.detail !== undefined ? { detail: input.detail } : {}),
+      ...(input.reason !== undefined ? { reason: input.reason } : {}),
+      ...(input.reconciledBy !== undefined ? { reconciledBy: input.reconciledBy, reconciledAt: at } : {}),
+      updatedAt: at,
+    }
+    let nextWallets = previous.wallets
+    let nextTxs = previous.txs
+    let refundTx: { id: string; userId: string; type: 'deposit'; amountPnc: number; note: string; at: string; ref: string } | undefined
+    if (input.targetStatus === 'failed_refunded') {
+      const refundRef = `${input.withdrawalId}:refund`
+      if (previous.txs.some((t) => t.ref === refundRef)) {
+        return { kind: 'conflict', record: { ...existing }, balance: balance(existing.userId) }
+      }
+      refundTx = {
+        id: uid(),
+        userId: existing.userId,
+        type: 'deposit',
+        amountPnc: existing.amountPnc,
+        note: `Pengembalian reservasi penarikan Rp${existing.amountIdr.toLocaleString('id-ID')} (${input.reason || 'dibatalkan'})`,
+        at,
+        ref: refundRef,
+      }
+      nextWallets = { ...previous.wallets, [existing.userId]: (previous.wallets[existing.userId] ?? 0) + existing.amountPnc }
+      nextTxs = [refundTx, ...previous.txs]
+    }
+    db = {
+      ...previous,
+      wallets: nextWallets,
+      txs: nextTxs,
+      walletWithdrawals: { ...all, [existing.id]: updated },
+    }
+    ;(db as any).audit = [...((previous as any).audit ?? [])]
+    appendAudit(
+      { id: input.actor.id, email: input.actor.email, name: input.actor.email, role: 'pasien', createdAt: at },
+      input.auditAction,
+      input.auditTarget,
+      false,
+    )
+    if (!persistFileSnapshotOrRollback(previous, pending)) {
+      return { kind: 'error', status: 503, error: 'withdrawal_finalize_failed' }
+    }
+    return { kind: 'ok', record: { ...updated }, balance: balance(existing.userId), refundTx }
+  }
+
+  const run = async (): Promise<FinalizeWithdrawalResult> => {
+    flushSimpan()
+    if (saveTimer) {
+      clearTimeout(saveTimer)
+      saveTimer = null
+    }
+    await simpanMongo()
+    if (!withdrawalCollectionsReady) {
+      await ensureWithdrawalCollections(mongoDb)
+      withdrawalCollectionsReady = true
+    }
+    const res = await finalizeWithdrawalMongo(mongoClient, mongoDb, input)
+    if (res.kind === 'ok') {
+      db.wallets[res.record.userId] = res.balance
+      if (res.refundTx && !db.txs.some((t) => t.id === res.refundTx!.id)) db.txs.unshift(res.refundTx)
+      if (res.audit) {
+        if (!Array.isArray((db as any).audit)) (db as any).audit = []
+        if (!(db as any).audit.some((a: { id?: string }) => a.id === res.audit!.id)) (db as any).audit.unshift(res.audit)
+      }
+      db.walletWithdrawals = { ...(db.walletWithdrawals ?? {}), [res.record.id]: res.record }
+    }
+    return res
+  }
+  const resultPromise = mongoSaveTail.then(run)
+  mongoSaveTail = resultPromise.then(() => undefined, (e: unknown) => {
+    catatGagal(e)
+    console.error('[store] MongoDB withdrawal finalize failed:', (e as Error).message)
+  })
+  return resultPromise
+}
+
+export async function listWalletWithdrawalsDurable(statusFilter?: string): Promise<WithdrawalRecord[] | null> {
+  if (withdrawalMongoRequiredButMissing()) return null
+  if (mongoClient && mongoDb) {
+    if (!withdrawalCollectionsReady) {
+      await ensureWithdrawalCollections(mongoDb)
+      withdrawalCollectionsReady = true
+    }
+    return listWithdrawalsMongo(mongoDb, statusFilter)
+  }
+  return Object.values(db.walletWithdrawals ?? {})
+    .filter((w) => !statusFilter || w.status === statusFilter)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, 100)
+}
+
+export async function reserveAiConsultDurable(input: ReserveAiConsultInput): Promise<ReserveAiConsultResult> {
+  if ((!mongoClient || !mongoDb) && (Boolean(process.env.MONGODB_URI) || process.env.NODE_ENV === 'production')) {
+    return { kind: 'error', status: 503, error: 'ai_consult_storage_unavailable' }
+  }
+  if (!mongoClient || !mongoDb) {
+    const now = input.now ?? new Date()
+    const at = now.toISOString()
+    const all = db.aiConsultHolds ?? {}
+    if (input.idempotencyKey) {
+      const existing = Object.values(all).find(
+        (h) => h.userId === input.userId && h.idempotencyKey === input.idempotencyKey,
+      )
+      if (existing) {
+        if (existing.fingerprint !== input.fingerprint) {
+          return { kind: 'error', status: 409, error: 'idempotency_key_conflict', consultId: existing.id }
+        }
+        if (existing.status === 'reserved') {
+          return { kind: 'error', status: 409, error: 'consult_in_progress', consultId: existing.id }
+        }
+        if (existing.status === 'refunded') {
+          return { kind: 'error', status: 409, error: 'consult_already_refunded', consultId: existing.id, balance: balance(input.userId) }
+        }
+        return { kind: 'replay', record: { ...existing }, balance: balance(input.userId) }
+      }
+    }
+    const curBal = balance(input.userId)
+    if (input.pricePnc > 0 && curBal < input.pricePnc) {
+      return { kind: 'error', status: 402, error: 'insufficient_balance', balance: curBal }
+    }
+    const previous = db
+    const pending = simpanTertunda
+    const consultId = `aic-${uid()}`
+    const record: AiConsultHoldRecord = {
+      id: consultId,
+      userId: input.userId,
+      pricePnc: input.pricePnc,
+      ...(input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : {}),
+      fingerprint: input.fingerprint,
+      status: 'reserved',
+      createdAt: at,
+      updatedAt: at,
+    }
+    const tx = input.pricePnc > 0 ? {
+      id: uid(),
+      userId: input.userId,
+      type: 'purchase' as const,
+      amountPnc: -input.pricePnc,
+      note: 'Konsultasi AI Mendalam (reservasi)',
+      at,
+      ref: consultId,
+    } : undefined
+    db = {
+      ...previous,
+      wallets: tx ? { ...previous.wallets, [input.userId]: curBal - input.pricePnc } : previous.wallets,
+      txs: tx ? [tx, ...previous.txs] : previous.txs,
+      aiConsultHolds: { ...all, [consultId]: record },
+    }
+    try {
+      db.connect = isiConnect()
+      const json = JSON.stringify(db, null, 2)
+      const k = kunciDiam()
+      tulisAtomik(DB_PATH, k ? segelTeks(json, k, 'data') : json, 0o600)
+      simpanTertunda = false
+      return { kind: 'reserved', record: { ...record }, balance: balance(input.userId), tx }
+    } catch {
+      db = previous
+      simpanTertunda = pending
+      return { kind: 'error', status: 503, error: 'ai_consult_commit_failed' }
+    }
+  }
+
+  const run = async (): Promise<ReserveAiConsultResult> => {
+    flushSimpan()
+    if (saveTimer) {
+      clearTimeout(saveTimer)
+      saveTimer = null
+    }
+    await simpanMongo()
+    if (!aiConsultCollectionsReady) {
+      await ensureAiConsultCollections(mongoDb)
+      aiConsultCollectionsReady = true
+    }
+    const res = await reserveAiConsultMongo(mongoClient, mongoDb, input)
+    if (res.kind === 'reserved') {
+      db.wallets[input.userId] = res.balance
+      if (res.tx && !db.txs.some((t) => t.id === res.tx!.id)) db.txs.unshift(res.tx)
+      db.aiConsultHolds = { ...(db.aiConsultHolds ?? {}), [res.record.id]: res.record }
+    }
+    return res
+  }
+  const resultPromise = mongoSaveTail.then(run)
+  mongoSaveTail = resultPromise.then(() => undefined, (e: unknown) => {
+    catatGagal(e)
+    console.error('[store] MongoDB aiConsult reserve failed:', (e as Error).message)
+  })
+  return resultPromise
+}
+
+export async function finalizeAiConsultDurable(input: FinalizeAiConsultInput): Promise<FinalizeAiConsultResult> {
+  if ((!mongoClient || !mongoDb) && (Boolean(process.env.MONGODB_URI) || process.env.NODE_ENV === 'production')) {
+    return { kind: 'error', status: 503, error: 'ai_consult_storage_unavailable' }
+  }
+  if (!mongoClient || !mongoDb) {
+    const all = db.aiConsultHolds ?? {}
+    const existing = Object.prototype.hasOwnProperty.call(all, input.consultId) ? all[input.consultId] : undefined
+    if (!existing) return { kind: 'not_found' }
+    if (existing.status !== 'reserved') {
+      return { kind: 'conflict', record: { ...existing }, balance: balance(existing.userId) }
+    }
+    const now = input.now ?? new Date()
+    const at = now.toISOString()
+    const previous = db
+    const pending = simpanTertunda
+    const updated: AiConsultHoldRecord = {
+      ...existing,
+      status: input.targetStatus,
+      ...(input.targetStatus === 'settled' && typeof input.resultText === 'string'
+        ? { resultText: input.resultText.slice(0, 65_536) }
+        : {}),
+      ...(input.reason ? { reason: input.reason } : {}),
+      updatedAt: at,
+    }
+    let nextWallets = previous.wallets
+    let nextTxs = previous.txs
+    let refundTx: { id: string; userId: string; type: 'deposit'; amountPnc: number; note: string; at: string; ref: string } | undefined
+    if (input.targetStatus === 'refunded' && existing.pricePnc > 0) {
+      const refundRef = `${input.consultId}:refund`
+      if (previous.txs.some((t) => t.ref === refundRef)) {
+        return { kind: 'conflict', record: { ...existing }, balance: balance(existing.userId) }
+      }
+      refundTx = {
+        id: uid(),
+        userId: existing.userId,
+        type: 'deposit',
+        amountPnc: existing.pricePnc,
+        note: `Pengembalian reservasi Konsultasi AI (${input.reason || 'gagal'})`,
+        at,
+        ref: refundRef,
+      }
+      nextWallets = { ...previous.wallets, [existing.userId]: (previous.wallets[existing.userId] ?? 0) + existing.pricePnc }
+      nextTxs = [refundTx, ...previous.txs]
+    }
+    db = {
+      ...previous,
+      wallets: nextWallets,
+      txs: nextTxs,
+      aiConsultHolds: { ...all, [existing.id]: updated },
+    }
+    try {
+      db.connect = isiConnect()
+      const json = JSON.stringify(db, null, 2)
+      const k = kunciDiam()
+      tulisAtomik(DB_PATH, k ? segelTeks(json, k, 'data') : json, 0o600)
+      simpanTertunda = false
+      return { kind: 'ok', record: { ...updated }, balance: balance(existing.userId), refundTx }
+    } catch {
+      db = previous
+      simpanTertunda = pending
+      return { kind: 'error', status: 503, error: 'ai_consult_finalize_failed' }
+    }
+  }
+
+  const run = async (): Promise<FinalizeAiConsultResult> => {
+    flushSimpan()
+    if (saveTimer) {
+      clearTimeout(saveTimer)
+      saveTimer = null
+    }
+    await simpanMongo()
+    if (!aiConsultCollectionsReady) {
+      await ensureAiConsultCollections(mongoDb)
+      aiConsultCollectionsReady = true
+    }
+    const res = await finalizeAiConsultMongo(mongoClient, mongoDb, input)
+    if (res.kind === 'ok') {
+      db.wallets[res.record.userId] = res.balance
+      if (res.refundTx && !db.txs.some((t) => t.id === res.refundTx!.id)) db.txs.unshift(res.refundTx)
+      db.aiConsultHolds = { ...(db.aiConsultHolds ?? {}), [res.record.id]: res.record }
+    }
+    return res
+  }
+  const resultPromise = mongoSaveTail.then(run)
+  mongoSaveTail = resultPromise.then(() => undefined, (e: unknown) => {
+    catatGagal(e)
+    console.error('[store] MongoDB aiConsult finalize failed:', (e as Error).message)
+  })
+  return resultPromise
+}
+
+let decisionCollectionsReady = false
+
+function mongoRequiredWithoutConnection(): boolean {
+  return (!mongoClient || !mongoDb) && Boolean(process.env.MONGODB_URI || process.env.NODE_ENV === 'production')
+}
+
+async function runOnMongoSaveTail<T>(fn: (client: NonNullable<typeof mongoClient>, db: NonNullable<typeof mongoDb>) => Promise<T>): Promise<T> {
+  const client = mongoClient!
+  const database = mongoDb!
+  const run = async (): Promise<T> => {
+    flushSimpan()
+    if (saveTimer) {
+      clearTimeout(saveTimer)
+      saveTimer = null
+    }
+    await simpanMongo()
+    if (!decisionCollectionsReady) {
+      await ensureDecisionCollections(database)
+      decisionCollectionsReady = true
+    }
+    return fn(client, database)
+  }
+  const resultPromise = mongoSaveTail.then(run)
+  mongoSaveTail = resultPromise.then(() => undefined, (e: unknown) => {
+    catatGagal(e)
+    console.error('[store] MongoDB decision queue failed:', (e as Error).message)
+  })
+  return resultPromise
+}
+
+export async function decideManualTopupDurable(
+  actor: Pick<User, 'id' | 'email'>,
+  topupId: string,
+  approve: boolean,
+): Promise<DecideTopupOutcome> {
+  if (mongoClient && mongoDb) {
+    return runOnMongoSaveTail(async (client, database) => {
+      const res = await decideManualTopupMongo({ client, db: database, actor: { id: actor.id, email: actor.email }, topupId, approve })
+      if (res.kind === 'ok') {
+        const req = res.request as unknown as ManualTopup
+        const idx = (db.manualTopups ?? []).findIndex((x) => x.id === req.id)
+        if (idx >= 0) db.manualTopups![idx] = req
+        db.wallets[req.userId] = res.balance
+        if (res.tx && !db.txs.some((t) => t.id === res.tx!.id)) db.txs.unshift(res.tx)
+        if (!Array.isArray((db as any).audit)) (db as any).audit = []
+        if (!(db as any).audit.some((a: { id?: string }) => a.id === res.audit.id)) (db as any).audit.unshift(res.audit)
+      }
+      return res
+    })
+  }
+  if (mongoRequiredWithoutConnection()) return { kind: 'storage_unavailable' }
+  const t = setManualTopupStatus(topupId, approve ? 'approved' : 'rejected')
+  if (!t) return { kind: 'not_found_or_decided' }
+  if (approve) {
+    credit(t.userId, t.amountPnc, 'deposit', `Top-up manual disetujui (Rp${t.amountIdr.toLocaleString('id-ID')})`, `topup:${t.id}`)
+  }
+  const audit = {
+    id: uid(),
+    userId: actor.id,
+    userEmail: actor.email,
+    action: approve ? 'wallet.topup_approve' : 'wallet.topup_reject',
+    target: `${t.amountPnc} PNC · ${t.email} · ${t.id}`,
+    at: new Date().toISOString(),
+  }
+  addAudit(actor as User, audit.action, audit.target)
+  return { kind: 'ok', request: t as unknown as Record<string, unknown>, balance: balance(t.userId), audit }
+}
+
+export async function unlockClinicalCalcDurable(
+  user: Pick<User, 'id' | 'email'>,
+  pricePnc: number,
+): Promise<UnlockCalcOutcome> {
+  if (mongoClient && mongoDb) {
+    return runOnMongoSaveTail(async (client, database) => {
+      const res = await unlockClinicalCalcMongo({ client, db: database, user: { id: user.id, email: user.email }, pricePnc })
+      if (res.kind === 'ok') {
+        db.wallets[user.id] = res.balance
+        if (!db.settings) db.settings = {}
+        db.settings[user.id] = { ...(db.settings[user.id] ?? {}), clinicalCalcUnlocked: true }
+        if (res.tx && !db.txs.some((t) => t.id === res.tx!.id)) db.txs.unshift(res.tx)
+        if (res.audit) {
+          if (!Array.isArray((db as any).audit)) (db as any).audit = []
+          if (!(db as any).audit.some((a: { id?: string }) => a.id === res.audit!.id)) (db as any).audit.unshift(res.audit)
+        }
+      }
+      return res
+    })
+  }
+  if (mongoRequiredWithoutConnection()) return { kind: 'storage_unavailable' }
+  if (getSettings(user.id).clinicalCalcUnlocked) {
+    return { kind: 'ok', unlocked: true, balance: balance(user.id), replayed: true }
+  }
+  if (balance(user.id) < pricePnc) {
+    return { kind: 'insufficient_balance', price: pricePnc, balance: balance(user.id) }
+  }
+  credit(user.id, -pricePnc, 'purchase', `Buka akses Kalkulator Klinis (${pricePnc} PNC)`, `calc-unlock:${user.id}`)
+  saveSettings(user.id, { clinicalCalcUnlocked: true })
+  addAudit(user as User, 'clinical_calc.unlock_pnc', `${pricePnc} PNC`)
+  return { kind: 'ok', unlocked: true, balance: balance(user.id), replayed: false }
+}
+
+export async function subscribeCreatorDurable(
+  subscriber: Pick<User, 'id' | 'email'>,
+  authorEmail: string,
+  authorUser: User | undefined,
+  ownerUser: User | undefined,
+  pricePnc: number,
+  adminCutPnc: number,
+): Promise<SubscribeCreatorOutcome> {
+  const cleanAuthor = authorEmail.toLowerCase()
+  if (mongoClient && mongoDb) {
+    return runOnMongoSaveTail(async (client, database) => {
+      const res = await subscribeCreatorMongo({
+        client,
+        db: database,
+        subscriber: { id: subscriber.id, email: subscriber.email },
+        authorEmail: cleanAuthor,
+        authorUserId: authorUser?.id ?? null,
+        ownerUserId: ownerUser?.id ?? null,
+        pricePnc,
+        adminCutPnc,
+      })
+      if (res.kind === 'ok') {
+        db.wallets[subscriber.id] = res.balance
+        if (authorUser && res.authorBalance !== undefined) db.wallets[authorUser.id] = res.authorBalance
+        if (ownerUser && res.ownerBalance !== undefined) db.wallets[ownerUser.id] = res.ownerBalance
+        for (const tx of res.txs) {
+          if (!db.txs.some((t) => t.id === tx.id)) db.txs.unshift(tx)
+        }
+        if (!db.creatorSubs) db.creatorSubs = []
+        db.creatorSubs = db.creatorSubs.filter((s) => !(s.subscriberId === subscriber.id && s.authorEmail === cleanAuthor))
+        db.creatorSubs.push({ subscriberId: subscriber.id, authorEmail: cleanAuthor, at: res.audit.at, expires: res.expires })
+        if (!Array.isArray((db as any).audit)) (db as any).audit = []
+        if (!(db as any).audit.some((a: { id?: string }) => a.id === res.audit.id)) (db as any).audit.unshift(res.audit)
+      }
+      return res
+    })
+  }
+  if (mongoRequiredWithoutConnection()) return { kind: 'storage_unavailable' }
+  const adminCut = Math.max(0, Math.min(adminCutPnc, pricePnc))
+  const authorCut = pricePnc - adminCut
+  if (!authorUser) return { kind: 'author_not_found' }
+  const active = (db.creatorSubs ?? []).find((s) => s.subscriberId === subscriber.id && s.authorEmail === cleanAuthor)
+  if (active && Date.parse(active.expires) > Date.now()) return { kind: 'already_subscribed', expires: active.expires }
+  if (balance(subscriber.id) < pricePnc) {
+    return { kind: 'insufficient_balance', price: pricePnc, balance: balance(subscriber.id) }
+  }
+  credit(subscriber.id, -pricePnc, 'purchase', `Langganan kreator @${cleanAuthor}`)
+  if (authorCut > 0) credit(authorUser.id, authorCut, 'payout', `Royalti langganan dari ${subscriber.email}`)
+  if (ownerUser && adminCut > 0) credit(ownerUser.id, adminCut, 'deposit', `Komisi platform langganan @${cleanAuthor}`)
+  const expires = addCreatorSub(subscriber.id, cleanAuthor)
+  const audit = {
+    id: uid(),
+    userId: subscriber.id,
+    userEmail: subscriber.email,
+    action: 'creator.subscribe',
+    target: `${cleanAuthor} · ${pricePnc} PNC`,
+    at: new Date().toISOString(),
+  }
+  addAudit(subscriber as User, audit.action, audit.target)
+  return { kind: 'ok', balance: balance(subscriber.id), expires, authorCut, adminCut, txs: [], audit }
+}
+
+export async function decideApplicationDurable(
+  actor: Pick<User, 'id' | 'email'>,
+  applicationId: string,
+  grant: boolean,
+): Promise<DecideApplicationOutcome> {
+  if (mongoClient && mongoDb) {
+    return runOnMongoSaveTail(async (client, database) => {
+      const res = await decideApplicationMongo({ client, db: database, actor: { id: actor.id, email: actor.email }, applicationId, grant })
+      if (res.kind === 'ok') {
+        const app = res.application as unknown as Application
+        const idx = (db.applications ?? []).findIndex((x) => x.id === app.id)
+        if (idx >= 0) db.applications![idx] = app
+        if (res.strVerifiedUserId) {
+          if (!db.settings) db.settings = {}
+          db.settings[res.strVerifiedUserId] = { ...(db.settings[res.strVerifiedUserId] ?? {}), strStatus: 'verified' }
+        }
+        if (!Array.isArray((db as any).audit)) (db as any).audit = []
+        if (!(db as any).audit.some((a: { id?: string }) => a.id === res.audit.id)) (db as any).audit.unshift(res.audit)
+      }
+      return res
+    })
+  }
+  if (mongoRequiredWithoutConnection()) return { kind: 'storage_unavailable' }
+  const existing = getApplication(applicationId)
+  if (!existing) return { kind: 'not_found' }
+  if (existing.status !== 'pending') return { kind: 'already_decided' }
+  const a = setApplicationStatus(existing.id, grant ? 'granted' : 'rejected')
+  if (!a) return { kind: 'already_decided' }
+  const audit = {
+    id: uid(),
+    userId: actor.id,
+    userEmail: actor.email,
+    action: grant ? 'application.grant' : 'application.reject',
+    target: `${a.role} · ${a.email} · ${a.id}`,
+    at: new Date().toISOString(),
+  }
+  addAudit(actor as User, audit.action, audit.target)
+  return { kind: 'ok', application: a as unknown as Record<string, unknown>, strVerifiedUserId: grant ? a.userId : undefined, audit }
 }
 
 export function credit(userId: string, amountPnc: number, type: TxType, note: string, ref?: string) {
@@ -965,6 +1803,28 @@ export function pasienDitugaskan(userId: string): string[] {
   return Object.keys(p).filter((pid) => p[pid]?.includes(userId)).sort()
 }
 export function daftarStaf(): User[] { return db.users.filter((x) => STAFF_ROLES.includes(x.role)) }
+/** Peran yang boleh masuk tim perawatan pasien lewat penugasan pemilik: klinisi (dokter) dan staf perawat/lab. */
+export const CARE_TEAM_ROLES: readonly Role[] = ['dokter', ...STAFF_ROLES]
+export function riwayatAksesDarurat() { return ensureClinical().aksesDarurat ?? [] }
+export function simpanAksesDarurat(a: import('./domains/clinical-records/aksesKlinis.js').AksesDarurat) { (ensureClinical().aksesDarurat ??= []).push(a); save() }
+export function dalamTimPerawatan(patientId: string, userId: string): boolean {
+  const p = ensureClinical().penugasanStaf ?? {}
+  return Object.prototype.hasOwnProperty.call(p, patientId) && Boolean(p[patientId]?.includes(userId))
+}
+/**
+ * Sekali saja: klinisi yang terbukti merawat pasien lama dimasukkan ke tim perawatannya
+ * (lihat timDariJejakKlinis). Penanda disimpan agar pencabutan oleh pemilik tidak dikembalikan saat restart.
+ */
+export function isiAwalTimPerawatan(kini: Date, timDariJejak: (c: Clinical, adalahKlinisi: (id: string) => boolean) => Record<string, string[]>): number {
+  const c = ensureClinical()
+  if (c.timPerawatanDiisiPada) return 0
+  const adalahKlinisi = (id: string) => db.users.some((x) => x.id === id && x.role === 'dokter')
+  let ditambah = 0
+  for (const [pid, ids] of Object.entries(timDariJejak(c, adalahKlinisi))) for (const id of ids) if (tugaskanStaf(pid, id)) ditambah++
+  c.timPerawatanDiisiPada = kini.toISOString()
+  save()
+  return ditambah
+}
 export function tugaskanStaf(patientId: string, userId: string): boolean {
   if (patientId in Object.prototype) return false // id warisan objek (__proto__, constructor, ...) bukan id pasien
   const c = ensureClinical(); const list = ((c.penugasanStaf ??= {})[patientId] ??= [])
@@ -1039,20 +1899,34 @@ export interface AuditEntry {
   userEmail: string
   action: string
   target?: string
+  /** Rantai segel (rantaiAudit.ts): segel butir sebelumnya, segel butir ini, id kunci. */
+  prev?: string
+  h?: string
+  k?: string
 }
+// Dihitung saat pertama dipakai (setelah .env dimuat), bukan saat modul diimpor.
+let kunciRantaiCache: ReturnType<typeof kunciRantaiAudit> | undefined
+const kunciRantai = () => (kunciRantaiCache === undefined ? (kunciRantaiCache = kunciRantaiAudit(process.env)) : kunciRantaiCache)
 export function addAudit(user: User, action: string, target?: string) {
+  appendAudit(user, action, target, true)
+}
+function appendAudit(user: User, action: string, target: string | undefined, rotate: boolean) {
   if (!(db as any).audit) (db as any).audit = []
   const audit: AuditEntry[] = (db as any).audit
-  audit.unshift({ id: uid(), at: new Date().toISOString(), userId: user.id, userEmail: user.email, action, target })
+  const butir: AuditEntry = { id: uid(), at: new Date().toISOString(), userId: user.id, userEmail: user.email, action, target }
+  const k = kunciRantai()
+  audit.unshift(k ? { ...butir, ...segelAudit(butir, audit[0]?.h, k) } : butir)
   // Retain the bounded hot set; archive overflow with the existing clinical-audit sink.
   // Retention/deletion periods remain a separate owner-governed policy decision.
-  if (audit.length > 5000) {
+  if (rotate && audit.length > 5000) {
     const evicted = audit.slice(5000)
     // File-mode append failure must not destroy the only copy of the audit history.
     if (arsipkan('audit', evicted)) audit.splice(5000)
   }
   save()
 }
+/** Verifikasi rantai seluruh jejak audit yang masih di set panas; hanya hitungan dan indeks, tanpa isi. */
+export function verifikasiJejakAudit() { return verifikasiRantaiAudit((db as any).audit ?? [], kunciRantai()) }
 export function getAudit(limit = 200): AuditEntry[] {
   return ((db as any).audit ?? []).slice(0, limit)
 }
@@ -1642,6 +2516,56 @@ export function activeCreatorSubs(subscriberId: string): string[] {
     .map((s) => s.authorEmail)
 }
 
+// ── Visual Consultation sessions ────────────────────────────────────────────
+// No patient identity is stored; the share token is the only key a patient holds.
+export function addVisualConsult(row: VisualConsultSession): VisualConsultSession {
+  if (!db.visualConsults) db.visualConsults = []
+  db.visualConsults.unshift(row)
+  save()
+  return row
+}
+export function getVisualConsult(id: string): VisualConsultSession | undefined {
+  return db.visualConsults?.find((s) => s.id === id)
+}
+export function getVisualConsultByToken(token: string): VisualConsultSession | undefined {
+  if (!token) return undefined
+  return db.visualConsults?.find((s) => !!s.shareToken && s.shareToken === token)
+}
+export function listVisualConsultsFor(clinicianId: string): VisualConsultSession[] {
+  return (db.visualConsults ?? []).filter((s) => s.clinicianId === clinicianId).slice(0, 200)
+}
+export function putVisualConsult(row: VisualConsultSession): void {
+  const i = (db.visualConsults ?? []).findIndex((s) => s.id === row.id)
+  if (i < 0) throw new Error('visual consult not found')
+  db.visualConsults![i] = row
+  save()
+}
+
+// ── Pre-consultation intakes (stage 1) ──────────────────────────────────────
+// No patient identity is stored; the share token is the only key a patient holds.
+export function addPreConsultationIntake(row: PreConsultationIntake): PreConsultationIntake {
+  if (!db.preConsultationIntakes) db.preConsultationIntakes = []
+  db.preConsultationIntakes.unshift(row)
+  save()
+  return row
+}
+export function getPreConsultationIntake(id: string): PreConsultationIntake | undefined {
+  return db.preConsultationIntakes?.find((i) => i.id === id)
+}
+export function getPreConsultationIntakeByToken(token: string): PreConsultationIntake | undefined {
+  if (!token) return undefined
+  return db.preConsultationIntakes?.find((i) => !!i.shareToken && i.shareToken === token)
+}
+export function listPreConsultationIntakesFor(clinicianId: string): PreConsultationIntake[] {
+  return (db.preConsultationIntakes ?? []).filter((i) => i.clinicianId === clinicianId).slice(0, 200)
+}
+export function putPreConsultationIntake(row: PreConsultationIntake): void {
+  const i = (db.preConsultationIntakes ?? []).findIndex((x) => x.id === row.id)
+  if (i < 0) throw new Error('pre-consultation intake not found')
+  db.preConsultationIntakes![i] = row
+  save()
+}
+
 // ── Manual bank-transfer top-ups ────────────────────────────────────────────
 export function addManualTopup(t: Omit<ManualTopup, 'id' | 'status' | 'at'>): ManualTopup {
   if (!db.manualTopups) db.manualTopups = []
@@ -1689,7 +2613,7 @@ export function setApplicationVerdict(id: string, aiVerdict: string) {
 }
 export function setApplicationStatus(id: string, status: 'granted' | 'rejected'): Application | undefined {
   const a = getApplication(id)
-  if (!a) return undefined
+  if (!a || a.status !== 'pending') return undefined
   a.status = status
   a.decidedAt = new Date().toISOString()
   // Granting marks the user's STR verified so role-gated modules unlock.
@@ -1742,10 +2666,166 @@ export function getOrder(id: string): Order | undefined {
 }
 export function setOrderStatus(id: string, status: Order['status']) {
   const o = getOrder(id)
-  if (o) {
-    o.status = status
-    save()
+  if (!o) return
+  if (o.status === 'paid' && status !== 'paid') return
+  o.status = status
+  save()
+}
+
+export async function getOrderDurable(id: string): Promise<Order | undefined> {
+  if (mongoClient && mongoDb) {
+    const doc = await mongoDb.collection('pesanan').findOne({ _id: id })
+    if (doc) {
+      return {
+        id: String(doc.id ?? doc._id),
+        userId: String(doc.userId),
+        amountPnc: Number(doc.amountPnc),
+        amountIdr: Number(doc.amountIdr),
+        method: String(doc.method),
+        status: doc.status as Order['status'],
+        createdAt: String(doc.createdAt),
+        ...(typeof doc.purpose === 'string' ? { purpose: doc.purpose } : {}),
+      }
+    }
   }
+  return getOrder(id)
+}
+
+export async function settlePaymentOrderDurable(orderId: string, now = new Date()): Promise<SettleOrderResult> {
+  if ((!mongoClient || !mongoDb) && (Boolean(process.env.MONGODB_URI) || process.env.NODE_ENV === 'production')) {
+    return { kind: 'error', status: 503, error: 'payment_storage_unavailable' }
+  }
+  if (!mongoClient || !mongoDb) {
+    const order = getOrder(orderId)
+    if (!order) return { kind: 'not_found' }
+    if (order.status === 'paid') return { kind: 'already_paid', order: { ...order } }
+    const at = now.toISOString()
+    const previous = db
+    const pending = simpanTertunda
+    const paidOrder: OrderLike = { ...order, status: 'paid', paidAt: at }
+    let nextWallets = previous.wallets
+    let nextTxs = previous.txs
+    let nextSettings = previous.settings
+    let tx: { id: string; userId: string; type: 'deposit'; amountPnc: number; note: string; at: string; ref: string } | undefined
+    let settingPatch: Record<string, unknown> | undefined
+    let nextBal: number | undefined
+
+    if (order.purpose === 'clinical_calc_unlock') {
+      settingPatch = { clinicalCalcUnlocked: true }
+      nextSettings = { ...previous.settings, [order.userId]: { ...(previous.settings[order.userId] ?? {}), ...settingPatch } }
+    } else if (order.purpose === 'chronic_lifetime') {
+      settingPatch = { chronicLifetime: true }
+      nextSettings = { ...previous.settings, [order.userId]: { ...(previous.settings[order.userId] ?? {}), ...settingPatch } }
+    } else if (order.purpose === 'chronic_monthly') {
+      const cur = previous.settings[order.userId]?.chronicSubExpires
+      const ms = cur ? Math.max(Date.parse(String(cur)), now.getTime()) : now.getTime()
+      settingPatch = { chronicSubExpires: new Date((Number.isFinite(ms) ? ms : now.getTime()) + 30 * 86_400_000).toISOString() }
+      nextSettings = { ...previous.settings, [order.userId]: { ...(previous.settings[order.userId] ?? {}), ...settingPatch } }
+    } else {
+      if (previous.txs.some((t) => t.ref === order.id)) {
+        return { kind: 'already_paid', order: paidOrder }
+      }
+      nextBal = (previous.wallets[order.userId] ?? 0) + order.amountPnc
+      tx = {
+        id: uid(),
+        userId: order.userId,
+        type: 'deposit',
+        amountPnc: order.amountPnc,
+        note: `Top-up ${order.amountPnc} PNC via ${order.method}`,
+        at,
+        ref: order.id,
+      }
+      nextWallets = { ...previous.wallets, [order.userId]: nextBal }
+      nextTxs = [tx, ...previous.txs]
+    }
+
+    db = {
+      ...previous,
+      orders: previous.orders.map((o) => (o.id === orderId ? { ...o, status: 'paid' as const } : o)),
+      wallets: nextWallets,
+      txs: nextTxs,
+      settings: nextSettings,
+    }
+    try {
+      db.connect = isiConnect()
+      const json = JSON.stringify(db, null, 2)
+      const k = kunciDiam()
+      tulisAtomik(DB_PATH, k ? segelTeks(json, k, 'data') : json, 0o600)
+      simpanTertunda = false
+      return { kind: 'settled', order: paidOrder, balance: nextBal, tx, settingPatch }
+    } catch {
+      db = previous
+      simpanTertunda = pending
+      return { kind: 'error', status: 503, error: 'order_settlement_failed' }
+    }
+  }
+
+  const run = async (): Promise<SettleOrderResult> => {
+    flushSimpan()
+    if (saveTimer) {
+      clearTimeout(saveTimer)
+      saveTimer = null
+    }
+    await simpanMongo()
+    if (!orderSettlementCollectionsReady) {
+      await ensureOrderSettlementCollections(mongoDb)
+      orderSettlementCollectionsReady = true
+    }
+    const res = await settlePaymentOrderMongo(mongoClient, mongoDb, orderId, now)
+    if (res.kind === 'settled') {
+      const idx = db.orders.findIndex((o) => o.id === orderId)
+      if (idx >= 0) db.orders[idx] = { ...db.orders[idx]!, status: 'paid' }
+      if (typeof res.balance === 'number') db.wallets[res.order.userId] = res.balance
+      if (res.tx && !db.txs.some((t) => t.id === res.tx!.id)) db.txs.unshift(res.tx)
+      if (res.settingPatch) {
+        db.settings = { ...db.settings, [res.order.userId]: { ...(db.settings[res.order.userId] ?? {}), ...res.settingPatch } }
+      }
+    }
+    return res
+  }
+  const resultPromise = mongoSaveTail.then(run)
+  mongoSaveTail = resultPromise.then(() => undefined, (e: unknown) => {
+    catatGagal(e)
+    console.error('[store] MongoDB order settlement failed:', (e as Error).message)
+  })
+  return resultPromise
+}
+
+export async function failPaymentOrderDurable(orderId: string): Promise<'failed' | 'already_paid' | 'not_found' | 'error'> {
+  if ((!mongoClient || !mongoDb) && (Boolean(process.env.MONGODB_URI) || process.env.NODE_ENV === 'production')) {
+    return 'error'
+  }
+  if (!mongoClient || !mongoDb) {
+    const o = getOrder(orderId)
+    if (!o) return 'not_found'
+    if (o.status === 'paid') return 'already_paid'
+    setOrderStatus(orderId, 'failed')
+    return 'failed'
+  }
+  const run = async () => {
+    flushSimpan()
+    if (saveTimer) {
+      clearTimeout(saveTimer)
+      saveTimer = null
+    }
+    await simpanMongo()
+    if (!orderSettlementCollectionsReady) {
+      await ensureOrderSettlementCollections(mongoDb)
+      orderSettlementCollectionsReady = true
+    }
+    const status = await failPaymentOrderMongo(mongoClient, mongoDb, orderId)
+    if (status === 'failed') {
+      const o = getOrder(orderId)
+      if (o && o.status !== 'paid') o.status = 'failed'
+    }
+    return status
+  }
+  const resultPromise = mongoSaveTail.then(run)
+  mongoSaveTail = resultPromise.then(() => undefined, (e: unknown) => {
+    catatGagal(e)
+    console.error('[store] MongoDB order fail transition failed:', (e as Error).message)
+  })
+  return resultPromise
 }
 
 // ── Webhook delivery log ─────────────────────────────────────────────────────
@@ -1756,24 +2836,6 @@ export function setOrderStatus(id: string, status: Order['status']) {
 // setting is wrong on its own.
 //
 // Stores counts and metric NAMES only, never values.
-
-export interface WebhookDelivery {
-  at: string
-  metricGroups: { name: string; samples: number }[]
-  workouts: number
-  hrSamples: number
-  sleepNights: number
-  matched: string[]
-  /** Newest sample date in the payload (phone-local), if any. */
-  newestSampleDate: string | null
-  /**
-   * Kiriman yang ditolak SEBELUM sampai ke penangan — badan terlalu besar atau
-   * JSON rusak. Tanpa catatan ini kegagalan itu tak terlihat di mana pun:
-   * telepon menerima galat, log pengiriman tetap kosong, dan halaman diagnosis
-   * justru menjawab "sinkronisasi terlihat sehat".
-   */
-  rejected?: 'too_large' | 'bad_json'
-}
 
 const MAX_DELIVERIES = 25
 
@@ -1788,125 +2850,20 @@ export function getWebhookDeliveries(email: string): WebhookDelivery[] {
   return db.webhookDeliveries?.[email] ?? []
 }
 
-export interface SyncFinding {
-  level: 'error' | 'warn' | 'ok'
-  judul: string
-  detail: string
-  setelan?: string
-  ubahKe?: string
+export function isDuplicateWebhookPayload(email: string, payloadSha256: string): boolean {
+  if (!payloadSha256) return false
+  const prev = db.webhookDeliveries?.[email] ?? []
+  return prev.some((d) => !d.rejected && d.payloadSha256 === payloadSha256)
 }
 
 /**
- * Turn the delivery log into named, actionable findings.
- *
- * Each rule below corresponds to a specific Health Auto Export setting, so the
- * answer is "turn X on", not "something is wrong".
+ * Turn the delivery log into named, actionable findings using the user's local timezone.
+ * Delegates to pure syncDiagnosis.ts so boundary & timezone rules remain deterministically tested.
  */
-export function diagnoseSync(email: string): { findings: SyncFinding[]; deliveries: number; lastAt: string | null } {
-  const d = getWebhookDeliveries(email)
-  const findings: SyncFinding[] = []
-  const last = d.length ? d[d.length - 1] : null
-
-  if (!d.length) {
-    findings.push({
-      level: 'error',
-      judul: 'No delivery has ever arrived',
-      detail: 'The server has never received data from this phone. Usually that means the URL in Health Auto Export is wrong, the token was rotated so the old one no longer works, or the automation has never actually run.',
-      setelan: 'REST API URL',
-      ubahKe: 'Paste the latest Private Sync Link from this page again',
-    })
-    return { findings, deliveries: 0, lastAt: null }
-  }
-
-  // Recent window — an old misconfiguration that has since been fixed should
-  // stop being reported.
-  const recent = d.slice(-10)
-
-  // Rejected payloads first: while these are happening, every other finding is
-  // computed from deliveries that DID land, so the sync looks healthier than it
-  // is. A single long run with per-second heart rate is the usual cause.
-  const ditolak = recent.filter((x) => x.rejected)
-  if (ditolak.length) {
-    const besar = ditolak.filter((x) => x.rejected === 'too_large').length
-    findings.push({
-      level: 'error',
-      judul: 'Some deliveries were rejected before they could be read',
-      detail: besar
-        ? `${besar} of the last ${recent.length} deliveries were too large for the server to accept, so nothing in them was saved — including any workout they carried. A single long run exported with per-second heart rate is the usual cause. The phone reports this as a failure, but nothing else in the app would have shown it.`
-        : `${ditolak.length} of the last ${recent.length} deliveries could not be read as JSON, so nothing in them was saved.`,
-      setelan: 'Export Period',
-      ubahKe: 'Narrow it to "Today" so each delivery carries one day rather than several',
-    })
-  }
-
-  if (recent.every((x) => x.workouts === 0)) {
-    findings.push({
-      level: 'error',
-      judul: 'Workouts are never included',
-      detail: `Not one of the last ${recent.length} deliveries carried workout data. This is why a run does not appear in Workout History — it was never sent. The heart-rate series recorded during the workout is lost with it, and that is the densest data the watch can produce.`,
-      setelan: 'Include Workouts',
-      ubahKe: 'Turn it ON (and leave Workout Types empty so every type is included)',
-    })
-  }
-
-  const hariIni = new Date().toISOString().slice(0, 10)
-  const adaTanggal = recent.filter((x) => x.newestSampleDate)
-  if (adaTanggal.length >= 3 && adaTanggal.every((x) => x.newestSampleDate !== hariIni)) {
-    const terbaru = adaTanggal[adaTanggal.length - 1].newestSampleDate!
-    findings.push({
-      level: 'error',
-      judul: 'Today’s data is never included',
-      detail: `The newest sample ever to arrive is dated ${terbaru}, while today is ${hariIni}. The export range does not cover the current day, so trends stop at yesterday and nothing you do today will ever appear — however many times the sync runs.`,
-      setelan: 'Export Period',
-      ubahKe: '"Today" (or "Last 7 Days" to backfill the missing days at the same time)',
-    })
-  }
-
-  if (recent.every((x) => x.hrSamples === 0)) {
-    findings.push({
-      level: 'warn',
-      judul: 'No heart-rate sample has been stored',
-      detail: 'Deliveries arrive, but they carry no heart-rate series. Body Battery, Heart Rate Log and Training Physiology all depend on it.',
-      setelan: 'Aggregate Data',
-      ubahKe: 'Turn it OFF, and make sure the "Heart Rate" metric is ticked',
-    })
-  }
-
-  const kosong = recent.filter((x) => x.metricGroups.length > 0 && x.metricGroups.every((g) => g.samples === 0))
-  if (kosong.length === recent.length && recent.length >= 3) {
-    findings.push({
-      level: 'warn',
-      judul: 'Metrics arrive empty',
-      detail: 'The metric names arrive, but every one of them is empty. That is characteristic of a date range containing no data at all.',
-      setelan: 'Export Period',
-      ubahKe: '"Last 7 Days"',
-    })
-  }
-
-  // A payload that arrives and produces nothing anywhere is the failure mode
-  // that hid the workouts bug for so long: the exporter reports success, and
-  // the app stays empty with no error on either side.
-  const hampa = recent.filter(
-    (x) => !x.matched.length && x.hrSamples === 0 && x.sleepNights === 0 && x.workouts === 0,
-  )
-  if (hampa.length === recent.length && recent.length >= 3) {
-    findings.push({
-      level: 'warn',
-      judul: 'Deliveries arrive but produce nothing',
-      detail: 'The server receives deliveries, but nothing in them can be saved. The phone still reports success, so this failure is invisible from either side. Try widening the date range; if it stays like this, send a screenshot of this page.',
-      setelan: 'Export Period / Data Type',
-      ubahKe: '"Last 7 Days", and make sure the metrics you want are ticked',
-    })
-  }
-
-  if (!findings.length) {
-    findings.push({
-      level: 'ok',
-      judul: 'Sync looks healthy',
-      detail: `${d.length} deliveries recorded; the most recent carried ${last!.hrSamples} heart-rate samples and ${last!.workouts} workouts.`,
-    })
-  }
-  return { findings, deliveries: d.length, lastAt: last!.at }
+export function diagnoseSync(email: string, nowMs = Date.now(), tzMenit = 0): SyncDiagnosis {
+  return diagnosaSinkron(getWebhookDeliveries(email), nowMs, tzMenit, {
+    activeLink: Boolean(peekHealthWebhookToken(email)),
+  })
 }
 
 // ── Workouts pushed by the device ───────────────────────────────────────────
@@ -2258,4 +3215,36 @@ export function reviewSpatialFinding(
     return updated
   }
   return null
+}
+
+// --- Project Nusantara: sinkronisasi offline (modules/offlineSync) ---
+// Hasil operasi disimpan agar unggahan ulang setelah koneksi putus tidak menggandakan tulisan.
+// Batas 20.000 hasil; yang tertua dipangkas lebih dulu. Perangkat tidak pernah dihapus, hanya dicabut.
+const MAKS_HASIL_SINKRON = 20_000
+function simpananSinkron() {
+  return (db.offlineSync ??= { devices: {}, opResults: {} })
+}
+export function ambilPerangkatOffline(id: string) {
+  const d = simpananSinkron().devices
+  return Object.prototype.hasOwnProperty.call(d, id) ? d[id] : undefined
+}
+export function simpanPerangkatOffline(p: import('./modules/offlineSync/service/layananSinkron.js').Perangkat) {
+  simpananSinkron().devices[p.id] = p
+  save()
+}
+export function daftarPerangkatOffline(userId?: string) {
+  return Object.values(simpananSinkron().devices).filter((p) => !userId || p.userId === userId).sort((a, b) => a.enrolledAt.localeCompare(b.enrolledAt))
+}
+export function ambilHasilSinkron(kunci: string) {
+  const r = simpananSinkron().opResults
+  return Object.prototype.hasOwnProperty.call(r, kunci) ? r[kunci] : undefined
+}
+export function simpanHasilSinkron(kunci: string, isi: { digest: string; hasil: import('./modules/offlineSync/domain/sinkronOffline.js').HasilOperasi; at: string }) {
+  const r = simpananSinkron().opResults
+  r[kunci] = isi
+  const kunciSemua = Object.keys(r)
+  if (kunciSemua.length > MAKS_HASIL_SINKRON) {
+    for (const k of kunciSemua.sort((a, b) => r[a]!.at.localeCompare(r[b]!.at)).slice(0, kunciSemua.length - MAKS_HASIL_SINKRON)) delete r[k]
+  }
+  save()
 }

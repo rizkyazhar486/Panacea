@@ -112,10 +112,62 @@ const BROWSER_HOST =
   typeof globalThis !== 'undefined' && 'location' in globalThis
     ? String((globalThis as { location?: { hostname?: string } }).location?.hostname ?? '')
     : ''
-const API = resolveApiOrigin(import.meta.env.VITE_API_URL as string | undefined, BROWSER_HOST)
+const API = import.meta.env?.VITE_STATIC_BODY_PREVIEW === true ? '' : resolveApiOrigin(import.meta.env.VITE_API_URL as string | undefined, BROWSER_HOST)
 export const API_BASE = API
 export const backendEnabled = Boolean(API)
 
+export interface VisualConsultOrgan { organKey: string; labelId: string; system: string }
+export interface VisualConsultPrompt { id: string; prompt: string }
+export interface VisualConsultMedication { name: string; mechanism: string }
+export interface VisualConsultResponse {
+  id: string
+  at: string
+  answers: { promptId: string; text: string }[]
+  review?: { at: string; understood: boolean; note?: string }
+}
+export interface VisualConsultSession {
+  id: string
+  organKey: string
+  condition: string
+  summary: string
+  medications: VisualConsultMedication[]
+  procedures: string[]
+  status: 'draft' | 'approved' | 'revoked'
+  createdAt: string
+  approvedAt?: string
+  revokedAt?: string
+  shareToken?: string
+  expiresAt?: string
+  responses: VisualConsultResponse[]
+}
+export interface VisualConsultDraftInput {
+  organKey: string
+  condition: string
+  summary: string
+  medications: VisualConsultMedication[]
+  procedures: string[]
+}
+/** What a patient sees behind a share link: no ids, no token, no other answers. */
+export interface VisualConsultPublicView {
+  condition: string
+  organ: { key: string; label: string; system: string | null }
+  summary: string
+  medications: VisualConsultMedication[]
+  procedures: string[]
+  teachBack: VisualConsultPrompt[]
+  approvedBy: string
+  approvedAt?: string
+  expiresAt?: string
+  notice: string
+}
+
+export interface SubscriptionStatus {
+  tier: 'free' | 'plus' | 'pro'
+  plus: { active: boolean; expires: string | null }
+  pro: { active: boolean; expires: string | null; lifetime: boolean }
+  plans?: { id: 'plus' | 'pro'; name: string; priceIdr: number; pricePnc: number | null; days: number }[]
+  balance: number
+}
 export interface IzinLabKlien { id: string; dokterEmail: string; dibuat: string; berakhir: string; dicabut?: string }
 export interface FhirObservasiLab {
   id: string
@@ -147,6 +199,11 @@ export interface Health {
    * bukan berarti aman.
    */
   penyimpanan?: 'mongo' | 'berkas'
+  /**
+   * Profil deployment server. 'hospital' berarti transkrip klinis tidak boleh
+   * disimpan atau diekspor dari peramban. Tidak ada pada server versi lama.
+   */
+  deploymentProfile?: 'public' | 'hospital'
   aiConsultPnc?: number
   tokenToIdr: number
   midtransClientKey: string | null
@@ -201,13 +258,15 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const ensureCurrent = () => {
     if (requestIdentity() !== identity) throw new Error('Session changed; reload before retrying.')
   }
+  const publicConsult = path.startsWith('/api/visual-consult/shared/')
   const res = await fetch(API + path, {
     credentials: 'include',
     headers: {
       'content-type': 'application/json',
-      ...(authToken ? { authorization: `Bearer ${authToken}` } : {}),
+      ...(!publicConsult && authToken ? { authorization: `Bearer ${authToken}` } : {}),
     },
     ...init,
+    ...(publicConsult ? { credentials: 'omit' as const, cache: 'no-store' as const, referrerPolicy: 'no-referrer' as const } : {}),
   })
   ensureCurrent()
   if (!res.ok) {
@@ -234,6 +293,12 @@ function toAccount(u: BackendUser): Account {
 }
 
 export const api = {
+  visualConsultDraft: (lesson: typeof import('../domains/clinical/coronaryApproval').coronaryLesson) =>
+    req<unknown>('/api/visual-consult/sessions', { method: 'POST', body: JSON.stringify(lesson) }),
+  visualConsultRevoke: (id: string) =>
+    req<unknown>(`/api/visual-consult/sessions/${encodeURIComponent(id)}/revoke`, { method: 'POST', body: '{}' }),
+  visualConsultApprove: (id: string) =>
+    req<unknown>(`/api/visual-consult/sessions/${encodeURIComponent(id)}/approve`, { method: 'POST', body: '{}' }),
   // Hasil lab (B7): kontrak server adalah otoritas; body advance dibangun oleh domains/lab-results.
   labResultsList: (patientId?: string) => req<unknown>(`/api/lab-results${patientId ? `?patientId=${encodeURIComponent(patientId)}` : ''}`),
   labResultAdvance: (id: string, body: { to: string; expectedStatus: string; communication?: { channel: string; note: string } }) =>
@@ -310,6 +375,13 @@ export const api = {
   topupRequest: (amountPnc: number) =>
     req<{ ok: boolean; request: ManualTopup }>('/api/wallet/topup-request', { method: 'POST', body: JSON.stringify({ amountPnc }) }),
   listTopups: () => req<{ requests: ManualTopup[] }>('/api/wallet/topups').then((r) => r.requests),
+  listWithdrawals: (status?: WithdrawalRow['status']) =>
+    req<{ withdrawals: WithdrawalRow[] }>(`/api/wallet/withdrawals${status ? `?status=${encodeURIComponent(status)}` : ''}`).then((r) => r.withdrawals),
+  reconcileWithdrawal: (id: string, body: { action: 'confirm_paid' | 'confirm_failed_refund'; referenceNo?: string; reason?: string }) =>
+    req<{ ok: boolean; withdrawal: WithdrawalRow; balance?: number }>(`/api/wallet/withdrawals/${encodeURIComponent(id)}/reconcile`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
   submitApplication: (info: Record<string, string>) =>
     req<{ ok: boolean; application: Application }>('/api/applications', { method: 'POST', body: JSON.stringify(info) }),
   listApplications: () => req<{ applications: Application[] }>('/api/applications').then((r) => r.applications),
@@ -317,10 +389,18 @@ export const api = {
     req<{ ok: boolean; application: Application }>('/api/applications/decide', { method: 'POST', body: JSON.stringify({ id, grant }) }),
   decideTopup: (id: string, approve: boolean) =>
     req<{ ok: boolean; request: ManualTopup }>('/api/wallet/topups/decide', { method: 'POST', body: JSON.stringify({ id, approve }) }),
-  withdraw: (amountPnc: number, bank: string, accountNumber: string, accountHolder: string) =>
-    req<{ ok: boolean; balance: number; payout?: { live: boolean; status: 'queued' | 'processed' | 'manual'; referenceNo?: string; detail?: string } }>('/api/wallet/withdraw', {
+  withdraw: (amountPnc: number, bank: string, accountNumber: string, accountHolder: string, idempotencyKey?: string) =>
+    req<{
+      ok: boolean
+      balance: number
+      withdrawalId?: string
+      status?: 'reserved' | 'manual' | 'queued' | 'processed' | 'pending_reconciliation' | 'failed_refunded'
+      replayed?: boolean
+      payout?: { live: boolean; status: 'queued' | 'processed' | 'manual'; referenceNo?: string; detail?: string }
+    }>('/api/wallet/withdraw', {
       method: 'POST',
-      body: JSON.stringify({ amountPnc, bank, accountNumber, accountHolder }),
+      ...(idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : {}),
+      body: JSON.stringify({ amountPnc, bank, accountNumber, accountHolder, ...(idempotencyKey ? { idempotencyKey } : {}) }),
     }),
   // compliance — audit log (owner-only) & SATUSEHAT integration status
   audit: () => req<{ entries: AuditEntry[] }>('/api/audit').then((r) => r.entries),
@@ -435,8 +515,12 @@ export const api = {
   // server-side Claude proxy — AI works without the user supplying a key
   aiVision: (image: string, prompt?: string) =>
     req<{ text: string }>('/api/ai/vision', { method: 'POST', body: JSON.stringify({ image, prompt }) }),
-  aiConsult: (messages: { role: 'user' | 'assistant'; content: string }[]) =>
-    req<{ text: string; charged: number; balance: number }>('/api/ai/consult', { method: 'POST', body: JSON.stringify({ messages }) }),
+  aiConsult: (messages: { role: 'user' | 'assistant'; content: string }[], idempotencyKey?: string) =>
+    req<{ text: string; charged: number; balance: number; consultId?: string; replayed?: boolean }>('/api/ai/consult', {
+      method: 'POST',
+      ...(idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : {}),
+      body: JSON.stringify({ messages, ...(idempotencyKey ? { idempotencyKey } : {}) }),
+    }),
   aiMessages: (payload: {
     model: string
     system: string
@@ -462,6 +546,29 @@ export const api = {
     req<{ text: string; mode: string; pending?: { topups: number; topupIdr: number; doctors: number } }>(
       '/api/ai/operator',
       { method: 'POST', body: JSON.stringify({ mode }) },
+    ),
+  codemaxDoctorEmr: (payload: {
+    encounterId: string
+    careSetting: string
+    rawClinicalNote: string
+    ambientExposure?: {
+      ambientTempC: number
+      relativeHumidityPct: number
+      pm25UgM3: number
+      uvIndex: number
+      altitudeM: number
+    }
+    vitals?: {
+      heartRateBpm?: number
+      systolicMmHg?: number
+      spo2Pct?: number
+      respRatePerMin?: number
+      tempC?: number
+    }
+  }) =>
+    req<{ ok: true; result?: { modelRouteUsed?: string; remoteSynthesisHint?: string } }>(
+      '/api/ai/codemax/doctor-emr',
+      { method: 'POST', body: JSON.stringify(payload) },
     ),
   // user preferences (cross-device sync; never carries the API key)
   getSettings: () => req<{ settings: Record<string, unknown> }>('/api/settings').then((r) => r.settings),
@@ -642,6 +749,27 @@ export const api = {
   getSportsLeagues: () => req<{ leagues: { id: string; label: string }[]; unavailable: { leagueId: string; label: string; unavailable: true; reason: string }[] }>('/api/sports/leagues'),
   getClinicalCalcAccess: () =>
     req<{ unlocked: boolean; free: boolean; limit: number; slotsLeft: number; pricePnc: number; priceIdr: number }>('/api/clinical-calculators/access'),
+  getSubscriptions: () => req<SubscriptionStatus & { accountId: string }>('/api/subscriptions/me'),
+  purchaseSubscription: (plan: 'plus' | 'pro', purchaseId: string, accountId: string) =>
+    req<SubscriptionStatus & { ok: true; purchaseId: string; plan: 'plus' | 'pro'; expires: string }>('/api/subscriptions/purchase-pnc/v2', { method: 'POST', body: JSON.stringify({ plan, purchaseId, accountId }) }),
+  getVisualConsultCatalog: () =>
+    req<{ organs: VisualConsultOrgan[]; teachBack: VisualConsultPrompt[] }>('/api/visual-consult/catalog'),
+  listVisualConsults: () => req<{ sessions: VisualConsultSession[] }>('/api/visual-consult/sessions'),
+  createVisualConsult: (draft: VisualConsultDraftInput) =>
+    req<{ ok: true; session: VisualConsultSession }>('/api/visual-consult/sessions', { method: 'POST', body: JSON.stringify(draft) }),
+  approveVisualConsult: (id: string) =>
+    req<{ ok: true; session: VisualConsultSession; sharePath: string }>(`/api/visual-consult/sessions/${encodeURIComponent(id)}/approve`, { method: 'POST' }),
+  revokeVisualConsult: (id: string) =>
+    req<{ ok: true; session: VisualConsultSession }>(`/api/visual-consult/sessions/${encodeURIComponent(id)}/revoke`, { method: 'POST' }),
+  reviewVisualConsultResponse: (id: string, responseId: string, understood: boolean, note?: string) =>
+    req<{ ok: true; response: VisualConsultResponse }>(
+      `/api/visual-consult/sessions/${encodeURIComponent(id)}/responses/${encodeURIComponent(responseId)}/review`,
+      { method: 'POST', body: JSON.stringify({ understood, ...(note ? { note } : {}) }) },
+    ),
+  getSharedVisualConsult: (token: string) =>
+    req<VisualConsultPublicView>(`/api/visual-consult/shared/${encodeURIComponent(token)}`),
+  submitVisualConsultTeachBack: (token: string, answers: { promptId: string; text: string }[]) =>
+    req<{ ok: true }>(`/api/visual-consult/shared/${encodeURIComponent(token)}/teach-back`, { method: 'POST', body: JSON.stringify({ answers }) }),
   unlockClinicalCalcPnc: () =>
     req<{ ok: boolean; unlocked: boolean; balance: number }>('/api/clinical-calculators/unlock-pnc', { method: 'POST' }),
   getSportsScores: (league: string, dates?: string) =>
@@ -841,6 +969,25 @@ export interface ManualTopup {
   status: 'pending' | 'approved' | 'rejected'
   at: string
   decidedAt?: string
+}
+
+export interface WithdrawalRow {
+  id: string
+  userId: string
+  userEmail: string
+  amountPnc: number
+  amountIdr: number
+  bank: string
+  accountNumber: string
+  accountHolder: string
+  status: 'reserved' | 'manual' | 'queued' | 'processed' | 'pending_reconciliation' | 'failed_refunded'
+  referenceNo?: string
+  detail?: string
+  reason?: string
+  reconciledBy?: string
+  reconciledAt?: string
+  createdAt: string
+  updatedAt: string
 }
 
 export interface Application {

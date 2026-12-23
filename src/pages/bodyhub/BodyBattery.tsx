@@ -41,6 +41,7 @@ export function BodyBattery() {
   const [rentang, setRentang] = useState<(typeof RENTANG)[number]['key']>('24j')
   const [memuat, setMemuat] = useState(true)
   const [gagal, setGagal] = useState(false)
+  const [tidurGagal, setTidurGagal] = useState(false)
 
   const demo = useMemo(() => getDemo(), [])
   const ms = RENTANG.find((r) => r.key === rentang)!.ms
@@ -52,9 +53,23 @@ export function BodyBattery() {
 
   const load = useCallback(() => {
     setMemuat(true)
-    Promise.all([api.hrSeries(Date.now() - ms), api.sleepSeries().catch(() => [])])
-      .then(([hr, tidur]) => { setSamples(hr.samples); setMalam(tidur as SleepNight[]); setGagal(false) })
-      .catch(() => setGagal(true))
+    Promise.allSettled([api.hrSeries(Date.now() - ms), api.sleepSeries()])
+      .then(([hrRes, sleepRes]) => {
+        if (hrRes.status === 'rejected') {
+          setGagal(true)
+          setTidurGagal(false)
+          return
+        }
+        setSamples(hrRes.value.samples)
+        if (sleepRes.status === 'fulfilled') {
+          setMalam(sleepRes.value as SleepNight[])
+          setTidurGagal(false)
+        } else {
+          setMalam([])
+          setTidurGagal(true)
+        }
+        setGagal(false)
+      })
       .finally(() => setMemuat(false))
   }, [ms])
 
@@ -113,6 +128,13 @@ export function BodyBattery() {
 
       {memuat && <Card><p className="text-sm text-neutral-500">Loading…</p></Card>}
       {gagal && <Card><p className="text-sm text-red-600">Could not load the data. Try reloading the page.</p></Card>}
+      {!gagal && tidurGagal && (
+        <Card>
+          <p role="alert" className="text-sm text-amber-700 dark:text-amber-300">
+            Sleep history could not be loaded; energy recovery reflects heart rate only.
+          </p>
+        </Card>
+      )}
 
       {!memuat && !gagal && !hasil.cukupData && (
         <Card>

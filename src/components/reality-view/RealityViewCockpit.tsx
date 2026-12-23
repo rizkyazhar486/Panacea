@@ -28,6 +28,7 @@ import {
   resolveActiveLodBundlePlan,
 } from './performanceTierManager'
 import { sanitizeClinicalText } from '../../engines/reality-view/realityViewVaultSync'
+import { probeBodyRenderSupport } from '../bodyhub/render/probeBodyRenderSupport'
 import { createPurposeConsentLedger } from '../../lib/purposeConsentLedger'
 import { SearchableSelect } from '../ui/SearchableSelect'
 
@@ -70,13 +71,25 @@ export function RealityViewCockpit() {
   const [overrideStore] = useState(() => new OverrideMemoryStore())
   const [lodPool] = useState(() => new RealityViewLodResourcePool())
 
+  // `'gpu' in navigator` bukan bukti WebGPU: tier baru naik ke WebGPU setelah adapter benar-benar
+  // diberikan, dan WebGL2 diuji dengan konteks sungguhan, bukan diasumsikan.
+  const [renderSupport, setRenderSupport] = useState<{ hasWebGPU: boolean; hasWebGL2: boolean } | null>(null)
+  useEffect(() => {
+    let aktif = true
+    probeBodyRenderSupport().then(
+      (p) => { if (aktif) setRenderSupport({ hasWebGPU: p.webgpu.available, hasWebGL2: p.webgl2 }) },
+      () => { if (aktif) setRenderSupport({ hasWebGPU: false, hasWebGL2: false }) },
+    )
+    return () => { aktif = false }
+  }, [])
   const hardwareTier = useMemo(() => {
     const nav = typeof navigator !== 'undefined' ? navigator : undefined
-    const hasWebGPU = typeof nav !== 'undefined' && 'gpu' in nav
     const deviceMemoryGb = (nav as { deviceMemory?: number } | undefined)?.deviceMemory
     const isMobile = typeof window !== 'undefined' ? window.innerWidth < 768 : false
-    return detectPerformanceTier({ hasWebGPU, hasWebGL2: true, isMobile, deviceMemoryGb })
-  }, [])
+    // Sebelum probe selesai: anggap WebGL2 saja, jangan klaim WebGPU.
+    const support = renderSupport ?? { hasWebGPU: false, hasWebGL2: true }
+    return detectPerformanceTier({ ...support, isMobile, deviceMemoryGb })
+  }, [renderSupport])
 
   useEffect(() => () => { lodPool.disposeAll() }, [lodPool])
 

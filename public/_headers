@@ -1,0 +1,33 @@
+# Cloudflare Workers static assets: applied to every response by the edge.
+# Conservative set only. A full Content-Security-Policy is intentionally NOT here yet:
+# the app uses WebGL, workers, WASM, blob: URLs and Google OAuth, and needs a
+# report-only rollout and browser testing before it can be enforced.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: frame-ancestors 'self'
+
+# Klinik Lapangan (Project Nusantara): service worker dan shell selalu dicek ulang supaya rilis baru langsung dipakai.
+/nusantara/sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+/nusantara/
+  Cache-Control: no-cache, must-revalidate
+/nusantara/index.html
+  Cache-Control: no-cache, must-revalidate
+
+# Revalidate unversioned release files without changing hashed asset caching.
+/
+  Cache-Control: no-cache, no-store, must-revalidate
+/index.html
+  Cache-Control: no-cache, no-store, must-revalidate
+/build.json
+  Cache-Control: no-cache, no-store, must-revalidate
+/sw.js
+  Cache-Control: no-cache, no-store, must-revalidate
+/manifest.webmanifest
+  Cache-Control: no-cache, must-revalidate
+/home-styles.css
+  Cache-Control: no-cache, must-revalidate
+/assets/Home.css
+  Cache-Control: no-cache, must-revalidate

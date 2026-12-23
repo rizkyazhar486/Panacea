@@ -572,6 +572,9 @@ export class SurgerySchedulerManager {
       time_out: ['team_introductions', 'patient_site_procedure_reconfirmed', 'antibiotic_prophylaxis_verified', 'critical_events_reviewed'],
       sign_out: ['procedure_recorded', 'sponge_instrument_needle_count', 'specimen_labeled', 'recovery_plan_handed_over'],
     }
+    if (!Object.hasOwn(REQUIRED_ITEMS, input.stage)) {
+      return { ok: false, status: 400, error: 'invalid_who_stage' }
+    }
     const missing = REQUIRED_ITEMS[input.stage].filter((req) => !cleaned.includes(req))
     if (missing.length > 0) {
       return { ok: false, status: 409, error: `who_${input.stage}_incomplete:${missing.join(',')}` }
@@ -612,6 +615,10 @@ export class SurgerySchedulerManager {
 
   getCase(caseId: string): SurgicalCase | undefined {
     return this.cases.get(caseId)
+  }
+
+  getProposal(proposalId: string): EmergencyDisplacementProposal | undefined {
+    return this.proposals.get(proposalId)
   }
 }
 
@@ -704,10 +711,22 @@ export class PublishingVerifierManager {
     return this.manuscripts.get(manuscriptId)
   }
 
-  listManuscripts(viewerUserId?: string): ManuscriptRecord[] {
-    return [...this.manuscripts.values()].filter(
-      (m) => m.state === 'PUBLISHED' || (Boolean(viewerUserId) && m.authorUserId === viewerUserId),
-    )
+  /**
+   * Naskah yang boleh dibaca penampil: yang sudah terbit, miliknya sendiri, dan — bagi penelaah
+   * (VERIFIER_ROLES di httpRoutes) — antrean telaah milik orang lain. Antrean ini TIDAK menambah
+   * wewenang: recordIndependentReview sudah mengizinkan penelaah bukan-penulis menelaah naskah mana
+   * pun, jadi tanpa daftar ini penelaah punya izin menelaah tetapi tidak punya cara menemukan
+   * naskahnya. Keadaan yang sudah selesai (ditolak, ditarik, dicabut) tidak masuk antrean.
+   */
+  listManuscripts(viewerUserId?: string, viewerIsReviewer = false): ManuscriptRecord[] {
+    const ANTREAN_TELAAH: ReadonlySet<ManuscriptRecord['state']> = new Set([
+      'SUBMITTED', 'EDITORIAL_SCREENING', 'REVIEWER_ASSIGNMENT', 'PEER_REVIEW', 'REVISION', 'EDITORIAL_DECISION',
+    ])
+    return [...this.manuscripts.values()].filter((m) => {
+      if (m.state === 'PUBLISHED') return true
+      if (Boolean(viewerUserId) && m.authorUserId === viewerUserId) return true
+      return viewerIsReviewer && Boolean(viewerUserId) && m.authorUserId !== viewerUserId && ANTREAN_TELAAH.has(m.state)
+    })
   }
 
   submitManuscript(input: {

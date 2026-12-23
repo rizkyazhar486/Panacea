@@ -23,12 +23,18 @@ function PatientView({ email }: { email: string }) {
   const [history, setHistory] = useState('')
   const [requests, setRequests] = useState<BackendSecondOpinion[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
   const [submitted, setSubmitted] = useState(false)
 
   const refresh = () => {
-    api.listSecondOpinions().then(setRequests).catch(() => {}).finally(() => setLoading(false))
+    setLoading(true)
+    setLoadError('')
+    api.listSecondOpinions()
+      .then(setRequests)
+      .catch(() => { setLoadError('Could not load your second opinion requests. Please retry.') })
+      .finally(() => setLoading(false))
   }
   useEffect(() => { refresh() }, [])
 
@@ -84,7 +90,13 @@ function PatientView({ email }: { email: string }) {
 
       <div className="text-xs font-black uppercase tracking-wide text-neutral-500">Your requests</div>
       {loading && <Card className="!p-5 text-center text-sm text-neutral-500">Loading…</Card>}
-      {!loading && requests.length === 0 && <Card className="!p-5 text-center text-sm text-neutral-500">No requests yet.</Card>}
+      {!loading && loadError && (
+        <Card className="!p-5 text-center text-sm">
+          <p role="alert" className="font-semibold text-red-600 dark:text-red-300">{loadError}</p>
+          <button type="button" onClick={refresh} className="mt-2 rounded-lg border border-neutral-200 px-3 py-1 text-xs font-bold text-ink hover:bg-neutral-50 dark:border-white/15 dark:hover:bg-white/10">Retry</button>
+        </Card>
+      )}
+      {!loading && !loadError && requests.length === 0 && <Card className="!p-5 text-center text-sm text-neutral-500">No requests yet.</Card>}
       {requests.map((r) => (
         <Card key={r.id} className="!p-4">
           <div className="flex items-center justify-between gap-2">
@@ -107,11 +119,15 @@ function PatientView({ email }: { email: string }) {
 function DoctorView({ name, email }: { name: string; email: string }) {
   const [queue, setQueue] = useState<BackendSecondOpinion[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
   const [open, setOpen] = useState<string | null>(null)
   const [draftText, setDraftText] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState<string | null>(null)
+  const [submitError, setSubmitError] = useState<Record<string, string>>({})
 
   const refresh = () => {
+    setLoading(true)
+    setLoadError('')
     api.listSecondOpinions().then((rows) => {
       setQueue(rows)
       setDraftText((s) => {
@@ -119,7 +135,9 @@ function DoctorView({ name, email }: { name: string; email: string }) {
         for (const r of rows) if (next[r.id] === undefined) next[r.id] = r.aiDraft || ''
         return next
       })
-    }).catch(() => {}).finally(() => setLoading(false))
+    }).catch(() => {
+      setLoadError('Could not load the review queue. Do not assume the queue is clear — retry.')
+    }).finally(() => setLoading(false))
   }
   useEffect(() => { refresh() }, [])
 
@@ -127,12 +145,16 @@ function DoctorView({ name, email }: { name: string; email: string }) {
     const text = (draftText[id] || '').trim()
     if (!text) return
     setSaving(id)
+    setSubmitError((s) => ({ ...s, [id]: '' }))
     try {
       await api.completeSecondOpinion(id, text)
       setOpen(null)
       refresh()
-    } catch { /* ignore transient failure — doctor can retry */ }
-    setSaving(null)
+    } catch {
+      setSubmitError((s) => ({ ...s, [id]: 'Could not send your opinion. Your draft is still here — please retry.' }))
+    } finally {
+      setSaving(null)
+    }
   }
 
   return (
@@ -143,7 +165,13 @@ function DoctorView({ name, email }: { name: string; email: string }) {
       </Card>
 
       {loading && <Card className="!p-5 text-center text-sm text-neutral-500">Loading…</Card>}
-      {!loading && queue.length === 0 && <Card className="!p-5 text-center text-sm text-neutral-500">No pending requests — queue is clear.</Card>}
+      {!loading && loadError && (
+        <Card className="!p-5 text-center text-sm">
+          <p role="alert" className="font-semibold text-red-600 dark:text-red-300">{loadError}</p>
+          <button type="button" onClick={refresh} className="mt-2 rounded-lg border border-neutral-200 px-3 py-1 text-xs font-bold text-ink hover:bg-neutral-50 dark:border-white/15 dark:hover:bg-white/10">Retry</button>
+        </Card>
+      )}
+      {!loading && !loadError && queue.length === 0 && <Card className="!p-5 text-center text-sm text-neutral-500">No pending requests — queue is clear.</Card>}
 
       {queue.map((r) => {
         const isOpen = open === r.id
@@ -170,6 +198,9 @@ function DoctorView({ name, email }: { name: string; email: string }) {
                   value={draftText[r.id] ?? ''}
                   onChange={(e) => setDraftText((s) => ({ ...s, [r.id]: e.target.value }))}
                 />
+                {submitError[r.id] && (
+                  <p role="alert" className="mt-2 rounded-xl bg-red-50 px-3 py-2 text-[12px] font-semibold text-red-600 dark:bg-red-500/10 dark:text-red-300">{submitError[r.id]}</p>
+                )}
                 <button
                   onClick={() => submit(r.id)}
                   disabled={saving === r.id || !(draftText[r.id] || '').trim()}

@@ -9,6 +9,8 @@ const VertikalMolekulerPanel = lazy(() => import('./VertikalMolekulerPanel'))
 const MolecularChemistryStage = lazy(() => import('./MolecularChemistryStage'))
 const VirtualHistologyMicroscope = lazy(() => import('./VirtualHistologyMicroscope'))
 const CompleteOrganAtlasStage = lazy(() => import('./CompleteOrganAtlasStage'))
+const SkinLayersVisual = lazy(() => import('../../domains/body-exposure/ui/SkinLayersVisual'))
+const InvertedNippleVisual = lazy(() => import('../../domains/body-exposure/ui/InvertedNippleVisual'))
 
 interface SemanticMicroscopeStageProps {
   scale: BodySemanticScale
@@ -82,6 +84,11 @@ export default function SemanticMicroscopeStage({ scale, selectedSystemId, onOpe
         <Suspense fallback={<Loader label="20-Organ 3D Atlas Gallery" />}>
           <CompleteOrganAtlasStage selectedSystemId={selectedSystemId} />
         </Suspense>
+        {selectedSystemId === 'integumentary-surface' && (
+          <Suspense fallback={<Loader label="nipple and areola education" />}>
+            <InvertedNippleVisual />
+          </Suspense>
+        )}
       </section>
     )
   }
@@ -89,6 +96,11 @@ export default function SemanticMicroscopeStage({ scale, selectedSystemId, onOpe
   if (scale === 'tissue') {
     return (
       <section className="space-y-3">
+        {selectedSystemId === 'integumentary-surface' && (
+          <Suspense fallback={<Loader label="layered skin model" />}>
+            <SkinLayersVisual />
+          </Suspense>
+        )}
         <SourceGap title={systemLabel + ' tissue microanatomy'} targets={namedTargets}>
           Panacea has reached the resolution boundary of the gross atlas. A tissue view should load only when a source-backed histology or microanatomy asset is registered for this system; the engine must not manufacture a microscopic layer by enlarging the organ mesh.
         </SourceGap>
