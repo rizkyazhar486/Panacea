@@ -13,7 +13,7 @@ import { isDeepStrictEqual } from 'node:util'
 // Murni: tanpa jam, acak atau I/O.
 
 /** Kolom penilaian klinis di tingkat atas rekam. Penulisnya dicap di asalIsian oleh rekamKlinis.ts. */
-export const KOLOM_PENILAIAN = ['primaryDiagnosis', 'prognosis', 'labEkgInterpretation', 'supportive', 'surgery', 'aiExamDraft', 'anthropometry'] as const
+export const KOLOM_PENILAIAN = ['primaryDiagnosis', 'prognosis', 'labEkgInterpretation', 'supportive', 'surgery', 'aiExamDraft', 'anthropometry', 'references'] as const
 /** careEpisodes menyalin judul dan kode diagnosis utama, jadi ia ditahan bersama diagnosisnya. */
 export const DAFTAR_BUTIR = ['problems', 'plan', 'careEpisodes'] as const
 
@@ -58,7 +58,7 @@ function ditulisOrangLain(r: any, kunci: string, k: Konteks): boolean {
 }
 
 function kolomDitahan(r: any, k: string, ktx: Konteks): boolean {
-  if (r?.[k] === undefined || r[k] === null || r[k] === '') return false
+  if (r?.[k] === undefined || r[k] === null || r[k] === '' || (Array.isArray(r[k]) && !r[k].length)) return false
   return ditulisOrangLain(r, k, ktx) && !ktx.tertanda.some((v) => isDeepStrictEqual(v?.[k], r[k]))
 }
 
@@ -75,7 +75,10 @@ export function rekamUntukPasien(r: any, pembacaId: string, riwayat: readonly an
   const ktx = konteks(r, pembacaId, riwayat, rekamDiri)
   const keluar: any = { ...r }
   const ditahan: string[] = []
-  for (const k of KOLOM_PENILAIAN) if (kolomDitahan(r, k, ktx)) { delete keluar[k]; ditahan.push(k) }
+  for (const k of KOLOM_PENILAIAN) if (kolomDitahan(r, k, ktx)) {
+    if (Array.isArray(r[k])) keluar[k] = []; else delete keluar[k] // klien membaca .length pada daftar
+    ditahan.push(k)
+  }
   for (const d of DAFTAR_BUTIR) {
     if (!Array.isArray(r[d])) continue
     const boleh = r[d].filter((b: any) => !butirDitahan(r, b, d, ktx))
@@ -107,16 +110,21 @@ export function pulihkanYangDitahan(lama: any | undefined, baru: any, pembacaId:
   return r
 }
 
+/** Id rekam yang belum bertanda tangan saat lembar disimpan. Dicap server; lembar menunggu tanda tangan pada SEMUANYA. */
+export const rekamYangDitunggu = (rekam: readonly any[]): string[] => [...new Set(rekam.filter((r) => r?.id && !rekamBertandaTangan(r)).map((r) => String(r.id)))]
+
 /**
- * Lembar edukasi dibuat dari diagnosis pada draf, jadi yang dibuat orang lain baru keluar bila rekamnya bertanda tangan
- * sekarang, atau pernah ditandatangani SETELAH lembar itu disimpan. Tanpa cap penulis: gagal tertutup, sama seperti rekam.
+ * Lembar edukasi dibuat dari diagnosis pada draf. Lembar buatan orang lain baru keluar setelah setiap rekam yang masih
+ * draf saat lembar itu disimpan ditandatangani, pada atau sesudah waktu simpan. Penunjuk "rekam terakhir" tidak dipakai:
+ * menyimpan ulang kunjungan lain yang sudah bertanda tangan tidak boleh melepas lembar. Tanpa cap: gagal tertutup.
  */
-export function edukasiBolehDilihatPasien(lembar: any, r: any, pembacaId: string, riwayat: readonly any[] = [], rekamDiri = false): boolean {
-  const oleh = lembar?.dicatatOleh?.id
-  if (oleh ? oleh === pembacaId : rekamDiri && ![r, ...riwayat].some((v) => adaPenulisLain(v, pembacaId))) return true
-  if (rekamBertandaTangan(r)) return true
-  const pada = lembar?.dicatatOleh?.pada
-  return riwayat.some((v) => rekamBertandaTangan(v) && (!pada || String(v.signedAt) >= String(pada)))
+export function edukasiBolehDilihatPasien(lembar: any, aktif: readonly any[], riwayat: readonly any[], pembacaId: string, rekamDiri = false): boolean {
+  const cap = lembar?.dicatatOleh
+  if (cap?.id && cap.id === pembacaId) return true
+  const semua = [...aktif, ...riwayat]
+  if (!cap?.id && rekamDiri && !semua.some((v) => adaPenulisLain(v, pembacaId))) return true
+  if (!Array.isArray(cap?.menungguRekam) || !cap?.pada) return aktif.length > 0 && aktif.every(rekamBertandaTangan)
+  return cap.menungguRekam.every((id: string) => semua.some((v) => (v?.id === id || v?.recordId === id || v?.encounterId === id) && rekamBertandaTangan(v) && String(v.signedAt) >= String(cap.pada)))
 }
 
 /**
@@ -131,14 +139,15 @@ export function temuanBolehDilihatPasien(f: any, pembacaId: string): boolean {
 }
 
 /** Terapkan aturan di atas pada setiap tabel milik pasien yang dibaca sebagai pasien (bukan klinisi). */
-export function klinisUntukPasien<C extends { records: Record<string, any>; recordEncounters?: Record<string, any[]>; recordHistory?: Record<string, any[]>; education?: Record<string, any> }>(
+export function klinisUntukPasien<C extends { records: Record<string, any>; recordEncounters?: Record<string, any[]>; recordHistory?: Record<string, any[]>; encounters?: Record<string, any[]>; education?: Record<string, any> }>(
   c: C, pembacaId: string, dibacaSebagaiPasien: (patientId: string) => boolean, rekamDiri: (patientId: string) => boolean = () => false,
 ): C {
   const punya = (o: Record<string, any> | undefined, pid: string) => (o && Object.prototype.hasOwnProperty.call(o, pid) ? o[pid] : undefined)
   const riwayat = (pid: string) => daftar(punya(c.recordHistory, pid))
+  const aktif = (pid: string) => [punya(c.records, pid), ...daftar(punya(c.recordEncounters, pid))].filter(Boolean)
   const lihat = (pid: string, r: any) => rekamUntukPasien(r, pembacaId, riwayat(pid), rekamDiri(pid))
   const satu = (o: Record<string, any>) => Object.fromEntries(Object.entries(o).map(([pid, r]) => [pid, dibacaSebagaiPasien(pid) ? lihat(pid, r) : r]))
   const banyak = (o: Record<string, any[]> | undefined) => o && Object.fromEntries(Object.entries(o).map(([pid, rs]) => [pid, dibacaSebagaiPasien(pid) ? daftar(rs).map((r) => lihat(pid, r)) : rs]))
-  const education = c.education && Object.fromEntries(Object.entries(c.education).filter(([pid, l]) => !dibacaSebagaiPasien(pid) || edukasiBolehDilihatPasien(l, punya(c.records, pid), pembacaId, riwayat(pid), rekamDiri(pid))))
+  const education = c.education && Object.fromEntries(Object.entries(c.education).filter(([pid, l]) => !dibacaSebagaiPasien(pid) || edukasiBolehDilihatPasien(l, aktif(pid), [...riwayat(pid), ...daftar(punya(c.encounters, pid))], pembacaId, rekamDiri(pid))))
   return { ...c, records: satu(c.records), recordEncounters: banyak(c.recordEncounters), recordHistory: banyak(c.recordHistory), ...(education ? { education } : {}) } as C
 }

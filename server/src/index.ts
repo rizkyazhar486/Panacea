@@ -208,7 +208,7 @@ import { parseMeetCoordinates } from './modules/meets/domain/coordinates.js'
 import { repoHasilLab, repoRujukan, pasienDitugaskan, tugaskanStaf, cabutStaf, setStaffRole, STAFF_ROLES, CARE_TEAM_ROLES, dalamTimPerawatan, isiAwalTimPerawatan, riwayatAksesDarurat, simpanAksesDarurat, daftarStaf, getUser } from './store.js'
 import { aksesSeluruhPasien, bolehAksesPasien, idPasienDiri, idPasienDicadangkan, klinisiAtauPemilik, saringKlinis, statusTautanPasien, terbitkanKodeTaut, tebusKodeTaut, tertautKe, timDariJejakKlinis, bukaAksesDarurat, aksesDaruratBerlaku } from './domains/clinical-records/aksesKlinis.js'
 import { pemeriksaanTetapSama, persetujuanDitolak, terapkanSimpanRekam, tandaTanganDitolak, tutupKunjungan } from './domains/clinical-records/rekamKlinis.js'
-import { klinisUntukPasien, pulihkanYangDitahan, rekamBertandaTangan, rekamUntukPasien } from './domains/clinical-records/drafUntukPasien.js'
+import { edukasiBolehDilihatPasien, klinisUntukPasien, pulihkanYangDitahan, rekamBertandaTangan, rekamUntukPasien, rekamYangDitunggu } from './domains/clinical-records/drafUntukPasien.js'
 import { sambung, protokolKini, susunPenilaian, susunKeselamatan, susunAdjudikasi, susunUsabilitas, type IdentitasPenilai } from './domains/clinical-records/validasiLedger.js'
 import { parseHealthWebhookPayload, extractHeartRateSeries, extractSleepSessions, newestSampleDate } from './domains/push/healthWebhook.js'
 import { readBuildCommit } from './shared/buildInfo.js'
@@ -1547,7 +1547,15 @@ app.post('/api/clinical/education', requireAuth, (req, res) => {
   if (!patientId) return res.status(400).json({ error: 'missing_patientId' })
   // Penulis dan waktu dicap server: lembar dari draf klinisi baru sampai ke pasien setelah rekamnya ditandatangani.
   const pencatat = (req as express.Request & { user: User }).user
-  saveEducation(patientId, sheet && typeof sheet === 'object' ? { ...(sheet as object), dicatatOleh: { id: pencatat.id, klinisi: klinisiAtauPemilik(pencatat, isOwner(pencatat)), pada: new Date().toISOString() } } : sheet)
+  const rekam = getRecords(patientId)
+  // Satu lembar per pasien: simpanan pasien tidak boleh menghapus lembar klinisi yang belum boleh ia lihat.
+  const semuaLembar = getClinical().education
+  const lama = Object.prototype.hasOwnProperty.call(semuaLembar, patientId) ? semuaLembar[patientId] : undefined
+  if (lama && dibacaSebagaiPasien(pencatat, patientId)
+    && !edukasiBolehDilihatPasien(lama, rekam, [...getRecordHistory(patientId), ...getEncounters(patientId)], pencatat.id, findUserBySelfPatientId(patientId)?.id === pencatat.id)) {
+    return res.status(409).json({ error: 'Your clinician has prepared an education sheet that is waiting for a signature, so this one was not saved.' })
+  }
+  saveEducation(patientId, sheet && typeof sheet === 'object' ? { ...(sheet as object), dicatatOleh: { id: pencatat.id, klinisi: klinisiAtauPemilik(pencatat, isOwner(pencatat)), pada: new Date().toISOString(), menungguRekam: rekamYangDitunggu(rekam) } } : sheet)
   addAudit(pencatat, 'clinical.education.save', patientId)
   res.json({ ok: true })
 })

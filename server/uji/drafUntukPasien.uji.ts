@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { edukasiBolehDilihatPasien, klinisUntukPasien, pulihkanYangDitahan, rekamUntukPasien, temuanBolehDilihatPasien } from '../src/domains/clinical-records/drafUntukPasien.js'
+import { edukasiBolehDilihatPasien, klinisUntukPasien, pulihkanYangDitahan, rekamUntukPasien, rekamYangDitunggu, temuanBolehDilihatPasien } from '../src/domains/clinical-records/drafUntukPasien.js'
 import { persetujuanDitolak, terapkanSimpanRekam, tutupKunjungan } from '../src/domains/clinical-records/rekamKlinis.js'
 // Data sintetis. Tidak ada persetujuan klinis yang dinyatakan di sini.
 const kini = new Date('2026-12-22T08:00:00Z')
@@ -110,14 +110,24 @@ assert.equal(c.records.b, draf)
 for (const r of [c.records.a, c.recordEncounters!.a[0], c.recordHistory!.a[0]]) assert.equal(r.prognosis, undefined)
 
 // 10. Lembar edukasi dari draf klinisi baru keluar setelah tanda tangan; milik pasien sendiri selalu terlihat.
-const lembar = (id: string, pada = '2026-12-22T07:30:00Z') => ({ diagnosis: 'sintetis', dicatatOleh: { id, klinisi: id !== 'p1', pada } })
-assert.equal(edukasiBolehDilihatPasien(lembar('d1'), draf, 'p1', [], true), false)
-assert.equal(edukasiBolehDilihatPasien(lembar('d1'), ttd, 'p1', [], true), true)
-assert.equal(edukasiBolehDilihatPasien(lembar('d1'), revisi.rekam, 'p1', [revisi.arsip], true), true, 'sudah ada saat ditandatangani')
-assert.equal(edukasiBolehDilihatPasien(lembar('d1', '2026-12-22T09:00:00Z'), revisi.rekam, 'p1', [revisi.arsip], true), false, 'dibuat setelah tanda tangan, dari draf baru')
-assert.equal(edukasiBolehDilihatPasien(lembar('p1'), draf, 'p1'), true)
-assert.equal(edukasiBolehDilihatPasien({ diagnosis: 'x' }, draf, 'p1', [], true), false, 'tanpa cap di atas draf dokter')
-assert.equal(edukasiBolehDilihatPasien({ diagnosis: 'x' }, undefined, 'p1', [], true), true)
+const lembar = (id: string, pada = '2026-12-22T07:30:00Z', menungguRekam: string[] = [draf.id]) => ({ diagnosis: 'sintetis', dicatatOleh: { id, klinisi: id !== 'p1', pada, menungguRekam } })
+assert.equal(edukasiBolehDilihatPasien(lembar('d1'), [draf], [], 'p1', true), false)
+assert.equal(edukasiBolehDilihatPasien(lembar('d1'), [ttd], [], 'p1', true), true)
+assert.equal(edukasiBolehDilihatPasien(lembar('d1'), [revisi.rekam], [revisi.arsip], 'p1', true), true, 'sudah ada saat ditandatangani')
+assert.equal(edukasiBolehDilihatPasien(lembar('d1', '2026-12-22T09:00:00Z'), [revisi.rekam], [revisi.arsip], 'p1', true), false, 'dibuat setelah tanda tangan, dari draf baru')
+// Menyimpan ulang kunjungan LAIN yang sudah bertanda tangan tidak melepas lembar; menutup kunjungan tidak menyembunyikannya lagi.
+const kunjunganLain = { ...ttd, id: 'lain', signedAt: '2026-12-23T00:00:00Z' }
+assert.deepEqual(rekamYangDitunggu([draf, kunjunganLain]), [draf.id])
+assert.equal(edukasiBolehDilihatPasien(lembar('d1'), [kunjunganLain, draf], [], 'p1', true), false, 'penunjuk rekam terakhir pindah')
+assert.equal(edukasiBolehDilihatPasien(lembar('d1'), [{ id: 'baru' }], [{ ...ttd, encounterId: ttd.id }], 'p1', true), true, 'kunjungan sudah ditutup')
+assert.equal(edukasiBolehDilihatPasien(lembar('d1', undefined, []), [{ id: 'baru' }], [], 'p1', true), true, 'dibuat saat semua rekam bertanda tangan')
+// Judul rujukan bisa membuka diagnosis: ditahan sebagai daftar kosong, dan daftar kosong tidak memicu tanda tunggu.
+const berujukan = rekamUntukPasien({ ...draf, references: ['Pedoman TB 2026'], asalIsian: { ...draf.asalIsian, references: { olehId: 'd1' } } }, 'p1')
+assert.deepEqual(berujukan.references, []); assert.ok(berujukan.menungguTandaTangan.includes('references'))
+assert.equal(rekamUntukPasien({ ...draf, references: [] }, 'p1').menungguTandaTangan.includes('references'), false)
+assert.equal(edukasiBolehDilihatPasien(lembar('p1'), [draf], [], 'p1'), true)
+assert.equal(edukasiBolehDilihatPasien({ diagnosis: 'x' }, [draf], [], 'p1', true), false, 'tanpa cap di atas draf dokter')
+assert.equal(edukasiBolehDilihatPasien({ diagnosis: 'x' }, [], [], 'p1', true), true)
 const e = klinisUntukPasien({ records: { a: draf, b: draf }, education: { a: lembar('d1'), b: lembar('d1') } }, 'p1', (pid) => pid === 'a')
 assert.deepEqual(Object.keys(e.education!), ['b'])
 

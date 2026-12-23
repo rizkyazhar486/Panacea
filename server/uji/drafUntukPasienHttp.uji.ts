@@ -23,6 +23,7 @@ try {
   await save(doctor.token, { ...draft.body.record, prognosis: `${RAHASIA} v2` }) // creates an archived draft version
   // Two stores beside the record that a clinician fills from the draft: education sheet and spatial finding.
   assert.equal((await call('POST', '/api/clinical/education', doctor.token, { patientId, sheet: { diagnosis: RAHASIA } })).status, 200)
+  assert.equal((await call('POST', '/api/clinical/education', patient.token, { patientId, sheet: { diagnosis: 'mine' } })).status, 409, 'a patient save cannot erase the withheld sheet')
   const finding = await call('POST', '/api/clinical/spatial-findings', doctor.token, {
     patientId, modality: 'CT', labelNama: RAHASIA, slicePlaneSummary: 'synthetic', coordinateFrame: 'dicom_lps', voxelCoord: [1, 1, 1], patientCoordMm: [1, 1, 1], voxelCount: 10, meanIntensity: 1,
   })
