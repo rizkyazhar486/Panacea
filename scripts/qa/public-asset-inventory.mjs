@@ -26,7 +26,19 @@ const LISENSI_DIKENAL = /(CC\s*BY(?:-SA)?\s*\d(?:\.\d)?|CC0|public\s+domain|MIT\
 export function bacaMetaGlb(buf) {
   try {
     if (!buf || buf.length < 20 || buf.readUInt32LE(0) !== 0x46546c67 || buf.readUInt32LE(16) !== 0x4e4f534a) return null
-    const json = JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString('utf8'))
+    // GLB 2.0: reject invalid container framing before trusting provenance.
+    if (buf.readUInt32LE(4) !== 2 || buf.readUInt32LE(8) !== buf.length) return null
+    const jsonLength = buf.readUInt32LE(12)
+    if (jsonLength === 0 || jsonLength % 4 !== 0 || jsonLength > buf.length - 20) return null
+    // A valid JSON prefix must not conceal a truncated or misaligned later chunk.
+    for (let offset = 20 + jsonLength; offset < buf.length;) {
+      if (buf.length - offset < 8) return null
+      const length = buf.readUInt32LE(offset)
+      if (length % 4 !== 0 || length > buf.length - offset - 8) return null
+      offset += 8 + length
+    }
+    const json = JSON.parse(buf.subarray(20, 20 + jsonLength).toString('utf8'))
+    if (!json || typeof json !== 'object' || Array.isArray(json)) return null
     const nodes = Array.isArray(json.nodes) ? json.nodes : []
     const berisi = (v) => typeof v === 'string' && v.trim() !== ''
     return {
