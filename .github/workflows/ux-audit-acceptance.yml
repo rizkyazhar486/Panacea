@@ -21,6 +21,7 @@ on:
       - 'scripts/qa/theme-parity.mjs'
       - 'scripts/qa/axe-audit.mjs'
       - 'scripts/qa/keyboard-audit.mjs'
+      - 'scripts/qa/dialog-focus-audit.mjs'
       - 'scripts/qa/keyboard-analisis.mjs'
       - 'governance/KEYBOARD_BASELINE.json'
       - 'scripts/qa/axe-ratchet.mjs'
@@ -88,6 +89,8 @@ jobs:
           SHOT_DIR="$RUNNER_TEMP/theme-shots" QA_OUT="$RUNNER_TEMP/theme-parity-evidence.json" PARITY_BASELINE=governance/THEME_PARITY_BASELINE.json QA_URL=http://localhost:5190/ node scripts/qa/theme-parity.mjs || rc=1
           QA_OUT="$RUNNER_TEMP/axe-evidence.json" AXE_BASELINE=governance/AXE_BASELINE.json QA_URL=http://localhost:5190/ node scripts/qa/axe-audit.mjs || rc=1
           QA_OUT="$RUNNER_TEMP/keyboard-evidence.json" KEYBOARD_BASELINE=governance/KEYBOARD_BASELINE.json QA_URL=http://localhost:5190/ node scripts/qa/keyboard-audit.mjs || rc=1
+          QA_OUT="$RUNNER_TEMP/dialog-focus-evidence.json" QA_URL=http://localhost:5190/ node scripts/qa/dialog-focus-audit.mjs || rc=1
+          QA_SABOTASE=1 QA_URL=http://localhost:5190/ node scripts/qa/dialog-focus-audit.mjs || rc=1
           SHOT_BASELINE=governance/SCREENSHOT_GRID_BASELINE.json QA_OUT="$RUNNER_TEMP/screenshot-grid-evidence.json" QA_URL=http://localhost:5190/ node scripts/qa/screenshot-regresi.mjs || rc=1
           exit $rc
       - uses: actions/upload-artifact@v4
@@ -96,6 +99,7 @@ jobs:
           name: ux-audit-evidence
           path: |
             ${{ runner.temp }}/ux-audit-evidence.json
+            ${{ runner.temp }}/dialog-focus-evidence.json
             ${{ runner.temp }}/kontras-evidence.json
             ${{ runner.temp }}/theme-parity-evidence.json
             ${{ runner.temp }}/axe-evidence.json
