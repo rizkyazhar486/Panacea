@@ -33,6 +33,17 @@ import {
   type WithdrawalRecord,
   type WithdrawalStatus,
 } from './domains/payments/walletWithdrawal.js'
+import {
+  decideApplicationMongo,
+  decideManualTopupMongo,
+  ensureDecisionCollections,
+  subscribeCreatorMongo,
+  unlockClinicalCalcMongo,
+  type DecideApplicationOutcome,
+  type DecideTopupOutcome,
+  type SubscribeCreatorOutcome,
+  type UnlockCalcOutcome,
+} from './domains/payments/decisionSettlement.js'
 import { isSignedCarePlan } from './domains/clinical-records/carePlan.js'
 import type { VisualConsultSession } from './domains/visualConsult/visualConsult.js'
 import type { PreConsultationIntake } from './domains/preConsultation/preConsultation.js'
@@ -1369,6 +1380,209 @@ export async function finalizeAiConsultDurable(input: FinalizeAiConsultInput): P
   return resultPromise
 }
 
+let decisionCollectionsReady = false
+
+function mongoRequiredWithoutConnection(): boolean {
+  return (!mongoClient || !mongoDb) && Boolean(process.env.MONGODB_URI || process.env.NODE_ENV === 'production')
+}
+
+async function runOnMongoSaveTail<T>(fn: (client: NonNullable<typeof mongoClient>, db: NonNullable<typeof mongoDb>) => Promise<T>): Promise<T> {
+  const client = mongoClient!
+  const database = mongoDb!
+  const run = async (): Promise<T> => {
+    flushSimpan()
+    if (saveTimer) {
+      clearTimeout(saveTimer)
+      saveTimer = null
+    }
+    await simpanMongo()
+    if (!decisionCollectionsReady) {
+      await ensureDecisionCollections(database)
+      decisionCollectionsReady = true
+    }
+    return fn(client, database)
+  }
+  const resultPromise = mongoSaveTail.then(run)
+  mongoSaveTail = resultPromise.then(() => undefined, (e: unknown) => {
+    catatGagal(e)
+    console.error('[store] MongoDB decision queue failed:', (e as Error).message)
+  })
+  return resultPromise
+}
+
+export async function decideManualTopupDurable(
+  actor: Pick<User, 'id' | 'email'>,
+  topupId: string,
+  approve: boolean,
+): Promise<DecideTopupOutcome> {
+  if (mongoClient && mongoDb) {
+    return runOnMongoSaveTail(async (client, database) => {
+      const res = await decideManualTopupMongo({ client, db: database, actor: { id: actor.id, email: actor.email }, topupId, approve })
+      if (res.kind === 'ok') {
+        const req = res.request as unknown as ManualTopup
+        const idx = (db.manualTopups ?? []).findIndex((x) => x.id === req.id)
+        if (idx >= 0) db.manualTopups![idx] = req
+        db.wallets[req.userId] = res.balance
+        if (res.tx && !db.txs.some((t) => t.id === res.tx!.id)) db.txs.unshift(res.tx)
+        if (!Array.isArray((db as any).audit)) (db as any).audit = []
+        if (!(db as any).audit.some((a: { id?: string }) => a.id === res.audit.id)) (db as any).audit.unshift(res.audit)
+      }
+      return res
+    })
+  }
+  if (mongoRequiredWithoutConnection()) return { kind: 'storage_unavailable' }
+  const t = setManualTopupStatus(topupId, approve ? 'approved' : 'rejected')
+  if (!t) return { kind: 'not_found_or_decided' }
+  if (approve) {
+    credit(t.userId, t.amountPnc, 'deposit', `Top-up manual disetujui (Rp${t.amountIdr.toLocaleString('id-ID')})`, `topup:${t.id}`)
+  }
+  const audit = {
+    id: uid(),
+    userId: actor.id,
+    userEmail: actor.email,
+    action: approve ? 'wallet.topup_approve' : 'wallet.topup_reject',
+    target: `${t.amountPnc} PNC · ${t.email} · ${t.id}`,
+    at: new Date().toISOString(),
+  }
+  addAudit(actor as User, audit.action, audit.target)
+  return { kind: 'ok', request: t as unknown as Record<string, unknown>, balance: balance(t.userId), audit }
+}
+
+export async function unlockClinicalCalcDurable(
+  user: Pick<User, 'id' | 'email'>,
+  pricePnc: number,
+): Promise<UnlockCalcOutcome> {
+  if (mongoClient && mongoDb) {
+    return runOnMongoSaveTail(async (client, database) => {
+      const res = await unlockClinicalCalcMongo({ client, db: database, user: { id: user.id, email: user.email }, pricePnc })
+      if (res.kind === 'ok') {
+        db.wallets[user.id] = res.balance
+        if (!db.settings) db.settings = {}
+        db.settings[user.id] = { ...(db.settings[user.id] ?? {}), clinicalCalcUnlocked: true }
+        if (res.tx && !db.txs.some((t) => t.id === res.tx!.id)) db.txs.unshift(res.tx)
+        if (res.audit) {
+          if (!Array.isArray((db as any).audit)) (db as any).audit = []
+          if (!(db as any).audit.some((a: { id?: string }) => a.id === res.audit!.id)) (db as any).audit.unshift(res.audit)
+        }
+      }
+      return res
+    })
+  }
+  if (mongoRequiredWithoutConnection()) return { kind: 'storage_unavailable' }
+  if (getSettings(user.id).clinicalCalcUnlocked) {
+    return { kind: 'ok', unlocked: true, balance: balance(user.id), replayed: true }
+  }
+  if (balance(user.id) < pricePnc) {
+    return { kind: 'insufficient_balance', price: pricePnc, balance: balance(user.id) }
+  }
+  credit(user.id, -pricePnc, 'purchase', `Buka akses Kalkulator Klinis (${pricePnc} PNC)`, `calc-unlock:${user.id}`)
+  saveSettings(user.id, { clinicalCalcUnlocked: true })
+  addAudit(user as User, 'clinical_calc.unlock_pnc', `${pricePnc} PNC`)
+  return { kind: 'ok', unlocked: true, balance: balance(user.id), replayed: false }
+}
+
+export async function subscribeCreatorDurable(
+  subscriber: Pick<User, 'id' | 'email'>,
+  authorEmail: string,
+  authorUser: User | undefined,
+  ownerUser: User | undefined,
+  pricePnc: number,
+  adminCutPnc: number,
+): Promise<SubscribeCreatorOutcome> {
+  const cleanAuthor = authorEmail.toLowerCase()
+  if (mongoClient && mongoDb) {
+    return runOnMongoSaveTail(async (client, database) => {
+      const res = await subscribeCreatorMongo({
+        client,
+        db: database,
+        subscriber: { id: subscriber.id, email: subscriber.email },
+        authorEmail: cleanAuthor,
+        authorUserId: authorUser?.id ?? null,
+        ownerUserId: ownerUser?.id ?? null,
+        pricePnc,
+        adminCutPnc,
+      })
+      if (res.kind === 'ok') {
+        db.wallets[subscriber.id] = res.balance
+        if (authorUser && res.authorBalance !== undefined) db.wallets[authorUser.id] = res.authorBalance
+        if (ownerUser && res.ownerBalance !== undefined) db.wallets[ownerUser.id] = res.ownerBalance
+        for (const tx of res.txs) {
+          if (!db.txs.some((t) => t.id === tx.id)) db.txs.unshift(tx)
+        }
+        if (!db.creatorSubs) db.creatorSubs = []
+        db.creatorSubs = db.creatorSubs.filter((s) => !(s.subscriberId === subscriber.id && s.authorEmail === cleanAuthor))
+        db.creatorSubs.push({ subscriberId: subscriber.id, authorEmail: cleanAuthor, at: res.audit.at, expires: res.expires })
+        if (!Array.isArray((db as any).audit)) (db as any).audit = []
+        if (!(db as any).audit.some((a: { id?: string }) => a.id === res.audit.id)) (db as any).audit.unshift(res.audit)
+      }
+      return res
+    })
+  }
+  if (mongoRequiredWithoutConnection()) return { kind: 'storage_unavailable' }
+  const adminCut = Math.max(0, Math.min(adminCutPnc, pricePnc))
+  const authorCut = pricePnc - adminCut
+  if (!authorUser) return { kind: 'author_not_found' }
+  const active = (db.creatorSubs ?? []).find((s) => s.subscriberId === subscriber.id && s.authorEmail === cleanAuthor)
+  if (active && Date.parse(active.expires) > Date.now()) return { kind: 'already_subscribed', expires: active.expires }
+  if (balance(subscriber.id) < pricePnc) {
+    return { kind: 'insufficient_balance', price: pricePnc, balance: balance(subscriber.id) }
+  }
+  credit(subscriber.id, -pricePnc, 'purchase', `Langganan kreator @${cleanAuthor}`)
+  if (authorCut > 0) credit(authorUser.id, authorCut, 'payout', `Royalti langganan dari ${subscriber.email}`)
+  if (ownerUser && adminCut > 0) credit(ownerUser.id, adminCut, 'deposit', `Komisi platform langganan @${cleanAuthor}`)
+  const expires = addCreatorSub(subscriber.id, cleanAuthor)
+  const audit = {
+    id: uid(),
+    userId: subscriber.id,
+    userEmail: subscriber.email,
+    action: 'creator.subscribe',
+    target: `${cleanAuthor} · ${pricePnc} PNC`,
+    at: new Date().toISOString(),
+  }
+  addAudit(subscriber as User, audit.action, audit.target)
+  return { kind: 'ok', balance: balance(subscriber.id), expires, authorCut, adminCut, txs: [], audit }
+}
+
+export async function decideApplicationDurable(
+  actor: Pick<User, 'id' | 'email'>,
+  applicationId: string,
+  grant: boolean,
+): Promise<DecideApplicationOutcome> {
+  if (mongoClient && mongoDb) {
+    return runOnMongoSaveTail(async (client, database) => {
+      const res = await decideApplicationMongo({ client, db: database, actor: { id: actor.id, email: actor.email }, applicationId, grant })
+      if (res.kind === 'ok') {
+        const app = res.application as unknown as Application
+        const idx = (db.applications ?? []).findIndex((x) => x.id === app.id)
+        if (idx >= 0) db.applications![idx] = app
+        if (res.strVerifiedUserId) {
+          if (!db.settings) db.settings = {}
+          db.settings[res.strVerifiedUserId] = { ...(db.settings[res.strVerifiedUserId] ?? {}), strStatus: 'verified' }
+        }
+        if (!Array.isArray((db as any).audit)) (db as any).audit = []
+        if (!(db as any).audit.some((a: { id?: string }) => a.id === res.audit.id)) (db as any).audit.unshift(res.audit)
+      }
+      return res
+    })
+  }
+  if (mongoRequiredWithoutConnection()) return { kind: 'storage_unavailable' }
+  const existing = getApplication(applicationId)
+  if (!existing) return { kind: 'not_found' }
+  if (existing.status !== 'pending') return { kind: 'already_decided' }
+  const a = setApplicationStatus(existing.id, grant ? 'granted' : 'rejected')
+  if (!a) return { kind: 'already_decided' }
+  const audit = {
+    id: uid(),
+    userId: actor.id,
+    userEmail: actor.email,
+    action: grant ? 'application.grant' : 'application.reject',
+    target: `${a.role} · ${a.email} · ${a.id}`,
+    at: new Date().toISOString(),
+  }
+  addAudit(actor as User, audit.action, audit.target)
+  return { kind: 'ok', application: a as unknown as Record<string, unknown>, strVerifiedUserId: grant ? a.userId : undefined, audit }
+}
+
 export function credit(userId: string, amountPnc: number, type: TxType, note: string, ref?: string) {
   db.wallets[userId] = (db.wallets[userId] ?? 0) + amountPnc
   db.txs.unshift({ id: uid(), userId, type, amountPnc, note, at: new Date().toISOString(), ref })
@@ -2399,7 +2613,7 @@ export function setApplicationVerdict(id: string, aiVerdict: string) {
 }
 export function setApplicationStatus(id: string, status: 'granted' | 'rejected'): Application | undefined {
   const a = getApplication(id)
-  if (!a) return undefined
+  if (!a || a.status !== 'pending') return undefined
   a.status = status
   a.decidedAt = new Date().toISOString()
   // Granting marks the user's STR verified so role-gated modules unlock.
