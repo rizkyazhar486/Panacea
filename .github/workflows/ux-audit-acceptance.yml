@@ -7,6 +7,8 @@ on:
     paths:
       - 'scripts/qa/ux-audit.mjs'
       - 'scripts/qa/perf-audit.mjs'
+      - 'scripts/qa/perf-page-sample.mjs'
+      - 'scripts/qa/perf-page-sample.test.mjs'
       - 'scripts/qa/perf-sample-coverage.mjs'
       - 'scripts/qa/perf-sample-coverage.test.mjs'
       - 'scripts/qa/perf-stats.mjs'
@@ -22,6 +24,8 @@ on:
       - 'scripts/qa/axe-audit.mjs'
       - 'scripts/qa/keyboard-audit.mjs'
       - 'scripts/qa/dialog-focus-audit.mjs'
+      - 'scripts/qa/home-hero-geometry.mjs'
+      - 'src/domains/body-exposure/ui/home-hero/**'
       - 'scripts/qa/keyboard-analisis.mjs'
       - 'governance/KEYBOARD_BASELINE.json'
       - 'scripts/qa/axe-ratchet.mjs'
@@ -140,9 +144,14 @@ jobs:
             if curl -fsS http://127.0.0.1:18790/api/health >/dev/null && curl -fsS http://127.0.0.1:5191/ >/dev/null; then break; fi
             sleep 1
           done
-          PERF_BASELINE=governance/PERF_BASELINE.json QA_URL=http://localhost:5191/ node scripts/qa/perf-audit.mjs
+          rc=0
+          PERF_BASELINE=governance/PERF_BASELINE.json QA_URL=http://localhost:5191/ node scripts/qa/perf-audit.mjs || rc=1
+          QA_OUT="$RUNNER_TEMP/home-hero-geometry-evidence.json" QA_URL=http://localhost:5191/ node scripts/qa/home-hero-geometry.mjs || rc=1
+          exit $rc
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: perf-evidence
-          path: ${{ runner.temp }}/perf-evidence.json
+          path: |
+            ${{ runner.temp }}/perf-evidence.json
+            ${{ runner.temp }}/home-hero-geometry-evidence.json
