@@ -369,7 +369,7 @@ try {
 
   const written = logs()
   assert.ok(written.length > 0, 'the server wrote its startup and request lines, so the capture is real')
-  for (const secret of [
+  const logMarkers = [
     'logprivacy-alice@localhost.test', 'logprivacy-doctor@localhost.test', ownerEmail, '@localhost.test',
     'Alice Marker', 'Dr Marker', 'Owner Marker', 'MRN-MARKER', 'penicillin-marker', 'complaint-marker', 'exam-marker', 'labvalue-marker', '987.65',
     'review-note-marker', '71.234', '71.23', '53117', 'symptom-marker', 'history-marker', 'feedback-marker', 'forged',
@@ -379,7 +379,10 @@ try {
     'parser-private-marker', 'parser-malformed-marker', 'parser-unsupported-private-marker', 'parser-charset-private-marker', 'parser-auth-marker', 'parser-auth-private-marker',
     ...intakeMarkers,
     ...routeMarkers,
-  ]) assert.ok(!written.includes(secret), `the server log must not contain "${secret}"`)
+  ]
+  for (const [index, secret] of logMarkers.entries()) {
+    assert.ok(!written.includes(secret), `server log contains protected synthetic marker #${index} ([REDACTED])`)
+  }
   // Operational telemetry retains counts and correlation, without health categories.
   assert.match(written, /\[health-webhook\] u:[0-9a-f]{10}: groups=2 workouts=0 matched=1(?:\r?\n|$)/, 'the webhook line keeps counts under an opaque marker')
   assert.match(written, /\[settings\] u:[0-9a-f]{10} attempted to write server-owned keys: strStatus/, 'the settings warning keeps its diagnostics under an opaque marker')
