@@ -63,10 +63,21 @@ async function settle(page, ms = 900) {
   await page.waitForLoadState('networkidle', { timeout: 6000 }).catch(() => {})
   await page.waitForTimeout(ms)
 }
+const slowStarts = []
 async function open(page, hash) {
-  await page.goto('about:blank')
-  await page.goto(APP + hash, { waitUntil: 'domcontentloaded', timeout: 60000 })
-  await page.getByRole('button', { name: 'Notifications' }).first().waitFor({ timeout: 45000 })
+  // Four browsers share one runner, so a page can miss the limit once. It gets one more try, and the slow start is printed;
+  // a page that fails twice is a finding.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await page.goto('about:blank')
+      await page.goto(APP + hash, { waitUntil: 'domcontentloaded', timeout: 60000 })
+      await page.getByRole('button', { name: 'Notifications' }).first().waitFor({ timeout: 45000 })
+      break
+    } catch (e) {
+      if (attempt === 2) throw e
+      slowStarts.push(hash)
+    }
+  }
   await settle(page)
 }
 const unfold = (page) => page.evaluate(() => { document.querySelectorAll('main details, [class*="home"] details').forEach((d) => {
