@@ -3,8 +3,8 @@
 // main selama commit di antaranya tidak menyentuh jalur yang dideploy. Kriteria yang dipakai: SHA sama, ATAU leluhur main tanpa satu pun
 // perubahan pada jalur yang dideploy ('setara'). Selain itu gagal: tertinggal (ada perubahan tak terdeploy), menyimpang (bukan leluhur main),
 // atau tidak diketahui (penanda tidak terbaca) — tidak pernah ditebak.
-export const JALUR_FRONTEND = ['src', 'public', 'index.html', 'package.json', 'package-lock.json', 'vite.config.ts', 'tsconfig.json', 'vercel.json', 'scripts/vite', 'scripts/bangun']
-export const JALUR_BACKEND = ['server', 'render.yaml']
+export const JALUR_FRONTEND = ['src', 'public', 'index.html', 'package.json', 'package-lock.json', 'vite.config.ts', 'tsconfig.json', 'vercel.json', 'scripts/vite', 'scripts/bangun', 'governance/CALCULATOR_REVIEW_REGISTRY.json', 'governance/panacea-99-axioms.json', 'wrangler.toml']
+export const JALUR_BACKEND = ['server', 'render.yaml', 'scripts/medstudy/fetch-opus55-clinical-dataset.mjs']
 export const STATUS_LULUS = new Set(['sama', 'setara'])
 const SHA = /^[0-9a-f]{40}$/
 
