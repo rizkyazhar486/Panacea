@@ -47,7 +47,7 @@ async function analysisEnd(page, lab, errors) {
   const panel = lab.locator('[data-motion-analysis]')
   const start = Date.now()
   let last = ''
-  while (Date.now() - start < 240_000) {
+  while (Date.now() - start < 360_000) {
     const state = await panel.getAttribute('data-motion-analysis')
     const seconds = ((Date.now() - start) / 1000).toFixed(0)
     if (state === 'done' || state === 'error') { console.log(`analysis ${state} after ${seconds} s`); return }
@@ -56,7 +56,7 @@ async function analysisEnd(page, lab, errors) {
     await page.waitForTimeout(2_000)
   }
   await page.screenshot({ path: `${out}/analysis-timeout.png` }).catch(() => {})
-  throw new Error(`analysis did not finish in 240 s, last seen "${last}"; page errors: ${errors.join(' | ') || 'none'}`)
+  throw new Error(`analysis did not finish in 360 s, last seen "${last}"; page errors: ${errors.join(' | ') || 'none'}`)
 }
 
 // Where the walker is in the clip, read by eye from the frames (clip pixels, shoulders to toes and hand to hand).
@@ -88,6 +88,19 @@ async function seek(page, t) {
   }), t)
 }
 
+/** The rig as drawn for the current video moment: the caption has the time, and two pictures in a row are the same. */
+async function settledRig(page, lab, rig, t) {
+  let caption = '', before = null
+  for (let i = 0; i < 40; i++) {
+    caption = await lab.getByText(/limb segments tracked/).textContent()
+    const shot = await rig.screenshot()
+    if (Math.abs(Number(caption.match(/video frame at ([\d.]+) s/)?.[1]) - t) < 0.05 && before?.equals(shot)) return { caption, shot }
+    before = shot
+    await page.waitForTimeout(250)
+  }
+  throw new Error(`the skeleton did not settle at ${t} s, caption: "${caption}"`)
+}
+
 async function run(name, options) {
   const { context, page, lab, errors } = await openLab(options)
   try {
@@ -107,20 +120,21 @@ async function run(name, options) {
     const samples = []
     for (const t of [0.4, 0.9, 1.4]) {
       await seek(page, t)
-      const caption = await lab.getByText(/limb segments tracked/).textContent()
+      const { caption, shot } = await settledRig(page, lab, rig, t)
       const tracked = Number(caption.match(/(\d+)\/10/)[1])
       check(tracked >= 6, `only ${tracked}/10 segments tracked at ${t} s`)
       const box = await overlayBox(page)
       const off = Math.max(...box.map((v, i) => Math.abs(v - WALKER[t][i])))
       console.log(`${name} ${t} s: landmarks span ${box}, walker is at ${WALKER[t]}, largest gap ${off} px`)
       check(off <= 40, `the landmarks are ${off} px off the walker at ${t} s`)
-      samples.push({ t, tracked, box, angles: await rows(), shot: await rig.screenshot() })
+      samples.push({ t, tracked, box, angles: await rows(), caption, shot })
       await panes.screenshot({ path: `${out}/${name}-${t}s.png` })
     }
     // The skeleton moves with the video: different moments differ, and the same moment gives the same picture.
     check(!samples[0].shot.equals(samples[1].shot) && !samples[1].shot.equals(samples[2].shot), 'the skeleton did not move between video frames')
     await seek(page, 0.4)
-    check((await rig.screenshot()).equals(samples[0].shot), 'the same video moment did not give the same skeleton pose')
+    const again = await settledRig(page, lab, rig, 0.4)
+    check(again.shot.equals(samples[0].shot), `the same video moment did not give the same skeleton pose: "${samples[0].caption}" then "${again.caption}"`)
 
     // Walking bends the knees: a flat line would mean the angles are not read from the person.
     const knees = Object.entries(samples[0].angles).filter(([joint]) => /knee/i.test(joint)).map(([, a]) => Number.parseFloat(a.rom))

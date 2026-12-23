@@ -41,6 +41,14 @@ for (const id of RIG_BONE_ORDER) {
   assert.ok(deg(d, new THREE.Vector3(walk[id].x, walk[id].y, walk[id].z)) < 0.01, `${id} must follow the video segment`)
 }
 
+// Positive: scrubbing back to a moment gives the same pose; nothing carries over from the poses in between.
+const pose = () => [rig.pelvis, ...[...rig.bones.values()].map((b) => b.node)].map((o) => o.quaternion.toArray())
+const first = pose()
+applyPose(rig, { truthClass: 'retargeted_est', pelvis: { xLeft: unit(1, 0, 0.3), yUp: { x: 0, y: 1, z: 0 }, zForward: unit(-0.3, 0, 1) }, bones: { 'THIGH.L': walk['THIGH.R'], 'SHIN.R': walk['SHIN.L'] } })
+assert.notDeepEqual(pose(), first, 'another moment moves the skeleton')
+applyPose(rig, { truthClass: 'retargeted_est', pelvis: PELVIS, bones: walk })
+assert.deepEqual(pose(), first, 'the same moment gives the same pose')
+
 // Boundary: a segment the model did not see stays at rest relative to its parent, and no target returns to rest.
 const partial: RigPoseTarget = { truthClass: 'retargeted_est', pelvis: null, bones: { 'THIGH.L': walk['THIGH.L'] } }
 applyPose(rig, partial)
