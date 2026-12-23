@@ -155,6 +155,7 @@ const BodyBattery = lazy(() => import('./pages/bodyhub/BodyBattery').then((m) =>
 const ClinicalHub = lazy(() => import('./pages/clinical/ClinicalHub').then((m) => ({ default: m.ClinicalHub })))
 const VisualConsultShared = lazy(() => import('./pages/clinical/VisualConsultShared').then((m) => ({ default: m.VisualConsultShared })))
 const ServiceOrchestrationHub = lazy(() => import('./pages/clinical/ServiceOrchestrationHub').then((m) => ({ default: m.ServiceOrchestrationHub })))
+const IntakePraKonsultasi = lazy(() => import('./pages/clinical/IntakePraKonsultasi').then((m) => ({ default: m.IntakePraKonsultasi })))
 const DoctorReviewChecklist = lazy(() => import('./pages/clinical/DoctorReviewChecklist').then((m) => ({ default: m.DoctorReviewChecklist })))
 const LabResultReview = lazy(() => import('./pages/clinical/LabResultReview').then((m) => ({ default: m.LabResultReview })))
 const DoctorBodyReview = lazy(() => import('./pages/bodyhub/DoctorBodyReview').then((m) => ({ default: m.DoctorBodyReview })))
@@ -455,6 +456,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/consult" element={<Consult />} />
               <Route path="/visit-os" element={<VisitOS />} />
               <Route path="/service-os" element={<ServiceOrchestrationHub />} />
+              <Route path="/intake-prakonsultasi/:token" element={<IntakePraKonsultasi />} />
               <Route path="/poli" element={<VisitOS />} />
               <Route path="/hospitals" element={<Hospitals />} />
               <Route path="/pharmacy" element={<Pharmacy />} />
