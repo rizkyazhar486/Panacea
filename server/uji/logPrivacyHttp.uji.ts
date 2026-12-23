@@ -112,6 +112,49 @@ try {
   await call('PUT', '/api/settings', alice.token, { settings: { strStatus: 'forged' } })
   await call('POST', '/api/second-opinion', alice.token, { symptoms: 'symptom-marker-xyz', history: 'history-marker-xyz' })
   await call('POST', '/api/feedback', alice.token, { kind: 'Question', text: 'feedback-marker-xyz text' })
+  // E4: pre-consultation accepts sensitive free text and a one-time bearer link, even with no account.
+  // Exercise the real successful flow (not only rejected route probes), including post-submit/revoke.
+  const intakeLabel = 'intake-visit-marker-xyz'
+  const intakeNote = 'intake-clinician-note-marker-xyz'
+  const intakeReason = 'intake-patient-reason-marker-xyz'
+  const intakeConcern = 'intake-patient-concern-marker-xyz'
+  const intakeRejected = 'intake-rejected-marker@localhost.test'
+  const madeIntake = await call('POST', '/api/pre-consultation/intakes', doctor.token, { visitLabel: intakeLabel, clinicianNote: intakeNote })
+  assert.equal(madeIntake.status, 200)
+  const intakeToken = madeIntake.body.intake.shareToken as string
+  const intakeId = madeIntake.body.intake.id as string
+  assert.ok(typeof intakeToken === 'string' && intakeToken.length >= 32)
+  assert.ok(typeof intakeId === 'string' && intakeId.length > 0)
+  const intakePath = `/api/pre-consultation/shared/${intakeToken}`
+  const openedIntake = await call('GET', intakePath)
+  assert.equal(openedIntake.status, 200)
+  assert.equal(openedIntake.body.clinicianNote, intakeNote)
+  assert.equal((await call('POST', `${intakePath}/answers`, undefined, { reason: intakeRejected })).status, 400)
+  assert.equal((await call('POST', `${intakePath}/answers`, undefined, { reason: intakeReason, concerns: intakeConcern })).status, 200)
+  const readIntake = await call('GET', '/api/pre-consultation/intakes', doctor.token)
+  assert.equal(readIntake.status, 200)
+  const ownIntake = readIntake.body.intakes.find((i: { id: string }) => i.id === intakeId)
+  assert.equal(ownIntake?.submission?.answers?.reason, intakeReason)
+  assert.equal(ownIntake?.submission?.answers?.concerns, intakeConcern)
+  assert.equal((await call('GET', intakePath)).status, 404)
+  assert.equal((await call('POST', `/api/pre-consultation/intakes/${intakeId}/revoke`, doctor.token)).status, 200)
+  const intakeMarkers = [intakeLabel, intakeNote, intakeReason, intakeConcern, intakeRejected, intakeToken, intakeId]
+  const auditIntake = await call('GET', '/api/audit', owner.token)
+  assert.equal(auditIntake.status, 200)
+  const auditEvents = auditIntake.body.entries.filter((e: { action: string }) => e.action.startsWith('pre_consultation.'))
+  assert.ok(auditEvents.some((e: { action: string; target: string; userId: string }) =>
+    e.action === 'pre_consultation.open' && e.target === intakeId && e.userId === doctor.user.id),
+    'intake open audit must identify actor and opaque intake ID, never the free-text label')
+  assert.ok(auditEvents.some((e: { action: string; target: string; userId: string }) =>
+    e.action === 'pre_consultation.revoke' && e.target === intakeId && e.userId === doctor.user.id),
+    'intake revoke remains attributable')
+  for (const marker of intakeMarkers.filter((m) => m !== intakeId)) {
+    assert.ok(!JSON.stringify(auditEvents).includes(marker), 'intake audit must not duplicate token or clinical free text')
+  }
+  const intakeHealth = await call('GET', '/api/health')
+  assert.equal(intakeHealth.status, 200)
+  for (const marker of intakeMarkers) assert.ok(!JSON.stringify(intakeHealth.body).includes(marker), 'public operational telemetry must not echo an intake marker')
+
   // Rejected payloads never reach a handler, but Node's JSON.parse error text quotes part of the input. Each must be refused with a
   // client error (the body limit is 12 MB, so the oversize case is 13 MB) and leave no trace of its content in the log (the parse and too-large errors are answered 400/413 without logging).
   const malformed: Array<[path: string, body: string, status: number, contentType?: string]> = [
@@ -222,7 +265,7 @@ try {
   type Who = 'alice' | 'doctor' | 'owner'
   const groupRoutes = new Set<string>()
   for (const file of sources(join(serverRoot, 'src'))) {
-    for (const m of readFileSync(file, 'utf8').matchAll(/app\.(get|post|put|patch|delete)\('(\/api\/(?:clinical|referrals|care|reminders|applications|genomics|health-series|lab-results|lab-log|clinician|keadaan-longitudinal|health-alerts|health-profile|health-sync|health-webhook|settings|second-opinion|owner\/staff[a-z-]*|audit|doctors|orchestration|visits|scientific-models)(?:\/[^']*)?)'/g)) groupRoutes.add(`${m[1]!.toUpperCase()} ${m[2]}`)
+    for (const m of readFileSync(file, 'utf8').matchAll(/app\.(get|post|put|patch|delete)\('(\/api\/(?:clinical|referrals|care|reminders|applications|genomics|health-series|lab-results|lab-log|clinician|keadaan-longitudinal|health-alerts|health-profile|health-sync|health-webhook|settings|second-opinion|owner\/staff[a-z-]*|audit|doctors|orchestration|visits|scientific-models|pre-consultation)(?:\/[^']*)?)'/g)) groupRoutes.add(`${m[1]!.toUpperCase()} ${m[2]}`)
   }
   assert.ok(groupRoutes.size >= 100, `the route scanner must see the real route groups (saw ${groupRoutes.size})`)
   const mk = (tag: string) => `rg-${tag}-marker`
@@ -287,6 +330,9 @@ try {
     ['owner', 'POST /api/orchestration/manuscripts/:id/decision', (t) => ({ decision: 'PUBLISHED', reason: mk(t) })],
     ['alice', 'GET /api/orchestration/my-services'],
     ['alice', 'GET /api/visits'], ['doctor', 'POST /api/visits', (t) => ({ patientUserId: mk(t), visitId: mk(`${t}v`) })],
+    ['doctor', 'GET /api/pre-consultation/intakes'], ['doctor', 'POST /api/pre-consultation/intakes', (t) => ({ visitLabel: mk(t), clinicianNote: mk(`${t}n`) })],
+    ['doctor', 'POST /api/pre-consultation/intakes/:id/revoke'], ['alice', 'GET /api/pre-consultation/shared/:token'],
+    ['alice', 'POST /api/pre-consultation/shared/:token/answers', (t) => ({ reason: mk(t), concerns: mk(`${t}c`) })],
     ['alice', 'GET /api/scientific-models/status'],
     ['doctor', 'POST /api/scientific-models/cellgemma/perturb', (t) => ({ species: 'Homo sapiens', cellType: mk(t), tissueContext: mk(`${t}c`), perturbationLabel: mk(`${t}p`), baselineGenes: ['TP53'] })],
     ['doctor', 'POST /api/scientific-models/alphagenome/predict', (t) => ({ assembly: 'GRCh38', chromosome: 'chr17', startBp: 1, endBp: 100, referenceAllele: 'A', alternateAllele: 'G', geneSymbol: mk(t) })],
@@ -331,6 +377,7 @@ try {
     'malformed-name-marker', 'malformed-mrn-marker', 'malformed-trailing-marker', 'malformed-unquoted-marker', 'malformed-singlequote-marker',
     'malformed-lab-marker', 'malformed-value-marker', 'malformed-not-json-marker', 'malformed-oversize-marker',
     'parser-private-marker', 'parser-malformed-marker', 'parser-unsupported-private-marker', 'parser-charset-private-marker', 'parser-auth-marker', 'parser-auth-private-marker',
+    ...intakeMarkers,
     ...routeMarkers,
   ]) assert.ok(!written.includes(secret), `the server log must not contain "${secret}"`)
   // Operational telemetry retains counts and correlation, without health categories.

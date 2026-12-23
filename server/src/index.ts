@@ -663,7 +663,8 @@ app.post('/api/pre-consultation/intakes', requireAuth, (req, res) => {
     shareToken: randomBytes(24).toString('base64url'), expiresAt: expiryFrom(now),
   }
   addPreConsultationIntake(row)
-  addAudit(u, 'pre_consultation.open', `${row.id} · ${row.visitLabel}`)
+  // The audit identifies the intake, not its potentially sensitive free text.
+  addAudit(u, 'pre_consultation.open', row.id)
   res.json({ ok: true, intake: row, sharePath: `/#/intake-prakonsultasi/${row.shareToken}` })
 })
 app.post('/api/pre-consultation/intakes/:id/revoke', requireAuth, (req, res) => {
