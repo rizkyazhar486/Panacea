@@ -11,7 +11,7 @@ export const STAGING_CONTRACT = [
 ]
 
 /** Host produksi yang tidak boleh dipakai sebagai staging: smoke staging tidak boleh diam-diam menguji produksi. */
-export const PRODUCTION_HOSTS = ['panaceamed.id', 'www.panaceamed.id']
+export const PRODUCTION_HOSTS = ['panaceamed.id', 'www.panaceamed.id', 'panaceamed.vercel.app', 'rizkyazhar486.github.io', 'panaceamed-backend.onrender.com']
 
 const isHttps = (v) => { try { return new URL(v).protocol === 'https:' } catch { return false } }
 
@@ -24,7 +24,10 @@ export function checkStagingEnv(env) {
     if (typeof raw !== 'string' || raw.trim() === '') { problems.push(`${name}: absent`); continue }
     if (kind === 'url') {
       if (!isHttps(raw.trim())) { problems.push(`${name}: not an https URL`); continue }
-      if (PRODUCTION_HOSTS.includes(new URL(raw.trim()).hostname.toLowerCase())) problems.push(`${name}: points at production`)
+      const url = new URL(raw.trim())
+      const host = url.hostname.toLowerCase().replace(/\.+$/, '')
+      if (PRODUCTION_HOSTS.includes(host)) { problems.push(`${name}: points at production`); continue }
+      if (url.username || url.password || url.search || url.hash || url.pathname !== '/') problems.push(`${name}: must be a bare https origin`)
     }
   }
   return { ok: problems.length === 0, problems }
