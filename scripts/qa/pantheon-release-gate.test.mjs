@@ -41,6 +41,8 @@ test('shipped state withholds every instruction, even with a valid-looking attes
     assert.ok(instructions.length > 10)
     for (const i of instructions) assert.equal(text.includes(i), false, i)
     assert.doesNotMatch(text, /\d\s?mL(?!\/min)|\d\s?mmHg|30ML|norepinephrine|\bhold\b/i)
+    assert.doesNotMatch(text, /rapid crystalloid|within 3 hours|avoid negative|afterload|prevention in|MAP target/i, 'guideline names only')
+    for (const c of v.summary.conflicts) for (const g of c.competingGuidelines) assert.ok(g.length > 5 && !g.includes(':'), g)
     assert.match(text, /38 mL\/min/, 'measured kidney function stays')
   }
 })

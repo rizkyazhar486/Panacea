@@ -66,9 +66,16 @@ export type PantheonConsensusView =
   | { released: PantheonConsensusEvaluation; withheld: null; message: null; summary: PantheonSummary }
   | { released: null; withheld: PantheonWithholdReason; message: string; summary: PantheonSummary }
 
-/** Guideline titles and concerns quote fluid volumes and pressure targets. Those numbers are treatment, so they are cut out; kidney function (mL/min) is a measurement and stays. */
+/** Conflict descriptions and concerns quote fluid volumes and pressure targets. Those numbers are treatment, so they are cut out; kidney function (mL/min) is a measurement and stays. */
 const withoutTreatmentNumbers = (text: string): string =>
   text.replace(/[≥≤<>]?\s?\d+(?:[.,]\d+)?(?:\s?[–-]\s?\d+)?\s?(?:mL\/kg|mL(?!\/min)|mmHg)\b/gi, ' [withheld]').replace(/ {2,}/g, ' ').trim()
+
+/** "Guideline name: what it tells you to do". Only the name is descriptive, so the rest is dropped. */
+const guidelineName = (text: string): string => text.split(':')[0].trim()
+
+/** Clauses that carried a withheld target ("MAP target ...") say nothing without it, so the whole clause goes. */
+const concernOnly = (text: string): string =>
+  withoutTreatmentNumbers(text).split(';').map((c) => c.trim()).filter((c) => c && !c.includes('[withheld]')).join('; ')
 
 function summarize(e: PantheonConsensusEvaluation): PantheonSummary {
   const s = e.sepsisBundleStatus
@@ -76,10 +83,10 @@ function summarize(e: PantheonConsensusEvaluation): PantheonSummary {
     overallTriageTier: e.overallTriageTier,
     conflicts: e.detectedGuidelineConflicts.map(({ conflictId, competingGuidelines, conflictDescription }) => ({
       conflictId,
-      competingGuidelines: [withoutTreatmentNumbers(competingGuidelines[0]), withoutTreatmentNumbers(competingGuidelines[1])] as [string, string],
+      competingGuidelines: [guidelineName(competingGuidelines[0]), guidelineName(competingGuidelines[1])] as [string, string],
       conflictDescription: withoutTreatmentNumbers(conflictDescription),
     })),
-    specialtyConcerns: e.agentVotes.map(({ specialty, agentName, urgencyTier, primaryConcern }) => ({ specialty, agentName, urgencyTier, primaryConcern: withoutTreatmentNumbers(primaryConcern) })),
+    specialtyConcerns: e.agentVotes.map(({ specialty, agentName, urgencyTier, primaryConcern }) => ({ specialty, agentName, urgencyTier, primaryConcern: concernOnly(primaryConcern) })),
     sepsisBundle: s && {
       bundleMetOnTime: s.bundleMetOnTime,
       steps: Object.values(s.elementEvaluations).map(({ element, status }) => ({ element: element.replace('_30ML_KG', ''), status })),
