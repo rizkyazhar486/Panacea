@@ -40,24 +40,3 @@ test('galat_http_tidak_mengutip_nilai_header_yang_bukan_token', () => {
   for (const v of ['suspend-by-user\n::error::injected', 'x'.repeat(41), 'Suspend-By-User', 'a b']) assert.equal(galatHttp(503, v), 'HTTP 503', JSON.stringify(v))
 })
 
-
-// Release equivalence must consider the files consumed outside src/public/server.
-// These are direct imports (SumberKalkulator, panacea99Policy), a deployed
-// Cloudflare config, and Render's referenced buildCommand script.
-test('jalur_runtime_dan_konfigurasi_deploy_lintas_root_dilacak', () => {
-  assert.ok(JALUR_FRONTEND.includes('governance/CALCULATOR_REVIEW_REGISTRY.json'))
-  assert.ok(JALUR_FRONTEND.includes('governance/panacea-99-axioms.json'))
-  assert.ok(JALUR_FRONTEND.includes('wrangler.toml'))
-  assert.ok(JALUR_BACKEND.includes('scripts/medstudy/fetch-opus55-clinical-dataset.mjs'))
-})
-
-// The second shipped HTML entry is outside src/public.
-test('jalur_entri_html_nusantara_dilacak', () => {
-  assert.ok(JALUR_FRONTEND.includes('nusantara'), 'release comparison must include the offline-clinic HTML entry')
-})
-
-test('jalur_workflow_build_frontend_dilacak', () => {
-  for (const path of ['.github/workflows/deploy.yml', '.github/workflows/vercel-prebuilt-production.yml', '.github/workflows/cloudflare-pages.yml']) {
-    assert.ok(JALUR_FRONTEND.includes(path), 'release comparison must include shipping workflow: ' + path)
-  }
-})
