@@ -48,8 +48,18 @@ export function compareContact(native, officialBySource) {
             (!left.stance_phases || !left.phases_by_side?.L?.length || !left.phases_by_side?.R?.length)) {
           throw new Error(`${clip} ${kind}: missing required bilateral stance evidence`)
         }
-        if (!left.stance_phases) {
-          if ('slide_rms_mm' in left || 'slide_rms_mm' in right) throw new Error(`${clip} ${kind}: invented no-stance metric`)
+        if (!Number.isInteger(left.stance_phases) || left.stance_phases < 0) {
+          throw new Error(`${clip} ${kind}: invalid stance count`)
+        }
+        if (left.stance_phases === 0) {
+          for (const entry of [left, right]) {
+            if (['stance_frames', 'common_forward_speed_m_s', 'slide_rms_mm', 'slide_max_mm'].some(field => Object.hasOwn(entry, field))) {
+              throw new Error(`${clip} ${kind}: invented no-stance metric`)
+            }
+            if (![entry.samples, entry.phases_by_side?.L, entry.phases_by_side?.R].every(value => Array.isArray(value) && value.length === 0)) {
+              throw new Error(`${clip} ${kind}: invalid no-stance evidence`)
+            }
+          }
           continue
         }
         same(left.stance_frames, right.stance_frames, `${clip} ${kind} frame count`)

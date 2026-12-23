@@ -104,3 +104,46 @@ test('actual native schema2 evidence reproduces every named pair on the pinned s
   assert.equal(result.metric_pairs, 15)
   assert.equal(result.named_metric_pairs, 6)
 })
+
+test('actual zero-stance records reject all invented measures and contact samples on either side', () => {
+  const cases = [
+    ['stance_frames', 0],
+    ['common_forward_speed_m_s', 42],
+    ['slide_rms_mm', 0],
+    ['slide_max_mm', 42],
+    ['samples', [{ frame: 1 }]],
+  ]
+  for (const version of [1, 2]) {
+    const n = JSON.parse(fs.readFileSync(
+      version === 1
+        ? 'bodyexposure/qa_reports/gait_contact_blender_reproduction.json'
+        : 'bodyexposure/qa_reports/gait_contact_blender_reproduction.v2.json', 'utf8'))
+    const r = Object.fromEntries(n.assets.map(asset => {
+      const name = asset.source.split('/').at(-1).replace('.rig_rom.glb', '')
+      return [asset.source, JSON.parse(fs.readFileSync(`bodyexposure/qa_reports/gait_foot_contact_reproduction.${name}.json`, 'utf8'))]
+    }))
+    const source = n.assets[0].source
+    const kind = version === 1 ? 'heelPlantar' : 'heelCalcaneus'
+    assert.equal(n.assets[0].clips.RUN[kind].stance_phases, 0)
+    assert.equal(r[source].clips.RUN[kind].stance_phases, 0)
+    for (const [field, value] of cases) {
+      for (const side of ['native', 'official']) {
+        const a = structuredClone(n), b = structuredClone(r)
+        const entry = side === 'native' ? a.assets[0].clips.RUN[kind] : b[source].clips.RUN[kind]
+        entry[field] = value
+        assert.throws(() => compareContact(a, b), /invented no-stance metric|invalid no-stance evidence/,
+          `v${version} ${side} ${field}`)
+      }
+    }
+    for (const value of [null, -1, 0.5]) {
+      const a = structuredClone(n), b = structuredClone(r)
+      a.assets[0].clips.RUN[kind].stance_phases = value
+      b[source].clips.RUN[kind].stance_phases = value
+      assert.throws(() => compareContact(a, b), /invalid stance count/)
+    }
+    const a = structuredClone(n), b = structuredClone(r)
+    a.assets[0].clips.RUN[kind].phases_by_side.L = [{ start: 1 }]
+    b[source].clips.RUN[kind].phases_by_side.L = [{ start: 1 }]
+    assert.throws(() => compareContact(a, b), /invalid no-stance evidence/)
+  }
+})
