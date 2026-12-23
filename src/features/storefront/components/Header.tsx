@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ArrowUpRight, Menu, ShoppingBag, XIcon } from '../icons'
 import { Brand } from './Brand'
 import { scrollToSection } from '../utils'
+import { useModalFocus } from '../../../shared/hooks/useModalFocus'
 
 const navigation = [
   { label: 'Catalog', targetId: 'catalog' },
@@ -12,6 +13,7 @@ const navigation = [
 
 export function Header({ cartCount, onCartOpen }: { cartCount: number; onCartOpen: () => void }) {
   const [menuOpen, setMenuOpen] = useState(false)
+  const menuRef = useModalFocus<HTMLDivElement>(menuOpen, () => setMenuOpen(false))
 
   return (
     <>
@@ -61,6 +63,7 @@ export function Header({ cartCount, onCartOpen }: { cartCount: number; onCartOpe
 
       {menuOpen && (
         <div
+          ref={menuRef}
           role="dialog"
           aria-modal="true"
           aria-label="Mobile navigation menu"
