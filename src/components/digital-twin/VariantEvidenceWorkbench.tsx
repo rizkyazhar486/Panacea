@@ -17,6 +17,7 @@ import {
   type ClinVarSummary,
   type CpicGeneDrugPair,
 } from '../../lib/clinicalVariantEvidence'
+import { SearchableSelect } from '../ui/SearchableSelect'
 
 const CivicSomaticEvidencePanel = lazy(() =>
   import('./CivicSomaticEvidencePanel').then((module) => ({ default: module.CivicSomaticEvidencePanel })),
@@ -169,19 +170,19 @@ export function VariantEvidenceWorkbench({ variants, assemblyHint = 'unknown', r
         <div className="mt-4 grid gap-2 sm:grid-cols-3">
           <label className="rounded-2xl border border-neutral-200 bg-neutral-50 p-3 dark:border-white/10 dark:bg-white/[.025]">
             <div className="text-[8px] font-black uppercase tracking-wide text-neutral-400">Genome assembly</div>
-            <select value={assembly} onChange={(event) => setAssembly(event.target.value as 'GRCh37' | 'GRCh38' | '')} className="mt-2 w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-[10px] font-black text-neutral-950 outline-none dark:border-white/10 dark:bg-[#11161b] dark:text-white">
+            <SearchableSelect value={assembly} onChange={(event) => setAssembly(event.target.value as 'GRCh37' | 'GRCh38' | '')} className="mt-2 w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-[10px] font-black text-neutral-950 outline-none dark:border-white/10 dark:bg-[#11161b] dark:text-white">
               <option value="">Choose assembly</option>
               <option value="GRCh38">GRCh38 / hg38</option>
               <option value="GRCh37">GRCh37 / hg19</option>
-            </select>
+            </SearchableSelect>
             <div className="mt-1 text-[8px] text-neutral-400">VCF hint: {assemblyHint}{referenceHeader ? ` · ${referenceHeader}` : ''}</div>
           </label>
 
           <label className="rounded-2xl border border-neutral-200 bg-neutral-50 p-3 dark:border-white/10 dark:bg-white/[.025]">
             <div className="text-[8px] font-black uppercase tracking-wide text-neutral-400">ALT alleles to annotate</div>
-            <select value={limit} onChange={(event) => setLimit(Number(event.target.value))} className="mt-2 w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-[10px] font-black text-neutral-950 outline-none dark:border-white/10 dark:bg-[#11161b] dark:text-white">
+            <SearchableSelect value={limit} onChange={(event) => setLimit(Number(event.target.value))} className="mt-2 w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-[10px] font-black text-neutral-950 outline-none dark:border-white/10 dark:bg-[#11161b] dark:text-white">
               {[5, 10, 20].map((value) => <option key={value} value={value}>First {Math.min(value, variants.length)}</option>)}
-            </select>
+            </SearchableSelect>
             <div className="mt-1 text-[8px] text-neutral-400">Up to 20 ALT alleles per explicit request.</div>
           </label>
 

@@ -8,6 +8,7 @@ import { api, backendEnabled } from '../../lib/api'
 import type { MedReminder } from '../../lib/types'
 import { BatasKlaimKesehatan } from '../BatasKlaimKesehatan'
 import { usePersonalHealthCacheScope } from '../../domains/personal-health/ui/usePersonalHealthCacheScope'
+import { SearchableSelect } from '../ui/SearchableSelect'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Empat widget: obat, latihan beban, pengukuran berkala, dan jadwal skrining.
@@ -295,14 +296,14 @@ export function UbinSkrining() {
               aria-label="Test name"
               className={KELAS_ISIAN}
             />
-            <select
+            <SearchableSelect
               value={bulan}
               onChange={(e) => setBulan(e.target.value)}
               aria-label="Interval in months"
               className="t-kecil shrink-0 rounded-xl border border-neutral-200 bg-transparent px-1.5 text-ink dark:border-white/12 dark:text-white"
             >
               {[3, 6, 12, 24, 36, 60].map((b) => <option key={b} value={b}>{b} mo</option>)}
-            </select>
+            </SearchableSelect>
             <button
               onClick={() => { tambahSkrining(nama, Number(bulan)); setNama(''); setBuka(false); setVersi((v) => v + 1) }}
               className="t-kecil shrink-0 rounded-xl bg-brand px-3 font-bold text-white"

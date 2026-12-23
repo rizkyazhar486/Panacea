@@ -8,6 +8,7 @@ import {
 import { cariStrukturAtlas, cakupanStrukturAtlas, type StrukturAtlasCari } from '../../lib/anatomyStructureSearch'
 import { ATLAS_MODULE_INFO, partsForModule } from '../../lib/systemAtlas.gen'
 import { WILAYAH } from '../../lib/dissection'
+import { AnatomyExplanationCard } from '../../domains/body-exposure/ui/AnatomyExplanationCard'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // SATU PENCARI STRUKTUR, DUA KELUARGA GEOMETRI.
@@ -242,7 +243,7 @@ export function StructureFinder({ onSorot, onLapisan }: StructureFinderProps) {
 
       {dipilih && (
         <div className="rounded-xl border border-brand/30 bg-brand/[0.04] p-3">
-          <div className="text-sm font-black text-ink dark:text-ink">{namaTampil(dipilih)}</div>
+          <div className="text-sm font-black text-ink dark:text-white">{namaTampil(dipilih)}</div>
           <div className="mt-0.5 text-[11px] text-neutral-500">
             Whole-body · {LAPISAN.find((l) => l.k === dipilih.l)?.label} ·{' '}
             {WILAYAH.find((w) => w.kunci === dipilih.w)?.label ?? dipilih.w} ·{' '}
@@ -253,17 +254,19 @@ export function StructureFinder({ onSorot, onLapisan }: StructureFinderProps) {
               Paired structure — both sides highlighted together.
             </div>
           )}
+          <AnatomyExplanationCard name={dipilih.b} />
         </div>
       )}
 
       {atlasDipilih && (
         <div className="space-y-2 rounded-xl border border-brand/30 bg-brand/[0.04] p-3">
           <div>
-            <div className="text-sm font-black text-ink dark:text-ink">{atlasDipilih.name}</div>
+            <div className="text-sm font-black text-ink dark:text-white">{atlasDipilih.name}</div>
             <div className="mt-0.5 text-[11px] text-neutral-500">
               Specialty atlas · {atlasDipilih.moduleLabel} · {atlasDipilih.kind}
               {atlasDipilih.region ? ` · ${atlasDipilih.region}` : ''}
             </div>
+            <AnatomyExplanationCard name={atlasDipilih.name} />
           </div>
           {atlasDipilih.module === 'cardio' ? (
             <CardioAtlas3D dipilih={atlasDipilih.name} />

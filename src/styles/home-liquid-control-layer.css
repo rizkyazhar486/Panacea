@@ -153,6 +153,24 @@ html .panacea-liquid-home .panacea-intent-action--primary .panacea-intent-action
   transform: scale(.97);
 }
 
+html:not(.dark) .panacea-command-recents {
+  border-bottom-color: rgba(15, 23, 42, 0.08);
+  gap: 8px;
+}
+
+html:not(.dark) .panacea-command-recent {
+  color: #0f172a;
+  background: #f8fafc;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+html:not(.dark) .panacea-command-recent:hover,
+html:not(.dark) .panacea-command-recent:focus-visible {
+  color: #0f172a;
+  background: #f1f5f9;
+  border-color: rgba(0, 168, 87, 0.32);
+}
+
 /* Home owns one primary navigation surface. The global draggable navigation
    remains available everywhere else, but showing both here would force the
    user to choose between two systems for the same job. */

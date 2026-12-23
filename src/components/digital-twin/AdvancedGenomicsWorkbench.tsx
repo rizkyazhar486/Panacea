@@ -10,6 +10,7 @@ import {
   pharmcatCommand,
   type PharmcatPhenotypeReport,
 } from '../../lib/advancedGenomicsEvidence'
+import { SearchableSelect } from '../ui/SearchableSelect'
 
 type Props = {
   report: SequenceEvidenceReport
@@ -211,7 +212,7 @@ export function AdvancedGenomicsWorkbench({ report, fileName = 'sample.vcf' }: P
             <div className="grid gap-2 sm:grid-cols-2">
               <label>
                 <div className="text-[8px] font-black uppercase tracking-wide text-neutral-400">Raw extension</div>
-                <select value={rawExt} onChange={(event) => setRawExt(event.target.value as 'pod5' | 'fast5')} className="mt-1 w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-[9px] font-black dark:border-white/10 dark:bg-[#11161b] dark:text-white"><option value="pod5">POD5</option><option value="fast5">FAST5</option></select>
+                <SearchableSelect value={rawExt} onChange={(event) => setRawExt(event.target.value as 'pod5' | 'fast5')} className="mt-1 w-full rounded-xl border border-neutral-200 bg-white px-3 py-2 text-[9px] font-black dark:border-white/10 dark:bg-[#11161b] dark:text-white"><option value="pod5">POD5</option><option value="fast5">FAST5</option></SearchableSelect>
               </label>
               <label>
                 <div className="text-[8px] font-black uppercase tracking-wide text-neutral-400">ONT model config</div>

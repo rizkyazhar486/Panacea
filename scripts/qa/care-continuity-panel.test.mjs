@@ -123,6 +123,9 @@ test('CareContinuityPanel: enforces PRD §8.5 result closure and clinical safety
   assert.match(panelSrc, /Diagnostic Continuity/)
   assert.match(panelSrc, /Administrative status:/)
 
+  assert.match(panelSrc, /<details[\s\S]*?<summary[\s\S]*?Claim evidence/)
+  assert.match(panelSrc, /missingClaimEvidence\.map/)
+
   // Episode Transport Durability Section
   assert.match(panelSrc, /Offline Transport/)
   assert.match(panelSrc, /Offline ready/)
@@ -141,7 +144,7 @@ test('CareContinuityPanel: enforces PRD §8.5 result closure and clinical safety
   assert.match(panelSrc, /Open Care Journey &rarr;/)
 })
 
-test('deriveCareContinuityState: positive control - clinician-signed encounter closes supportive result review', () => {
+test('deriveCareContinuityState: signed encounter without result evidence remains unresolved', () => {
   const now = '2026-10-25T12:00:00.000Z'
   const projection = deriveCareContinuityState({
     patientId: 'patient-signed-1',
@@ -189,11 +192,20 @@ test('deriveCareContinuityState: positive control - clinician-signed encounter c
   })
 
   assert.ok(projection.closure, 'closure result is present')
-  assert.equal(projection.closure.closedCount, 1)
-  assert.equal(projection.closure.closureRate, 1.0)
-  assert.equal(projection.closure.overdueIds.length, 0)
+  assert.equal(projection.closure.closedCount, null)
+  assert.equal(projection.closure.dueCount, null)
+  assert.equal(projection.closure.closureRate, null)
+  assert.equal(projection.closure.items[0].state, 'open-no-deadline')
+  assert.deepEqual(projection.closure.items[0].unmetSteps, ['review', 'explanation'])
   assert.equal(projection.careAccess.clinicalCare.financialStateMayDenyCare, false)
-  assert.equal(projection.careAccess.financialWorkflow.claimSubmissionReady, true)
+  const claim = projection.careAccess.financialWorkflow
+  assert.equal(claim.claimSubmissionReady, false)
+  assert.equal(claim.claimEvidenceReady, false)
+  assert.equal(claim.preauthorizationReady, false)
+  assert.deepEqual(claim.missingClaimEvidence, [
+    'coverage identity', 'coded diagnosis', 'coded service items', 'supporting evidence', 'provenance',
+  ])
+  assert.ok(projection.careAccess.warnings.includes('Coverage status is unknown'))
   assert.equal(projection.episodeResilience.safeToContinueOffline, true)
 
   // One OS Care Proof assertions
@@ -241,9 +253,11 @@ test('deriveCareContinuityState: negative control - unsigned record cannot close
   })
 
   assert.ok(projection.closure, 'closure result is present')
-  assert.equal(projection.closure.closedCount, 0)
-  assert.equal(projection.closure.closureRate, 0.0)
-  assert.deepEqual(projection.closure.overdueIds, ['lab-critical-k'])
+  assert.equal(projection.closure.closedCount, null)
+  assert.equal(projection.closure.dueCount, null)
+  assert.equal(projection.closure.closureRate, null)
+  assert.deepEqual(projection.closure.overdueIds, [])
+  assert.equal(projection.closure.items[0].state, 'open-no-deadline')
   assert.ok(
     projection.careAccess.financialWorkflow.missingClaimEvidence.includes('signed clinical record') ||
     projection.careAccess.financialWorkflow.missingClaimEvidence.includes('clinicalRecordSigned'),
@@ -306,7 +320,7 @@ test('VisitOS & CareEpisode: establishes bi-directional navigation for longitudi
     'VisitOS related clinical tools must link to /care-episode'
   )
 
-  // CareEpisode imports PanaceaZoneNav and links to /visit
+  // CareEpisode imports PanaceaZoneNav and links to /visit-os
   assert.match(
     episodeSrc,
     /import\s+\{[^}]*PanaceaZoneNav[^}]*\}\s+from\s+['"]\.\.\/\.\.\/components\/PanaceaZoneNav['"]/,
@@ -314,8 +328,8 @@ test('VisitOS & CareEpisode: establishes bi-directional navigation for longitudi
   )
   assert.match(
     episodeSrc,
-    /<Link[^>]*to="\/visit"/,
-    'CareEpisode must link back to /visit'
+    /<Link[^>]*to="\/visit-os"/,
+    'CareEpisode must link back to Visit OS (/visit-os; there is no /visit route)'
   )
   assert.match(
     episodeSrc,

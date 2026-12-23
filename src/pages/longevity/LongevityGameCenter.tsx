@@ -4,6 +4,8 @@ import { hariIni } from '../../lib/tanggal'
 import { Card, SectionTitle, Badge } from '../../components/ui'
 import { IconSparkle } from '../../components/icons'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Longevity Game Center — the "fun, shareable, viral-loop" cluster: a 5x5
@@ -132,7 +134,7 @@ function ReportCard() {
       <div className="mt-3 overflow-hidden rounded-2xl">
         <canvas ref={canvasRef} className="w-full" style={{ aspectRatio: '4/5' }} />
       </div>
-      <button onClick={() => void download()} className="mt-3 w-full rounded-xl bg-brand py-2.5 text-sm font-bold text-white">Simpan / bagikan</button>
+      <button onClick={() => void download()} className="mt-3 w-full rounded-xl bg-brand py-2.5 text-sm font-bold text-white">{tr('Save / share')}</button>
       {pesan && <p className="mt-2 text-center text-[11px] text-neutral-500" role="status">{pesan}</p>}
     </Card>
   )
@@ -168,6 +170,7 @@ const TABS: { id: Tab; label: string }[] = [
 ]
 
 export function LongevityGameCenter() {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const [tab, setTab] = useState<Tab>('bingo')
   return (
     <div className="mx-auto max-w-2xl space-y-5 pb-24">

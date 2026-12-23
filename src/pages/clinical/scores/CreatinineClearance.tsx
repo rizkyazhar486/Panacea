@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Prosa } from '../../../components/Prosa'
-import { Card, SectionTitle, Field, inputClass, Badge } from '../../../components/ui'
+import { Card, SectionTitle, Field, inputClass, Badge, SearchableSelect } from '../../../components/ui'
 import { IconActivity } from '../../../components/icons'
 import { getDemoTersimpan } from '../../../lib/profile'
 import { CopyNote } from '../../../components/CopyNote'
@@ -62,10 +62,10 @@ export function CreatinineClearance() {
             <input className={inputClass} type="number" min={18} value={ageText} onChange={(e) => setAge(e.target.value)} />
           </Field>
           <Field label="Sex">
-            <select className={inputClass} value={sex} onChange={(e) => setSex(e.target.value as 'M' | 'F')}>
+            <SearchableSelect className={inputClass} value={sex} onChange={(e) => setSex(e.target.value as 'M' | 'F')}>
               <option value="M">Male</option>
               <option value="F">Female</option>
-            </select>
+            </SearchableSelect>
           </Field>
           <Field label="Weight (kg)">
             <input className={inputClass} type="number" min={20} value={weightText} onChange={(e) => setWeight(e.target.value)} />
@@ -77,10 +77,10 @@ export function CreatinineClearance() {
             <input className={inputClass} type="number" step="0.1" min={0.1} value={scrText} onChange={(e) => setScr(e.target.value)} />
           </Field>
           <Field label="Weight basis">
-            <select className={inputClass} value={weightBasis} onChange={(e) => setWeightBasis(e.target.value as 'actual' | 'ideal')}>
+            <SearchableSelect className={inputClass} value={weightBasis} onChange={(e) => setWeightBasis(e.target.value as 'actual' | 'ideal')}>
               <option value="actual">Actual body weight</option>
               <option value="ideal">Ideal body weight</option>
-            </select>
+            </SearchableSelect>
           </Field>
         </div>
         {hasil.invalid.length > 0 && (

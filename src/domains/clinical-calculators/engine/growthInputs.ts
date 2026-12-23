@@ -5,7 +5,7 @@
  * adalah kewarasan masukan (bukan ambang klinis). Kolom kosong ditolak, bukan dibaca 0: halaman lama menampilkan BMI "Infinity"
  * untuk tinggi 0, "NaN SD" untuk berat lahir 0, dan z-score ekstrem untuk berat kosong.
  */
-import { inRange, parseNumberField } from './inputs'
+import { inRange, parseNumberField } from './inputs.ts'
 
 export const WHO_AGE_MONTHS = { min: 0, max: 60 } as const
 export const WHO_WEIGHT_KG = { min: 0.5, max: 60 } as const

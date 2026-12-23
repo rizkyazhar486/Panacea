@@ -10,6 +10,8 @@ import {
   saatnyaMengingatkan, menitSekarang, fmtMenit, muatSetelan, simpanSetelan,
   type JadwalHari, type SetelanAdzan, type Salat,
 } from '../../lib/adzan'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Pengingat waktu salat.
@@ -29,6 +31,7 @@ import {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function Adzan() {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const sekarang = useJam(1)
   const [setelan, setSetelan] = useState<SetelanAdzan>(muatSetelan)
   const [jadwal, setJadwal] = useState<JadwalHari | null>(null)
@@ -100,7 +103,7 @@ export function Adzan() {
   return (
     <div className="mx-auto max-w-2xl space-y-4 pb-24">
       <SectionTitle icon={<IconShield />} title="Prayer times"
-        subtitle="Waktu dari layanan yang disebutkan namanya, dengan metode pilihan Anda" />
+        subtitle={tr('Times from a named service, using the method you choose')} />
 
       {galat && (
         <Card className="!border-rose-500/30 !bg-rose-500/5">
@@ -228,7 +231,7 @@ export function Adzan() {
                 )}
               </div>
               <div className="mt-2">
-                <Field label="Alamat berkas audio azan milik Anda sendiri (boleh dikosongkan)">
+                <Field label={tr('URL of your own adhan audio file (may be left empty)')}>
                   <input className={inputClass} value={setelan.suaraUrl} inputMode="url"
                     aria-label="Adhan audio URL" placeholder="https://…"
                     onChange={(e) => ubah({ suaraUrl: e.target.value.trim() })} />
@@ -293,7 +296,7 @@ export function Adzan() {
           <Ringkas ikon="🛡️" judul="What is checked before times are shown"
             anak={
               <div className="space-y-1.5">
-                <Poin ikon="1️⃣">Kelima waktu salat harus lengkap — jadwal yang tidak utuh sama sekali tidak ditampilkan.</Poin>
+                <Poin ikon="1️⃣">{tr('All five prayer times must be present — an incomplete schedule is not shown at all.')}</Poin>
                 <Poin ikon="2️⃣">Each time must fall later in the day than the one before it. A schedule
                   that jumps backwards cannot be right, and showing it would lead someone to pray
                   outside the time.</Poin>

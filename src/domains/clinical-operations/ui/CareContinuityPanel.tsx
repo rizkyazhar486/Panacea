@@ -72,6 +72,9 @@ export function CareContinuityPanel({
   className = '',
 }: CareContinuityPanelProps) {
   const hasOverdue = closure ? closure.overdueIds.length > 0 : false
+  const hasResults = Boolean(closure && closure.items.length > 0)
+  const hasOpenResults = closure ? closure.items.some((item) => item.state !== 'closed') : false
+  const hasUnknownResultTiming = closure ? closure.items.some((item) => item.closedLate === null) : false
   const hasDiagnosticGap = careAccess ? careAccess.diagnosticContinuity.state === 'gap' : false
   const isTransportDegraded = episodeResilience ? episodeResilience.state !== 'ready' : false
 
@@ -100,6 +103,18 @@ export function CareContinuityPanel({
           {hasOverdue ? (
             <span className="inline-flex items-center gap-1 rounded-full border border-red-400/40 bg-red-400/10 px-2.5 py-0.5 text-[10px] font-bold text-red-200">
               <IconAlertTriangle size={12} /> Overdue results
+            </span>
+          ) : !hasResults ? (
+            <span className="inline-flex items-center gap-1 rounded-full border border-white/10 px-2.5 py-0.5 text-[10px] font-bold text-white/70">
+              No results in scope
+            </span>
+          ) : hasOpenResults ? (
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/40 bg-amber-300/10 px-2.5 py-0.5 text-[10px] font-bold text-amber-200">
+              Results pending
+            </span>
+          ) : hasUnknownResultTiming ? (
+            <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/40 bg-amber-300/10 px-2.5 py-0.5 text-[10px] font-bold text-amber-200">
+              Result timing unknown
             </span>
           ) : (
             <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-0.5 text-[10px] font-bold text-emerald-200">
@@ -170,11 +185,11 @@ export function CareContinuityPanel({
             <div className="mt-2.5 space-y-2 text-xs">
               <div className="flex justify-between text-white/70">
                 <span>Due in window:</span>
-                <span className="font-semibold text-white">{closure.dueCount}</span>
+                <span className="font-semibold text-white">{closure.dueCount ?? '—'}</span>
               </div>
               <div className="flex justify-between text-white/70">
                 <span>Clinician-closed:</span>
-                <span className="font-semibold text-emerald-300">{closure.closedCount}</span>
+                <span className="font-semibold text-emerald-300">{closure.closedCount ?? '—'}</span>
               </div>
               {closure.overdueIds.length > 0 && (
                 <div className="flex justify-between text-red-300">
@@ -261,21 +276,24 @@ export function CareContinuityPanel({
                 </span>
               </div>
               <div className="flex justify-between text-white/70">
-                <span>Claim packet ready:</span>
+                <span>Claim readiness</span>
                 <span className="font-semibold text-white">
-                  {careAccess.financialWorkflow.claimSubmissionReady ? 'Yes' : 'Pending evidence'}
+                  {careAccess.financialWorkflow.claimSubmissionReady ? 'Ready for review' : 'Pending'}
                 </span>
               </div>
-              <p className="mt-1.5 text-[11px] leading-snug text-white/65">
-                {careAccess.financialWorkflow.nextAdministrativeAction}
-              </p>
-
-              {careAccess.financialWorkflow.missingClaimEvidence.length > 0 && (
-                <div className="mt-2 rounded-lg bg-amber-400/5 p-2 text-[10px] text-amber-200/90">
-                  <span className="font-bold">Missing packet items:</span>{' '}
-                  {careAccess.financialWorkflow.missingClaimEvidence.join(', ')}
-                </div>
-              )}
+              <details className="rounded-lg border border-white/10 px-2">
+                <summary className="min-h-11 cursor-pointer py-3.5 font-semibold text-white/85">
+                  Claim evidence · {careAccess.financialWorkflow.missingClaimEvidence.length} missing
+                </summary>
+                <p className="pb-2 text-sm text-white/75">
+                  {careAccess.financialWorkflow.nextAdministrativeAction}
+                </p>
+                {careAccess.financialWorkflow.missingClaimEvidence.length > 0 && (
+                  <ul className="list-disc space-y-1 pb-3 pl-5 text-sm text-amber-200">
+                    {careAccess.financialWorkflow.missingClaimEvidence.map(item => <li key={item}>{item}</li>)}
+                  </ul>
+                )}
+              </details>
             </div>
           ) : (
             <p className="mt-2 text-xs text-white/40">No care access orchestration attached.</p>

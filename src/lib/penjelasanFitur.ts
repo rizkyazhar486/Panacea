@@ -178,7 +178,7 @@ export const PENJELASAN_FITUR: Record<string, string> = {
   '/evidence': 'See the published evidence behind a treatment or a claim',
   '/trials': 'Find clinical trials you might be able to join',
   '/emr': 'Keep electronic records with help writing the notes',
-  '/clinical': 'See your patient list with their clinical numbers',
+  '/clinical/patients': 'See your patient list with their clinical numbers',
   '/planning': 'Plan patient schedules and care',
   '/clinical-calculators': 'Use the scores and risk calculators used at the bedside',
   '/sexual-health': 'Read about reproductive, sexual, and maternity health',

@@ -1,23 +1,33 @@
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PanaceaZoneNav } from '../../components/PanaceaZoneNav'
 import { SuperPageCapabilityRail } from '../../components/SuperPageCapabilityRail'
 import { SurfaceDepthNavigator } from '../../components/SurfaceDepthNavigator'
-import { ClinicalPatientContext } from '../../components/ClinicalPatientContext'
-import { LabPasienUntukDokter } from '../../components/LabPasienUntukDokter'
-import { StudiValidasiKlinis } from '../../components/StudiValidasiKlinis'
 import { useStore } from '../../lib/store'
 import { PersonalBodyUnifiedSurface } from '../../components/PersonalBodyUnifiedSurface'
 import { SurfaceGuide } from '../../components/SurfaceGuide'
-import { MentalHealthClinicalResearchLab } from '../../components/MentalHealthClinicalResearchLab'
 import { Fold } from '../../shared/ui/Fold'
+import { WhenOpened } from '../../shared/ui/WhenOpened'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
+import { readUnifiedLocalVitals } from '../../domains/identity/localRecovery'
+
+const ClinicalPatientContext = lazy(() => import('../../components/ClinicalPatientContext').then((m) => ({ default: m.ClinicalPatientContext })))
+const LabPasienUntukDokter = lazy(() => import('../../components/LabPasienUntukDokter').then((m) => ({ default: m.LabPasienUntukDokter })))
+const StudiValidasiKlinis = lazy(() => import('../../components/StudiValidasiKlinis').then((m) => ({ default: m.StudiValidasiKlinis })))
+const MentalHealthClinicalResearchLab = lazy(() => import('../../components/MentalHealthClinicalResearchLab').then((m) => ({ default: m.MentalHealthClinicalResearchLab })))
+const ClinicalInteropSection = lazy(() => import('./ClinicalInteropSection'))
+const ClinicalToClaimShieldWorkbench = lazy(() => import('../../components/clinical/ClinicalToClaimShieldWorkbench'))
+const ClinicalMedSciStudyStudio = lazy(() => import('../../components/clinical/ClinicalMedSciStudyStudio'))
+const PaperClinisPanel = lazy(() => import('../../components/clinical/PaperClinisPanel'))
+const ClinicalVisualAtlasDeck = lazy(() => import('../../components/clinical/ClinicalVisualAtlasDeck'))
+const VisualConsultWorkbench = lazy(() => import('../../components/clinical/VisualConsultWorkbench'))
 
 export const GROUPS = [
   {
     name: 'Clinical',
     tools: [
       { to: '/visit-os', name: 'Visit OS', kw: 'doctor visit camera medical device realtime ai emr' },
+      { to: '/service-os', name: 'Service & Queue OS', kw: 'booking queue triage appointment sbar surgery verifier ice sdm human understanding' },
       { to: '/body-explorer', name: 'Body Explorer', kw: 'anatomy physiology imaging atlas' },
       { to: '/frontier-health', name: 'Discovery & Innovation', kw: 'research discovery invention simulation' },
       { to: '/genome-lab', name: 'Genome Databank', kw: 'gene genome dna variant genetics' },
@@ -29,6 +39,8 @@ export const GROUPS = [
       { to: '/doctor-review/lab-results', name: 'Lab Result Review', kw: 'lab result review queue clinician communicate close backend audit' },
       { to: '/doctor-review/body', name: 'Body Structure Review', kw: 'doctor review checklist anatomy body structure clinical review ledger body exposure' },
       { to: '/clinical-calculators', name: 'Calculators & Lab', kw: 'calculator laboratory clinical score' },
+      { to: '/clinical-scores', name: 'Clinical Scores (CDSS)', kw: 'cdss decision support clinical score risk stratification' },
+      { to: '/osce-ukmppd', name: 'MedEd & OSCE', kw: 'meded osce ukmppd exam station medical education' },
       { to: '/learn', name: 'Learn & Look Up', kw: 'learn lookup study reference' },
     ],
   },
@@ -42,6 +54,7 @@ const PRIMARY_ACTIONS = [
   { to: '/emergency', label: 'Emergency' },
   { to: '/care-episode', label: 'Care' },
   { to: '/body-explorer', label: 'Body Explorer' },
+  { to: '/med-study', label: 'MedSciHub' },
 ] as const
 
 const CLINICAL_DEPTH_ROUTES = {
@@ -53,6 +66,15 @@ const CLINICAL_DEPTH_ROUTES = {
   coding: '/emr',
   evidence: '/evidence',
 } as const
+
+// Blueprint Clinical drawers (Hospital OS, CDSS, MedEd/OSCE) that otherwise sit
+// only in search or the folded capability rail. AI-EMR, calculators and
+// MedSciHub already have doors in PRIMARY_ACTIONS / REFERENCE_LINKS.
+const CLINICAL_DRAWERS = [
+  { to: '/service-os', label: 'Hospital OS', hint: 'Queue, triage, booking' },
+  { to: '/clinical-scores', label: 'Clinical scores', hint: 'Decision support (CDSS)' },
+  { to: '/osce-ukmppd', label: 'MedEd & OSCE', hint: 'UKMPPD stations' },
+] as const
 
 const REFERENCE_LINKS = [
   { to: '/learn', label: 'Diseases' },
@@ -66,7 +88,7 @@ const REFERENCE_LINKS = [
 ] as const
 
 export function ClinicalHub() {
-  const { account } = useStore()
+  const { account, activePatient, state } = useStore()
   const [calculator, setCalculator] = useState<Calculator>('bmi')
   const [question, setQuestion] = useState('')
   const [weight, setWeight] = useState('')
@@ -76,6 +98,38 @@ export function ClinicalHub() {
   const [lab, setLab] = useState('')
   const [low, setLow] = useState('')
   const [high, setHigh] = useState('')
+  const [rev, setRev] = useState(0)
+
+
+  useEffect(() => {
+    const refresh = () => setRev((x) => x + 1)
+    window.addEventListener('panacea:health-updated', refresh)
+    window.addEventListener('panacea:body-character-updated', refresh)
+    window.addEventListener('storage', refresh)
+    return () => {
+      window.removeEventListener('panacea:health-updated', refresh)
+      window.removeEventListener('panacea:body-character-updated', refresh)
+      window.removeEventListener('storage', refresh)
+    }
+  }, [])
+
+  const vitals = useMemo(() => {
+    void rev
+    const current = readUnifiedLocalVitals(account, {
+      patient: activePatient,
+      patientVitals: activePatient?.id ? state.vitals[activePatient.id] : undefined,
+      sleepLogs: state.sleepLogs,
+    })
+    return {
+      ...current,
+      weightKg: Number(weight) > 0 ? Number(weight) : current.weightKg,
+      heightCm: Number(height) > 0 ? Number(height) : current.heightCm,
+      systolic: Number(sbp) > 0 ? Number(sbp) : current.systolic,
+      diastolic: Number(dbp) > 0 ? Number(dbp) : current.diastolic,
+    }
+  }, [account, activePatient, state.vitals, state.sleepLogs, weight, height, sbp, dbp, rev])
+
+  const emrCount = activePatient?.id && state.records[activePatient.id] ? 1 : 0
 
   const bmi = useMemo(() => {
     const kg = Number(weight)
@@ -143,7 +197,7 @@ export function ClinicalHub() {
             </Link>
           </div>
 
-          <nav className="mt-4 grid grid-cols-2 gap-x-5 sm:grid-cols-5" aria-label="Primary clinical actions">
+          <nav className="mt-4 grid grid-cols-2 gap-x-5 sm:grid-cols-6" aria-label="Primary clinical actions">
             {PRIMARY_ACTIONS.map((item) => (
               <Link
                 key={item.to}
@@ -268,22 +322,78 @@ export function ClinicalHub() {
             <output aria-live="polite" className="mt-5 block text-3xl font-black tracking-[-.04em]">{labState}</output>
           </div>
         </section>
+
+        <WhenOpened>
+          <Suspense fallback={<div className="mt-6 border-t border-white/10 pt-4 text-xs text-white/50">Loading clinical workbench…</div>}>
+            <ClinicalInteropSection
+              vitals={vitals}
+              activePatient={activePatient}
+              account={account}
+              emrCount={emrCount}
+              rev={rev}
+            />
+          </Suspense>
+        </WhenOpened>
+        </Fold>
+
+        {account?.role === 'dokter' && (
+          <Fold label="Visual Consultation" subtitle="Organ 3D · link & QR · teach-back">
+          <WhenOpened>
+            <Suspense fallback={<div className="py-4 text-xs text-white/50">Loading Visual Consultation…</div>}>
+              <VisualConsultWorkbench key={JSON.stringify([account.id, activePatient?.id])} />
+            </Suspense>
+          </WhenOpened>
+          </Fold>
+        )}
+
+        <Fold label="Claim Shield" subtitle="BPJS · iDRG">
+        <WhenOpened>
+          <Suspense fallback={<div className="py-4 text-xs text-white/50">Loading Clinical-to-Claim Shield…</div>}>
+            <ClinicalToClaimShieldWorkbench />
+          </Suspense>
+        </WhenOpened>
         </Fold>
 
         <Fold label="Research">
-        <MentalHealthClinicalResearchLab />
+        <WhenOpened>
+          <Suspense fallback={<div className="py-3 text-xs text-white/50">Loading research lab…</div>}>
+            <MentalHealthClinicalResearchLab />
+          </Suspense>
+        </WhenOpened>
+        </Fold>
+
+        <Fold label="PaperClinis" subtitle="Kirim naskah · telaah independen · keputusan editorial">
+        <WhenOpened>
+          <Suspense fallback={<div className="py-4 text-xs text-white/60">Memuat PaperClinis…</div>}>
+            <PaperClinisPanel />
+          </Suspense>
+        </WhenOpened>
+        </Fold>
+
+        <Fold label="MedSciHub & StudyClub" subtitle="732 SKDI · INN Drugs · StudyClub Quiz · BODY Bridge">
+        <WhenOpened>
+          <Suspense fallback={<div className="py-4 text-xs text-white/60">Loading MedSciHub &amp; StudyClub…</div>}>
+            <ClinicalMedSciStudyStudio />
+          </Suspense>
+        </WhenOpened>
         </Fold>
 
         <Fold label="Patient">
-        <ClinicalPatientContext />
+        <WhenOpened>
+          <Suspense fallback={<div className="py-3 text-xs text-white/50">Loading patient context…</div>}>
+            <ClinicalPatientContext />
+          </Suspense>
+        </WhenOpened>
         </Fold>
 
         <Fold label="Depth">
         <SurfaceDepthNavigator surface="clinical" routes={CLINICAL_DEPTH_ROUTES} />
         </Fold>
 
-        {account?.role === 'dokter' && <LabPasienUntukDokter />}
-        {(account?.role === 'dokter' || account?.isOwner) && <StudiValidasiKlinis pemimpin={!!account?.isOwner} />}
+        <Suspense fallback={null}>
+          {account?.role === 'dokter' && <LabPasienUntukDokter />}
+          {(account?.role === 'dokter' || account?.isOwner) && <StudiValidasiKlinis pemimpin={!!account?.isOwner} />}
+        </Suspense>
 
         {/* Tubuh ditaruh SETELAH aksi klinis. Permukaan tubuh setinggi ~4.400px
             pada 390px; di atas, ia mendorong "Ask Panacea", aksi utama dan
@@ -301,6 +411,65 @@ export function ClinicalHub() {
         </Fold>
 
         <PersonalBodyUnifiedSurface compact defaultFocus="clinical" shareable={false} cameraCapture={false} />
+
+        <Fold label="Visual Atlas">
+          <WhenOpened>
+            <Suspense fallback={<div className="p-3 text-xs text-white/60">Loading Visual Clinical Atlas…</div>}>
+              <ClinicalVisualAtlasDeck />
+            </Suspense>
+          </WhenOpened>
+        </Fold>
+
+        <Fold label="Frontier & Surgical OS">
+          <div className="space-y-3 border-t border-white/10 pt-3">
+            <p className="text-[11px] leading-snug text-white/65">
+              Clinician-in-loop workflow links: pre-arrival zero-queue triage, draft AI-EMR sign-off, 3D/4D anatomical &amp; surgical simulation, and low-bandwidth 2G/Starlink sync (simulation &amp; draft only; clinical authority remains with licensed doctors).
+            </p>
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              <Link
+                to="/doctor-review"
+                className="flex min-h-[48px] flex-col justify-center rounded-xl border border-emerald-400/35 bg-white/[0.03] px-3 py-2 text-xs font-bold text-white transition hover:border-emerald-400"
+              >
+                <span>AI + Human Doctor Step-In</span>
+                <span className="text-[10px] font-normal text-emerald-300">Review &amp; sign draft notes / labs →</span>
+              </Link>
+              <Link
+                to="/emergency"
+                className="flex min-h-[48px] flex-col justify-center rounded-xl border border-cyan-400/30 bg-white/[0.03] px-3 py-2 text-xs font-bold text-white transition hover:border-cyan-400"
+              >
+                <span>Zero-Queue Triage &amp; Emergency OS</span>
+                <span className="text-[10px] font-normal text-cyan-300">Live triage routing &amp; escalation →</span>
+              </Link>
+              <Link
+                to="/body-explorer"
+                className="flex min-h-[48px] flex-col justify-center rounded-xl border border-white/15 bg-white/[0.03] px-3 py-2 text-xs font-bold text-white transition hover:border-emerald-400"
+              >
+                <span>3D/4D Anatomy &amp; Surgical Orientation</span>
+                <span className="text-[10px] font-normal text-white/65">Interactive anatomical simulation studio →</span>
+              </Link>
+              <Link
+                to="/frontier-health"
+                className="flex min-h-[48px] flex-col justify-center rounded-xl border border-white/15 bg-white/[0.03] px-3 py-2 text-xs font-bold text-white transition hover:border-cyan-400"
+              >
+                <span>Frontier Multiscale &amp; Bio-Discovery</span>
+                <span className="text-[10px] font-normal text-white/65">Research &amp; multiscale physiology hub →</span>
+              </Link>
+            </div>
+          </div>
+        </Fold>
+
+        <nav aria-label="Clinical workspaces" className="grid gap-x-5 sm:grid-cols-3">
+          {CLINICAL_DRAWERS.map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              className="flex min-h-[48px] items-center justify-between border-b border-white/10 text-xs font-black text-white/72 transition hover:text-white"
+            >
+              <span>{item.label} <span className="font-normal text-white/50">· {item.hint}</span></span>
+              <span aria-hidden>→</span>
+            </Link>
+          ))}
+        </nav>
 
         <nav aria-label="Clinical references" className="border-y border-white/10">
           <div className="flex gap-6 overflow-x-auto py-1 no-scrollbar">

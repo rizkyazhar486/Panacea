@@ -83,7 +83,7 @@ export function UbinTdee() {
         <div className="mb-2 flex items-baseline justify-between gap-2">
           <h2 className="t-kecil font-black uppercase tracking-wide text-neutral-500">Metabolic compass</h2>
           <BatasKlaimKesehatan permukaan="wellness.tdee-tile" />
-          <Link to="/profil" className="t-kecil flex min-h-[40px] items-center font-bold text-brand">Complete profile →</Link>
+          <Link to="/profile" className="t-kecil flex min-h-[40px] items-center font-bold text-brand">Complete profile →</Link>
         </div>
         <p className="t-kecil leading-snug text-neutral-500">
           Weight, height, age and sex are needed before Panacea can build your energy compass. They are not

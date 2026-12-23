@@ -6,6 +6,7 @@
 // app does, so for those two the flow is: export from the app, upload the
 // file here. Everything runs client-side — no file ever leaves the device
 // during parsing.
+import type { DayHourGrid, Reading, SeriesId } from '../domains/personal-health/engine/glance/deviceSeries.ts'
 
 export interface ImportResult {
   vo2max?: number
@@ -165,17 +166,88 @@ function haeValue(sample: Record<string, unknown>): number | undefined {
   return pick('qty') ?? pick('avg') ?? pick('max') ?? pick('min')
 }
 
-export function parseHealthAutoExport(text: string): ImportResult {
+/**
+ * One Health Auto Export sample of one metric, converted to ImportResult fields with the declared units honoured.
+ * The single conversion rule for both the latest-value import and the per-day history import, so one night or one
+ * day can never read differently between the two.
+ */
+function haeSampleFields(name: string, unitsRaw: unknown, sample: Record<string, unknown>): Partial<Record<keyof ImportResult, number>> {
+  const out: Partial<Record<keyof ImportResult, number>> = {}
+  const units = typeof unitsRaw === 'string' ? unitsRaw.toLowerCase() : ''
+  // Sleep carries its own field names rather than qty/Avg, AND its unit
+  // varies between app versions — hours on some, minutes on others. Trust the
+  // declared `units`, then fall back to magnitude, because nobody sleeps more
+  // than 24 hours. The server-side webhook parser applies the identical rule
+  // so the same night yields the same number by either delivery path.
+  if (name.startsWith('sleep')) {
+    // Treat 0 as "not recorded", not as a value: current exports write
+    // asleep:0 alongside a real totalSleep, and `??` would have accepted the
+    // zero and thrown the actual night away.
+    const num = (k: string) => {
+      const v = sample[k]
+      return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : undefined
+    }
+    const raw = num('asleep') ?? num('totalSleep') ?? num('core')
+    const toH = (v: number) =>
+      units.startsWith('hr') || units.startsWith('hour') ? +v.toFixed(1)
+        : units.startsWith('min') ? +(v / 60).toFixed(1)
+        : +(v > 24 ? v / 60 : v).toFixed(1)
+    if (raw != null) out.sleepH = toH(raw)
+    // Stages, when the watch recorded them. Total hours alone hides the
+    // thing that actually matters after night shifts — whether deep and REM
+    // were reached at all — so keep them rather than collapsing to one number.
+    const deep = num('deep'); if (deep != null) out.sleepDeepH = toH(deep)
+    const rem = num('rem'); if (rem != null) out.sleepRemH = toH(rem)
+    const core = num('core'); if (core != null) out.sleepCoreH = toH(core)
+    const awake = num('awake'); if (awake != null) out.sleepAwakeH = toH(awake)
+    return out
+  }
+
+  const field = HAE_FIELD[name]
+  if (!field) return out
+  let raw = haeValue(sample)
+  if (raw == null) return out
+
+  // UNITS ARE NOT FIXED. Apple exports energy in kilojoules on a metric
+  // locale and kilocalories elsewhere, and height in metres. Storing the raw
+  // number meant a 931 kJ run was recorded as 931 kcal — more than four times
+  // the real figure. Trust the declared `units` rather than the field name.
+  if ((field === 'activeKcal' || field === 'basalKcal') && units.startsWith('kj')) raw = raw / 4.184
+  if (field === 'heightCm' && (units === 'm' || units.startsWith('metre') || units.startsWith('meter'))) raw = raw * 100
+  if (field === 'distanceKm' && units === 'm') raw = raw / 1000
+
+  // Apple stores proportions (0.98 = 98%) for saturation and body fat.
+  if (field === 'spo2Pct' || field === 'bodyFatPct') out[field] = pct(raw)
+  else if (INTEGER_FIELDS.has(field)) out[field] = round(raw)
+  else out[field] = +raw.toFixed(2)
+  return out
+}
+
+const INTEGER_FIELDS = new Set<keyof ImportResult>([
+  'hrvMs', 'restingHr', 'heartRate', 'systolic', 'diastolic', 'steps', 'activeKcal', 'basalKcal', 'exerciseMin',
+  'heightCm', 'flightsClimbed', 'standHours', 'daylightMin', 'sixMinWalkM', 'cardioRecoveryBpm', 'runningPowerW',
+  'runningGroundContactMs',
+])
+
+/** Health Auto Export sample date "2026-11-19 00:00:00 +0700" → epoch ms, or NaN. */
+const haeTime = (s: Record<string, unknown>) => (typeof s?.date === 'string' ? Date.parse(s.date.replace(' +', '+')) : NaN)
+
+function haeMetrics(text: string): Record<string, unknown>[] | null {
   let root: unknown
-  try { root = JSON.parse(text) } catch { return {} }
+  try { root = JSON.parse(text) } catch { return null }
   const data = (root as { data?: unknown })?.data ?? root
   const metrics = (data as { metrics?: unknown })?.metrics
-  if (!Array.isArray(metrics)) return {}
+  return Array.isArray(metrics) ? (metrics as Record<string, unknown>[]) : null
+}
+
+export function parseHealthAutoExport(text: string): ImportResult {
+  const metrics = haeMetrics(text)
+  if (!metrics) return {}
 
   const out: ImportResult = { source: 'Apple Watch' }
   let newest = -Infinity
 
-  for (const m of metrics as Record<string, unknown>[]) {
+  for (const m of metrics) {
     const name = typeof m?.name === 'string' ? m.name.toLowerCase() : ''
     const samples = Array.isArray(m?.data) ? (m.data as Record<string, unknown>[]) : []
     if (!name || !samples.length) continue
@@ -184,70 +256,145 @@ export function parseHealthAutoExport(text: string): ImportResult {
     let best: Record<string, unknown> | undefined
     let bestT = -Infinity
     for (const s of samples) {
-      const t = typeof s?.date === 'string' ? Date.parse(s.date.replace(' +', '+')) : NaN
+      const t = haeTime(s)
       const key = Number.isNaN(t) ? bestT : t
       if (!best || key >= bestT) { bestT = key; best = s }
     }
     if (!best) continue
+    const fields = haeSampleFields(name, m?.units, best)
+    if (!Object.keys(fields).length) continue
     if (Number.isFinite(bestT) && bestT > newest) newest = bestT
-
-    // Sleep carries its own field names rather than qty/Avg, AND its unit
-    // varies between app versions — hours on some, minutes on others. Trust the
-    // declared `units`, then fall back to magnitude, because nobody sleeps more
-    // than 24 hours. The server-side webhook parser applies the identical rule
-    // so the same night yields the same number by either delivery path.
-    if (name.startsWith('sleep')) {
-      // Treat 0 as "not recorded", not as a value: current exports write
-      // asleep:0 alongside a real totalSleep, and `??` would have accepted the
-      // zero and thrown the actual night away.
-      const num = (k: string) => {
-        const v = best![k]
-        return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : undefined
-      }
-      const raw = num('asleep') ?? num('totalSleep') ?? num('core')
-      const units = typeof m?.units === 'string' ? m.units.toLowerCase() : ''
-      const toH = (v: number) =>
-        units.startsWith('hr') || units.startsWith('hour') ? +v.toFixed(1)
-          : units.startsWith('min') ? +(v / 60).toFixed(1)
-          : +(v > 24 ? v / 60 : v).toFixed(1)
-      if (raw != null) out.sleepH = toH(raw)
-      // Stages, when the watch recorded them. Total hours alone hides the
-      // thing that actually matters after night shifts — whether deep and REM
-      // were reached at all — so keep them rather than collapsing to one number.
-      const deep = num('deep'); if (deep != null) out.sleepDeepH = toH(deep)
-      const rem = num('rem'); if (rem != null) out.sleepRemH = toH(rem)
-      const core = num('core'); if (core != null) out.sleepCoreH = toH(core)
-      const awake = num('awake'); if (awake != null) out.sleepAwakeH = toH(awake)
-      continue
-    }
-
-    const field = HAE_FIELD[name]
-    if (!field) continue
-    let raw = haeValue(best)
-    if (raw == null) continue
-
-    // UNITS ARE NOT FIXED. Apple exports energy in kilojoules on a metric
-    // locale and kilocalories elsewhere, and height in metres. Storing the raw
-    // number meant a 931 kJ run was recorded as 931 kcal — more than four times
-    // the real figure. Trust the declared `units` rather than the field name.
-    const units = typeof m?.units === 'string' ? m.units.toLowerCase() : ''
-    if ((field === 'activeKcal' || field === 'basalKcal') && units.startsWith('kj')) raw = raw / 4.184
-    if (field === 'heightCm' && (units === 'm' || units.startsWith('metre') || units.startsWith('meter'))) raw = raw * 100
-    if (field === 'distanceKm' && units === 'm') raw = raw / 1000
-
-    // Apple stores proportions (0.98 = 98%) for saturation and body fat.
-    if (field === 'spo2Pct' || field === 'bodyFatPct') out[field] = pct(raw) as never
-    else if (field === 'hrvMs' || field === 'restingHr' || field === 'heartRate' || field === 'systolic'
-      || field === 'diastolic' || field === 'steps' || field === 'activeKcal' || field === 'basalKcal'
-      || field === 'exerciseMin' || field === 'heightCm' || field === 'flightsClimbed' || field === 'standHours'
-      || field === 'daylightMin' || field === 'sixMinWalkM' || field === 'cardioRecoveryBpm'
-      || field === 'runningPowerW' || field === 'runningGroundContactMs') {
-      out[field] = round(raw) as never
-    } else out[field] = (+raw.toFixed(2)) as never
+    Object.assign(out, fields)
   }
 
   if (Number.isFinite(newest) && newest > 0) out.measuredAt = new Date(newest).toISOString()
   return prune(out)
+}
+
+/** Signals a day's samples ADD UP to (an hourly export splits them); every other signal is a level and is averaged. */
+const CUMULATIVE_FIELDS = new Set<keyof ImportResult>([
+  'steps', 'activeKcal', 'basalKcal', 'exerciseMin', 'distanceKm', 'flightsClimbed', 'standHours', 'daylightMin',
+])
+
+export interface ImportedDay {
+  /** The calendar day as the exporting phone wrote it, YYYY-MM-DD (no timezone shift). */
+  readonly date: string
+  readonly values: Readonly<Record<string, number>>
+}
+
+/**
+ * Every day a Health Auto Export file covers, oldest first, each with the signals recorded that day. A day exported
+ * hour by hour is folded into one: cumulative signals summed, levels averaged. Undated or unparseable samples, and
+ * values that are not finite and positive, are skipped rather than guessed. Not a Health Auto Export file → [].
+ */
+export function parseHealthAutoExportDays(text: string): ImportedDay[] {
+  const metrics = haeMetrics(text)
+  if (!metrics) return []
+  const acc: DayCells = new Map()
+  for (const m of metrics) {
+    const name = typeof m?.name === 'string' ? m.name.toLowerCase() : ''
+    const samples = Array.isArray(m?.data) ? (m.data as Record<string, unknown>[]) : []
+    if (!name) continue
+    for (const s of samples) {
+      const day = typeof s?.date === 'string' ? s.date.slice(0, 10) : ''
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(haeTime(s))) continue
+      for (const [k, v] of Object.entries(haeSampleFields(name, m?.units, s))) {
+        if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0) continue
+        const row = acc.get(day) ?? new Map()
+        const cell = row.get(k) ?? { sum: 0, n: 0, cumulative: CUMULATIVE_FIELDS.has(k as keyof ImportResult), integer: INTEGER_FIELDS.has(k as keyof ImportResult) }
+        cell.sum += v; cell.n += 1
+        row.set(k, cell); acc.set(day, row)
+      }
+    }
+  }
+  return foldDays(acc)
+}
+
+type DayCells = Map<string, Map<string, { sum: number; n: number; cumulative: boolean; integer: boolean }>>
+
+/** One value per signal per day, oldest day first: cumulative signals as their sum, levels as their mean. */
+function foldDays(acc: DayCells): ImportedDay[] {
+  return [...acc.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([date, row]) => ({
+    date,
+    values: Object.fromEntries([...row.entries()].map(([k, c]) => {
+      const v = c.cumulative ? c.sum : c.sum / c.n
+      return [k, c.integer ? Math.round(v) : +v.toFixed(2)]
+    })),
+  }))
+}
+
+/** Which daily-history field each device series fills. */
+const SERIES_FIELD: Readonly<Record<SeriesId, keyof ImportResult | null>> = {
+  heartRate: 'heartRate', restingHr: 'restingHr', hrv: 'hrvMs', spo2: 'spo2Pct', respRate: 'respRate', steps: 'steps',
+  activeKcal: 'activeKcal', bodyTempC: 'bodyTempC', weightKg: 'weightKg', elevationM: null,
+}
+
+/**
+ * Every day an Apple Health export.xml covers, oldest first, read by the one device-series reader
+ * (domains/personal-health/engine/glance/deviceSeries): units converted or the record rejected, implausible values
+ * dropped, two sources never added together, days cut at the wearer's UTC offset. Sleep is not read here: its records
+ * are intervals that cross midnight. Not an export, or nothing usable → []. The reader is loaded on demand, so Health
+ * Data does not fetch it until someone imports a file.
+ */
+export async function parseAppleHealthDays(xml: string, utcOffsetMin = 0): Promise<ImportedDay[]> {
+  if (!xml.includes('<HealthData')) return []
+  return (await parseHealthFileSeries('export.xml', xml, utcOffsetMin)).days
+}
+
+/** Each daily-history field's typical day: 24 entries, hour 0 first, null where that hour never had a reading. */
+export type HourProfiles = Readonly<Record<string, readonly (number | null)[]>>
+/** Each daily-history field's recorded days hour by hour (the last 14), for the 3D day landscape. */
+export type DayHourGrids = Readonly<Record<string, DayHourGrid>>
+
+/**
+ * Dated daily rows and each signal's typical day from one read of the file. Days come from formats that carry them
+ * (Health Auto Export JSON, Apple Health XML); every other format gives no days, as before. The typical day needs
+ * the readings' own times, which daily history does not keep, so it is computed here, from any file the
+ * device-series reader accepts (CSV, JSON, GPX, Apple Health). `read` is the device-series reader's own daily fold
+ * of any such file: the page falls back to it when no named-app parser (WHOOP, InBody, Garmin…) recognised the file,
+ * so a plain timestamped watch export still fills history instead of being rejected. Not a readable file → all empty.
+ */
+export async function parseHealthFileSeries(name: string, text: string, utcOffsetMin = 0): Promise<{ days: ImportedDay[]; hours: HourProfiles; grids: DayHourGrids; read: ImportedDay[] }> {
+  const lower = name.toLowerCase()
+  // An .xml that is not an Apple export gives no days, as before.
+  const apple = text.includes('<HealthData')
+  const json = !lower.endsWith('.xml') && !apple && (lower.endsWith('.json') || /^\s*[[{]/.test(text))
+  const { dailyValues, dayHourGrid, hourProfile, parseDeviceSeries, SERIES } = await import('../domains/personal-health/engine/glance/deviceSeries.ts')
+  const r = parseDeviceSeries(name, text, utcOffsetMin)
+  const acc: DayCells = new Map()
+  const hours: Record<string, (number | null)[]> = {}
+  const grids: Record<string, DayHourGrid> = {}
+  if (r.ok) {
+    for (const [id, readings] of Object.entries(r.series) as [SeriesId, Reading[]][]) {
+      const field = SERIES_FIELD[id]
+      if (!field) continue
+      hours[field] = hourProfile(readings, SERIES[id].aggregate, utcOffsetMin)
+      grids[field] = dayHourGrid(readings, SERIES[id].aggregate, utcOffsetMin)
+      for (const { date, value } of dailyValues(readings, SERIES[id].aggregate, utcOffsetMin)) {
+        const row = acc.get(date) ?? new Map()
+        row.set(field, { sum: value, n: 1, cumulative: false, integer: INTEGER_FIELDS.has(field) })
+        acc.set(date, row)
+      }
+    }
+  }
+  const read = foldDays(acc)
+  const days = apple ? read : json ? parseHealthAutoExportDays(text) : []
+  return { days, hours, grids, read }
+}
+
+/** Each field's value on the newest day it appears in, for the form and shared vitals. No days → {}. */
+export function latestOfDays(days: readonly ImportedDay[]): Record<string, number> {
+  const out: Record<string, number> = {}
+  for (const d of days) Object.assign(out, d.values)
+  return out
+}
+
+/**
+ * Dated daily rows for formats that carry them (Health Auto Export JSON, Apple Health XML); every other format → [].
+ * `utcOffsetMin` is the wearer's offset, used where a time must be cut into days (Apple Health XML).
+ */
+export async function parseHealthFileDays(name: string, text: string, utcOffsetMin = 0): Promise<ImportedDay[]> {
+  return (await parseHealthFileSeries(name, text, utcOffsetMin)).days
 }
 
 // Apple Health export.xml — records are written chronologically, so the LAST
@@ -465,11 +612,88 @@ export function parseInBodyCsv(text: string): ImportResult {
   return prune(out)
 }
 
+// FHIR R4 Collection Bundle parser.
+export function parseFhirBundle(text: string): ImportResult {
+  let bundle: Record<string, unknown>
+  try {
+    bundle = JSON.parse(text) as Record<string, unknown>
+  } catch {
+    return {}
+  }
+  if (!bundle || bundle.resourceType !== 'Bundle' || !Array.isArray(bundle.entry)) {
+    return {}
+  }
+
+  const out: ImportResult = { source: 'FHIR R4' }
+
+  for (const item of bundle.entry as Array<{ resource?: Record<string, unknown> }>) {
+    const res = item?.resource
+    if (!res || typeof res !== 'object') continue
+
+    if (res.resourceType === 'Observation') {
+      const vq = res.valueQuantity as { value?: number } | undefined
+      const val = typeof vq?.value === 'number' ? vq.value : (typeof res.valueInteger === 'number' ? res.valueInteger : undefined)
+      const codeObj = res.code as { coding?: Array<{ code?: string; system?: string; display?: string }>; text?: string } | undefined
+      const codings = Array.isArray(codeObj?.coding) ? codeObj!.coding : []
+      const codes = codings.map((c) => String(c?.code || '').trim())
+      const textCode = String(codeObj?.text || '').toLowerCase()
+
+      if (typeof val === 'number' && Number.isFinite(val)) {
+        if (codes.includes('80404-7') || codes.includes('hrvMs') || codes.includes('hrv') || textCode.includes('variability') || textCode.includes('rmssd') || textCode === 'hrv') {
+          out.hrvMs = val
+        } else if (codes.includes('8867-4') || codes.includes('heartRate') || (textCode.includes('heart rate') && !textCode.includes('variability'))) {
+          out.heartRate = val
+          out.restingHr = out.restingHr ?? val
+        } else if (codes.includes('2708-6') || codes.includes('59408-5') || codes.includes('spo2Pct') || textCode.includes('spo2') || textCode.includes('oxygen')) {
+          out.spo2Pct = val
+        } else if (codes.includes('8480-6') || codes.includes('systolic') || textCode.includes('systolic')) {
+          out.systolic = val
+        } else if (codes.includes('8462-4') || codes.includes('diastolic') || textCode.includes('diastolic')) {
+          out.diastolic = val
+        } else if (codes.includes('8310-5') || codes.includes('bodyTempC') || textCode.includes('temp')) {
+          out.bodyTempC = val
+        } else if (codes.includes('9279-1') || codes.includes('respRate') || textCode.includes('respirat')) {
+          out.respRate = val
+        } else if (codes.includes('29463-7') || codes.includes('weightKg') || textCode.includes('weight') || textCode.includes('body mass')) {
+          out.weightKg = val
+        } else if (codes.includes('8302-2') || codes.includes('heightCm') || textCode.includes('height') || textCode.includes('body height')) {
+          out.heightCm = val
+        } else if (codes.includes('41982-0') || codes.includes('bodyFatPct') || textCode.includes('body fat')) {
+          out.bodyFatPct = val
+        } else if (codes.includes('39156-5') || codes.includes('bmi') || textCode.includes('body mass index')) {
+          out.bmi = val
+        } else if (codes.includes('89260-4') || codes.includes('vo2max') || textCode.includes('vo2')) {
+          out.vo2max = val
+        } else if (codes.includes('93832-4') || codes.includes('sleepH') || textCode.includes('sleep')) {
+          out.sleepH = val
+        } else if (codes.includes('55423-8') || codes.includes('steps') || textCode.includes('step')) {
+          out.steps = val
+        } else if (codes.includes('activeKcal') || textCode.includes('active energy')) {
+          out.activeKcal = val
+        } else if (codes.includes('skeletalMuscleKg') || textCode.includes('skeletal muscle')) {
+          out.skeletalMuscleKg = val
+        } else if (codes.includes('recoveryPct') || textCode.includes('recovery')) {
+          out.recoveryPct = val
+        }
+      }
+      if (typeof res.effectiveDateTime === 'string' && !out.measuredAt) {
+        out.measuredAt = res.effectiveDateTime
+      }
+    }
+  }
+
+  return prune(out)
+}
+
 // Dispatch by file name / content sniffing.
 export function parseHealthFile(name: string, text: string): ImportResult {
   const lower = name.toLowerCase()
   if (lower.endsWith('.xml') || text.includes('<HealthData')) return parseAppleHealth(text)
   if (lower.endsWith('.json') || /^\s*[[{]/.test(text)) {
+    if (text.includes('"Bundle"') || text.includes('"Observation"')) {
+      const fhir = parseFhirBundle(text)
+      if (Object.keys(fhir).filter((k) => k !== 'source').length) return fhir
+    }
     // Health Auto Export first — its metric-name-in-a-value shape is invisible
     // to the generic flattener, so trying the generic path first would return
     // an empty result and the file would be reported as unrecognizable.

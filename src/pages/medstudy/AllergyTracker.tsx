@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Prosa } from '../../components/Prosa'
-import { Card, SectionTitle, Field, inputClass, Badge } from '../../components/ui'
+import { Card, SectionTitle, Field, inputClass, Badge, SearchableSelect } from '../../components/ui'
 import { IconAlertTriangle } from '../../components/icons'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 
@@ -126,11 +126,11 @@ export function AllergyTracker() {
         <div className="text-[13px] font-black text-ink dark:text-ink">{editingId ? 'Edit allergy' : 'Add an allergy'}</div>
         <div className="mt-3 space-y-3">
           <Field label="Category">
-            <select className={inputClass} value={draft.category} onChange={(e) => setDraft((d) => ({ ...d, category: e.target.value as Category }))}>
+            <SearchableSelect className={inputClass} value={draft.category} onChange={(e) => setDraft((d) => ({ ...d, category: e.target.value as Category }))}>
               {(Object.keys(CATEGORY_LABEL) as Category[]).map((c) => (
                 <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>
               ))}
-            </select>
+            </SearchableSelect>
           </Field>
           <p className="-mt-1.5 text-[11px] text-neutral-500">{CATEGORY_HINT[draft.category]}</p>
 
@@ -143,11 +143,11 @@ export function AllergyTracker() {
           </Field>
 
           <Field label="Severity">
-            <select className={inputClass} value={draft.severity} onChange={(e) => setDraft((d) => ({ ...d, severity: e.target.value as Severity }))}>
+            <SearchableSelect className={inputClass} value={draft.severity} onChange={(e) => setDraft((d) => ({ ...d, severity: e.target.value as Severity }))}>
               {(Object.keys(SEVERITY_LABEL) as Severity[]).map((s) => (
                 <option key={s} value={s}>{SEVERITY_LABEL[s]}</option>
               ))}
-            </select>
+            </SearchableSelect>
           </Field>
 
           <Field label="Notes (optional)">

@@ -167,6 +167,31 @@ export function Architecture() {
         </Card>
       </div>
 
+      {/* Synchronized Scientific Foundation Models & Spatial Reality Maturity Ledger (Section 25) */}
+      <Card>
+        <SectionTitle
+          icon={<IconSparkle size={18} />}
+          title="Scientific Foundation Models &amp; Spatial Reality Control Map"
+          subtitle="Synchronized with governance/SCIENTIFIC_CAPABILITY_INVENTORY.json — never equates code presence with clinical validation"
+        />
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {[
+            ['CellGemma (google/cellgemma-e4b)', 'BLOCKED · UNCONFIGURED', 'Broker + HGNC snapshot + CellLab UI + CRISPR/IgE panel verified; external GPU adapter unprovisioned.'],
+            ['AlphaGenome 2 (alphagenome)', 'BLOCKED · UNCONFIGURED', 'GRCh38/mm10 1 Mb bounds + 6-link provenance + Atlas UI verified; research entitlement & adapter pending.'],
+            ['MedGemma 2 (E4B / 26B MoE)', 'BLOCKED · UNCONFIGURED', '5-layer 10-modality gates + PHI egress + deterministic EMR auditor verified; clinicallyValidated=false.'],
+            ['Spatial Reality / Slice-AR Engine', 'VERIFIED (Browser)', 'DICOM + NIfTI-1 + 6-DoF oblique voxel slice + 3D region-grow cm³ volume + EMR finding handoff active.'],
+            ['3D Virtual Bronchoscopy POV', 'VERIFIED (Educational)', 'Endobronchial camera along visceral.glb 18 segmental bronchi + exact 1/r⁴ Poiseuille model.'],
+            ['Illumetry IO &amp; ARKit Hardware', 'BLOCKED (Hardware)', 'Authenticated pose-sync & tracking-loss freeze protocol verified; physical hardware acceptance pending.'],
+          ].map(([title, status, detail]) => (
+            <div key={title} className="rounded-xl border border-neutral-200 p-3">
+              <div className="text-xs font-bold text-ink">{title}</div>
+              <div className="mt-1 font-mono text-[10px] font-black text-amber-700">{status}</div>
+              <p className="mt-1 text-xs text-neutral-600">{detail}</p>
+            </div>
+          ))}
+        </div>
+      </Card>
+
       {/* Regulatory */}
       <Card>
         <SectionTitle icon={<IconShield size={18} />} title="Regulatory & Deployment Checklist" />

@@ -3,6 +3,7 @@ import {
   klasifikasiIsncsci, sisiDariPola, DERMATOM, MIOTOM, OTOT_KUNCI, SUMBER_ISNCSCI,
   type Miotom, type SkorMotor, type Level,
 } from '../../lib/isncsci'
+import { SearchableSelect } from '../../components/ui/SearchableSelect'
 
 // Latihan klasifikasi ISNCSCI (revisi 2011) di dalam domain Localization.
 // Pengguna mengetik pola pemeriksaan; mesin menghitung level, NLI, AIS dan ZPP
@@ -27,22 +28,22 @@ function EditorSisi({ nama, pola, ubah }: { nama: string; pola: Pola; ubah: (p: 
     <fieldset className="min-w-0 space-y-1.5">
       <legend className="text-[11px] font-black uppercase text-neutral-500">{nama}</legend>
       <label className="flex flex-col gap-0.5 text-[11px]">Sensation intact to
-        <select value={pola.level} onChange={(e) => ubah({ ...pola, level: e.target.value })} className="min-h-9 w-full rounded-lg border bg-transparent px-1 text-[12px]">
+        <SearchableSelect value={pola.level} onChange={(e) => ubah({ ...pola, level: e.target.value })} className="min-h-9 w-full rounded-lg border bg-transparent px-1 text-[12px]">
           {LEVEL.map((l) => <option key={l}>{l}</option>)}
-        </select>
+        </SearchableSelect>
       </label>
       <label className="flex flex-col gap-0.5 text-[11px]">Below that
-        <select value={pola.bawah} onChange={(e) => ubah({ ...pola, bawah: Number(e.target.value) as 0 | 1 })} className="min-h-9 w-full rounded-lg border bg-transparent px-1 text-[12px]">
+        <SearchableSelect value={pola.bawah} onChange={(e) => ubah({ ...pola, bawah: Number(e.target.value) as 0 | 1 })} className="min-h-9 w-full rounded-lg border bg-transparent px-1 text-[12px]">
           <option value={0}>absent (0)</option><option value={1}>altered (1)</option>
-        </select>
+        </SearchableSelect>
       </label>
       {MIOTOM.map((m) => (
         <label key={m} className="flex items-center justify-between gap-1 text-[11px]" title={OTOT_KUNCI[m]}>{m}
-          <select aria-label={`${nama} ${m} ${OTOT_KUNCI[m]}`} value={String(pola.motor[m])}
+          <SearchableSelect aria-label={`${nama} ${m} ${OTOT_KUNCI[m]}`} value={String(pola.motor[m])}
             onChange={(e) => ubah({ ...pola, motor: { ...pola.motor, [m]: e.target.value === 'NT' ? 'NT' : Number(e.target.value) as SkorMotor } })}
             className="min-h-9 rounded-lg border bg-transparent px-1 text-[12px]">
             {NILAI.map((v) => <option key={String(v)}>{String(v)}</option>)}
-          </select>
+          </SearchableSelect>
         </label>
       ))}
     </fieldset>

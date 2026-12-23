@@ -6,6 +6,8 @@ import {
   KITAB, daftarBagian, bacaBagian, PENYEDIA_HADIS, PERINGATAN_DERAJAT, CATATAN_SAHIH,
   type Kitab, type HalamanHadis,
 } from '../../lib/hadis'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Pembaca hadis.
@@ -22,6 +24,7 @@ import {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function Hadis() {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const [kitabId, setKitabId] = useState<string | null>(null)
   const [bab, setBab] = useState<{ nomor: number; nama: string }[]>([])
   const [buka, setBuka] = useState<number | null>(null)
@@ -67,9 +70,9 @@ export function Hadis() {
           <Poin ikon="✅"><b>Two collections stand apart.</b> Sahih al-Bukhari and Sahih Muslim are
             accepted as authentic at the level of the whole collection, so their text can be shown
             without a per-report label.</Poin>
-          <Poin ikon="⚠️"><b>Keempat kitab Sunan bercampur derajatnya.</b> This provider does not carry their
+          <Poin ikon="⚠️"><b>{tr('The four Sunan collections mix gradings.')}</b> This provider does not carry their
             gradings, so they are marked differently and carry a warning wherever they appear.</Poin>
-          <Poin ikon="🚫"><b>Tidak ada satu pun di sini yang kami tulis sendiri,</b> and no grading is ever guessed.</Poin>
+          <Poin ikon="🚫"><b>{tr('Nothing here is written by us,')}</b> and no grading is ever guessed.</Poin>
         </div>
       </Card>
 

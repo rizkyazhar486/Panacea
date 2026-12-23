@@ -1,88 +1,90 @@
 {
- "schema": "panacea-rig-landmark-nodes/v1",
- "criterion": "ENG-D7-03",
- "tool": "scripts/qa/glb-add-foot-landmarks.mjs",
- "statement": "Landmark empties were appended as children of FOOT.L/R. Stripping them must give the pre-landmark JSON (canonical JSON.stringify) and BIN chunk exactly; mesh, skin and animation data are unchanged.",
- "assets": {
-  "adult_male": {
-   "before_sha256": "0d4a95646feac9d64a8c734877090d11d5a366d0b825a3f8ac9bf3a8df35450b",
-   "before_json_canonical_sha256": "d17cb3234ed52ee40e06e382b77ecf2f9a3b1ee3f3695a3d1dfaa6b1b100144f",
-   "bin_sha256": "d57e2d9a31c6927b47a68f95696a4b57ce03fc094abfdcfc0857aa04666163e8",
-   "after_sha256": "03aa529c35d347d00f23c6bd2fb8dd6ac5050818e2ed818f1e11bff6bcbbd177",
-   "landmarks": {
-    "HEEL_L": {
-     "translation": [
-      0.0238228,
-      -0.0058447,
-      0.0577655
-     ],
-     "source": "SKELETAL.CALCANEUS.L (lowest vertex)"
+  "schema": "panacea-rig-landmark-nodes/v1",
+  "criterion": "ENG-D7-03",
+  "tool": "scripts/qa/glb-add-foot-landmarks.mjs",
+  "statement": "Landmark empties were appended as children of FOOT.L/R. Stripping them must give the pre-landmark JSON (canonical JSON.stringify) and BIN chunk exactly; mesh, skin and animation data are unchanged.",
+  "assets": {
+    "adult_male": {
+      "before_sha256": "ed021c12a36a219459dae6567315cbd615481ccc2f177159e5b88abafa9107db",
+      "before_json_canonical_sha256": "8a3cb6686e11a933a5258cd018ce8d32871cdf6423b73bc9ed04a198b59c94fa",
+      "bin_sha256": "e54fcaeead6ae47c1df8ce7c524f193fa5dc3c0b07c8e2b1865c9b848fb74976",
+      "after_sha256": "31ea46dc63eae512aab4303bcd2ed4df198cc508a72b7cbe7bcf0e00feaafbb7",
+      "landmarks": {
+        "HEEL_L": {
+          "translation": [
+            0.0241974,
+            -0.0039399,
+            0.0577711
+          ],
+          "source": "SKELETAL.CALCANEUS.L (lowest vertex)"
+        },
+        "BALL_L": {
+          "translation": [
+            -0.0259251,
+            0.1253549,
+            0.0157331
+          ],
+          "source": "SKELETAL.FIRST_METATARSAL_BONE.L (lowest vertex in anterior quarter)"
+        },
+        "HEEL_R": {
+          "translation": [
+            0.0241875,
+            -0.0039395,
+            -0.0577752
+          ],
+          "source": "SKELETAL.CALCANEUS.R (lowest vertex)"
+        },
+        "BALL_R": {
+          "translation": [
+            -0.0259267,
+            0.1253549,
+            -0.0157273
+          ],
+          "source": "SKELETAL.FIRST_METATARSAL_BONE.R (lowest vertex in anterior quarter)"
+        }
+      },
+      "note": "T-D7-05 (2026-10-30): rig rebuilt with an MTP toe joint (TOE.L/R); before_sha256 is the landmark-free file reconstructed by stripping the landmark nodes."
     },
-    "BALL_L": {
-     "translation": [
-      -0.0161362,
-      0.1269749,
-      0.0158267
-     ],
-     "source": "SKELETAL.FIRST_METATARSAL_BONE.L (lowest vertex in anterior quarter)"
-    },
-    "HEEL_R": {
-     "translation": [
-      0.0238129,
-      -0.0058444,
-      -0.0577696
-     ],
-     "source": "SKELETAL.CALCANEUS.R (lowest vertex)"
-    },
-    "BALL_R": {
-     "translation": [
-      -0.0161378,
-      0.1269748,
-      -0.015823
-     ],
-     "source": "SKELETAL.FIRST_METATARSAL_BONE.R (lowest vertex in anterior quarter)"
+    "vhf_denver_ct_adult_female": {
+      "before_sha256": "149f25156887fa73d26d818dec98aebbdfe40b1ec06975a3487d039571f82aaf",
+      "before_json_canonical_sha256": "403cad0a4b98936e8851bca859acb1148eaad979bb783fc2a33527ea6ddfc4aa",
+      "bin_sha256": "93416609856ccbcc09d06ed36d694020f537b0757e68ac31acd171596257621b",
+      "after_sha256": "c91509620a4a777bc2b2e1d3b40349f7dd233939957dc2e6efc74a6aab9d1719",
+      "landmarks": {
+        "HEEL_L": {
+          "translation": [
+            0.0230553,
+            -0.0151353,
+            0.0664303
+          ],
+          "source": "SKELETAL.CALCANEUS.L (lowest vertex in WALK stance)"
+        },
+        "BALL_L": {
+          "translation": [
+            -0.0541125,
+            0.1234003,
+            0.0389161
+          ],
+          "source": "SKELETAL.METATARSALS_AND_PHALANGES_COMBINED.L (posterior metatarsal part of the forefoot, proximal to the derived MTP plane; not MT1 and not the toe part)"
+        },
+        "HEEL_R": {
+          "translation": [
+            0.0281208,
+            -0.0136346,
+            -0.0665666
+          ],
+          "source": "SKELETAL.CALCANEUS.R (lowest vertex in WALK stance)"
+        },
+        "BALL_R": {
+          "translation": [
+            -0.0594343,
+            0.1291701,
+            -0.0338258
+          ],
+          "source": "SKELETAL.METATARSALS_AND_PHALANGES_COMBINED.R (posterior metatarsal part of the forefoot, proximal to the derived MTP plane; not MT1 and not the toe part)"
+        }
+      },
+      "note": "Correction (review of #2918): the female BALL landmark was sourced from the combined forefoot including the TOE-bound phalangeal part, so it sat on a segment that moves with TOE while parented to FOOT. It is now sourced only from the FOOT-bound posterior metatarsal part (proximal to the derived MTP plane). before_sha256 is the landmark-free file reconstructed by stripping the landmark nodes; the strip is verified by before_json_canonical_sha256 and bin_sha256."
     }
-   }
-  },
-  "vhf_denver_ct_adult_female": {
-   "before_sha256": "73b112ed087bbdbf0778232f2fede7ea27e1b55ca0d2d363b0260552821a4525",
-   "before_json_canonical_sha256": "445b02d5dfe1524d7dda0bb6923b3c20351b22ad7eaef4e8e486fd304ae8011e",
-   "bin_sha256": "d89b6b88b6dd68de4d80976942d83fb5e165b6b377a1e6a9865385adaba578bf",
-   "after_sha256": "7ec5ae004e6dca96f93cbb85b297e32d6a1d128980cdaa4af42a1d51eb574e32",
-   "landmarks": {
-    "HEEL_L": {
-     "translation": [
-      0.0230553,
-      -0.0151353,
-      0.0664303
-     ],
-     "source": "SKELETAL.CALCANEUS.L (lowest vertex in WALK stance)"
-    },
-    "BALL_L": {
-     "translation": [
-      -0.0584348,
-      0.1706799,
-      0.0217519
-     ],
-     "source": "SKELETAL.METATARSALS_AND_PHALANGES_COMBINED.L (forefoot (combined), not MT1)"
-    },
-    "HEEL_R": {
-     "translation": [
-      0.0281207,
-      -0.0136345,
-      -0.0665666
-     ],
-     "source": "SKELETAL.CALCANEUS.R (lowest vertex in WALK stance)"
-    },
-    "BALL_R": {
-     "translation": [
-      -0.0695966,
-      0.1474712,
-      -0.0252733
-     ],
-     "source": "SKELETAL.METATARSALS_AND_PHALANGES_COMBINED.R (forefoot (combined), not MT1)"
-    }
-   }
   }
- }
 }

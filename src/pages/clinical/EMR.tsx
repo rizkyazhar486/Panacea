@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { StatusSinkronKlinis } from '../../components/StatusSinkronKlinis'
 import { Prosa } from '../../components/Prosa'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useStore } from '../../lib/store'
 import { Card, SectionTitle, Badge, Button } from '../../components/ui'
 import { lazy, Suspense } from 'react'
@@ -10,6 +10,9 @@ import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 // Papan alur otonom dimuat saat halaman dibuka saja — ia membawa tabel rentang
 // rujukan dan aturan pemesanan yang tidak diperlukan sebelum rekamnya dibuka.
 const AutonomousFlow = lazy(() => import('../emr/AutonomousFlow'))
+const CodeMaxDoctorSdkConsole = lazy(() => import('../../components/clinical/CodeMaxDoctorSdkConsole'))
+const LongitudinalCareBriefPanel = lazy(() => import('../emr/LongitudinalCareBriefPanel'))
+const MedGemma2ClinicalAssistPanel = lazy(() => import('../../components/clinical/MedGemma2ClinicalAssistPanel'))
 import { IconEMR, IconCheck, IconSparkle, IconShield, IconBook } from '../../components/icons'
 import { BodyDiagram, type SystemFinding } from '../../components/BodyDiagram'
 import { ClinicalBodyTwin } from '../../components/ClinicalBodyTwin'
@@ -22,6 +25,10 @@ import { api, backendEnabled } from '../../lib/api'
 import { searchICD, matchICD, icd11, type ICDCode } from '../../lib/icd'
 import { evaluateVitals, overallStatus, STATUS_COLOR, STATUS_LABEL } from '../../lib/chronic'
 import { projectEmrToBodyClinicalBridge } from '../../lib/bodyClinicalBridge'
+import { clearBodyToEmrHandoff, formatBodyHandoffForEmrDraft, readBodyToEmrHandoff, subscribeBodyToEmrHandoff, type BodyTwinClinicalHandoff, clearSpatialImagingFindings, readSpatialImagingFindings, subscribeSpatialImagingFindings, type SpatialImagingClinicalFinding } from '../../domains/body-exposure/engine/bodyDigitalTwinEmrBus'
+import { fetchSpatialFindingsFromServer, reviewSpatialFindingOnServer } from '../../shared/api/spatialFindingsClient'
+import { buatTautanBodySliceAr, SCHEMA_KONTEKS_KLINIS_SPASIAL, simpanKonteksKlinisSpasial } from '../../lib/pencitraan/konteksKlinisSpasial'
+import { bandingkanPengukuranLongitudinal, type HasilBandingLongitudinal } from '../../lib/pencitraan/ukurSpasial3d'
 import { KunjunganEmr } from '../../components/KunjunganEmr'
 import { statusSistemFisik } from '../../lib/bodyClinicalFindings'
 import { statusTinjauRekam } from '../../lib/statusTandaTangan'
@@ -29,6 +36,10 @@ import { clinicalClaimDisclosure, clinicalClaimLabel, clinicalClaimMaturity } fr
 import { TerbitkanKodeTaut } from '../../components/TautanRekamPraktik'
 import { labelAsalIsian, labelAsalMasalah, labelAsalRencana } from '../../lib/asalButirEmr'
 import type { Anamnesis, EMRRecord, PhysicalExam, StatusSistemFisik, VitalSign } from '../../lib/types'
+import { supportiveDefaults } from '../../domains/clinical-operations/model/supportiveDefaults.ts'
+import { createManualEmptyEmrRecord, type FollowUpActor, type SupportiveResultTercatat } from '../../domains/clinical'
+import { FollowUpComparisonPanel } from '../../domains/clinical/ui/FollowUpComparisonPanel'
+import type { VitalTercatat } from '../../lib/emrLongitudinalBridge'
 
 // Send the current EMR to SATUSEHAT as a FHIR R4 Bundle (dokter/owner only).
 function SatusehatButton({ patient, record, vitals }: { patient: unknown; record: EMRRecord; vitals: unknown[] }) {
@@ -103,18 +114,6 @@ function LabPanel({ results }: { results: import('../../lib/types').SupportiveRe
   )
 }
 
-function supportiveDefaults(weightKg: number) {
-  const w = weightKg || 60
-  const maint = w > 20 ? 1500 + 20 * (w - 20) : w > 10 ? 1000 + 50 * (w - 10) : 100 * w
-  return {
-    resusitasi: 'Assess ABC; crystalloids (RL/NaCl 0.9%) per status; target MAP ≥65 mmHg.',
-    balansCairan: `Maintenance ±${Math.round(maint)} mL/24 h (${Math.round(maint / 24)} mL/h, Holliday-Segar); adjust for deficit/loss.`,
-    kebutuhanKalori: `${Math.round(w * 25)}–${Math.round(w * 30)} kcal/day (25–30 kcal/kg).`,
-    // Ambang 0,5 mL/kg/jam mengikuti kriteria KDIGO 2012 untuk cedera ginjal akut.
-    urineOutput: `> ${(0.5 * w).toFixed(1)} mL/h (0.5 mL/kg/h, KDIGO 2012).`,
-  }
-}
-
 function buildFindings(exam: PhysicalExam): SystemFinding[] {
   const lines = (exam.perSystem ?? '').split('\n').filter(Boolean)
   return BODY_SYSTEMS.map((sys) => {
@@ -172,6 +171,132 @@ export function EMR() {
   const [encounters, setEncounters] = useState<EMRRecord[]>(record ? [record] : [])
   const [encounterLoading, setEncounterLoading] = useState(false)
   const [encounterError, setEncounterError] = useState('')
+  const [showCodeMaxSdk, setShowCodeMaxSdk] = useState(false)
+  const [showCareBrief, setShowCareBrief] = useState(false)
+  const [showMedGemma2, setShowMedGemma2] = useState(false)
+  const [sessionSpatialFindings, setSessionSpatialFindings] = useState<readonly SpatialImagingClinicalFinding[]>(() => readSpatialImagingFindings())
+  const [serverSpatialFindings, setServerSpatialFindings] = useState<readonly SpatialImagingClinicalFinding[]>([])
+  const [reviewingSpatialId, setReviewingSpatialId] = useState<string | null>(null)
+  const navigate = useNavigate()
+  const [emrSearchParams] = useSearchParams()
+  const returnedFindingId = emrSearchParams.get('findingId')
+  const [spatialReviewNote, setSpatialReviewNote] = useState<string>('')
+  const openFindingInBodySliceAr = (finding: SpatialImagingClinicalFinding | null) => {
+    try {
+      if (activePatient.id !== 'none') {
+        simpanKonteksKlinisSpasial(window.sessionStorage, {
+          schema: SCHEMA_KONTEKS_KLINIS_SPASIAL,
+          findingId: finding?.persistedOnServer ? finding.id : null,
+          patientId: activePatient.id,
+          encounterId: finding?.encounterId ?? draft?.id ?? null,
+          returnPath: '/emr',
+          modality: finding?.modality ?? null,
+          sourceVolumeKey: finding?.volumeKey ?? null,
+          studyUid: finding?.studyUid ?? null,
+          seriesUid: finding?.seriesUid ?? null,
+          frameOfReferenceUid: finding?.frameOfReferenceUid ?? null,
+          anatomicalEntity: finding?.anatomicalEntity ?? finding?.labelNama ?? null,
+          updatedAt: new Date().toISOString(),
+        })
+      }
+    } catch {
+      /* ignore storage restrictions */
+    }
+    navigate(buatTautanBodySliceAr(finding?.persistedOnServer ? finding.id : null))
+  }
+  useEffect(() => subscribeSpatialImagingFindings(setSessionSpatialFindings), [])
+
+  useEffect(() => {
+    if (!backendEnabled || strBlocked || activePatient.id === 'none') {
+      setServerSpatialFindings([])
+      return
+    }
+    const ctrl = new AbortController()
+    void fetchSpatialFindingsFromServer(activePatient.id, ctrl.signal).then((res) => {
+      if (!ctrl.signal.aborted && res.ok) setServerSpatialFindings(res.data)
+    })
+    return () => ctrl.abort()
+  }, [activePatient.id, strBlocked, returnedFindingId])
+
+  const spatialFindings = useMemo(() => {
+    const byId = new Map<string, SpatialImagingClinicalFinding>()
+    for (const item of serverSpatialFindings) byId.set(item.id, item)
+    for (const item of sessionSpatialFindings) {
+      if (!item.patientId || item.patientId === activePatient.id) {
+        if (!byId.has(item.id)) byId.set(item.id, item)
+      }
+    }
+    return [...byId.values()]
+  }, [serverSpatialFindings, sessionSpatialFindings, activePatient.id])
+
+  const longitudinalSpatialComparisons = useMemo(() => {
+    const chronological = [...spatialFindings].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
+    const perKind = new Map<string, Array<{ findingLabel: string; studyTag: string; createdAt: string; item: NonNullable<SpatialImagingClinicalFinding['measurements']>[number]; volumeKey: string | null }>>()
+    for (const sf of chronological) {
+      const vKey = sf.volumeKey ?? sf.studyUid ?? sf.volumeSha256Prefix ?? null
+      const studyTag = sf.studyUid ?? sf.volumeKey ?? sf.volumeSha256Prefix ?? sf.id
+      for (const m of sf.measurements ?? []) {
+        const arr = perKind.get(m.kind) ?? []
+        arr.push({ findingLabel: sf.labelNama, studyTag, createdAt: sf.createdAt, item: m, volumeKey: m.sourceVolumeKey ?? vKey })
+        perKind.set(m.kind, arr)
+      }
+    }
+    const out: Array<{ key: string; label: string; priorLabel: string; currentLabel: string; result: HasilBandingLongitudinal }> = []
+    const pushPair = (
+      kind: string,
+      prev: { findingLabel: string; studyTag: string; createdAt: string; item: NonNullable<SpatialImagingClinicalFinding['measurements']>[number]; volumeKey: string | null },
+      curr: { findingLabel: string; studyTag: string; createdAt: string; item: NonNullable<SpatialImagingClinicalFinding['measurements']>[number]; volumeKey: string | null },
+    ) => {
+      const result = bandingkanPengukuranLongitudinal(
+        {
+          kind: prev.item.kind,
+          unit: prev.item.unit,
+          value: prev.item.value,
+          calibrationStatus: prev.item.calibrationStatus,
+          coordinateFrame: prev.item.coordinateFrame,
+          sourceVolumeKey: prev.volumeKey,
+        },
+        {
+          kind: curr.item.kind,
+          unit: curr.item.unit,
+          value: curr.item.value,
+          calibrationStatus: curr.item.calibrationStatus,
+          coordinateFrame: curr.item.coordinateFrame,
+          sourceVolumeKey: curr.volumeKey,
+        },
+      )
+      out.push({
+        key: `${kind}_${prev.item.id}_${curr.item.id}`,
+        label: `${curr.item.label} (${kind})`,
+        priorLabel: `${prev.findingLabel} [${prev.studyTag}]`,
+        currentLabel: `${curr.findingLabel} [${curr.studyTag}]`,
+        result,
+      })
+    }
+    for (const [kind, entries] of perKind.entries()) {
+      // 1. Compare earliest -> latest within each shared study/volume so interleaved modalities never break same-study tracking
+      const byVol = new Map<string, typeof entries>()
+      for (const e of entries) {
+        const vk = e.volumeKey ?? '__none__'
+        const grp = byVol.get(vk) ?? []
+        grp.push(e)
+        byVol.set(vk, grp)
+      }
+      for (const grp of byVol.values()) {
+        if (grp.length >= 2) pushPair(kind, grp[0]!, grp[grp.length - 1]!)
+      }
+      // 2. Also surface cross-study boundary honestly when multiple unregistered studies exist
+      const volKeys = [...byVol.keys()]
+      if (volKeys.length >= 2) {
+        const gA = byVol.get(volKeys[0]!)!
+        const gB = byVol.get(volKeys[1]!)!
+        pushPair(kind, gA[gA.length - 1]!, gB[gB.length - 1]!)
+      }
+    }
+    return out.slice(0, 6)
+  }, [spatialFindings])
+  const [bodyTwinHandoff, setBodyTwinHandoff] = useState<BodyTwinClinicalHandoff | null>(() => readBodyToEmrHandoff())
+  useEffect(() => subscribeBodyToEmrHandoff(setBodyTwinHandoff), [])
 
   useEffect(() => {
     setDraft(state.records[activePatient.id] ?? null)
@@ -202,10 +327,61 @@ export function EMR() {
     return () => { active = false }
   }, [activePatient.id, record?.id, record?.updatedAt, strBlocked])
 
+  const followUpActor: FollowUpActor | null = useMemo(
+    () =>
+      acc?.id
+        ? {
+            id: acc.id,
+            role: acc.role,
+            strVerified: acc.strStatus === 'verified',
+            isOwner: acc.isOwner,
+          }
+        : null,
+    [acc],
+  )
+
+  // Derive care-team clinicians from recorded clinical provenance on this patient;
+  // if no clinician provenance exists yet on a brand-new manual chart, allow the active verified clinician.
+  const followUpCareTeamIds = useMemo(() => {
+    const ids = new Set<string>()
+    for (const enc of encounters) {
+      if (enc.signedById) ids.add(enc.signedById)
+      if (enc.physicalExam?.verifiedById) ids.add(enc.physicalExam.verifiedById)
+      for (const stamp of Object.values(enc.asalIsian ?? {})) {
+        if (stamp?.asal === 'Dokter' && stamp.olehId) ids.add(stamp.olehId)
+      }
+    }
+    for (const v of (state.vitals[activePatient.id] ?? []) as VitalTercatat[]) {
+      if (v.dicatatOleh?.klinisi && v.dicatatOleh.id) ids.add(v.dicatatOleh.id)
+    }
+    if (ids.size === 0 && canEditExam && acc?.id) ids.add(acc.id)
+    return [...ids]
+  }, [acc?.id, activePatient.id, canEditExam, encounters, state.vitals])
+
+  const followUpPolicy = useMemo(() => ({ careTeamIds: followUpCareTeamIds }), [followUpCareTeamIds])
+
   // STR gate — AI-EMR is restricted to clinicians with a verified STR/SIP.
   // Hooks stay above this return so changing auth state never changes hook order.
   if (strBlocked) return <StrGate str={acc?.str} />
-  if (!draft) return <EmptyEMR />
+  if (!draft) {
+    return (
+      <EmptyEMR
+        canStartManual={Boolean(canEditExam && activePatient.id !== 'none')}
+        onStartManual={() => {
+          const nowIso = new Date().toISOString()
+          const id =
+            typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+              ? `emr-${crypto.randomUUID()}`
+              : `emr-${Date.now()}`
+          const fresh = createManualEmptyEmrRecord(activePatient.id, nowIso, id)
+          setDraft(fresh)
+          setEncounters([fresh])
+          saveRecord(fresh)
+          setDirty(false)
+        }}
+      />
+    )
+  }
 
   const historicalReadOnly = Boolean(record && draft.id !== record.id)
   const systemFindings = buildFindings(draft.physicalExam)
@@ -315,6 +491,28 @@ export function EMR() {
             ))}
           </div>
         )}
+        <FollowUpComparisonPanel
+          patientId={activePatient.id}
+          encounters={encounters}
+          vitals={(state.vitals[activePatient.id] ?? []) as VitalTercatat[]}
+          supportive={(state.supportive[activePatient.id] ?? []) as SupportiveResultTercatat[]}
+          actor={followUpActor}
+          policy={followUpPolicy}
+          canInsertSoap={Boolean(canEditExam && !historicalReadOnly)}
+          onInsertIntoSoap={(objectiveText) => {
+            if (!canEditExam || historicalReadOnly) return
+            patch((r) => ({
+              ...r,
+              physicalExam: {
+                ...r.physicalExam,
+                vitalsNote: [r.physicalExam.vitalsNote?.trim(), objectiveText].filter(Boolean).join('\n\n'),
+                doctorVerified: false,
+              },
+              asalIsian: tanpaDeklarasi(r.asalIsian, 'physicalExam.vitalsNote'),
+              updatedAt: new Date().toISOString(),
+            }))
+          }}
+        />
       </Card>
 
       <VisitCommandCenter recordId={draft.id} embedded />
@@ -339,6 +537,290 @@ export function EMR() {
           onSignResep={sign}
         />
       </Suspense>
+
+      {/* Live Body 3D / Digital Twin / CAD-CAE Handoff Receiver (only mounts when pushed from Body) */}
+      {bodyTwinHandoff && (
+        <Card>
+          <div data-emr-body-twin-handoff="v1" className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div className="text-xs font-bold uppercase tracking-wide text-cyan-800">
+                Body 3D · Digital Twin &amp; CAD/CAE Context Received (Unverified Draft)
+              </div>
+              <div className="mt-1 text-sm font-bold text-neutral-900">
+                {bodyTwinHandoff.selectedDiseaseName ?? 'Custom Physiological Twin'} · {bodyTwinHandoff.selectedSystem} ({bodyTwinHandoff.severityPct}% severity)
+              </div>
+              <p className="mt-1 text-xs text-neutral-700">
+                CO {bodyTwinHandoff.simOutput.cardiacOutput.toFixed(1)} L/min · BP {Math.round(bodyTwinHandoff.simOutput.systolic)}/{Math.round(bodyTwinHandoff.simOutput.diastolic)} · SaO₂ {bodyTwinHandoff.simOutput.sao2.toFixed(1)}% · GFR {Math.round(bodyTwinHandoff.simOutput.gfr)} mL/min · L4–L5 {bodyTwinHandoff.cadCae.lumbarL4L5CompressionN} N · PM2.5 {bodyTwinHandoff.environment.pm25UgM3} µg/m³
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={historicalReadOnly}
+                onClick={() => {
+                  const formatted = formatBodyHandoffForEmrDraft(bodyTwinHandoff)
+                  patch((r) => ({
+                    ...r,
+                    aiExamDraft: {
+                      vitalsNote: [r.aiExamDraft?.vitalsNote, formatted.vitalsNote].filter(Boolean).join('\n'),
+                      perSystem: [r.aiExamDraft?.perSystem, formatted.perSystem].filter(Boolean).join('\n'),
+                    },
+                    updatedAt: new Date().toISOString(),
+                  }))
+                  clearBodyToEmrHandoff()
+                }}
+                className="min-h-11 rounded-xl bg-neutral-950 px-3 text-xs font-bold text-white hover:opacity-95 disabled:opacity-50"
+              >
+                Insert into AI Exam Draft
+              </button>
+              <button
+                type="button"
+                onClick={() => clearBodyToEmrHandoff()}
+                className="min-h-11 rounded-xl border border-neutral-300 px-3 text-xs font-semibold text-neutral-700 hover:bg-neutral-50"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {activePatient.id !== 'none' && (
+        <Card>
+          <div data-emr-spatial-imaging-findings="v1" className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-xs font-bold uppercase tracking-wide text-violet-800">
+                3D Spatial Volume Findings ({spatialFindings.length} persisted/session · C6 validation deferred)
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  data-emr-open-slice-ar="encounter"
+                  onClick={() => openFindingInBodySliceAr(null)}
+                  className="min-h-11 rounded-xl border border-cyan-700 bg-neutral-950 px-3 text-xs font-bold text-cyan-200"
+                >
+                  Open Body Slice-AR →
+                </button>
+                {sessionSpatialFindings.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => clearSpatialImagingFindings()}
+                    className="min-h-11 rounded-xl border border-neutral-300 px-3 text-xs font-semibold text-neutral-700"
+                  >
+                    Clear Session Items
+                  </button>
+                )}
+              </div>
+            </div>
+            {spatialReviewNote && (
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 font-mono text-[11px] text-emerald-900">
+                {spatialReviewNote}
+              </div>
+            )}
+            {longitudinalSpatialComparisons.length > 0 && (
+              <div data-emr-spatial-longitudinal="v1" className="space-y-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-[10.5px] text-slate-800">
+                <div className="font-bold uppercase tracking-wide text-slate-600">
+                  Longitudinal Spatial Comparison (Registered / Same-Study Only · C6 Deferred)
+                </div>
+                {longitudinalSpatialComparisons.map((cmp) => (
+                  <div key={cmp.key} data-emr-longitudinal-status={cmp.result.ok ? cmp.result.registrationStatus : 'unregistered_refused'} className="flex flex-wrap items-center justify-between gap-2 rounded bg-white px-2 py-1 border border-slate-200/80">
+                    <span><b>{cmp.label}</b>: {cmp.priorLabel} → {cmp.currentLabel}</span>
+                    {cmp.result.ok ? (
+                      <span className="font-bold text-emerald-800">
+                        {cmp.result.priorValue.toFixed(2)} → {cmp.result.currentValue.toFixed(2)} {cmp.result.unit} ({cmp.result.delta >= 0 ? '+' : ''}{cmp.result.delta.toFixed(2)} {cmp.result.unit}{cmp.result.percentChange !== null ? ` / ${cmp.result.percentChange >= 0 ? '+' : ''}${cmp.result.percentChange.toFixed(1)}%` : ''}) [{cmp.result.registrationStatus}]
+                      </span>
+                    ) : (
+                      <span className="font-bold text-amber-800">
+                        Shown separately (unregistered) — {cmp.result.alasan}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+            {spatialFindings.slice(0, 5).map((sf) => (
+              <div
+                key={sf.id}
+                data-emr-spatial-finding-id={sf.id}
+                className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${returnedFindingId === sf.id ? 'border-cyan-500 bg-cyan-50/70 ring-2 ring-cyan-400/40' : 'border-violet-200 bg-violet-50/50'}`}
+              >
+                <div className="space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <b>{sf.labelNama}</b>
+                    <span className="rounded-full bg-neutral-900 px-1.5 py-0.5 font-mono text-[10px] text-white">v{sf.version ?? 1}</span>
+                    <span>· {sf.modality} · {sf.voxelCount.toLocaleString()} voxels</span>
+                    {sf.volumeCm3 !== null ? <span>· {sf.volumeCm3.toFixed(2)} cm³</span> : <span>· spacing uncalibrated</span>}
+                    {sf.crossSectionalAreaMm2 !== null ? <span>· slice area {sf.crossSectionalAreaMm2.toFixed(1)} mm²</span> : null}
+                    <span className="rounded-full bg-amber-100 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-900">
+                      {sf.review ? `Clinician Provenance (${sf.review.verdict} · C6 Deferred)` : 'Unreviewed (C6 Deferred)'}
+                    </span>
+                    <span className="rounded-full bg-neutral-200/80 px-2 py-0.5 font-mono text-[10px] text-neutral-700">
+                      {sf.persistedOnServer ? 'Server Persisted' : 'Session Only'}
+                    </span>
+                  </div>
+                  <div className="font-mono text-[10.5px] text-neutral-500">
+                    {sf.coordinateFrame} ({sf.patientCoordMm.join(', ')} mm) · {sf.slicePlaneSummary} · SHA {sf.volumeSha256Prefix ?? 'n/a'}
+                  </div>
+                  {sf.measurements && sf.measurements.length > 0 && (
+                    <div className="font-mono text-[10.5px] text-violet-900">
+                      Calibrated measurements ({sf.measurements.length}): {sf.measurements.slice(0, 3).map((m) => `${m.label} ${m.value.toFixed(m.precisionDigits)} ${m.unit}`).join(' · ')}
+                    </div>
+                  )}
+                  {sf.annotations && sf.annotations.length > 0 && (
+                    <div className="font-mono text-[10.5px] text-neutral-700">
+                      Annotations ({sf.annotations.length}): {sf.annotations.slice(0, 2).map((a) => `${a.label}: ${a.note}`).join(' · ')}
+                    </div>
+                  )}
+                  {sf.review && (
+                    <div className="font-mono text-[10.5px] text-emerald-800">
+                      Clinician note by {sf.review.reviewerName} at {new Date(sf.review.reviewedAt).toLocaleString('en-US')}{sf.review.clinicianNote ? ` — ${sf.review.clinicianNote}` : ''}
+                    </div>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    data-emr-open-slice-ar={sf.id}
+                    onClick={() => openFindingInBodySliceAr(sf)}
+                    className="min-h-11 rounded-xl border border-cyan-700 bg-neutral-950 px-3 text-xs font-bold text-cyan-200"
+                  >
+                    Open in Body Slice-AR →
+                  </button>
+                  {canEditExam && sf.persistedOnServer && !sf.review && (
+                    <button
+                      type="button"
+                      disabled={reviewingSpatialId === sf.id}
+                      onClick={() => {
+                        setReviewingSpatialId(sf.id)
+                        setSpatialReviewNote('')
+                        void reviewSpatialFindingOnServer(
+                          sf.id,
+                          'verified',
+                          'Clinician authorship and spatial review provenance recorded (C6 clinical validation deferred).',
+                        ).then((res) => {
+                          setReviewingSpatialId(null)
+                          if (res.ok) {
+                            setServerSpatialFindings((prev) => prev.map((x) => (x.id === res.data.id ? res.data : x)))
+                            setSpatialReviewNote(`Recorded clinician provenance for ${res.data.labelNama} (${res.data.id}; C6 validation deferred).`)
+                          } else {
+                            setSpatialReviewNote(`Provenance update rejected (${res.error}).`)
+                          }
+                        })
+                      }}
+                      className="min-h-11 rounded-xl border border-emerald-700 bg-emerald-800 px-3 text-xs font-bold text-white disabled:opacity-45"
+                    >
+                      {reviewingSpatialId === sf.id ? 'Recording…' : 'Record Clinician Provenance'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={historicalReadOnly}
+                    onClick={() => {
+                      const statusTag = sf.clinicallyReviewed ? `Clinically verified by ${sf.review?.reviewerName ?? 'doctor'}` : 'clinician verification required'
+                      const note = `[Spatial Volume Finding — ${statusTag}] ${sf.labelNama} (${sf.modality}, ${sf.coordinateFrame} ${sf.patientCoordMm.join(',')} mm, voxels=${sf.voxelCount}, vol=${sf.volumeCm3 !== null ? `${sf.volumeCm3.toFixed(2)} cm3` : 'uncalibrated'}, plane=${sf.slicePlaneSummary}, sha=${sf.volumeSha256Prefix ?? 'n/a'}).`
+                      patch((r) => ({
+                        ...r,
+                        aiExamDraft: {
+                          vitalsNote: r.aiExamDraft?.vitalsNote ?? '',
+                          perSystem: [r.aiExamDraft?.perSystem, note].filter(Boolean).join('\n'),
+                        },
+                        updatedAt: new Date().toISOString(),
+                      }))
+                    }}
+                    className="min-h-11 rounded-xl bg-neutral-950 px-3 text-xs font-bold text-white disabled:opacity-45"
+                  >
+                    Insert into AI Exam Draft
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
+      {/* CodeMax Doctor AI-EMR Environment Ecosystem SDK Console + Inline 3D Body Twin Bridge */}
+      <div className="print:hidden">
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowCodeMaxSdk((v) => !v)}
+            aria-expanded={showCodeMaxSdk}
+            data-emr-codemax-toggle
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-cyan-500/35 bg-neutral-950 px-3.5 font-mono text-xs font-black text-cyan-200 transition hover:border-cyan-400"
+          >
+            <IconSparkle size={14} />
+            <span>{showCodeMaxSdk ? 'Hide' : 'Open'} CodeMax Doctor AI-EMR SDK · Environment &amp; Pipeline</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowCareBrief((v) => !v)}
+            aria-expanded={showCareBrief}
+            data-emr-care-brief-toggle
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-amber-500/35 bg-neutral-950 px-3.5 font-mono text-[11px] font-bold text-amber-200 transition hover:bg-neutral-900"
+          >
+            <span>{showCareBrief ? 'Hide' : 'Open'} Longitudinal Care &amp; Family Brief</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowMedGemma2((v) => !v)}
+            aria-expanded={showMedGemma2}
+            data-emr-medgemma2-toggle
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-violet-500/40 bg-neutral-950 px-3.5 font-mono text-[11px] font-black text-violet-200 transition hover:border-violet-400"
+          >
+            <span>{showMedGemma2 ? 'Hide' : 'Open'} MedGemma 2 Clinical Assist &amp; Auditor</span>
+          </button>
+          <a
+            href="#/fitness-hub?view=body-exposure&domain=pathophysiology"
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-neutral-950 px-3.5 font-mono text-xs font-black text-emerald-200 transition hover:border-emerald-400"
+          >
+            <span>3D Body Twin &amp; 732 Diseases ↗</span>
+          </a>
+        </div>
+        {showMedGemma2 && (
+          <Suspense fallback={<Card><p className="text-sm text-neutral-500">Loading MedGemma 2 Clinical Assist…</p></Card>}>
+            <MedGemma2ClinicalAssistPanel
+              record={draft}
+              vitals={state.vitals[activePatient.id] ?? []}
+              clinicianVerified={Boolean(canEditExam || acc?.isOwner)}
+              onAcceptDraft={historicalReadOnly ? undefined : (note) => patch((r) => ({
+                ...r,
+                aiExamDraft: {
+                  vitalsNote: r.aiExamDraft?.vitalsNote ?? '',
+                  perSystem: [r.aiExamDraft?.perSystem, note].filter(Boolean).join('\n'),
+                },
+                updatedAt: new Date().toISOString(),
+              }))}
+            />
+          </Suspense>
+        )}
+        {showCareBrief && (
+          <Suspense fallback={<Card><p className="text-sm text-neutral-500">Loading Longitudinal Care Brief…</p></Card>}>
+            <LongitudinalCareBriefPanel
+              record={draft}
+              vitals={(state.vitals[activePatient.id] ?? []).flatMap((v) => [
+                { label: 'BP', value: `${v.systolic}/${v.diastolic}`, unit: 'mmHg', at: v.takenAt },
+                { label: 'HR', value: v.heartRate, unit: 'bpm', at: v.takenAt },
+                { label: 'SpO2', value: v.spo2, unit: '%', at: v.takenAt },
+                { label: 'Temp', value: v.tempC, unit: '°C', at: v.takenAt },
+              ])}
+              patientName={activePatient.name}
+              clinicianName={acc?.name || state.settings.doctorName || 'Dokter'}
+            />
+          </Suspense>
+        )}
+        {showCodeMaxSdk && (
+          <Suspense fallback={<Card><p className="text-sm text-neutral-500">Loading CodeMax Doctor SDK Console…</p></Card>}>
+            <CodeMaxDoctorSdkConsole
+              record={draft}
+              vitals={state.vitals[activePatient.id] ?? []}
+              clinicianId={acc?.email || acc?.name || 'doc_active'}
+              clinicianName={acc?.name || state.settings.doctorName || 'Dokter'}
+              strVerified={Boolean(canEditExam || acc?.isOwner)}
+              backendEnabled={backendEnabled}
+            />
+          </Suspense>
+        )}
+      </div>
 
       {/* S — Subjective */}
       <Card>
@@ -835,22 +1317,29 @@ function EducationCard({ diagnosis }: { diagnosis: string }) {
   const { state, activePatient, saveEducation } = useStore()
   const sheet = state.education[activePatient.id]
   const [busy, setBusy] = useState(false)
+  const [genErr, setGenErr] = useState('')
   const subscribed = state.subscription.plan !== 'none'
 
   async function gen() {
     setBusy(true)
-    const vitals = state.vitals[activePatient.id] ?? []
-    const s = await generateEducation(
-      state.settings,
-      {
-        patient: activePatient,
-        latestVitals: vitals[vitals.length - 1],
-        supportive: state.supportive[activePatient.id] ?? [],
-      },
-      diagnosis,
-    )
-    saveEducation(activePatient.id, s)
-    setBusy(false)
+    setGenErr('')
+    try {
+      const vitals = state.vitals[activePatient.id] ?? []
+      const s = await generateEducation(
+        state.settings,
+        {
+          patient: activePatient,
+          latestVitals: vitals[vitals.length - 1],
+          supportive: state.supportive[activePatient.id] ?? [],
+        },
+        diagnosis,
+      )
+      saveEducation(activePatient.id, s)
+    } catch {
+      setGenErr('AI education generation is unavailable right now. No generic template was saved — author patient guidance manually.')
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
@@ -870,6 +1359,7 @@ function EducationCard({ diagnosis }: { diagnosis: string }) {
           Automatic education generation is included in the subscription. You can still try it here.
         </div>
       )}
+      {genErr && <p role="alert" className="mb-3 rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 dark:bg-red-500/10 dark:text-red-300">{genErr}</p>}
       {!sheet ? (
         <p className="text-sm text-neutral-500">
           No education sheet yet. Press the button above to generate patient education about{' '}
@@ -888,9 +1378,9 @@ function EducationDeck({ sheet }: { sheet: import('../../lib/types').EducationSh
     <div className="space-y-4">
       {/* Hero slide */}
       <div className="overflow-hidden rounded-2xl bg-gradient-to-br from-[#00BF63] to-[#0b7a4b] p-6 text-white">
-        <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-ink/70">Patient Education</div>
+        <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/80">Patient Education</div>
         <h3 className="mt-1 text-2xl font-extrabold leading-tight">{sheet.diagnosis}</h3>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink/90">{sheet.ringkas}</p>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-white/95">{sheet.ringkas}</p>
       </div>
 
       {/* Key actions — 1·2·3 cards */}
@@ -945,18 +1435,30 @@ function EducationDeck({ sheet }: { sheet: import('../../lib/types').EducationSh
   )
 }
 
-function EmptyEMR() {
+function EmptyEMR({
+  canStartManual,
+  onStartManual,
+}: {
+  canStartManual: boolean
+  onStartManual: () => void
+}) {
   return (
     <Card className="mx-auto max-w-md text-center">
       <IconEMR size={40} className="mx-auto text-brand" />
       <h3 className="mt-3 text-lg font-bold">No medical record yet</h3>
       <p className="mt-1 text-sm text-neutral-500">
-        Start an intake in <b>AI Chatbot</b>, then press <b>"Draft AI-EMR"</b> to create a
-        medical record the doctor can verify.
+        Start a manual SOAP record directly (works even when AI is disabled), or start an intake in <b>AI Chatbot</b>.
       </p>
-      <Link to="/chatbot" className="mt-4 inline-block">
-        <Button>Open AI Chatbot</Button>
-      </Link>
+      <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+        {canStartManual && (
+          <Button onClick={onStartManual} data-emr-start-manual>
+            Start Manual SOAP Record
+          </Button>
+        )}
+        <Link to="/chatbot" className="inline-block">
+          <Button variant={canStartManual ? 'outline' : 'primary'}>Open AI Chatbot</Button>
+        </Link>
+      </div>
     </Card>
   )
 }

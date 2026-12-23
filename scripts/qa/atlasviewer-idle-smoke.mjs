@@ -16,6 +16,9 @@ try {
   page.setDefaultTimeout(30000)
   // Penghitung hanya di browser QA; tidak ada instrumentasi per-draw di produksi.
   await page.addInitScript(() => {
+    // Gerbang ini menghitung panggilan draw WebGL2, jadi viewer dipaku ke WebGL2. Jalur WebGPU
+    // diukur terpisah oleh scripts/qa/body-render-backend-measure.mjs.
+    localStorage.setItem('panacea.render.backend', 'webgl2')
     window.__atlasDraws = 0
     for (const method of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced']) {
       const original = WebGL2RenderingContext.prototype[method]

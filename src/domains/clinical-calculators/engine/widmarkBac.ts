@@ -5,7 +5,7 @@
  * gram sehingga BAC tampak lebih rendah dari sebenarnya. Estimasi rata-rata populasi, bukan hasil alat ukur; satu-satunya
  * kadar aman untuk menyetir adalah nol (teks itu tetap di halaman).
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 export const ETHANOL_DENSITY_G_PER_ML = 0.789
 export const WIDMARK_R = { M: 0.68, F: 0.55 } as const

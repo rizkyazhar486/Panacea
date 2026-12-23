@@ -130,7 +130,26 @@ const cocok = (n: { to: string; end?: boolean }, pathname: string) =>
 // harian: /gizi (Nutrition Centre) hanya ada di KATALOG dan tampil "Panaceamed.id".
 {
   const shell = readFileSync(new URL('../../src/components/layout/Shell.tsx', import.meta.url), 'utf8')
-  assert.match(shell, /judulRute\(loc\.pathname, items, \[\.\.\.nav, \.\.\.KATALOG\], navMatches\)/, 'judul bilah perintah tidak lagi mencari di KATALOG — rute katalog jatuh ke nama merek')
+
+  // Dua bagian, karena daftar lengkapnya kini dihitung sekali di lingkup modul
+  // (SEMUA_NAV) alih-alih dibangun ulang di setiap render. Yang dijaga tetap
+  // sama: judul dicari di katalog LENGKAP, bukan hanya menu harian `nav`.
+  assert.match(
+    shell,
+    /const SEMUA_NAV: Nav\[\] = \[\.\.\.nav, \.\.\.KATALOG\]/,
+    'SEMUA_NAV bukan lagi gabungan menu harian + katalog lengkap',
+  )
+  assert.match(
+    shell,
+    /judulRute\(loc\.pathname, [A-Za-z0-9_]+, SEMUA_NAV, navMatches\)/,
+    'judul bilah perintah tidak lagi mencari di katalog lengkap — rute katalog jatuh ke nama merek',
+  )
+  // Cadangannya tidak boleh menyempit kembali jadi menu harian saja.
+  assert.doesNotMatch(
+    shell,
+    /judulRute\(loc\.pathname, [A-Za-z0-9_]+, nav, navMatches\)/,
+    'judul bilah perintah menyempit kembali ke menu harian',
+  )
 }
 
 console.log('judul-bilah-perintah: setiap super-page bernama sendiri, rute tersembunyi tetap bernama, dan lebar judul tidak dikunci lagi')

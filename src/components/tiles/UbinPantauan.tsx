@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ambilPantauan, hapusPantauan, type Pantauan } from '../../lib/pantauan'
 import { BatasKlaimKesehatan } from '../BatasKlaimKesehatan'
+import { IconSearch } from '../ui/icons'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Ubin daftar pantauan — isinya ditentukan pemakainya sendiri.
@@ -39,15 +40,32 @@ export function UbinPantauan() {
 
   if (!daftar.length) {
     return (
-      <section>
-        <h2 className="t-kecil mb-2 font-black uppercase tracking-wide text-neutral-500">Watching</h2>
-        <BatasKlaimKesehatan permukaan="wellness.monitor-tile" />
+      <section data-pmd-unclamped="true" data-pmd-liquid="off">
+        <div className="mb-2 flex min-h-[30px] items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Watching</h2>
+            <BatasKlaimKesehatan permukaan="wellness.monitor-tile" className="inline-block" />
+          </div>
+          <span className="text-[11px] text-slate-400 dark:text-slate-500">Pin items with ★</span>
+        </div>
         <button
+          type="button"
+          data-pmd-native="true"
           onClick={() => window.dispatchEvent(new Event('panacea:cari'))}
-          className="group flex min-h-[50px] w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-2.5 text-xs font-semibold text-slate-500 transition-all hover:border-emerald-300 hover:bg-emerald-50/30 hover:text-emerald-700 active:scale-[0.99] dark:border-white/10 dark:bg-white/[0.02] dark:text-slate-400 dark:hover:border-emerald-500/30 dark:hover:text-emerald-400"
+          className="pmd-surface-card group flex min-h-[60px] w-full cursor-pointer items-center justify-between gap-3 px-3.5 py-2.5 text-left transition hover:border-emerald-500/40 active:scale-[0.99]"
+          style={{ borderRadius: '18px' }}
         >
-          <span className="text-sm">🔍</span>
-          <span>Search disease, drug, or score, then tap ★ to pin here</span>
+          <span className="flex min-w-0 items-center gap-2.5">
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-600 transition group-hover:bg-emerald-50 group-hover:text-emerald-600 dark:bg-white/10 dark:text-slate-300">
+              <IconSearch size={14} />
+            </span>
+            <span className="truncate text-xs font-medium text-slate-600 dark:text-slate-300">
+              Add disease, drug, or score…
+            </span>
+          </span>
+          <span className="shrink-0 rounded-full border border-black/10 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition group-hover:border-emerald-500/35 group-hover:bg-emerald-50 group-hover:text-emerald-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-300">
+            + Pin ★
+          </span>
         </button>
       </section>
     )

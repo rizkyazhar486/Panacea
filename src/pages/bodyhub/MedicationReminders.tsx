@@ -26,34 +26,56 @@ function nextFireAtFor(timeOfDay: string): string {
 export function MedicationReminders() {
   const [reminders, setReminders] = useState<MedReminder[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadErr, setLoadErr] = useState('')
+  const [actionErr, setActionErr] = useState('')
   const [medName, setMedName] = useState('')
   const [dose, setDose] = useState('')
   const [timeOfDay, setTimeOfDay] = useState('08:00')
   const [busy, setBusy] = useState(false)
 
-  useEffect(() => {
+  const load = () => {
     if (!backendEnabled) { setLoading(false); return }
-    api.listReminders().then(setReminders).catch(() => {}).finally(() => setLoading(false))
-  }, [])
+    setLoading(true)
+    setLoadErr('')
+    api.listReminders()
+      .then(setReminders)
+      .catch(() => setLoadErr('Could not load your medication reminders. Do not assume you have none — please retry.'))
+      .finally(() => setLoading(false))
+  }
+
+  useEffect(() => { load() }, [])
 
   async function add() {
     if (!medName.trim() || busy) return
     setBusy(true)
+    setActionErr('')
     try {
       const r = await api.addReminder({ medName: medName.trim(), dose: dose.trim(), timeOfDay, nextFireAt: nextFireAtFor(timeOfDay) })
       setReminders((rs) => [...rs, r])
       setMedName(''); setDose('')
+    } catch {
+      setActionErr('Could not save this medication reminder. Check your connection and retry.')
     } finally { setBusy(false) }
   }
 
   async function toggle(r: MedReminder) {
-    const updated = await api.updateReminder(r.id, { active: !r.active })
-    setReminders((rs) => rs.map((x) => (x.id === r.id ? updated : x)))
+    setActionErr('')
+    try {
+      const updated = await api.updateReminder(r.id, { active: !r.active })
+      setReminders((rs) => rs.map((x) => (x.id === r.id ? updated : x)))
+    } catch {
+      setActionErr('Could not update this medication reminder. Please retry.')
+    }
   }
 
   async function remove(id: string) {
-    await api.removeReminder(id)
-    setReminders((rs) => rs.filter((r) => r.id !== id))
+    setActionErr('')
+    try {
+      await api.removeReminder(id)
+      setReminders((rs) => rs.filter((r) => r.id !== id))
+    } catch {
+      setActionErr('Could not remove this medication reminder. It is still active — please retry.')
+    }
   }
 
   return (
@@ -86,8 +108,17 @@ export function MedicationReminders() {
         </div>
       </Card>
 
+      {actionErr && (
+        <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 dark:bg-red-500/10 dark:text-red-300">{actionErr}</p>
+      )}
+
       {loading ? (
         <Card className="!p-8 text-center"><span className="mx-auto block h-6 w-6 animate-spin rounded-full border-2 border-brand border-t-transparent" /></Card>
+      ) : loadErr ? (
+        <Card className="!p-6 text-center text-sm">
+          <p role="alert" className="font-semibold text-red-700 dark:text-red-300">{loadErr}</p>
+          <Button variant="outline" className="mt-3" onClick={load}>Retry</Button>
+        </Card>
       ) : reminders.length === 0 ? (
         <Card className="!p-6 text-center text-sm text-neutral-500">No reminders yet — add your first one above.</Card>
       ) : (

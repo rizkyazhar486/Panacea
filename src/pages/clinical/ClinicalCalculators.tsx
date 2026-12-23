@@ -3,7 +3,7 @@ import { Prosa } from '../../components/Prosa'
 import { KartuDataPerangkat } from '../../components/KartuDataPerangkat'
 import { useNavigate } from 'react-router-dom'
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
-import { Card, SectionTitle, Badge, Field, inputClass } from '../../components/ui'
+import { Card, SectionTitle, Badge, Field, inputClass, SearchableSelect } from '../../components/ui'
 import { IconStethoscope, IconShield, IconCheck, IconToken } from '../../components/icons'
 import { useSearchParams } from 'react-router-dom'
 import { api, backendEnabled } from '../../lib/api'
@@ -2257,14 +2257,14 @@ function CompetencyTracker() {
       <SectionTitle icon={<IconStethoscope size={18} />} title="Competency Tracker (SKDI)" subtitle="7 Indonesian Doctor Competency Areas (KKI/AIPKI) — a national standard applied across all medical education institutions" />
       <div className="grid grid-cols-2 gap-2">
         <Field label="Institution">
-          <select className={inputClass} value={university} onChange={(e) => setUniversity(e.target.value as (typeof UNIVERSITIES)[number])}>
+          <SearchableSelect className={inputClass} value={university} onChange={(e) => setUniversity(e.target.value as (typeof UNIVERSITIES)[number])}>
             {UNIVERSITIES.map((u) => <option key={u} value={u}>{u}</option>)}
-          </select>
+          </SearchableSelect>
         </Field>
         <Field label="Program/Specialty">
-          <select className={inputClass} value={specialty} onChange={(e) => setSpecialty(e.target.value as (typeof SPECIALTIES)[number])}>
+          <SearchableSelect className={inputClass} value={specialty} onChange={(e) => setSpecialty(e.target.value as (typeof SPECIALTIES)[number])}>
             {SPECIALTIES.map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
+          </SearchableSelect>
         </Field>
       </div>
 

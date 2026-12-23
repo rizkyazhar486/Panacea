@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Prosa } from '../../components/Prosa'
-import { Card, SectionTitle, Field, inputClass, Badge } from '../../components/ui'
+import { Card, SectionTitle, Field, inputClass, Badge, SearchableSelect } from '../../components/ui'
 import { criticalPower2Point } from './criticalPower'
 import { computeMetric, metricValue, parseMetricInput } from './metricInputs'
 import { IconActivity, IconGauge, IconHeart, IconRun, IconTimer, IconChartUp } from '../../components/icons'
@@ -280,9 +280,9 @@ function PowerTab() {
           <div className="text-sm font-extrabold">🏋️ 1 Rep Max (1RM) & Submaximal Rep Test</div>
           <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
             <Field label="Movement">
-              <select className={inputClass} value={ex} onChange={(e) => setEx(e.target.value)}>
+              <SearchableSelect className={inputClass} value={ex} onChange={(e) => setEx(e.target.value)}>
                 {['Back Squat', 'Bench Press', 'Deadlift', 'Overhead Press'].map((o) => <option key={o}>{o}</option>)}
-              </select>
+              </SearchableSelect>
             </Field>
             <Field label="Load (kg)"><input className={inputClass} type="number" value={w} onChange={(e) => setW(+e.target.value)} /></Field>
             <Field label="Reps"><input className={inputClass} type="number" value={reps} onChange={(e) => setReps(+e.target.value)} /></Field>
@@ -402,7 +402,7 @@ function IllinoisCard() {
       <div className="mt-2 grid grid-cols-2 gap-2">
         <Field label="Time (seconds)"><input className={inputClass} type="number" step="0.1" value={t} onChange={(e) => setT(+e.target.value)} /></Field>
         <Field label="Gender">
-          <select className={inputClass} value={g} onChange={(e) => setG(e.target.value as 'M' | 'F')}><option value="M">Male</option><option value="F">Female</option></select>
+          <SearchableSelect className={inputClass} value={g} onChange={(e) => setG(e.target.value as 'M' | 'F')}><option value="M">Male</option><option value="F">Female</option></SearchableSelect>
         </Field>
       </div>
       <div className="mt-2"><Badge tone={label === 'Excellent' || label === 'Good' ? 'brand' : label === 'Average' ? 'low' : 'critical'}>{label}</Badge></div>
@@ -687,7 +687,7 @@ function HrMaxCard() {
       <div className="text-sm font-extrabold">❤️ HRmax Estimate</div>
       <div className="mt-2 grid grid-cols-2 gap-2">
         <Field label="Age"><input className={inputClass} type="number" value={age} onChange={(e) => setAge(+e.target.value)} /></Field>
-        <Field label="Gender"><select className={inputClass} value={g} onChange={(e) => setG(e.target.value as 'M' | 'F')}><option value="M">Male</option><option value="F">Female</option></select></Field>
+        <Field label="Gender"><SearchableSelect className={inputClass} value={g} onChange={(e) => setG(e.target.value as 'M' | 'F')}><option value="M">Male</option><option value="F">Female</option></SearchableSelect></Field>
       </div>
       <div className="mt-2 grid grid-cols-3 gap-2 text-center">
         <div className="rounded-xl bg-neutral-50 p-2"><div className="text-[10px] font-bold text-neutral-500">220-age</div><div className="text-base font-extrabold text-brand-dark">{classic}</div></div>

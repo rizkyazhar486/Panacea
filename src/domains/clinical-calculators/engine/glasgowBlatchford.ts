@@ -6,7 +6,7 @@
  * tidak boleh muncul dari data yang tidak sah. Rentang di bawah adalah batas kewajaran masukan, BUKAN ambang klinis.
  * Alat bantu; keputusan rawat inap/endoskopi tetap pada klinisi.
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 export const GBS_RANGES = {
   bun: { min: 1, max: 300, name: 'blood urea', unit: ' mg/dL' },

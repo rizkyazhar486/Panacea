@@ -4,12 +4,13 @@ import { Prosa } from '../../components/Prosa'
 import { kunciHari, hariIni } from '../../lib/tanggal'
 import { KolomVitalTerikat } from '../../components/KolomVital'
 import { WidgetBeranda } from '../../components/WidgetBeranda'
+import { useAdaptive } from '../../shared/adaptive/useAdaptive'
 
 // Real map (Leaflet + OpenStreetMap, free) — lazy so the heavy lib loads only
 // when the GPS tracker is opened.
 const RouteMap = lazy(() => import('../../components/RouteMap'))
 import { useStore, uid } from '../../lib/store'
-import { Card, Field, inputClass } from '../../components/ui'
+import { Card, Field, inputClass, SearchableSelect } from '../../components/ui'
 import {
   IconHome, IconUsers, IconSearch, IconUser, IconPlus, IconRun, IconDrop, IconFlame, IconLeaf,
   IconArticle, IconComment, IconMoon, IconVideo, IconHeart, IconRepost, IconBookmark, IconLock,
@@ -27,6 +28,8 @@ import type { SocialPost, PostType, Role, ProfileEdit, Story, MoodEntry, HealthG
 import { useVitals, useVitalField } from '../../lib/useVitals'
 import { useLiveHeartRate } from '../../lib/useLiveHeartRate'
 import { vitalsAge } from '../../lib/healthVitals'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 /* ═══════════════════════════════════════════════════════
    GPS SPORTS MODES
@@ -499,7 +502,10 @@ function GpsTrackerCard({ onShareToFeed, authorName }: { onShareToFeed: (data: S
 
       {/* Sport Selection */}
       <div className="px-5 pb-3 space-y-2">
-        <div className="flex gap-1.5 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none' }}>
+        <div
+          className="flex gap-1.5 overflow-x-auto pb-1 [mask-image:linear-gradient(to_right,transparent,black_16px,black_calc(100%-16px),transparent)] [-webkit-mask-image:linear-gradient(to_right,transparent,black_16px,black_calc(100%-16px),transparent)]"
+          style={{ scrollbarWidth: 'none' }}
+        >
           {GPS_SPORTS.map(s => (
             <button key={s.id} onClick={() => mode === 'idle' && setSport(s)} disabled={mode !== 'idle'}
               className={'shrink-0 rounded-xl px-3 py-2 text-[11px] font-bold transition-all active:scale-95 disabled:opacity-50 border ' +
@@ -635,7 +641,7 @@ function GpsTrackerCard({ onShareToFeed, authorName }: { onShareToFeed: (data: S
                 // Bluetooth, so say what actually works instead of a dead button.
                 <p className="text-[10px] leading-relaxed text-neutral-500">
                   This browser cannot read Bluetooth heart-rate straps — iPhone browsers do not support it at all.
-                  Sync your watch through <a href="#/health-data" className="font-bold text-brand-dark underline">Data Kesehatan</a> to
+                  Sync your watch through <a href="#/health-data" className="font-bold text-brand-dark underline">{tr('Health Data')}</a> to
                   fill HR automatically, or type your bpm above.
                 </p>
               )
@@ -939,6 +945,8 @@ function ComposeModal({ onClose, onPost, onShareGps, authorEmail, authorName, ro
     setBusy(false)
   }
 
+  const canSubmit = !busy && (!!caption.trim() || photos.length > 0 || !!videoUrl)
+
   function submit() {
     if (!caption.trim() && photos.length === 0 && !videoUrl) return
     // Tag teman → mention "@nama" yang ditambahkan ke caption.
@@ -1000,18 +1008,18 @@ function ComposeModal({ onClose, onPost, onShareGps, authorEmail, authorName, ro
 
         {/* Type & Activity */}
         <div className="px-5 pb-3 flex gap-2">
-          <select className={inputClass + ' flex-1'} value={postType} onChange={e => setPostType(e.target.value as PostType)}>
+          <SearchableSelect className={inputClass + ' flex-1'} value={postType} onChange={e => setPostType(e.target.value as PostType)}>
             <option value="aktivitas">🏃 Activity</option>
             <option value="kebiasaan">🌿 Habit</option>
             <option value="artikel">📄 Article</option>
             <option value="resep">🍳 Recipe</option>
-          </select>
+          </SearchableSelect>
           <input className={inputClass + ' flex-1'} type="text" placeholder="Activity Name/Title" value={activity} onChange={e => setActivity(e.target.value)} />
         </div>
 
         {/* Input Area */}
         <div className="px-5 pb-5 space-y-4">
-          <textarea className="w-full h-28 resize-none rounded-xl border border-neutral-200 p-3 text-sm outline-none transition-colors duration-200 placeholder:text-neutral-500 focus:border-brand focus:ring-2 focus:ring-brand/20" placeholder="Write a description or health insight here..." value={caption} onChange={e => setCaption(e.target.value)} />
+          <textarea className={inputClass + ' h-28 resize-none'} placeholder="Write a description or health insight here..." value={caption} onChange={e => setCaption(e.target.value)} />
 
           {/* Tag teman */}
           <input className={inputClass + ' text-sm'} type="text" placeholder="🏷️ Tag friends (e.g. Budi, Sinta) — separate with commas" value={tags} onChange={e => setTags(e.target.value)} />
@@ -1031,9 +1039,19 @@ function ComposeModal({ onClose, onPost, onShareGps, authorEmail, authorName, ro
           </div>
 
           <div className="flex justify-end">
-            <button onClick={submit} disabled={busy || (!caption.trim() && photos.length === 0 && !videoUrl)} className="group inline-flex min-h-[44px] items-center gap-2 rounded-full py-2 pl-6 pr-2 text-sm font-bold text-ink shadow-[0_8px_22px_-8px_rgba(0,191,99,0.6)] transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] hover:-translate-y-0.5 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0" style={{ background: 'linear-gradient(135deg, #00BF63, #00A857)' }}>
+            <button
+              onClick={submit}
+              disabled={!canSubmit}
+              className={
+                'group inline-flex min-h-[44px] items-center gap-2 rounded-full py-2 pl-6 pr-2 text-sm font-bold transition-all duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] active:scale-[0.98] disabled:cursor-not-allowed ' +
+                (canSubmit
+                  ? 'text-ink shadow-[0_8px_22px_-8px_rgba(0,191,99,0.6)] hover:-translate-y-0.5'
+                  : 'bg-neutral-100 text-neutral-400 dark:bg-white/5 dark:text-neutral-500')
+              }
+              style={canSubmit ? { background: 'linear-gradient(135deg, #00BF63, #00A857)' } : undefined}
+            >
               Post
-              <span className="grid h-8 w-8 place-items-center rounded-full bg-white/15 transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:translate-x-0.5">
+              <span className={'grid h-8 w-8 place-items-center rounded-full transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:translate-x-0.5 ' + (canSubmit ? 'bg-white/15' : 'bg-black/5 dark:bg-white/5')}>
                 <IconSend size={15} />
               </span>
             </button>
@@ -1395,6 +1413,7 @@ function tierFor(tiers: typeof LOVE_TIERS, n: number) {
 }
 
 export function KomunitasSehat({ viewerEmail, viewerName }: { viewerEmail: string; viewerName: string }) {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const { state, setBuddy, checkInToday, addMood, sendSupport, startChallenge, bumpChallenge, createCircle, addGratitude, createCommunity, joinCommunity } = useStore()
   const [buddyDraft, setBuddyDraft] = useState(state.buddyName ?? '')
   const [moodNote, setMoodNote] = useState('')
@@ -1923,12 +1942,12 @@ export function PusatKesehatanRealtime({ viewerEmail }: { viewerEmail: string })
           <KolomVitalTerikat ikat={ikatHeight} label="Height (cm)" satuan="cm" kelas="text-xs" />
           <Field label="Age"><input type="number" value={age} onChange={(e) => setAge(+e.target.value || 0)} className={inputClass + ' text-xs'} /></Field>
         </div>
-        <select value={activity} onChange={(e) => setActivity(+e.target.value)} className={inputClass + ' text-xs'}>
+        <SearchableSelect value={activity} onChange={(e) => setActivity(+e.target.value)} className={inputClass + ' text-xs'}>
           <option value={1.2}>Rarely exercise</option>
           <option value={1.4}>Light exercise</option>
           <option value={1.6}>Moderate exercise</option>
           <option value={1.9}>Heavy exercise</option>
-        </select>
+        </SearchableSelect>
         <div className="grid grid-cols-3 gap-2">
           <div className="rounded-xl p-2 text-center text-ink tinta-tetap" style={{ background: bmiCat.c }}>
             <div className="text-[10px] opacity-90">BMI</div>
@@ -2119,13 +2138,13 @@ export function PusatKesehatanRealtime({ viewerEmail }: { viewerEmail: string })
       <Card className="space-y-3">
         <div className="text-xs font-black text-ink">🎯 Health Goals</div>
         <div className="flex flex-wrap items-center gap-2">
-          <select value={goalMetric} onChange={(e) => setGoalMetric(e.target.value as HealthGoal['metric'])} className={inputClass + ' w-28 shrink-0 text-xs'}>
+          <SearchableSelect value={goalMetric} onChange={(e) => setGoalMetric(e.target.value as HealthGoal['metric'])} className={inputClass + ' w-28 shrink-0 text-xs'}>
             <option value="sleep">Sleep</option>
             <option value="checkin">Check-in streak</option>
             <option value="water">Water intake</option>
             <option value="steps">Steps</option>
             <option value="custom">Other</option>
-          </select>
+          </SearchableSelect>
           {goalMetric === 'custom' && <input value={goalLabel} onChange={(e) => setGoalLabel(e.target.value)} placeholder="Goal name" className={inputClass + ' min-w-[140px] flex-1 text-xs'} />}
           <input type="number" value={goalTarget} onChange={(e) => setGoalTarget(+e.target.value || 0)} className={inputClass + ' w-16 shrink-0 text-xs'} />
           <button onClick={() => {
@@ -2174,6 +2193,12 @@ export default function SportsSocialFeed() {
   const posts = state.posts
   const [isComposeOpen, setIsComposeOpen] = useState(false)
   const [feedTab, setFeedTab] = useState<'foryou' | 'following'>('foryou')
+  // Di layar lebar, kolom tunggal selebar mobile ditengah layar hanya
+  // menyisakan dua sisi kosong raksasa — bukan "kartu mobile dibentangkan",
+  // justru kartu mobile dibiarkan sempit padahal ruangnya ada. Cuaca dan
+  // Shortcuts pindah ke rel kanan yang menempel saat digulir; feed tetap
+  // selebar bacaan nyaman di tengah, seperti pola Threads/X di desktop.
+  const { isDesktop } = useAdaptive()
 
   // Open the composer when the mobile bottom-bar "+" is tapped (decoupled event).
   useEffect(() => {
@@ -2244,72 +2269,95 @@ export default function SportsSocialFeed() {
   }
 
   return (
-    <div className="max-w-xl mx-auto p-4 space-y-6">
-      {/* Cuaca berbasis GPS — ikon saja, ketuk untuk lihat minggu/bulan ini */}
-      <div className="flex justify-end">
-        <WeatherWidget />
-      </div>
+    <div className={isDesktop
+      ? 'mx-auto grid w-full max-w-6xl grid-cols-[minmax(0,1fr)_320px] items-start gap-6 p-4'
+      : 'mx-auto w-full max-w-xl space-y-6 p-4'}
+    >
+      <div className="min-w-0 space-y-6">
+        {!isDesktop && (
+          <>
+            {/* Cuaca berbasis GPS — ikon saja, ketuk untuk lihat minggu/bulan ini */}
+            <div className="flex justify-end">
+              <WeatherWidget />
+            </div>
+          </>
+        )}
 
-      {/* Stories (Instagram-style, 24h) */}
-      <StoriesBar
-        stories={state.stories}
-        viewerEmail={currentUser.email}
-        viewerName={currentUser.name}
-        onAddStory={addStory}
-      />
-
-      {/* Kartu pilihan pengguna — apa yang tampil di sini ditentukan sendiri
-          lewat "Atur kartu beranda", karena fitur sudah terlalu banyak untuk
-          ditebak mana yang penting bagi setiap orang. */}
-      <WidgetBeranda />
-
-      {/* Widget Atas: GPS Tracking Engine (collapsed → logo only) */}
-      <GpsTrackerCard onShareToFeed={handleShareGpsToFeed} authorName={currentUser.name} />
-
-      {/* Komponen Modal Pembuat Postingan */}
-      {isComposeOpen && (
-        <ComposeModal
-          onClose={() => setIsComposeOpen(false)}
-          onPost={handleAddNewPost}
-          onShareGps={() => alert('Use the GPS Tracker panel above to record an active route!')}
-          authorEmail={currentUser.email}
-          authorName={currentUser.name}
-          role={currentUser.role}
+        {/* Stories (Instagram-style, 24h) */}
+        <StoriesBar
+          stories={state.stories}
+          viewerEmail={currentUser.email}
+          viewerName={currentUser.name}
+          onAddStory={addStory}
         />
+
+        {!isDesktop && (
+          /* Kartu pilihan pengguna — apa yang tampil di sini ditentukan sendiri
+             lewat "Atur kartu beranda", karena fitur sudah terlalu banyak untuk
+             ditebak mana yang penting bagi setiap orang. Di desktop kartu ini
+             pindah ke rel kanan (lihat <aside> di bawah), bukan dihilangkan. */
+          <WidgetBeranda />
+        )}
+
+        {/* Widget Atas: GPS Tracking Engine (collapsed → logo only) */}
+        <GpsTrackerCard onShareToFeed={handleShareGpsToFeed} authorName={currentUser.name} />
+
+        {/* Komponen Modal Pembuat Postingan */}
+        {isComposeOpen && (
+          <ComposeModal
+            onClose={() => setIsComposeOpen(false)}
+            onPost={handleAddNewPost}
+            onShareGps={() => alert('Use the GPS Tracker panel above to record an active route!')}
+            authorEmail={currentUser.email}
+            authorName={currentUser.name}
+            role={currentUser.role}
+          />
+        )}
+
+        {/* Feed tabs — For You / Mengikuti + search (gaya TikTok/Instagram) */}
+        <div className="sticky top-0 z-20 -mx-4 flex items-center justify-center gap-6 border-b border-neutral-100 bg-white/85 px-4 py-2 backdrop-blur">
+          <button onClick={() => setFeedTab('following')} className={`text-sm font-bold transition ${feedTab === 'following' ? 'text-ink' : 'text-neutral-500'}`}>
+            Following{feedTab === 'following' && <span className="mx-auto mt-0.5 block h-0.5 w-6 rounded-full bg-brand" />}
+          </button>
+          <button onClick={() => setFeedTab('foryou')} className={`text-sm font-bold transition ${feedTab === 'foryou' ? 'text-ink' : 'text-neutral-500'}`}>
+            For You{feedTab === 'foryou' && <span className="mx-auto mt-0.5 block h-0.5 w-6 rounded-full bg-brand" />}
+          </button>
+          <button onClick={() => { window.location.hash = '#/search' }} aria-label="Search" className="absolute right-4 grid h-8 w-8 place-items-center rounded-full text-neutral-500 hover:bg-neutral-100">
+            <IconSearch size={18} />
+          </button>
+        </div>
+
+        {/* RENDER FEED SOSIAL — beranda social media (Instagram/TikTok-style) */}
+        <div className="space-y-4">
+          {(() => {
+            const visible = posts.filter((p) => !p.archived && !p.locked)
+            const feed = feedTab === 'following'
+              ? visible.filter((p) => p.authorEmail === currentUser.email || state.follows.includes(p.authorEmail))
+              : visible
+            if (feed.length === 0) {
+              return (
+                <div className="rounded-2xl border border-dashed border-neutral-200 p-8 text-center text-xs text-neutral-500">
+                  {feedTab === 'following'
+                    ? <>No posts yet from people you follow. Go to <button onClick={() => setFeedTab('foryou')} className="font-bold text-brand-dark">For You</button> or <button onClick={() => { window.location.hash = '#/search' }} className="font-bold text-brand-dark">find people</button>.</>
+                    : <>No posts yet. Tap the <span className="font-bold text-brand-dark">＋</span> button below to create a post or story.</>}
+                </div>
+              )
+            }
+            return feed.map((p) => <PostCard key={p.id} post={p} viewerEmail={currentUser.email} viewerName={currentUser.name} />)
+          })()}
+        </div>
+      </div>
+
+      {isDesktop && (
+        /* Rel kanan: hanya ada di layar lebar, menempel saat digulir, supaya
+           dua sisi kosong di kiri-kanan feed tidak lagi kosong begitu saja. */
+        <aside className="sticky top-6 min-w-0 space-y-4">
+          <div className="flex justify-end">
+            <WeatherWidget />
+          </div>
+          <WidgetBeranda />
+        </aside>
       )}
-
-      {/* Feed tabs — For You / Mengikuti + search (gaya TikTok/Instagram) */}
-      <div className="sticky top-0 z-20 -mx-4 flex items-center justify-center gap-6 border-b border-neutral-100 bg-white/85 px-4 py-2 backdrop-blur">
-        <button onClick={() => setFeedTab('following')} className={`text-sm font-bold transition ${feedTab === 'following' ? 'text-ink' : 'text-neutral-500'}`}>
-          Following{feedTab === 'following' && <span className="mx-auto mt-0.5 block h-0.5 w-6 rounded-full bg-brand" />}
-        </button>
-        <button onClick={() => setFeedTab('foryou')} className={`text-sm font-bold transition ${feedTab === 'foryou' ? 'text-ink' : 'text-neutral-500'}`}>
-          For You{feedTab === 'foryou' && <span className="mx-auto mt-0.5 block h-0.5 w-6 rounded-full bg-brand" />}
-        </button>
-        <button onClick={() => { window.location.hash = '#/search' }} aria-label="Search" className="absolute right-4 grid h-8 w-8 place-items-center rounded-full text-neutral-500 hover:bg-neutral-100">
-          <IconSearch size={18} />
-        </button>
-      </div>
-
-      {/* RENDER FEED SOSIAL — beranda social media (Instagram/TikTok-style) */}
-      <div className="space-y-4">
-        {(() => {
-          const visible = posts.filter((p) => !p.archived && !p.locked)
-          const feed = feedTab === 'following'
-            ? visible.filter((p) => p.authorEmail === currentUser.email || state.follows.includes(p.authorEmail))
-            : visible
-          if (feed.length === 0) {
-            return (
-              <div className="rounded-2xl border border-dashed border-neutral-200 p-8 text-center text-xs text-neutral-500">
-                {feedTab === 'following'
-                  ? <>No posts yet from people you follow. Go to <button onClick={() => setFeedTab('foryou')} className="font-bold text-brand-dark">For You</button> or <button onClick={() => { window.location.hash = '#/search' }} className="font-bold text-brand-dark">find people</button>.</>
-                  : <>No posts yet. Tap the <span className="font-bold text-brand-dark">＋</span> button below to create a post or story.</>}
-              </div>
-            )
-          }
-          return feed.map((p) => <PostCard key={p.id} post={p} viewerEmail={currentUser.email} viewerName={currentUser.name} />)
-        })()}
-      </div>
 
       {/* Tombol mengambang "+" — buat post/story (ikon, universal, target besar) */}
       <button

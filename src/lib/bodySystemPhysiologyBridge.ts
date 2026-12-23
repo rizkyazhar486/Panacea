@@ -1,4 +1,6 @@
-import { BODY_SYSTEM_SOURCE_WAVE, type BodySystemId } from './bodySystemSourceWave'
+// Straight from the data module: going through lib/bodySystemSourceWave would pull the whole generated body
+// index into every bundle that only needs this bridge.
+import { BODY_SYSTEM_SOURCE_WAVE, type BodySystemId } from '../domains/body-exposure/data/bodySystems.ts'
 import type { WholeBodySystemId } from './wholeBodyPhysiologyOS'
 
 export type BodyPhysiologyBridgeFidelity = 'direct' | 'compound' | 'contextual'
@@ -67,9 +69,9 @@ export const BODY_SYSTEM_PHYSIOLOGY_BRIDGE: readonly BodySystemPhysiologyBridge[
   },
   {
     atlasSystemId: 'sensory-ent',
-    physiologySystemIds: ['nervous'],
-    fidelity: 'contextual',
-    rationale: 'Sensory and ENT structures do not have a one-to-one whole-body physiology domain; neural control is shown only as the closest systems-level context.',
+    physiologySystemIds: ['sensory-ent', 'nervous'],
+    fidelity: 'compound',
+    rationale: 'Special-sense transduction and upper aerodigestive function have their own physiology domain; the nervous domain carries the central processing the senses feed.',
   },
   {
     atlasSystemId: 'integumentary-surface',

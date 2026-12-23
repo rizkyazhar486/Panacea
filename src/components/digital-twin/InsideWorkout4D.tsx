@@ -3,6 +3,7 @@ import { Body3D, CT_WINDOWS, type AnatomyLayer, type MotionState } from '../Body
 import { IconActivity, IconHeart, IconShield, IconSparkle } from '../icons'
 import { buildWorkout4DReplay, formatWorkoutClock, frameAt, type Workout4DProvenance } from '../../lib/workout4d'
 import type { ImportedWorkout } from '../../lib/workoutImport'
+import { SearchableSelect } from '../ui/SearchableSelect'
 
 interface Props {
   workouts: ImportedWorkout[]
@@ -242,9 +243,9 @@ export function InsideWorkout4D({ workouts, hrMax }: Props) {
             <h2 className="mt-2 text-2xl font-black tracking-[-.04em] sm:text-3xl">Inside My Workout · 4D</h2>
             <p className="mt-2 max-w-2xl text-xs leading-relaxed text-white/50 sm:text-sm">Scrub through a real workout and watch the reference human body respond. Device measurements, derived signals and educational physiology are never blended into one fake certainty.</p>
           </div>
-          <select value={selectedId} onChange={(e) => setSelectedId(e.target.value)} className="max-w-full rounded-2xl border border-white/10 bg-white/[.06] px-4 py-3 text-xs font-bold text-white outline-none">
+          <SearchableSelect value={selectedId} onChange={(e) => setSelectedId(e.target.value)} className="max-w-full rounded-2xl border border-white/10 bg-white/[.06] px-4 py-3 text-xs font-bold text-white outline-none">
             {workouts.slice(0, 30).map((w) => <option key={w.id} value={w.id} className="bg-slate-950">{activityLabel(w)}</option>)}
-          </select>
+          </SearchableSelect>
         </div>
       </div>
 

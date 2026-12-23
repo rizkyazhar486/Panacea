@@ -1,0 +1,173 @@
+/* Home body overview: clinical presentation on the app's semantic surface tokens (index.css), so light and dark
+   follow the shell. Plain panels, hairline separators, tabular numbers; no glow, gradients or decorative motion. */
+
+.lbh {
+  container-type: inline-size;
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-card);
+  background: var(--surface-primary);
+  color: var(--text-primary);
+}
+
+.lbh-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+}
+.lbh-head > div { flex: 1 1 220px; min-width: 0; }
+.lbh-head h2 { margin: 0; font-size: 1.125rem; font-weight: 600; letter-spacing: -0.01em; }
+.lbh-head p { margin: 2px 0 0; font-size: 0.8125rem; color: var(--text-secondary); }
+
+.lbh-lenses { display: flex; gap: 4px; padding: 3px; border-radius: 10px; background: var(--surface-secondary); }
+.lbh-lenses a {
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  text-decoration: none;
+}
+.lbh-lenses a:hover { background: var(--surface-primary); color: var(--text-primary); }
+
+.lbh-cta {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--separator-strong);
+  border-radius: 10px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-decoration: none;
+}
+.lbh-cta:hover { background: var(--surface-secondary); }
+
+.lbh-layout {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr) minmax(260px, 320px);
+  gap: 16px;
+  align-items: start;
+}
+
+/* System list: a plain labelled list, the accessible control for selecting a system. */
+.lbh-systems { display: grid; gap: 2px; }
+.lbh-system {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.lbh-system:hover { background: var(--surface-secondary); color: var(--text-primary); }
+.lbh-system[aria-pressed='true'] { background: var(--accent-brand-soft); color: var(--accent-brand); font-weight: 600; }
+.lbh-system:focus-visible { outline: 2px solid var(--accent-brand); outline-offset: 1px; }
+
+/* Stage: the atlas render on a flat neutral ground. */
+.lbh-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  border-radius: var(--radius-inner);
+  background: var(--surface-secondary);
+}
+.lbh-bodybox { position: relative; width: min(100%, 300px); aspect-ratio: 1 / 2; }
+.lbh-body { display: block; width: 100%; height: 100%; object-fit: contain; user-select: none; }
+
+.lbh-spot {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border: 2px solid var(--surface-primary);
+  border-radius: 50%;
+  background: var(--text-tertiary);
+  box-shadow: 0 0 0 1px var(--separator-strong);
+  cursor: pointer;
+}
+.lbh-spot[data-gap='true'] { background: transparent; border-style: dashed; border-color: var(--text-tertiary); }
+.lbh-spot[data-active='true'] { background: var(--accent-brand); width: 14px; height: 14px; margin: -7px 0 0 -7px; }
+
+.lbh-link { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+.lbh-link line { stroke: var(--text-tertiary); stroke-width: 1; }
+
+.lbh-tag {
+  position: absolute;
+  padding: 4px 10px;
+  border: 1px solid var(--separator-strong);
+  border-radius: 6px;
+  background: var(--surface-primary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text-primary);
+  pointer-events: none;
+}
+
+/* Side panels: selected system and the simulated resting values. */
+.lbh-side { display: grid; gap: 12px; min-width: 0; }
+.lbh-panel { padding: 14px; border: 1px solid var(--separator); border-radius: var(--radius-inner); background: var(--surface-primary); }
+.lbh-panel h3 { margin: 0; font-size: 0.875rem; font-weight: 600; }
+.lbh-panel-head, .lbh-detail-head { display: flex; align-items: center; gap: 8px; }
+.lbh-panel-head h3, .lbh-detail-head h3 { flex: 1; min-width: 0; }
+
+.lbh-detail-open { font-size: 0.8125rem; font-weight: 600; color: var(--accent-brand); text-decoration: none; }
+.lbh-detail-open:hover { text-decoration: underline; }
+.lbh-detail-note { margin: 10px 0 0; font-size: 0.75rem; color: var(--text-secondary); }
+
+.lbh-badge {
+  padding: 2px 8px;
+  border: 1px solid var(--separator-strong);
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.lbh-trace { margin: 12px 0 0; }
+.lbh-trace figcaption { font-size: 0.75rem; color: var(--text-secondary); }
+.lbh-trace svg { display: block; width: 100%; height: 56px; margin-top: 6px; border-bottom: 1px solid var(--separator); }
+.lbh-trace path { fill: none; stroke: var(--text-primary); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.lbh-trace-values { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0 0; }
+.lbh-trace-values div { min-width: 0; }
+.lbh-trace-values dt { font-size: 0.6875rem; color: var(--text-tertiary); }
+.lbh-trace-values dd { margin: 0; font-size: 0.875rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.lbh-vitals { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 0.8125rem; }
+.lbh-vitals tr + tr { border-top: 1px solid var(--separator); }
+.lbh-vitals th { padding: 7px 0; font-weight: 400; text-align: left; color: var(--text-secondary); }
+.lbh-vitals td { padding: 7px 0; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lbh-vitals td b { font-weight: 600; color: var(--text-primary); }
+.lbh-vitals td span { color: var(--text-tertiary); }
+
+.lbh-credit { font-size: 0.6875rem; color: var(--text-tertiary); }
+
+/* Layout follows the hero's own width (it sits in a column on desktop Home), not the viewport. */
+@container (max-width: 980px) {
+  .lbh-layout { grid-template-columns: minmax(0, 1fr) minmax(240px, 300px); }
+  .lbh-systems { grid-column: 1 / -1; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+  .lbh-system { flex: none; min-height: 36px; border: 1px solid var(--separator); }
+}
+
+@container (max-width: 560px) {
+  .lbh-layout { grid-template-columns: minmax(0, 1fr); }
+  .lbh-lenses { order: 3; }
+  .lbh-bodybox { width: min(100%, 240px); }
+}
+
+@media (max-width: 720px) {
+  .lbh { padding: 16px; }
+}

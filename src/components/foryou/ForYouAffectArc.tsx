@@ -145,48 +145,48 @@ export function ForYouAffectArc() {
   }
 
   return (
-    <section className="dark snap-start border-b border-white/[.08] py-6" aria-label="Mind rhythm and gratitude">
-      <div className="overflow-hidden rounded-[26px] border border-violet-300/15 bg-[radial-gradient(circle_at_15%_10%,rgba(168,85,247,.13),transparent_34%),radial-gradient(circle_at_85%_88%,rgba(34,211,238,.08),transparent_34%),#050508] p-5 text-white">
+    <section className="snap-start" aria-label="Mind rhythm and gratitude">
+      <div className="pmd-surface-card overflow-hidden p-5 text-slate-900 dark:text-white">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <div className="text-[9px] font-black uppercase tracking-[.18em] text-violet-200/55">Mind Rhythm</div>
-            <h3 className="mt-1 text-xl font-black tracking-[-.035em]">{phaseTitle}</h3>
+            <div className="text-[10px] font-extrabold uppercase tracking-[.16em] text-violet-700 dark:text-violet-300">Mind Rhythm</div>
+            <h3 className="mt-1 text-xl font-black tracking-[-.035em] text-slate-900 dark:text-white">{phaseTitle}</h3>
           </div>
-          <div className="rounded-full border border-white/10 px-3 py-1.5 text-[9px] font-black text-white/45">
+          <div className="rounded-full border border-black/10 bg-slate-50 px-3 py-1.5 text-[10px] font-bold text-slate-600 dark:border-white/12 dark:bg-white/[.05] dark:text-slate-300">
             meaning &gt; compulsion
           </div>
         </div>
 
-        <Prosa kelas="mt-2 text-[11px] leading-relaxed text-white/48">{phaseCopy}</Prosa>
+        <Prosa kelas="mt-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">{phaseCopy}</Prosa>
 
-        <div className="mt-4 grid grid-cols-3 gap-2">
-          <div className="rounded-2xl border border-white/[.07] bg-white/[.025] p-3">
-            <div className="text-[9px] font-black uppercase tracking-[.12em] text-white/28">Reward</div>
-            <div className="mt-1 text-lg font-black tabular-nums">{Math.round(decision.rewardIntensity * 100)}</div>
+        <div className="mt-4 grid grid-cols-3 gap-2.5">
+          <div className="pmd-surface-grouped p-3">
+            <div className="text-[10px] font-bold uppercase tracking-[.12em] text-slate-500 dark:text-slate-400">Reward</div>
+            <div className="mt-1 text-lg font-black tabular-nums text-slate-900 dark:text-white">{Math.round(decision.rewardIntensity * 100)}</div>
           </div>
-          <div className="rounded-2xl border border-white/[.07] bg-white/[.025] p-3">
-            <div className="text-[9px] font-black uppercase tracking-[.12em] text-white/28">Novelty</div>
-            <div className="mt-1 text-lg font-black tabular-nums">{Math.round(decision.noveltyBudget * 100)}</div>
+          <div className="pmd-surface-grouped p-3">
+            <div className="text-[10px] font-bold uppercase tracking-[.12em] text-slate-500 dark:text-slate-400">Novelty</div>
+            <div className="mt-1 text-lg font-black tabular-nums text-slate-900 dark:text-white">{Math.round(decision.noveltyBudget * 100)}</div>
           </div>
-          <div className="rounded-2xl border border-white/[.07] bg-white/[.025] p-3">
-            <div className="text-[9px] font-black uppercase tracking-[.12em] text-white/28">Loop risk</div>
-            <div className="mt-1 text-lg font-black tabular-nums">{Math.round(decision.compulsionRisk * 100)}</div>
+          <div className="pmd-surface-grouped p-3">
+            <div className="text-[10px] font-bold uppercase tracking-[.12em] text-slate-500 dark:text-slate-400">Loop risk</div>
+            <div className="mt-1 text-lg font-black tabular-nums text-slate-900 dark:text-white">{Math.round(decision.compulsionRisk * 100)}</div>
           </div>
         </div>
 
         {(decision.shouldPromptGratitude || decision.phase === 'release' || decision.phase === 'calm') && (
-          <div className="mt-5 border-t border-white/[.08] pt-4">
-            <div className="text-[10px] font-black text-white/72">What helped you get here?</div>
+          <div className="mt-5 border-t border-black/10 pt-4 dark:border-white/10">
+            <div className="text-xs font-bold text-slate-800 dark:text-slate-200">What helped you get here?</div>
             <div className="mt-3 flex flex-wrap gap-2">
               {GRATITUDE_CHOICES.map(([, label]) => (
                 <button
                   key={label}
                   type="button"
                   onClick={() => chooseGratitude(label)}
-                  className={`min-h-[36px] rounded-full border px-3 text-[9px] font-black transition ${
+                  className={`min-h-[36px] rounded-full border px-3 text-[11px] font-bold transition ${
                     gratitudeChoice === label
-                      ? 'border-emerald-200/60 bg-emerald-300/15 text-emerald-100'
-                      : 'border-white/10 text-white/50 hover:text-white'
+                      ? 'border-emerald-600/50 bg-emerald-50 text-emerald-800 dark:border-emerald-400/50 dark:bg-emerald-500/20 dark:text-emerald-200'
+                      : 'border-black/10 bg-slate-50 text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:border-white/12 dark:bg-white/[.04] dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white'
                   }`}
                 >
                   {label}
@@ -194,7 +194,7 @@ export function ForYouAffectArc() {
               ))}
             </div>
             {gratitudeChoice && (
-              <div className="mt-3 text-[10px] font-bold text-emerald-200/70">
+              <div className="mt-3 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
                 Saved to Gratitude Journal · no XP, no streak bonus, no leaderboard points.
               </div>
             )}
@@ -202,25 +202,25 @@ export function ForYouAffectArc() {
         )}
 
         {decision.shouldOfferPause && (
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/[.08] pt-4">
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-black/10 pt-4 dark:border-white/10">
             <div>
-              <div className="text-[10px] font-black text-white/68">The loop is getting intense.</div>
-              <div className="mt-0.5 text-[9px] text-white/32">
+              <div className="text-xs font-bold text-slate-800 dark:text-slate-200">The loop is getting intense.</div>
+              <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                 {decision.cooldownMinutes ? `Suggested cooldown: ${decision.cooldownMinutes} min.` : 'A short pause can restore choice.'}
               </div>
             </div>
-            <button type="button" onClick={reset} className="min-h-[38px] rounded-full border border-white/12 px-4 text-[9px] font-black text-white/62 hover:text-white">
+            <button type="button" onClick={reset} className="min-h-[38px] rounded-full border border-black/12 bg-slate-50 px-4 text-[11px] font-bold text-slate-700 transition hover:bg-slate-100 hover:text-slate-900 dark:border-white/15 dark:bg-white/[.06] dark:text-slate-200 dark:hover:text-white">
               Close the loop
             </button>
           </div>
         )}
 
-        <div className="mt-4 flex items-center justify-between gap-3 text-[9px] text-white/28">
+        <div className="mt-4 flex items-center justify-between gap-3 text-[11px] text-slate-500 dark:text-slate-400">
           <span>{Math.round(session.sessionMinutes)} min session · {session.rapidLoops} recent loops</span>
-          <Link to="/gratitude" className="font-black text-violet-200/55 hover:text-violet-100">Full gratitude journal ↗</Link>
+          <Link to="/gratitude" className="font-bold text-violet-700 hover:text-violet-900 dark:text-violet-300 dark:hover:text-violet-100">Full gratitude journal ↗</Link>
         </div>
 
-        <Prosa kelas="mt-3 text-[9px] leading-relaxed text-white/24">
+        <Prosa kelas="mt-3 text-[10px] leading-relaxed text-slate-500 dark:text-slate-400">
           These are UX-state estimates, not dopamine, hormone, addiction or mental-health measurements. High loop risk reduces stimulation instead of increasing it.
         </Prosa>
       </div>

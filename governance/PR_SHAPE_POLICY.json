@@ -1,0 +1,47 @@
+{
+  "maxChangedLines": 1500,
+  "maxChangedFiles": 60,
+  "taskBoardIdPattern": "\\b(?:WP-\\d+|ENG-[A-Z0-9-]+|TASK-\\d+|D-100)\\b",
+  "generatedPaths": [
+    {
+      "pathPrefix": "governance/RELAND_TRIAGE.json",
+      "generatorScript": "scripts/qa/reland-triage.mjs"
+    },
+    {
+      "pathPrefix": "governance/OPEN_PR_TRIAGE.json",
+      "generatorScript": "scripts/qa/open-pr-triage.mjs"
+    },
+    {
+      "pathPrefix": "bodyexposure/qa_reports/",
+      "generatorScript": "bodyexposure/pipeline/rig_chain.sh"
+    },
+    {
+      "pathPrefix": "public/molecules/",
+      "generatorScript": "scripts/bangun/ambil-molekul-pubchem.mjs"
+    },
+    {
+      "pathPrefix": "public/struktur/",
+      "generatorScript": "scripts/bangun/ambil-struktur-3d.mjs"
+    },
+    {
+      "pathPrefix": "src/domains/body-exposure/data/uberonAnatomyRelations.json",
+      "generatorScript": "scripts/bangun/ambil-relasi-uberon.mjs"
+    },
+    {
+      "pathPrefix": "governance/CAPABILITY_EVIDENCE_LEDGER.json",
+      "generatorScript": "scripts/ledger/capability-ledger.mjs"
+    },
+    {
+      "pathPrefix": "docs/governance/CAPABILITY_EVIDENCE_LEDGER.md",
+      "generatorScript": "scripts/ledger/capability-ledger.mjs"
+    },
+    {
+      "pathPrefix": "public/vendor/molstar/",
+      "generatorScript": "scripts/bangun/ambil-molstar.mjs"
+    },
+    {
+      "pathPrefix": "public/vendor/rdkit/",
+      "generatorScript": "scripts/bangun/ambil-rdkit.mjs"
+    }
+  ]
+}

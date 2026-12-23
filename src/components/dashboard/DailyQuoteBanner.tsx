@@ -2,20 +2,7 @@ import { useEffect, useState } from 'react'
 import { kutipanHariIni, durasiBacaMs } from '../../lib/lifeQuotes'
 import { IconX, IconFlame } from '../icons'
 
-// "Sesuatu untuk dibawa hari ini" — muncul sekali per hari, hari kalender
-// lokal pengguna, saat sesi pertama kali masuk aplikasi. Bukan dialog yang
-// memblokir (ini bukan onboarding), dan bukan achievement toast yang hilang
-// dalam hitungan detik (kutipannya perlu dibaca, bukan sekadar dilihat) —
-// jadi ia tetap sampai ditutup sendiri atau setelah waktu baca yang wajar.
-//
-// Desain: pelajaran dari .kaca yang membasahi SELURUH kartu dengan
-// gradasi penuh spektrum — begitu setiap piksel berwarna, tombol dan
-// ikon yang duduk di atasnya kehilangan latar yang stabil untuk dibaca.
-// Di sini warnanya jadi AKSEN yang terkonsentrasi (satu bara api di
-// pojok kiri atas, satu kilau neon di pojok kanan bawah) di atas dasar
-// ruang angkasa nyaris hitam — bukan dicat rata. Tombol tutup dan avatar
-// duduk di atas alasnya sendiri yang gelap solid, terlepas dari animasi
-// warna di baliknya.
+// The daily reminder opens in place and starts its reading timer when expanded.
 const SEEN_KEY = 'pmd-quote-seen-date'
 
 function todayKey(): string {
@@ -29,6 +16,7 @@ function tandaiSudahDilihat() {
 
 export function DailyQuoteBanner() {
   const [visible, setVisible] = useState(false)
+  const [expanded, setExpanded] = useState(false)
   const quote = kutipanHariIni()
 
   useEffect(() => {
@@ -40,17 +28,14 @@ export function DailyQuoteBanner() {
     return () => clearTimeout(t)
   }, [])
 
-  // Menyingkir sendiri setelah waktu baca. Tanpa ini spanduknya menutupi
-  // sepertiga layar pertama SETIAP halaman sampai seseorang menekan ×, dan
-  // halaman yang baru dibuka kehilangan judulnya sendiri di balik kutipan.
   useEffect(() => {
-    if (!visible) return
+    if (!visible || !expanded) return
     const t = setTimeout(() => {
       setVisible(false)
       tandaiSudahDilihat()
     }, durasiBacaMs(`${quote.quote} ${quote.source}`))
     return () => clearTimeout(t)
-  }, [visible, quote.quote, quote.source])
+  }, [visible, expanded, quote.quote, quote.source])
 
   function dismiss() {
     setVisible(false)
@@ -61,69 +46,58 @@ export function DailyQuoteBanner() {
 
   return (
     // Remain in Home's content flow so the quote cannot cover the heading or
-    // primary actions on either viewport. Dismissal and the reading timer keep
-    // their existing once-per-day behavior.
+    // primary actions on either viewport. Quiet Apple hairline pill (zero rainbow border).
     <div
       data-daily-reminder="v1"
-      className="relative mt-4 flex w-full justify-center px-3 sm:px-6"
+      data-pmd-unclamped="true"
+      data-pmd-liquid="off"
+      className="relative mt-2 flex w-full justify-center px-3 sm:px-6 lg:px-8 xl:px-10"
     >
       <div
-        className="fly-in-drop pointer-events-auto relative min-h-[100px] w-full max-w-sm overflow-hidden rounded-2xl shadow-2xl"
+        className="fly-in-drop motion-reduce:animate-none! pmd-surface-card pointer-events-auto relative mx-auto w-full max-w-7xl overflow-hidden has-[details[open]]:min-h-[100px]"
         style={{
-          animation: 'fly-in-drop 0.7s cubic-bezier(0.2, 0.9, 0.25, 1.1) both',
-          background:
-            'radial-gradient(120% 100% at 6% -10%, rgba(255,102,0,0.55) 0%, transparent 46%),' +
-            'radial-gradient(90% 90% at 105% 115%, rgba(0,210,255,0.4) 0%, transparent 50%),' +
-            'radial-gradient(70% 70% at 100% -10%, rgba(157,0,255,0.3) 0%, transparent 55%),' +
-            'linear-gradient(165deg, #0a0a12 0%, #07070c 55%, #050507 100%)',
-          border: '1px solid rgba(255,255,255,0.1)',
+          animation: 'fly-in-drop 0.55s var(--ease-apple) both',
+          borderRadius: '16px',
         }}
       >
-        {/* Cincin tepi tipis yang berkilau perlahan — aksen, bukan isi. */}
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-0 rounded-2xl"
-          style={{
-            padding: 1,
-            background: 'linear-gradient(120deg, #FF6600, #FFD700, #00D2FF, #9D00FF, #FF6600)',
-            backgroundSize: '300% 100%',
-            WebkitMask: 'linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0)',
-            WebkitMaskComposite: 'xor',
-            maskComposite: 'exclude',
-            opacity: 0.5,
-            animation: 'kaca-edge-aurora 9s linear infinite',
-          }}
-        />
-
         <button
+          type="button"
+          data-pmd-native="true"
           onClick={dismiss}
           aria-label="Dismiss"
-          className="absolute right-2 top-2 z-10 grid h-11 w-11 place-items-center rounded-full border border-white/15 bg-black/60 text-white/90 backdrop-blur-sm transition hover:bg-black/80 hover:text-white"
+          className="absolute right-1.5 top-0.5 z-10 grid h-11 w-11 cursor-pointer place-items-center rounded-full transition-colors hover:bg-black/5 dark:hover:bg-white/10"
+          style={{ color: 'var(--text-tertiary)' }}
         >
           <IconX size={13} />
         </button>
 
-        <div className="relative flex min-h-[60px] gap-2.5 p-3 pr-16">
-          <span
-            aria-hidden
-            className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full border border-white/15 bg-black/50"
-            style={{ boxShadow: '0 0 14px rgba(255,140,0,0.5)' }}
+        <details onToggle={(event) => setExpanded(event.currentTarget.open)} className="relative px-4 pr-12">
+          <summary
+            className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-xs font-semibold sm:text-sm"
+            style={{ color: 'var(--text-primary)' }}
           >
-            <IconFlame size={14} className="text-amber-400" />
-          </span>
-          <div className="min-w-0">
-            {/* Baris label dibuang: "Today's reminder" tidak menambah apa pun
-                di atas kutipan yang jelas-jelas sebuah kutipan, dan barisnya
-                ikut mendorong kartunya melewati sepertiga layar. */}
+            <IconFlame size={15} className="shrink-0 text-amber-500" aria-hidden="true" />
+            <span>Daily quote</span>
+            <span className="hidden text-xs font-normal text-slate-400 dark:text-slate-500 sm:inline">· Tap to read today&rsquo;s reflection</span>
+          </summary>
+          <div className="pb-3.5">
             <p
-              className="text-[13px] font-bold leading-snug text-white"
-              style={{ display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
+              className="text-xs leading-relaxed sm:text-sm"
+              style={{
+                color: 'var(--text-primary)',
+                display: '-webkit-box',
+                WebkitLineClamp: 3,
+                WebkitBoxOrient: 'vertical',
+                overflow: 'hidden',
+              }}
             >
               “{quote.quote}”
             </p>
-            <p className="mt-1 truncate text-[10px] font-semibold text-white/55">— {quote.source}</p>
+            <p className="mt-1.5 text-xs" style={{ color: 'var(--text-tertiary)' }}>
+              — {quote.source}
+            </p>
           </div>
-        </div>
+        </details>
       </div>
     </div>
   )

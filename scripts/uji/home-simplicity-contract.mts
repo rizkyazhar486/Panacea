@@ -30,12 +30,12 @@ assert.match(deck, /group\.items\.map\(/, 'The full capability index must remain
 assert.match(deck, /gabungKatalog\(FITUR_DARI_HUB, NAV_UNTUK_PENGATURAN\)/,
   'Simplifying the surface must not drop menu-only destinations')
 
-// Category count is intentionally bounded while all seven categories share one
+// The superpage count is fixed at four while all of them share one
 // canonical human-state source.
 assert.deepEqual(
   SUPER_PAGES.map((space) => space.id),
-  ['human', 'health', 'clinical', 'explore', 'simulate', 'records', 'for-you'],
-  'the primary product model drifted away from the seven category pages',
+  ['home', 'body', 'clinical', 'for-you'],
+  'the primary product model drifted away from the four superpages',
 )
 assert.equal(
   SUPER_PAGES.every((space) => space.stateSource === 'canonical-human-state'),
@@ -47,4 +47,4 @@ assert.match(workspace, /<SuperPageLauncher \/>/,
 assert.doesNotMatch(workspace, /data-panacea-primary-nav/,
   'a persistent bottom navigation dock returned and competes with the command bar')
 
-console.log('home-simplicity-contract: focal actions + search-led discovery + seven shared-state category pages without deleting capabilities.')
+console.log('home-simplicity-contract: focal actions + search-led discovery + four shared-state superpages without deleting capabilities.')

@@ -5,7 +5,8 @@ import {
   IconHeart, IconActivity, IconDownload, IconKey, IconShield, IconCheck,
   IconTimer, IconGauge, IconChevronRight,
 } from '../../components/icons'
-import { api, backendEnabled, type SyncFinding } from '../../lib/api'
+import { SyncSignIn } from './SyncSignIn'
+import { api, GalatApi, apiBaseUrl, backendEnabled, type SyncFinding } from '../../lib/api'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -121,25 +122,61 @@ const FAQ: { q: string; a: string }[] = [
   },
 ]
 
+import { healthWebhookUrl } from '../../domains/devices/engine/healthWebhookUrl'
+
 export function HealthSyncTutorial() {
   const [url, setUrl] = useState<string | null>(null)
+  const [linkStatus, setLinkStatus] = useState<'loading' | 'ready' | 'revoked' | 'error' | 'session' | 'unavailable'>(backendEnabled ? 'loading' : 'unavailable')
+  const [linkBusy, setLinkBusy] = useState(false)
 
-  useEffect(() => {
-    if (!backendEnabled) return
-    api.getHealthWebhookToken()
-      .then((token) => setUrl(`${(import.meta.env.VITE_API_URL as string)?.replace(/\/$/, '') || ''}/api/health-webhook/${token}`))
-      .catch(() => {})
+  const loadPrivateSyncLink = useCallback(async () => {
+    if (!backendEnabled) {
+      setUrl(null)
+      setLinkStatus('unavailable')
+      return
+    }
+    setLinkStatus('loading')
+    try {
+      const peek = await api.peekHealthWebhookToken()
+      if (!peek.token) {
+        setUrl(null)
+        setLinkStatus('revoked')
+        return
+      }
+      // Nama `token` dipertahankan: scripts/uji/health-webhook-url.mts mewajibkan satu pembangun URL pada pola ini.
+      const token = peek.token
+      const nextUrl = healthWebhookUrl(apiBaseUrl, token)
+      if (!nextUrl) throw new Error('Invalid API origin or sync token')
+      setUrl(nextUrl)
+      setLinkStatus('ready')
+    } catch (error) {
+      setUrl(null)
+      setLinkStatus(error instanceof GalatApi && error.status === 401 ? 'session' : 'error')
+    }
   }, [])
+
+  useEffect(() => { void loadPrivateSyncLink() }, [loadPrivateSyncLink])
 
   // Diagnosis of what has ACTUALLY been arriving. Without this the only way to
   // find a wrong exporter setting is to read the config file by hand — the
   // server sees every delivery and can name the setting itself.
   const [diag, setDiag] = useState<{ findings: SyncFinding[]; deliveries: number; lastAt: string | null } | null>(null)
+  const [diagErr, setDiagErr] = useState<'session' | 'error' | null>(null)
   const [cek, setCek] = useState(false)
 
   const jalankanDiagnosa = useCallback(() => {
     setCek(true)
-    api.syncDiagnosis().then(setDiag).catch(() => setDiag(null)).finally(() => setCek(false))
+    setDiagErr(null)
+    api.syncDiagnosis()
+      .then((res) => {
+        setDiag(res)
+        setDiagErr(null)
+      })
+      .catch((error) => {
+        setDiag(null)
+        setDiagErr(error instanceof GalatApi && error.status === 401 ? 'session' : 'error')
+      })
+      .finally(() => setCek(false))
   }, [])
 
   useEffect(() => { if (backendEnabled) jalankanDiagnosa() }, [jalankanDiagnosa])
@@ -204,8 +241,11 @@ export function HealthSyncTutorial() {
             </div>
           </>
         )}
-        {!diag && !cek && (
-          <p className="mt-3 text-[12px] text-neutral-500">Diagnosis is not available yet. Make sure you are signed in.</p>
+        {!diag && !cek && diagErr === 'error' && (
+          <p className="mt-3 text-[12px] text-rose-700 dark:text-rose-300" role="alert">Sync diagnosis could not be loaded right now; try checking again.</p>
+        )}
+        {!diag && !cek && diagErr !== 'error' && (
+          <p className="mt-3 text-[12px] text-neutral-500">Diagnosis is not available yet; sign in to check recorded deliveries.</p>
         )}
       </Card>
 
@@ -268,17 +308,70 @@ export function HealthSyncTutorial() {
       </Card>
 
       {/* Live link preview, if logged in with backend enabled */}
-      {backendEnabled && (
-        <Card className="!p-5">
+      <Card className="!p-5">
           <SectionTitle icon={<IconKey size={20} />} title="Your Private Sync Link" subtitle="For step 2 — copy this into the app" />
           <div className="mt-2 rounded-xl bg-neutral-50 p-3 font-mono text-[11px] text-neutral-600 break-all">
-            {url ?? 'Loading…'}
+            {url ?? (linkStatus === 'loading' ? 'Loading…' : linkStatus === 'revoked' ? 'Private Sync Link inactive or revoked — generate a link when ready' : linkStatus === 'session' ? 'Sign-in required' : linkStatus === 'error' ? 'Unable to load Private Sync Link' : 'Backend connection is not configured')}
           </div>
+          {(linkStatus === 'ready' || linkStatus === 'revoked') && (
+            <div className="mt-2.5 flex flex-wrap gap-2" data-apple-health-link-controls="v1">
+              <button
+                type="button"
+                disabled={linkBusy}
+                onClick={() => {
+                  setLinkBusy(true)
+                  void api.rotateHealthWebhookToken()
+                    .then((tok) => {
+                      const nextUrl = healthWebhookUrl(apiBaseUrl, tok)
+                      if (nextUrl) {
+                        setUrl(nextUrl)
+                        setLinkStatus('ready')
+                        jalankanDiagnosa()
+                      }
+                    })
+                    .catch(() => setLinkStatus('error'))
+                    .finally(() => setLinkBusy(false))
+                }}
+                className="min-h-11 rounded-xl border border-neutral-300 bg-white px-3 text-xs font-bold text-neutral-800 disabled:opacity-50"
+              >
+                {linkStatus === 'revoked' ? 'Generate Private Sync Link' : 'Rotate Link'}
+              </button>
+              {linkStatus === 'ready' && (
+                <button
+                  type="button"
+                  disabled={linkBusy}
+                  onClick={() => {
+                    setLinkBusy(true)
+                    void api.revokeHealthWebhookToken()
+                      .then(() => {
+                        setUrl(null)
+                        setLinkStatus('revoked')
+                        jalankanDiagnosa()
+                      })
+                      .catch(() => setLinkStatus('error'))
+                      .finally(() => setLinkBusy(false))
+                  }}
+                  className="min-h-11 rounded-xl border border-rose-300 bg-rose-50 px-3 text-xs font-bold text-rose-800 disabled:opacity-50"
+                >
+                  Revoke Private Link
+                </button>
+              )}
+            </div>
+          )}
+          {linkStatus === 'session' && <SyncSignIn />}
+          {linkStatus === 'error' && (
+            <div role="alert" className="mt-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-[12px] text-rose-700">
+              Panaceamed could not retrieve your account's sync token. Confirm that you are signed in, then try again.
+              <button onClick={() => void loadPrivateSyncLink()} className="ml-2 font-bold underline">Try again</button>
+            </div>
+          )}
+          {linkStatus === 'unavailable' && (
+            <p className="mt-2 text-[12px] text-amber-700">The backend API is not configured for this site, so a private link cannot be generated.</p>
+          )}
           <Link to="/health-data">
             <Button className="mt-3 w-full">Open the Health Data Page <IconChevronRight size={16} /></Button>
           </Link>
         </Card>
-      )}
 
       {/* Privacy note */}
       <Card className="!p-5 !bg-brand-50 !border-brand/20">

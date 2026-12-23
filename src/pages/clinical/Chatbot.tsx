@@ -14,10 +14,13 @@ import { Portal } from '../../components/Portal'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 import { clinicalClaimDisclosure, clinicalClaimLabel, clinicalClaimMaturity } from '../../lib/clinicalClaimMaturity'
 import type { ChatMessage, EMRRecord, PlanItem } from '../../lib/types'
+import { AI_EDUCATION_LABEL, fileAnalysisMessage, uploadChatLine, uploadVisionPrompt } from '../../lib/governance/aiUploadLabel'
+import { bacaRiwayatTranskrip, hitungSalinanLama, modeRumahSakit, pastikanEksporLokalDiizinkan, simpanRiwayatTranskrip, type SesiTranskrip } from '../../lib/governance/transkripKlinisBrowser'
 
-interface ChatSession { id: string; title: string; messages: ChatMessage[]; createdAt: string }
-function getHistory(pid: string): ChatSession[] { try { const r = localStorage.getItem(`ph_${pid}`); return r ? JSON.parse(r) : [] } catch { return [] } }
-function saveHistory(pid: string, s: ChatSession[]) { localStorage.setItem(`ph_${pid}`, JSON.stringify(s)) }
+type ChatSession = SesiTranskrip
+// Riwayat dan ekspor lewat kebijakan transkrip: di mode RS keduanya tidak menyentuh peramban.
+const getHistory = bacaRiwayatTranskrip
+const saveHistory = simpanRiwayatTranskrip
 function makeTitle(msgs: ChatMessage[]): string { const f = msgs.find(m => m.role === 'user'); return f ? (f.content.length > 50 ? f.content.slice(0, 50) + '…' : f.content) : 'New conversation' }
 function groupByDate(sessions: ChatSession[]) {
   const now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime(), yesterday = today - 864e5
@@ -174,7 +177,8 @@ function autoObjective(messages: ChatMessage[], latest?: PatientContext['latestV
 
 const QUICK_REPLIES = ['Explain in more detail', 'Provide alternative management options', 'What supporting tests are recommended?', 'What red flags should I watch for?']
 
-export function Chatbot() {
+/** `embedded`: rendered inside the floating Eden panel, so it fills the panel instead of the page. */
+export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
   const store = useStore()
   const { state, activePatient, setChat, saveRecord } = store
   const nav = useNavigate()
@@ -200,6 +204,8 @@ export function Chatbot() {
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [price, setPrice] = useState(5)
   const [topup, setTopup] = useState(false)
+  const rs = modeRumahSakit()
+  const [salinanLama] = useState(() => (rs ? hitungSalinanLama() : 0))
 
   useEffect(() => { setHistory(getHistory(activePatient.id)) }, [activePatient.id])
   useEffect(() => { scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' }) }, [messages, busy, consulting])
@@ -248,7 +254,7 @@ export function Chatbot() {
     if (!file) return; setShowAttach(false); setAnalyzing(true); setError('')
     try {
       const dataUrl = await readAsDataUrl(await compressImage(file, 1280, 0.85))
-      setChat(activePatient.id, [...messages, { id: uid(), role: 'user', content: `🖼️ Uploading image: ${file.name}`, at: new Date().toISOString() }])
+      setChat(activePatient.id, [...messages, { id: uid(), role: 'user', content: uploadChatLine('image', file.type), at: new Date().toISOString() }])
       const r = await api.aiVision(dataUrl, 'Describe visible structures in this medical teaching image for education only. Describe only visible/objective features. Do not diagnose, stage, measure lesions, give a differential, or give treatment advice. Do not invent palpation findings, vital signs, laboratory values, lymph-node findings, or other unseen data. If the image is unclear, say so.')
       setChat(activePatient.id, (state.chats[activePatient.id] ?? messages).concat({ id: uid(), role: 'assistant', content: `🖼️ **Image description (educational draft)**\n\n${r.text}\n\n_Technical output — not clinician-reviewed or clinically validated._`, at: new Date().toISOString() }))
     } catch { setError('Failed to analyze the image.') } finally { setAnalyzing(false) }
@@ -258,19 +264,37 @@ export function Chatbot() {
     if (!file) return; setShowAttach(false); setAnalyzing(true); setError('')
     try {
       const dataUrl = await readAsDataUrl(file)
-      setChat(activePatient.id, [...messages, { id: uid(), role: 'user', content: `📎 Uploading file: ${file.name}`, at: new Date().toISOString() }])
-      const r = await api.aiVision(dataUrl, `Read and analyze the contents of this file ${file.name}.`)
-      setChat(activePatient.id, (state.chats[activePatient.id] ?? messages).concat({ id: uid(), role: 'assistant', content: `📎 **File Analysis**\n\n${r.text}`, at: new Date().toISOString() }))
+      setChat(activePatient.id, [...messages, { id: uid(), role: 'user', content: uploadChatLine('file', file.type), at: new Date().toISOString() }])
+      const r = await api.aiVision(dataUrl, uploadVisionPrompt(file.type))
+      setChat(activePatient.id, (state.chats[activePatient.id] ?? messages).concat({ id: uid(), role: 'assistant', content: fileAnalysisMessage(r.text), at: new Date().toISOString() }))
     } catch { setError('Failed to analyze the file.') } finally { setAnalyzing(false) }
   }
 
+  const consultKeyRef = useRef<{ sig: string; key: string } | null>(null)
   async function deepConsult() {
-    if (messages.length === 0) return; setConsulting(true); setError(''); setTopup(false)
+    if (consulting || messages.length === 0) return
+    setConsulting(true); setError(''); setTopup(false)
+    const payload = messages.map((m) => ({ role: m.role, content: m.content }))
+    const sig = JSON.stringify(payload)
+    let idemKey = consultKeyRef.current?.sig === sig ? consultKeyRef.current.key : ''
+    if (!idemKey) {
+      const bytes = new Uint8Array(12)
+      crypto.getRandomValues(bytes)
+      idemKey = `aic_${Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')}`
+      consultKeyRef.current = { sig, key: idemKey }
+    }
     try {
-      const r = await api.aiConsult(messages.map((m) => ({ role: m.role, content: m.content })))
+      const r = await api.aiConsult(payload, idemKey)
+      consultKeyRef.current = null
       store.syncWalletBalance(r.balance)
       setChat(activePatient.id, [...messages, { id: uid(), role: 'assistant', content: `🩺 **In-Depth Consultation** _(−${r.charged} PNC · ${r.balance} remaining)_\n\n${r.text}`, at: new Date().toISOString() }])
-    } catch (e) { if (String(e instanceof Error ? e.message : e).includes('insufficient_balance')) setTopup(true); else setError('Failed to run the in-depth consultation.') } finally { setConsulting(false) }
+    } catch (e) {
+      const m = String(e instanceof Error ? e.message : e)
+      if (m.includes('insufficient_balance')) { consultKeyRef.current = null; setTopup(true) }
+      else if (m.includes('consult_in_progress')) setError('An in-depth consultation is already in progress. Please wait a moment.')
+      else if (m.includes('ai_consult_storage_unavailable')) setError('Consultation billing storage is temporarily unavailable. No PNC was charged.')
+      else setError('Failed to run the in-depth consultation.')
+    } finally { setConsulting(false) }
   }
 
   async function send() {
@@ -357,6 +381,7 @@ export function Chatbot() {
 
   function exportChat() {
     if (messages.length === 0) return
+    try { pastikanEksporLokalDiizinkan() } catch (e) { setError((e as Error).message); return }
     let text = `Anamnesis Chat — ${activePatient.name}\nDate: ${new Date().toLocaleDateString('en-US')}\n${'═'.repeat(50)}\n\n`
     for (const m of messages) { const t = m.at ? new Date(m.at).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : ''; text += `[${t}] ${m.role === 'user' ? '👤 Patient' : '🤖 AI'}:\n${m.content.replace(/[*_#>`~]/g, '')}\n\n` }
     void simpanTeks(text, `chat-${activePatient.name}-${hariIni()}.txt`, 'text/plain;charset=utf-8', 'Chat transcript')
@@ -376,7 +401,7 @@ export function Chatbot() {
   const lastMsgIsAi = messages.length > 0 && messages[messages.length - 1].role === 'assistant'
 
   return (
-    <div className="flex h-[calc(100vh-140px)] min-h-[500px] flex-col">
+    <div className={embedded ? 'flex h-full min-h-0 flex-col' : 'flex h-[calc(100vh-140px)] min-h-[500px] flex-col'}>
       <div className="flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-[12px] leading-snug text-amber-800">
         <span className="mt-0.5 shrink-0">⚕️</span>
         <span><b>Important:</b> This AI is <b>educational &amp; supportive</b>, not a replacement for a doctor. In an emergency, use <b>Emergency SOS</b> immediately.</span>
@@ -393,17 +418,23 @@ export function Chatbot() {
         {/* Header */}
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-black/5 px-5 py-3">
           <div className="flex items-center gap-2.5">
-            <button onClick={() => setShowHistory(true)} title="Chat history" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-neutral-200 text-neutral-500 transition hover:border-brand hover:text-brand-dark">📜</button>
+            {!rs && <button onClick={() => setShowHistory(true)} title="Chat history" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-neutral-200 text-neutral-500 transition hover:border-brand hover:text-brand-dark">📜</button>}
             <IconChat className="text-brand" size={20} />
             <div>
               <div className="font-bold">Anamnesis Assistant</div>
               <div className="text-xs text-neutral-500">Educational interview draft — not a clinically validated Panacea decision</div>
+              {rs && (
+                <div className="text-xs text-neutral-600" data-testid="hospital-transcript-notice">
+                  Hospital mode: this conversation is not saved in this browser and cannot be exported. Document in SOAP/EMR.
+                  {salinanLama > 0 && ` Older copies for ${salinanLama} patient(s) remain on this browser; ask your administrator.`}
+                </div>
+              )}
             </div>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
             <Badge tone={keyed ? 'brand' : 'high'}>{keyed ? 'AI Active' : 'AI Limited'}</Badge>
             <Button variant="outline" onClick={startNewChat} disabled={messages.length === 0}>➕ New Chat</Button>
-            <Button variant="outline" onClick={exportChat} disabled={messages.length === 0}>📥 Export</Button>
+            {!rs && <Button variant="outline" onClick={exportChat} disabled={messages.length === 0}>📥 Export</Button>}
             {backendEnabled && (
               <Button variant="outline" onClick={deepConsult} disabled={consulting || messages.length === 0}>
                 <IconSparkle size={16} />{consulting ? 'Analyzing…' : `${price} PNC`}
@@ -626,6 +657,7 @@ function Bubble({ msg, isLastAi, copiedId, feedback, onCopy, onFeedback, onRegen
         <div className="rounded-2xl rounded-tl-sm bg-neutral-50 px-4 py-3 text-sm leading-relaxed text-ink">
           <RenderContent text={msg.content} />
         </div>
+        <p className="mt-1.5 pl-1 text-xs font-semibold text-neutral-600" data-ai-education-label="v1">{AI_EDUCATION_LABEL}</p>
         <p className="mt-1 pl-1 text-[10px] text-neutral-500" data-clinical-claim-maturity={maturity}>
           {clinicalClaimLabel(maturity)} · {clinicalClaimDisclosure(maturity)}
         </p>

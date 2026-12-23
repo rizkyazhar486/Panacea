@@ -1,11 +1,15 @@
-import { useRef, useState } from 'react'
+import { lazy, Suspense, useRef, useState } from 'react'
 import { Prosa } from '../../components/Prosa'
 import { hariIni } from '../../lib/tanggal'
-import { Card, SectionTitle, Field, inputClass, Badge } from '../../components/ui'
+import { Card, SectionTitle, Field, inputClass, Badge, SearchableSelect } from '../../components/ui'
 import { IconMoon, IconLeaf, IconActivity } from '../../components/icons'
 import { VideoGallery } from '../../components/VideoGallery'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 import { getHealthCache, hasHealth } from '../../lib/profile'
+
+const HolisticRecoveryModalities = lazy(() =>
+  import('../../components/HolisticRecoveryModalities').then((m) => ({ default: m.HolisticRecoveryModalities })),
+)
 
 type RecoveryType = 'surgery' | 'injury' | 'illness' | 'overtraining'
 
@@ -283,9 +287,9 @@ export function Recovery() {
         <BatasKlaimKesehatan permukaan="wellness.recovery" />
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Recovery Type">
-            <select className={inputClass} value={p.type} onChange={(e) => upd({ type: e.target.value as RecoveryType })}>
+            <SearchableSelect className={inputClass} value={p.type} onChange={(e) => upd({ type: e.target.value as RecoveryType })}>
               {Object.entries(TYPE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-            </select>
+            </SearchableSelect>
           </Field>
           <Field label="Start Date">
             <input className={inputClass} type="date" value={p.startDate} onChange={(e) => upd({ startDate: e.target.value })} />
@@ -324,6 +328,9 @@ export function Recovery() {
       </Card>
 
       <SleepScoreCard />
+      <Suspense fallback={null}>
+        <HolisticRecoveryModalities />
+      </Suspense>
       <MeditationCard />
     </div>
   )

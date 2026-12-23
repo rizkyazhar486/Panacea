@@ -3,6 +3,10 @@ import { clinicalForOrgan, AUDIENCES, type Audience, type OrganPenyakit, type Or
 import { api, type PubmedArticle } from '../../lib/api'
 import { penjelasanOrgan, type KelainanBawaan } from '../../lib/organExplain'
 import type { AnatomyLayer } from '../../components/Body3D'
+import { OrganBiometricOverlayCard } from '../../domains/body-exposure/ui/OrganBiometricOverlayCard'
+import { CardiopulmonaryCouplingDeck } from '../../domains/body-exposure/ui/CardiopulmonaryCouplingDeck.tsx'
+import { SoftTissueBiomechanicsDeck } from '../../domains/body-exposure/ui/SoftTissueBiomechanicsDeck.tsx'
+import { NeuroFascicularReflexDeck } from '../../domains/body-exposure/ui/NeuroFascicularReflexDeck.tsx'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Isi klinis satu organ, terbuka SEKETIKA saat organnya diketuk di figur 3D.
@@ -67,19 +71,35 @@ function Daftar({ judul, isi, nomor }: { judul: string; isi?: string[]; nomor?: 
 function DetailPenyakit({ d, audience }: { d: OrganPenyakit; audience: Audience }) {
   const n = d.note
   const [artikel, setArtikel] = useState<PubmedArticle[] | null>(null)
+  const [artikelErr, setArtikelErr] = useState(false)
   const [memuat, setMemuat] = useState(false)
   const perluLiteratur = audience === 'professional' || audience === 'specialist'
+
+  useEffect(() => {
+    setArtikel(null)
+    setArtikelErr(false)
+  }, [d.nama])
 
   // Literatur diambil hanya untuk tingkat yang memang menampilkannya, dan
   // hanya sekali per penyakit yang dibuka — bukan untuk seluruh daftar.
   useEffect(() => {
-    if (!perluLiteratur || artikel !== null) return
+    if (!perluLiteratur || artikel !== null || artikelErr) return
+    let live = true
     setMemuat(true)
     api.searchPubmed(`${d.nama} review`)
-      .then((r) => setArtikel(r.articles))
-      .catch(() => setArtikel([]))
-      .finally(() => setMemuat(false))
-  }, [perluLiteratur, d.nama, artikel])
+      .then((r) => {
+        if (!live) return
+        setArtikelErr(false)
+        setArtikel(r.articles)
+      })
+      .catch(() => {
+        if (!live) return
+        setArtikelErr(true)
+        setArtikel(null)
+      })
+      .finally(() => { if (live) setMemuat(false) })
+    return () => { live = false }
+  }, [perluLiteratur, d.nama, artikel, artikelErr])
 
   if (!n) {
     return (
@@ -158,7 +178,10 @@ function DetailPenyakit({ d, audience }: { d: OrganPenyakit; audience: Audience 
         <div>
           <div className="t-mikro font-bold uppercase tracking-wide text-neutral-500">Current literature (PubMed, live)</div>
           {memuat && <p className="mt-0.5 text-xs text-neutral-500">Fetching indexed papers…</p>}
-          {artikel && artikel.length === 0 && !memuat && (
+          {artikelErr && !memuat && (
+            <p className="mt-0.5 text-xs text-amber-700 dark:text-amber-300" role="alert">Literature lookup failed right now, so PubMed availability is unknown.</p>
+          )}
+          {artikel && artikel.length === 0 && !memuat && !artikelErr && (
             <p className="mt-0.5 text-xs text-neutral-500">No PubMed results returned for this term right now.</p>
           )}
           {artikel && artikel.length > 0 && (
@@ -266,6 +289,11 @@ export function OrganClinicalPanel({ organKey, organLabel, onLocate, audienceLua
 
   return (
     <div className="space-y-3">
+      {organKey === 'heart' && (
+        <a className="block rounded-xl bg-slate-950 p-3 font-bold text-teal-200" href="#/knowledge-bridge?session=koroner">
+          Konsultasi visual · Jantung koroner →
+        </a>
+      )}
       {!audienceLuar && (
       <div>
         <div className="-mx-1 flex gap-1 overflow-x-auto rounded-xl bg-neutral-100 p-1 dark:bg-white/5">
@@ -285,6 +313,46 @@ export function OrganClinicalPanel({ organKey, organLabel, onLocate, audienceLua
         </div>
         <p className="mt-1 text-[10.5px] text-neutral-400">{AUDIENCES.find((a) => a.key === audience)?.hint}</p>
       </div>
+      )}
+
+      {/* Bedside Canonical Patient Observation Overlay (AI-EMR / Vitals / Labs) */}
+      <OrganBiometricOverlayCard organKey={organKey} organLabel={organLabel} />
+
+      {/* 4D Cardiopulmonary Hemodynamics & Elastance Deck for Heart / Lungs */}
+      {['heart', 'lungs', 'jantung', 'paru'].includes(organKey.toLowerCase()) && (
+        <div style={{ marginTop: '8px' }}>
+          <CardiopulmonaryCouplingDeck />
+        </div>
+      )}
+
+      {/* 4D Cranial Nerve Reflex Arcs & Tractography Deficit Deck */}
+      {['brain', 'otak', 'spinal', 'medula', 'nervous', 'saraf'].some((k) => organKey.toLowerCase().includes(k)) && (
+        <div style={{ marginTop: '8px' }}>
+          <NeuroFascicularReflexDeck />
+        </div>
+      )}
+
+      {/* 4D Soft-Tissue Biomechanics & Viscoelastic Continuum Deck */}
+      {['liver', 'hati', 'spleen', 'limpa', 'kidney', 'ginjal', 'stomach', 'lambung', 'pancreas', 'pankreas', 'bladder', 'kandung kemih', 'lungs', 'paru'].includes(organKey.toLowerCase()) && (
+        <div style={{ marginTop: '8px' }}>
+          <SoftTissueBiomechanicsDeck
+            initialOrganId={
+              organKey.toLowerCase().includes('liver') || organKey.toLowerCase().includes('hati')
+                ? 'liver_normal'
+                : organKey.toLowerCase().includes('spleen') || organKey.toLowerCase().includes('limpa')
+                  ? 'spleen_normal'
+                  : organKey.toLowerCase().includes('kidney') || organKey.toLowerCase().includes('ginjal')
+                    ? 'kidney_cortex'
+                    : organKey.toLowerCase().includes('stomach') || organKey.toLowerCase().includes('lambung')
+                      ? 'stomach_wall'
+                      : organKey.toLowerCase().includes('pancreas') || organKey.toLowerCase().includes('pankreas')
+                        ? 'pancreas'
+                        : organKey.toLowerCase().includes('bladder') || organKey.toLowerCase().includes('kandung')
+                          ? 'urinary_bladder'
+                          : 'lung_parenchyma'
+            }
+          />
+        </div>
       )}
 
       {/* Penjelasan organnya lebih dulu. Membuka tiroid atau mata dulu tidak

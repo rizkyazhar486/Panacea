@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Card, SectionTitle } from '../ui'
+import { Card, SectionTitle, SearchableSelect } from '../ui'
 import { IconHeart, IconBell, IconTimer } from '../icons'
 import { api, backendEnabled } from '../../lib/api'
 import { pushSupported, pushStatus, type PushStatus } from '../../lib/push'
@@ -229,13 +229,13 @@ export function HealthAlertSettings() {
                 )}
                 <div className="flex flex-wrap items-center gap-2">
                   <label className="text-[12px] font-bold text-neutral-600 dark:text-neutral-300">How many minutes ahead to remind you</label>
-                  <select
+                  <SearchableSelect
                     value={String(prefs.sleepLeadMin ?? 30)}
                     onChange={(e) => save({ sleepLeadMin: Number(e.target.value) })}
                     className="rounded-lg border border-neutral-200 bg-white px-2 py-1 text-sm font-bold dark:border-white/10 dark:bg-white/5 dark:text-white"
                   >
                     {[0, 15, 30, 45, 60, 90].map((m) => <option key={m} value={m}>{m === 0 ? 'on time' : `${m} min`}</option>)}
-                  </select>
+                  </SearchableSelect>
                 </div>
                 <p className="text-[11px] leading-relaxed text-neutral-500">
                   What decides sleep quality most is not its length but <b>a time that stays the same every

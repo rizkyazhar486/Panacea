@@ -188,7 +188,7 @@ export function Tumpukan({ judul, anak, aksi }: { judul?: string; anak: WidgetIt
 
   const tampil = anak.map((a, i) => ({ ...a, i })).filter((a) => !kosong[a.i])
   tampilRef.current = tampil.map((t) => ({ kunci: t.kunci, i: t.i }))
-  const TINGGI_MIN = 184
+  const TINGGI_MIN = 132
   const TINGGI_MAKS = hemat ? 390 : 440
   const aktifItem = tampil[Math.min(aktif, Math.max(0, tampil.length - 1))]
 
@@ -221,7 +221,7 @@ export function Tumpukan({ judul, anak, aksi }: { judul?: string; anak: WidgetIt
       frame = requestAnimationFrame(() => {
         const first = el.firstElementChild as HTMLElement | null
         const alami = first ? Math.max(first.scrollHeight, first.getBoundingClientRect().height) : el.scrollHeight
-        if (alami > 0) setTinggi(Math.min(TINGGI_MAKS, Math.max(TINGGI_MIN, alami + 32)))
+        if (alami > 0) setTinggi(Math.min(TINGGI_MAKS, Math.max(TINGGI_MIN, alami + 18)))
         frame = 0
       })
     }
@@ -344,30 +344,37 @@ export function Tumpukan({ judul, anak, aksi }: { judul?: string; anak: WidgetIt
       style={cssVars}
       aria-label={judul || 'Widgets'}
     >
-      <div className="widget-instrument-head-v5">
-        <div className="widget-instrument-id-v5">
-          <span className="widget-instrument-icon-v5" aria-hidden>{meta.icon}</span>
-          <div className="widget-instrument-copy-v5">
-            <div className="widget-instrument-kicker-v5">{meta.kicker}</div>
-            <div className="widget-instrument-title-row-v5">
-              <h2 className="widget-instrument-title-v5">{meta.name}</h2>
-              <span className="widget-instrument-state-v5">{judul || 'Summary'}</span>
+      {tampil.length > 0 && (
+        <div className="widget-instrument-head-v5">
+          <div className="widget-instrument-id-v5">
+            <span className="widget-instrument-icon-v5" aria-hidden>{meta.icon}</span>
+            <div className="widget-instrument-copy-v5">
+              <div className="widget-instrument-kicker-v5">{judul || 'Summary'} · {meta.kicker}</div>
+              <div className="widget-instrument-title-row-v5">
+                <h2 className="widget-instrument-title-v5">{meta.name}</h2>
+              </div>
             </div>
           </div>
+          <div className="widget-instrument-tools-v5">
+            <span className="widget-instrument-count-v5" aria-label={`Widget ${aktif + 1} of ${Math.max(1, tampil.length)}`}>
+              {Math.min(aktif + 1, Math.max(1, tampil.length))}/{Math.max(1, tampil.length)}
+            </span>
+            {aksi && <div className="widget-instrument-edit-v5">{aksi}</div>}
+          </div>
         </div>
-        <div className="widget-instrument-tools-v5">
-          <span className="widget-instrument-count-v5" aria-label={`Widget ${aktif + 1} of ${Math.max(1, tampil.length)}`}>
-            {Math.min(aktif + 1, Math.max(1, tampil.length))}/{Math.max(1, tampil.length)}
-          </span>
-          {aksi && <div className="widget-instrument-edit-v5"><span aria-hidden>⚙</span><span>{aksi}</span></div>}
-        </div>
-      </div>
+      )}
 
-      <div className="widget-instrument-shell-v5">
+      {tampil.length === 0 && aksi && (
+        <div className="flex justify-end px-0.5">
+          <div className="widget-instrument-edit-v5">{aksi}</div>
+        </div>
+      )}
+
+      <div className={tampil.length > 0 ? 'widget-instrument-shell-v5' : 'hidden'}>
         <div
           ref={wadah}
           className="widget-instrument-scroll-v5"
-          style={{ height: tinggi, minHeight: TINGGI_MIN }}
+          style={tampil.length > 0 ? { height: tinggi, minHeight: TINGGI_MIN } : { height: 0, minHeight: 0 }}
         >
           {anak.map((a, i) => (
             <div
@@ -389,7 +396,7 @@ export function Tumpukan({ judul, anak, aksi }: { judul?: string; anak: WidgetIt
 
       {tampil.length > 1 && (
         <div className="widget-instrument-foot-v5" aria-label="Widget navigation">
-          <button type="button" className="widget-instrument-nav-v5" onClick={() => ke(aktif - 1)} disabled={aktif <= 0} aria-label="Previous widget">‹</button>
+          <button type="button" data-pmd-native="true" className="widget-instrument-nav-v5" onClick={() => ke(aktif - 1)} disabled={aktif <= 0} aria-label="Previous widget">‹</button>
           <div className="widget-instrument-track-v5">
             {/* Titik, bukan garis kemajuan.
                 Garis hanya bisa dibaca; titik bisa ditekan, dan itu mengubah
@@ -409,6 +416,8 @@ export function Tumpukan({ judul, anak, aksi }: { judul?: string; anak: WidgetIt
                 <button
                   key={tampil[i]?.kunci ?? i}
                   type="button"
+                  data-pmd-native="true"
+                  data-touch-compact="true"
                   aria-current={i === aktif ? 'true' : undefined}
                   aria-label={`Show ${metaFor(tampil[i]?.kunci).name}`}
                   className={`widget-instrument-dot-v5${i === aktif ? ' is-active' : ''}`}
@@ -418,7 +427,7 @@ export function Tumpukan({ judul, anak, aksi }: { judul?: string; anak: WidgetIt
             </div>
             <span className="widget-instrument-label-v5">Next · {nextMeta.name}</span>
           </div>
-          <button type="button" className="widget-instrument-nav-v5" onClick={() => ke(aktif + 1)} disabled={aktif >= tampil.length - 1} aria-label="Next widget">›</button>
+          <button type="button" data-pmd-native="true" className="widget-instrument-nav-v5" onClick={() => ke(aktif + 1)} disabled={aktif >= tampil.length - 1} aria-label="Next widget">›</button>
         </div>
       )}
     </section>

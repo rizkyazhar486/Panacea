@@ -9,39 +9,39 @@
   {
    "body": "adult_male",
    "clip": "WALK",
-   "source_sha256": "03aa529c35d347d00f23c6bd2fb8dd6ac5050818e2ed818f1e11bff6bcbbd177",
+   "source_sha256": "31ea46dc63eae512aab4303bcd2ed4df198cc508a72b7cbe7bcf0e00feaafbb7",
    "frames": 26,
    "sole_min_height_mm": {
     "L": 0,
-    "R": 0.1
+    "R": 0.4
    },
    "landmarks": {
     "heelCalcaneus": {
      "per_side": {
       "L": {
-       "min_height_mm": 0.6,
+       "min_height_mm": 0.9,
        "frames_within_window": 9,
        "stance_phases": 1
       },
       "R": {
-       "min_height_mm": 0.1,
+       "min_height_mm": 0.4,
        "frames_within_window": 5,
        "stance_phases": 1
       }
      },
      "verdict": "within",
-     "slide_rms_mm": 7.8,
+     "slide_rms_mm": 7.7,
      "slide_max_mm": 16.6
     },
     "ballMT1": {
      "per_side": {
       "L": {
-       "min_height_mm": 5.7,
+       "min_height_mm": 5.9,
        "frames_within_window": 11,
        "stance_phases": 1
       },
       "R": {
-       "min_height_mm": 8.9,
+       "min_height_mm": 9,
        "frames_within_window": 6,
        "stance_phases": 1
       }
@@ -56,22 +56,22 @@
   {
    "body": "adult_male",
    "clip": "RUN",
-   "source_sha256": "03aa529c35d347d00f23c6bd2fb8dd6ac5050818e2ed818f1e11bff6bcbbd177",
+   "source_sha256": "31ea46dc63eae512aab4303bcd2ed4df198cc508a72b7cbe7bcf0e00feaafbb7",
    "frames": 18,
    "sole_min_height_mm": {
-    "L": 0.3,
-    "R": 0
+    "L": 0,
+    "R": 0.6
    },
    "landmarks": {
     "heelCalcaneus": {
      "per_side": {
       "L": {
-       "min_height_mm": 32.3,
+       "min_height_mm": 20.9,
        "frames_within_window": 0,
        "stance_phases": 0
       },
       "R": {
-       "min_height_mm": 34.8,
+       "min_height_mm": 23.9,
        "frames_within_window": 0,
        "stance_phases": 0
       }
@@ -82,19 +82,19 @@
     "ballMT1": {
      "per_side": {
       "L": {
-       "min_height_mm": 17.5,
-       "frames_within_window": 0,
-       "stance_phases": 0
+       "min_height_mm": 5.5,
+       "frames_within_window": 3,
+       "stance_phases": 1
       },
       "R": {
-       "min_height_mm": 13.9,
-       "frames_within_window": 1,
-       "stance_phases": 0
+       "min_height_mm": 6.2,
+       "frames_within_window": 3,
+       "stance_phases": 1
       }
      },
      "verdict": "within",
-     "slide_rms_mm": 2.4,
-     "slide_max_mm": 3.3
+     "slide_rms_mm": 4.5,
+     "slide_max_mm": 6
     }
    },
    "measurable": true
@@ -102,8 +102,55 @@
   {
    "body": "vhf_denver_ct_adult_female",
    "clip": "WALK",
-   "source_sha256": "7ec5ae004e6dca96f93cbb85b297e32d6a1d128980cdaa4af42a1d51eb574e32",
+   "source_sha256": "c91509620a4a777bc2b2e1d3b40349f7dd233939957dc2e6efc74a6aab9d1719",
    "frames": 26,
+   "sole_min_height_mm": {
+    "L": 0.8,
+    "R": 0
+   },
+   "landmarks": {
+    "heelCalcaneus": {
+     "per_side": {
+      "L": {
+       "min_height_mm": 0.9,
+       "frames_within_window": 10,
+       "stance_phases": 1
+      },
+      "R": {
+       "min_height_mm": 1,
+       "frames_within_window": 7,
+       "stance_phases": 2
+      }
+     },
+     "verdict": "within",
+     "slide_rms_mm": 5.1,
+     "slide_max_mm": 9.7
+    },
+    "ballMT1": {
+     "per_side": {
+      "L": {
+       "min_height_mm": 1.8,
+       "frames_within_window": 5,
+       "stance_phases": 1
+      },
+      "R": {
+       "min_height_mm": 0.9,
+       "frames_within_window": 11,
+       "stance_phases": 1
+      }
+     },
+     "verdict": "within",
+     "slide_rms_mm": 6.2,
+     "slide_max_mm": 12.3
+    }
+   },
+   "measurable": true
+  },
+  {
+   "body": "vhf_denver_ct_adult_female",
+   "clip": "RUN",
+   "source_sha256": "c91509620a4a777bc2b2e1d3b40349f7dd233939957dc2e6efc74a6aab9d1719",
+   "frames": 18,
    "sole_min_height_mm": {
     "L": 0.2,
     "R": 0
@@ -112,63 +159,12 @@
     "heelCalcaneus": {
      "per_side": {
       "L": {
-       "min_height_mm": 0.3,
-       "frames_within_window": 10,
-       "stance_phases": 1
-      },
-      "R": {
-       "min_height_mm": 0.4,
-       "frames_within_window": 8,
-       "stance_phases": 2
-      }
-     },
-     "verdict": "exceeds",
-     "failed": [
-      "rms",
-      "peak"
-     ],
-     "slide_rms_mm": 19.4,
-     "slide_max_mm": 67.7
-    },
-    "ballMT1": {
-     "per_side": {
-      "L": {
-       "min_height_mm": 0.2,
-       "frames_within_window": 5,
-       "stance_phases": 1
-      },
-      "R": {
-       "min_height_mm": 0,
-       "frames_within_window": 13,
-       "stance_phases": 1
-      }
-     },
-     "verdict": "within",
-     "slide_rms_mm": 10.1,
-     "slide_max_mm": 24.9
-    }
-   },
-   "measurable": true
-  },
-  {
-   "body": "vhf_denver_ct_adult_female",
-   "clip": "RUN",
-   "source_sha256": "7ec5ae004e6dca96f93cbb85b297e32d6a1d128980cdaa4af42a1d51eb574e32",
-   "frames": 18,
-   "sole_min_height_mm": {
-    "L": 10.5,
-    "R": 0
-   },
-   "landmarks": {
-    "heelCalcaneus": {
-     "per_side": {
-      "L": {
-       "min_height_mm": 17.5,
+       "min_height_mm": 18,
        "frames_within_window": 0,
        "stance_phases": 0
       },
       "R": {
-       "min_height_mm": 23.6,
+       "min_height_mm": 24.2,
        "frames_within_window": 0,
        "stance_phases": 0
       }
@@ -179,19 +175,19 @@
     "ballMT1": {
      "per_side": {
       "L": {
-       "min_height_mm": 15.2,
-       "frames_within_window": 0,
-       "stance_phases": 0
+       "min_height_mm": 2.1,
+       "frames_within_window": 3,
+       "stance_phases": 1
       },
       "R": {
-       "min_height_mm": 0.7,
+       "min_height_mm": 0,
        "frames_within_window": 3,
        "stance_phases": 1
       }
      },
      "verdict": "within",
-     "slide_rms_mm": 7.5,
-     "slide_max_mm": 10.6
+     "slide_rms_mm": 2,
+     "slide_max_mm": 3.1
     }
    },
    "measurable": true

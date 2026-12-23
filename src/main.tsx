@@ -1,6 +1,12 @@
 import { StrictMode, Suspense, lazy } from 'react'
+import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
+import { registerClientPortal } from './components/ui/clientPortal'
+
+registerClientPortal(createPortal)
 import { captureFoldsPreference } from './shared/ui/foldsPreference'
+import { buatPrefetcher, hematDataAktif, pasangPrefetchTautan, prefetchSaatSenggang } from './app/prefetchRute'
+import { getUsageCounts } from './lib/usage'
 import { pasangPelaporGalat } from './lib/laporGalatKlien'
 import { API_BASE } from './lib/api'
 import { HashRouter, Routes, Route, Navigate } from 'react-router-dom'
@@ -35,7 +41,12 @@ const PusatJiwa = lazy(() => import('./pages/PusatJiwa').then((m) => ({ default:
 const PusatGizi = lazy(() => import('./pages/bodyhub/PusatGizi').then((m) => ({ default: m.PusatGizi })))
 const ClinicalScores = lazy(() => import('./pages/ClinicalScores').then((m) => ({ default: m.ClinicalScores })))
 const Translator = lazy(() => import('./pages/clinical/Translator').then((m) => ({ default: m.Translator })))
+// Eden's chat for the floating panel in the shell: handed in here because a component may not import a page.
+const EdenChat = lazy(() => import('./pages/clinical/Chatbot').then((m) => ({ default: function EdenChat() { return <m.Chatbot embedded /> } })))
 const BodyExplorer = lazy(() => import('./pages/bodyhub/BodyExplorer').then((m) => ({ default: m.BodyExplorer })))
+const SimpleHome = lazy(() => import('./domains/simple-mode').then((m) => ({ default: m.SimpleHome })))
+// The /body-exposure stage is composed in src/app (it joins the domain's stage to the shared 3D viewer).
+const BodyExposureAtlasHome = lazy(() => import('./app/BodyExposureAtlasRoute'))
 const CanonicalBody = lazy(() => import('./pages/bodyhub/CanonicalBody').then((m) => ({ default: m.CanonicalBody })))
 const FetalParcelInspector = lazy(() => import('./pages/bodyhub/FetalParcelInspector').then((m) => ({ default: m.FetalParcelInspector })))
 const Radiology = lazy(() => import('./pages/Radiology').then((m) => ({ default: m.Radiology })))
@@ -134,7 +145,7 @@ const SecondOpinion = lazy(() => import('./pages/clinical/SecondOpinion').then((
 const OrganDonorCard = lazy(() => import('./pages/clinical/OrganDonorCard').then((m) => ({ default: m.OrganDonorCard })))
 const FitnessHub = lazy(() => import('./pages/fitness/FitnessHub').then((m) => ({ default: m.FitnessHub })))
 const PusatLatihan = lazy(() => import('./pages/fitness/PusatLatihan').then((m) => ({ default: m.PusatLatihan })))
-const PusatTubuh = lazy(() => import('./pages/PusatTubuh').then((m) => ({ default: m.PusatTubuh })))
+const BodyAnalyzerPage = lazy(() => import('./app/BodyAnalyzerPage'))
 const Ikhtisar = lazy(() => import('./pages/bodyhub/Ikhtisar').then((m) => ({ default: m.Ikhtisar })))
 const Harian = lazy(() => import('./pages/bodyhub/Harian').then((m) => ({ default: m.Harian })))
 const CariSemua = lazy(() => import('./pages/CariSemua').then((m) => ({ default: m.CariSemua })))
@@ -142,6 +153,9 @@ const AturFitur = lazy(() => import('./pages/AturFitur').then((m) => ({ default:
 const AnalisisPro = lazy(() => import('./pages/fitness/AnalisisPro').then((m) => ({ default: m.AnalisisPro })))
 const BodyBattery = lazy(() => import('./pages/bodyhub/BodyBattery').then((m) => ({ default: m.BodyBattery })))
 const ClinicalHub = lazy(() => import('./pages/clinical/ClinicalHub').then((m) => ({ default: m.ClinicalHub })))
+const VisualConsultShared = lazy(() => import('./pages/clinical/VisualConsultShared').then((m) => ({ default: m.VisualConsultShared })))
+const ServiceOrchestrationHub = lazy(() => import('./pages/clinical/ServiceOrchestrationHub').then((m) => ({ default: m.ServiceOrchestrationHub })))
+const IntakePraKonsultasi = lazy(() => import('./pages/clinical/IntakePraKonsultasi').then((m) => ({ default: m.IntakePraKonsultasi })))
 const DoctorReviewChecklist = lazy(() => import('./pages/clinical/DoctorReviewChecklist').then((m) => ({ default: m.DoctorReviewChecklist })))
 const LabResultReview = lazy(() => import('./pages/clinical/LabResultReview').then((m) => ({ default: m.LabResultReview })))
 const DoctorBodyReview = lazy(() => import('./pages/bodyhub/DoctorBodyReview').then((m) => ({ default: m.DoctorBodyReview })))
@@ -157,6 +171,8 @@ const DataLabAdvanced = lazy(() => import('./pages/bodyhub/DataLabAdvanced').the
 const BioSimulators = lazy(() => import('./pages/longevity/BioSimulators').then((m) => ({ default: m.BioSimulators })))
 const DesignDemo = lazy(() => import('./pages/DesignDemo').then((m) => ({ default: m.DesignDemo })))
 const Storefront = lazy(() => import('./features/storefront/StorefrontPage').then((m) => ({ default: m.StorefrontPage })))
+const ScanStudio = lazy(() => import('./pages/ScanStudio').then((m) => ({ default: m.ScanStudio })))
+const DeviceSyncHub = lazy(() => import('./pages/DeviceSyncHub').then((m) => ({ default: m.DeviceSyncHub })))
 
 // Apply the saved appearance (theme, text size, motion) and language before first paint.
 applyAppearance()
@@ -202,12 +218,13 @@ createRoot(document.getElementById('root')!).render(
       <AppStatus />
       <OfflineBanner />
       <HashRouter>
-        <Shell>
+        <Shell edenChat={EdenChat}>
           <RouteErrorBoundary>
           <QaCrashProbe />
           <Suspense fallback={<PageLoader />}>
             <Routes>
               <Route path="/" element={<Home />} />
+              <Route path="/simple" element={<SimpleHome />} />
               <Route path="/chatbot" element={<Chatbot />} />
               <Route path="/emr" element={<EMR />} />
               <Route path="/planning" element={<Planning />} />
@@ -222,7 +239,11 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/pricing" element={<Pricing />} />
               <Route path="/architecture" element={<Architecture />} />
               <Route path="/owner" element={<Owner />} />
-              <Route path="/clinical" element={<Dashboard />} />
+              {/* One door per superpage: /clinical is the Clinical superpage; the
+                  doctor's patient panel that used to live here is /clinical/patients. */}
+              <Route path="/clinical" element={<Navigate to="/clinical-hub" replace />} />
+              <Route path="/clinical/patients" element={<Dashboard />} />
+              <Route path="/home" element={<Navigate to="/" replace />} />
               <Route path="/doctor-review" element={<DoctorReviewChecklist />} />
               <Route path="/doctor-review/lab-results" element={<LabResultReview />} />
               <Route path="/doctor-review/body" element={<DoctorBodyReview />} />
@@ -284,7 +305,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/organ-donor" element={<OrganDonorCard />} />
               <Route path="/fitness-hub" element={<FitnessHub />} />
               <Route path="/latihan" element={<PusatLatihan />} />
-              <Route path="/tubuh" element={<PusatTubuh />} />
+              <Route path="/tubuh" element={<BodyAnalyzerPage />} />
               <Route path="/ikhtisar" element={<Ikhtisar />} />
               <Route path="/harian" element={<Harian />} />
               <Route path="/cari" element={<CariSemua />} />
@@ -405,6 +426,8 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/trials" element={<Navigate to="/rujukan?t=uji" replace />} />
               <Route path="/nutrition" element={<Navigate to="/gizi?t=makan" replace />} />
               <Route path="/body-explorer" element={<BodyExplorer />} />
+              <Route path="/body-exposure" element={<BodyExposureAtlasHome />} />
+              <Route path="/body-exposure/atlas" element={<Navigate to="/body-exposure" replace />} />
               <Route path="/body-exposure/canonical" element={<CanonicalBody />} />
               <Route path="/body-exposure/fetal-dataset" element={<FetalParcelInspector />} />
               <Route path="/radiology" element={<Radiology />} />
@@ -423,14 +446,19 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/catatan" element={<PusatCatatan />} />
               <Route path="/rujukan" element={<PusatRujukan />} />
               <Route path="/athlete" element={<Athlete />} />
+              <Route path="/fitness" element={<Navigate to="/latihan" replace />} />
+              <Route path="/login" element={<Navigate to="/" replace />} />
+              <Route path="/for-you" element={<Navigate to="/?t=for-you" replace />} />
               <Route path="/recovery" element={<Navigate to="/tubuh?t=pulih" replace />} />
               <Route path="/workout" element={<Navigate to="/latihan?t=sesi" replace />} />
               <Route path="/sexual-health" element={<SexualHealth />} />
               <Route path="/shape-forming" element={<Navigate to="/latihan?t=bentuk" replace />} />
               <Route path="/consult" element={<Consult />} />
               <Route path="/visit-os" element={<VisitOS />} />
-              {/* Preserve care-episode return links while keeping one canonical VisitOS page. */}
+              {/* Preserve legacy links while keeping one canonical VisitOS page. */}
               <Route path="/visit" element={<Navigate to="/visit-os" replace />} />
+              <Route path="/service-os" element={<ServiceOrchestrationHub />} />
+              <Route path="/intake-prakonsultasi/:token" element={<IntakePraKonsultasi />} />
               <Route path="/poli" element={<VisitOS />} />
               <Route path="/hospitals" element={<Hospitals />} />
               <Route path="/pharmacy" element={<Pharmacy />} />
@@ -440,6 +468,8 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/admin" element={<Admin />} />
               <Route path="/settings" element={<Settings />} />
               <Route path="/legal" element={<Legal />} />
+              {/* Patient link from Visual Consultation: opens without sign-in, owned by Clinical. */}
+              <Route path="/konsultasi-visual/:token" element={<VisualConsultShared />} />
               {/* Halaman demo terisolasi, sengaja tidak ditautkan dari navigasi mana pun. */}
               <Route path="/design-demo" element={<DesignDemo />} />
               {/* PanaceaMed Precision Formulas & Private Vault Storefront */}
@@ -447,6 +477,9 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/vault" element={<Navigate to="/store" replace />} />
               <Route path="/apothecary" element={<Navigate to="/store" replace />} />
               <Route path="/private-vault" element={<Navigate to="/store" replace />} />
+              {/* AAA Digital Twin Scan Studio & One-Tap Wearable Sync Hub */}
+              <Route path="/scan" element={<ScanStudio />} />
+              <Route path="/sync" element={<DeviceSyncHub />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>
@@ -459,22 +492,48 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 )
 
+// Hangatkan chunk rute sebelum menunya dibuka.
+//
+// Tiap menu adalah chunk lazy tersendiri dan service worker sengaja tidak
+// meng-cache apa pun, jadi menu yang belum pernah dibuka membayar satu
+// perjalanan jaringan dingin tepat saat tombolnya ditekan. Dua penghangat di
+// bawah memindahkan unduhan itu lebih awal tanpa mengubah alur navigasi:
+// satu pendengar terdelegasi untuk saat jari/fokus mendekati tautan, dan satu
+// penghangat senggang untuk segelintir rute yang paling sering dipakai
+// perangkat ini. Keduanya mati sendiri bila pengguna meminta hemat data.
+const prefetcher = buatPrefetcher({ hematData: hematDataAktif(navigator) })
+pasangPrefetchTautan({ dokumen: document, prefetcher })
+
+const jadwalkanSenggang = (cb: () => void) => {
+  const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void }
+  if (typeof w.requestIdleCallback === 'function') w.requestIdleCallback(cb, { timeout: 6000 })
+  else window.setTimeout(cb, 2500)
+}
+const hangatkanTerpopuler = () => {
+  const hitungan = getUsageCounts()
+  const terurut = Object.keys(hitungan).sort((a, b) => (hitungan[b] ?? 0) - (hitungan[a] ?? 0))
+  prefetchSaatSenggang(prefetcher, terurut, 6, jadwalkanSenggang)
+}
+// readyState diperiksa lebih dulu: kalau seluruh muatan sudah selesai sebelum
+// modul ini dijalankan -- yang terjadi pada muat ulang dengan cache hangat --
+// peristiwa 'load' tidak akan datang lagi dan penghangatnya tidak pernah jalan.
+if (document.readyState === 'complete') hangatkanTerpopuler()
+else window.addEventListener('load', hangatkanTerpopuler, { once: true })
+
 // Dismiss the inline splash screen once the app has painted — floored at
 // 500ms so it never flashes imperceptibly on a fast connection.
 const SPLASH_MIN_MS = 500
 const splashShownAt = performance.now()
-requestAnimationFrame(() => {
+const dismissSplash = () => {
   const splash = document.getElementById('pmd-splash')
   if (!splash) return
+  splash.style.pointerEvents = 'none'
+  splash.style.opacity = '0'
+  setTimeout(() => splash.remove(), 450)
+}
+setTimeout(dismissSplash, 2200)
+requestAnimationFrame(() => {
+  if (!document.getElementById('pmd-splash')) return
   const wait = Math.max(0, SPLASH_MIN_MS - (performance.now() - splashShownAt))
-  setTimeout(() => {
-    // pointer-events must drop in the same tick as opacity, not after the
-    // 450ms fade finishes — otherwise this fixed, full-viewport, z-index:9999
-    // layer keeps swallowing every tap/click underneath it (menu, search,
-    // any button anywhere) for the whole fade duration despite being
-    // invisible.
-    splash.style.pointerEvents = 'none'
-    splash.style.opacity = '0'
-    setTimeout(() => splash.remove(), 450)
-  }, wait)
+  setTimeout(dismissSplash, wait)
 })

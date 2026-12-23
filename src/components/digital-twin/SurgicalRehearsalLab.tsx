@@ -13,6 +13,7 @@ import {
   phaseCoverageKey,
   pickCoverageNext,
 } from '../../lib/surgicalCurriculum'
+import { SearchableSelect } from '../ui/SearchableSelect'
 
 const STORAGE_KEY = 'pmd_surgical_rehearsal_coverage_v1'
 
@@ -34,9 +35,9 @@ function ProcedureSelect({ value, onChange, label }: { value: string; onChange: 
   return (
     <label className="block">
       <span className="text-[9px] font-black uppercase tracking-[.15em] text-white/30">{label}</span>
-      <select value={value} onChange={(event) => onChange(event.target.value)} className="dark mt-1.5 h-11 w-full rounded-2xl border border-white/10 bg-[#07111a] px-3 text-xs font-bold text-white outline-none focus:border-emerald-300/30">
+      <SearchableSelect value={value} onChange={(event) => onChange(event.target.value)} className="dark mt-1.5 h-11 w-full rounded-2xl border border-white/10 bg-[#07111a] px-3 text-xs font-bold text-white outline-none focus:border-emerald-300/30">
         {ALL_SURGICAL_PROCEDURES.map((procedure) => <option key={procedure.id} value={procedure.id}>{procedure.name}</option>)}
-      </select>
+      </SearchableSelect>
     </label>
   )
 }
@@ -120,9 +121,9 @@ export function SurgicalRehearsalLab() {
 
           <label className="mt-4 block">
             <span className="text-[9px] font-black uppercase tracking-[.15em] text-white/30">Rehearse operation</span>
-            <select value={procedure.id} onChange={(event) => chooseProcedure(event.target.value)} className="dark mt-1.5 h-11 w-full rounded-2xl border border-white/10 bg-[#07111a] px-3 text-xs font-bold text-white outline-none">
+            <SearchableSelect value={procedure.id} onChange={(event) => chooseProcedure(event.target.value)} className="dark mt-1.5 h-11 w-full rounded-2xl border border-white/10 bg-[#07111a] px-3 text-xs font-bold text-white outline-none">
               {filtered.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </select>
+            </SearchableSelect>
           </label>
 
           <div className="mt-4 rounded-[26px] border border-white/8 bg-white/[.025] p-4 sm:p-5">

@@ -3,8 +3,11 @@
 // SEBELUMNYA: /api/clinical mengembalikan SELURUH simpanan klinis kepada siapa pun
 // yang login, termasuk pasien, dan rute tulisnya menerima patientId apa pun.
 // SEKARANG:
-// - klinisi terverifikasi (peran efektif 'dokter') dan pemilik: data praktik, seperti
-//   sebelumnya (model satu praktik);
+// - pemilik (operator platform): seluruh data, setiap akses diaudit;
+// - klinisi terverifikasi (peran efektif 'dokter'): HANYA pasien dalam tim perawatannya
+//   (penugasan eksplisit per pasien, atau pasien yang ia buat sendiri). Sebelum 2026-12-13
+//   setiap dokter membaca dan menulis SEMUA pasien di platform (model satu praktik); itu
+//   bukan batas yang dapat diterima rumah sakit mana pun;
 // - selain itu: HANYA rekam "diri" yang terhubung ke akunnya sendiri.
 //   Id primer = 'self-u-' + userId stabil dari server, sehingga perubahan surel
 //   tidak membuat identitas pasien baru. Id berbasis surel lama tetap diterima
@@ -21,6 +24,9 @@ export function klinisiAtauPemilik(u: PenggunaAkses, pemilik: boolean): boolean 
   return pemilik || u.role === 'dokter' || u.role === 'owner'
 }
 
+/** Akses lintas seluruh pasien (tanpa penyaringan tim perawatan): hanya operator platform. */
+export const aksesSeluruhPasien = (u: PenggunaAkses, pemilik: boolean): boolean => pemilik || u.role === 'owner'
+
 /**
  * Id pasien menjadi kunci objek polos di simpanan klinis. Nama yang diwarisi setiap objek (constructor, __proto__,
  * toString, ...) bukan id yang sah: ia menembus pengecekan "ada/tidak ada" dan merusak penyimpanan (500) atau
@@ -32,9 +38,12 @@ export function bolehAksesPasien(
   u: PenggunaAkses, patientId: string, pemilik: boolean,
   cariPemilikRekamDiri: (patientId: string) => { id: string } | undefined,
   tertaut?: (patientId: string) => boolean,
+  dalamTimPerawatan?: (patientId: string) => boolean,
 ): boolean {
   if (idPasienDicadangkan(patientId)) return false
-  if (klinisiAtauPemilik(u, pemilik)) return true
+  if (aksesSeluruhPasien(u, pemilik)) return true
+  // Klinisi: gagal tertutup bila penugasan tidak diberikan pemanggil.
+  if (u.role === 'dokter' && patientId && dalamTimPerawatan?.(patientId) === true) return true
   if (tertaut?.(patientId)) return true
   if (!patientId) return false
   const kandidat = new Set([idPasienDiri(u.id), idPasienDiriLegacy(u.email)])
@@ -110,3 +119,71 @@ export function statusTautanPasien(patientId: string, tautan: Record<string, Tau
   const t = tautan && Object.prototype.hasOwnProperty.call(tautan, patientId) ? tautan[patientId] : undefined
   return t ? { linked: true, linkedAt: t.ditautkanPada } : { linked: false }
 }
+
+// ── Tim perawatan: isi awal dari jejak klinis yang sudah ada ─────────────────
+// Saat batas tim perawatan mulai berlaku, pasien lama belum punya penugasan. Klinisi
+// yang TERBUKTI pernah merawat pasien (menandatangani/memverifikasi rekam, atau mencatat
+// vital/penunjang sebagai klinisi) dimasukkan ke timnya. Bukti apa pun selain itu tidak
+// dihitung; pasien tanpa jejak klinisi hanya terlihat oleh pemilik sampai ia menugaskan.
+const KUNCI_ID_KLINISI = ['signedById', 'verifiedById'] as const
+
+function kumpulkanIdKlinisi(nilai: unknown, keluar: Set<string>, kedalaman = 0): void {
+  if (!nilai || typeof nilai !== 'object' || kedalaman > 8) return
+  if (Array.isArray(nilai)) { for (const x of nilai) kumpulkanIdKlinisi(x, keluar, kedalaman + 1); return }
+  const o = nilai as Record<string, unknown>
+  for (const k of KUNCI_ID_KLINISI) if (typeof o[k] === 'string' && o[k]) keluar.add(o[k] as string)
+  const oleh = o.dicatatOleh as { id?: unknown; klinisi?: unknown } | undefined
+  if (oleh && typeof oleh === 'object' && oleh.klinisi === true && typeof oleh.id === 'string' && oleh.id) keluar.add(oleh.id)
+  for (const v of Object.values(o)) if (v && typeof v === 'object') kumpulkanIdKlinisi(v, keluar, kedalaman + 1)
+}
+
+/**
+ * Peta pasien -> klinisi yang terbukti merawatnya, dari rekam, riwayat versi, encounter, vital dan penunjang.
+ * `adalahKlinisi` menyaring id yang kini bukan akun dokter (pasien, staf, akun terhapus tidak pernah masuk tim).
+ */
+export function timDariJejakKlinis(c: Partial<Clinical>, adalahKlinisi: (userId: string) => boolean): Record<string, string[]> {
+  const keluar: Record<string, string[]> = {}
+  const sumber = [c.records, c.recordHistory, c.recordEncounters, c.vitals, c.supportive, c.encounters]
+  const pasienIds = new Set<string>()
+  for (const tabel of sumber) if (tabel && typeof tabel === 'object') for (const pid of Object.keys(tabel)) pasienIds.add(pid)
+  for (const pid of pasienIds) {
+    if (idPasienDicadangkan(pid)) continue
+    const ids = new Set<string>()
+    for (const tabel of sumber) if (tabel && Object.prototype.hasOwnProperty.call(tabel, pid)) kumpulkanIdKlinisi((tabel as Record<string, unknown>)[pid], ids)
+    const tim = [...ids].filter(adalahKlinisi).sort()
+    if (tim.length) keluar[pid] = tim
+  }
+  return keluar
+}
+
+// ── Akses darurat (break-glass) ───────────────────────────────────────────────
+// Keputusan EXT-F1-A (DOCS/governance/decisions/EXT_F1_A_RBAC_DECISION.md): klinisi terverifikasi boleh membuka
+// rekam pasien di luar tim perawatannya HANYA dengan kode alasan terstruktur dan catatan, berlaku terbatas waktu,
+// dan setiap pembukaan dicatat di audit serta dilaporkan ke pemilik. Bukan penugasan: aksesnya habis sendiri.
+export const ALASAN_DARURAT = ['EMERGENCY_CONSULTATION', 'SHIFT_CROSS_COVERAGE', 'SUPERVISORY_QUALITY_REVIEW'] as const
+export type AlasanDarurat = typeof ALASAN_DARURAT[number]
+export const MASA_AKSES_DARURAT_MS = 4 * 60 * 60_000
+export const BATAS_AKSES_DARURAT_PER_HARI = 5
+export interface AksesDarurat { patientId: string; userId: string; alasan: AlasanDarurat; catatan: string; dibuka: string; berakhir: string }
+
+export function bukaAksesDarurat(
+  masukan: { patientId?: unknown; reason?: unknown; note?: unknown },
+  aktor: { id: string; role: string },
+  kini: Date,
+  riwayat: readonly AksesDarurat[],
+  pasienAda: (patientId: string) => boolean,
+): { ok: true; akses: AksesDarurat } | { ok: false; status: 400 | 403 | 404 | 429; alasan: string } {
+  if (aktor.role !== 'dokter') return { ok: false, status: 403, alasan: 'verified-clinician-required' }
+  const patientId = typeof masukan.patientId === 'string' ? masukan.patientId.trim() : ''
+  if (!patientId || patientId.length > 96 || idPasienDicadangkan(patientId)) return { ok: false, status: 400, alasan: 'invalid-patient' }
+  if (typeof masukan.reason !== 'string' || !(ALASAN_DARURAT as readonly string[]).includes(masukan.reason)) return { ok: false, status: 400, alasan: 'invalid-reason' }
+  const catatan = typeof masukan.note === 'string' ? masukan.note.trim() : ''
+  if (catatan.length < 10 || catatan.length > 500) return { ok: false, status: 400, alasan: 'note-required' }
+  if (!pasienAda(patientId)) return { ok: false, status: 404, alasan: 'no-patient' }
+  const sehari = kini.getTime() - 24 * 60 * 60_000
+  if (riwayat.filter((a) => a.userId === aktor.id && Date.parse(a.dibuka) > sehari).length >= BATAS_AKSES_DARURAT_PER_HARI) return { ok: false, status: 429, alasan: 'daily-limit' }
+  return { ok: true, akses: { patientId, userId: aktor.id, alasan: masukan.reason as AlasanDarurat, catatan, dibuka: kini.toISOString(), berakhir: new Date(kini.getTime() + MASA_AKSES_DARURAT_MS).toISOString() } }
+}
+
+export const aksesDaruratBerlaku = (riwayat: readonly AksesDarurat[], patientId: string, userId: string, kini: Date): boolean =>
+  riwayat.some((a) => a.patientId === patientId && a.userId === userId && Date.parse(a.dibuka) <= kini.getTime() && kini.getTime() < Date.parse(a.berakhir))

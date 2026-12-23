@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { kunciHari } from '../../lib/tanggal'
 import { useStore } from '../../lib/store'
-import { Card } from '../../components/ui'
+import { Card, SearchableSelect } from '../../components/ui'
 import { HealthSnapshot } from '../../components/HealthSnapshot'
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, ReferenceLine } from 'recharts'
 
@@ -148,9 +148,9 @@ function LogsIsi({ account }: { account: NonNullable<ReturnType<typeof useStore>
       {/* Current program */}
       <Card className="space-y-2">
         <div className="text-xs font-black text-ink">🎯 Current Training Program</div>
-        <select value={state.activeProgram ?? '—'} onChange={(e) => setActiveProgram(e.target.value)} className="w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm outline-none focus:border-brand">
+        <SearchableSelect value={state.activeProgram ?? '—'} onChange={(e) => setActiveProgram(e.target.value)} className="w-full rounded-xl border border-neutral-200 px-3 py-2 text-sm outline-none focus:border-brand">
           {PROGRAM_OPTIONS.map((p) => <option key={p} value={p}>{p}</option>)}
-        </select>
+        </SearchableSelect>
         {state.activeProgram && state.activeProgram !== '—' && <p className="text-[11px] text-brand-dark">Currently following: <b>{state.activeProgram}</b></p>}
       </Card>
 

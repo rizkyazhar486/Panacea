@@ -27,12 +27,19 @@ export function AdaptiveTabs<T extends string = string>({
   const { isDesktop } = useAdaptive()
   const scrollRef = useRef<HTMLDivElement>(null)
 
-  // ── DESKTOP: Expanded Horizontal Tabs Berjajar Penuh ───────────────
+  // ── DESKTOP: Clean macOS Segmented Bar (zero-dep Apple CSS easing) ──
   if (isDesktop) {
     return (
       <nav
+        role="tablist"
         aria-label={ariaLabel}
-        className={`flex items-center gap-1 border-b border-black/5 bg-transparent p-1 dark:border-white/10 ${className}`}
+        data-pmd-unclamped="true"
+        data-pmd-liquid="off"
+        className={`inline-flex flex-wrap items-center gap-1 rounded-2xl p-1 ${className}`}
+        style={{
+          backgroundColor: 'var(--surface-secondary)',
+          border: '1px solid var(--separator)',
+        }}
       >
         {tabs.map((tab) => {
           const isActive = tab.id === activeTab
@@ -41,30 +48,40 @@ export function AdaptiveTabs<T extends string = string>({
               key={tab.id}
               type="button"
               role="tab"
+              data-pmd-native="true"
               aria-selected={isActive}
               disabled={tab.disabled}
               onClick={() => onChange(tab.id)}
-              className={`group relative flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold transition-all ${
+              className={`relative flex min-h-[36px] cursor-pointer items-center gap-2 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50 ${
+                tab.disabled ? 'cursor-not-allowed opacity-40' : ''
+              }`}
+              style={
                 isActive
-                  ? 'bg-neutral-100 text-brand-dark shadow-xs dark:bg-neutral-800 dark:text-emerald-400'
-                  : 'text-neutral-500 hover:bg-neutral-50 hover:text-neutral-800 dark:text-neutral-400 dark:hover:bg-neutral-800/50 dark:hover:text-neutral-200'
-              } ${tab.disabled ? 'cursor-not-allowed opacity-40' : ''}`}
+                  ? {
+                      backgroundColor: 'var(--surface-primary)',
+                      color: 'var(--text-primary)',
+                      boxShadow: '0 1px 3px rgba(0, 0, 0, 0.08)',
+                      border: '1px solid var(--separator)',
+                    }
+                  : {
+                      backgroundColor: 'transparent',
+                      color: 'var(--text-secondary)',
+                      border: '1px solid transparent',
+                    }
+              }
             >
               {tab.icon && <span className="shrink-0">{tab.icon}</span>}
               <span>{tab.label}</span>
               {tab.badge !== undefined && (
                 <span
-                  className={`rounded-full px-1.5 py-0.2 text-[10px] font-extrabold ${
-                    isActive
-                      ? 'bg-brand/20 text-brand-dark dark:bg-emerald-950 dark:text-emerald-300'
-                      : 'bg-black/5 text-neutral-500 dark:bg-white/10 dark:text-neutral-400'
-                  }`}
+                  className="pmd-num rounded-full px-1.5 py-0.5 text-[10px] font-semibold"
+                  style={{
+                    backgroundColor: isActive ? 'var(--accent-brand-soft)' : 'var(--surface-tertiary)',
+                    color: isActive ? 'var(--accent-brand)' : 'var(--text-tertiary)',
+                  }}
                 >
                   {tab.badge}
                 </span>
-              )}
-              {isActive && (
-                <span className="absolute -bottom-1 inset-x-3 h-0.5 rounded-full bg-brand dark:bg-emerald-400" />
               )}
             </button>
           )
@@ -73,15 +90,14 @@ export function AdaptiveTabs<T extends string = string>({
     )
   }
 
-  // ── MOBILE: Horizontal Scrolling Pills dengan Masking Tepi Pudar ───
+  // ── MOBILE: iOS Horizontal Scrolling Pills dengan 44px touch target ──
   return (
-    <div className={`relative w-full ${className}`}>
-      {/* Scrollable track */}
+    <div className={`relative w-full ${className}`} data-pmd-unclamped="true" data-pmd-liquid="off">
       <div
         ref={scrollRef}
         role="tablist"
         aria-label={ariaLabel}
-        className="no-scrollbar flex w-full items-center gap-2 overflow-x-auto px-1 py-1.5 scroll-smooth"
+        className="no-scrollbar flex w-full items-center gap-2 overflow-x-auto py-1 scroll-smooth"
       >
         {tabs.map((tab) => {
           const isActive = tab.id === activeTab
@@ -90,24 +106,23 @@ export function AdaptiveTabs<T extends string = string>({
               key={tab.id}
               type="button"
               role="tab"
+              data-pmd-native="true"
               aria-selected={isActive}
               disabled={tab.disabled}
               onClick={() => onChange(tab.id)}
-              className={`flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition-all active:scale-95 ${
-                isActive
-                  ? 'bg-brand text-brand-dark shadow-xs dark:bg-emerald-500 dark:text-neutral-950'
-                  : 'border border-black/10 bg-white text-neutral-600 dark:border-white/10 dark:bg-neutral-900 dark:text-neutral-300'
-              } ${tab.disabled ? 'opacity-40' : ''}`}
+              className={`flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition-transform active:scale-[0.97] ${
+                isActive ? 'pmd-btn-primary' : 'pmd-btn-secondary'
+              } ${tab.disabled ? 'cursor-not-allowed opacity-40' : ''}`}
             >
               {tab.icon && <span className="shrink-0 text-sm">{tab.icon}</span>}
               <span className="whitespace-nowrap">{tab.label}</span>
               {tab.badge !== undefined && (
                 <span
-                  className={`rounded-full px-1.5 py-0.5 text-[9px] font-black ${
-                    isActive
-                      ? 'bg-black/15 text-neutral-900'
-                      : 'bg-neutral-100 text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400'
-                  }`}
+                  className="pmd-num rounded-full px-1.5 py-0.5 text-[10px] font-bold"
+                  style={{
+                    backgroundColor: isActive ? 'rgba(0, 0, 0, 0.16)' : 'var(--surface-tertiary)',
+                    color: isActive ? 'var(--accent-brand-ink)' : 'var(--text-secondary)',
+                  }}
                 >
                   {tab.badge}
                 </span>

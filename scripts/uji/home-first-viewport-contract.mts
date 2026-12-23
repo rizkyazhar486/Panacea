@@ -34,12 +34,12 @@ assert.match(deck, /group\.items\.map\(/, 'The full capability index must remain
 assert.match(deck, /gabungKatalog\(FITUR_DARI_HUB, NAV_UNTUK_PENGATURAN\)/,
   'Simplifying the surface must not drop menu-only destinations')
 
-// Home itself is the zero-step entry surface. Seven compact one-tap category
-// launchers expose semantic lenses while all feature routes remain deeper.
+// Home itself is the zero-step entry surface. One-tap launchers for the other
+// three superpages expose their lenses while all feature routes remain deeper.
 assert.deepEqual(
   SUPER_PAGES.map((space) => space.id),
-  ['human', 'health', 'clinical', 'explore', 'simulate', 'records', 'for-you'],
-  'the primary product model drifted away from the seven category pages',
+  ['home', 'body', 'clinical', 'for-you'],
+  'the primary product model drifted away from the four superpages',
 )
 assert.equal(
   SUPER_PAGES.every((space) => space.stateSource === 'canonical-human-state'),
@@ -64,8 +64,12 @@ assert.deepEqual(homeOrder, [...homeOrder].sort((a, b) => a - b),
   'Home hierarchy drifted: health status → universal actions → daily tools must precede discovery')
 assert.equal((essentialTools.match(/\{ to: '/g) ?? []).length, 3,
   'Daily tools must stay bounded to exactly three one-tap utilities')
-assert.match(healthBrief, /aria-label="Today health instruments"/,
+// Nama aksesibelnya kini diteruskan ke <InstrumentPanel> bersama; DOM-nya tetap
+// aria-label="Today health instruments". Stringnya tetap wajib, hanya ejaan propnya yang boleh berbeda.
+assert.match(healthBrief, /aria-?[Ll]abel="Today health instruments"/,
   'Home lost the concise health-status anchor')
+assert.match(healthBrief, /data-panacea-instrument-strip/,
+  'Home lost the instrument-strip marker that identifies its health anchor')
 
 assert.match(workspace, /<HomeLiveWidgetRail \/>/,
   'Home lost the compact live-health rail required for dense progressive instrumentation')
@@ -78,4 +82,4 @@ assert.doesNotMatch(liveRail, /getVitals\(\)/,
 assert.match(liveRail, /overflow-x-auto/,
   'Dense Home instruments must remain a progressive horizontal rail instead of becoming a dashboard wall')
 
-console.log('home-first-viewport-contract: focal first viewport + seven shared-state categories + 33 reactive progressive health instruments.')
+console.log('home-first-viewport-contract: focal first viewport + four shared-state superpages + 33 reactive progressive health instruments.')

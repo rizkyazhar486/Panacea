@@ -1,3 +1,6 @@
+import { inspectExternalAiEgress, type EgressViolationCategory } from './domains/security/clinicalAiEgressGuard.js'
+import { ACCEPTED_CLAUDE_MODEL_IDS } from './domains/ai/anthropicModels.js'
+
 export type AiTextBlock = { type: 'text'; text: string }
 export type AiImageBlock = {
   type: 'image'
@@ -24,9 +27,10 @@ export type ValidAiProxyRequest = {
 
 export type AiPolicyFailure = {
   ok: false
-  status: 400 | 413
-  error: 'bad_ai_request' | 'ai_request_too_large'
+  status: 400 | 403 | 413
+  error: 'bad_ai_request' | 'ai_request_too_large' | 'clinical_egress_blocked' | 'prompt_injection_blocked'
   reason: string
+  categories?: EgressViolationCategory[]
 }
 
 export type AiPolicyResult =
@@ -39,11 +43,8 @@ const MAX_TEXT_CHARS = 64_000
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024
 const MAX_BLOCKS_PER_MESSAGE = 12
 const ALLOWED_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif'])
-const ALLOWED_REQUEST_MODELS = new Set([
-  'claude-sonnet-4-6',
-  'claude-opus-4-8',
-  'claude-haiku-4-5-20251001',
-])
+// Current Claude IDs plus the older ones that clients still send; see domains/ai/anthropicModels.ts.
+const ALLOWED_REQUEST_MODELS = ACCEPTED_CLAUDE_MODEL_IDS
 
 function fail(status: 400 | 413, reason: string): AiPolicyFailure {
   return {
@@ -147,6 +148,9 @@ export function validateAiProxyRequest(input: unknown): AiPolicyResult {
   if (textChars > MAX_TEXT_CHARS) return fail(413, 'text_context_too_large')
   if (imageBytes > MAX_IMAGE_BYTES) return fail(413, 'image_context_too_large')
 
+  const egress = inspectExternalAiEgress(system, messages, clinicalKnowledgeQuery)
+  if (!egress.ok) return egress
+
   const requestedTokens = Number(body.max_tokens)
   return {
     ok: true,
@@ -165,17 +169,24 @@ export function validateAiProxyRequest(input: unknown): AiPolicyResult {
 }
 
 export type PublicAiFailure = {
-  status: 502 | 503
+  status: 403 | 502 | 503
   error:
+    | 'clinical_egress_blocked'
+    | 'prompt_injection_blocked'
     | 'ai_upstream_rate_limited'
     | 'ai_provider_misconfigured'
     | 'ai_upstream_rejected'
     | 'ai_upstream_unavailable'
+    | 'ai_upstream_declined'
   retryable: boolean
 }
 
 export function toPublicAiFailure(error: unknown): PublicAiFailure {
   const message = error instanceof Error ? error.message : ''
+  if (message.startsWith('clinical_egress_blocked')) return { status: 403, error: 'clinical_egress_blocked', retryable: false }
+  if (message.startsWith('prompt_injection_blocked')) return { status: 403, error: 'prompt_injection_blocked', retryable: false }
+  // The model's safety check declined; retrying the same request would decline again.
+  if (message === 'upstream_refusal') return { status: 502, error: 'ai_upstream_declined', retryable: false }
   const match = message.match(/^(?:openrouter|upstream)_(\d{3})(?::|$)/)
   const status = match ? Number(match[1]) : 0
   if (status === 429) return { status: 503, error: 'ai_upstream_rate_limited', retryable: true }

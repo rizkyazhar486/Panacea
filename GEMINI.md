@@ -1,15 +1,19 @@
 # Panaceamed Gemini working entry point
 
+> **North Star (owner, 2026-12-04), for every AI model:** read [`docs/governance/NORTH_STAR_PROTOCOL.md`](docs/governance/NORTH_STAR_PROTOCOL.md) before picking work. It defines the superpages, the wearable → longitudinal state → body system → superpage data spine, the 10-step workflow and the zero-fabrication rules that every feature must serve.
+
 > **Governance v2 (read first):** work selection, acceptance, verification, stabilization and roles are defined in
 > [`docs/governance/README.md`](docs/governance/README.md) and machine-checked by `node scripts/qa/acceptance-v2.mjs`.
 > Where process text below conflicts with it, `docs/governance/` wins. Product doctrine and safety rules below are unchanged.
+
+> Before any architectural design, shader work, EMR change, or UI commit, read and enforce [`docs/PANACEAMED_OS_CONSTITUTION.md`](docs/PANACEAMED_OS_CONSTITUTION.md). Never violate the Seven Immutable Constitutional Laws or the 5 Verification Gates.
 
 
 > **Owner directive 2026-10-17 (clinical review phase boundary, see `governance/doctrine/PANACEA_ALPHA_CLINICAL_REVIEW_PHASE_POLICY.md`):** C6 formal clinical review is outside the active Alpha engineering scope. Do not count it as unfinished Alpha work, do not let it block Alpha engineering completion, and do not reintroduce it into the active denominator without an explicit Product Owner decision. Deferral is not validation or authorisation for clinical use; `clinically_reviewed` stays false until genuinely reviewed.
 
 > **Standar proyek terbaru (arsitektur, git flow branch+PR, unit test ketat):** ikuti [`CLAUDE.md`](CLAUDE.md). Jika bertentangan dengan dokumen ini, `CLAUDE.md` menang.
 
-Gemini-class agents must follow the model-agnostic repository authorities in `AGENTS.md`, `PANACEA_CONSTITUTION.md`, `PANACEA_ONE_OS_LONGITUDINAL_CARE_DOCTRINE.md`, `PANACEA_HUMANITY_10_CHARTER.md`, `PANACEA_PRODUCT_MATURITY_OS.md`, and `PANACEA_COMPUTATIONAL_HUMAN_PLATFORM.md`.
+Gemini-class agents must follow the model-agnostic repository authorities in `AGENTS.md`, `PANACEA_CONSTITUTION.md`, `PANACEA_ONE_OS_LONGITUDINAL_CARE_DOCTRINE.md`, `PANACEA_HUMANITY_10_CHARTER.md`, `PANACEA_PRODUCT_MATURITY_OS.md`, and `PANACEA_COMPUTATIONAL_HUMAN_PLATFORM.md`. For all frontend UI/UX, styling, responsive layout, and form validation work, Gemini must also follow [`DOCS/product/design-system/APPLE_ECOSYSTEM_UI_UX_STANDARD.md`](DOCS/product/design-system/APPLE_ECOSYSTEM_UI_UX_STANDARD.md), [`docs/product/ADAPTIVE_RESPONSIVE_DESIGN_SYSTEM.md`](docs/product/ADAPTIVE_RESPONSIVE_DESIGN_SYSTEM.md), and [`docs/product/FRONTEND_UI_CSS_STANDARDS.md`](docs/product/FRONTEND_UI_CSS_STANDARDS.md).
 
 All research, discovery, mechanistic modeling and long-range architecture must also follow [`PANACEA_FRONTIER_BIOMEDICAL_DISCOVERY_DIRECTIVE.md`](PANACEA_FRONTIER_BIOMEDICAL_DISCOVERY_DIRECTIVE.md): verified clinical workflows fund a separate, permissioned, reproducible, externally validated frontier biomedical research lane. Never imply preclinical/clinical efficacy, regulatory authorization or partner access without evidence.
 

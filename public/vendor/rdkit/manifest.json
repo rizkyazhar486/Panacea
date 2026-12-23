@@ -1,0 +1,16 @@
+{
+  "package": "@rdkit/rdkit",
+  "version": "2026.9.3",
+  "licence": "BSD-3-Clause",
+  "source": "https://github.com/rdkit/rdkit",
+  "licenceSource": "https://raw.githubusercontent.com/rdkit/rdkit/Release_2026_09_3/license.txt",
+  "tarball": "https://registry.npmjs.org/@rdkit/rdkit/-/rdkit-2026.9.3.tgz",
+  "integrity": "sha512-95tRQOv/ouVdi132vuLJGiTFhBWkfCM3bTANHWd6l7cBroilbkNfrfpaKiSMuiELy2i98TF1gRnlBTaedbXXqw==",
+  "generatedBy": "scripts/bangun/ambil-rdkit.mjs",
+  "citation": "RDKit: Open-source cheminformatics. https://www.rdkit.org",
+  "files": {
+    "RDKit_minimal.js": "e6ba26be4e7c14935fade921d7576cb9a4f81741ad7575cc3e69435bf9330ed8",
+    "RDKit_minimal.wasm": "64836395649f16aa1247341f0ec6b2fabb023fd86f2e6a70744559c472e38dfb",
+    "LICENSE": "daeb8d194502cbcf34c05c39541a0d02be65bc9bada5b891c1974cd24e9fca30"
+  }
+}

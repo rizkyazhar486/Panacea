@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Fold } from '../../shared/ui/Fold'
+import AnatomyRelationsPanel from './AnatomyRelationsPanel'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { normalizeAnatomySourceName } from '../../lib/anatomySourceNodeRegistry'
@@ -168,6 +169,8 @@ export default function BodyAllSystems3D({
   const focusApplierRef = useRef<((name: string) => boolean) | null>(null)
   const pendingFocusRef = useRef<string | null>(null)
   const [focusStatus, setFocusStatus] = useState<{ name: string; framed: boolean; attempted: boolean } | null>(null)
+  // The relations file is fetched only once someone opens that fold.
+  const [relationsOpened, setRelationsOpened] = useState(false)
 
   useEffect(() => {
     semanticZoomCallbackRef.current = onSemanticZoomChange
@@ -587,6 +590,7 @@ export default function BodyAllSystems3D({
         </div>
         <button
           type="button"
+          data-pmd-native="true"
           aria-expanded={open}
           onClick={toggleOpen}
           className="min-h-11 shrink-0 rounded-full border border-cyan-300/20 bg-cyan-300/[.08] px-4 text-[10px] font-black text-cyan-100 transition hover:bg-cyan-300/[.13] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/50"
@@ -602,6 +606,7 @@ export default function BodyAllSystems3D({
             <button
               key={system.id}
               type="button"
+              data-pmd-native="true"
               role="tab"
               aria-selected={active}
               onClick={() => selectSystem(system.id)}
@@ -680,6 +685,10 @@ export default function BodyAllSystems3D({
               )
             })}
           </div>
+          </Fold>
+
+          <Fold label="Relations" subtitle="Uberon" onToggle={(isOpen) => { if (isOpen) setRelationsOpened(true) }}>
+            {relationsOpened && <AnatomyRelationsPanel systemId={selected.id} targets={selected.targets} />}
           </Fold>
 
           {unavailable.length > 0 && (

@@ -1,11 +1,13 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { parseWithdrawAmount, checkTokenAmount } from '../domains/wallet/index.ts'
 import { bindPersonalHealthAccount } from '../shared/kernel/personalHealthStorageScope.ts'
+import { resolveAutoResumeAccount, resolveLegacySessionAccount, rememberAccountProfile } from '../domains/identity/bootVitals.ts'
 import { normalisasiDaftarPasien } from './normalisasiPasien'
 import { hariIni } from './tanggal'
 import { api, backendEnabled, type BackendPost } from './api'
 import { kirimAtauAntre, kurasAntrean, PERISTIWA_SINKRON, type JenisOperasi, type OperasiKlinis, type TerimaBalasan } from './antreanKlinis'
 import { buildPersistedSnapshot } from './state/storePersistScope'
+import { catatProfilServer, snapshotTanpaTranskripBaru, stateSaatDimuat, stateSaatGantiPasien, stateSaatSesiBerakhir } from './governance/transkripKlinisBrowser'
 import { createListenerSet } from './state/storeSnapshotScope'
 import type {
   AppState,
@@ -174,7 +176,7 @@ function mergePosts(server: SocialPost[], local: SocialPost[]): SocialPost[] {
 // yet (e.g. a doctor before adding any patient). These are NOT seeded content.
 const PLACEHOLDER_PATIENT: Patient = {
   id: 'none', name: 'No patient yet', sex: 'L', dob: '1990-01-01', mrn: '—',
-  heightCm: 165, weightKg: 60, allergies: [], chronicConditions: [], riskFlags: [], avatarColor: '#94a3b8',
+  heightCm: 0, weightKg: 0, allergies: [], chronicConditions: [], riskFlags: [], avatarColor: '#94a3b8',
 }
 const PLACEHOLDER_CONTRIBUTOR: Contributor = {
   id: 'me', name: 'Saya', role: 'Dokter', specialty: '', verified: false, canVerify: false,
@@ -192,18 +194,14 @@ function legacySelfPatientId(email: string): string {
 // health caches are allowed to read or write. Use the full normalized email
 // (not the legacy truncated patient key) so two local accounts cannot alias.
 function normalizeLocalHealthIdentity(account: Account): Account {
+  const email = account.email?.trim().toLowerCase() ?? ''
   const serverId = account.id?.trim()
-  if (serverId) {
-    return serverId === account.id ? account : { ...account, id: serverId }
-  }
-  if (account.role !== 'pasien' && account.role !== 'dokter') return account
-
-  const email = account.email.trim().toLowerCase()
-  if (!email) return account
-  const identified: Account = { ...account, id: `local:${encodeURIComponent(email)}` }
-  return account.role === 'dokter' && !account.patientId?.trim()
-    ? { ...identified, patientId: 'p1' }
-    : identified
+  const id = serverId || (email ? `local:${encodeURIComponent(email)}` : '')
+  if (!id) return account
+  const existingPatientId = account.patientId?.trim()
+  const patientId = existingPatientId || `self-u-${id}`
+  if (id === account.id && patientId === account.patientId) return account
+  return { ...account, id, patientId }
 }
 
 function pindahkanKunciPasien<T>(map: Record<string, T>, dari: string, ke: string): Record<string, T> {
@@ -224,8 +222,11 @@ function patientFromAccount(account: Account): Patient {
     // Prefer the real date of birth from the datepicker; fall back to age estimate.
     dob: account.dob || `${year}-01-01`,
     mrn: 'PMD-' + account.email.replace(/[^0-9]/g, '').slice(0, 6).padStart(6, '0'),
-    heightCm: 165,
-    weightKg: 60,
+    // Registration does not ask for height or weight, so they are UNKNOWN (0), never a guess. A guessed 60 kg used to
+    // reach the BMI card ("22.0 Normal" for everyone), FHIR exports, sepsis fluid volumes and the vitals history as
+    // if measured; every reader already treats a non-positive value as missing.
+    heightCm: 0,
+    weightKg: 0,
     allergies: [],
     chronicConditions: [],
     riskFlags: [],
@@ -287,7 +288,7 @@ function seed(): AppState {
     emails: [],
     settings: {
       apiKey: '',
-      model: 'claude-sonnet-4-6',
+      model: 'claude-sonnet-5-5',
       doctorName: '',
       notifVitals: true,
       notifEmail: true,
@@ -311,24 +312,58 @@ function saveSession(account: Account) {
 function clearSession() {
   try { localStorage.removeItem(SESSION_KEY) } catch { /* ignore */ }
 }
-// Returns the remembered account if the session is still within 7 days, else
-// clears it (auto-logout) and returns null.
+// Returns the remembered account if the session is still within 7 days, or
+// automatically adopts the active user session when the user is already onboarded
+// or has saved health/wearable profiles without forcing an unwanted re-login.
 function loadSession(): Account | null {
   try {
     const raw = localStorage.getItem(SESSION_KEY)
-    if (!raw) return null
-    const { account, loginAt } = JSON.parse(raw) as { account: Account; loginAt: number }
-    if (!account || typeof loginAt !== 'number' || Date.now() - loginAt > SESSION_TTL) { clearSession(); return null }
-    return account
+    if (raw) {
+      const { account, loginAt } = JSON.parse(raw) as { account: Account; loginAt: number }
+      if (account && typeof loginAt === 'number' && Date.now() - loginAt <= SESSION_TTL) {
+        const normalized = normalizeLocalHealthIdentity(account)
+        if (normalized !== account) {
+          try { localStorage.setItem(SESSION_KEY, JSON.stringify({ account: normalized, loginAt })) } catch { /* ignore */ }
+        }
+        return normalized
+      }
+    }
+    // Session lapsed: recover the identity this browser already knows (pmd_profile) so old local data is kept.
+    // Fail closed: no stored email, or an explicit logout, means the login screen; the owner is never a default.
+    const resumed = resolveLegacySessionAccount(OWNER_EMAIL)
+    if (resumed) {
+      saveSession(resumed)
+      return resumed
+    }
+    return null
   } catch { return null }
 }
 
 function load(): AppState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    const base = raw ? { ...seed(), ...JSON.parse(raw) } : seed()
-    // Restore a remembered login (≤7 days) so frequent users stay signed in.
-    return { ...base, account: loadSession() }
+    // Mode RS: transkrip klinis tersimpan tidak dibaca (lihat governance/transkripKlinisBrowser).
+    const base = raw ? stateSaatDimuat({ ...seed(), ...JSON.parse(raw) }) : seed()
+    // Restore a remembered login (<=7 days) OR auto-resume onboarded personal vault without forcing re-login.
+    let account = loadSession()
+    if (!account) {
+      const resumed = resolveAutoResumeAccount({
+        ownerEmail: OWNER_EMAIL,
+        profiles: base.profiles,
+        patients: base.patients,
+      })
+      if (resumed) {
+        account = normalizeLocalHealthIdentity(resumed)
+        saveSession(account)
+      }
+    }
+    const patients = Array.isArray(base.patients) ? base.patients : []
+    let activePatientId = base.activePatientId
+    if ((!activePatientId || activePatientId === 'none') && patients.length > 0) {
+      const owned = account?.patientId ? patients.find((p: Patient) => p.id === account.patientId) : undefined
+      activePatientId = owned?.id ?? patients[0].id
+    }
+    return { ...base, account, activePatientId }
   } catch {
     /* ignore */
   }
@@ -423,8 +458,8 @@ interface Store {
   updateQuestProgress: (patientId: string, id: string, progressCurrent: number) => void
   setQuestStatus: (patientId: string, id: string, status: Quest['status']) => void
   removeQuest: (patientId: string, id: string) => void
-  buyLongevitySub: () => { ok: boolean; reason?: string }
-  buyChronicSub: (plan: 'monthly' | 'lifetime') => { ok: boolean; reason?: string }
+  /** Buy Plus or Pro from the server PNC wallet. The server is the only writer of the expiry. */
+  buySubscription: (plan: 'plus' | 'pro') => Promise<{ ok: boolean; reason?: string }>
   addFood: (f: FoodEntry) => void
   /**
    * Menghapus satu entri makanan.
@@ -499,6 +534,26 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
     return () => bindPersonalHealthAccount(null)
   }, [state.account])
 
+  useEffect(() => {
+    const acc = state.account
+    if (!acc) return
+    rememberAccountProfile(acc)
+    const patient = state.patients.find((p) => p.id === state.activePatientId) ?? null
+    const patientVitals = patient ? state.vitals[patient.id] : undefined
+    const sleepLogs = state.sleepLogs
+    let cancelled = false
+    void import('../domains/identity/localRecovery.ts')
+      .then(({ recoverSameUserVitalsIntoScope }) => {
+        if (cancelled) return
+        recoverSameUserVitalsIntoScope(acc, { patient, patientVitals, sleepLogs })
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.account?.id, state.account?.patientId])
+
   // Rekam yang dikembalikan server adalah canonical: identitas penandatangan,
   // waktu tanda tangan, dan verifikasi fisik dicap server, bukan dipercaya dari klien.
   const terimaBalasanKlinis: TerimaBalasan = (op, hasil) => {
@@ -517,6 +572,13 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
     return () => window.removeEventListener('online', on)
   }, [])
 
+  // Profil deployment dari server (pertahanan berlapis untuk VITE_PANACEA_DEPLOYMENT_PROFILE):
+  // bila server melapor 'hospital', transkrip klinis berhenti disimpan di peramban ini.
+  useEffect(() => {
+    if (!backendEnabled) return
+    api.health().then((h) => catatProfilServer(h.deploymentProfile)).catch(() => {})
+  }, [])
+
   // Persist everything EXCEPT the session account, so each visit starts at the
   // public landing and the role can be chosen freely (fixes role being "stuck").
   // Heavy media (uploaded photo/video data URLs) is stripped up front rather than
@@ -524,17 +586,33 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
   // (re-pulled by the posts poll below) and was never safe to treat as the local
   // source of truth for that data — see AUDIT_STATUS_REVAMP_UI.md.
   useEffect(() => {
-    const t = setTimeout(() => {
-      const { account: _account, ...rest } = state
-      const persist = buildPersistedSnapshot(rest)
+    const flush = () => {
+      const { account: _account, ...rest } = stateRef.current
+      const persist = buildPersistedSnapshot(snapshotTanpaTranskripBaru(rest))
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(persist))
       } catch {
         /* quota exceeded even without media — give up persisting this update */
       }
-    }, 400)
-    return () => clearTimeout(t)
-  }, [state])
+    }
+    const t = setTimeout(flush, 400)
+    const onHidden = () => {
+      if (!visibilityDocument || visibilityDocument.visibilityState === 'hidden') flush()
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pagehide', flush)
+      window.addEventListener('beforeunload', flush)
+    }
+    visibilityDocument?.addEventListener('visibilitychange', onHidden)
+    return () => {
+      clearTimeout(t)
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('pagehide', flush)
+        window.removeEventListener('beforeunload', flush)
+      }
+      visibilityDocument?.removeEventListener('visibilitychange', onHidden)
+    }
+  }, [state, visibilityDocument])
 
   // Auto-login DISABLED by request: the app always starts at the landing/login,
   // even if a backend session cookie exists. Users sign in explicitly each visit.
@@ -582,6 +660,8 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
             // restore it so access persists across devices/reloads.
             if (remote.chronicLifetime) next.chronicLifetime = true
             if (remote.chronicSubExpires) next.chronicSubExpires = remote.chronicSubExpires as string
+            // Server is the only writer of plan expiries: a locally-set Plus date from an older build is not honoured.
+            next.longevitySubExpires = (remote.longevitySubExpires as string | undefined) || undefined
             return next
           })
         }
@@ -653,17 +733,16 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
       activePatient,
       currentUser,
       account: state.account,
-      setActivePatient: (id) => setState((st) => ({ ...st, activePatientId: id })),
+      setActivePatient: (id) => setState((st) => stateSaatGantiPasien(st, id)),
       addPatient: (p) => {
         sinkronKlinis('patient', p.id, p)
-        setState((st) => ({
+        setState((st) => stateSaatGantiPasien({
           ...st,
           patients: [...st.patients, p],
           vitals: { ...st.vitals, [p.id]: [] },
           supportive: { ...st.supportive, [p.id]: [] },
           chats: { ...st.chats, [p.id]: [] },
-          activePatientId: p.id,
-        }))
+        }, p.id))
       },
       addVital: (patientId, vital) => {
         sinkronKlinis('vital', patientId, vital)
@@ -776,11 +855,15 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
               : x,
           ),
         })),
-      login: (account) =>
-        setState((st) => {
+      login: (account) => {
+        try { localStorage.removeItem('panacea.explicit_logout.v1') } catch { /* ignore */ }
+        return setState((stSebelum) => {
+          // Mode RS: sesi baru dimulai tanpa percakapan sementara sesi sebelumnya.
+          const st = stateSaatSesiBerakhir(stSebelum)
           const identifiedAccount = normalizeLocalHealthIdentity(account)
           // A patient gets their OWN record, built from registration details
-          // (no dummy data). Doctors start with an empty patient list.
+          // (no dummy data). Existing self-patient records retain all previously
+          // entered demographics, vitals and clinical state across re-logins.
           if (identifiedAccount.role === 'pasien') {
             const self = patientFromAccount(identifiedAccount)
             const legacyId = legacySelfPatientId(identifiedAccount.email)
@@ -789,7 +872,7 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
             const patients = stableAda
               ? st.patients
               : legacyAda
-                ? st.patients.map((p) => (p.id === legacyId ? { ...p, ...self } : p))
+                ? st.patients.map((p) => (p.id === legacyId ? { ...self, ...p, id: self.id } : p))
                 : [...st.patients, self]
             const acc = { ...identifiedAccount, patientId: self.id }
             saveSession(acc) // remember login for 7 days
@@ -810,25 +893,62 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
               activePatientId: self.id,
             }
           }
+          const activePatientId =
+            (!st.activePatientId || st.activePatientId === 'none') && st.patients.length > 0
+              ? (identifiedAccount.patientId && st.patients.some((p) => p.id === identifiedAccount.patientId)
+                  ? identifiedAccount.patientId
+                  : st.patients[0].id)
+              : st.activePatientId
           saveSession(identifiedAccount) // remember login for 7 days
-          return { ...st, account: identifiedAccount }
-        }),
-      logout: () => { clearSession(); return setState((st) => ({ ...st, account: null })) },
+          return { ...st, account: identifiedAccount, activePatientId }
+        })
+      },
+      logout: () => {
+        clearSession()
+        try { localStorage.setItem('panacea.explicit_logout.v1', '1') } catch { /* ignore */ }
+        return setState((st) => stateSaatSesiBerakhir({ ...st, account: null }))
+      },
       syncWalletBalance: (balance) =>
         setState((st) => (st.wallet.balance === balance ? st : { ...st, wallet: { ...st.wallet, balance } })),
       verifyStr: () => {
-        if (backendEnabled) api.saveSettings({ strStatus: 'verified' }).catch(() => {})
-        setState((st) => (st.account ? { ...st, account: { ...st.account, strStatus: 'verified' } } : st))
+        // STR verification is strictly server-owned (SERVER_OWNED_SETTING_KEYS).
+        // Never attempt a client-side settings write or mutate strStatus locally
+        // when the backend is active.
+        if (backendEnabled) return
+        setState((st) => {
+          if (!st.account) return st
+          const nextAcc: Account = { ...st.account, strStatus: 'verified' }
+          saveSession(nextAcc)
+          return { ...st, account: nextAcc }
+        })
       },
       setMode: (role) =>
         setState((st) => {
           if (!st.account) return st
-          // Allow mode switching for platform owner or during local development/demo
+          // Allow mode switching for platform owner or during local development
           if (!st.account.isOwner && backendEnabled) return st
+          const nextAccount = normalizeLocalHealthIdentity({ ...st.account, role })
+          let patients = st.patients
+          let activePatientId = st.activePatientId
+          if (role === 'pasien') {
+            const ownPatient = patients.find((p) => p.id === nextAccount.patientId)
+            if (ownPatient) {
+              activePatientId = ownPatient.id
+            } else if (patients.length === 0) {
+              const self = patientFromAccount(nextAccount)
+              const patched = { ...self, id: nextAccount.patientId ?? self.id }
+              patients = [patched]
+              activePatientId = patched.id
+            } else {
+              activePatientId = patients[0].id
+            }
+          }
+          saveSession(nextAccount)
           return {
             ...st,
-            account: { ...st.account, role },
-            activePatientId: role === 'pasien' ? st.patients[0]?.id ?? st.activePatientId : st.activePatientId,
+            account: nextAccount,
+            patients,
+            activePatientId,
           }
         }),
       addAdminEmail: (email) =>
@@ -898,55 +1018,35 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
           ...st,
           posts: st.posts.map((p) => (p.id === id ? { ...p, bookmarkedByMe: !p.bookmarkedByMe } : p)),
         })),
-      buyLongevitySub: () => {
-        const now = new Date()
-        const expires = new Date(now.getTime() + 30 * 86400000).toISOString()
-        if (backendEnabled) api.saveSettings({ longevitySubExpires: expires }).catch(() => {})
-        setState((st) => ({
-          ...st,
-          longevitySubExpires: expires,
-          orders: [
-            { id: uid(), category: 'Langganan' as const, title: 'AI Longevity subscription, 30 days', detail: 'AI-powered Longevity score', amountIdr: 49000, status: 'Selesai' as const, at: now.toISOString() },
-            ...st.orders,
-          ],
-          wallet: {
-            balance: st.wallet.balance,
-            transactions: [
-              {
-                id: uid(),
-                type: 'subscription' as TxType,
-                amount: 0,
-                note: 'AI Longevity subscription, 30 days — Rp49,000 (paid)',
-                at: now.toISOString(),
-              },
-              ...st.wallet.transactions,
-            ],
-          },
-        }))
-        return { ok: true }
-      },
-      buyChronicSub: (plan) => {
-        const now = new Date()
-        const lifetime = plan === 'lifetime'
-        const priceIdr = lifetime ? 19900000 : 199000
-        const expires = lifetime ? undefined : new Date(now.getTime() + 30 * 86400000).toISOString()
-        setState((st) => ({
-          ...st,
-          chronicLifetime: lifetime ? true : st.chronicLifetime,
-          chronicSubExpires: lifetime ? st.chronicSubExpires : expires,
-          orders: [
-            { id: uid(), category: 'Langganan' as const, title: lifetime ? 'Chronic Monitoring — Lifetime' : 'Chronic Monitoring, 30 days', detail: 'Daily vital-sign monitoring for chronic and longevity patients', amountIdr: priceIdr, status: 'Selesai' as const, at: now.toISOString() },
-            ...st.orders,
-          ],
-          wallet: {
-            balance: st.wallet.balance,
-            transactions: [
-              { id: uid(), type: 'subscription' as TxType, amount: 0, note: `${lifetime ? 'Chronic Monitoring Lifetime' : 'Chronic Monitoring, 30 days'} — Rp${priceIdr.toLocaleString('en-GB')} (paid)`, at: now.toISOString() },
-              ...st.wallet.transactions,
-            ],
-          },
-        }))
-        return { ok: true }
+      buySubscription: async (plan) => {
+        // No backend (static demo): there is no wallet to charge, so nothing is granted.
+        if (!backendEnabled) return { ok: false, reason: 'Subscriptions need a signed-in account on panaceamed.id.' }
+        try {
+          const owner = stateRef.current.account?.id
+          if (!owner) return { ok: false, reason: 'Sign in again to confirm your account.' }
+          const { purchaseIntent } = await import('../domains/payments/subscriptionIntent')
+          const r = await purchaseIntent(owner, plan, id => api.purchaseSubscription(plan, id, owner), async () => {
+            const latest = await api.getSubscriptions()
+            if (latest.accountId !== owner) throw new Error('subscription_account_changed')
+            return latest
+          })
+          setState((st) => st.account?.id !== owner ? st : ({
+            ...st,
+            longevitySubExpires: r.plus.expires ?? st.longevitySubExpires,
+            chronicSubExpires: r.pro.expires ?? st.chronicSubExpires,
+            chronicLifetime: r.pro.lifetime || st.chronicLifetime,
+            wallet: { ...st.wallet, balance: r.balance },
+          }))
+          return { ok: true }
+        } catch (e) {
+          const msg = String((e as Error).message)
+          if (/insufficient_balance/i.test(msg)) return { ok: false, reason: 'Your PNC balance is not enough. Top up by bank transfer in Billing first.' }
+          if (msg === 'atomic_subscription_storage_required') return { ok: false, reason: 'Subscription purchases are temporarily unavailable.' }
+          if (msg === 'purchase_pending') return { ok: false, reason: 'Resolve your previous subscription purchase before changing plans.' }
+          if (/pro_already_covers_plus/i.test(msg)) return { ok: false, reason: 'Your Pro access already includes Plus. No charge was made.' }
+          if (/lifetime_already_covers_pro/i.test(msg)) return { ok: false, reason: 'Your lifetime account already includes Pro.' }
+          return { ok: false, reason: 'Payment status unknown. Check your balance and subscription before retrying.' }
+        }
       },
       toggleFollow: (email) =>
         setState((st) => ({
@@ -1249,8 +1349,18 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
       updateProduct: (id, partial) =>
         setState((st) => ({ ...st, products: st.products.map((p) => (p.id === id ? { ...p, ...partial } : p)) })),
       removeProduct: (id) => setState((st) => ({ ...st, products: st.products.filter((p) => p.id !== id) })),
-      updateProfile: (email, partial) =>
-        setState((st) => ({ ...st, profiles: { ...st.profiles, [email]: { ...st.profiles[email], ...partial } } })),
+      updateProfile: (email, partial) => {
+        // The header, greetings and records read account.name, so a rename must reach it (and the remembered
+        // session) or the profile page and the rest of the app disagree about who the user is.
+        const renamed = typeof partial.name === 'string' ? partial.name.trim() : ''
+        const current = stateRef.current.account
+        if (renamed && current && current.email === email && current.name !== renamed) saveSession({ ...current, name: renamed })
+        setState((st) => ({
+          ...st,
+          profiles: { ...st.profiles, [email]: { ...st.profiles[email], ...partial } },
+          account: renamed && st.account && st.account.email === email ? { ...st.account, name: renamed } : st.account,
+        }))
+      },
       bookConsult: (c) =>
         setState((st) => ({
           ...st,
@@ -1372,4 +1482,8 @@ export function useStore(): Store {
   const ctx = useContext(Ctx)
   if (!ctx) throw new Error('useStore must be used within StoreProvider')
   return ctx
+}
+
+export function useOptionalStore(): Store | null {
+  return useContext(Ctx)
 }

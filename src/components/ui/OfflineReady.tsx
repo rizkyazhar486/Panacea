@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { Card, SectionTitle, Button } from '../ui'
 import { IconDownload, IconCheck } from '../icons'
 
 // Pure reusable UI: only page layer owns Vite lazy page imports.
@@ -29,44 +28,70 @@ export function OfflineReady({ pages }: { pages: readonly OfflinePage[] }) {
   }
 
   return (
-    <Card>
-      <SectionTitle icon={<IconDownload size={20} />} title="Offline Mode" subtitle="Save the Fitness features to your phone — they keep working offline" />
+    <div className="pmd-surface-card rounded-[20px] border border-black/[0.06] bg-white p-4 shadow-2xs dark:border-white/10 dark:bg-[#15171b] sm:p-5">
+      <div className="mb-3.5 flex items-start gap-3">
+        <span
+          aria-hidden="true"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-700 dark:bg-white/[0.08] dark:text-slate-200"
+        >
+          <IconDownload size={19} />
+        </span>
+        <div className="min-w-0">
+          <h3 className="text-[16px] font-semibold tracking-[-0.02em] text-slate-900 dark:text-white">Offline Mode</h3>
+          <p className="mt-0.5 text-[12px] text-slate-500 dark:text-slate-400">
+            Save the Fitness features to your phone — they keep working offline
+          </p>
+        </div>
+      </div>
 
       {busy ? (
         <div className="mt-1">
-          <div className="h-2.5 w-full overflow-hidden rounded-full bg-neutral-100">
-            <div className="h-full rounded-full bg-brand transition-all duration-300" style={{ width: `${(done / pages.length) * 100}%` }} />
+          <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
+            <div className="h-full rounded-full bg-[#047857] transition-all duration-300" style={{ width: `${(done / pages.length) * 100}%` }} />
           </div>
-          <p className="mt-2 text-xs text-neutral-500">Preparing… {done}/{pages.length}</p>
+          <p className="mt-2 text-[12px] text-slate-500 dark:text-slate-400">Preparing… {done}/{pages.length}</p>
         </div>
       ) : (
         <>
-          <Button onClick={prepare} className="w-full">
-            <IconDownload size={16} /> {readyAt ? 'Update Offline Data' : 'Set Up Offline Mode'}
-          </Button>
+          <button
+            type="button"
+            data-pmd-native="true"
+            onClick={prepare}
+            style={{ backgroundColor: '#047857', color: '#ffffff' }}
+            className="flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-[14px] font-semibold shadow-2xs transition hover:brightness-95 active:scale-[0.99]"
+          >
+            <IconDownload size={16} />
+            <span>{readyAt ? 'Update Offline Data' : 'Set Up Offline Mode'}</span>
+          </button>
           {readyAt && (
-            <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-brand-dark">
+            <p className="mt-2.5 flex items-center gap-1.5 text-[12px] font-medium text-[#065f46] dark:text-emerald-400">
               <IconCheck size={14} /> Ready to use offline — last prepared {fmtWhen(readyAt)}
             </p>
           )}
         </>
       )}
 
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <div className="rounded-xl bg-brand-50 p-3">
-          <div className="text-xs font-bold text-brand-dark">✓ Works without internet</div>
-          <p className="mt-1 text-[11px] leading-relaxed text-neutral-600">
-            Athlete, Performance Lab, AI Program, Body Composition, Initial Assessment, Science & KPIs, Fitness Test, Logs & Stats —
+      <div className="mt-3.5 grid gap-2.5 sm:grid-cols-2">
+        <div className="rounded-xl border border-emerald-500/15 bg-emerald-50/70 p-3 dark:border-emerald-500/20 dark:bg-emerald-950/20">
+          <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#065f46] dark:text-emerald-300">
+            <IconCheck size={13} />
+            <span>Works without internet</span>
+          </div>
+          <p className="mt-1 text-[12px] leading-relaxed text-slate-600 dark:text-slate-300">
+            Athlete, Performance Lab, AI Program, Body Composition, Initial Assessment, Science &amp; KPIs, Fitness Test, Logs &amp; Stats —
             all data is stored directly on your phone.
           </p>
         </div>
-        <div className="rounded-xl bg-neutral-50 p-3">
-          <div className="text-xs font-bold text-neutral-500">○ Needs internet</div>
-          <p className="mt-1 text-[11px] leading-relaxed text-neutral-500">
-            Home (posts), Community, Messages, AI Consultation, Marketplace & AI photo features — because they need a server connection.
+        <div className="rounded-xl border border-black/[0.06] bg-slate-50/80 p-3 dark:border-white/10 dark:bg-white/[0.04]">
+          <div className="flex items-center gap-1.5 text-[12px] font-semibold text-slate-700 dark:text-slate-200">
+            <span aria-hidden="true" className="h-2 w-2 rounded-full bg-slate-400 dark:bg-slate-500" />
+            <span>Needs internet</span>
+          </div>
+          <p className="mt-1 text-[12px] leading-relaxed text-slate-500 dark:text-slate-400">
+            Home (posts), Community, Messages, AI Consultation, Marketplace &amp; AI photo features — because they need a server connection.
           </p>
         </div>
       </div>
-    </Card>
+    </div>
   )
 }

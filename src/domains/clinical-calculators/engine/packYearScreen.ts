@@ -6,7 +6,7 @@
  * sehingga kolom yang tak diisi dapat memenuhi syarat kelayakan. Kini kolom itu wajib diketik (0 = masih merokok). Rentang = batas
  * kewajaran masukan, BUKAN ambang klinis. Alat bantu penapisan, bukan diagnosis; keputusan tetap pada klinisi.
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 export const PACK_YEAR_RANGES = {
   cigsPerDay: { min: 0, max: 200, name: 'cigarettes per day', unit: '' },

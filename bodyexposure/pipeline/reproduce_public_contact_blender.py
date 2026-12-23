@@ -23,8 +23,8 @@ NAMES = ('adult_male', 'vhf_denver_ct_adult_female')
 SOURCE_SHA256 = {
     # 2026-10-23 (ENG-D7-03): sumber berubah hanya dengan node landmark FOOT_LANDMARK_* yang ditambahkan; ditinjau lewat
     # bodyexposure/qa_reports/rig_landmark_nodes.json (strip node -> JSON kanonik + BIN identik dengan versi 0d4a9564/73b112ed).
-    'adult_male': '03aa529c35d347d00f23c6bd2fb8dd6ac5050818e2ed818f1e11bff6bcbbd177',
-    'vhf_denver_ct_adult_female': '2a7936b5a5223ad4b728f33ee1a16bd25b816702a2ee893f6ef138158aefa4ec',
+    'adult_male': '31ea46dc63eae512aab4303bcd2ed4df198cc508a72b7cbe7bcf0e00feaafbb7',  # T-D7-05 MTP re-rig with RUN forefoot stance grounding
+    'vhf_denver_ct_adult_female': 'c91509620a4a777bc2b2e1d3b40349f7dd233939957dc2e6efc74a6aab9d1719',  # T-D7-05 MTP re-rig with RUN forefoot stance grounding
 }
 FPS = 24
 CONTACT_M = 0.015

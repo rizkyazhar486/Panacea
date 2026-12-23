@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { hariIni, hariLalu } from '../../lib/tanggal'
-import { Card, SectionTitle, Button, Badge, inputClass } from '../../components/ui'
+import { Card, SectionTitle, Button, Badge, inputClass, SearchableSelect } from '../../components/ui'
 import { FotoLatihanKecil } from '../../components/FotoLatihan'
 import { IconActivity, IconFlame, IconRun, IconCheck, IconPlus } from '../../components/icons'
 import { VideoGallery } from '../../components/VideoGallery'
@@ -305,19 +305,19 @@ export function Workout() {
         <SectionTitle icon={<IconActivity size={20} />} title="AI Program — Workout Tracker" subtitle="Static and dynamic, with equipment or calisthenics, by muscle group — grounded in sports science and orthopaedics" />
         <BatasKlaimKesehatan permukaan="performance.workout" />
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <select className={inputClass} value={muscle} onChange={(e) => setMuscle(e.target.value as Muscle | 'All')}>
+          <SearchableSelect className={inputClass} value={muscle} onChange={(e) => setMuscle(e.target.value as Muscle | 'All')}>
             <option value="All">All Muscles</option>
             {MUSCLES.map((m) => <option key={m} value={m}>{m}</option>)}
-          </select>
-          <select className={inputClass} value={modality} onChange={(e) => setModality(e.target.value as Modality | 'All')}>
+          </SearchableSelect>
+          <SearchableSelect className={inputClass} value={modality} onChange={(e) => setModality(e.target.value as Modality | 'All')}>
             <option value="All">All Goals</option>
             {MODALITIES.map((m) => <option key={m} value={m}>{m}</option>)}
-          </select>
-          <select className={inputClass} value={type} onChange={(e) => setType(e.target.value as typeof type)}>
+          </SearchableSelect>
+          <SearchableSelect className={inputClass} value={type} onChange={(e) => setType(e.target.value as typeof type)}>
             <option value="All">Calisthenics & Equipment</option>
             <option value="Calisthenic">Calisthenics</option>
             <option value="Equipment">With Equipment</option>
-          </select>
+          </SearchableSelect>
         </div>
 
         {/* Forjaan gelap, bukan kartu pastel — tiga angka ini nyata (dari

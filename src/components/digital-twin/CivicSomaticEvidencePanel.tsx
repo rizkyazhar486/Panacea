@@ -7,6 +7,7 @@ import {
   fetchCivicEvidenceForVariant,
   type CivicVariantEvidence,
 } from '../../lib/civicEvidence'
+import { SearchableSelect } from '../ui/SearchableSelect'
 
 type Props = {
   results: VariantEvidenceResult[]
@@ -83,9 +84,9 @@ export function CivicSomaticEvidencePanel({ results }: Props) {
         <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-end">
           <label className="min-w-0 flex-1">
             <div className="text-[8px] font-black uppercase tracking-wide text-neutral-400">VEP-derived query candidate</div>
-            <select value={selectedIndex} onChange={(event) => { setSelectedIndex(Number(event.target.value)); setData(null); setError('') }} className="mt-1 w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-[10px] font-black text-neutral-950 dark:border-white/10 dark:bg-[#11161b] dark:text-white">
+            <SearchableSelect value={selectedIndex} onChange={(event) => { setSelectedIndex(Number(event.target.value)); setData(null); setError('') }} className="mt-1 w-full rounded-xl border border-neutral-200 bg-white px-3 py-2.5 text-[10px] font-black text-neutral-950 dark:border-white/10 dark:bg-[#11161b] dark:text-white">
               {candidates.map((item) => <option key={`${item.index}-${item.gene}-${item.variant}`} value={item.index}>{item.gene} {item.variant} · {item.result.locus}</option>)}
-            </select>
+            </SearchableSelect>
           </label>
           <button onClick={() => void run()} disabled={loading || !selected} className="rounded-xl bg-neutral-950 px-4 py-2.5 text-[10px] font-black text-white disabled:opacity-35 dark:bg-white dark:text-neutral-950">{loading ? 'Querying CIViC…' : 'Load CIViC evidence'}</button>
         </div>

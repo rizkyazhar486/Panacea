@@ -6,6 +6,28 @@ rules:
   - "Link mitigations to code/tests/evidence where possible."
 
 risks:
+  - risk_id: risk.result_closure_inferred_evidence_and_deadlines
+    category: clinical_data_integrity
+    severity: high
+    state: open
+    description: >-
+      VisitOS inferred result review, patient explanation and follow-up from a
+      generic chart and fabricated immediate deadlines. This could present
+      unsupported clinician-closed or overdue status and measured aggregates.
+    mitigation: >-
+      PR 2878 removes inferred human evidence and represents missing protocol
+      deadlines explicitly. Invalid or incomplete denominators remain null;
+      known overdue results remain visible. Focused synthetic, sabotage and
+      component controls support the candidate. Exact-head review, CI and
+      integration are still required. A trusted result-specific backend evidence
+      adapter is not implemented; no clinical validation is claimed.
+    evidence:
+      - src/domains/clinical-operations/model/careContinuityProjection.ts
+      - src/domains/clinical-operations/model/resultClosure.ts
+      - src/domains/clinical-operations/ui/CareContinuityPanel.tsx
+      - scripts/qa/care-continuity-result-evidence.test.mjs
+      - scripts/qa/result-closure.test.mjs
+
   - risk_id: risk.mongo_save_order_and_shutdown_drain
     category: patient_data_integrity
     severity: high
@@ -24,6 +46,9 @@ risks:
       not cross-process transaction isolation or recovery of previously lost data.
     evidence:
       - server/src/store.ts
+      - server/src/domains/observability/egressKeluar.ts
+      - server/uji/egressTerukur.uji.ts
+      - server/uji/mongoSemaiBoot.uji.ts
       - scripts/qa/mongo-save-drain.test.mjs
       - server/uji/mongoRestart.uji.ts
       - .github/workflows/mongo-persistence.yml
@@ -664,3 +689,61 @@ risks:
       - server/src/domains/observability/logIdentity.ts
       - server/uji/logPrivacyHttp.uji.ts
       - docs/alpha/OMEGA_EXECUTION_CHECKPOINT.md
+
+  - risk_id: risk.render_outbound_bandwidth_quota
+    category: production_reliability
+    severity: high
+    state: mitigated_in_part
+    description: >-
+      The Render Hobby workspace exceeded its 5 GB monthly outbound allocation in October
+      2026 (owner-reported: about 5.59 GB used, about 5.41 GB service-initiated, about
+      187 MB HTTP responses; suspended 2026-10-29). These figures come from the owner, not
+      from this repository, and Render metrics were NOT reachable from the engineering
+      sandbox. The dominant source is UNVERIFIED. Source inspection found one verified
+      write amplification: every debounced store save upserted every document of every
+      Mongo collection (including each heart-rate sample document) and the core state
+      document, whether or not it changed.
+    mitigation: >-
+      The Mongo save path now sends only documents whose fingerprint changed since the last
+      successful write on the same DB object, deletes orphans only when the id set shrinks,
+      skips an unchanged core document, and forgets its cache after any failed write so the
+      next attempt resends the whole collection. On a synthetic workload (50 users x 200
+      heart-rate samples, 300 posts, 100 saves each adding one sample) the request payload fell
+      from about 192 MB to about 1.9 MB; that is a synthetic upper bound for mostly-unchanged
+      state and is NOT a measured reduction of the billed Render bandwidth. Not yet verified:
+      whether Mongo traffic is the dominant source (candidates not excluded: web-push and
+      email delivery, the 90 s sports poll, outbound AI and medical-reference calls; the 75 MB build-time
+      dataset download is inbound to the service, and whether Render counts it is unverified), the first save after a boot now skips every document proven identical to what was read at boot (documents that differ, are missing or are orphaned are still written or deleted; the claim rests on offline fake-DB tests, not on a real restart against Mongo), and
+      provider metrics after the service resumes. Measurement now exists in-process: /api/health
+      reports response bytes per route template (uncompressed upper bound) and server-initiated
+      fetch calls and request-body bytes per vendor host, since process start (host and route
+      only; no path, query, header or body). Mongo writes are now counted from the save path,
+      not from the driver: egress.mongo reports slice documents sent and skipped, core-document
+      writes sent and skipped, and JSON byte estimates (not BSON on the wire, not driver reads
+      or protocol overhead). Web-push and SMTP traffic is NOT counted, streamed request bodies
+      are counted as unknown rather than zero,
+      and the counters reset on restart. Live measurement 2026-11-08 (owner-pasted /api/health; two samples):
+      at build 9739773d, 4.4 h after restart, /api/health was called 3608 times for 4,730,395 B
+      (about 87% of measured response bytes) because render.yaml pointed healthCheckPath at it;
+      Mongo sent 674,957 B. After #3007 (build dd1a967d, about 6 h after restart) /healthz was called
+      4501 times for 9,002 B, /api/health 44 times for 59,088 B, /api/news 6 times for 39,104 B and
+      Mongo sent 44,579 B, so measured response bytes are about 107 KB in about 6 h (roughly 98% below
+      the first sample's hourly rate). Extrapolated, that is on the order of tens of MB per month; this is
+      a projection from two short samples, not billed bandwidth. Whether the owner-reported 5.41 GB came
+      from the pre-#2944 full-collection writes or from traffic this counter does not see stays UNVERIFIED
+      until the Render Bandwidth graph for a full day is compared with egress. Render Network Metrics, Outbound
+      Bandwidth, last 12 h, one point per hour, owner screenshot 2026-11-08 19:57 WIB, values read by eye (about +-1 MB):
+      about 8 MB/h rising to about 19 MB/h in the hours before the 09:19 WIB manual deploy, then about 1 MB/h after it
+      and about 0.5 MB/h after the /healthz change. The backend ran build c430b9643 until that deploy (verify-deployed-sha,
+      run 102), which predates #2944 and so still upserted every document on each save. The pre-deploy rate (a sustained
+      8-19 MB/h is roughly 6-14 GB per 30 days) is the same order as the owner-reported 5.41 GB and consistent with that
+      write amplification being the dominant source; this is consistent, not proven, because only 12 h and one deploy
+      boundary are visible. The remaining about 0.5 MB/h is about 25x the 18 KB/h of response bodies counted by egress;
+      the likely gap is HTTP headers and TLS framing on roughly 12 health checks per minute (headers are not counted),
+      which is unverified. At about 0.5 MB/h the 30-day total is about 360 MB. No egress budget controller exists yet; the
+      application cannot cap Render-billed traffic.
+    evidence:
+      - server/src/irisanPenyimpanan.ts
+      - server/src/store.ts
+      - server/uji/mongoTulisHemat.uji.ts
+      - render.yaml

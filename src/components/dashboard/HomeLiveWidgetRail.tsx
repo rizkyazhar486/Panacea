@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { useVitals } from '../../lib/useVitals'
 import { deretMetrik } from '../../lib/riwayatVitals'
@@ -81,6 +82,13 @@ function trend(field: string) {
 
 export function HomeLiveWidgetRail() {
   const vitals = useVitals() as unknown as Record<string, unknown>
+  const railRef = useRef<HTMLDivElement>(null)
+
+  const stepRail = (dir: -1 | 1) => {
+    const el = railRef.current
+    if (!el) return
+    el.scrollBy({ left: dir * Math.max(240, el.clientWidth), behavior: 'smooth' })
+  }
 
   return (
     <section aria-labelledby="home-live-widget-rail-title" className="mb-4">
@@ -95,56 +103,82 @@ export function HomeLiveWidgetRail() {
         <Link to="/health-data" className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center text-[10px] font-black text-brand-dark dark:text-[#00BF63]">Data ↗</Link>
       </div>
 
-      <div className="no-scrollbar -mx-1 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-1 pb-2" aria-label="Scrollable live health widgets">
-        {SIGNALS.map((signal) => {
-          const value = number(vitals[signal.key])
-          const history = trend(signal.field)
-          return (
-            <Link
-              key={signal.key}
-              to={signal.to}
-              className="panacea-live-signal-card group relative min-h-[148px] w-[148px] shrink-0 snap-start overflow-hidden rounded-[22px] p-3 transition active:scale-[.97]"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <span className="text-[9px] font-black uppercase tracking-[.13em] text-emerald-600 dark:text-[#00BF63]">{signal.label}</span>
-                <span className="text-[10px] font-black text-slate-400 dark:text-white/55" aria-label={history.delta ? `14-day change ${history.delta}` : 'Not enough history'}>
-                  {history.delta || 'LIVE'}
-                </span>
-              </div>
+      <div className="flex items-center gap-1.5 sm:block">
+        <button
+          type="button"
+          data-pmd-native="true"
+          data-touch-compact="true"
+          onClick={() => stepRail(-1)}
+          aria-label="Previous health signals"
+          style={{ width: 28, minWidth: 28, height: 32, minHeight: 32 }}
+          className="grid shrink-0 place-items-center rounded-full border border-black/10 bg-white text-sm font-bold text-slate-700 shadow-2xs transition hover:bg-slate-50 dark:border-white/15 dark:bg-neutral-900 dark:text-white sm:hidden"
+        >
+          ‹
+        </button>
 
-              <div className="mt-4 flex items-baseline gap-1">
-                <strong className="text-[27px] font-black leading-none tracking-[-.045em] tabular-nums text-slate-900 dark:text-white">
-                  {format(value, signal.digits)}
-                </strong>
-                {value != null && <span className="max-w-[58px] truncate text-[8px] font-bold text-slate-500 dark:text-white/65">{signal.unit}</span>}
-              </div>
+        <div ref={railRef} className="no-scrollbar flex min-w-0 flex-1 snap-x snap-mandatory gap-2 overflow-x-auto pb-1 sm:gap-2.5 sm:pb-2" aria-label="Scrollable live health widgets">
+          {SIGNALS.map((signal) => {
+            const value = number(vitals[signal.key])
+            const history = trend(signal.field)
+            return (
+              <Link
+                key={signal.key}
+                to={signal.to}
+                className="panacea-live-signal-card group relative min-h-[144px] w-[calc(50%-4px)] min-w-0 shrink-0 snap-start overflow-hidden rounded-[20px] p-2.5 transition active:scale-[.97] sm:min-h-[148px] sm:w-[158px] sm:rounded-[22px] sm:p-3"
+              >
+                <div className="flex items-start justify-between gap-1">
+                  <span className="truncate text-[8.5px] font-black uppercase tracking-[.1em] text-emerald-600 dark:text-[#00BF63] sm:text-[9px] sm:tracking-[.13em]">{signal.label}</span>
+                  <span className="shrink-0 text-[9px] font-black text-slate-400 dark:text-white/55 sm:text-[10px]" aria-label={history.delta ? `14-day change ${history.delta}` : 'Not enough history'}>
+                    {history.delta || 'LIVE'}
+                  </span>
+                </div>
 
-              <div className="mt-3 h-[38px] w-full">
-                {history.polyline ? (
-                  <svg viewBox="0 0 100 34" preserveAspectRatio="none" className="h-full w-full" role="img" aria-label={`${signal.label} recorded trend`}>
-                    <line x1="0" y1="30" x2="100" y2="30" stroke="currentColor" className="text-slate-200 dark:text-white/10" strokeWidth="1" vectorEffect="non-scaling-stroke" />
-                    <polyline
-                      points={history.polyline}
-                      fill="none"
-                      stroke="#00BF63"
-                      strokeWidth="2.2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      vectorEffect="non-scaling-stroke"
-                    />
-                  </svg>
-                ) : (
-                  <div className="flex h-full items-center text-[9px] font-bold text-slate-400 dark:text-white/45">Trend after 2 records</div>
-                )}
-              </div>
+                <div className="mt-3.5 flex items-baseline gap-1 sm:mt-4">
+                  <strong className="text-[24px] font-black leading-none tracking-[-.045em] tabular-nums text-slate-900 dark:text-white sm:text-[27px]">
+                    {format(value, signal.digits)}
+                  </strong>
+                  {value != null && <span className="max-w-[54px] truncate text-[8px] font-bold text-slate-500 dark:text-white/65">{signal.unit}</span>}
+                </div>
 
-              <div className="absolute inset-x-3 bottom-2.5 flex items-center justify-between border-t border-black/5 pt-2 text-[8px] font-black uppercase tracking-[.1em] text-slate-400 dark:border-white/10 dark:text-white/50">
-                <span>Recorded</span>
-                <span className="text-emerald-600 transition group-active:translate-x-0.5 dark:text-[#00BF63]">Open →</span>
-              </div>
-            </Link>
-          )
-        })}
+                <div className="mt-2.5 h-[34px] w-full sm:mt-3 sm:h-[38px]">
+                  {history.polyline ? (
+                    <svg viewBox="0 0 100 34" preserveAspectRatio="none" className="h-full w-full" role="img" aria-label={`${signal.label} recorded trend`}>
+                      <line x1="0" y1="30" x2="100" y2="30" stroke="currentColor" className="text-slate-200 dark:text-white/10" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+                      <polyline
+                        points={history.polyline}
+                        fill="none"
+                        stroke="#00BF63"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        vectorEffect="non-scaling-stroke"
+                      />
+                    </svg>
+                  ) : (
+                    <div className="flex h-full items-center text-[8.5px] font-bold text-slate-400 dark:text-white/45 sm:text-[9px]">Trend after 2 records</div>
+                  )}
+                </div>
+
+                <div className="mt-2.5 flex items-center justify-between gap-1 border-t border-black/5 pt-1.5 text-[7.5px] font-black uppercase tracking-[.05em] whitespace-nowrap text-slate-400 dark:border-white/10 dark:text-white/50 sm:text-[8px] sm:tracking-[.1em]">
+                  <span className="shrink-0">Recorded</span>
+                  <span className="shrink-0 text-emerald-600 transition group-active:translate-x-0.5 dark:text-[#00BF63]">Open →</span>
+                </div>
+              </Link>
+            )
+          })}
+        </div>
+
+        <button
+          type="button"
+          data-pmd-native="true"
+          data-touch-compact="true"
+          onClick={() => stepRail(1)}
+          aria-label="Next health signals"
+          style={{ width: 28, minWidth: 28, height: 32, minHeight: 32 }}
+          className="grid shrink-0 place-items-center rounded-full border border-black/10 bg-white text-sm font-bold text-slate-700 shadow-2xs transition hover:bg-slate-50 dark:border-white/15 dark:bg-neutral-900 dark:text-white sm:hidden"
+        >
+          ›
+        </button>
       </div>
     </section>
   )

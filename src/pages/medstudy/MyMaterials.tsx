@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useStore, PLATFORM_FEE } from '../../lib/store'
-import { Card, SectionTitle, Badge, Button } from '../../components/ui'
+import { Card, SectionTitle, Badge, Button, SearchableSelect } from '../../components/ui'
 import { IconBook, IconToken, IconUpload, IconShield, IconSparkle } from '../../components/icons'
 import type { Material, MaterialStatus } from '../../lib/types'
 
@@ -10,7 +10,7 @@ const EXAM_LABELS: Record<string, string> = { USMLE: 'USMLE', UKMPPD: 'UKMPPD', 
 const ROLE_LABELS: Record<string, string> = { Spesialis: 'Specialist', Subspesialis: 'Subspecialist' }
 
 const statusMeta: Record<MaterialStatus, { label: string; tone: 'high' | 'brand' | 'critical' }> = {
-  'pending-ai': { label: 'Awaiting Claude AI', tone: 'high' },
+  'pending-ai': { label: 'Awaiting AI Review', tone: 'high' },
   'pending-verifier': { label: 'Awaiting Verifier', tone: 'high' },
   verified: { label: 'Published', tone: 'brand' },
   rejected: { label: 'Rejected', tone: 'critical' },
@@ -37,7 +37,7 @@ export function MyMaterials() {
           right={
             <label className="flex items-center gap-2 text-sm">
               <span className="text-neutral-500">Account:</span>
-              <select
+              <SearchableSelect
                 value={currentUser.id}
                 onChange={(e) => setCurrentUser(e.target.value)}
                 className="rounded-lg border border-neutral-200 px-2 py-1 text-sm font-semibold"
@@ -47,7 +47,7 @@ export function MyMaterials() {
                     {c.name}
                   </option>
                 ))}
-              </select>
+              </SearchableSelect>
             </label>
           }
         />
@@ -111,7 +111,7 @@ export function MyMaterials() {
               <div className="mt-3 flex items-center gap-1 text-[11px]">
                 <Step ok label="Upload" />
                 <Bar ok={Boolean(m.aiReview)} />
-                <Step ok={Boolean(m.aiReview)} icon="ai" label="Claude AI" sub={m.aiReview ? `${m.aiReview.score}/100` : undefined} />
+                <Step ok={Boolean(m.aiReview)} icon="ai" label="AI Review" sub={m.aiReview ? `${m.aiReview.score}/100` : undefined} />
                 <Bar ok={Boolean(m.verifierReview)} />
                 <Step
                   ok={Boolean(m.verifierReview?.approved)}

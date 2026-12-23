@@ -9,6 +9,8 @@ import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 import { SumberKalkulator } from '../../components/ui/SumberKalkulator'
 import { getHealthCache, hasHealth } from '../../lib/profile'
 import { parseNumberField, sanitizeNights, sleepDebt, validateHours, type Night } from '../../domains/clinical-calculators'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Sleep Debt Calculator — tracks the rolling gap between how much sleep you
@@ -25,6 +27,7 @@ function load(): Night[] {
 }
 
 export function SleepDebt() {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   // Teks mentah: kolom kosong tetap "belum diisi" (NaN), bukan 0 jam yang sah.
   const [need, setNeed] = useState('8')
   const [nights, setNights] = useState<Night[]>(load)
@@ -60,7 +63,7 @@ export function SleepDebt() {
   return (
     <div className="mx-auto max-w-2xl space-y-5 pb-24">
       <Card className="!p-5">
-        <SectionTitle icon={<IconMoon size={20} />} title="Sleep Debt Calculator" subtitle="Selisih berjalan antara tidur yang Anda butuhkan dan yang benar-benar Anda dapatkan" />
+        <SectionTitle icon={<IconMoon size={20} />} title="Sleep Debt Calculator" subtitle={tr('The running gap between the sleep you need and the sleep you actually get')} />
         <BatasKlaimKesehatan permukaan="wellness.sleep-debt" />
         <SumberKalkulator ids={['sleepDebt']} />
         <Prosa kelas="mt-2 text-[13px] leading-relaxed text-neutral-500">Catat tidur tiap malam. Utang menumpuk ketika Anda tidur kurang dari kebutuhan — dan tidak seperti uang, ia tidak dapat "dilunasi" penuh dengan sekali tidur panjang, sehingga trennya lebih penting daripada malam mana pun. Orang dewasa umumnya membutuhkan ≥7 jam (AASM). This rolling sum is a self-tracking aid, not a sleep diagnosis.</Prosa>

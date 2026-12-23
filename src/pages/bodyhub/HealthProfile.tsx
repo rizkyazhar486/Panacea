@@ -1,26 +1,43 @@
+import { withDeadline } from '../../shared/kernel/withDeadline'
 import { capturePersonalHealthOperation, readPersonalHealthFile, readPersonalHealthImage } from '../../domains/personal-health'
-import { useEffect, useRef, useState } from 'react'
-import { Fold } from '../../shared/ui/Fold'
+import { loadBluetoothWearablePanel, recordConnectedDevice, type WearableSavePatch } from '../../domains/devices'
+import { loadBodyExposureLocalHub } from '../../domains/body-exposure'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useNearViewport } from '../../shared/hooks/useNearViewport'
+import { subscribeDataUpdates } from '../../lib/dataSync'
+import { Fold, FoldGroup } from '../../shared/ui/Fold'
 import { Prosa } from '../../components/Prosa'
 import { KolomAngka } from '../../components/KolomAngka'
-import { simpanTeks } from '../../lib/unduh'
-import { bacaTeksBia, PERINTAH_BACA } from '../../lib/biaGambar'
 import { hariIni } from '../../lib/tanggal'
 import { Link } from 'react-router-dom'
-import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts'
-import { Card, SectionTitle, Field, inputClass, Button, Badge } from '../../components/ui'
+import { Field, inputClass, Button, Badge, SearchableSelect } from '../../components/ui'
+
+const HealthTrendRechart = lazy(() =>
+  import('./HealthTrendRechart').then((m) => ({ default: m.HealthTrendRechart })),
+)
 import { IconHeart, IconActivity, IconCheck, IconChevronRight } from '../../components/icons'
-import { api, backendEnabled, apiBaseUrl, type KatalogMetrik } from '../../lib/api'
+import { api, GalatApi, backendEnabled, apiBaseUrl, type KatalogMetrik } from '../../lib/api'
+import { healthWebhookUrl } from '../../domains/devices/engine/healthWebhookUrl'
+import { SyncSignIn } from './SyncSignIn'
 import { useStore } from '../../lib/store'
-import { setDemo } from '../../lib/profile'
-import { parseHealthFile, type ImportResult } from '../../lib/healthImport'
-import { mergeVitals } from '../../lib/healthVitals'
-import { parseWorkouts, parseHrNotifications } from '../../lib/workoutImport'
+import { mergeDemoStored } from '../../lib/profile'
+import type { DayHourGrids, HourProfiles, ImportResult } from '../../lib/healthImport'
+import { getVitals, mergeVitals, syncedToday } from '../../lib/healthVitals'
+import { readUnifiedLocalVitals, recoverSameUserVitalsIntoScope } from '../../domains/identity/localRecovery'
+import { foldsOpenForSession } from '../../shared/ui/foldsPreference'
+import { catatRiwayatHarian, deretMetrik } from '../../lib/riwayatVitals'
 import { mergeWorkouts, mergeHrNotifications } from '../../lib/workoutStore'
 import { diagnose, type SyncDiagnosis } from '../../lib/syncDiagnostics'
 import { generateInsights } from '../../lib/healthInsights'
 import { benchmarkVo2max, benchmarkRestingHr, benchmarkSleep, BENCHMARK_DISCLAIMER, type BenchmarkItem } from '../../lib/benchmark'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
+import { localDayOf } from '../../domains/personal-health/engine/glance/weekGlance.ts'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
+
+// The analyzer (charts, every signal against the person's own record) loads after the page, not with it.
+const HealthAnalyzer = lazy(() => import('../../domains/personal-health/ui/glance/HealthAnalyzer.tsx'))
+const readDailySeries = (id: string) => deretMetrik(id, 120).map((d) => ({ date: d.tanggal, value: d.nilai }))
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Health Profile — per-user health data saved on the SERVER (keyed by account,
@@ -64,11 +81,77 @@ const DEF: HealthProfile = {
 }
 const LKEY = 'pmd_health_profile'
 
+// The Bluetooth panel is React plus the radio code: loaded only when this page renders it.
+const BluetoothWearablePanel = lazy(loadBluetoothWearablePanel)
+const BodyExposureLocalHub = lazy(loadBodyExposureLocalHub)
+
+/** A reading from the person's own Bluetooth band joins their health data like any other sync. */
+const saveBluetoothReading = (patch: WearableSavePatch) => {
+  mergeVitals(patch)
+  try { window.dispatchEvent(new Event('panacea:body-character-updated')) } catch { /* SSR/test */ }
+}
+
+function AppleCard({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return (
+    <section className={`pmd-surface-card rounded-3xl p-5 sm:p-6 ${className}`.trim()}>
+      {children}
+    </section>
+  )
+}
+
+function AppleHeading({
+  icon,
+  title,
+  subtitle,
+  right,
+}: {
+  icon?: ReactNode
+  title: string
+  subtitle?: string
+  right?: ReactNode
+}) {
+  return (
+    <div className="mb-4 flex items-start justify-between gap-3">
+      <div className="flex min-w-0 items-start gap-3">
+        {icon && (
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-black/10 bg-slate-100/80 text-slate-700 dark:border-white/10 dark:bg-white/10 dark:text-slate-200">
+            {icon}
+          </span>
+        )}
+        <div className="min-w-0">
+          <h2 className="pmd-type-title text-base font-bold sm:text-lg">{title}</h2>
+          {subtitle && (
+            <p className="mt-0.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{subtitle}</p>
+          )}
+        </div>
+      </div>
+      {right && <div className="shrink-0">{right}</div>}
+    </div>
+  )
+}
+
 export function HealthProfile() {
-  const { account } = useStore()
+  useBahasa() // menggambar ulang saat bahasanya berganti
+  const { account, activePatient } = useStore()
+  const analyzerSlot = useNearViewport('200px 0px')
+  const [typicalDays, setTypicalDays] = useState<{ source: string; hours: HourProfiles; grids: DayHourGrids } | null>(null)
+  // The analyzer reads history through this function and recomputes only when its identity changes. Any health write
+  // (an import, a Bluetooth save, a device sync) publishes on the data bus; a new function per write makes the card
+  // show what just arrived instead of the empty state it had on first paint.
+  const [historyRev, setHistoryRev] = useState(0)
+  useEffect(() => subscribeDataUpdates(() => setHistoryRev((v) => v + 1)), [])
+  const readSeries = useMemo(() => (id: string) => readDailySeries(id), [historyRev])
   const [p, setP] = useState<HealthProfile>(DEF)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [syncOpened, setSyncOpened] = useState(() => {
+    if (typeof window === 'undefined') return false
+    try {
+      return foldsOpenForSession(window.location.hash, window.sessionStorage)
+    } catch {
+      return false
+    }
+  })
   const [savedAt, setSavedAt] = useState<string | null>(null)
   const [err, setErr] = useState('')
   const [note, setNote] = useState('')
@@ -89,26 +172,64 @@ export function HealthProfile() {
     async function load(initial: boolean) {
       let data: Partial<HealthProfile> = {}
       if (initial) { try { data = JSON.parse(localStorage.getItem(LKEY) || '{}') } catch { /* ignore */ } }
-      if (backendEnabled) {
-        try { const remote = await api.getHealthProfile(); if (remote && Object.keys(remote).length) data = { ...data, ...(remote as Partial<HealthProfile>) } } catch { /* offline */ }
-      }
-      if (!alive) return
-      // Anything the server holds — including readings pushed straight from the
-      // phone by the Health Auto Export webhook — is republished to the shared
-      // vitals store, so a webhook sync reaches the rest of the app too and not
-      // just this form.
-      mergeVitals({
-        weightKg: data.weightKg, heightCm: data.heightCm, bodyFatPct: data.bodyFatPct,
-        vo2max: data.vo2max, restingHr: data.restingHr, hrvMs: data.hrvMs,
-        recoveryPct: data.recoveryPct, strain: data.strain, sleepH: data.sleepH,
-        steps: data.steps, activeKcal: data.activeKcal,
-        source: data.deviceSyncSource ?? data.source, measuredAt: data.lastDeviceSyncAt,
+      const unified = readUnifiedLocalVitals(account, { patient: activePatient })
+      const buildHydrated = (src: Partial<HealthProfile>) => ({
+        weightKg: typeof src.weightKg === 'number' && src.weightKg > 0 ? src.weightKg : unified.weightKg,
+        heightCm: typeof src.heightCm === 'number' && src.heightCm > 0 ? src.heightCm : unified.heightCm,
+        bodyFatPct: typeof src.bodyFatPct === 'number' && src.bodyFatPct > 0 ? src.bodyFatPct : unified.bodyFatPct,
+        muscleMassKg: typeof src.muscleMassKg === 'number' && src.muscleMassKg > 0 ? src.muscleMassKg : unified.skeletalMuscleKg,
+        vo2max: typeof src.vo2max === 'number' && src.vo2max > 0 ? src.vo2max : unified.vo2max,
+        restingHr: typeof src.restingHr === 'number' && src.restingHr > 0 ? src.restingHr : unified.restingHr,
+        hrvMs: typeof src.hrvMs === 'number' && src.hrvMs > 0 ? src.hrvMs : unified.hrvMs,
+        sleepH: typeof src.sleepH === 'number' && src.sleepH > 0 ? src.sleepH : unified.sleepH,
+        steps: typeof src.steps === 'number' && src.steps > 0 ? src.steps : unified.steps,
       })
-      if (initial) { setP({ ...DEF, ...data }); setSavedAt((data as HealthProfile).updatedAt ?? null); setLoading(false) }
-      else if (Object.keys(data).length) {
-        // Merge server-authoritative device fields over the current form without
-        // clobbering unsaved edits to unrelated fields.
-        setP((cur) => ({ ...cur, ...data }))
+
+      if (initial) {
+        const hydrated = buildHydrated(data)
+        // Re-hydration of values this browser already held: they update the snapshot, never today's history row.
+        mergeVitals({
+          weightKg: hydrated.weightKg ?? data.weightKg, heightCm: hydrated.heightCm ?? data.heightCm, bodyFatPct: hydrated.bodyFatPct ?? data.bodyFatPct,
+          vo2max: hydrated.vo2max ?? data.vo2max, restingHr: hydrated.restingHr ?? data.restingHr, hrvMs: hydrated.hrvMs ?? data.hrvMs,
+          recoveryPct: data.recoveryPct, strain: data.strain, sleepH: hydrated.sleepH ?? data.sleepH,
+          steps: hydrated.steps ?? data.steps, activeKcal: data.activeKcal,
+          source: data.deviceSyncSource ?? data.source, measuredAt: data.lastDeviceSyncAt,
+        }, { record: false })
+        setP({
+          ...DEF,
+          ...data,
+          ...(hydrated.weightKg ? { weightKg: hydrated.weightKg } : {}),
+          ...(hydrated.heightCm ? { heightCm: hydrated.heightCm } : {}),
+          ...(hydrated.bodyFatPct ? { bodyFatPct: hydrated.bodyFatPct } : {}),
+          ...(hydrated.muscleMassKg ? { muscleMassKg: hydrated.muscleMassKg } : {}),
+          ...(hydrated.vo2max ? { vo2max: hydrated.vo2max } : {}),
+          ...(hydrated.restingHr ? { restingHr: hydrated.restingHr } : {}),
+          ...(hydrated.hrvMs ? { hrvMs: hydrated.hrvMs } : {}),
+          ...(hydrated.sleepH ? { sleepH: hydrated.sleepH } : {}),
+          ...(hydrated.steps ? { steps: hydrated.steps } : {}),
+        })
+        setSavedAt((data as HealthProfile).updatedAt ?? null)
+        setLoading(false)
+      }
+
+      if (backendEnabled) {
+        try {
+          const remote = await api.getHealthProfile()
+          if (!alive || !remote || !Object.keys(remote).length) return
+          const remoteData = remote as Partial<HealthProfile>
+          const merged = { ...data, ...remoteData }
+          mergeVitals({
+            weightKg: merged.weightKg, heightCm: merged.heightCm, bodyFatPct: merged.bodyFatPct,
+            vo2max: merged.vo2max, restingHr: merged.restingHr, hrvMs: merged.hrvMs,
+            recoveryPct: merged.recoveryPct, strain: merged.strain, sleepH: merged.sleepH,
+            steps: merged.steps, activeKcal: merged.activeKcal,
+            source: merged.deviceSyncSource ?? merged.source, measuredAt: merged.lastDeviceSyncAt,
+          }, { record: syncedToday(merged.lastDeviceSyncAt) })
+          setP((cur) => {
+            const next = { ...cur, ...remoteData }
+            return JSON.stringify(next) === JSON.stringify(cur) ? cur : next
+          })
+        } catch { /* offline */ }
       }
     }
     load(true)
@@ -137,15 +258,55 @@ export function HealthProfile() {
     const history = withSnapshot(p)
     const payload = { ...p, history, updatedAt: now }
     setP(payload)
-    try { localStorage.setItem(LKEY, JSON.stringify(payload)) } catch { /* ignore */ }
-    // Keep the shared local demographics in sync for every calculator.
-    setDemo({ age: p.age || undefined, sex: p.sex, weightKg: p.weightKg || undefined, heightCm: p.heightCm || undefined,
-      vo2max: p.vo2max || undefined, restingHr: p.restingHr || undefined, hrvMs: p.hrvMs || undefined })
-    if (backendEnabled) {
-      try { await api.saveHealthProfile(payload as unknown as Record<string, unknown>) }
-      catch { setErr('Saved on this device, but syncing to the server failed (offline). It will be kept locally automatically.') }
+    let savedLocally = false
+    try { localStorage.setItem(LKEY, JSON.stringify(payload)); savedLocally = true } catch { /* report below */ }
+    // Keep the shared local demographics & live vitals in sync across every surface without inventing zeroed defaults.
+    mergeDemoStored({
+      age: p.age || undefined,
+      sex: p.sex,
+      weightKg: p.weightKg || undefined,
+      heightCm: p.heightCm || undefined,
+      vo2max: p.vo2max || undefined,
+      restingHr: p.restingHr || undefined,
+      hrvMs: p.hrvMs || undefined,
+    }, 'health-profile-save')
+    mergeVitals({
+      source: p.source,
+      measuredAt: now,
+      weightKg: p.weightKg || undefined,
+      heightCm: p.heightCm || undefined,
+      bodyFatPct: p.bodyFatPct || undefined,
+      skeletalMuscleKg: p.muscleMassKg || undefined,
+      vo2max: p.vo2max || undefined,
+      restingHr: p.restingHr || undefined,
+      hrvMs: p.hrvMs || undefined,
+      recoveryPct: p.recoveryPct || undefined,
+      strain: p.strain || undefined,
+      sleepH: p.sleepH || undefined,
+      steps: p.steps || undefined,
+      activeKcal: p.activeKcal || undefined,
+    })
+    try { window.dispatchEvent(new Event('panacea:body-character-updated')) } catch { /* SSR/test */ }
+    if (p.source && p.source !== 'Manual') {
+      recordConnectedDevice({
+        id: `src:${p.source.toLowerCase()}`,
+        name: p.source,
+        transport: 'health_sync',
+        ownerEmail: account?.email,
+      })
     }
-    setSavedAt(now); setSaving(false)
+    let savedOnServer = false
+    if (backendEnabled) {
+      try { await api.saveHealthProfile(payload as unknown as Record<string, unknown>); savedOnServer = true }
+      catch (error) {
+        const reason = error instanceof GalatApi && error.status === 401
+          ? 'Sign in with Google or a verified email code, then save again.'
+          : 'Server sync failed. Try saving again.'
+        setErr((savedLocally ? 'Saved on this device. ' : 'Unable to save on this device. ') + reason)
+      }
+    }
+    if (!backendEnabled && !savedLocally) setErr('Unable to save on this device.')
+    setSavedAt(savedLocally || savedOnServer ? now : null); setSaving(false)
   }
 
   const MAX_IMPORT_BYTES = 60 * 1024 * 1024 // 60 MB — big Apple Health exports can freeze the tab if loaded whole
@@ -160,6 +321,7 @@ export function HealthProfile() {
    */
   async function bacaGambarBia(file: File, current: () => boolean): Promise<ImportResult> {
     setNote('Reading image…')
+    const { bacaTeksBia, PERINTAH_BACA } = await import('../../lib/biaGambar')
     const teks = await readPersonalHealthImage(file, current, async (dataUrl) => {
       try {
         const r = await api.aiVision(dataUrl, PERINTAH_BACA)
@@ -185,6 +347,11 @@ export function HealthProfile() {
     }
     setNote('Reading file…'); setErr('')
     try {
+      const [{ latestOfDays, parseHealthFile, parseHealthFileSeries }, { parseWorkouts, parseHrNotifications }] = await Promise.all([
+        import('../../lib/healthImport'),
+        import('../../lib/workoutImport'),
+      ])
+      if (!current()) return
       // Gambar ditangani jalur tersendiri: aplikasi timbangan seperti Moving
       // Life sering tidak punya tombol ekspor sama sekali, jadi tangkapan layar
       // adalah SATU-SATUNYA bentuk data yang bisa dibawa keluar penggunanya.
@@ -192,15 +359,28 @@ export function HealthProfile() {
       // angka dari layar yang sudah ada di tangan.
       const prepared = await readPersonalHealthFile(file, current, parseHealthFile, bacaGambarBia)
       if (!prepared || !current()) return
-      const { values: r, text, image: gambar } = prepared
+      const { text, image: gambar } = prepared
+      const series = gambar ? null : await parseHealthFileSeries(file.name, text, -new Date().getTimezoneOffset())
+      if (!current()) return
+      // A named-app parser (Apple, WHOOP, InBody, Garmin…) wins. When none recognised the file but it is a plain
+      // timestamped device export, the device-series reader's own days fill the form and the history instead.
+      const named = Object.keys(prepared.values).some((k) => k !== 'source')
+      const fallback = !named && series && series.read.length > 0
+      const r: ImportResult = fallback ? { source: 'Other', ...latestOfDays(series.read) } : prepared.values
       const keys = Object.keys(r).filter((k) => k !== 'source')
       if (!keys.length) {
         setNote('')
         setErr(gambar
           ? 'No numbers could be read from that image. Make sure the whole list is visible and not cut off, then try again.'
-          : 'No recognizable data found in that file. Try export.xml (Apple Health), physiological_cycles.csv (WHOOP), or a JSON export from WHOOP/Garmin Connect.')
+          : 'No recognizable data found in that file. Try export.xml (Apple Health), physiological_cycles.csv (WHOOP), a JSON export from WHOOP/Garmin Connect, or a CSV with a time column.')
         return
       }
+      // A dated export writes one history row per day it covers, so the analyzer gets real past days instead of
+      // every value being filed under today. A file without dates (or an image) records the latest values as today.
+      const days = fallback ? series.read : series?.days ?? []
+      // The typical day needs each reading's time, which daily history does not keep: shown for this import only.
+      setTypicalDays(series && Object.keys(series.hours).length ? { source: file.name, hours: series.hours, grids: series.grids } : null)
+      // Read before any state is written, so leaving the page mid-read changes nothing.
       setP((x) => ({
         ...x,
         source: (r.source as Src) ?? x.source,
@@ -217,7 +397,8 @@ export function HealthProfile() {
       // dropped each newly-parsed metric until someone remembered to add it
       // here too — which is how gait, running form and sleep stages stayed
       // invisible after they were already being parsed correctly.
-      mergeVitals({ ...r, source: r.source, measuredAt: r.measuredAt })
+      const daysRecorded = catatRiwayatHarian(days)
+      mergeVitals({ ...r, source: r.source, measuredAt: r.measuredAt }, { record: days.length === 0 })
 
       // Workouts and heart-rate notifications live in the same file but are not
       // "latest value of a metric", so they go to their own store instead of
@@ -233,6 +414,7 @@ export function HealthProfile() {
       const extra = [
         wBaru ? `${wBaru} new workouts` : '',
         nBaru ? `${nBaru} heart-rate alerts` : '',
+        daysRecorded ? `${daysRecorded} days of history` : '',
       ].filter(Boolean).join(', ')
 
       setNote(`Filled from ${r.source}: ${keys.length} values — now shared across the app.${extra ? ` Plus ${extra}.` : ''} Review, then press Save.`)
@@ -249,11 +431,36 @@ export function HealthProfile() {
     }
   }
 
-  function download(name: string, text: string, type: string) {
+  async function download(name: string, text: string, type: string) {
+    const { simpanTeks } = await import('../../lib/unduh')
     void simpanTeks(text, name, type, 'Panaceamed.id')
   }
   function exportJson() {
     download(`health-data-${hariIni()}.json`, JSON.stringify(p, null, 2), 'application/json')
+  }
+  function mergedExportVitals() {
+    const currentVitals = getVitals(account)
+    return {
+      ...currentVitals,
+      ...(p.weightKg > 0 ? { weightKg: p.weightKg } : {}),
+      ...(p.heightCm > 0 ? { heightCm: p.heightCm } : {}),
+      ...(p.bodyFatPct > 0 ? { bodyFatPct: p.bodyFatPct } : {}),
+      ...(p.vo2max > 0 ? { vo2max: p.vo2max } : {}),
+      ...(p.restingHr > 0 ? { restingHr: p.restingHr } : {}),
+      ...(p.hrvMs > 0 ? { hrvMs: p.hrvMs } : {}),
+      ...(p.sleepH > 0 ? { sleepH: p.sleepH } : {}),
+      ...(p.steps > 0 ? { steps: p.steps } : {}),
+    }
+  }
+  async function exportFhir() {
+    const { downloadClinicalFhirBundle } = await import('../../domains/clinical-operations')
+    downloadClinicalFhirBundle({ vitals: mergedExportVitals(), patient: activePatient, account })
+    setNote('Exported HL7 FHIR R4 SATUSEHAT bundle.')
+  }
+  async function exportSoapSbar() {
+    const { downloadSoapSbarReport } = await import('../../domains/clinical-operations')
+    downloadSoapSbarReport({ vitals: mergedExportVitals(), patient: activePatient, account })
+    setNote('Exported patient health summary (SOAP/SBAR draft).')
   }
   function exportCsv() {
     const rows = p.history ?? []
@@ -263,149 +470,298 @@ export function HealthProfile() {
     download(`health-history-${hariIni()}.csv`, csv, 'text/csv')
   }
 
-  const num = (label: string, key: keyof HealthProfile, step = 1, ph = '') => (
-    <Field label={label}>
-      <KolomAngka step={step} placeholder={ph}
-        nilai={p[key] as number | undefined} onNilai={(n) => u({ [key]: n } as Partial<HealthProfile>)} ariaLabel={label} />
-    </Field>
-  )
+  const num = (label: string, key: keyof HealthProfile, step = 1, ph = '') => {
+    const raw = p[key]
+    const displayVal = typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? raw : undefined
+    return (
+      <Field label={label}>
+        <KolomAngka step={step} placeholder={ph}
+          nilai={displayVal} onNilai={(n) => u({ [key]: n ?? 0 } as Partial<HealthProfile>)} ariaLabel={label} />
+      </Field>
+    )
+  }
 
-  if (loading) return <div className="mx-auto max-w-2xl py-16 text-center text-sm text-neutral-500">Loading health data…</div>
+  const hasBenchmarks = p.age > 0 && Boolean(p.sex) && (p.vo2max > 0 || p.restingHr > 0 || p.sleepH > 0)
+
+  if (loading) return <div className="mx-auto max-w-5xl py-16 text-center text-sm text-slate-500 dark:text-slate-400">Loading health data…</div>
 
   return (
-    <div className="mx-auto max-w-2xl space-y-5 pb-24">
-      <Card className="!p-5">
-        <SectionTitle icon={<IconHeart size={20} />} title="My Health Data"
-          subtitle={backendEnabled ? 'Saved on the server per account — follows you across all devices' : 'Saved on this device (server not active)'} />
-        <BatasKlaimKesehatan permukaan="wellness.health-profile" />
-        <Prosa kelas="mt-1 text-[11px] leading-relaxed text-neutral-500">Apple Watch syncs directly; Garmin and WHOOP are imported from a file you export and upload; everything else can be filled in by hand. Whatever you enter here flows straight into every fitness and longevity calculator in the app.</Prosa>
-        <div className="mt-3">
-          <div className="text-xs font-semibold uppercase tracking-wide text-neutral-500">Data Source</div>
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
-            {SOURCES.map((s) => (
-              <button key={s} onClick={() => u({ source: s })}
-                className={'rounded-full px-3 py-1.5 text-[11px] font-bold transition ' + (p.source === s ? 'bg-brand text-white' : 'bg-neutral-100 text-neutral-500')}>
-                {s}
-              </button>
-            ))}
-          </div>
+    <div className="pmd-health-profile-page mx-auto w-full max-w-6xl space-y-5 pb-20">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-stretch">
+        <div className="lg:col-span-5">
+          <AppleCard className="flex h-full flex-col justify-between">
+            <div>
+              <AppleHeading
+                icon={<IconHeart size={18} />}
+                title="My Health Data"
+                subtitle={backendEnabled ? 'Synced per account' : 'Saved on this device'}
+                right={<BatasKlaimKesehatan permukaan="wellness.health-profile" />}
+              />
+              <Prosa kelas="text-xs text-slate-500 dark:text-slate-400">Sync wearables or enter metrics below.</Prosa>
+              <div className="mt-3.5">
+                <label htmlFor="hp-data-source" className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                  Data Source
+                </label>
+                <SearchableSelect
+                  id="hp-data-source"
+                  value={p.source}
+                  onChange={(e) => u({ source: e.target.value as Src })}
+                  aria-label="Data Source"
+                  className={inputClass + ' mt-1.5'}
+                >
+                  {SOURCES.map((s) => (
+                    <option key={s} value={s}>{s}</option>
+                  ))}
+                </SearchableSelect>
+              </div>
+            </div>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-black/10 pt-3 dark:border-white/10">
+              {account ? (
+                <div className="min-w-0 truncate text-[11px] text-slate-500 dark:text-slate-400">Account: {account.email}</div>
+              ) : (
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">Local profile</div>
+              )}
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  data-pmd-native="true"
+                  onClick={() => {
+                    const res = recoverSameUserVitalsIntoScope(account, { patient: activePatient })
+                    const latest = readUnifiedLocalVitals(account, { patient: activePatient })
+                    setP((cur) => ({
+                      ...cur,
+                      ...(latest.weightKg ? { weightKg: latest.weightKg } : {}),
+                      ...(latest.heightCm ? { heightCm: latest.heightCm } : {}),
+                      ...(latest.bodyFatPct ? { bodyFatPct: latest.bodyFatPct } : {}),
+                      ...(latest.skeletalMuscleKg ? { muscleMassKg: latest.skeletalMuscleKg } : {}),
+                      ...(latest.vo2max ? { vo2max: latest.vo2max } : {}),
+                      ...(latest.restingHr ? { restingHr: latest.restingHr } : {}),
+                      ...(latest.hrvMs ? { hrvMs: latest.hrvMs } : {}),
+                      ...(latest.sleepH ? { sleepH: latest.sleepH } : {}),
+                      ...(latest.steps ? { steps: latest.steps } : {}),
+                    }))
+                    setNote(
+                      `Recovery complete: ${res.mergedFieldsCount} vitals, ${res.historyDaysRecovered} history day(s), ${res.labsRecovered} lab(s), ${res.workoutsRecovered} workout(s), ${res.devicesDiscovered} connected device(s).`,
+                    )
+                  }}
+                  className="pmd-btn-secondary min-h-[36px] cursor-pointer rounded-xl px-3 py-1.5 text-xs font-semibold"
+                >
+                  Recover logs
+                </button>
+                <Link
+                  to="/sync"
+                  data-pmd-native="true"
+                  style={{ backgroundColor: '#047857', color: '#ffffff' }}
+                  className="inline-flex min-h-[36px] items-center rounded-xl px-3 py-1.5 text-xs font-bold no-underline transition hover:opacity-95"
+                >
+                  Device Sync Hub →
+                </Link>
+              </div>
+            </div>
+          </AppleCard>
         </div>
-        {account && <div className="mt-2 text-[10px] text-neutral-500">Account: {account.email}</div>}
-      </Card>
 
-      <Fold label="Import">
-      {/* Import from / export to a file */}
-      <Card className="!p-5">
-        <SectionTitle icon={<IconActivity size={20} />} title="Import & Export" subtitle="Apple Health .xml · Health Auto Export .json · InBody .csv · WHOOP/Garmin .csv/.json · scale screenshot .jpg/.png" />
-        <p className="mt-1 text-[11px] leading-relaxed text-neutral-500">
-          <b>Apple Watch</b> can auto-sync below. <b>Garmin and WHOOP offer no direct sync connection</b>,
-          so export your data from the Garmin Connect or WHOOP app and upload the file here — the
-          fields fill in automatically, and you'll see exactly what was found before saving.
-        </p>
-        <p className="mt-1 text-[11px] leading-relaxed text-neutral-500">
-          <b>Smart scales (Moving Life, Xiaomi and the like)</b> often have no export button at all —
-          just upload a <b>screenshot</b> of the report and the numbers are read automatically.
-        </p>
-        <p className="mt-1 text-[11px] leading-relaxed text-amber-600 dark:text-amber-700">
-          .xml/.csv/.json files are processed on your device and never uploaded.
-          <b> Screenshots are different:</b> the image is sent to the server to be read, because
-          text recognition needs a vision model. If the report contains a name or anything else you
-          would rather not send, crop that part out before uploading.
-        </p>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <input ref={fileRef} type="file" accept=".xml,.csv,.json,.jpg,.jpeg,.png,.webp,text/xml,text/csv,application/json,image/*" className="hidden" onChange={(e) => onImport(e.target.files?.[0])} />
-          <Button onClick={() => {
-            const input = fileRef.current
-            if (!input) return
-            // Clear only on the user's new picker action. Stale async cleanup stays
-            // guarded below so it cannot clear a newer selection.
-            input.value = ''
-            input.click()
-          }} className="!px-4">Choose export file…</Button>
-          <button onClick={exportJson} className="rounded-xl bg-neutral-100 px-4 py-2 text-xs font-bold text-neutral-600 transition hover:bg-neutral-200">Download JSON</button>
-          <button onClick={exportCsv} className="rounded-xl bg-neutral-100 px-4 py-2 text-xs font-bold text-neutral-600 transition hover:bg-neutral-200">Download history CSV</button>
-          {note && <span className="w-full text-[11px] font-semibold text-brand-dark">{note}</span>}
+        <div className="lg:col-span-7">
+          <AppleCard className="h-full">
+            <AppleHeading icon={<IconActivity size={18} />} title="Analyzer" subtitle="Every signal against your own record" />
+            {/* The analyzer and its charts load only when the reader scrolls near them, not on first paint. */}
+            <div className="mt-2 min-h-40" ref={analyzerSlot.ref}>
+              {analyzerSlot.ready && (
+                <Suspense fallback={<div className="h-40" aria-hidden />}>
+                  <HealthAnalyzer readSeries={readSeries} today={localDayOf(new Date())} typicalDays={typicalDays} />
+                </Suspense>
+              )}
+            </div>
+          </AppleCard>
         </div>
-      </Card>
-      </Fold>
-
-      <Fold label="Sync">
-      {backendEnabled && <AutoSyncCard />}
-      <SyncDiagnosticsCard />
-
-      {p.lastDeviceSyncAt && <DeviceSyncSummary profile={p} />}
-      </Fold>
-
-      <Fold label="Metrics">
-      <Card className="!p-5">
-        <SectionTitle icon={<IconActivity size={20} />} title="Demographics" subtitle="Dasar bagi seluruh perhitungan" />
-        <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {num('Age', 'age', 1, 'e.g. 26')}
-          <Field label="Sex">
-            <select className={inputClass} value={p.sex} onChange={(e) => u({ sex: e.target.value as 'M' | 'F' })}>
-              <option value="M">Male</option><option value="F">Female</option>
-            </select>
-          </Field>
-          {num('Height (cm)', 'heightCm', 1, 'e.g. 170')}
-          {num('Weight (kg)', 'weightKg', 0.1, 'e.g. 68')}
-        </div>
-      </Card>
-
-      <Card className="!p-5">
-        <SectionTitle icon={<IconHeart size={20} />} title="Cardio, Recovery & HRV" subtitle="From a watch or ring, or from a test" />
-        <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {num('VO₂max (ml/kg/min)', 'vo2max', 0.1, 'e.g. 42')}
-          {num('Resting HR (bpm)', 'restingHr', 1, 'e.g. 58')}
-          {num('HRV (ms)', 'hrvMs', 1, 'e.g. 65')}
-          {num('Recovery (%) — WHOOP', 'recoveryPct', 1, '0-100')}
-          {num('Strain (0-21) — WHOOP', 'strain', 0.1, '0-21')}
-          <Field label="Blood Pressure"><input className={inputClass} placeholder="120/80" value={p.bloodPressure} onChange={(e) => u({ bloodPressure: e.target.value })} /></Field>
-        </div>
-      </Card>
-
-      <Card className="!p-5">
-        <SectionTitle icon={<IconActivity size={20} />} title="Sleep & Activity" subtitle="Daily snapshot" />
-        <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {num('Total sleep (hours)', 'sleepH', 0.1, 'e.g. 7.5')}
-          {num('REM (hours)', 'remH', 0.1)}
-          {num('Deep/N3 (hours)', 'deepH', 0.1)}
-          {num('Steps', 'steps', 1, 'e.g. 8000')}
-          {num('Active calories', 'activeKcal', 1)}
-        </div>
-      </Card>
-
-      <Card className="!p-5">
-        <SectionTitle icon={<IconActivity size={20} />} title="Body Composition" subtitle="From a smart scale or InBody" />
-        <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {num('Body fat (%)', 'bodyFatPct', 0.1, 'e.g. 18')}
-          {num('Muscle mass (kg)', 'muscleMassKg', 0.1)}
-        </div>
-      </Card>
-      </Fold>
-
-      <Fold label="Insights">
-      <InsightCard history={p.history ?? []} />
-      <BenchmarkCard profile={p} />
-      <TrendChart history={p.history ?? []} />
-      </Fold>
-
-      <div className="sticky bottom-4 z-10">
-        <Card className="!p-3 flex items-center justify-between gap-3 shadow-lg">
-          <div className="min-w-0 text-[11px] text-neutral-500">
-            {savedAt ? <span className="flex items-center gap-1 font-semibold text-brand-dark"><IconCheck size={13} /> Saved {new Date(savedAt).toLocaleString('en-US', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span> : 'Not saved yet'}
-            {err && <span className="mt-0.5 block text-amber-600">{err}</span>}
-          </div>
-          <Button onClick={save} disabled={saving} className="shrink-0">{saving ? 'Saving…' : 'Save'}</Button>
-        </Card>
       </div>
 
-      <div className="rounded-2xl border border-brand/20 bg-brand-50 p-3 text-center text-[11px] leading-relaxed text-brand-dark">
-        {backendEnabled
-          ? 'Your data is stored securely on the server per account — log in on another device and it follows you. Not diagnostic medical data; for education & personal tracking.'
-          : 'Server not active — data is stored locally on this device. Enable the backend (VITE_API_URL) to sync across devices.'}
-        <div className="mt-1">
-          <Badge tone="brand">Source: {p.source}</Badge>
-        </div>
+      <div className="space-y-2.5">
+        <FoldGroup name="health-data-sections">
+          <div id="hd-import">
+            <Fold label="Import">
+              {/* Import from / export to a file */}
+              <AppleCard>
+                <AppleHeading
+                  icon={<IconActivity size={18} />}
+                  title="Import & Export"
+                  subtitle="Apple Health .xml · Health Auto Export .json · InBody .csv · WHOOP/Garmin .csv/.json · scale screenshot .jpg/.png"
+                  right={
+                    <Link to="/sync" data-pmd-native="true" className="text-xs font-bold text-emerald-700 hover:underline dark:text-emerald-300">
+                      Open Device Sync →
+                    </Link>
+                  }
+                />
+                <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  <b>Apple Watch</b> can auto-sync in Sync below. <b>Garmin and WHOOP offer no direct sync connection</b>,
+                  so export your data from Garmin Connect or WHOOP and upload the file here — the
+                  fields fill in automatically before saving.
+                </p>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  <b>Smart scales (Moving Life, Xiaomi and the like)</b> often have no export button — upload a <b>screenshot</b> of the report to read the numbers.
+                </p>
+                <p className="mt-1.5 text-xs leading-relaxed text-amber-700 dark:text-amber-400">
+                  .xml/.csv/.json files stay on this device. <b>Screenshots</b> are sent to the server vision reader — crop out personal identifiers first if preferred.
+                </p>
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  <input ref={fileRef} type="file" accept=".xml,.csv,.json,.jpg,.jpeg,.png,.webp,text/xml,text/csv,application/json,image/*" className="hidden" onChange={(e) => onImport(e.target.files?.[0])} />
+                  <Button onClick={() => {
+                    const input = fileRef.current
+                    if (!input) return
+                    // Clear only on the user's new picker action. Stale async cleanup stays
+                    // guarded below so it cannot clear a newer selection.
+                    input.value = ''
+                    input.click()
+                  }} className="!px-4">Choose export file…</Button>
+                  <button onClick={exportJson} className="pmd-btn-secondary min-h-[38px] cursor-pointer rounded-xl px-4 py-2 text-xs font-bold">Download JSON</button>
+                  <button onClick={exportFhir} className="pmd-btn-secondary min-h-[38px] cursor-pointer rounded-xl px-4 py-2 text-xs font-bold">Download FHIR R4</button>
+                  <button onClick={exportSoapSbar} className="pmd-btn-secondary min-h-[38px] cursor-pointer rounded-xl px-4 py-2 text-xs font-bold">Download Summary</button>
+                  <button onClick={exportCsv} className="pmd-btn-secondary min-h-[38px] cursor-pointer rounded-xl px-4 py-2 text-xs font-bold">Download history CSV</button>
+                  {note && <span className="w-full text-xs font-semibold text-emerald-700 dark:text-emerald-300">{note}</span>}
+                </div>
+              </AppleCard>
+            </Fold>
+          </div>
+
+          <div id="hd-sync">
+            <Fold label="Sync">
+              <div className="space-y-4">
+                <div className="pmd-surface-grouped flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
+                  <span>Daily wearable pairing, file import &amp; auto-export are centralized in Device Sync Hub.</span>
+                  <Link to="/sync" data-pmd-native="true" className="inline-flex min-h-[44px] items-center font-bold text-emerald-700 hover:underline dark:text-emerald-300">
+                    Go to Sync Hub →
+                  </Link>
+                </div>
+                <div id="hd-bluetooth">
+                  <AppleCard>
+                    <AppleHeading icon={<IconHeart size={18} />} title="Bluetooth heart rate" subtitle="From your own strap or band" />
+                    <div className="mt-2">
+                      <Suspense fallback={null}>
+                        <BluetoothWearablePanel onSave={saveBluetoothReading}
+                          previousRmssd={deretMetrik('hrvRmssdMs', 90).map((t) => t.nilai)} />
+                      </Suspense>
+                    </div>
+                  </AppleCard>
+                </div>
+                {backendEnabled && <AutoSyncCard />}
+                <SyncDiagnosticsCard />
+                {syncOpened ? (
+                  <Suspense fallback={null}>
+                    <BodyExposureLocalHub initialTab="emv_pass" compact />
+                  </Suspense>
+                ) : (
+                  <div className="flex justify-center pt-1">
+                    <button
+                      type="button"
+                      data-pmd-native="true"
+                      onClick={() => setSyncOpened(true)}
+                      className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-xl border border-emerald-600/30 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-200"
+                    >
+                      <span>Open 25 Wearable Hub &amp; Health Pass</span>
+                    </button>
+                  </div>
+                )}
+
+                {p.lastDeviceSyncAt && <DeviceSyncSummary profile={p} />}
+              </div>
+            </Fold>
+          </div>
+
+          <Fold label="Metrics">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <AppleCard>
+                <AppleHeading icon={<IconActivity size={18} />} title="Demographics" subtitle="Baseline for all calculations" />
+                <div className="mt-2 grid grid-cols-2 gap-3">
+                  {num('Age', 'age', 1, 'e.g. 26')}
+                  <Field label="Sex">
+                    <SearchableSelect className={inputClass} value={p.sex} onChange={(e) => u({ sex: e.target.value as 'M' | 'F' })}>
+                      <option value="M">Male</option><option value="F">Female</option>
+                    </SearchableSelect>
+                  </Field>
+                  {num('Height (cm)', 'heightCm', 1, 'e.g. 170')}
+                  {num('Weight (kg)', 'weightKg', 0.1, 'e.g. 68')}
+                </div>
+              </AppleCard>
+
+              <AppleCard>
+                <AppleHeading icon={<IconHeart size={18} />} title="Cardio, Recovery & HRV" subtitle="From a watch or ring, or from a test" />
+                <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {num('VO₂max (ml/kg/min)', 'vo2max', 0.1, 'e.g. 42')}
+                  {num('Resting HR (bpm)', 'restingHr', 1, 'e.g. 58')}
+                  {num('HRV (ms)', 'hrvMs', 1, 'e.g. 65')}
+                  {num('Recovery (%) — WHOOP', 'recoveryPct', 1, '0-100')}
+                  {num('Strain (0-21) — WHOOP', 'strain', 0.1, '0-21')}
+                  <Field label="Blood Pressure"><input className={inputClass} placeholder="120/80" value={p.bloodPressure} onChange={(e) => u({ bloodPressure: e.target.value })} /></Field>
+                </div>
+              </AppleCard>
+
+              <AppleCard>
+                <AppleHeading icon={<IconActivity size={18} />} title="Sleep & Activity" subtitle="Daily snapshot" />
+                <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                  {num('Total sleep (hours)', 'sleepH', 0.1, 'e.g. 7.5')}
+                  {num('REM (hours)', 'remH', 0.1)}
+                  {num('Deep/N3 (hours)', 'deepH', 0.1)}
+                  {num('Steps', 'steps', 1, 'e.g. 8000')}
+                  {num('Active calories', 'activeKcal', 1)}
+                </div>
+              </AppleCard>
+
+              <AppleCard>
+                <AppleHeading icon={<IconActivity size={18} />} title="Body Composition" subtitle="From a smart scale or InBody" />
+                <div className="mt-2 grid grid-cols-2 gap-3">
+                  {num('Body fat (%)', 'bodyFatPct', 0.1, 'e.g. 18')}
+                  {num('Muscle mass (kg)', 'muscleMassKg', 0.1)}
+                </div>
+              </AppleCard>
+            </div>
+          </Fold>
+
+          <Fold label="Insights">
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <div className={hasBenchmarks ? '' : 'lg:col-span-2'}>
+                <InsightCard history={p.history ?? []} />
+              </div>
+              {hasBenchmarks && <BenchmarkCard profile={p} />}
+              <div className="lg:col-span-2">
+                <TrendChart history={p.history ?? []} />
+              </div>
+            </div>
+          </Fold>
+        </FoldGroup>
+      </div>
+
+      <div className="sticky bottom-4 z-10">
+        <AppleCard className="!p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 text-xs text-slate-600 dark:text-slate-300">
+            {savedAt ? (
+              <span className="flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-300">
+                <IconCheck size={14} /> Saved {new Date(savedAt).toLocaleString('en-US', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+              </span>
+            ) : (
+              <span>Not saved yet</span>
+            )}
+            {err && <span className="mt-0.5 block text-amber-600 dark:text-amber-400">{err}</span>}
+          </div>
+          <button
+            type="button"
+            data-pmd-native="true"
+            onClick={save}
+            disabled={saving}
+            style={{ backgroundColor: '#047857', color: '#ffffff' }}
+            className="min-h-[44px] shrink-0 cursor-pointer rounded-xl px-6 text-xs font-bold transition hover:opacity-95 disabled:cursor-not-allowed disabled:opacity-55"
+          >
+            {saving ? 'Saving…' : 'Save'}
+          </button>
+        </AppleCard>
+      </div>
+
+      <div className="pmd-surface-grouped flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+        <span>
+          {backendEnabled
+            ? 'Your data is stored securely on the server per account — log in on another device and it follows you. Not diagnostic medical data; for education & personal tracking.'
+            : 'Saved privately on this device. Cross-device sync turns on automatically when connected to an active server.'}
+        </span>
+        <Badge tone="brand">Source: {p.source}</Badge>
       </div>
     </div>
   )
@@ -422,8 +778,8 @@ function InsightCard({ history }: { history: Snapshot[] }) {
     neutral: 'border-neutral-200 bg-neutral-50 text-neutral-600',
   }
   return (
-    <Card className="!p-5">
-      <SectionTitle icon={<IconActivity size={20} />} title="Automatic Insights" subtitle="Dari tren data Anda sendiri — gratis, tanpa AI" />
+    <AppleCard>
+      <AppleHeading icon={<IconActivity size={18} />} title="Automatic Insights" subtitle={tr('From your own data trends — free, no AI')} />
       <div className="mt-3 space-y-2">
         {insights.map((ins) => (
           <div key={ins.id} className={`rounded-xl border p-3 ${toneClass[ins.tone]}`}>
@@ -437,7 +793,7 @@ function InsightCard({ history }: { history: Snapshot[] }) {
           </div>
         ))}
       </div>
-    </Card>
+    </AppleCard>
   )
 }
 
@@ -459,25 +815,25 @@ function BenchmarkCard({ profile }: { profile: HealthProfile }) {
   })
 
   return (
-    <Card className="!p-5">
-      <SectionTitle icon={<IconHeart size={20} />} title="Compare With the General Population" subtitle="Estimate based on age & sex norms" />
+    <AppleCard>
+      <AppleHeading icon={<IconHeart size={18} />} title="Compare With the General Population" subtitle="Estimate based on age & sex norms" />
       <div className="mt-3 space-y-4">
         {items.map((it) => (
           <div key={it.key}>
             <div className="flex items-baseline justify-between text-xs">
-              <span className="font-bold text-ink">{it.label}: {it.value}{it.unit === 'jam' ? ' hours' : ` ${it.unit}`}</span>
-              <span className="font-semibold text-neutral-500">{it.categoryLabel}</span>
+              <span className="font-bold text-slate-900 dark:text-white">{it.label}: {it.value}{it.unit === 'jam' ? ' hours' : ` ${it.unit}`}</span>
+              <span className="font-semibold text-slate-500 dark:text-slate-400">{it.categoryLabel}</span>
             </div>
-            <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-neutral-100">
+            <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
               <div className={`h-full rounded-full ${it.tone === 'brand' ? 'bg-brand' : it.tone === 'critical' ? 'bg-rose-400' : it.tone === 'low' ? 'bg-amber-400' : 'bg-neutral-400'}`}
                 style={{ width: `${Math.max(4, Math.min(100, barPct[it.key]))}%` }} />
             </div>
-            <p className="mt-1 text-[11px] text-neutral-500">{it.percentileLabel} · {it.note}</p>
+            <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{it.percentileLabel} · {it.note}</p>
           </div>
         ))}
       </div>
-      <p className="mt-3 text-[10px] leading-relaxed text-neutral-500">{BENCHMARK_DISCLAIMER}</p>
-    </Card>
+      <p className="mt-3 text-[10px] leading-relaxed text-slate-500 dark:text-slate-400">{BENCHMARK_DISCLAIMER}</p>
+    </AppleCard>
   )
 }
 
@@ -485,10 +841,10 @@ function BenchmarkCard({ profile }: { profile: HealthProfile }) {
 function TrendChart({ history }: { history: Snapshot[] }) {
   if (history.length < 2) {
     return (
-      <Card className="!p-5">
-        <SectionTitle icon={<IconActivity size={20} />} title="Trends" subtitle="The chart appears after ≥2 saves" />
-        <p className="mt-1 text-[11px] text-neutral-500">Save your data regularly (e.g. every morning) to track your VO₂max, HRV, and resting HR over time.</p>
-      </Card>
+      <AppleCard>
+        <AppleHeading icon={<IconActivity size={18} />} title="Trends" subtitle="The chart appears after ≥2 saves" />
+        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Save your data regularly (e.g. every morning) to track your VO₂max, HRV, and resting HR over time.</p>
+      </AppleCard>
     )
   }
   const data = history.map((s) => ({ ...s, label: new Date(s.date).toLocaleDateString('en-US', { day: 'numeric', month: 'short' }) }))
@@ -499,29 +855,19 @@ function TrendChart({ history }: { history: Snapshot[] }) {
   ] as const
   const active = series.filter((s) => data.some((d) => (d as unknown as Record<string, number>)[s.key]))
   return (
-    <Card className="!p-5">
-      <SectionTitle icon={<IconActivity size={20} />} title="Trends" subtitle={`${history.length} records saved`} />
-      <div className="mt-3 h-56">
-        <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={{ top: 5, right: 8, left: -18, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
-            <XAxis dataKey="label" tick={{ fontSize: 10, fill: '#9ca3af' }} />
-            <YAxis tick={{ fontSize: 10, fill: '#9ca3af' }} />
-            <Tooltip contentStyle={{ fontSize: 12, borderRadius: 12, border: '1px solid #eee' }} />
-            {active.map((s) => (
-              <Line key={s.key} type="monotone" dataKey={s.key} name={s.name} stroke={s.color} strokeWidth={2} dot={{ r: 2 }} connectNulls />
-            ))}
-          </LineChart>
-        </ResponsiveContainer>
-      </div>
+    <AppleCard>
+      <AppleHeading icon={<IconActivity size={18} />} title="Trends" subtitle={`${history.length} records saved`} />
+      <Suspense fallback={<div className="mt-3 h-56 w-full rounded-xl bg-slate-100/60 dark:bg-white/5" />}>
+        <HealthTrendRechart data={data as unknown as ReadonlyArray<Record<string, unknown>>} active={active} />
+      </Suspense>
       <div className="mt-2 flex flex-wrap justify-center gap-3">
         {active.map((s) => (
-          <span key={s.key} className="flex items-center gap-1 text-[10px] font-semibold text-neutral-500">
+          <span key={s.key} className="flex items-center gap-1 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
             <span className="h-2 w-2 rounded-full" style={{ background: s.color }} />{s.name}
           </span>
         ))}
       </div>
-    </Card>
+    </AppleCard>
   )
 }
 
@@ -581,27 +927,30 @@ function DeviceSyncSummary({ profile }: { profile: HealthProfile }) {
   const ago = when ? timeAgoShort(when) : ''
 
   return (
-    <Card className="!p-5">
-      <div className="flex items-center justify-between gap-3">
-        <SectionTitle icon={<IconActivity size={20} />} title="Synced From Your Device"
-          subtitle={`${profile.deviceSyncSource ?? 'Device'} · ${daftar.length} metrics filled in automatically`} />
-        <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-1 text-[10px] font-bold text-brand-dark">
-          <span className="h-2 w-2 rounded-full bg-brand vital-dot" /> {ago}
-        </span>
-      </div>
+    <AppleCard>
+      <AppleHeading
+        icon={<IconActivity size={18} />}
+        title="Synced From Your Device"
+        subtitle={`${profile.deviceSyncSource ?? 'Device'} · ${daftar.length} metrics filled in automatically`}
+        right={
+          <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">
+            <span className="h-2 w-2 rounded-full bg-emerald-500 vital-dot" /> {ago}
+          </span>
+        }
+      />
 
       {daftar.length > 0 ? (
         <>
           {terlihat.map(([kategori, items]) => (
             <div key={kategori} className="mt-3">
-              <div className="text-[10px] font-black uppercase tracking-wide text-neutral-500">{kategori}</div>
+              <div className="text-[10px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">{kategori}</div>
               <div className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {items.map((d) => (
-                  <div key={d.kunci} className="rounded-xl border border-neutral-100 bg-neutral-50 p-2.5 text-center dark:border-white/10 dark:bg-white/5">
-                    <div className="text-sm font-extrabold text-ink dark:text-ink">
+                  <div key={d.kunci} className="rounded-xl border border-black/10 bg-slate-50 p-2.5 text-center dark:border-white/10 dark:bg-white/5">
+                    <div className="text-sm font-extrabold text-slate-900 dark:text-white">
                       {fmt(blob[d.kunci] as number, d.satuan)}
                     </div>
-                    <div className="text-[10px] font-semibold leading-tight text-neutral-500">{d.label}</div>
+                    <div className="text-[10px] font-semibold leading-tight text-slate-500 dark:text-slate-400">{d.label}</div>
                   </div>
                 ))}
               </div>
@@ -609,15 +958,15 @@ function DeviceSyncSummary({ profile }: { profile: HealthProfile }) {
           ))}
           {kategoriTampil.length > 3 && (
             <button onClick={() => setSemua(!semua)}
-              className="mt-3 w-full rounded-xl bg-neutral-100 py-2 text-[12px] font-bold text-ink dark:bg-white/10 dark:text-white">
+              className="pmd-btn-secondary mt-3 w-full cursor-pointer rounded-xl py-2 text-[12px] font-bold">
               {semua ? 'Show fewer' : `Show ${kategoriTampil.length - 3} more categories`}
             </button>
           )}
         </>
       ) : (
-        <Prosa kelas="mt-2 text-xs text-neutral-500">The device is connected, but this sync carried no matching metrics — widen the Date Range in Health Auto Export and the numbers will fill in here.</Prosa>
+        <Prosa kelas="mt-2 text-xs text-slate-500 dark:text-slate-400">The device is connected, but this sync carried no matching metrics — widen the Date Range in Health Auto Export and the numbers will fill in here.</Prosa>
       )}
-    </Card>
+    </AppleCard>
   )
 }
 
@@ -629,33 +978,73 @@ function timeAgoShort(d: Date): string {
   return `${Math.floor(s / 86400)}d ago`
 }
 
+const SYNC_LINK_DEADLINE_MS = 15_000
+
+type ServerState = 'checking' | 'up' | 'down'
+
+function serverLabel(state: ServerState): string {
+  if (state === 'up') return 'Reachable'
+  if (state === 'down') return 'Not responding'
+  return 'Checking…'
+}
+
+function serverTone(state: ServerState): 'normal' | 'critical' | 'low' {
+  if (state === 'up') return 'normal'
+  if (state === 'down') return 'critical'
+  return 'low'
+}
+
 function AutoSyncCard() {
   const [token, setToken] = useState<string | null>(null)
+  const [tokenLoading, setTokenLoading] = useState(true)
+  const [tokenError, setTokenError] = useState<'session' | 'request' | null>(null)
   const [busy, setBusy] = useState(false)
   const [copied, setCopied] = useState(false)
   // Connection state. Worth surfacing because "is the server even up?" is the
   // first thing to rule out when a sync produces nothing, and until now the
   // only way to answer it was to guess a URL by hand.
-  const [conn, setConn] = useState<'checking' | 'up' | 'down'>('checking')
-  const [lastSync, setLastSync] = useState<string | null>(null)
+  const [conn, setConn] = useState<ServerState>('checking')
+  const [lastSync, setLastSync] = useState<string | null | undefined>(undefined)
 
-  const checkConnection = async () => {
+  const checkConnection = useCallback(async () => {
     setConn('checking')
-    try { await api.health(); setConn('up') } catch { setConn('down') }
-  }
-
-  useEffect(() => {
-    api.getHealthWebhookToken().then(setToken).catch(() => {})
-    checkConnection()
-    api.getHealthProfile()
-      .then((r) => setLastSync((r as { lastDeviceSyncAt?: string })?.lastDeviceSyncAt ?? null))
-      .catch(() => {})
+    const [health, profile] = await Promise.allSettled([api.health(), api.getHealthProfile()])
+    const deliveredAt = profile.status === 'fulfilled' ? profile.value?.lastDeviceSyncAt : undefined
+    setLastSync(profile.status === 'rejected' ? undefined : typeof deliveredAt === 'string' ? deliveredAt : null)
+    setConn(health.status === 'fulfilled' ? 'up' : 'down')
   }, [])
 
-  const url = token ? `${apiBaseUrl}/api/health-webhook/${token}` : ''
+  const loadPrivateSyncToken = useCallback(async () => {
+    setTokenLoading(true)
+    setTokenError(null)
+    if (!backendEnabled) {
+      setToken(null)
+      setTokenLoading(false)
+      return
+    }
+    try {
+      // A sleeping backend must end in the retry state, never in an endless "Loading…".
+      const nextToken = await withDeadline(api.getHealthWebhookToken(), SYNC_LINK_DEADLINE_MS)
+      if (!healthWebhookUrl(apiBaseUrl, nextToken)) throw new Error('Invalid API origin or sync token')
+      setToken(nextToken)
+    } catch (error) {
+      setToken(null)
+      setTokenError(error instanceof GalatApi && error.status === 401 ? 'session' : 'request')
+    } finally {
+      setTokenLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void loadPrivateSyncToken()
+    void checkConnection()
+  }, [checkConnection, loadPrivateSyncToken])
+
+  const url = token ? (healthWebhookUrl(apiBaseUrl, token) ?? '') : ''
   // Rotating silently swaps the token and breaks the phone until the new link is
   // pasted over the old one. That consequence has to be on screen, not implied.
   const [baruDiputar, setBaruDiputar] = useState(false)
+  const [revoked, setRevoked] = useState(false)
 
   async function rotate() {
     if (!confirm(
@@ -664,6 +1053,7 @@ function AutoSyncCard() {
       + 'no data from your iPhone will arrive.\n\n'
       + 'Do this if your link was ever sent to someone else, captured in a screenshot, or pasted somewhere public.'
     )) return
+    setRevoked(false)
     setBaruDiputar(false)
     setBusy(true)
     try {
@@ -671,53 +1061,76 @@ function AutoSyncCard() {
       setBaruDiputar(true)
     } finally { setBusy(false) }
   }
+  async function revoke() {
+    if (!confirm(
+      'Revoke private sync link?\n\n'
+      + 'Your iPhone Health Auto Export webhook stops working immediately until you create a new link.'
+    )) return
+    setBaruDiputar(false)
+    setBusy(true)
+    try {
+      await api.revokeHealthWebhookToken()
+      setToken(null)
+      setRevoked(true)
+    } finally { setBusy(false) }
+  }
   async function copy() {
     try { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1500) } catch { /* ignore */ }
   }
 
   return (
-    <Card className="!p-5">
-      <SectionTitle icon={<IconHeart size={20} />} title="Automatic Sync From Apple Watch" subtitle="Via the third-party app “Health Auto Export”" />
-      <p className="mt-1 text-[11px] leading-relaxed text-neutral-500">
+    <AppleCard>
+      <AppleHeading icon={<IconHeart size={18} />} title="Automatic Sync From Apple Watch" subtitle="Via the third-party app “Health Auto Export”" />
+      <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
         A website can't read Apple Health directly — that's an Apple restriction, native apps only. The closest thing to "automatic": install the <b>Health Auto Export</b> app (App Store, one-time purchase) on your iPhone, then point it at your private link below.
       </p>
 
       {/* Server reachability + last push, so the two questions that actually
           matter when nothing arrives are answered without leaving the page. */}
-      <div className="mt-3 rounded-xl bg-neutral-50 p-3 dark:bg-white/5">
+      <div className="pmd-surface-grouped mt-3 p-3">
+        {/* "Connected" belongs to the watch, and only once it has delivered data.
+            A reachable server says nothing about whether Apple Health is linked. */}
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[12px] font-bold text-neutral-600 dark:text-neutral-300">Server Panaceamed</span>
-          <div className="flex items-center gap-2">
-            <Badge tone={conn === 'up' ? 'normal' : conn === 'down' ? 'critical' : 'low'}>
-              {conn === 'up' ? 'Connected' : conn === 'down' ? 'Not responding' : 'Checking…'}
-            </Badge>
-            <button onClick={checkConnection} className="text-[11px] font-bold text-brand-dark hover:underline">Check again</button>
-          </div>
+          <span className="text-[12px] font-bold text-slate-600 dark:text-slate-300">Apple Watch</span>
+          <Badge tone={lastSync ? 'normal' : 'low'}>{lastSync ? 'Receiving data' : 'Not connected yet'}</Badge>
         </div>
         <div className="mt-1.5 flex items-center justify-between gap-2">
-          <span className="text-[12px] font-bold text-neutral-600 dark:text-neutral-300">Last delivery from the device</span>
-          <span className="text-[12px] font-black text-ink dark:text-ink">
-            {lastSync ? timeAgoShort(new Date(lastSync)) : "never"}
+          <span className="text-[12px] font-bold text-slate-600 dark:text-slate-300">Last delivery from the device</span>
+          <span className="text-[12px] font-black text-slate-900 dark:text-white">
+            {lastSync ? timeAgoShort(new Date(lastSync)) : lastSync === null ? 'No recorded delivery' : 'Unknown'}
           </span>
         </div>
+        <div className="mt-1.5 flex items-center justify-between gap-2">
+          <span className="text-[12px] font-bold text-slate-600 dark:text-slate-300">Panaceamed server</span>
+          <div className="flex items-center gap-2">
+            <Badge tone={serverTone(conn)}>{serverLabel(conn)}</Badge>
+            <button onClick={checkConnection} disabled={conn === 'checking'} className="text-[11px] font-bold text-emerald-700 hover:underline disabled:opacity-50 dark:text-emerald-300">Check again</button>
+          </div>
+        </div>
         {conn === 'down' && (
-          <p className="mt-2 text-[11px] leading-relaxed text-rose-600 dark:text-rose-600">
-            The server is not responding. While that lasts, no data from the iPhone can arrive —
-            check the deployment status before hunting through settings in the app.
+          <p className="mt-2 text-[11px] leading-relaxed text-rose-600 dark:text-rose-400">
+            Server down, so iPhone data cannot arrive; check the deployment before app settings.
           </p>
         )}
-        {conn === 'up' && !lastSync && (
-          <Prosa kelas="mt-2 text-[11px] leading-relaxed text-neutral-500">The server is healthy but has never received a delivery from your device. That places the problem on the iPhone side — the URL, Health permissions, or an automation that has not run — not on the server.</Prosa>
+        {conn === 'up' && lastSync === null && (
+          <Prosa kelas="mt-2 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">No device delivery is recorded for this account. Check the private link and run a manual export.</Prosa>
         )}
       </div>
 
       <div className="mt-3">
-        <div className="text-xs font-semibold uppercase tracking-wide text-neutral-500">Private Sync Link</div>
+        <div className="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Private Sync Link</div>
         <div className="mt-1.5 flex items-center gap-2">
-          <input readOnly value={url || 'Loading…'} className={inputClass + ' flex-1 !text-[11px]'} onFocus={(e) => e.target.select()} />
-          <button onClick={copy} disabled={!url} className="shrink-0 rounded-xl bg-neutral-100 px-3 py-2 text-xs font-bold text-neutral-600 transition hover:bg-neutral-200 disabled:opacity-50">{copied ? 'Copied ✓' : 'Copy'}</button>
+          <input readOnly value={url || (tokenLoading ? 'Loading…' : tokenError ? 'Unable to load Private Sync Link' : 'Link unavailable')} className={inputClass + ' flex-1 !text-[11px]'} onFocus={(e) => e.target.select()} />
+          <button onClick={copy} disabled={!url} className="pmd-btn-secondary shrink-0 cursor-pointer rounded-xl px-3 py-2 text-xs font-bold disabled:opacity-50">{copied ? 'Copied' : 'Copy'}</button>
         </div>
-        <p className="mt-1 text-[10px] leading-relaxed text-neutral-500">
+        {tokenError && (
+          <div role="alert" className="mt-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-[11px] leading-relaxed text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300">
+            {tokenError === 'session' ? <SyncSignIn /> : 'Could not retrieve the private link. The server may be waking up — try again in a few seconds.'}
+            <button onClick={() => void loadPrivateSyncToken()} disabled={tokenLoading} className="ml-2 font-bold underline disabled:opacity-50">Try again</button>
+          </div>
+        )}
+        {!backendEnabled && <p className="mt-2 text-[11px] text-amber-700 dark:text-amber-400">Cloud sync server is not active on this device, so a private link cannot be generated.</p>}
+        <p className="mt-1 text-[10px] leading-relaxed text-slate-500 dark:text-slate-400">
           Keep this link secret — anyone who has it can push data into your account.
           When pasting it into Health Auto Export, <b>clear the URL field first</b>, then paste
           once; pasting over the old contents produces a doubled address the server will never recognise.
@@ -736,24 +1149,44 @@ function AutoSyncCard() {
         </div>
       )}
 
+      {revoked && (
+        <div data-webhook-revoked="true" className="mt-3 rounded-xl border border-rose-300 bg-rose-50 p-3 dark:border-rose-500/30 dark:bg-rose-500/10">
+          <div className="text-[12px] font-black text-rose-800 dark:text-rose-200">Private sync link revoked</div>
+          <p className="mt-1 text-[11px] leading-relaxed text-rose-900 dark:text-rose-100/90">
+            Incoming iPhone webhook requests are now rejected until you explicitly generate a new sync link.
+          </p>
+        </div>
+      )}
+
       <Link to="/health-data/tutorial"
-        className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-brand-50 px-4 py-3 text-sm font-bold text-brand-dark transition hover:bg-brand-50/80">
-        📖 Buka panduan lengkap (8 langkah, ~5 menit)
+        className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-emerald-600/20 bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-800 transition hover:bg-emerald-100 dark:border-emerald-500/25 dark:bg-emerald-500/15 dark:text-emerald-200">
+        <span>Open complete setup guide (8 steps, ~5 min)</span>
         <IconChevronRight size={16} className="shrink-0" />
       </Link>
 
-      <button
-        onClick={rotate}
-        disabled={busy || !token}
-        className="mt-3 w-full rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-700 transition hover:bg-rose-100 disabled:opacity-50 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
-      >
-        {busy ? 'Working…' : '🔑 Create a new link (if the old one leaked)'}
-      </button>
-      <p className="mt-1 text-[10px] leading-relaxed text-neutral-500">
-        The old link stops working immediately afterwards, and you must update the URL in the app
-        before data can arrive again.
+      <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+        <button
+          type="button"
+          onClick={rotate}
+          disabled={busy || (!token && !revoked)}
+          className="min-h-11 flex-1 cursor-pointer rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-700 transition hover:bg-rose-100 disabled:opacity-50 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
+        >
+          {busy ? 'Working…' : revoked ? 'Create a new sync link' : 'Create a new link (if the old one leaked)'}
+        </button>
+        <button
+          type="button"
+          data-revoke-health-webhook
+          onClick={revoke}
+          disabled={busy || !token}
+          className="min-h-11 cursor-pointer rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-800 transition hover:bg-slate-50 disabled:opacity-45 dark:border-white/15 dark:bg-white/5 dark:text-white"
+        >
+          Revoke link
+        </button>
+      </div>
+      <p className="mt-1 text-[10px] leading-relaxed text-slate-500 dark:text-slate-400">
+        Rotating or revoking disables the old link immediately and requires updating Health Auto Export before data arrives again.
       </p>
-    </Card>
+    </AppleCard>
   )
 }
 
@@ -804,17 +1237,17 @@ function SyncDiagnosticsCard() {
   }
 
   return (
-    <Card className="!p-5">
-      <SectionTitle icon={<IconActivity size={20} />} title="Diagnostik Sinkronisasi"
+    <AppleCard>
+      <AppleHeading icon={<IconActivity size={18} />} title="Sync Diagnostics"
         subtitle="Work out why data from your iPhone is not arriving" />
       {!open ? (
         <button onClick={() => setOpen(true)}
-          className="mt-3 w-full rounded-xl bg-neutral-100 px-4 py-3 text-sm font-bold text-neutral-700 transition hover:bg-neutral-200 dark:bg-white/10 dark:text-neutral-200">
+          className="pmd-btn-secondary mt-2 w-full cursor-pointer rounded-xl px-4 py-3 text-sm font-bold">
           Open the diagnostic tool
         </button>
       ) : (
         <>
-          <p className="mt-2 text-[12px] leading-relaxed text-neutral-500">
+          <p className="mt-2 text-[12px] leading-relaxed text-slate-600 dark:text-slate-300">
             Pick any export file directly — <b>JSON</b> from Health Auto Export,
             <b> CSV</b> from InBody or WHOOP, or <b>XML</b> from Apple Health.
             Its contents are examined on your own device — nothing is sent anywhere.
@@ -823,11 +1256,11 @@ function SyncDiagnosticsCard() {
           <input ref={fileRef} type="file" accept=".json,.csv,.xml,.txt,.tsv,application/json,text/csv,text/xml,text/plain" className="hidden"
             onChange={(e) => { onPickFile(e.target.files?.[0]); e.target.value = '' }} />
           <Button className="mt-2 w-full" onClick={() => fileRef.current?.click()}>
-            📄 Pilih berkas (.json · .csv · .xml)
+            Choose file (.json · .csv · .xml)
           </Button>
-          {fileNote && <p className="mt-1 text-[11px] text-neutral-500">{fileNote}</p>}
+          {fileNote && <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{fileNote}</p>}
 
-          <Prosa kelas="mt-3 text-[11px] leading-relaxed text-neutral-500">Pasting the contents also works, but a 7-day file can run to several megabytes and strains a phone browser — choosing the file is far safer.</Prosa>
+          <Prosa kelas="mt-3 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">Pasting the contents also works, but a 7-day file can run to several megabytes and strains a phone browser — choosing the file is far safer.</Prosa>
           <textarea
             ref={taRef}
             className={inputClass + ' mt-1 h-28 font-mono !text-[10px]'}
@@ -839,19 +1272,19 @@ function SyncDiagnosticsCard() {
               {busy ? 'Checking…' : 'Check'}
             </Button>
             <button onClick={() => { if (taRef.current) taRef.current.value = ''; setD(null); setFileNote('') }}
-              className="rounded-xl bg-neutral-100 px-4 text-sm font-bold text-neutral-600 dark:bg-white/10">Clear</button>
+              className="pmd-btn-secondary cursor-pointer rounded-xl px-4 text-sm font-bold">Clear</button>
           </div>
 
           {d && (
             <div className="mt-3 space-y-3">
               <div>
                 <Badge tone={TONE[d.verdict]}>{d.headline}</Badge>
-                <p className="mt-2 text-[12px] leading-relaxed text-neutral-600 dark:text-neutral-300">{d.explanation}</p>
+                <p className="mt-2 text-[12px] leading-relaxed text-slate-600 dark:text-slate-300">{d.explanation}</p>
               </div>
 
-              <div className="rounded-xl bg-brand-50 p-3 dark:bg-brand/10">
-                <div className="text-[11px] font-black uppercase tracking-wide text-brand-dark">What to do</div>
-                <ol className="mt-1 list-decimal space-y-1 pl-4 text-[12px] leading-relaxed text-neutral-700 dark:text-neutral-200">
+              <div className="rounded-xl bg-emerald-50 p-3 dark:bg-emerald-500/10">
+                <div className="text-[11px] font-black uppercase tracking-wide text-emerald-800 dark:text-emerald-300">What to do</div>
+                <ol className="mt-1 list-decimal space-y-1 pl-4 text-[12px] leading-relaxed text-slate-700 dark:text-slate-200">
                   {d.actions.map((a, i) => <li key={i}>{a}</li>)}
                 </ol>
               </div>
@@ -859,7 +1292,7 @@ function SyncDiagnosticsCard() {
               {d.unknownNames.length > 0 && (
                 <div className="rounded-xl bg-rose-50 p-3 dark:bg-rose-500/10">
                   <div className="text-[11px] font-black uppercase tracking-wide text-rose-700 dark:text-rose-300">Names we do not recognise yet</div>
-                  <p className="mt-1 break-all font-mono text-[10px] leading-relaxed text-neutral-700 dark:text-neutral-200">
+                  <p className="mt-1 break-all font-mono text-[10px] leading-relaxed text-slate-700 dark:text-slate-200">
                     {d.unknownNames.join(', ')}
                   </p>
                 </div>
@@ -867,24 +1300,24 @@ function SyncDiagnosticsCard() {
 
               {d.metrics.length > 0 && (
                 <div>
-                  <div className="text-[11px] font-black uppercase tracking-wide text-neutral-500">
+                  <div className="text-[11px] font-black uppercase tracking-wide text-slate-500 dark:text-slate-400">
                     Detail · {d.matchedCount} recognised · {d.emptyCount} empty · {d.metrics.length} total
                   </div>
                   <div className="mt-1.5 space-y-1">
                     {d.metrics.slice(0, MAX_ROWS).map((m, i) => (
-                      <div key={i} className="flex items-center justify-between gap-2 rounded-lg bg-neutral-50 px-2.5 py-1.5 dark:bg-white/5">
-                        <span className="min-w-0 flex-1 truncate font-mono text-[10px] text-neutral-600 dark:text-neutral-300">{m.name}</span>
-                        <span className="shrink-0 text-[10px] text-neutral-500">{m.sampleCount} samples</span>
+                      <div key={i} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-2.5 py-1.5 dark:bg-white/5">
+                        <span className="min-w-0 flex-1 truncate font-mono text-[10px] text-slate-600 dark:text-slate-300">{m.name}</span>
+                        <span className="shrink-0 text-[10px] text-slate-500 dark:text-slate-400">{m.sampleCount} samples</span>
                         <span className={`shrink-0 text-[10px] font-bold ${
                           m.sampleCount === 0 ? 'text-amber-600'
                           : m.recognised ? 'text-emerald-600' : 'text-rose-600'}`}>
-                          {m.sampleCount === 0 ? 'kosong' : m.recognised ? `→ ${m.mappedTo}` : 'unknowni'}
+                          {m.sampleCount === 0 ? 'empty' : m.recognised ? `→ ${m.mappedTo}` : 'unknown'}
                         </span>
                       </div>
                     ))}
                     {d.metrics.length > MAX_ROWS && (
-                      <p className="pt-1 text-[10px] text-neutral-500">
-                        …dan {d.metrics.length - MAX_ROWS} metrik lain (disembunyikan agar halaman tetap ringan).
+                      <p className="pt-1 text-[10px] text-slate-500 dark:text-slate-400">
+                        …and {d.metrics.length - MAX_ROWS} more metrics (hidden to keep page fast).
                       </p>
                     )}
                   </div>
@@ -894,7 +1327,7 @@ function SyncDiagnosticsCard() {
           )}
         </>
       )}
-    </Card>
+    </AppleCard>
   )
 }
 

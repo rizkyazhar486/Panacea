@@ -67,6 +67,7 @@ export const KOLEKSI_IRISAN = {
   healthWebhookTokens: 'token_webhook',
   creatorSubs: 'langganan_kreator',
   manualTopups: 'isi_ulang',
+  visualConsults: 'konsultasi_visual',
   applications: 'lamaran',
   validasiLedger: 'buku_validasi',
   feedback: 'masukan',
@@ -89,7 +90,7 @@ const KUNCI_PESANAN = ['orders', 'notifications'] as const
 const KUNCI_TRANSAKSI = ['txs'] as const
 const KUNCI_SERI = ['hrSeries', 'sleepSeries', 'deviceWorkouts', 'hrNotifications', 'webhookDeliveries'] as const
 const KUNCI_PROFIL = ['healthProfiles', 'ringkasan', 'reminders', 'sportsFavorites', 'pushSubs', 'healthWebhookTokens'] as const
-const KUNCI_SISA = ['creatorSubs', 'manualTopups', 'applications', 'validasiLedger', 'feedback', 'meets', 'clubs', 'secondOpinions', 'facilityPrices', 'visitMemberships', 'audit'] as const
+const KUNCI_SISA = ['creatorSubs', 'manualTopups', 'visualConsults', 'applications', 'validasiLedger', 'feedback', 'meets', 'clubs', 'secondOpinions', 'facilityPrices', 'visitMemberships', 'audit'] as const
 const KUNCI_IRISAN = [...KUNCI_LAB, ...KUNCI_AKUN, ...KUNCI_RUANG, ...KUNCI_PESANAN, ...KUNCI_TRANSAKSI, ...KUNCI_SERI, ...KUNCI_PROFIL, ...KUNCI_SISA] as const
 type KunciIrisan = (typeof KUNCI_IRISAN)[number]
 
@@ -143,6 +144,7 @@ export interface IrisanData {
   healthWebhookTokens?: Record<string, string>
   creatorSubs?: Record<string, unknown>[]
   manualTopups?: Record<string, unknown>[]
+  visualConsults?: Record<string, unknown>[]
   applications?: Record<string, unknown>[]
   validasiLedger?: Record<string, unknown>[]
   feedback?: Record<string, unknown>[]
@@ -204,6 +206,7 @@ const INDEKS: Record<string, Record<string, number>[]> = {
   [KOLEKSI_IRISAN.secondOpinions]: [{ patientEmail: 1 }],
   [KOLEKSI_IRISAN.facilityPrices]: [{ facilityId: 1 }],
   [KOLEKSI_IRISAN.manualTopups]: [{ userId: 1 }, { status: 1 }],
+  [KOLEKSI_IRISAN.visualConsults]: [{ clinicianId: 1 }, { shareToken: 1 }],
   [KOLEKSI_IRISAN.audit]: [{ userId: 1 }, { at: 1 }],
 }
 
@@ -405,6 +408,7 @@ export function susunDokumen(keadaan: Record<string, unknown>): Record<string, D
     [KOLEKSI_IRISAN.healthWebhookTokens]: dokumenToken(keadaan.healthWebhookTokens),
     [KOLEKSI_IRISAN.creatorSubs]: dokumenDaftar(keadaan.creatorSubs as unknown[] | undefined, (i) => `${String(i.subscriberId ?? '')}\n${String(i.authorEmail ?? '')}`),
     [KOLEKSI_IRISAN.manualTopups]: dokumenDaftar(keadaan.manualTopups as unknown[] | undefined, (i) => String(i.id ?? '')),
+    [KOLEKSI_IRISAN.visualConsults]: dokumenDaftar(keadaan.visualConsults as unknown[] | undefined, (i) => String(i.id ?? '')),
     [KOLEKSI_IRISAN.applications]: dokumenDaftar(keadaan.applications as unknown[] | undefined, (i) => String(i.id ?? '')),
     [KOLEKSI_IRISAN.validasiLedger]: dokumenLedger(keadaan.validasiLedger),
     [KOLEKSI_IRISAN.feedback]: dokumenDaftar(keadaan.feedback as unknown[] | undefined, (i) => String(i.id ?? '')),
@@ -655,10 +659,11 @@ function gabungLedger(dokumen: Record<string, unknown>[]): Record<string, unknow
     .map((doc) => ({ urutan: doc.urutan, isi: doc.isi, sidikSebelum: doc.sidikSebelum, sidik: doc.sidik }))
 }
 
-function gabungSisa(koleksi: Record<string, Record<string, unknown>[]>): Pick<IrisanData, 'creatorSubs' | 'manualTopups' | 'applications' | 'validasiLedger' | 'feedback' | 'meets' | 'clubs' | 'secondOpinions' | 'facilityPrices' | 'visitMemberships' | 'audit'> {
+function gabungSisa(koleksi: Record<string, Record<string, unknown>[]>): Pick<IrisanData, 'creatorSubs' | 'manualTopups' | 'visualConsults' | 'applications' | 'validasiLedger' | 'feedback' | 'meets' | 'clubs' | 'secondOpinions' | 'facilityPrices' | 'visitMemberships' | 'audit'> {
   return {
     creatorSubs: urut(koleksi[KOLEKSI_IRISAN.creatorSubs] ?? []).map(tanpaMeta),
     manualTopups: urut(koleksi[KOLEKSI_IRISAN.manualTopups] ?? []).map(tanpaMeta),
+    visualConsults: urut(koleksi[KOLEKSI_IRISAN.visualConsults] ?? []).map(tanpaMeta),
     applications: urut(koleksi[KOLEKSI_IRISAN.applications] ?? []).map(tanpaMeta),
     validasiLedger: gabungLedger(koleksi[KOLEKSI_IRISAN.validasiLedger] ?? []),
     feedback: urut(koleksi[KOLEKSI_IRISAN.feedback] ?? []).map(tanpaMeta),
@@ -738,6 +743,7 @@ export function pasangIrisan(keadaan: Record<string, unknown>, irisan: IrisanDat
   if (irisan.healthWebhookTokens) keadaan.healthWebhookTokens = irisan.healthWebhookTokens
   if (irisan.creatorSubs) keadaan.creatorSubs = irisan.creatorSubs
   if (irisan.manualTopups) keadaan.manualTopups = irisan.manualTopups
+  if (irisan.visualConsults) keadaan.visualConsults = irisan.visualConsults
   if (irisan.applications) keadaan.applications = irisan.applications
   if (irisan.validasiLedger) keadaan.validasiLedger = irisan.validasiLedger
   if (irisan.feedback) keadaan.feedback = irisan.feedback
@@ -749,23 +755,91 @@ export function pasangIrisan(keadaan: Record<string, unknown>, irisan: IrisanDat
   if (irisan.audit) keadaan.audit = irisan.audit
 }
 
-async function tulisTambah(col: KoleksiIrisan, dokumen: DokumenIrisan[]): Promise<void> {
-  if (!dokumen.length) return
-  await col.bulkWrite(dokumen.map((d) => {
-    const { _id, ...bidang } = d
-    return { updateOne: { filter: { _id }, update: { $set: bidang }, upsert: true } }
-  }))
+/**
+ * Sidik KELENGKAPAN dokumen untuk mendeteksi perubahan. Berbeda dari kanon(): _id dan urutan IKUT dihitung
+ * di semua kedalaman, karena melewatkan perubahan berarti data tidak pernah sampai ke Mongo.
+ */
+export function kanonLengkap(nilai: unknown): string {
+  if (Array.isArray(nilai)) return `[${nilai.map(kanonLengkap).join(',')}]`
+  if (nilai && typeof nilai === 'object') {
+    const objek = nilai as Record<string, unknown>
+    return `{${Object.keys(objek).sort().map((k) => `${JSON.stringify(k)}:${kanonLengkap(objek[k])}`).join(',')}}`
+  }
+  return JSON.stringify(nilai) ?? 'null'
 }
 
-async function tulisKoleksi(col: KoleksiIrisan, dokumen: DokumenIrisan[]): Promise<void> {
-  const ids = dokumen.map((d) => d._id)
-  if (dokumen.length) {
-    await col.bulkWrite(dokumen.map((d) => {
-      const { _id, ...bidang } = d
-      return { updateOne: { filter: { _id }, update: { $set: bidang }, upsert: true } }
-    }))
+/** Hitungan tulis sejak proses mulai (atau sejak setel ulang): bukti apakah simpan masih mengirim ulang data yang tidak berubah. */
+export const statistikTulisIrisan = { dokumenDitulis: 0, dokumenDilewati: 0, byteDitulis: 0, panggilanBulk: 0, panggilanHapus: 0 }
+export function setelUlangStatistikTulisIrisan(): void {
+  statistikTulisIrisan.dokumenDitulis = 0
+  statistikTulisIrisan.dokumenDilewati = 0
+  statistikTulisIrisan.byteDitulis = 0
+  statistikTulisIrisan.panggilanBulk = 0
+  statistikTulisIrisan.panggilanHapus = 0
+}
+
+/**
+ * Sidik dokumen yang SUDAH berhasil ditulis, per objek DB lalu per koleksi. Terikat ke objek DB agar koneksi baru
+ * (reconnect, klien lain, uji) mulai dari kosong dan menulis ulang semuanya sekali — tidak pernah mengira Mongo
+ * sudah berisi sesuatu yang tidak dibuktikan oleh penulisan sukses dari proses ini.
+ */
+const TERTULIS = new WeakMap<object, Map<string, Map<string, string>>>()
+
+function petaTertulis(db: object, nama: string): Map<string, string> | undefined {
+  return TERTULIS.get(db)?.get(nama)
+}
+function simpanPeta(db: object, nama: string, isi: Map<string, string>): void {
+  let semua = TERTULIS.get(db)
+  if (!semua) { semua = new Map(); TERTULIS.set(db, semua) }
+  semua.set(nama, isi)
+}
+function lupakanPeta(db: object, nama: string): void {
+  TERTULIS.get(db)?.delete(nama)
+}
+
+type SidikDokumen = (d: DokumenIrisan) => string
+const sidikBiasa: SidikDokumen = (d) => sidik(kanonLengkap(d))
+/** Cap waktu `at` tidak ikut sidik: tanpa itu penanda versi akan ditulis ulang pada setiap simpan. */
+const sidikMeta: SidikDokumen = (d) => sidik(kanonLengkap({ ...d, at: undefined }))
+
+/** Mengirim HANYA dokumen yang berubah sejak penulisan sukses terakhir; yatim dihapus hanya bila himpunan id berubah. */
+async function tulisKoleksi(db: DbIrisan, nama: string, dokumen: DokumenIrisan[], opsi: { hapusYatim: boolean; sidikDokumen?: SidikDokumen } = { hapusYatim: true }): Promise<void> {
+  const col = db.collection(nama)
+  const sidikDokumen = opsi.sidikDokumen ?? sidikBiasa
+  const sebelum = petaTertulis(db, nama)
+  const sekarang = new Map<string, string>()
+  const berubah: DokumenIrisan[] = []
+  for (const d of dokumen) {
+    const id = String(d._id)
+    const sd = sidikDokumen(d)
+    sekarang.set(id, sd)
+    if (sebelum?.get(id) !== sd) berubah.push(d)
   }
-  await col.deleteMany({ _id: { $nin: ids } })
+  statistikTulisIrisan.dokumenDilewati += dokumen.length - berubah.length
+  try {
+    if (berubah.length) {
+      await col.bulkWrite(berubah.map((d) => {
+        const { _id, ...bidang } = d
+        return { updateOne: { filter: { _id }, update: { $set: bidang }, upsert: true } }
+      }))
+      statistikTulisIrisan.panggilanBulk += 1
+      statistikTulisIrisan.dokumenDitulis += berubah.length
+      statistikTulisIrisan.byteDitulis += Buffer.byteLength(JSON.stringify(berubah))
+    }
+    if (opsi.hapusYatim) {
+      const adaYatim = !sebelum || [...sebelum.keys()].some((id) => !sekarang.has(id))
+      if (adaYatim) {
+        await col.deleteMany({ _id: { $nin: dokumen.map((d) => d._id) } })
+        statistikTulisIrisan.panggilanHapus += 1
+      }
+    }
+  } catch (e) {
+    // Hasil sebagian tidak diketahui: lupakan semuanya supaya percobaan berikutnya mengirim ulang seluruh koleksi.
+    lupakanPeta(db, nama)
+    throw e
+  }
+  // Tanpa hapusYatim (hanya-tambah), id lama tetap ada di Mongo sehingga pengetahuan kita tentangnya dipertahankan.
+  simpanPeta(db, nama, opsi.hapusYatim ? sekarang : new Map([...(sebelum ?? []), ...sekarang]))
 }
 
 /** Tulis koleksi dulu, penanda versi paling akhir. */
@@ -773,16 +847,77 @@ export async function simpanIrisan(db: DbIrisan, keadaan: Record<string, unknown
   const dokumen = susunDokumen(keadaan)
   for (const [nama, isi] of Object.entries(dokumen)) {
     if (nama === KOLEKSI_IRISAN.validasiLedger) {
-      if (Array.isArray(keadaan.validasiLedger)) await tulisTambah(db.collection(nama), isi)
+      if (Array.isArray(keadaan.validasiLedger)) await tulisKoleksi(db, nama, isi, { hapusYatim: false })
       continue
     }
-    await tulisKoleksi(db.collection(nama), isi)
+    await tulisKoleksi(db, nama, isi)
   }
-  await tulisKoleksi(db.collection(KOLEKSI_IRISAN.meta), [{ _id: 'lab-care', urutan: 0, versi: VERSI_IRISAN, at: kini.toISOString() }])
+  // Cap waktu `at` tidak ikut sidik: tanpa itu penanda versi akan ditulis ulang pada setiap simpan.
+  await tulisKoleksi(db, KOLEKSI_IRISAN.meta, [{ _id: 'lab-care', urutan: 0, versi: VERSI_IRISAN, at: kini.toISOString() }], { hapusYatim: true, sidikDokumen: sidikMeta })
 }
 
+/** Dokumen mentah yang dibaca saat muat, ditahan sebentar agar sidik tulis dapat disemai dari bukti, bukan dugaan. */
+const DIBACA = new WeakMap<object, Map<string, Record<string, unknown>[]>>()
+
 async function bacaKoleksi(db: DbIrisan, nama: string): Promise<Record<string, unknown>[]> {
-  return db.collection(nama).find({}).toArray()
+  const hasil = await db.collection(nama).find({}).toArray()
+  let m = DIBACA.get(db)
+  if (!m) { m = new Map(); DIBACA.set(db, m) }
+  m.set(nama, hasil)
+  return hasil
+}
+
+/** Dua nilai sama persis (kunci terurut; kunci tambahan/hilang = beda). Dipakai store untuk dokumen inti. */
+export function samaKanon(a: unknown, b: unknown): boolean {
+  return kanonLengkap(a) === kanonLengkap(b)
+}
+
+/**
+ * Sidik dokumen inti untuk disemai, atau null. Hanya bila irisan lengkap, dokumen tersimpan bertanda versi yang sama,
+ * dan isinya (jejak kanonik, diambil SEBELUM dipasang) identik dengan inti yang akan ditulis dari keadaan termuat.
+ * Sidik dihitung dari JSON.stringify(inti) persis seperti simpanMongo, supaya perbandingan di sana setara.
+ */
+export function semaiSidikInti(jejakTersimpan: string | null, intiMuat: unknown, lengkap: boolean): string | null {
+  if (!lengkap || jejakTersimpan === null || kanonLengkap(intiMuat) !== jejakTersimpan) return null
+  return createHash('sha256').update(JSON.stringify(intiMuat)).digest('hex')
+}
+
+const SIDIK_YATIM = '\u0000yatim'
+
+/**
+ * Semai sidik tulis dari dokumen yang BARU DIBACA, supaya restart (Render menidurkan layanan gratis) tidak mengirim
+ * ulang seluruh Mongo. Sebuah dokumen disemai HANYA bila identik persis (termasuk tidak ada kunci tambahan) dengan
+ * dokumen yang akan ditulis dari keadaan termuat; yang berbeda atau tak ada tidak disemai sehingga dikirim.
+ * Id yang ada di Mongo tetapi tidak di keadaan ditandai yatim agar penyimpanan pertama menghapusnya.
+ * Koleksi yang tidak dibaca tidak disemai. Dipanggil sekali, sinkron, SEBELUM simpan apa pun; selalu melepas bacaan.
+ */
+export function semaiSidikTulis(db: object, keadaan: Record<string, unknown>, boleh: boolean): { koleksi: number; dokumen: number } {
+  const dibaca = DIBACA.get(db)
+  DIBACA.delete(db)
+  const hasil = { koleksi: 0, dokumen: 0 }
+  if (!boleh || !dibaca) return hasil
+  for (const [nama, isi] of Object.entries(susunDokumen(keadaan))) {
+    const mentah = dibaca.get(nama)
+    if (!mentah) continue
+    const calon = new Map(isi.map((d) => [String(d._id), d]))
+    const peta = new Map<string, string>()
+    for (const r of mentah) {
+      const id = String(r._id)
+      const d = calon.get(id)
+      if (!d) { peta.set(id, SIDIK_YATIM); continue }
+      if (samaKanon(r, d)) { peta.set(id, sidikBiasa(d)); hasil.dokumen++ }
+    }
+    simpanPeta(db, nama, peta)
+    hasil.koleksi++
+  }
+  // Penanda versi: disemai hanya bila persis penanda versi saat ini (selain cap waktu).
+  const meta = dibaca.get(KOLEKSI_IRISAN.meta)
+  const sah = { _id: 'lab-care', urutan: 0, versi: VERSI_IRISAN }
+  if (meta?.length === 1 && samaKanon({ ...meta[0], at: undefined }, { ...sah, at: undefined })) {
+    simpanPeta(db, KOLEKSI_IRISAN.meta, new Map([['lab-care', sidikMeta(meta[0] as DokumenIrisan)]]))
+    hasil.koleksi++; hasil.dokumen++
+  }
+  return hasil
 }
 
 export async function muatIrisan(db: DbIrisan): Promise<HasilMuatIrisan | null> {
@@ -823,7 +958,7 @@ export async function muatIrisan(db: DbIrisan): Promise<HasilMuatIrisan | null> 
   }
   const profil = { ...seri, ...gabungProfil(koleksi) }
   if (versi === VERSI_IRISAN_PROFIL) return { data: profil, lengkap: false }
-  for (const nama of [KOLEKSI_IRISAN.creatorSubs, KOLEKSI_IRISAN.manualTopups, KOLEKSI_IRISAN.applications, KOLEKSI_IRISAN.validasiLedger, KOLEKSI_IRISAN.feedback, KOLEKSI_IRISAN.meets, KOLEKSI_IRISAN.clubs, KOLEKSI_IRISAN.secondOpinions, KOLEKSI_IRISAN.facilityPrices, KOLEKSI_IRISAN.visitMemberships, KOLEKSI_IRISAN.butirRekam, KOLEKSI_IRISAN.rekamObjek, KOLEKSI_IRISAN.hrSamples, KOLEKSI_IRISAN.hasilLab, KOLEKSI_IRISAN.rujukanKlinis]) {
+  for (const nama of [KOLEKSI_IRISAN.creatorSubs, KOLEKSI_IRISAN.manualTopups, KOLEKSI_IRISAN.visualConsults, KOLEKSI_IRISAN.applications, KOLEKSI_IRISAN.validasiLedger, KOLEKSI_IRISAN.feedback, KOLEKSI_IRISAN.meets, KOLEKSI_IRISAN.clubs, KOLEKSI_IRISAN.secondOpinions, KOLEKSI_IRISAN.facilityPrices, KOLEKSI_IRISAN.visitMemberships, KOLEKSI_IRISAN.butirRekam, KOLEKSI_IRISAN.rekamObjek, KOLEKSI_IRISAN.hrSamples, KOLEKSI_IRISAN.hasilLab, KOLEKSI_IRISAN.rujukanKlinis]) {
     koleksi[nama] = await bacaKoleksi(db, nama)
   }
   const sisa = { ...profil, ...gabungSisa(koleksi) }

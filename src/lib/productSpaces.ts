@@ -105,7 +105,7 @@ export const PANACEA_SPACES: readonly ProductSpace[] = [
 const EXACT_SPACE_ROUTES: Readonly<Record<ProductSpaceId, readonly string[]>> = {
   today: [
     '/', '/profile', '/health-data', '/ikhtisar', '/harian', '/tubuh', '/vitapulse',
-    '/assessment', '/notifications', '/notifikasi', '/search', '/cari',
+    '/assessment', '/notifications', '/notifikasi', '/search', '/cari', '/simple',
   ],
   body: [
     '/body-explorer', '/body', '/body-toolkit', '/organ-vitality', '/radiology',
@@ -123,7 +123,7 @@ const EXACT_SPACE_ROUTES: Readonly<Record<ProductSpaceId, readonly string[]>> = 
     '/health-explained', '/lab-decoder', '/risk', '/clinical-scores',
   ],
   care: [
-    '/clinical-hub', '/clinical', '/chatbot', '/emr', '/planning', '/care-episode',
+    '/clinical-hub', '/clinical', '/clinical/patients', '/chatbot', '/emr', '/planning', '/care-episode',
     '/consult', '/hospitals', '/pharmacy', '/orders', '/second-opinion', '/emergency',
     '/med-reminders', '/family-health', '/organ-donor', '/visit-prep',
   ],

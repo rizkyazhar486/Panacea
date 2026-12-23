@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Prosa } from '../../../components/Prosa'
-import { Card, SectionTitle, Field, inputClass, Badge } from '../../../components/ui'
+import { Card, SectionTitle, Field, inputClass, Badge, SearchableSelect } from '../../../components/ui'
 import { IconHeart } from '../../../components/icons'
 import { getDemoTersimpan } from '../../../lib/profile'
 import { ScoreTrend } from '../../../components/ScoreTrend'
@@ -66,10 +66,10 @@ export function QTcCalculator() {
             <input className={inputClass} type="number" min={30} max={200} value={hrText} onChange={(e) => setHr(e.target.value)} />
           </Field>
           <Field label="Sex">
-            <select className={inputClass} value={sex} onChange={(e) => setSex(e.target.value as 'M' | 'F')}>
+            <SearchableSelect className={inputClass} value={sex} onChange={(e) => setSex(e.target.value as 'M' | 'F')}>
               <option value="M">Male</option>
               <option value="F">Female</option>
-            </select>
+            </SearchableSelect>
           </Field>
         </div>
         {hasil.invalid.length > 0 && (

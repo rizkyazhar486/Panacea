@@ -1,0 +1,120 @@
+/* Health Data analyzer. Follows the app theme (light and .dark); every colour is a token on .ha. Touch targets are
+   44px; the chip row scrolls sideways inside itself, never the page. */
+.ha {
+  --ha-ink: #0f172a; --ha-dim: #5b6475; --ha-line: rgba(15, 23, 42, 0.1); --ha-card: #ffffff; --ha-soft: #f4f6fb;
+  --ha-gap: #e6e9f2; --ha-accent: #4f6bed;
+  display: grid; gap: 12px; color: var(--ha-ink);
+}
+.dark .ha {
+  --ha-ink: #e8edf7; --ha-dim: #9aa4b8; --ha-line: rgba(232, 237, 247, 0.12); --ha-card: #0d1220; --ha-soft: #141a2b;
+  --ha-gap: #1b2236; --ha-accent: #6f86f2;
+}
+
+.ha-connect { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ha-connect-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 10px;
+  border-radius: 14px; border: 1px solid var(--ha-line); background: var(--ha-soft); color: var(--ha-ink);
+  font-size: 12px; font-weight: 800; cursor: pointer; transition: transform 0.15s ease, border-color 0.15s ease;
+}
+.ha-connect-btn svg { color: var(--ha-accent); flex: none; }
+.ha-connect-btn:hover { border-color: var(--ha-accent); }
+.ha-connect-btn:active { transform: scale(0.97); }
+.ha-connect-btn:focus-visible, .ha-chip:focus-visible { outline: 2px solid var(--ha-accent); outline-offset: 2px; }
+
+.ha-chips { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 2px; margin: 0 -2px; }
+.ha-chips::-webkit-scrollbar { display: none; }
+.ha-chip {
+  flex: none; display: grid; gap: 2px; min-width: 84px; min-height: 56px; padding: 8px 12px; text-align: left;
+  border-radius: 16px; border: 1px solid var(--ha-line); background: var(--ha-card); color: var(--ha-ink); cursor: pointer;
+  box-shadow: inset 3px 0 0 var(--tone); transition: transform 0.15s ease, box-shadow 0.2s ease;
+}
+.ha-chip[aria-pressed='true'] { background: var(--ha-soft); box-shadow: inset 3px 0 0 var(--tone), 0 0 0 1.5px var(--tone); }
+.ha-chip:disabled { cursor: default; opacity: 0.45; box-shadow: none; }
+.ha-chip-name { font-size: 11px; font-weight: 700; color: var(--ha-dim); white-space: nowrap; }
+.ha-chip-value { display: inline-flex; align-items: baseline; gap: 4px; font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ha-chip-value i { font-style: normal; font-size: 13px; color: var(--tone); }
+/* The app paints every pressed button with its own selected fill and white text (liquid actions). Inside it, the label
+   and arrow take that text colour; their resting greys and tints would fall below contrast on the fill. */
+.ha-chip[aria-pressed='true'] .ha-chip-name, .ha-chip[aria-pressed='true'] .ha-chip-value i { color: inherit; }
+.ha-chip[aria-pressed='true'] .ha-chip-name { opacity: 0.88; }
+
+.ha-deep { border-radius: 20px; border: 1px solid var(--ha-line); background: var(--ha-card); padding: 14px; min-width: 0; }
+
+.ha-grid { display: grid; gap: 12px; }
+.ha-tile { margin: 0; display: grid; gap: 8px; padding: 14px; border-radius: 20px; border: 1px solid var(--ha-line); background: var(--ha-card); min-width: 0; }
+.ha-tile figcaption { font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ha-dim); }
+.ha-tile p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ha-ink); }
+.ha-tile .pc-svg { color: var(--ha-ink); }
+
+.ha-week, .ha-cov { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: stretch; }
+.ha-week > span, .ha-cov > span { display: grid; align-content: space-around; }
+.ha-week b, .ha-cov b { font-size: 10px; font-weight: 700; color: var(--ha-dim); white-space: nowrap; line-height: 1; }
+.ha-week .pc-svg { height: 112px; }
+.ha-cov .pc-svg { height: auto; aspect-ratio: 160 / 126; max-height: 170px; }
+
+/* Typical day: 24 spokes around a dial; a missing hour is a dot, never a zero spoke. Full width so the sentence
+   fits the site's three-line prose limit; stacked under the dial on a phone. */
+.ha-grid > .ha-day, .ha-grid > .ha-terrain { grid-column: 1 / -1; }
+
+/* 3D day landscape: drag to turn (touch-action keeps vertical page scroll, takes horizontal drags). */
+.ha-terrain svg { width: 100%; height: auto; max-height: 340px; touch-action: pan-y; cursor: grab; user-select: none; }
+.ha-terrain svg:active { cursor: grabbing; }
+.ha-terrain polygon { stroke: var(--ha-card); stroke-width: 0.35; stroke-linejoin: round; }
+.ha-terrain polygon.is-peak { stroke: var(--ha-ink); stroke-width: 1.2; }
+.ha-terrain text { font-size: 8px; font-weight: 700; fill: var(--ha-dim); }
+.ha-terrain-gap { fill: var(--ha-dim); opacity: 0.55; }
+.ha-terrain-foot { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; align-items: center; }
+.ha-terrain-foot p { font-size: 14px; font-weight: 600; line-height: 1.4; }
+.ha-terrain-foot .ha-day-key { grid-column: 1 / -1; }
+.ha-terrain-turn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 11px; font-weight: 700; color: var(--ha-dim); }
+.ha-terrain-turn input { width: 120px; accent-color: var(--ha-accent); }
+@media (max-width: 479px) {
+  .ha-terrain-foot { grid-template-columns: minmax(0, 1fr); }
+  .ha-terrain-turn input { flex: 1; width: auto; }
+}
+.ha-day-body { display: grid; grid-template-columns: minmax(0, 220px) minmax(0, 1fr); gap: 16px; align-items: center; }
+.ha-day svg { width: 100%; height: auto; max-width: 220px; justify-self: center; }
+.ha-day-ring { fill: none; stroke: var(--ha-line); }
+.ha-day-gap { fill: var(--ha-dim); }
+.ha-day line { stroke-width: 5; stroke-linecap: round; opacity: 0.6; transform-box: fill-box; transform-origin: center; animation: ha-spoke 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.ha-day line.is-peak { stroke-width: 7; opacity: 1; }
+.ha-day text { font-size: 9px; font-weight: 700; fill: var(--ha-dim); }
+.ha-day-text { display: grid; gap: 10px; min-width: 0; }
+.ha-day-text p { font-size: 15px; font-weight: 600; line-height: 1.4; }
+.ha-day-key { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--ha-dim); }
+.ha-day-key i { width: 5px; height: 5px; border-radius: 50%; background: var(--ha-dim); }
+@media (max-width: 639px) {
+  .ha-day-body { grid-template-columns: minmax(0, 1fr); }
+  .ha-day svg { max-width: 200px; }
+}
+@keyframes ha-spoke { from { opacity: 0; transform: scale(0.2); } }
+
+.ha-empty, .ha-boundary { margin: 0; font-size: 12px; color: var(--ha-dim); }
+
+@media (min-width: 640px) {
+  .ha-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ha-connect-btn, .ha-chip { transition: none; }
+  .ha-day line { animation: none; }
+}
+
+/* All signals at once: radar whose shaded ring is the usual band, and bars whose middle third is the usual band. */
+.ha-board { margin-bottom: 12px; }
+.ha-board-body { display: grid; grid-template-columns: minmax(0, 180px) minmax(0, 1fr); gap: 16px; align-items: center; }
+.ha-board svg { width: 100%; height: auto; max-width: 180px; justify-self: center; }
+.ha-board-grid { fill: none; stroke: var(--ha-line); stroke-width: 0.8; }
+.ha-board-usual { fill: color-mix(in oklab, var(--ha-accent) 14%, transparent); stroke: none; }
+.ha-board-shape { fill: color-mix(in oklab, var(--ha-accent) 22%, transparent); stroke: var(--ha-accent); stroke-width: 1.5; stroke-linejoin: round; animation: ha-board-in 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; transform-origin: 90px 90px; }
+.ha-board-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; min-width: 0; }
+.ha-board-bars li { display: grid; grid-template-columns: 76px minmax(48px, 1fr) 84px; gap: 10px; align-items: center; font-size: 12px; }
+.ha-board-name { font-weight: 700; color: var(--ha-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ha-board-value { font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.ha-board-track { position: relative; height: 8px; border-radius: 4px; background: var(--ha-gap); }
+.ha-board-band { position: absolute; left: 33.33%; width: 33.34%; top: 0; bottom: 0; background: color-mix(in oklab, var(--ha-accent) 30%, transparent); }
+.ha-board-track b { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; box-shadow: 0 0 0 2px var(--ha-card); transition: left 0.5s ease; }
+.ha-board-filling i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--ha-dim); opacity: 0.45; }
+.ha-board > p { margin-top: 10px; font-size: 14px; font-weight: 600; }
+@keyframes ha-board-in { from { transform: scale(0.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ha-board-shape { animation: none; } .ha-board-track b { transition: none; } }
+@media (max-width: 639px) { .ha-board-body { grid-template-columns: minmax(0, 1fr); } .ha-board svg { max-width: 170px; } }

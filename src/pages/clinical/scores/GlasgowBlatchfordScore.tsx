@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Prosa } from '../../../components/Prosa'
-import { Card, SectionTitle, Field, inputClass, Badge } from '../../../components/ui'
+import { Card, SectionTitle, Field, inputClass, Badge, SearchableSelect } from '../../../components/ui'
 import { IconActivity } from '../../../components/icons'
 import { getDemoTersimpan } from '../../../lib/profile'
 import { CopyNote } from '../../../components/CopyNote'
@@ -59,10 +59,10 @@ export function GlasgowBlatchfordScore() {
             <input className={inputClass} type="number" step="0.1" min={0} value={hgb} onChange={(e) => setHgb(e.target.value)} />
           </Field>
           <Field label="Sex">
-            <select className={inputClass} value={sex} onChange={(e) => setSex(e.target.value as 'M' | 'F')}>
+            <SearchableSelect className={inputClass} value={sex} onChange={(e) => setSex(e.target.value as 'M' | 'F')}>
               <option value="M">Male</option>
               <option value="F">Female</option>
-            </select>
+            </SearchableSelect>
           </Field>
           <Field label="Systolic BP (mmHg)">
             <input className={inputClass} type="number" min={0} value={sbp} onChange={(e) => setSbp(e.target.value)} />

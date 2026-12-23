@@ -1,6 +1,7 @@
-import { getVitals, type Vitals } from './healthVitals'
+import type { Vitals } from './healthVitals'
 import { allowsPersonalHealthStorageScope, type PersonalHealthStorageScope } from '../shared/kernel/personalHealthStorageScope.ts'
 import { readPersonalHealthStorageScope } from '../domains/personal-health/index.ts'
+import { RANGE_MIN_DAYS, RANGE_SPAN_DAYS, personalRange, rangePosition } from '../domains/personal-health/engine/glance/metricInsight.ts'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Riwayat angka tubuh, dan rentang kebiasaan Anda sendiri.
@@ -39,7 +40,7 @@ import { readPersonalHealthStorageScope } from '../domains/personal-health/index
 const KUNCI = 'pmd_riwayat_vitals_v1'
 const MAKS_HARI = 180
 
-/** Satu hari, satu potret. Nilai terakhir pada hari itu yang disimpan. */
+/** Satu hari: bacaan yang tiba pada hari itu, nilai terakhir per sinyal. Sinyal yang tidak tiba hari itu tidak ada di baris ini. */
 export interface HariVitals {
   tanggal: string
   nilai: Record<string, number>
@@ -104,7 +105,14 @@ export function ambilRiwayat(): HariVitals[] {
 }
 
 /**
- * Catat potret hari ini.
+ * Catat bacaan yang baru tiba ke baris hari ini.
+ *
+ * `v` adalah nilai yang tiba pada satu penyaluran, BUKAN potret gabungan:
+ * potret gabungan membawa nilai terakhir setiap sinyal, sehingga pada hari
+ * yang hanya menyalurkan sebagian sinyal, sinyal lain tercatat ulang seolah
+ * diukur lagi (satu bacaan tekanan darah menjadi "14 bacaan terakhir", rentang
+ * pribadi menyempit oleh salinan). Bacaan hari ini yang sudah ada tetap ada;
+ * sinyal yang sama diganti oleh nilai yang lebih baru.
  *
  * SATU BARIS PER HARI, bukan satu baris per penyaluran data. Jam tangan
  * menyalurkan data berkali-kali sehari, dan menyimpan tiap penyaluran akan
@@ -115,21 +123,37 @@ export function ambilRiwayat(): HariVitals[] {
  * Dipanggil dari mergeVitals, sehingga tidak ada jalan masuk data yang lolos
  * tanpa tercatat.
  */
-export function catatRiwayat(v: Vitals = getVitals()): void {
+export function catatRiwayat(v: Vitals): void {
   const scope = readPersonalHealthStorageScope()
   // The deferred mergeVitals callback carries its original owner, not the new session.
   if (!allowsPersonalHealthStorageScope(scope) || !matchesHistoryOwner(v, scope)) return
-  const key = historyKey(scope)
+  const angka = angkaPositif(v)
+  if (!Object.keys(angka).length) return
+  tulisBaris(scope, [{ tanggal: kunciTanggalLokal(), nilai: angka }])
+}
+
+/** Hanya angka hingga dan positif; selain itu bukan bacaan. */
+function angkaPositif(v: Readonly<Record<string, unknown>>): Record<string, number> {
   const angka: Record<string, number> = {}
   for (const [k, val] of Object.entries(v)) {
     if (typeof val === 'number' && Number.isFinite(val) && val > 0) angka[k] = val
   }
-  if (!Object.keys(angka).length) return
+  return angka
+}
 
-  const hariIni = kunciTanggalLokal()
-  const riwayat = ambilRiwayat().filter((h) => h.tanggal !== hariIni)
-  riwayat.push({ tanggal: hariIni, nilai: angka })
-  riwayat.sort((a, b) => (a.tanggal < b.tanggal ? -1 : 1))
+/**
+ * Menggabungkan baris-baris bertanggal ke riwayat pemilik `scope`: untuk setiap tanggal, sinyal yang dibawa baris
+ * menimpa sinyal yang sama pada hari itu, sinyal lain hari itu tetap. Satu jalur tulis untuk bacaan hari ini dan
+ * untuk riwayat yang diimpor.
+ */
+function tulisBaris(scope: PersonalHealthStorageScope, baris: readonly HariVitals[]): void {
+  const key = historyKey(scope)
+  const perTanggal = new Map(ambilRiwayat().map((h) => [h.tanggal, h]))
+  for (const b of baris) {
+    const lama = perTanggal.get(b.tanggal)
+    perTanggal.set(b.tanggal, { tanggal: b.tanggal, nilai: { ...(lama?.nilai ?? {}), ...b.nilai } })
+  }
+  const riwayat = [...perTanggal.values()].sort((a, b) => (a.tanggal < b.tanggal ? -1 : 1))
 
   const penuh = riwayat.slice(-MAKS_HARI)
   try {
@@ -152,6 +176,25 @@ export function catatRiwayat(v: Vitals = getVitals()): void {
   }
 }
 
+/**
+ * Riwayat yang tiba BERTANGGAL — mis. ekspor Health Auto Export 90 hari. Sebelumnya hanya nilai terakhir file yang
+ * dicatat, dan dicatat sebagai hari ini: ekspor tiga bulan memberi penganalisis satu hari. Setiap hari kini masuk ke
+ * tanggalnya sendiri. Tanggal yang bukan YYYY-MM-DD, hari di masa depan, atau baris tanpa angka positif dilewati.
+ * Mengembalikan jumlah hari yang dicatat (0 bila sesi bukan milik siapa pun yang boleh menulis).
+ */
+export function catatRiwayatHarian(hari: ReadonlyArray<{ readonly date: string; readonly values: Readonly<Record<string, number>> }>, today: string = kunciTanggalLokal()): number {
+  const scope = readPersonalHealthStorageScope()
+  if (!allowsPersonalHealthStorageScope(scope) || scope.kind === 'invalid') return 0
+  const baris: HariVitals[] = []
+  for (const h of hari ?? []) {
+    if (typeof h?.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(h.date) || h.date > today) continue
+    const angka = angkaPositif(h.values ?? {})
+    if (Object.keys(angka).length) baris.push({ tanggal: h.date, nilai: angka })
+  }
+  if (baris.length) tulisBaris(scope, baris)
+  return baris.length
+}
+
 /** Deret nilai satu metrik, terlama di depan. */
 export function deretMetrik(kunci: string, maksHari = MAKS_HARI): { tanggal: string; nilai: number }[] {
   return ambilRiwayat()
@@ -161,7 +204,7 @@ export function deretMetrik(kunci: string, maksHari = MAKS_HARI): { tanggal: str
 }
 
 /** Jumlah hari terkecil sebelum sebuah rentang pribadi boleh disebut. */
-export const CUKUP_HARI = 14
+export const CUKUP_HARI = RANGE_MIN_DAYS
 
 export interface RentangPribadi {
   bawah: number
@@ -185,17 +228,14 @@ export interface RentangPribadi {
  * dari lima hari lebih menyesatkan daripada tidak ada rentang sama sekali.
  */
 export function rentangPribadi(kunci: string, nilaiKini?: number): RentangPribadi | null {
-  const deret = deretMetrik(kunci, 90).map((d) => d.nilai)
-  if (deret.length < CUKUP_HARI) return null
-
-  const urut = [...deret].sort((a, b) => a - b)
-  const ambil = (p: number) => urut[Math.min(urut.length - 1, Math.max(0, Math.round((urut.length - 1) * p)))]
-  const bawah = ambil(0.1)
-  const atas = ambil(0.9)
-
+  // Satu aturan rentang untuk seluruh aplikasi (domains/personal-health/engine/glance/metricInsight): kalimat
+  // "kebiasaan Anda" di sini dan lembar wawasan Home tidak boleh menyebut angka berbeda untuk data yang sama.
+  const deret = deretMetrik(kunci, RANGE_SPAN_DAYS).map((d) => d.nilai)
+  const r = personalRange(deret)
+  if (!r) return null
   const kini = typeof nilaiKini === 'number' ? nilaiKini : deret[deret.length - 1]
-  const posisi = kini < bawah ? 'below your usual' : kini > atas ? 'above your usual' : 'within your usual'
-  return { bawah, atas, hari: deret.length, posisi }
+  const posisi = rangePosition(r, kini)
+  return { bawah: r.low, atas: r.high, hari: r.days, posisi: `${posisi} your usual` }
 }
 
 /**

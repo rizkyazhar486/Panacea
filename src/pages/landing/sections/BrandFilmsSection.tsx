@@ -1,84 +1,96 @@
+import React from 'react'
 import { Reveal } from '../../../components/Reveal'
-import { BRAND_POSTER } from '../landingSvgs'
-import { MARQUEE } from '../landingData'
+import { VideoSaatTerlihat } from './ScienceOdysseySection'
+
+const VISUAL_PLATES = [
+  {
+    id: 'cardio',
+    badge: 'ATLAS VASKULAR & KORONER',
+    title: 'Pemetaan Hemodinamika 3D',
+    desc: 'Visualisasi arkus aorta, ventrikel jantung, dan percabangan karotis dari Z-Anatomy untuk mempercepat penjelasan klinis dokter kepada pasien.',
+    img: '/landing/cardio-vascular-uhd.webp',
+    alt: 'Model 3D pembuluh darah toraks, jantung, dan arteri karotis Z-Anatomy',
+    videoSrc: '/hf_20260702_023227_70cd71c5-55a5-4d94-b25a-8a8d8e6f186d.mp4',
+  },
+  {
+    id: 'neuro',
+    badge: 'ATLAS NEURO-KRANIAL',
+    title: 'Korteks Serebri & Keterhubungan Sistem',
+    desc: 'Menghubungkan keluhan neurologis, riwayat obat, dan pemantauan biomarker longitudinal dalam satu tampilan visual yang mudah dipahami.',
+    img: '/landing/neuro-cranial-uhd.webp',
+    alt: 'Model 3D otak, saraf kranial, dan pembuluh darah kepala Z-Anatomy',
+    videoSrc: '/hf_20260807_091507_8eb1a7ef-2745-4c0a-92e6-49a473eb0e5c.mp4',
+  },
+] as const
 
 export function BrandFilmsSection() {
   return (
-    <>
-      {/* Marquee strip */}
-      <style>{`#panacea-track{animation:panaceaGo 45s linear infinite!important}@keyframes panaceaGo{from{transform:translateX(0)}to{transform:translateX(-33.333%)}}`}</style>
-      <div className="relative overflow-hidden border-y border-black/5 bg-white/40 py-5 backdrop-blur dark:border-white/5 dark:bg-black/40">
-        <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-gradient-to-r from-white/80 to-transparent dark:from-black/80" />
-        <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-gradient-to-l from-white/80 to-transparent dark:from-black/80" />
-        <div
-          id="panacea-track"
-          className="flex w-max"
-          onMouseEnter={(e) => (e.currentTarget.style.animationPlayState = 'paused')}
-          onMouseLeave={(e) => (e.currentTarget.style.animationPlayState = 'running')}
-        >
-          {[0, 1, 2].map((g) => (
-            <div key={g} className="flex shrink-0 gap-10 pr-10" aria-hidden={g !== 0}>
-              {MARQUEE.map((m, i) => (
-                <span key={i} className="flex shrink-0 items-center gap-2 text-sm font-bold text-neutral-500 dark:text-neutral-300">
-                  <m.icon size={18} className="text-brand-dark dark:text-emerald-400" /> {m.label}
-                </span>
-              ))}
+    <section
+      id="studio-showcase"
+      aria-labelledby="studio-showcase-title"
+      className="bg-white py-16 text-neutral-950 transition-colors dark:bg-[#111815] dark:text-neutral-50 sm:py-20"
+    >
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <Reveal variant="rise">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div className="max-w-2xl space-y-2">
+              <span className="inline-block font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-emerald-700 dark:text-emerald-400">
+                VISUALISASI ANATOMI 3D STUDIO
+              </span>
+              <h2
+                id="studio-showcase-title"
+                className="font-display text-3xl font-bold tracking-tight text-neutral-950 dark:text-white sm:text-4xl"
+              >
+                Kejernihan Visual untuk Keputusan Klinis yang Lebih Cepat.
+              </h2>
             </div>
+            <p className="max-w-md text-sm leading-relaxed text-neutral-600 dark:text-neutral-300">
+              Setiap model dibangun di atas mesin Z-Anatomy 3D (CC BY-SA 4.0) dengan pemisahan ketat antara atlas
+              referensi dan rekam klinis terverifikasi dokter.
+            </p>
+          </div>
+        </Reveal>
+
+        <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-2">
+          {VISUAL_PLATES.map((plate) => (
+            <Reveal key={plate.id} variant="soft">
+              <article className="overflow-hidden rounded-3xl border border-neutral-200 bg-[#F8FAF9] shadow-sm transition hover:border-emerald-700/35 dark:border-white/10 dark:bg-[#090F0C] dark:hover:border-emerald-400/35">
+                <div className="dark relative aspect-[16/10] w-full overflow-hidden bg-[#060A09]">
+                  <img
+                    src={plate.img}
+                    alt={plate.alt}
+                    width={1600}
+                    height={1000}
+                    loading="lazy"
+                    decoding="async"
+                    className="h-full w-full object-cover object-center transition duration-500 hover:scale-[1.02]"
+                  />
+                  <span className="dark absolute left-4 top-4 rounded-full border border-emerald-400/35 bg-[#060A09]/85 px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-emerald-300 backdrop-blur">
+                    {plate.badge}
+                  </span>
+                </div>
+
+                <div className="space-y-3 p-6">
+                  <h3 className="font-display text-xl font-bold text-neutral-950 dark:text-white">
+                    {plate.title}
+                  </h3>
+                  <p className="text-sm leading-relaxed text-neutral-700 dark:text-neutral-300">{plate.desc}</p>
+
+                  <details className="group pt-1">
+                    <summary className="inline-flex min-h-[40px] cursor-pointer list-none items-center gap-2 rounded-full border border-neutral-300 bg-white px-4 py-1.5 text-xs font-bold text-neutral-900 transition hover:border-emerald-600/50 dark:border-white/15 dark:bg-[#111815] dark:text-neutral-100">
+                      <span>Putar Cuplikan Gerak (Opsional)</span>
+                      <span className="transition group-open:rotate-180">▾</span>
+                    </summary>
+                    <div className="mt-3 overflow-hidden rounded-2xl border border-white/10">
+                      <VideoSaatTerlihat src={plate.videoSrc} judul={plate.title} />
+                    </div>
+                  </details>
+                </div>
+              </article>
+            </Reveal>
           ))}
         </div>
       </div>
-
-      {/* ── FEATURED BRAND FILM (Black Video Glitch Safeguard) ──── */}
-      <section className="px-6 py-16 sm:px-10">
-        <div className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-2">
-          {/* Brand Intro Film Card with fallback gradient and poster */}
-          <Reveal>
-            <div className="relative overflow-hidden rounded-[2rem] border border-black/5 bg-gradient-to-br from-[#02180e] via-[#042817] to-[#02120b] shadow-2xl shadow-brand/20 dark:border-white/10">
-              <video
-                src={`${import.meta.env.BASE_URL}media/brand-intro.mp4`}
-                autoPlay
-                muted
-                loop
-                playsInline
-                poster={BRAND_POSTER}
-                className="aspect-video w-full object-cover"
-              />
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
-              <div className="absolute bottom-0 left-0 right-0 p-5 text-white">
-                <div className="flex items-center gap-2">
-                  <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-                  <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-300">Sekilas Platform</span>
-                </div>
-                <h3 className="mt-1 text-lg font-bold sm:text-xl">Panaceamed: AI-EMR &amp; Longevity OS</h3>
-              </div>
-            </div>
-          </Reveal>
-
-          {/* Higgsfield Nature Film */}
-          <Reveal delay={80}>
-            <div className="relative overflow-hidden rounded-[2rem] border border-black/5 bg-gradient-to-br from-[#02180e] via-[#042817] to-[#02120b] shadow-2xl shadow-brand/20 dark:border-white/10">
-              <video
-                src="https://d8j0ntlcm91z4.cloudfront.net/user_3FaS56ACS5VALa5WTIecT6KKkQf/hf_20260702_023227_88b54135-7489-48de-9476-ca0657fc0d29.mp4"
-                autoPlay
-                muted
-                loop
-                playsInline
-                poster={BRAND_POSTER}
-                className="aspect-video w-full object-cover"
-              />
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
-              <div className="absolute bottom-0 left-0 right-0 p-5 text-white">
-                <h2 className="text-xl font-extrabold sm:text-2xl">
-                  Alam. Kemanusiaan. <span className="font-serif-display italic text-emerald-300">Vitalitas.</span>
-                </h2>
-                <p className="mt-1 max-w-xl text-[13px] text-white/80">
-                  Memperpanjang healthspan berbasis sains — menambah kualitas hidup pada setiap tahun usia Anda.
-                </p>
-              </div>
-            </div>
-          </Reveal>
-        </div>
-      </section>
-    </>
+    </section>
   )
 }

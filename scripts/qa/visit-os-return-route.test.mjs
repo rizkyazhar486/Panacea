@@ -13,8 +13,8 @@ function hasCanonicalReturnRoute(routes) {
 }
 
 test('Care Episode return links resolve to the canonical VisitOS, not a missing route', () => {
-  assert.ok((careEpisode.match(/\bto="\/visit"/g) ?? []).length >= 2,
-    'Both missing-record and active-journey return links still target the legacy /visit route')
+  assert.ok((careEpisode.match(/\bto="\/visit-os"/g) ?? []).length >= 2,
+    'Both missing-record and active-journey return links target canonical /visit-os')
   assert.ok(hasCanonicalReturnRoute(router), 'legacy /visit must redirect to mounted /visit-os')
   assert.match(router, /<Route\s+path="\/poli"\s+element=\{<VisitOS\s*\/>\}\s*\/>/,
     'existing clinic alias must be preserved')

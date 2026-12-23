@@ -4,7 +4,8 @@ import { simpanTeks } from '../../lib/unduh'
 import { createPortal } from 'react-dom'
 
 const MeetMap = lazy(() => import('../../components/MeetMap'))
-import { Card, SectionTitle, inputClass } from '../../components/ui'
+const UniversalClubClassView = lazy(() => import('../../domains/club').then(m => ({ default: m.UniversalClubClassView })))
+import { Card, SectionTitle, inputClass, SearchableSelect } from '../../components/ui'
 import { IconUsers, IconActivity, IconMapPin } from '../../components/icons'
 import { api, type BackendMeet, type BackendClub } from '../../lib/api'
 import { useStore } from '../../lib/store'
@@ -70,7 +71,7 @@ function mapsUrl(m: Meet): string {
   return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(`${m.venue}, ${m.address}`)
 }
 
-type Tab = 'myhub' | 'meets' | 'clubs'
+type Tab = 'myhub' | 'meets' | 'clubs' | 'studio-pass'
 type Rsvp = 'none' | 'maybe' | 'joined'
 
 export function ClubHub() {
@@ -85,15 +86,28 @@ export function ClubHub() {
   const [clubs, setClubs] = useState<Club[]>([])
   const [loadingMeets, setLoadingMeets] = useState(true)
   const [loadingClubs, setLoadingClubs] = useState(true)
+  const [meetsErr, setMeetsErr] = useState('')
+  const [clubsErr, setClubsErr] = useState('')
+  const [cancelErr, setCancelErr] = useState('')
   const [showHost, setShowHost] = useState(false)
   const [showNewClub, setShowNewClub] = useState(false)
   const [rsvpError, setRsvpError] = useState('')
 
   const refreshMeets = () => {
-    api.meets().then(setMeets).catch(() => {}).finally(() => setLoadingMeets(false))
+    setLoadingMeets(true)
+    setMeetsErr('')
+    api.meets()
+      .then(setMeets)
+      .catch(() => setMeetsErr('Could not load meets right now. Please retry.'))
+      .finally(() => setLoadingMeets(false))
   }
   const refreshClubs = () => {
-    api.clubs().then(setClubs).catch(() => {}).finally(() => setLoadingClubs(false))
+    setLoadingClubs(true)
+    setClubsErr('')
+    api.clubs()
+      .then(setClubs)
+      .catch(() => setClubsErr('Could not load clubs right now. Please retry.'))
+      .finally(() => setLoadingClubs(false))
   }
   useEffect(() => { refreshMeets(); refreshClubs() }, [])
 
@@ -152,7 +166,7 @@ export function ClubHub() {
         <SectionTitle icon={<IconUsers size={20} />} title="Club Hub" subtitle="Find your people — clubs and group meet-ups, all of them real" />
         <Prosa kelas="mt-2 text-[13px] leading-relaxed text-neutral-500">Regular group activity is one of the strongest predictors of sticking with exercise. Join a club, show up to meetups, and your training no longer depends on willpower alone. Anyone can start a club or host a meetup — there's no gatekeeper.</Prosa>
         <div className="mt-3 flex flex-wrap gap-2">
-          {([['meets', 'Meets'], ['myhub', 'My Hub'], ['clubs', 'Clubs']] as [Tab, string][]).map(([t, label]) => (
+          {([['meets', 'Meets'], ['myhub', 'My Hub'], ['clubs', 'Clubs'], ['studio-pass', '⚡ Studio Pass']] as [Tab, string][]).map(([t, label]) => (
             <button
               key={t}
               onClick={() => setTab(t)}
@@ -162,7 +176,7 @@ export function ClubHub() {
             </button>
           ))}
         </div>
-        {tab !== 'myhub' && (
+        {tab !== 'myhub' && tab !== 'studio-pass' && (
           <input
             className={`${inputClass} mt-3`}
             placeholder="Search clubs, meets, venues…"
@@ -263,7 +277,14 @@ export function ClubHub() {
 
           {loadingMeets && <Card className="!p-5 text-center text-sm text-neutral-500">Loading meets…</Card>}
 
-          {!loadingMeets && meetsToday.length === 0 && (
+          {!loadingMeets && meetsErr && (
+            <Card className="!p-5 text-center text-sm">
+              <p role="alert" className="font-semibold text-red-600 dark:text-red-300">{meetsErr}</p>
+              <button type="button" onClick={refreshMeets} className="mt-2 rounded-lg border border-neutral-200 px-3 py-1 text-xs font-bold text-ink dark:border-white/15">Retry</button>
+            </Card>
+          )}
+
+          {!loadingMeets && !meetsErr && meetsToday.length === 0 && (
             <Card className="!p-5 text-center text-sm text-neutral-500">No meets on this day{q ? ' matching your search' : ''} — check another day, or host your own.</Card>
           )}
 
@@ -332,7 +353,14 @@ export function ClubHub() {
 
           {loadingClubs && <Card className="!p-5 text-center text-sm text-neutral-500">Loading clubs…</Card>}
 
-          {!loadingClubs && clubsFiltered.length === 0 && (
+          {!loadingClubs && clubsErr && (
+            <Card className="!p-5 text-center text-sm">
+              <p role="alert" className="font-semibold text-red-600 dark:text-red-300">{clubsErr}</p>
+              <button type="button" onClick={refreshClubs} className="mt-2 rounded-lg border border-neutral-200 px-3 py-1 text-xs font-bold text-ink dark:border-white/15">Retry</button>
+            </Card>
+          )}
+
+          {!loadingClubs && !clubsErr && clubsFiltered.length === 0 && (
             <Card className="!p-5 text-center text-sm text-neutral-500">No clubs match "{query}" — start one instead.</Card>
           )}
 
@@ -362,6 +390,12 @@ export function ClubHub() {
             )
           })}
         </>
+      )}
+
+      {tab === 'studio-pass' && (
+        <Suspense fallback={<Card className="!p-8 text-center text-sm text-neutral-400">Loading Studio & Class Pass…</Card>}>
+          <UniversalClubClassView />
+        </Suspense>
       )}
 
       {detail && (() => {
@@ -463,12 +497,24 @@ export function ClubHub() {
               </div>
 
               {isHost && (
-                <button
-                  onClick={async () => { await api.deleteMeet(m.id).catch(() => {}); setDetail(null); refreshMeets() }}
-                  className="mt-3 w-full rounded-xl bg-red-50 py-2 text-[13px] font-bold text-red-600 dark:bg-red-500/10 dark:text-red-300"
-                >
-                  Cancel this meet (you're hosting it)
-                </button>
+                <>
+                  {cancelErr && <p role="alert" className="mt-2 text-center text-xs font-semibold text-red-600 dark:text-red-300">{cancelErr}</p>}
+                  <button
+                    onClick={async () => {
+                      setCancelErr('')
+                      try {
+                        await api.deleteMeet(m.id)
+                        setDetail(null)
+                        refreshMeets()
+                      } catch {
+                        setCancelErr('Could not cancel this meet — it is still listed. Please retry.')
+                      }
+                    }}
+                    className="mt-3 w-full rounded-xl bg-red-50 py-2 text-[13px] font-bold text-red-600 dark:bg-red-500/10 dark:text-red-300"
+                  >
+                    Cancel this meet (you're hosting it)
+                  </button>
+                </>
               )}
             </div>
           </div>,
@@ -539,16 +585,16 @@ function HostMeetSheet({ email, initialDay, onClose, onCreated }: { email: strin
         <div className="mt-4 space-y-3">
           <input className={inputClass} placeholder="Title (e.g. Saturday 5K)" value={title} onChange={(e) => setTitle(e.target.value)} />
           <input className={inputClass} placeholder="Club / group name (optional)" value={club} onChange={(e) => setClub(e.target.value)} />
-          <select className={inputClass} value={tag} onChange={(e) => setTag(e.target.value as (typeof TAGS)[number])}>
+          <SearchableSelect className={inputClass} value={tag} onChange={(e) => setTag(e.target.value as (typeof TAGS)[number])}>
             {TAGS.map((t) => <option key={t} value={t}>{t}</option>)}
-          </select>
+          </SearchableSelect>
           <input className={inputClass} placeholder="Venue (e.g. GBK Senayan Loop)" value={venue} onChange={(e) => setVenue(e.target.value)} />
           <input className={inputClass} placeholder="Address" value={address} onChange={(e) => setAddress(e.target.value)} />
           <div className="grid grid-cols-2 gap-3">
             <label className="text-[12px] font-bold text-neutral-500">Day
-              <select className={`${inputClass} mt-1`} value={day} onChange={(e) => setDay(Number(e.target.value))}>
+              <SearchableSelect className={`${inputClass} mt-1`} value={day} onChange={(e) => setDay(Number(e.target.value))}>
                 {Array.from({ length: 7 }, (_, i) => <option key={i} value={i}>{i === 0 ? 'Today' : dayName(i)}</option>)}
-              </select>
+              </SearchableSelect>
             </label>
             <label className="text-[12px] font-bold text-neutral-500">Time
               <input className={`${inputClass} mt-1`} type="time" value={time} onChange={(e) => setTime(e.target.value)} />
@@ -607,9 +653,9 @@ function NewClubSheet({ onClose, onCreated }: { onClose: () => void; onCreated: 
         <Prosa kelas="mt-1 text-[12px] leading-relaxed text-neutral-500">This creates a real, public club visible to every Panaceamed user — you become its first member. Once it exists, host meetups under it from the Meetups tab.</Prosa>
         <div className="mt-4 space-y-3">
           <input className={inputClass} placeholder="Club name (e.g. East Jakarta Trail Runners)" value={name} onChange={(e) => setName(e.target.value)} />
-          <select className={inputClass} value={sport} onChange={(e) => setSport(e.target.value as (typeof SPORTS)[number])}>
+          <SearchableSelect className={inputClass} value={sport} onChange={(e) => setSport(e.target.value as (typeof SPORTS)[number])}>
             {SPORTS.map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
+          </SearchableSelect>
           <input className={inputClass} placeholder="Level (e.g. All levels, Intermediate)" value={level} onChange={(e) => setLevel(e.target.value)} />
           <textarea className={`${inputClass} min-h-20`} placeholder="What's this club about? (optional)" value={desc} onChange={(e) => setDesc(e.target.value)} />
         </div>

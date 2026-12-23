@@ -116,6 +116,7 @@ export {
 export { PoliPatientFlowBoard } from './ui/PoliPatientFlowBoard'
 export { CareContinuityPanel, type CareContinuityPanelProps } from './ui/CareContinuityPanel'
 export { EdenLongitudinalInsightSection } from './ui/EdenLongitudinalInsightSection'
+export { PantheonClinicalDecisionSupportConsole } from './ui/PantheonClinicalDecisionSupportConsole'
 
 export {
   deriveEdenLongitudinalInsight,
@@ -177,8 +178,19 @@ export {
   type PharmacogenomicSafetyEvaluation,
 } from './model/cypPharmacogenomicSafety'
 
+// Renal antibiotic dosing is reachable ONLY through the fail-closed release gate (human sign-off, STR/SIP,
+// patient-level authorization). The raw evaluator is deliberately not exported from this domain.
 export {
-  evaluateAntimicrobialStewardship,
+  requestAntimicrobialRenalDosing,
+  decideAntimicrobialRenalRelease,
+  ANTIMICROBIAL_RENAL_FEATURE_ID,
+  ANTIMICROBIAL_RENAL_EVIDENCE_VERSION,
+  ANTIMICROBIAL_RENAL_LIFECYCLE,
+  type AntimicrobialRenalAccessContext,
+  type AntimicrobialRenalDosingResult,
+} from './model/antimicrobialRenalReleaseGate'
+
+export {
   type BiologicalSex,
   type InfectionSyndrome,
   type PathogenProfile,
@@ -219,4 +231,74 @@ export {
   type HfRefGdmtOptimizationEvaluation,
   type GdmtPillarTitrationItem,
 } from './model/heartFailureGdmtQuadrupleCds'
+
+export {
+  evaluateSepsisOneHourBundle,
+  type SepsisBundleElementType,
+  type BundleElementStatus,
+  type SepsisActionRecord,
+  type PatientSepsisAssessmentInput,
+  type BundleElementEvaluation,
+  type SepsisOneHourBundleEvaluation,
+} from './model/sepsisOneHourBundleCds'
+
+export {
+  buildFhirBundleForSepsisCare,
+  buildFhirPatientResource,
+  buildFhirConditionResource,
+  buildFhirEncounterResource,
+  validateFhirR4Bundle,
+  buildDicomWebPacsStudyMetadata,
+  generatePanaceaLhidEnvelope,
+  coupleAcwrRecoveryToClassPass,
+  sha256Hex,
+  generateDeterministicUuid,
+  validateDicomUid,
+  validatePacsEndpointUrl,
+  queryDicomWebStudy,
+  FHIR_CODE_SYSTEMS,
+  MISSING_OBSERVATION,
+  type TruthClass,
+  type BuildFhirBundleForSepsisCareParams,
+  type FhirBundleType,
+  type FhirBundleEntry,
+  type FhirBundleValidationResult,
+  type FhirBundle,
+  type FhirPatientResource,
+  type FhirConditionResource,
+  type FhirEncounterResource,
+  type FhirObservationResource,
+  type FhirCarePlanResource,
+  type FhirProvenanceResource,
+  type FhirIdentifier,
+  type DicomWebStudyMetadata,
+  type DicomWebStudyQueryResult,
+  type DicomWebClientAuth,
+  type PanaceaLhidEnvelope,
+  type AcwrRecoveryRecommendationInput,
+  type AcwrRecoveryRecommendationOutput,
+} from './model/downstreamHilirisasiFhirPacsBridge'
+
+export {
+  evaluatePantheonClinicalConsensus,
+  type ClinicalSpecialtyId,
+  type SpecialtyAgentVote,
+  type GuidelineConflictItem,
+  type BedsideCdsOrchestrationInput,
+  type PantheonConsensusEvaluation,
+} from './model/pantheonClinicalConsensusEngine'
+
+export {
+  buildClinicalFhirBundle,
+  serializeClinicalFhirBundle,
+  generateSoapSbarSummary,
+  type ClinicalBundleOptions,
+  type SoapSbarSummary,
+} from './model/clinicalInterop'
+
+export {
+  downloadClinicalFhirBundle,
+  downloadSoapSbarReport,
+  printClinicalReport,
+} from './ui/clinicalInteropActions'
 

@@ -9,6 +9,8 @@ import {
 } from '../../lib/multiSport'
 import { parsePace, fmtPace, trainingPaces, RUN_ZONES } from '../../lib/baseTraining'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
+import { tr } from '../../lib/i18n'
+import { useBahasa } from '../../lib/useBahasa'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Lari, Sepeda, Renang — zona intensitas per cabang, kerja kecepatan, dan
@@ -29,6 +31,7 @@ const ARAH_LABEL: Record<string, string> = {
 }
 
 export function MultiSport() {
+  useBahasa() // menggambar ulang saat bahasanya berganti
   const [tab, setTab] = useState<Tab>('banding')
 
   return (
@@ -277,7 +280,7 @@ function SwimTab() {
   return (
     <div className="space-y-4">
       <Card>
-        <SectionTitle icon={<IconTimer />} title="Critical Swim Speed" subtitle="Dari tes 400 m dan 200 m sekuat tenaga" />
+        <SectionTitle icon={<IconTimer />} title="Critical Swim Speed" subtitle={tr('From all-out 400 m and 200 m time trials')} />
 
         <div className="grid grid-cols-2 gap-3">
           <Field label="400 m time (min:sec)">
@@ -290,7 +293,7 @@ function SwimTab() {
 
         {css == null ? (
           <p className="text-sm text-amber-700 dark:text-amber-300 mt-3">
-            Masukkan kedua waktu dalam format menit:detik. Waktu 400 m harus lebih lama daripada 200 m.
+            {tr('Enter both times as minutes:seconds. The 400 m time must be slower than the 200 m time.')}
           </p>
         ) : (
           <>

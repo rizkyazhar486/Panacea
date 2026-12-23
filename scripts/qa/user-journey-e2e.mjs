@@ -106,12 +106,24 @@ try {
       await masuk(page).click({ timeout: 60000 })
       await page.getByPlaceholder('nama@email.com').waitFor({ timeout: 30000 })
     }
+    // The shell clears the local session at once and sends POST /api/auth/logout without waiting for it, so a check of
+    // server-side revocation must wait for the server's answer; otherwise it races the request (CI: 200 !== 401).
     const logout = async (page) => {
-      await page.evaluate(() => window.scrollTo(0, 0))
+      const answered = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/auth/logout', { timeout: 60000 })
+      answered.catch(() => {}) // a failed click is reported by the click itself, not as an unhandled rejection
+      // html scrolls smoothly, so a plain scrollTo(0, 0) is still travelling when the click starts and Playwright's own
+      // scroll-into-view cancels it partway down the page, where the command bar stays hidden (CI: owner logout, 1440x900).
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
       const direct = page.getByRole('button', { name: 'Log out', exact: true })
-      if (await direct.first().isVisible().catch(() => false)) { await direct.first().click(); return }
-      await page.getByRole('button', { name: 'Menu akun dan keluar' }).click()
-      await page.getByRole('button', { name: 'Log out' }).click()
+      if (await direct.first().isVisible().catch(() => false)) await direct.first().click()
+      else {
+        const account = page.getByRole('button', { name: 'Menu akun dan keluar' })
+        await account.waitFor({ state: 'visible' })
+        await account.click()
+        await page.getByRole('button', { name: 'Log out' }).click()
+      }
+      const response = await answered
+      assert.equal(response.status(), 200, `the server must accept the logout request (HTTP ${response.status()})`)
     }
     const masuk = (page) => page.getByRole('button', { name: /^Masuk( \/ Daftar Gratis)?$/ }).first()
     const overflowX = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
@@ -201,6 +213,8 @@ try {
       const nmLabDokter = `Troponin-dokter-${vp.name}`
       const seedDokter = await call('POST', '/api/lab-results', owner.token, { patientId: `p-f1-dokter-${vp.name}`, item: { name: nmLabDokter, value: 0.02, unit: 'ng/mL', collectedAt: '2026-10-09' }, source: 'lab-intake' })
       assert.equal(seedDokter.status, 201, 'seed hasil lab untuk tinjauan dokter')
+      // Tim perawatan (2026-12-13): dokter hanya melihat hasil pasien yang ditugaskan pemilik.
+      assert.equal((await call('POST', '/api/owner/staff-assignments', owner.token, { userId: dokter.user.id, patientId: `p-f1-dokter-${vp.name}` })).status, 200, 'pemilik menugaskan dokter ke pasien tinjauan')
       assert.equal((await call('POST', `/api/lab-results/${seedDokter.json.id}/advance`, owner.token, { to: 'pending_review' })).status, 200, 'hasil lab siap ditinjau dokter')
       await ctx.addInitScript(([s, t, k1, k2]) => {
         if (sessionStorage.getItem('__f1_dokter_init')) return

@@ -7,7 +7,7 @@
  * kewajaran masukan sebelum lantai diterapkan (bilirubin 0,1–60 mg/dL, INR 0,5–10, kreatinin 0,1–20 mg/dL kecuali dialisis, Na 100–180
  * mEq/L). Rentang bukan ambang klinis. Alat bantu; alokasi transplan memakai nilai lab terverifikasi menurut kebijakan UNOS.
  */
-import { inRange } from './inputs'
+import { inRange } from './inputs.ts'
 
 export const MELD_RANGES = {
   bilirubin: { min: 0.1, max: 60, name: 'total bilirubin', unit: ' mg/dL' },

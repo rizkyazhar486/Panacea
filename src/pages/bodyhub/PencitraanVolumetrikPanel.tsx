@@ -7,6 +7,7 @@ import {
   lebarJendela, levelJendela, kelasDalamJendela, cakupanKelas, keabuan,
 } from '../../lib/pencitraanVolumetrik'
 import { KALOLUMEN, YANG_BELUM_DIMILIKI_PANACEA } from '../../lib/rujukanKaloLumen'
+import { KaloLumenVolumetricStudio } from '../../domains/body-exposure/ui/KaloLumenVolumetricStudio.tsx'
 import { VolumeDicomBagian } from './VolumeDicomBagian'
 
 // Panel teknologi pencitraan volumetrik untuk Body Exposure.
@@ -140,10 +141,16 @@ export function PencitraanVolumetrikPanel({ selectedSourceStructureName }: Penci
         </p>
       </div>
 
-      <div className="rounded-2xl border border-brand/30 bg-brand/[.06] p-3.5">
+      {/* Di ponsel bingkai ini hanya menambah satu kartu lagi di dalam kartu VolumeDicomBagian sendiri,
+          sehingga irisan miring tinggal ~200 px; bingkai dipasang mulai sm (≥640 px). */}
+      <div className="rounded-2xl sm:border sm:border-brand/30 sm:bg-brand/[.06] sm:p-3.5">
         <VolumeDicomBagian />
+      </div>
 
-      <div className="text-[10px] font-black uppercase tracking-[.14em] text-brand">
+      <KaloLumenVolumetricStudio />
+
+      <div className="rounded-2xl border border-brand/30 bg-brand/[.06] p-3.5">
+        <div className="text-[10px] font-black uppercase tracking-[.14em] text-brand">
           Open your own study
         </div>
         <p className="mt-1 text-[11.5px] leading-relaxed text-neutral-700 dark:text-neutral-200">
@@ -185,6 +192,9 @@ export function PencitraanVolumetrikPanel({ selectedSourceStructureName }: Penci
                   <span className="font-[var(--font-angka)] text-[10px] font-bold tabular-nums text-neutral-500">
                     {k.min} … {k.maks} HU · {bagian === 0 ? 'outside' : penuh ? 'fully inside' : `${Math.round(bagian * 100)}% inside`}
                   </span>
+                </div>
+                <div style={{ marginTop: '4px', height: '4px', borderRadius: '2px', background: 'rgba(150,150,150,0.15)', overflow: 'hidden' }}>
+                  <div style={{ height: '100%', width: `${Math.round(bagian * 100)}%`, background: bagian > 0.9 ? '#00BF63' : bagian > 0 ? '#38bdf8' : 'transparent', transition: 'width 0.15s ease' }} />
                 </div>
                 <p className="mt-0.5 text-[11px] leading-relaxed text-neutral-600 dark:text-neutral-400">{k.catatan}</p>
               </li>

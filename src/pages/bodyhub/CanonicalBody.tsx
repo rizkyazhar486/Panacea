@@ -1,14 +1,32 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import * as THREE from 'three'
+import { buatRendererAman, tandaiTanpaWebgl } from '../../lib/rendererAman'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
-import { createPresentationLighting, AnatomicalLightingControls, parseRespiratoryModel, sampleRespiration, cycleAt, DEFAULT_BREATH_PERIOD_S, DATA_GAPS, GAP_STATUS_LABEL, OpenCellPanel, FetalGrowthPanel, PerfusionChainPanel, cardiacStateAt, DEFAULT_CARDIAC_PARAMS, CARDIAC_PHASE_LABEL, type CardiacState, type PresentationLighting, type RespiratoryModel } from '../../domains/body-exposure'
+import { createPresentationLighting } from '../../domains/body-exposure/adapters/studioLighting'
+import { AnatomicalLightingControls } from '../../domains/body-exposure/ui/AnatomicalLightingControls'
+import { parseRespiratoryModel, sampleRespiration, cycleAt, DEFAULT_BREATH_PERIOD_S, type RespiratoryModel } from '../../domains/body-exposure/engine/respiratoryMotion'
+import { DATA_GAPS, GAP_STATUS_LABEL } from '../../domains/body-exposure/engine/dataGaps'
+import { OpenCellPanel } from '../../domains/body-exposure/ui/OpenCellPanel'
+import { FetalGrowthPanel } from '../../domains/body-exposure/ui/FetalGrowthPanel'
+import { PerfusionChainPanel } from '../../domains/body-exposure/ui/PerfusionChainPanel'
+import { CoronaryTerritoryPanel } from '../../domains/body-exposure/ui/CoronaryTerritoryPanel'
+import { cardiacStateAt, DEFAULT_PARAMS as DEFAULT_CARDIAC_PARAMS, PHASE_LABEL as CARDIAC_PHASE_LABEL, type CardiacState } from '../../domains/body-exposure/engine/cardiacCycle'
+import { type PresentationLighting } from '../../domains/body-exposure/engine/presentationLighting'
 import { Card, SectionTitle, Badge } from '../../components/ui'
-import { searchStructures } from '../../domains/body-exposure'
-import { penjagaMuatan, type PenjagaMuatan } from '../../lib/gltfSesudahLepas'
-import { parseMotionLibrary, movementAt, advanceClock, scrubToTime, crossfadeWeight, MOTION_SPEEDS, type MotionTimeline, type MotionClock, type MotionSpeed, QUALITY_PRESETS, frameStats, stepAuto, type AutoState, initialPreset, effectivePixelRatio, type QualityPreset, type QualityChoice, type FrameStats, ANATOMICAL_VIEWS, viewPose, stepTween, mergeRigMeshes, structureAtFace, reviewLabel, tissueShading, type ReviewLabel, type AnatomicalView, type CameraPose, type CameraTween } from '../../domains/body-exposure'
+import { searchStructures } from '../../domains/body-exposure/engine/structureSearch'
+import type { LabelCrosswalkEntry, PublishedOntology } from '../../domains/body-exposure/engine/ontologyCrosswalk'
+import { buangSubtree, penjagaMuatan, type PenjagaMuatan } from '../../lib/gltfSesudahLepas'
+import { canonicalSurfaceOpacity, canonicalSurfacePickable } from '../../domains/body-exposure/engine/canonicalSurfacePresentation'
+import { parseMotionLibrary, movementAt, advanceClock, scrubToTime, crossfadeWeight, MOTION_SPEEDS, type MotionTimeline, type MotionClock, type MotionSpeed } from '../../domains/body-exposure/engine/motionTimeline'
+import { QUALITY_PRESETS, frameStats, stepAuto, type AutoState, initialPreset, effectivePixelRatio, type QualityPreset, type QualityChoice, type FrameStats } from '../../domains/body-exposure/engine/renderQuality'
+import { ANATOMICAL_VIEWS, viewPose, stepTween, type AnatomicalView, type CameraPose, type CameraTween } from '../../domains/body-exposure/engine/cameraViews'
+import { mergeRigMeshes, structureAtFace } from '../../domains/body-exposure/adapters/mergeRigMeshes'
+import { reviewLabel, type ReviewLabel } from '../../domains/body-exposure/engine/reviewLabel'
+import { tissueShading } from '../../domains/body-exposure/engine/tissueShading'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // BODY EXPOSURE — TUBUH KANONIK
@@ -55,6 +73,19 @@ interface Picked {
 }
 
 type Mode = 'normal' | 'ghost' | 'isolate'
+
+// Opaque skin can be selected; faded skin must not intercept internal anatomy.
+// Raycaster does not automatically exclude invisible ancestors.
+function isCanonicalHitVisible(object: THREE.Object3D): boolean {
+  for (let node: THREE.Object3D | null = object; node; node = node.parent) {
+    if (!node.visible) return false
+  }
+  if (object.userData.canonicalSurface && object instanceof THREE.Mesh) {
+    const materials = Array.isArray(object.material) ? object.material : [object.material]
+    return materials.some((material) => canonicalSurfacePickable(material.opacity))
+  }
+  return true
+}
 
 const BODY_LABEL: Record<string, string> = {
   'HUMAN.ADULT.MALE': 'Adult male',
@@ -125,15 +156,48 @@ function statusTone(s: string): 'normal' | 'low' | 'neutral' {
   return 'low'
 }
 
+const MATCH_BASIS: Record<LabelCrosswalkEntry['basis'], string> = { label: 'exact Uberon label', exact_synonym: 'Uberon EXACT synonym' }
+
+// Baris ontologi di inspektur: ID beserta cara ID itu didapat. Struktur tanpa ID hanya diberi alasan bila berkasnya
+// mencatat alasan (pemetaan lewat label Uberon); tabel crosswalk kurasi tidak punya alasan per struktur.
+function OntologyRows({ ontology, structureId, groupLabel }: { ontology: PublishedOntology; structureId: string; groupLabel: string }) {
+  const entry = ontology.map[structureId]
+  const release = /\d{4}-\d{2}-\d{2}/.exec(ontology.release ?? '')?.[0]
+  if (!entry) {
+    const reason = ontology.unmapped?.[structureId]
+    return reason ? <p data-testid="ontology-unmapped" className="text-[13px] text-neutral-600 dark:text-neutral-300">Ontology: no Uberon id. {reason}</p> : null
+  }
+  return (
+    <>
+      <p data-testid="ontology-id" className="text-[13px] text-neutral-600 dark:text-neutral-300">
+        Ontology: <span className="font-mono">{entry.id}</span>{entry.label ? ` · ${entry.label}` : ''}
+        {entry.fma && <> · <span className="font-mono">{entry.fma}</span></>}
+      </p>
+      {entry.basis && (
+        <p data-testid="ontology-basis" className="text-[12px] text-neutral-500 dark:text-neutral-400">
+          Matched by {MATCH_BASIS[entry.basis]}{entry.gloss ? ` (“${entry.gloss}” is named in the term)` : ''}{release ? ` · Uberon ${release}` : ''}
+        </p>
+      )}
+      {entry.outside_group && (
+        <p data-testid="ontology-outside-group" className="text-[13px] text-amber-800 dark:text-amber-200">Uberon does not class this under “{groupLabel}”.</p>
+      )}
+    </>
+  )
+}
+
 export function CanonicalBody() {
   const [matrix, setMatrix] = useState<BodyMatrix | null>(null)
   const [error, setError] = useState('')
+  const [failedSystems, setFailedSystems] = useState<string[]>([])
   const [retryCount, setRetryCount] = useState(0)
-  const [entryId, setEntryId] = useState('HUMAN.ADULT.MALE')
-  const [variantId, setVariantId] = useState<string | null>(null)
+  // A link such as #/body-exposure/canonical?body=HUMAN.ADULT.FEMALE&variant=... opens that body directly
+  // (the Body page's "whose body" picker uses it). An id the matrix does not hold falls back to the default.
+  const [params] = useSearchParams()
+  const [entryId, setEntryId] = useState(() => params.get('body') || 'HUMAN.ADULT.MALE')
+  const [variantId, setVariantId] = useState<string | null>(() => params.get('variant'))
   // default ringan di semua layar: muatan awal tiap tubuh ≤ 80.000 segitiga (gerbang check_web_budget.py)
   const [detail, setDetail] = useState<'light' | 'detailed'>('light')
-  const [enabled, setEnabled] = useState<Set<string>>(DEFAULT_ON)
+  const [enabled, setEnabled] = useState<Set<string>>(() => defaultSystems(params.get('body') ?? ''))
   const [mode, setMode] = useState<Mode>('normal')
   const [section, setSection] = useState<Section>('none')
   const [sectionPos, setSectionPos] = useState(0.5)
@@ -157,7 +221,7 @@ export function CanonicalBody() {
   const [heartRate, setHeartRate] = useState(DEFAULT_CARDIAC_PARAMS.hrBpm)
   const [heartReadout, setHeartReadout] = useState<CardiacState | null>(null)
   const [breathReadout, setBreathReadout] = useState<{ cycle: number; volumeMl: number; si: number } | null>(null)
-  const [ontology, setOntology] = useState<Record<string, { id: string; label: string }> | null>(null)
+  const [ontology, setOntology] = useState<PublishedOntology | null>(null)
   // ── gerak rig (kerangka beranimasi); jam berbasis waktu nyata, lihat engine/motionTimeline ──
   const [motionOn, setMotionOn] = useState(false)
   const [motionTl, setMotionTl] = useState<MotionTimeline | null>(null)
@@ -209,6 +273,9 @@ export function CanonicalBody() {
     fetch(`${BASE}respiration_model.json`).then((r) => (r.ok ? r.json() : null)).then((j) => { const p = parseRespiratoryModel(j); setRespModel(p.ok ? p.model : null) }).catch(() => setRespModel(null))
   }, [retryCount])
 
+  useEffect(() => {
+    if (matrix && !matrix.bodies.some((b) => b.body_id === entryId)) { setEntryId('HUMAN.ADULT.MALE'); setVariantId(null) }
+  }, [matrix, entryId])
   const body = matrix?.bodies.find((b) => b.body_id === entryId)
   const hasFiles = (id: string) => (matrix?.files ?? []).some((f) => f.startsWith(fileTag(id) + '.'))
   const variants = (body?.variants ?? []).filter((v) => hasFiles(v.body_id))
@@ -219,7 +286,7 @@ export function CanonicalBody() {
   useEffect(() => {
     let live = true
     setOntology(null)
-    fetch(`${BASE}ontology.${fileTag(bodyId)}.json`).then((r) => (r.ok ? r.json() : null)).then((j) => { if (live && j?.map) setOntology(j.map) }).catch(() => {})
+    fetch(`${BASE}ontology.${fileTag(bodyId)}.json`).then((r) => (r.ok ? r.json() : null)).then((j) => { if (live && j?.map) setOntology(j) }).catch(() => {})
     return () => { live = false }
   }, [bodyId])
   const activeVariant = variants.find((v) => v.body_id === bodyId)
@@ -233,7 +300,10 @@ export function CanonicalBody() {
   useEffect(() => {
     const mount = mountRef.current
     if (!mount) return
-    const renderer = new THREE.WebGLRenderer({ antialias: true })
+    const renderer = buatRendererAman({ antialias: true })
+    if (!renderer) {
+      return tandaiTanpaWebgl(mount)
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     renderer.toneMapping = THREE.AgXToneMapping
     mount.appendChild(renderer.domElement)
@@ -315,6 +385,10 @@ export function CanonicalBody() {
     // identifikasi struktur dengan ketukan (bukan seretan)
     const ray = new THREE.Raycaster(), ptr = new THREE.Vector2()
     let down: { x: number; y: number; pointerId: number } | null = null
+    // Three raycasts include triangles discarded by global section planes.
+    const visibleHit = (hit: THREE.Intersection) =>
+      isCanonicalHitVisible(hit.object) &&
+      !renderer.clippingPlanes?.some((plane) => plane.distanceToPoint(hit.point) < 0)
     const onDown = (e: PointerEvent) => {
       down = e.isPrimary && e.button === 0
         ? { x: e.clientX, y: e.clientY, pointerId: e.pointerId }
@@ -329,7 +403,7 @@ export function CanonicalBody() {
       const r = renderer.domElement.getBoundingClientRect()
       ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1)
       ray.setFromCamera(ptr, camera)
-      const hit = ray.intersectObject(motionOnRef.current ? motionRoot : root, true).find((h) => h.object.visible)
+      const hit = ray.intersectObject(motionOnRef.current ? motionRoot : root, true).find(visibleHit)
       if (measuringRef.current) { if (hit) addMeasurePoint(hit.point); return }
       let o: THREE.Object3D | null = (hit && structureAtFace(hit.object, hit.faceIndex)) ?? hit?.object ?? null
       while (o && !o.userData.panacea_structure_id) o = o.parent
@@ -340,7 +414,7 @@ export function CanonicalBody() {
       const r = renderer.domElement.getBoundingClientRect()
       ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1)
       ray.setFromCamera(ptr, camera)
-      const h = ray.intersectObject(motionOnRef.current ? motionRoot : root, true).find((x) => x.object.visible)
+      const h = ray.intersectObject(motionOnRef.current ? motionRoot : root, true).find(visibleHit)
       let o: THREE.Object3D | null = (h && structureAtFace(h.object, h.faceIndex)) ?? h?.object ?? null
       while (o && !o.userData.panacea_structure_id) o = o.parent
       if (o) focusOn(o)
@@ -555,7 +629,7 @@ export function CanonicalBody() {
     const key = `${bodyId}|${lod}`
     const reset = L.key !== key
     if (reset) {
-      L.key = key; L.gen += 1; L.loaded = new Set(); L.tris = 0; L.inflight = 0
+      L.key = key; L.gen += 1; L.loaded = new Set(); setFailedSystems([]); bodyBox.current = null; L.tris = 0; L.inflight = 0
       setPicked(null); selectedRef.current = null; pendingSelect.current = null; setError('')
       s.root.traverse((o) => {
         if (o instanceof THREE.Mesh) { o.geometry.dispose(); (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose()) }
@@ -575,11 +649,25 @@ export function CanonicalBody() {
     const t0 = performance.now()
     Promise.allSettled(todo.map(async (sys) => {
       const g = await loader.loadAsync(`${BASE}${tag}.${sys}.${lod}.glb`)
+      if (sys === 'surface') {
+        let hasTriangles = false
+        g.scene.traverse((o) => {
+          if (o instanceof THREE.Mesh && (o.geometry.index?.count ?? o.geometry.attributes.position?.count ?? 0) >= 3) hasTriangles = true
+        })
+        if (!hasTriangles) {
+          buangSubtree(g.scene)
+          throw new Error('Empty skin mesh')
+        }
+      }
       return { sys, scene: g.scene }
     })).then((results) => {
       // Komponen sudah dilepas: scene-nya mati dan tidak ada yang akan membuang muatan ini, jadi buang di sini.
       if (!s.penjaga.hidup) { for (const r of results) if (r.status === 'fulfilled') s.penjaga.terima(r.value.scene); return }
-      if (gen !== loadState.current.gen) return  // tubuh/LOD sudah berganti
+      if (gen !== loadState.current.gen) {
+        // A superseded body/LOD load never belongs to the live scene.
+        for (const r of results) if (r.status === 'fulfilled') buangSubtree(r.value.scene)
+        return
+      }
       L.inflight -= 1
       for (const r of results) {
         if (r.status !== 'fulfilled') continue
@@ -611,25 +699,28 @@ export function CanonicalBody() {
             } else {
               o.material = srcMat.clone()
             }
-            o.userData.baseOpacity = sys === 'surface' ? 0.12 : 1
+            o.userData.baseOpacity = 1
+            o.userData.canonicalSurface = sys === 'surface'
             const geo = o.geometry
             L.tris += geo.index ? geo.index.count / 3 : geo.attributes.position.count / 3
-            if (sys === 'surface') o.raycast = () => {}  // kulit tembus pandang tidak menghalangi ketukan
           }
         })
+        // Publish hidden until the latest committed mode and layers are applied.
+        scene.visible = false
         s.groups.set(sys, scene)
         s.root.add(scene)
       }
       const failed = results.filter((r) => r.status === 'rejected')
       results.forEach((r, i) => { if (r.status === 'rejected') L.loaded.delete(todo[i]) })
-      if (failed.length) setError(`${failed.length} system file(s) could not be loaded.`)
-      else if (!L.inflight) setError('')
+      // A successful parallel batch must not clear another system's failure.
+      setFailedSystems((prev) => [
+        ...prev.filter((sys) => !todo.includes(sys)),
+        ...todo.filter((_, i) => results[i].status === 'rejected'),
+      ])
       setStats({ structures: s.byId.size, tris: Math.round(L.tris), ms: Math.round(performance.now() - t0) })
       setLungCount([...s.byId.values()].filter((o) => isLung(o.userData)).length)
       setHeartCount([...s.byId.values()].filter((o) => heartPart(o.userData) !== null).length)
-      if (reset || !bodyBox.current) { bodyBox.current = new THREE.Box3().setFromObject(s.root); frame() }
-      applyVisibility()
-      applyDisperse(disperse)
+      if (s.groups.size && (reset || !bodyBox.current)) { bodyBox.current = new THREE.Box3().setFromObject(s.root); frame() }
       if (!L.inflight) setLoading(false)  // overlay hilang hanya setelah semua pemuatan selesai
       const want = pendingSelect.current
       const o = want ? s.byId.get(want) : undefined
@@ -639,7 +730,13 @@ export function CanonicalBody() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bodyId, lod, systems, enabled, retryCount])
 
-  useEffect(() => { applyVisibility() })  // sistem, mode, pilihan
+  useLayoutEffect(() => { applyVisibility() })  // sistem, mode, pilihan
+  useLayoutEffect(() => { applyDisperse(disperse) }, [stats, disperse])
+
+  const missing = failedSystems.filter((sys) => enabled.has(sys))
+  const loadMessage = missing.length
+    ? 'Anatomy files could not be loaded: ' + missing.map((sys) => SYSTEM_LABEL[sys] ?? sys).join(', ') + '.'
+    : ''
 
   function frame() {
     const s = sceneRef.current
@@ -727,8 +824,12 @@ export function CanonicalBody() {
     s.invalidate()
     const sel = selectedRef.current
     const selObj = sel ? s.byId.get(sel) : undefined
+    // Partial atlases without a surface entry retain their documented internal view.
+    const waitingForSkin = systems.includes('surface') && enabled.has('surface')
+      && !s.groups.has('surface') && peel === 0
+      && mode !== 'ghost' && !(mode === 'isolate' && selObj)
     for (const [sys, g] of s.groups) {
-      g.visible = enabled.has(sys) || (mode === 'isolate' && !!selObj && isInside(selObj, g))
+      g.visible = !waitingForSkin && (enabled.has(sys) || (mode === 'isolate' && !!selObj && isInside(selObj, g)))
       g.traverse((o) => {
         if (!(o instanceof THREE.Mesh)) return
         const m = o.material as THREE.MeshStandardMaterial
@@ -736,10 +837,11 @@ export function CanonicalBody() {
         const base = o.userData.baseOpacity as number
         const layer = PEEL_LAYER[sys]
         const peelKeep = layer === undefined || inSel ? 1 : 1 - Math.min(Math.max(peel - layer, 0), 1)
-        let opacity = base * peelKeep
+        let opacity = (sys === 'surface' ? canonicalSurfaceOpacity(mode, !!selObj, inSel) : base) * peelKeep
         if (selObj && mode === 'ghost' && !inSel) opacity = Math.min(opacity, 0.12)
         o.visible = !(selObj && mode === 'isolate' && !inSel) && opacity > 0.01
-        m.transparent = opacity < 1
+        const transparent = opacity < 1
+        if (m.transparent !== transparent) { m.transparent = transparent; m.needsUpdate = true }
         m.opacity = opacity
         m.depthWrite = opacity >= 1
         m.emissive?.set(inSel ? 0x1d4a5c : 0x000000)
@@ -853,7 +955,7 @@ export function CanonicalBody() {
     fetch(`${BASE}${fileTag(bodyId)}.index.json`).then((r) => (r.ok ? r.json() : [])).then((rows) => { if (live) setIndex(rows) }).catch(() => { if (live) setIndex([]) })
     return () => { live = false }
   }, [bodyId])
-  const matches = useMemo(() => searchStructures(index, query, ontology), [query, index, ontology])
+  const matches = useMemo(() => searchStructures(index, query, ontology?.map ?? null), [query, index, ontology])
 
   const toggle = (sys: string) => setEnabled((prev) => {
     const n = new Set(prev); if (n.has(sys)) n.delete(sys); else n.add(sys); return n
@@ -866,6 +968,18 @@ export function CanonicalBody() {
           title="Canonical human bodies"
           subtitle="Source-backed anatomical bodies from the Body Exposure master. Tap any structure to see where its geometry comes from. Educational models — not patient-specific anatomy."
         />
+        <div style={{ marginBottom: '0.75rem', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', borderRadius: '0.75rem', border: '1px solid rgba(0, 191, 99, 0.3)', background: 'rgba(0, 191, 99, 0.08)', padding: '0.75rem', fontSize: '0.75rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <span style={{ fontWeight: 900, color: '#00BF63' }}>✦ Consolidated Atlas Home</span>
+            <span style={{ color: '#94a3b8' }}>Looking for the interactive 3D human atlas with 7 Z-Anatomy layers & living physiology?</span>
+          </div>
+          <Link
+            to="/body-exposure"
+            style={{ borderRadius: '0.5rem', background: '#00BF63', padding: '0.35rem 0.75rem', fontSize: '0.75rem', fontWeight: 800, color: '#ffffff', textDecoration: 'none' }}
+          >
+            Launch Atlas Home →
+          </Link>
+        </div>
         <div className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 pb-1" role="tablist" aria-label="Body">
           {(matrix?.bodies ?? []).map((b) => {
             // tersedia hanya bila berkas web tubuh ini benar-benar diterbitkan
@@ -1098,10 +1212,12 @@ export function CanonicalBody() {
         </div>
       </Card>
 
-      {error && (
+      {(error || loadMessage) && (
         <Card>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>
+            <p role="alert" className="text-sm text-red-700 dark:text-red-300">{[error, loadMessage].filter(Boolean).join(' ')}
+              {missing.includes('surface') && ' Retry skin or switch to Ghost to inspect internal layers.'}
+            </p>
             <button
               type="button"
               disabled={loading}
@@ -1142,6 +1258,8 @@ export function CanonicalBody() {
                     className="min-h-[44px] w-full px-4 text-left text-sm capitalize hover:bg-neutral-500/10"
                     onClick={() => {
                       setQuery('')
+                      if (m.system && m.system !== 'surface' && mode === 'normal') setMode('ghost')
+                      if (m.system === 'surface') { setPeel(0); setMode('normal') }
                       if (m.system && !enabled.has(m.system)) toggle(m.system)
                       const o = sceneRef.current?.byId.get(m.id)
                       if (o) { select(o); focusOn(o) } else pendingSelect.current = m.id  // pilih setelah sistemnya dimuat
@@ -1169,11 +1287,7 @@ export function CanonicalBody() {
                 {picked.latin}{picked.ta2 && <span className="not-italic text-neutral-500"> · TA2 {picked.ta2}</span>}
               </p>
             )}
-            {ontology?.[picked.id] && (
-              <p data-testid="ontology-id" className="text-[13px] text-neutral-600 dark:text-neutral-300">
-                Ontology: <span className="font-mono">{ontology[picked.id].id}</span>{ontology[picked.id].label ? ` · ${ontology[picked.id].label}` : ''}
-              </p>
-            )}
+            {ontology && <OntologyRows ontology={ontology} structureId={picked.id} groupLabel={SYSTEM_LABEL[picked.system] ?? picked.system} />}
             <p className="break-all font-mono text-[11px] text-neutral-500">{picked.id}</p>
             <p className="text-sm text-neutral-700 dark:text-neutral-200">
               {SYSTEM_LABEL[picked.system] ?? picked.system}
@@ -1199,6 +1313,7 @@ export function CanonicalBody() {
 
       <FetalGrowthPanel baseUrl={BASE} />
       <PerfusionChainPanel />
+      <CoronaryTerritoryPanel />
       <Card>
         <a href="#/body-exposure/fetal-dataset" className="text-sm font-bold underline">Inspect fetal segmentation dataset</a>
         <p className="mt-1 text-xs text-neutral-500">Nine numeric source regions, volume measurements and mask correspondence. Individual anatomy unresolved; clinical review pending.</p>

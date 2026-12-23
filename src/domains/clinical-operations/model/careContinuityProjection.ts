@@ -232,6 +232,7 @@ import {
   type OneOsProofResult,
 } from './oneOsCareProof.ts'
 import { projectLongevityTrajectory } from './transcendentLongevityTrajectory.ts'
+import { isValidIsoTimestamp as isRealIsoTimestamp } from '../../../shared/kernel/isoTimestamp.ts'
 
 export interface CareContinuityProjectionInput {
   patientId: string
@@ -484,7 +485,7 @@ export interface CareContinuityProjection {
 }
 
 function isValidIsoTimestamp(val: unknown, maxEpochMs: number): boolean {
-  if (typeof val !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(val)) {
+  if (!isRealIsoTimestamp(val)) {
     return false
   }
   const epoch = Date.parse(val)
@@ -496,7 +497,7 @@ export function deriveCareContinuityState(input: CareContinuityProjectionInput):
     throw new Error('patientId is required')
   }
   const nowMs = Date.parse(input.evaluatedAt)
-  if (!Number.isFinite(nowMs)) {
+  if (!isRealIsoTimestamp(input.evaluatedAt) || !Number.isFinite(nowMs)) {
     throw new Error('evaluatedAt must be a valid timestamp')
   }
 
@@ -509,56 +510,27 @@ export function deriveCareContinuityState(input: CareContinuityProjectionInput):
   )
 
   // 1. Result Follow-Up Closure (PRD §8.5)
-  const validSupportive = (input.supportiveResults ?? []).filter((item) =>
+  const supportiveResults = input.supportiveResults ?? []
+  const validSupportive = supportiveResults.filter((item) =>
     isValidIsoTimestamp(item.takenAt, nowMs)
   )
 
   let closure: ResultClosureResult | null = null
-  if (validSupportive.length > 0) {
-    const results: ResultClosureRecord[] = validSupportive.map((item) => {
+  if (supportiveResults.length > 0) {
+    const results: ResultClosureRecord[] = supportiveResults.map((item) => {
       const isCriticalOrHigh = item.flag === 'critical' || item.flag === 'high'
-      const itemTakenMs = Date.parse(item.takenAt)
-      // Result follow-up is assessed against the active encounter evaluation window
-      const dueBy = new Date(Math.min(itemTakenMs + 24 * 3600 * 1000, nowMs)).toISOString()
-
       return {
         resultId: item.id,
         patientId: input.patientId,
         resultedAt: item.takenAt,
-        dueBy,
+        // Tidak ada tenggat protokol khusus hasil dalam masukan ini.
+        dueBy: null,
         required: {
           review: true,
           explanation: true,
           'follow-up': isCriticalOrHigh,
         } as Record<ClosureStep, boolean>,
-        review: isRecordSignedByClinician && record?.signedAt
-          ? {
-              at: record.signedAt,
-              actorId: record.signedById!,
-              recordedBy: 'person',
-              authorizedClinician: true,
-            }
-          : undefined,
-        explanation: record?.anamnesis?.rps || record?.anamnesis?.keluhanUtama || record?.labEkgInterpretation
-          ? {
-              at: record.updatedAt,
-              actorId: record.signedById || 'dr-active',
-              recordedBy: 'person',
-            }
-          : undefined,
-        followUp: isCriticalOrHigh
-          ? record?.plan && record.plan.length > 0
-            ? {
-                evidence: {
-                  at: record.updatedAt,
-                  actorId: record.signedById || 'dr-active',
-                  recordedBy: 'person',
-                },
-              }
-            : undefined
-          : {
-              notApplicableReason: 'non-critical-result',
-            },
+        // Catatan umum bukan bukti tindakan manusia untuk hasil tertentu.
       }
     })
 
@@ -585,19 +557,21 @@ export function deriveCareContinuityState(input: CareContinuityProjectionInput):
   }))
 
   const payer: PayerOrchestrationState = {
-    coverage: input.payerCoverageActive === false ? 'inactive' : 'active',
-    payerAdapterConfigured: true,
-    preauthorization: 'not-required',
+    coverage: input.payerCoverageActive === true ? 'active'
+      : input.payerCoverageActive === false ? 'inactive' : 'unknown',
+    // The local encounter projection has no authoritative payer or coding record.
+    payerAdapterConfigured: false,
+    preauthorization: 'unknown',
     payment: 'not-submitted',
     evidence: {
       patientIdentityResolved: Boolean(input.patientId),
-      coverageIdentityResolved: true,
-      encounterLinked: Boolean(record),
+      coverageIdentityResolved: false,
+      encounterLinked: typeof record?.id === 'string' && Boolean(record.id.trim()),
       clinicalRecordSigned: isRecordSignedByClinician,
-      diagnosisCoded: Boolean(record?.primaryDiagnosis?.code || record?.primaryDiagnosis?.title),
-      serviceItemsCoded: Boolean(record?.plan && record.plan.length > 0),
-      supportingEvidenceLinked: validSupportive.length > 0,
-      provenanceComplete: Boolean(record?.updatedAt),
+      diagnosisCoded: false,
+      serviceItemsCoded: false,
+      supportingEvidenceLinked: false,
+      provenanceComplete: false,
     },
   }
 
@@ -946,6 +920,117 @@ export function deriveCareJourneyTimelineEvents(
         stage: 'outcome',
         actorId: episode.outcomeRecord.verifiedById,
         badge: 'Signed',
+        severity: 'success',
+      })
+    }
+  }
+
+  // 5b. Diagnostic closed-loop result timeline events (PAN-EXP-2026-01 / T-CLIN-80)
+  if (Array.isArray(episode.diagnosticOrders)) {
+    for (const d of episode.diagnosticOrders) {
+      if (isValidIso(d.resultTimestamp)) {
+        events.push({
+          id: `evt-${episode.id}-diag-${d.orderId}-result`,
+          episodeId: episode.id,
+          episodeTitle: episode.title,
+          kind: 'diagnostic_result_routed',
+          timestamp: d.resultTimestamp,
+          title: `Diagnostic Result: ${d.testName}`,
+          description: `${d.resultValue}${d.unit ? ' ' + d.unit : ''} (${d.severity})`,
+          stage: 'treatment',
+          badge: d.severity === 'CRITICAL_EMERGENCY' ? 'Critical Alert' : 'Diagnostic',
+          severity: d.severity === 'CRITICAL_EMERGENCY' ? 'warning' : 'info',
+        })
+      }
+      if (isValidIso(d.acknowledgedAt)) {
+        events.push({
+          id: `evt-${episode.id}-diag-${d.orderId}-ack`,
+          episodeId: episode.id,
+          episodeTitle: episode.title,
+          kind: 'diagnostic_result_routed',
+          timestamp: d.acknowledgedAt!,
+          title: `Result Acknowledged: ${d.testName}`,
+          stage: 'treatment',
+          actorId: d.acknowledgedById,
+          badge: 'Acknowledged',
+          severity: 'info',
+        })
+      }
+      if (isValidIso(d.closedAt)) {
+        events.push({
+          id: `evt-${episode.id}-diag-${d.orderId}-closed`,
+          episodeId: episode.id,
+          episodeTitle: episode.title,
+          kind: 'diagnostic_result_routed',
+          timestamp: d.closedAt!,
+          title: `Result Closed: ${d.testName}`,
+          description: d.mandatedClinicalAction ? `Action: ${d.mandatedClinicalAction}` : undefined,
+          stage: 'treatment',
+          actorId: d.closedById,
+          badge: 'Closed Loop',
+          severity: 'success',
+        })
+      }
+    }
+  }
+
+  // 5c. Referral handoff continuity timeline events (T-CLIN-85)
+  if (episode.referralHandoff) {
+    const rh = episode.referralHandoff
+    if (isValidIso(rh.submittedAtIso)) {
+      events.push({
+        id: `evt-${episode.id}-ref-${rh.referralId}-submitted`,
+        episodeId: episode.id,
+        episodeTitle: episode.title,
+        kind: 'referral_reconciliation_updated',
+        timestamp: rh.submittedAtIso,
+        title: `Referral Dispatched: ${rh.specialtyCode}`,
+        description: `Primary Dx: ${rh.primaryDiagnosisIcd10} (${rh.urgencyTier})`,
+        stage: 'provider',
+        actorId: rh.referringClinicianId,
+        badge: 'Dispatched',
+        severity: 'info',
+      })
+    }
+    if (isValidIso(rh.triagedAtIso)) {
+      events.push({
+        id: `evt-${episode.id}-ref-${rh.referralId}-triaged`,
+        episodeId: episode.id,
+        episodeTitle: episode.title,
+        kind: 'referral_reconciliation_updated',
+        timestamp: rh.triagedAtIso!,
+        title: `Referral Triaged: ${rh.specialtyCode}`,
+        stage: 'provider',
+        actorId: rh.receivingConsultantId,
+        badge: 'Triaged',
+        severity: 'info',
+      })
+    }
+    if (isValidIso(rh.scheduledAppointmentAtIso)) {
+      events.push({
+        id: `evt-${episode.id}-ref-${rh.referralId}-scheduled`,
+        episodeId: episode.id,
+        episodeTitle: episode.title,
+        kind: 'referral_reconciliation_updated',
+        timestamp: rh.scheduledAppointmentAtIso!,
+        title: `Specialist Appointment Scheduled`,
+        stage: 'provider',
+        badge: 'Scheduled',
+        severity: 'info',
+      })
+    }
+    if (isValidIso(rh.reconciledAtIso)) {
+      events.push({
+        id: `evt-${episode.id}-ref-${rh.referralId}-reconciled`,
+        episodeId: episode.id,
+        episodeTitle: episode.title,
+        kind: 'referral_reconciliation_updated',
+        timestamp: rh.reconciledAtIso!,
+        title: `Specialist Care Reconciled: ${rh.specialtyCode}`,
+        description: rh.consultationSummaryNote,
+        stage: 'followUp',
+        actorId: rh.receivingConsultantId,
+        badge: 'Reconciled',
         severity: 'success',
       })
     }

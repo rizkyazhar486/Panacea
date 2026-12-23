@@ -201,6 +201,15 @@ try {
   await refusedUnchanged(clinicalProbe, 'gzip', 401, 'unauthorized', { path: '/api/clinical/patient' })
   await refusedUnchanged(clinicalProbe, 'gzip', 403, 'patients can only create their own record', { path: '/api/clinical/patient', token: alice.token })
   assert.equal((await call('GET', '/api/health')).status, 200, 'parser refusals leave the server responsive')
+  // Blok egress.mongo di endpoint publik: hanya hitungan dan byte tulis, tanpa isi data atau penanda pasien.
+  const kesehatan = await call('GET', '/api/health')
+  const egressMongo = (kesehatan.body as { egress?: { mongo?: Record<string, Record<string, unknown>> } }).egress?.mongo
+  assert.deepEqual(Object.keys(egressMongo ?? {}).sort(), ['inti', 'irisan'], 'egress.mongo carries the slice and core write counters')
+  for (const [bagian, isi] of Object.entries(egressMongo ?? {})) {
+    assert.ok(Object.keys(isi).length > 0, `egress.mongo.${bagian} is not empty`)
+    for (const [k, v] of Object.entries(isi)) assert.ok(typeof v === 'number' && Number.isFinite(v) && v >= 0, `egress.mongo.${bagian}.${k} must be a non-negative number`)
+  }
+  assert.equal(/marker/i.test(JSON.stringify(kesehatan.body)), false, 'health must not echo any request marker')
   assert.equal((logs().match(/\[incident\]/g) ?? []).length, 0, 'parser refusals must not produce uncaught incidents')
   console.log('bodyParserBounds: identity/gzip/deflate exact 12 MiB accepted; +1 and high-ratio expansion refused 413; malformed 400, unsupported 415, auth 401/403, no writes; passed')
   await new Promise(resolve => setTimeout(resolve, 1500))
@@ -213,9 +222,9 @@ try {
   type Who = 'alice' | 'doctor' | 'owner'
   const groupRoutes = new Set<string>()
   for (const file of sources(join(serverRoot, 'src'))) {
-    for (const m of readFileSync(file, 'utf8').matchAll(/app\.(get|post|put|patch|delete)\('(\/api\/(?:clinical|referrals|care|reminders|applications|genomics|health-series|lab-results|lab-log|clinician|keadaan-longitudinal|health-alerts|health-profile|health-sync|health-webhook|settings|second-opinion|owner\/staff[a-z-]*|audit|doctors)(?:\/[^']*)?)'/g)) groupRoutes.add(`${m[1]!.toUpperCase()} ${m[2]}`)
+    for (const m of readFileSync(file, 'utf8').matchAll(/app\.(get|post|put|patch|delete)\('(\/api\/(?:clinical|referrals|care|reminders|applications|genomics|health-series|lab-results|lab-log|clinician|keadaan-longitudinal|health-alerts|health-profile|health-sync|health-webhook|settings|second-opinion|owner\/staff[a-z-]*|audit|doctors|orchestration|visits|scientific-models)(?:\/[^']*)?)'/g)) groupRoutes.add(`${m[1]!.toUpperCase()} ${m[2]}`)
   }
-  assert.ok(groupRoutes.size >= 70, `the route scanner must see the real route groups (saw ${groupRoutes.size})`)
+  assert.ok(groupRoutes.size >= 100, `the route scanner must see the real route groups (saw ${groupRoutes.size})`)
   const mk = (tag: string) => `rg-${tag}-marker`
   const text = (tag: string) => ({ text: mk(tag) })
   const driven: Array<[who: Who, route: string, body?: (tag: string) => unknown]> = [
@@ -226,6 +235,8 @@ try {
     ['doctor', 'GET /api/clinical/records/:patientId'], ['doctor', 'GET /api/clinical/record-history/:patientId'],
     ['doctor', 'POST /api/clinical/education', (t) => ({ patientId: mk(t), sheet: { title: mk(`${t}s`) } })], ['doctor', 'POST /api/clinical/vital', (t) => ({ patientId: mk(t), vital: { note: mk(`${t}v`) } })],
     ['doctor', 'POST /api/clinical/supportive', (t) => ({ patientId: mk(t), result: { note: mk(`${t}r`) } })], ['doctor', 'POST /api/clinical/patient', (t) => ({ patient: { id: mk(t), name: mk(`${t}p`), mrn: mk(`${t}m`) } })],
+    ['doctor', 'POST /api/clinical/break-glass', (t) => ({ patientId: mk(t), reason: 'EMERGENCY_CONSULTATION', note: `note ${mk(`${t}n`)}` })],
+    ['doctor', 'GET /api/clinical/spatial-findings/item/:id'], ['doctor', 'GET /api/clinical/spatial-findings/:patientId'], ['doctor', 'PATCH /api/clinical/spatial-findings/:id', (t) => ({ anatomicalEntity: mk(`${t}e`), slicePlaneSummary: mk(`${t}s`) })], ['doctor', 'POST /api/clinical/spatial-findings', (t) => ({ patientId: mk(t), modality: 'CT', coordinateFrame: 'dicom_lps', voxelCoord: [1, 1, 1], patientCoordMm: [1, 2, 3], slicePlaneSummary: mk(`${t}s`), labelNama: mk(`${t}l`), voxelCount: 8, meanIntensity: 50 })], ['doctor', 'PATCH /api/clinical/spatial-findings/:id/review', (t) => ({ verdict: 'verified', clinicianNote: mk(`${t}n`) })],
     ['doctor', 'POST /api/referrals', (t) => ({ patientId: patientId, kind: 'lab', reason: mk(t), toFacility: mk(`${t}f`) })], ['doctor', 'GET /api/referrals'], ['doctor', 'GET /api/referrals/:id'],
     ['doctor', 'POST /api/referrals/:id/advance', (t) => ({ to: 'accepted', returnNote: mk(t), closeReason: mk(`${t}c`) })],
     ['alice', 'GET /api/care/plans'], ['alice', 'POST /api/care/reports', (t) => ({ planId: mk(t), answers: [{ question: 'q', answer: mk(`${t}a`) }], note: mk(`${t}n`) })],
@@ -249,12 +260,38 @@ try {
     ['doctor', 'GET /api/clinician/lab-shares'], ['doctor', 'GET /api/clinician/lab-shares/:id/care'], ['doctor', 'GET /api/clinician/lab-shares/:id/care/fhir'], ['doctor', 'GET /api/clinician/lab-shares/:id/fhir'],
     ['doctor', 'POST /api/clinician/lab-shares/:id/care-plan', (t) => ({ plan: { goal: mk(t), steps: [mk(`${t}s`)] } })], ['doctor', 'POST /api/clinician/lab-shares/:id/review', (t) => ({ tes: 'gdp', catatan: mk(t) })],
     ['alice', 'GET /api/keadaan-longitudinal'], ['alice', 'GET /api/health-alerts/context'], ['alice', 'GET /api/health-profile'], ['alice', 'PUT /api/health-profile', (t) => ({ profile: { weightKg: 70, note: mk(t), name: mk(`${t}n`) } })],
-    ['alice', 'GET /api/health-profile/webhook-token'], ['alice', 'POST /api/health-profile/webhook-token/rotate'], ['alice', 'GET /api/health-sync/diagnosis'],
+    ['alice', 'GET /api/health-profile/webhook-token'], ['alice', 'POST /api/health-profile/webhook-token/rotate'], ['alice', 'DELETE /api/health-profile/webhook-token'], ['alice', 'GET /api/health-sync/diagnosis'],
     ['alice', 'POST /api/health-webhook/:token', (t) => ({ data: { metrics: [{ name: mk(t), units: 'kg', data: [{ qty: 61.5, date: '2026-10-11 08:00:00 +0000' }] }] } })],
     ['alice', 'GET /api/settings'], ['alice', 'PUT /api/settings', (t) => ({ settings: { note: mk(t) } })],
     ['alice', 'GET /api/second-opinion'], ['alice', 'POST /api/second-opinion', (t) => ({ symptoms: mk(t), history: mk(`${t}h`) })], ['doctor', 'POST /api/second-opinion/:id/complete', (t) => ({ answer: mk(t) })],
     ['owner', 'GET /api/owner/staff'], ['owner', 'POST /api/owner/staff-assignments', (t) => ({ userId: mk(t), patientId: mk(`${t}p`) })], ['owner', 'POST /api/owner/staff-role', (t) => ({ userId: mk(t), role: 'perawat' })],
-    ['owner', 'GET /api/audit'], ['alice', 'GET /api/doctors'], ['owner', 'POST /api/doctors/:id/verify', (t) => ({ status: 'verified', note: mk(t) })],
+    ['owner', 'GET /api/audit'], ['owner', 'GET /api/audit/verify'], ['alice', 'GET /api/doctors'], ['owner', 'POST /api/doctors/:id/verify', (t) => ({ status: 'verified', note: mk(t) })],
+    ['doctor', 'GET /api/orchestration/providers'], ['owner', 'POST /api/orchestration/providers', (t) => ({ providerId: mk(t), name: mk(`${t}n`), specialty: mk(`${t}s`) })],
+    ['doctor', 'GET /api/orchestration/slots'], ['doctor', 'POST /api/orchestration/slots', (t) => ({ slotId: mk(t), providerId: mk(`${t}p`) })],
+    ['alice', 'POST /api/orchestration/slots/reserve', (t) => ({ slotId: mk(t), idempotencyKey: mk(`${t}k`) })],
+    ['doctor', 'POST /api/orchestration/appointments/:id/transition', (t) => ({ nextState: mk(t) })],
+    ['doctor', 'GET /api/orchestration/queues/:department'],
+    ['alice', 'POST /api/orchestration/queues/:department/checkin', (t) => ({ appointmentId: mk(t) })],
+    ['doctor', 'POST /api/orchestration/queues/:department/staff-action', (t) => ({ action: 'call_next', ticketId: mk(t), counterLabel: mk(`${t}c`) })],
+    ['doctor', 'GET /api/orchestration/orders'], ['doctor', 'POST /api/orchestration/orders', (t) => ({ idempotencyKey: mk(t), episodeId: mk(`${t}e`), encounterId: mk(`${t}c`), patientUserId: mk(`${t}u`), description: mk(`${t}d`) })],
+    ['doctor', 'POST /api/orchestration/orders/:id/transition', (t) => ({ nextState: 'RESULT_VERIFIED', resultSummary: mk(t) })],
+    ['doctor', 'GET /api/orchestration/handovers'], ['doctor', 'POST /api/orchestration/handovers', (t) => ({ episodeId: mk(t), encounterId: mk(`${t}c`), patientUserId: mk(`${t}u`), sbarSummary: mk(`${t}s`) })],
+    ['doctor', 'POST /api/orchestration/handovers/:id/transition', (t) => ({ nextState: mk(t) })],
+    ['doctor', 'GET /api/orchestration/surgeries'], ['doctor', 'POST /api/orchestration/surgeries', (t) => ({ patientUserId: mk(t), procedureName: mk(`${t}p`), operatingRoomId: mk(`${t}r`) })],
+    ['doctor', 'POST /api/orchestration/surgeries/emergency-proposals', (t) => ({ patientUserId: mk(t), procedureName: mk(`${t}p`), operatingRoomId: mk(`${t}r`) })],
+    ['doctor', 'POST /api/orchestration/surgeries/emergency-proposals/:id/confirm'],
+    ['doctor', 'POST /api/orchestration/surgeries/:id/readiness', (t) => ({ note: mk(t) })],
+    ['doctor', 'POST /api/orchestration/surgeries/:id/who-checklist', (t) => ({ stage: 'SIGN_IN', verifiedItems: [mk(t)] })],
+    ['alice', 'GET /api/orchestration/manuscripts'], ['alice', 'POST /api/orchestration/manuscripts', (t) => ({ title: mk(t), licenseType: 'CC-BY-4.0', distributionRightsAuthorized: true })],
+    ['owner', 'POST /api/orchestration/manuscripts/:id/reviews', (t) => ({ notes: mk(t) })],
+    ['owner', 'POST /api/orchestration/manuscripts/:id/decision', (t) => ({ decision: 'PUBLISHED', reason: mk(t) })],
+    ['alice', 'GET /api/orchestration/my-services'],
+    ['alice', 'GET /api/visits'], ['doctor', 'POST /api/visits', (t) => ({ patientUserId: mk(t), visitId: mk(`${t}v`) })],
+    ['alice', 'GET /api/scientific-models/status'],
+    ['doctor', 'POST /api/scientific-models/cellgemma/perturb', (t) => ({ species: 'Homo sapiens', cellType: mk(t), tissueContext: mk(`${t}c`), perturbationLabel: mk(`${t}p`), baselineGenes: ['TP53'] })],
+    ['doctor', 'POST /api/scientific-models/alphagenome/predict', (t) => ({ assembly: 'GRCh38', chromosome: 'chr17', startBp: 1, endBp: 100, referenceAllele: 'A', alternateAllele: 'G', geneSymbol: mk(t) })],
+    ['doctor', 'POST /api/scientific-models/medgemma/assist', (t) => ({ workflow: 'clinical_document_extraction', prompt: `Patient summary without identifiers ${mk(t)}` })],
+    ['doctor', 'POST /api/scientific-models/medgemma/audit-draft', (t) => ({ draftText: `Summary ${mk(t)}`, citedSourceCount: 1 })],
   ]
   const drivenRoutes = driven.map(([, route]) => route)
   assert.equal(new Set(drivenRoutes).size, drivenRoutes.length, 'each route group member is driven once')
@@ -273,7 +310,10 @@ try {
     if (payload !== undefined) for (const m of JSON.stringify(payload).matchAll(/rg-[a-z0-9]+-marker/g)) routeMarkers.push(m[0])
     const r = await call(method, `${concrete}${query}`, tokens[who], payload)
     answered.push(`${route} -> ${r.status}`)
-    assert.ok(r.status < 500, `${route} must not answer 5xx with marker data (got ${r.status})`)
+    const expectedFailClosed503 = route.startsWith('POST /api/scientific-models/')
+      && r.status === 503
+      && (r.body as { fakeInferenceRefused?: unknown } | null)?.fakeInferenceRefused === true
+    assert.ok(r.status < 500 || expectedFailClosed503, `${route} must not answer 5xx with marker data (got ${r.status})`)
   }
   assert.ok(routeMarkers.length > 40, 'the markers were really sent')
   const byStatus: Record<string, number> = {}

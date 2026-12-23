@@ -60,16 +60,16 @@ type Params = Omit<TissueShading, 'tissue' | 'metalness'>
 // Kilap basah (clearcoat) untuk permukaan berlendir/serosa; sheen untuk
 // jaringan berserat yang menghamburkan cahaya di sudut tajam.
 const PARAMS: Record<TissueClass, Params> = {
-  muscle: { roughness: 0.52, clearcoat: 0.25, clearcoatRoughness: 0.35, sheen: 0.6, sheenRoughness: 0.45 },
+  muscle: { roughness: 0.44, clearcoat: 0.38, clearcoatRoughness: 0.28, sheen: 0.72, sheenRoughness: 0.38 },
   tendon: { roughness: 0.42, clearcoat: 0.3, clearcoatRoughness: 0.3, sheen: 0.35, sheenRoughness: 0.4 },
   bone: { roughness: 0.68, clearcoat: 0.05, clearcoatRoughness: 0.6, sheen: 0, sheenRoughness: 1 },
   cartilage: { roughness: 0.3, clearcoat: 0.55, clearcoatRoughness: 0.2, sheen: 0, sheenRoughness: 1 },
-  vessel: { roughness: 0.38, clearcoat: 0.5, clearcoatRoughness: 0.2, sheen: 0, sheenRoughness: 1 },
+  vessel: { roughness: 0.3, clearcoat: 0.68, clearcoatRoughness: 0.16, sheen: 0.25, sheenRoughness: 0.4 },
   nerve: { roughness: 0.45, clearcoat: 0.3, clearcoatRoughness: 0.3, sheen: 0.4, sheenRoughness: 0.5 },
   brain: { roughness: 0.5, clearcoat: 0.45, clearcoatRoughness: 0.3, sheen: 0, sheenRoughness: 1 },
-  viscera: { roughness: 0.4, clearcoat: 0.6, clearcoatRoughness: 0.18, sheen: 0, sheenRoughness: 1 },
+  viscera: { roughness: 0.32, clearcoat: 0.74, clearcoatRoughness: 0.14, sheen: 0.3, sheenRoughness: 0.45 },
   mucosa: { roughness: 0.32, clearcoat: 0.7, clearcoatRoughness: 0.15, sheen: 0, sheenRoughness: 1 },
-  skin: { roughness: 0.6, clearcoat: 0.1, clearcoatRoughness: 0.5, sheen: 0.3, sheenRoughness: 0.7 },
+  skin: { roughness: 0.52, clearcoat: 0.16, clearcoatRoughness: 0.44, sheen: 0.52, sheenRoughness: 0.55 },
   gland: { roughness: 0.45, clearcoat: 0.45, clearcoatRoughness: 0.25, sheen: 0, sheenRoughness: 1 },
   fluid: { roughness: 0.15, clearcoat: 0.8, clearcoatRoughness: 0.1, sheen: 0, sheenRoughness: 1 },
   // Fail closed: jenis tak dikenal tetap dielektrik netral, tanpa efek tambahan.
