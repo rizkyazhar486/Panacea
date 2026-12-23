@@ -103,16 +103,47 @@ async function seek(page, t) {
   }), t)
 }
 
+// The rig canvas is transparent and the page behind it is animated, so a plain screenshot changes even when the skeleton
+// does not. Everything but the canvas is hidden for the picture.
+const RIG_ONLY = `
+  html, body { background: #000 !important; }
+  html::before, html::after, body::before, body::after { content: none !important; }
+  body * { visibility: hidden !important; }
+  canvas[data-retargeted-rig="true"] { visibility: visible !important; }
+`
+
+/** Where and how much two pictures of the rig differ, so a CI log can say what moved. */
+const pictureDiff = (page, a, b) => page.evaluate(async (pngs) => {
+  const [p, q] = await Promise.all(pngs.map(async (png) => {
+    const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))], { type: 'image/png' }))
+    const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')
+    context.drawImage(bitmap, 0, 0)
+    return context.getImageData(0, 0, bitmap.width, bitmap.height)
+  }))
+  let count = 0, most = 0
+  const box = [Infinity, Infinity, -Infinity, -Infinity]
+  for (let i = 0; i < p.data.length; i += 4) {
+    const d = Math.max(...[0, 1, 2].map((k) => Math.abs(p.data[i + k] - q.data[i + k])))
+    if (!d) continue
+    const x = (i / 4) % p.width, y = Math.floor(i / 4 / p.width)
+    count++; most = Math.max(most, d)
+    box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y)
+  }
+  return `${count} of ${p.width * p.height} pixels differ, by at most ${most}/255, inside ${box}`
+}, [a, b].map((png) => png.toString('base64')))
+
 /** The rig as drawn for the current video moment: the caption has the time, and two pictures in a row are the same. */
 async function settledRig(page, lab, rig, t) {
-  let caption = '', before = null
+  let caption = '', before = null, last = null
   for (let i = 0; i < 40; i++) {
     caption = await lab.getByText(/limb segments tracked/).textContent()
-    const shot = await rig.screenshot()
+    const shot = await rig.screenshot({ animations: 'disabled', style: RIG_ONLY })
     if (Math.abs(Number(caption.match(/video frame at ([\d.]+) s/)?.[1]) - t) < 0.05 && before?.equals(shot)) return { caption, shot }
-    before = shot
+    last = before; before = shot
     await page.waitForTimeout(250)
   }
+  writeFileSync(`${out}/unsettled-rig.png`, before)
+  console.log(`the last two pictures: ${await pictureDiff(page, last, before)}`)
   throw new Error(`the skeleton did not settle at ${t} s, caption: "${caption}"`)
 }
 
@@ -149,6 +180,7 @@ async function run(name, options) {
     check(!samples[0].shot.equals(samples[1].shot) && !samples[1].shot.equals(samples[2].shot), 'the skeleton did not move between video frames')
     await seek(page, 0.4)
     const again = await settledRig(page, lab, rig, 0.4)
+    if (!again.shot.equals(samples[0].shot)) console.log(`the same moment twice: ${await pictureDiff(page, samples[0].shot, again.shot)}`)
     check(again.shot.equals(samples[0].shot), `the same video moment did not give the same skeleton pose: "${samples[0].caption}" then "${again.caption}"`)
 
     // Walking bends the knees: a flat line would mean the angles are not read from the person.
