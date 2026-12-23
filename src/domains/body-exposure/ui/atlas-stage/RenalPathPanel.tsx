@@ -103,14 +103,18 @@ export function RenalPathPanel({ active, onStep, onBack }: RenalPathPanelProps) 
 }
 
 /** Isi viewer untuk tingkat jalur ginjal yang sengaja kosong: alasannya, bukan bentuk pengganti. */
-export function RenalEmptyStage({ step }: { step: RenalStep }) {
+/**
+ * An empty level, said on the stage between the panels. On a phone Explore and Back lie over the top of the stage and the
+ * sheet already carries the reason, so only the heading and the one-line rule stand here, below those controls.
+ */
+export function RenalEmptyStage({ step, clearance }: { step: RenalStep; clearance?: { left: number; right: number } }) {
   return (
     <div role="status" data-renal-empty={step.id} lang="id"
-      style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', padding: 24 }}>
+      style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: clearance ? 'center' : 'start center', padding: clearance ? `72px ${clearance.right}px 24px ${clearance.left}px` : '164px 24px 0' }}>
       <div style={{ maxWidth: 420, textAlign: 'center' }}>
         <div style={{ ...eyebrow, color: TONE.sim }}>Belum ada aset layak</div>
         <div style={{ fontSize: 18, fontWeight: 800, color: TONE.text, marginTop: 6 }}>{step.label}</div>
-        <p style={paragraph}>{step.note}</p>
+        {clearance && <p style={paragraph}>{step.note}</p>}
         <p style={{ ...paragraph, fontSize: 12 }}>Tingkat ini sengaja dikosongkan. Tidak ada bentuk pengganti dari organ lain.</p>
       </div>
     </div>

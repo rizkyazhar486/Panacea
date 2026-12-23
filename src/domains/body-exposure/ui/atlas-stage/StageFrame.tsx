@@ -17,6 +17,8 @@ export const SHEET_PEEK = 148
 const WIDE_STRIP = 66
 /** Room kept at the canvas's right edge for the viewer's own Spatial button, so the Key facts card never covers it (px). */
 const SPATIAL_GUTTER = 96
+/** What the wide stage's place list (left) and facts card with its gutter (right) cover of the canvas, with a small margin. */
+export const WIDE_CLEARANCE = { left: 14 + 236 + 12, right: SPATIAL_GUTTER + 300 + 12 }
 /** A press that travels less than this is a tap on the handle, not a drag (px). */
 const TAP_SLOP = 6
 

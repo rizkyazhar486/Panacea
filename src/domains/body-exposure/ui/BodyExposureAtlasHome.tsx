@@ -25,7 +25,7 @@ import { ReferredPainDermatomeStudio } from './ReferredPainDermatomeStudio'
 import { KaloLumenVolumetricStudio } from './KaloLumenVolumetricStudio'
 import { LayerList, StructureCard, StructureHeader } from './atlas-stage/AnatomyInspector'
 import { DepthRail } from './atlas-stage/DepthRail'
-import { PhoneStage, WideStage, type StageSlots } from './atlas-stage/StageFrame'
+import { PhoneStage, WIDE_CLEARANCE, WideStage, type StageSlots } from './atlas-stage/StageFrame'
 import { CameraButton, CouplingBadge, DepthBadge, Note, ReferenceChip, RegionChips, ResetGlyph, Segmented, StageTabs, type SegmentOption } from './atlas-stage/StagePieces'
 import { StageSearch, type StageSearchHit } from './atlas-stage/StageSearch'
 import { SimulationDial, type SimulationDialProps } from './atlas-stage/SimulationDial'
@@ -568,7 +568,7 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
     ...slots,
     scaleControl: <ScalePicker level={scale} onLevel={changeScale} region={regionStep?.label} />,
     ...(specimen && {
-      viewer: <ScaleViewer specimen={specimen} atomStyle={atomStyle} hiddenClasses={hiddenClasses} />,
+      viewer: <ScaleViewer specimen={specimen} atomStyle={atomStyle} hiddenClasses={hiddenClasses} clearance={isDesktop ? WIDE_CLEARANCE : undefined} />,
       rail: null,
       regionChips: choices,
       referenceChip: <span data-scale-provenance style={{ display: 'block', fontSize: 11, color: TONE.dim, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{provenanceLine(specimen)}</span>,
@@ -577,7 +577,7 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
       inspectorBody: renalPanel,
     }),
     ...(renalGap && {
-      viewer: <RenalEmptyStage step={renalGap} />,
+      viewer: <RenalEmptyStage step={renalGap} clearance={isDesktop ? WIDE_CLEARANCE : undefined} />,
       rail: null,
       regionChips: null,
       referenceChip: <span data-scale-provenance style={{ display: 'block', fontSize: 11, color: TONE.dim }}>Jalur ginjal · tingkat ini kosong</span>,
