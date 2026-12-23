@@ -1,5 +1,5 @@
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { isVisualConsultSharePath } from '../../lib/clinical/visualConsultRoute'
+import { isSignedOutPatientLinkPath } from '../../lib/clinical/visualConsultRoute'
 import { useGestur } from '../../lib/useGestur'
 import { pasangKilau } from '../../lib/kilau'
 import { buatAlurKembali } from '../../lib/alurHalaman'
@@ -373,7 +373,7 @@ export function Shell({ children, edenChat }: { children: ReactNode; edenChat?: 
   const alurKembali = useRef<ReturnType<typeof buatAlurKembali> | null>(null)
   if (!alurKembali.current) alurKembali.current = buatAlurKembali()
   useEffect(() => {
-    if (isVisualConsultSharePath(loc.pathname)) return
+    if (isSignedOutPatientLinkPath(loc.pathname)) return
     const index = window.history.state?.idx
     alurKembali.current!.catat({ ...loc, index: Number.isInteger(index) ? index : undefined })
   }, [loc.pathname, loc.search, loc.hash, loc.key])
@@ -469,7 +469,7 @@ export function Shell({ children, edenChat }: { children: ReactNode; edenChat?: 
     // Hitungannya tidak dibaca siapa pun sampai Beranda dirender berikutnya,
     // jadi menundanya tidak mengubah apa pun yang dilihat pengguna.
     const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => void }
-    if (isVisualConsultSharePath(loc.pathname)) return
+    if (isSignedOutPatientLinkPath(loc.pathname)) return
     const jalankan = () => trackVisit(loc.pathname)
     if (typeof w.requestIdleCallback === 'function') {
       w.requestIdleCallback(jalankan, { timeout: 2000 })
@@ -626,7 +626,7 @@ export function Shell({ children, edenChat }: { children: ReactNode; edenChat?: 
   }
 
   // A person must be able to read privacy/control details before sign-in or consent.
-  if ((!account && loc.pathname === '/legal') || isVisualConsultSharePath(loc.pathname)) return (
+  if ((!account && loc.pathname === '/legal') || isSignedOutPatientLinkPath(loc.pathname)) return (
     <div className={`pmd-surface-canvas min-h-screen ${theme === 'dark' ? 'dark' : ''}`} data-pmd-unclamped="true" data-pmd-liquid="off">
       <header className="mx-auto flex max-w-5xl items-center justify-between px-4 py-5 sm:px-6">
         <Link
