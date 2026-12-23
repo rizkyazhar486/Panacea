@@ -67,7 +67,6 @@ export type FeatureVisualWidget = {
   glyph: FeatureGlyphId
   chartKind: FeatureChartKind
   chartValues: readonly number[]
-  gaugePct: number
 }
 
 
@@ -190,11 +189,14 @@ function cleanCopy(raw: string, maxWords: number): string {
   return words.join(' ') || 'Feature'
 }
 
+/**
+ * Logo and ornament for a feature tile. The shape comes from a hash of the route, so it carries no measurement:
+ * tiles must never print a number or a fill level from it, or it would read as the person's own data.
+ */
 export function inferFeatureVisual(to: string, label: string, kw = ''): {
   glyph: FeatureGlyphId
   chartKind: FeatureChartKind
   chartValues: readonly number[]
-  gaugePct: number
 } {
   const hay = `${to} ${label} ${kw}`.toLowerCase()
   let glyph: FeatureGlyphId = 'chart'
@@ -220,8 +222,7 @@ export function inferFeatureVisual(to: string, label: string, kw = ''): {
     const v = 24 + ((seed >> (idx * 3)) % 68)
     return Math.max(18, Math.min(96, v))
   })
-  const gaugePct = 52 + (seed % 44)
-  return { glyph, chartKind, chartValues, gaugePct }
+  return { glyph, chartKind, chartValues }
 }
 
 function buildAllFeatureWidgets(): Readonly<Record<SuperPageId, readonly FeatureVisualWidget[]>> {

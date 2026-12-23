@@ -1521,11 +1521,14 @@ export async function subscribeCreatorDurable(
   if (mongoRequiredWithoutConnection()) return { kind: 'storage_unavailable' }
   const adminCut = Math.max(0, Math.min(adminCutPnc, pricePnc))
   const authorCut = pricePnc - adminCut
+  if (!authorUser) return { kind: 'author_not_found' }
+  const active = (db.creatorSubs ?? []).find((s) => s.subscriberId === subscriber.id && s.authorEmail === cleanAuthor)
+  if (active && Date.parse(active.expires) > Date.now()) return { kind: 'already_subscribed', expires: active.expires }
   if (balance(subscriber.id) < pricePnc) {
     return { kind: 'insufficient_balance', price: pricePnc, balance: balance(subscriber.id) }
   }
   credit(subscriber.id, -pricePnc, 'purchase', `Langganan kreator @${cleanAuthor}`)
-  if (authorUser && authorCut > 0) credit(authorUser.id, authorCut, 'payout', `Royalti langganan dari ${subscriber.email}`)
+  if (authorCut > 0) credit(authorUser.id, authorCut, 'payout', `Royalti langganan dari ${subscriber.email}`)
   if (ownerUser && adminCut > 0) credit(ownerUser.id, adminCut, 'deposit', `Komisi platform langganan @${cleanAuthor}`)
   const expires = addCreatorSub(subscriber.id, cleanAuthor)
   const audit = {
