@@ -281,6 +281,7 @@ export {
 // instructions that no qualified reviewer has released. Use the gate.
 export {
   requestPantheonConsensusView,
+  PANTHEON_WITHHELD_MESSAGE,
   type PantheonConsensusView,
 } from './model/pantheonConsensusReleaseGate'
 

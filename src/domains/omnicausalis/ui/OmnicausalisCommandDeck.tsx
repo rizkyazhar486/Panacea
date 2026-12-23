@@ -12,7 +12,7 @@ import {
 import {
   OMNICAUSALIS_SAFETY_DISCLAIMER, type InteractionGrammarStage, type IonChannelTargetId,
 } from '../model/types.ts';
-import { PANTHEON_WITHHELD_MESSAGE } from '../../clinical-operations/model/pantheonConsensusReleaseGate.ts';
+import { PANTHEON_WITHHELD_MESSAGE } from '../../clinical-operations/index.ts';
 
 const GRAMMAR_STAGES: readonly { readonly id: InteractionGrammarStage; readonly label: string; readonly prompt: string }[] = [
   { id: 'see', label: '1. See', prompt: 'Unified 7-Pillar Canonical Snapshot: Quantum Biology → UHD DICOM → CDSS → Zero-Loss EMR → Sensorium → Longevity.' },
