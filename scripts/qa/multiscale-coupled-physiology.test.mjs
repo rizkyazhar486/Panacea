@@ -19,7 +19,12 @@ test('all 10 analytical solvers (including coupled cascade) and 9x12 multiscale 
 test('MultiscaleRealityExplorer wires immunology to receptor-ligand binding and respiratory/renal to coupled cascade', () => {
   const ui = read('src/domains/body-exposure/ui/MultiscaleRealityExplorer.tsx')
   assert.match(ui, /computeReceptorLigandBinding/)
-  assert.match(ui, /computeEndocrineMetabolicHomeostasis/)
+  const solver = read('src/domains/body-exposure/multiscale/biophysicsBiochemistrySolvers.ts')
+  assert.match(solver, /const met = computeEndocrineMetabolicHomeostasis\(/)
+  assert.match(ui, /fastingInsulinUuPerMl: fastingInsulin,/)
+  assert.match(ui, /coupledOut\.ok \? coupledOut\.metabolic : coupledOut/)
+  assert.doesNotMatch(ui, /computeEndocrineMetabolicHomeostasis|gfrMlPerMin:/)
+  assert.match(ui, /Educational simulation unavailable/)
   assert.match(ui, /computeCoupledOrganCascade/)
   assert.match(ui, /data-immuno-binding-lab="v1"/)
   assert.match(ui, /data-endo-metabolic-lab="v1"/)

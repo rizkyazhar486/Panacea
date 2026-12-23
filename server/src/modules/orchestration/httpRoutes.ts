@@ -606,7 +606,7 @@ export function mountOrchestrationRoutes(app: Express) {
 
   app.get('/api/orchestration/manuscripts', requireAuth, (req, res) => {
     const u = (req as AuthedReq).user
-    res.json({ manuscripts: ensureRt().publishing.listManuscripts(u.id) })
+    res.json({ manuscripts: ensureRt().publishing.listManuscripts(u.id, VERIFIER_ROLES.has(u.role)) })
   })
 
   app.post('/api/orchestration/manuscripts', requireAuth, (req, res) => {

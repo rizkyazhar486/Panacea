@@ -97,8 +97,15 @@ chk('HTTP 4040 is not taken for 404', !ui.visualConsultErrorText(new Error('HTTP
 const main = readFileSync('src/main.tsx', 'utf8')
 chk('patient route is registered', main.includes('path="/konsultasi-visual/:token"'))
 const shell = readFileSync('src/components/layout/Shell.tsx', 'utf8')
-chk('patient link uses the minimal shell for both account states', shell.includes("if ((!account && loc.pathname === '/legal') || isVisualConsultSharePath(loc.pathname))"))
-chk('share paths are excluded from visits and navigation history', shell.split('if (isVisualConsultSharePath(loc.pathname)) return').length === 3)
+chk('patient link uses the minimal shell for both account states', shell.includes("if ((!account && loc.pathname === '/legal') || isSignedOutPatientLinkPath(loc.pathname))"))
+chk('share paths are excluded from visits and navigation history', shell.split('if (isSignedOutPatientLinkPath(loc.pathname)) return').length === 3)
+const route = await import('../../src/lib/clinical/visualConsultRoute.ts')
+chk('signed-out patient links cover visual consult share and pre-consultation intake only',
+  route.isSignedOutPatientLinkPath('/konsultasi-visual/abc') &&
+  route.isSignedOutPatientLinkPath('/intake-prakonsultasi/abc') &&
+  !route.isSignedOutPatientLinkPath('/konsultasi-visual/') &&
+  !route.isSignedOutPatientLinkPath('/intake-prakonsultasi/') &&
+  !route.isSignedOutPatientLinkPath('/clinical-hub'))
 chk('server details are never displayed', !ui.visualConsultErrorText(new Error('test@example.org')).includes('@'))
 const hub = readFileSync('src/pages/clinical/ClinicalHub.tsx', 'utf8')
 chk('doctor screen renders only for a verified doctor', /account\?\.role === 'dokter' && \(\s*<Fold label="Visual Consultation"/.test(hub))
