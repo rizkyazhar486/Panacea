@@ -1,6 +1,7 @@
 // Real browser component fixture: a disabled fieldset must not mask the last
 // enabled tab stop. Uses the actual shared hook, no app data or API requests.
 import { build } from 'esbuild'
+import { formLabelAudit } from './visual-first-form-label.mjs'
 
 const entry = `
 import React, { useState } from 'react'
@@ -70,5 +71,6 @@ export async function fieldsetFocusAudit(browser) {
     results.push({ screen, dialog: 'Disabled fieldset fixture', problems })
     console.log(`${problems.length ? 'FAIL' : 'ok  '} ${screen} Disabled fieldset fixture`)
   }
-  return results
+  // Keep both real control fixtures under the existing non-sabotage gate.
+  return [...results, ...await formLabelAudit(browser)]
 }
