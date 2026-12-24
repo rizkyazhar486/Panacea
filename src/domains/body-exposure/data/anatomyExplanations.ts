@@ -1,3 +1,5 @@
+import { SKELETAL_EXPLANATIONS, SKELETAL_SOURCES } from './skeletalExplanations'
+
 // One-paragraph explanations of what each named anatomy structure does and how
 // it works, for the Body superpage. Reference knowledge, not patient data.
 //
@@ -13,7 +15,7 @@
 // - `names` must match the base names in src/lib/bodyIndex.gen.ts or
 //   src/lib/systemAtlas.gen.ts exactly; scripts/uji/anatomy-explanations.mts checks it.
 
-export type SourceKind = 'textbook' | 'statpearls'
+export type SourceKind = 'textbook' | 'statpearls' | 'journal'
 
 export interface ExplanationSource {
   id: string
@@ -48,6 +50,8 @@ export interface AnatomyExplanation {
   names: readonly string[]
   paragraph: string
   cites: readonly Citation[]
+  /** Deeper sections, each only where the cited source supports it. */
+  sections?: { structure?: string; function?: string; clinical?: string }
   kind: 'reference-knowledge'
 }
 
@@ -359,15 +363,17 @@ export const ANATOMY_EXPLANATIONS: readonly AnatomyExplanation[] = [
   e('inner-ear', 'Inner ear', ['Cochlea', 'Vestibule'],
     'The inner ear lies deep in the petrous part of the temporal bone. Its bony labyrinth is made of the cochlea, the vestibule and the semicircular canals. The cochlea holds the organ of Corti, whose hair cells turn sound vibrations into nerve signals. The utricle and saccule in the vestibule sense gravity and straight-line movement, and the semicircular ducts sense head rotation. Both kinds of signal travel to the brainstem in the vestibulocochlear nerve.',
     [pm('30855919')]),
-  e('frontal-bone', 'Frontal bone', ['Frontal bone'],
-    'The frontal bone forms the forehead and the front and top of the skull, as well as the roof of each orbit. At birth its two halves are joined by a temporary frontal suture, which normally fuses during development into a single bone. It protects the frontal lobes of the brain and contains the frontal sinuses, so a fracture or infection here can reach the orbit, the sinuses or the inside of the skull.',
-    [pm('30571045')]),
 ]
 
 const normal = (name: string) => name.replace(/\.(l|r)$/i, '').replace(/^\((.*)\)$/, '$1').trim().toLowerCase()
 
+for (const src of SKELETAL_SOURCES) EXPLANATION_SOURCES[src.id] ??= src
+
+/** Every written explanation: wave 1 (organs) and wave 2 (skeleton). */
+export const ALL_EXPLANATIONS: readonly AnatomyExplanation[] = [...ANATOMY_EXPLANATIONS, ...SKELETAL_EXPLANATIONS]
+
 const BY_NAME = new Map<string, AnatomyExplanation>()
-for (const x of ANATOMY_EXPLANATIONS) for (const n of x.names) BY_NAME.set(normal(n), x)
+for (const x of ALL_EXPLANATIONS) for (const n of x.names) BY_NAME.set(normal(n), x)
 
 /** The explanation for a mesh name (with or without side suffix or brackets), if one exists. */
 export function explanationFor(name: string | undefined | null): AnatomyExplanation | undefined {

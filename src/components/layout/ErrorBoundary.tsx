@@ -24,7 +24,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
   }
 
   componentDidCatch(error: Error) {
-    console.error('[Panaceamed] render error:', error)
+    // Report bounded technical categories only.
     // Tanpa ini crash akar tidak pernah sampai ke /api/owner/client-errors (hanya FeatureErrorBoundary yang melapor).
     laporGalat('boundary', error, 'root')
   }
@@ -44,7 +44,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
         <div aria-hidden style={{ width: 64, height: 64, display: 'grid', placeItems: 'center', borderRadius: 16, fontSize: 30, background: gelap ? 'rgba(255,196,0,.14)' : 'rgba(230,57,70,.10)' }}>⚠️</div>
         <h1 style={{ margin: 0, fontSize: 20, fontWeight: 800, color: warna.judul }}>Something went wrong</h1>
         <p style={{ margin: 0, maxWidth: 360, fontSize: 14, lineHeight: 1.5, color: warna.isi }}>
-          Sorry, an unexpected error occurred. Your data is safe. Try reloading the page.
+          Sorry, an unexpected error occurred. Check any unfinished work before retrying.
         </p>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
           <button

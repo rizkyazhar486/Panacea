@@ -94,10 +94,21 @@ export function VerifikasiConnect() {
   const [pesan, setPesan] = useState('')
   const [galat, setGalat] = useState('')
   const [saya, setSaya] = useState<Awaited<ReturnType<typeof api.connectSaya>> | null>(null)
+  const [sayaErr, setSayaErr] = useState('')
+
+  const muatSaya = () => {
+    if (!backendEnabled) return
+    setSayaErr('')
+    void api.connectSaya()
+      .then((d) => { setSaya(d); setSayaErr('') })
+      .catch(() => {
+        setSaya(null)
+        setSayaErr('Could not load your Connect verification status right now.')
+      })
+  }
 
   useEffect(() => {
-    if (!backendEnabled) return
-    void api.connectSaya().then(setSaya).catch(() => setSaya(null))
+    muatSaya()
   }, [])
 
   const set = (k: keyof typeof f, v: string) => setF((s) => ({ ...s, [k]: v }))
@@ -137,7 +148,15 @@ export function VerifikasiConnect() {
       <SectionTitle icon={<IconShield />} title="Connect Verification"
         subtitle="Required before you can meet anyone — so the person you meet is really them" />
 
-      {status === 'terverifikasi' && (
+      {sayaErr && (
+        <Card className="!border-rose-500/30 !bg-rose-500/5">
+          <p role="alert" className="text-[12px] text-rose-600">{sayaErr}</p>
+          <button type="button" onClick={muatSaya} className="mt-2 text-[12px] font-bold text-rose-700 underline">
+            Try again
+          </button>
+        </Card>
+      )}
+      {!sayaErr && status === 'terverifikasi' && (
         <Card className="!border-emerald-500/30 !bg-emerald-500/5">
           <p className="text-[13px] font-bold text-emerald-700">✓ Your account is already verified.</p>
           <p className="mt-1 text-[12px] text-neutral-600">
@@ -146,13 +165,13 @@ export function VerifikasiConnect() {
           </p>
         </Card>
       )}
-      {status === 'menunggu' && (
+      {!sayaErr && status === 'menunggu' && (
         <Card className="!border-amber-500/30 !bg-amber-500/5">
           <p className="text-[13px] font-bold text-amber-700">Waiting for owner review.</p>
           <p className="mt-1 text-[12px] text-neutral-600">You will be able to use Connect once approved.</p>
         </Card>
       )}
-      {status === 'ditolak' && (
+      {!sayaErr && status === 'ditolak' && (
         <Card className="!border-rose-500/30 !bg-rose-500/5">
           <p className="text-[13px] font-bold text-rose-600">Submission rejected.</p>
           <p className="mt-1 text-[12px] text-neutral-600">{saya?.alasanReject}</p>
@@ -183,7 +202,7 @@ export function VerifikasiConnect() {
         <Prosa kelas="mt-2 text-[10px] leading-relaxed text-slate-500">Basis: UU No. 27/2022 on Personal Data Protection — Article 4(2) for specific personal data, Article 16 for purpose limitation, Articles 20–22 for consent, Article 9 for withdrawal of consent, and Article 43 for erasure.</Prosa>
       </Card>
 
-      {status !== 'terverifikasi' && status !== 'menunggu' && (
+      {!sayaErr && status !== 'terverifikasi' && status !== 'menunggu' && (
         <>
           <Card>
             <div className="text-[11px] font-black uppercase tracking-wide text-neutral-500">Personal details</div>
