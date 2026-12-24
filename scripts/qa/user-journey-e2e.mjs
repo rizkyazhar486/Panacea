@@ -13,6 +13,7 @@
 import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'
 import { settleAtTop } from './shared/settleAtTop.mjs'
+import { waitForF1RouteReady } from './f1-route-readiness.mjs'
 
 const pw = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const chromium = pw.chromium ?? pw.default.chromium
@@ -347,9 +348,7 @@ try {
       await step(vp.name, J, 'kontrol positif tanpa gangguan: tiap rute terisi (pemanasan, batas 120 dtk)', async () => {
         for (const rute of RUTE) {
           await page.goto(APP + rute, { waitUntil: 'domcontentloaded', timeout: 120000 }); await cangkang(page)
-          await page.waitForFunction(() => document.body.innerText.trim().length > 200, null, { timeout: 120000 }).catch(() => {})
-          const t = await teksBadan(page)
-          assert.ok(t.trim().length > 200, `${rute} tidak terisi dalam 120 dtk TANPA gangguan (${t.trim().length} karakter; menggantung=${JSON.stringify([...menggantung].slice(-5).map((u) => u.slice(-80)))})`)
+          await waitForF1RouteReady(page, rute, 120000)
         }
       })
       // (a) loading lambat: semua panggilan API tertunda 1,5 dtk; cangkang harus tetap tampil, tanpa overflow, tanpa teks bocor

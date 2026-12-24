@@ -14,6 +14,7 @@ import { MAX_AI_SYSTEM_CHARS, toPublicAiFailure, validateAiProxyRequest } from '
 import { inspectExternalAiEgress } from './domains/security/clinicalAiEgressGuard.js'
 import { buildAnthropicRequest, CLAUDE_MODELS, readAnthropicText, type AnthropicResponse } from './domains/ai/anthropicModels.js'
 import { buildSyntheticClinicalContext } from './domains/clinical/syntheticClinicalRag.js'
+import { withConsultEducationLabel } from './domains/ai/consultEducationLabel.js'
 import { callLoopbackModel, dispatchAiRuntime, resolveAiRuntime } from './domains/ai/localRuntime.js'
 
 const aiRuntime = resolveAiRuntime(process.env)
@@ -322,7 +323,7 @@ export async function aiConsult(req: Request, res: Response) {
   }
   if (reserved.kind === 'replay') {
     return res.json({
-      text: reserved.record.resultText ?? '',
+      text: withConsultEducationLabel(reserved.record.resultText ?? ''),
       charged: reserved.record.pricePnc,
       balance: reserved.balance,
       consultId: reserved.record.id,
@@ -344,7 +345,7 @@ export async function aiConsult(req: Request, res: Response) {
       resultText: text,
     })
     const outBal = settled.kind === 'ok' || settled.kind === 'conflict' ? settled.balance : reserved.balance
-    res.json({ text, charged: price, balance: outBal, consultId })
+    res.json({ text: withConsultEducationLabel(text), charged: price, balance: outBal, consultId })
   } catch (e) {
     await finalizeAiConsultDurable({
       consultId,
