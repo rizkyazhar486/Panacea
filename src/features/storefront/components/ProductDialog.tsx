@@ -3,6 +3,7 @@ import { Check, Minus, Plus, ShoppingBag, XIcon } from '../icons'
 import type { Product } from '../data/products'
 import { formatPrice } from '../data/products'
 import { ProductJar } from './ProductJar'
+import { useModalFocus } from '../../../shared/hooks/useModalFocus'
 
 export function ProductDialog({
   product,
@@ -15,16 +16,11 @@ export function ProductDialog({
 }) {
   const [quantity, setQuantity] = useState(1)
 
+  const dialogRef = useModalFocus<HTMLDivElement>(!!product, onClose)
+
   useEffect(() => {
-    if (product) {
-      setQuantity(1)
-      const handleKeyDown = (e: KeyboardEvent) => {
-        if (e.key === 'Escape') onClose()
-      }
-      document.addEventListener('keydown', handleKeyDown)
-      return () => document.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [product, onClose])
+    if (product) setQuantity(1)
+  }, [product])
 
   if (!product) return null
 
@@ -36,6 +32,7 @@ export function ProductDialog({
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="product-dialog-title"
