@@ -38,6 +38,10 @@ try {
         localStorage.setItem('panacea_assessment_prompt_v1', '1')
       }, [email, token])
       const page = await ctx.newPage()
+      let atlasImageRequests = 0
+      page.on('request', request => {
+        if (new URL(request.url()).pathname.endsWith('/home/atlas-body-front.webp')) atlasImageRequests++
+      })
       const nav = await page.goto(new URL('#/', app).href, { waitUntil: 'load' })
       assert.equal(nav?.status(), 200)
       await page.getByRole('button', { name: 'Menu akun dan keluar' }).waitFor({ state: 'visible' })
@@ -48,13 +52,17 @@ try {
       const deck = page.locator('[data-panacea-command-surface]')
       for (const panel of [widget, liveRail, deck]) assert.equal(await panel.count(), 0, 'closed panel must not mount on initial Home')
       stage = 'reference atlas geometry'
-      if (width === 390) await page.getByRole('button', { name: 'Body', exact: true }).click()
+      if (width === 390) {
+        assert.equal(atlasImageRequests, 0, 'hidden mobile atlas image must not download before Body is opened')
+        await page.getByRole('button', { name: 'Body', exact: true }).click()
+      }
       const hero = page.locator('[data-living-body-hero]')
       await hero.waitFor({ state: 'visible' })
       await page.waitForFunction(() => {
         const img = document.querySelector('.lbh-body')
         return img?.complete && img.naturalWidth > 0
       })
+      assert.ok(atlasImageRequests > 0, 'visible reference body image must load')
       const check = async id => {
         await hero.locator(`.lbh-tag[data-tag="${id}"]`).waitFor({ state: 'visible' })
         await page.waitForFunction(id => {

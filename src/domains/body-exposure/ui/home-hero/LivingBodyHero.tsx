@@ -155,6 +155,7 @@ export function LivingBodyHero() {
               height={HOME_BODY_IMAGE.height}
               alt="Reference human body, Z-Anatomy atlas: bone, muscle, vessels and nerves"
               decoding="async"
+              loading="lazy"
               draggable={false}
               className="lbh-body"
             />
