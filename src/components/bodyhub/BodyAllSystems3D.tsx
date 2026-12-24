@@ -667,7 +667,7 @@ export default function BodyAllSystems3D({
               return (
                 <div key={target.id} className="rounded-[16px] border border-white/[.07] bg-black/20 p-2.5">
                   <div className="text-[10px] font-black text-white/75">{target.label}</div>
-                  <div className={`mt-1 text-[8px] font-black ${renderedAvailable ? 'text-cyan-200/80' : indexAvailable && !open ? 'text-violet-200/70' : 'text-amber-200/75'}`}>
+                  <div className={`mt-1 text-[8px] font-black ${renderedAvailable ? 'text-[#a5f3fc]' : indexAvailable && !open ? 'text-[#ddd6fe]' : 'text-amber-200/75'}`}>
                     {renderedAvailable
                       ? `${target.names.length} exact source node${target.names.length === 1 ? '' : 's'}`
                       : bundleFailed
