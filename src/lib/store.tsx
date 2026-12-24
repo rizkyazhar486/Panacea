@@ -4,10 +4,10 @@ import { bindPersonalHealthAccount } from '../shared/kernel/personalHealthStorag
 import { resolveAutoResumeAccount, resolveLegacySessionAccount, rememberAccountProfile } from '../domains/identity/bootVitals.ts'
 import { normalisasiDaftarPasien } from './normalisasiPasien'
 import { hariIni } from './tanggal'
-import { api, backendEnabled, type BackendPost } from './api'
+import { api, backendEnabled, penandaLogin, type BackendPost } from './api'
 import { bacaAntrean, kirimAtauAntre, kurasAntrean, PERISTIWA_SINKRON, type JenisOperasi, type OperasiKlinis, type TerimaBalasan } from './antreanKlinis'
 import { buildPersistedSnapshot } from './state/storePersistScope'
-import { akhiriSesiRs, penandaSesiRs, penyimpanSesiIni } from './governance/penjagaPenyimpananRs'
+import { akhiriSesiRs, kirimSelamaLogin, penandaSesiRs, penyimpanSesiIni } from './governance/penjagaPenyimpananRs'
 import { catatProfilServer, modeRumahSakit, snapshotTanpaTranskripBaru, stateSaatDimuat, stateSaatGantiPasien, stateSaatSesiBerakhir } from './governance/transkripKlinisBrowser'
 import { createListenerSet } from './state/storeSnapshotScope'
 import type {
@@ -83,7 +83,7 @@ const kabarSinkron = () => { try { window.dispatchEvent(new Event(PERISTIWA_SINK
 function sinkronKlinis(jenis: JenisOperasi, patientId: string, payload: unknown, terima?: TerimaBalasan) {
   if (!backendEnabled) return
   const op: OperasiKlinis = { opId: `${jenis}-${patientId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, jenis, patientId, payload, dibuat: new Date().toISOString() }
-  void kirimAtauAntre(penyimpanSesiIni(localStorage), op, kirimOperasiKlinis, terimaSesiIni(terima)).then(kabarSinkron)
+  void kirimAtauAntre(penyimpanSesiIni(localStorage), op, kirimSelamaLogin(kirimOperasiKlinis, penandaLogin), terimaSesiIni(terima)).then(kabarSinkron)
 }
 // Mode RS: balasan yang tiba setelah pengguna berganti tidak masuk ke state pengguna baru.
 function terimaSesiIni(terima?: TerimaBalasan): TerimaBalasan | undefined {
@@ -92,7 +92,7 @@ function terimaSesiIni(terima?: TerimaBalasan): TerimaBalasan | undefined {
 }
 export function kurasSinkronKlinis(terima?: TerimaBalasan): Promise<unknown> {
   if (!backendEnabled) return Promise.resolve()
-  return kurasAntrean(penyimpanSesiIni(localStorage), kirimOperasiKlinis, terimaSesiIni(terima)).then(kabarSinkron)
+  return kurasAntrean(penyimpanSesiIni(localStorage), kirimSelamaLogin(kirimOperasiKlinis, penandaLogin), terimaSesiIni(terima)).then(kabarSinkron)
 }
 
 export function uid(): string {

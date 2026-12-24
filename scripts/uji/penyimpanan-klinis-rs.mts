@@ -115,6 +115,25 @@ T.catatProfilServer('hospital')
   chk('RS: keluar membuang rekam di state', JSON.stringify(T.stateSaatSesiBerakhir(st, () => ({ chats: {}, activePatientId: 'none', records: {} as typeof st.records }))).includes(SOAP) === false)
 }
 
+// 6b. Login berganti di tengah kuras: sisa catatan dokter A tidak boleh terkirim dengan sesi dokter B.
+{
+  const mem = new Map<string, string>()
+  const s = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) }
+  A.antrekan(s, op('a-1', 'vital', VITAL)); A.antrekan(s, op('a-2', 'vital', VITAL))
+  const kuras = async (bungkus: boolean) => {
+    let login = 1
+    const oleh: string[] = []
+    const kirim = async (o: { opId: string }) => { oleh.push(`${o.opId}@${login}`); login = 2 }
+    await A.kurasAntrean({ ...s, setItem: () => {} }, bungkus ? P.kirimSelamaLogin(kirim, () => login) : kirim)
+    return oleh.join()
+  }
+  chk('kontrol: tanpa ikatan login, catatan kedua terkirim atas nama dokter B', (await kuras(false)) === 'a-1@1,a-2@2')
+  chk('login berganti: kuras berhenti, catatan kedua tidak terkirim atas nama dokter B', (await kuras(true)) === 'a-1@1')
+  chk('login berganti: catatan yang belum terkirim tidak dicatat sebagai ditolak', A.bacaGalat(s) === null && A.bacaAntrean(s).length === 2)
+  const toko = readFileSync(new URL('../../src/lib/store.tsx', import.meta.url), 'utf8')
+  chk('kedua jalur kirim terikat pada login', (toko.match(/kirimSelamaLogin\(kirimOperasiKlinis, penandaLogin\)/g) ?? []).length === 2)
+}
+
 // 7. Gagal tertutup bila peramban menolak penambalan.
 {
   P._lepasPenjagaUntukUji()
