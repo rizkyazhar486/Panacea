@@ -6,7 +6,7 @@
  *  - EMV Dynamic QR/Barcode (Luhn ISO/IEC 7812 rotating tokenized pass bound strictly to signed-in account)
  */
 
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { STAGE_ROOT_CLASS, TONE, TOUCH, eyebrow, glass, primaryButton, subtleButton } from './atlas-stage/stageTokens'
 import { InstrumentPanel } from '../../../shared/ui/InstrumentPanel.tsx'
 import {
@@ -417,8 +417,12 @@ export function BodyExposureLocalHub({
     setVitals(mergeVitals(patch))
   }
 
-  const toneBadgeColor = (tone: 'live' | 'warn' | 'muted') =>
-    tone === 'live' ? TONE.liveText : tone === 'warn' ? TONE.sim : TONE.dim
+  const toneBadgeStyle = (tone: 'live' | 'warn' | 'muted'): CSSProperties =>
+    tone === 'live' ? { color: TONE.liveText } : tone === 'warn' ? { color: TONE.sim } : {
+      // The neutral status must remain readable on both themes, even when
+      // the surrounding translucent instrument surface has a different backing.
+      color: '#f8fafc', background: '#334155', padding: '2px 6px', borderRadius: 4,
+    }
 
   return (
     <section
@@ -539,7 +543,7 @@ export function BodyExposureLocalHub({
             ariaLabel="Recorded vitals beside this body view"
             style={{ borderBlock: 'none', paddingBlock: 0 }}
             eyebrow={
-              <span style={{ ...eyebrow, color: toneBadgeColor(vitality.statusTone) }}>{vitality.badge}</span>
+              <span style={{ ...eyebrow, ...toneBadgeStyle(vitality.statusTone) }}>{vitality.badge}</span>
             }
             primary={vitality.primary}
             secondary={vitality.secondary}
@@ -556,7 +560,7 @@ export function BodyExposureLocalHub({
             }
             footer={
               <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <p style={{ margin: 0, fontSize: 12, lineHeight: 1.45, color: TONE.dim }}>{vitality.summary}</p>
+                <p style={{ margin: 0, fontSize: 12, lineHeight: 1.45, color: 'inherit' }}>{vitality.summary}</p>
                 <a
                   href={vitality.actionHref}
                   data-testid="vitality-primary-action"
