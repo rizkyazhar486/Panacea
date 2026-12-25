@@ -139,10 +139,10 @@ export const RENAL_TRUTH_SPLIT: Readonly<Record<RenalTruth, string>> = {
   simulasi: 'Belum diteruskan. Fisiologi (#3354) baru masuk setelah anatomi dan hubungannya dikunci, sebagai simulasi edukasi.',
 }
 
-/** Struktur atlas yang membuka jalur ginjal: ginjal itu sendiri, sinus dan pelvisnya. Ureter dan kelenjar adrenal tidak. */
+/** Struktur atlas yang membuka jalur ginjal: ginjal itu sendiri, sinus dan pelvisnya. Ureter, kelenjar adrenal, dan pembuluh atau saraf di dalam ginjal tidak. */
 export function isRenalStructure(name: string | null | undefined): boolean {
   if (!name) return false
-  return /\bkidney\b|\brenal (pelvis|sinus)\b/i.test(name) && !/suprarenal|impression/i.test(name)
+  return /\bkidney\b|\brenal (pelvis|sinus)\b/i.test(name) && !/suprarenal|impression|\b(arter(y|ies)|veins?|nerves?|plexus)\b/i.test(name)
 }
 
 /** Langkah yang tampil di tempat tubuh tanpa menjadi tingkat skala: wilayah di dalam ginjal, atau celahnya. */

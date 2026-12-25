@@ -24,7 +24,7 @@ for (const step of RENAL_PATH) {
 
 // 2. Struktur yang membuka jalur ginjal.
 for (const yes of ['Kidney', 'Kidney.l', 'Renal pelvis', 'Renal sinus.j']) assert.ok(isRenalStructure(yes), yes)
-for (const no of ['Suprarenal gland', 'Renal impression of liver', 'Ureter', 'Liver', null, '']) assert.ok(!isRenalStructure(no), String(no))
+for (const no of ['Intrarenal arteries of left kidney', 'Intrarenal veins of right kidney', 'Suprarenal gland', 'Renal impression of liver', 'Ureter', 'Liver', null, '']) assert.ok(!isRenalStructure(no), String(no))
 
 // 3. Spesimen per tingkat. Langkah kosong tidak meminjam hati/makrofag; langkah tersedia memakai aset ginjal.
 for (const step of RENAL_PATH.filter((s) => s.action.kind === 'skala')) {
