@@ -138,7 +138,7 @@ export function HomeSocialWorkspace() {
                     data-pmd-native="true"
                     aria-current={active ? 'page' : undefined}
                     onClick={() => selectTab(id)}
-                    className="min-h-[44px] cursor-pointer rounded-full px-3.5 text-xs font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 sm:min-h-[40px] sm:px-4"
+                    className="min-h-[44px] cursor-pointer rounded-full px-3.5 text-xs font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 sm:px-4"
                     style={
                       active
                         ? {
