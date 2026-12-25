@@ -127,8 +127,14 @@ try {
     await page.goto(`${APP}#/clinical/patients`)
     await page.getByText(NAMA).first().waitFor({ timeout: 60000 })
     await page.getByRole('button', { name: 'Record Vitals' }).click()
-    await page.locator('label,div', { hasText: /^Blood Glucose/ }).locator('input').first().fill(GLUKOSA)
-    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    // Sejak #3539 formulir mulai kosong dan Save baru aktif setelah keenam nilai diisi.
+    const simpan = page.getByRole('button', { name: 'Save', exact: true })
+    const terukur = { Systolic: '117', Diastolic: '73', Pulse: '71', RR: '15', Temp: '36.9', 'SpO₂': '97' }
+    for (const label of Object.keys(terukur)) assert.equal(await page.getByLabel(label, { exact: true }).inputValue(), '', `${label} harus mulai kosong`)
+    await page.getByLabel('Blood Glucose', { exact: true }).fill(GLUKOSA)
+    assert.equal(await simpan.isDisabled(), true, 'Save harus mati selama tanda vital belum lengkap')
+    for (const [label, nilai] of Object.entries(terukur)) await page.getByLabel(label, { exact: true }).fill(nilai)
+    await simpan.click()
     await sampai('vital di server', async () => (await klinisServer()).includes(GLUKOSA))
   })
 
