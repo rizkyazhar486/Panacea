@@ -216,6 +216,15 @@ async function journey(browser, screen) {
     const field = page.locator('[data-atlas-search-dialog] input')
     await field.fill('kidney')
     await page.waitForFunction(() => document.querySelector('[data-atlas-search-hit]')?.getAttribute('data-atlas-search-hit') === 'kidney')
+    // A stationary pointer over the new results must not steal the keyboard
+    // selection. The mobile CI failure actually navigated to cortex/nephron.
+    const alternate = page.locator('[data-atlas-search-hit="kidney-cortex-nephron"]')
+    await alternate.hover({ force: true })
+    await page.waitForFunction(() => document.querySelector('[role="option"][aria-selected="true"] [data-atlas-search-hit]')?.getAttribute('data-atlas-search-hit') === 'kidney', null, { timeout: 15000 })
+    await field.press('ArrowDown')
+    await page.waitForFunction(() => document.querySelector('[role="option"][aria-selected="true"] [data-atlas-search-hit]')?.getAttribute('data-atlas-search-hit') === 'kidney-cortex-nephron', null, { timeout: 15000 })
+    await field.press('ArrowUp')
+    await page.waitForFunction(() => document.querySelector('[role="option"][aria-selected="true"] [data-atlas-search-hit]')?.getAttribute('data-atlas-search-hit') === 'kidney', null, { timeout: 15000 })
     await field.press('Enter')
     await expectPlace(page, 'kidney', screen, result.steps, 'search → Kidney')
     const sources = page.locator('[data-atlas-key-facts="kidney"] button[aria-expanded]')
