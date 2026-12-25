@@ -73,13 +73,14 @@ try {
   const maju = (id: string, body: unknown, token = doctor.token) => call('POST', `/api/safety-events/${id}/advance`, token, body)
   const catat = (id: string, body: unknown, token = doctor.token) => call('POST', `/api/safety-events/${id}/entries`, token, body)
   const HASIL = { to: 'resolved', resolution: { outcome: 'treated-here', note: 'Synthetic outcome' } }
-  const tuntas = async (id: string, token: string) => {
+  const tuntas = async (id: string, token: string, tanpaBukti: [number, string]) => {
     for (const to of ['acknowledged', 'acting']) assert.equal((await maju(id, { to }, token)).status, 200)
-    assert.equal((await maju(id, HASIL, token)).status, 400)
+    const awal = await maju(id, HASIL, token); assert.deepEqual([awal.status, awal.body.error], tanpaBukti)
     for (const kind of ['action', 'patient-informed']) assert.equal((await catat(id, { kind, text: 'Synthetic' }, token)).status, 200)
   }
-  await tuntas(e.body.id, doctor.token); assert.equal((await maju(e.body.id, HASIL)).status, 200)
-  await tuntas(tinjau, doctor.token)
+  await tuntas(e.body.id, doctor.token, [400, 'evidence-required']); assert.equal((await maju(e.body.id, HASIL)).status, 200)
+  // Pengesampingan ditinjau dokter lain: pembuatnya ditolak sejak awal, dengan atau tanpa bukti.
+  await tuntas(tinjau, doctor.token, [403, 'second-clinician-required'])
   const sendiri = await maju(tinjau, HASIL); assert.equal(sendiri.status, 403); assert.equal(sendiri.body.error, 'second-clinician-required')
   assert.equal((await maju(tinjau, HASIL, second.token)).status, 200)
   await tandaTangan(); assert.equal((await tutup()).status, 200, 'setelah semua selesai kunjungan menutup biasa')
