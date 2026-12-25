@@ -1,3 +1,4 @@
+import { bolehKeluar } from '../../components/clinical/konfirmasiKeluar'
 import { lazy, Suspense, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useStore, uid, OWNER_EMAIL } from '../../lib/store'
@@ -114,6 +115,7 @@ type EditFieldKey = 'name' | 'username' | 'avatar' | 'sex' | 'profession' | 'loc
 function ProfileIsi({ account }: { account: NonNullable<ReturnType<typeof useStore>['account']> }) {
   const { state, activePatient, setActivePatient, addPatient, updateProfile, logout } = useStore()
   const doLogout = () => {
+    if (!bolehKeluar()) return
     if (backendEnabled) api.logout().catch(() => {})
     logout()
   }

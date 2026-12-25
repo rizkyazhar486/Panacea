@@ -6,6 +6,12 @@ on:
     branches: [main]
     paths:
       - 'scripts/qa/ux-audit.mjs'
+      - 'scripts/qa/f2-audit-route.mjs'
+      - 'scripts/qa/f2-audit-route.test.mjs'
+      - 'scripts/qa/f2-audit-route-browser.fixture.mjs'
+      - 'scripts/qa/f2-for-you-touch.fixture.mjs'
+      - 'scripts/qa/f2-harian-selected-contrast.fixture.mjs'
+      - 'scripts/qa/f2-workspace-tabs-touch.fixture.mjs'
       - 'scripts/qa/perf-audit.mjs'
       - 'scripts/qa/perf-page-sample.mjs'
       - 'scripts/qa/perf-page-sample.test.mjs'
@@ -75,27 +81,70 @@ jobs:
         env:
           QA_OUT: ${{ runner.temp }}/ux-audit-evidence.json
         run: |
-          (cd server && OWNER_EMAIL=owner-f1@example.com ALLOW_DEV_LOGIN=true CORS_ORIGINS=http://localhost:5190 \
-            PANACEA_DATA_FILE="$RUNNER_TEMP/f1-data.json" PORT=18790 npx tsx src/index.ts > "$RUNNER_TEMP/f1-server.log" 2>&1) &
-          api=$!
+          # Separate synthetic scenarios, not one shared API quota/state. Match the
+          # independent perf/geometry harness below; runtime limits stay unchanged.
+          api=''
+          web=''
+          stop_api() {
+            if [ -n "$api" ]; then
+              kill "$api" 2>/dev/null || true
+              wait "$api" || true
+              api=''
+            fi
+            if curl -sS --max-time 2 http://127.0.0.1:18790/api/health >/dev/null 2>&1; then
+              echo "::error::A previous synthetic UX API is still responding"
+              return 1
+            fi
+          }
+          cleanup() {
+            if [ -n "$api" ]; then kill "$api" 2>/dev/null || true; wait "$api" || true; fi
+            if [ -n "$web" ]; then kill "$web" 2>/dev/null || true; wait "$web" || true; fi
+          }
+          trap cleanup EXIT
           VITE_API_URL=http://127.0.0.1:18790 npx vite --host 127.0.0.1 --port 5190 --strictPort > "$RUNNER_TEMP/f1-vite.log" 2>&1 &
           web=$!
-          trap 'kill "$api" "$web" 2>/dev/null || true' EXIT
           for attempt in $(seq 1 60); do
-            if curl -fsS http://127.0.0.1:18790/api/health >/dev/null && curl -fsS http://127.0.0.1:5190/ >/dev/null; then break; fi
+            kill -0 "$web" 2>/dev/null || exit 1
+            if curl -fsS --max-time 2 http://127.0.0.1:5190/ >/dev/null; then break; fi
             sleep 1
           done
+          curl -fsS --max-time 2 http://127.0.0.1:5190/ >/dev/null || exit 1
+          run_api_suite() {
+            local name="$1" suite_rc=0 ready=0
+            shift
+            stop_api || exit 1
+            (cd server && OWNER_EMAIL=owner-f1@example.com ALLOW_DEV_LOGIN=true CORS_ORIGINS=http://localhost:5190 \
+              PANACEA_DATA_FILE="$RUNNER_TEMP/f2-ux-${name}-data.json" PORT=18790 exec node --import tsx src/index.ts > "$RUNNER_TEMP/f2-ux-${name}-server.log" 2>&1) &
+            api=$!
+            for attempt in $(seq 1 60); do
+              kill -0 "$api" 2>/dev/null || break
+              if curl -fsS --max-time 2 http://127.0.0.1:18790/api/health >/dev/null; then ready=1; break; fi
+              sleep 1
+            done
+            if [ "$ready" != 1 ]; then
+              echo "::error::Synthetic UX API did not start for $name"
+              stop_api || exit 1
+              return 1
+            fi
+            "$@" || suite_rc=$?
+            stop_api || exit 1
+            return "$suite_rc"
+          }
           rc=0
-          QA_OUT="$RUNNER_TEMP/daily-quote-layout-evidence.json" QA_URL=http://localhost:5190/ node scripts/qa/daily-quote-layout.mjs || rc=1
-          UX_BASELINE=governance/UX_AUDIT_BASELINE.json QA_URL=http://localhost:5190/ node scripts/qa/ux-audit.mjs || rc=1
+          node --test scripts/qa/f2-audit-route.test.mjs || rc=1
+          node scripts/qa/f2-audit-route-browser.fixture.mjs || rc=1
+          QA_OUT="$RUNNER_TEMP/f2-for-you-touch-evidence.json" QA_URL=http://localhost:5190/ run_api_suite for-you node scripts/qa/f2-for-you-touch.fixture.mjs || rc=1
+          QA_OUT="$RUNNER_TEMP/f2-harian-selected-contrast-evidence.json" run_api_suite harian node scripts/qa/f2-harian-selected-contrast.fixture.mjs || rc=1
+          QA_OUT="$RUNNER_TEMP/daily-quote-layout-evidence.json" QA_URL=http://localhost:5190/ run_api_suite daily-quote node scripts/qa/daily-quote-layout.mjs || rc=1
+          UX_BASELINE=governance/UX_AUDIT_BASELINE.json QA_URL=http://localhost:5190/ run_api_suite ux node scripts/qa/ux-audit.mjs || rc=1
           node scripts/qa/kontras-ukur.fixture.mjs || rc=1
-          QA_OUT="$RUNNER_TEMP/kontras-evidence.json" KONTRAS_BASELINE=governance/KONTRAS_BASELINE.json QA_URL=http://localhost:5190/ node scripts/qa/kontras-wcag.mjs || rc=1
-          SHOT_DIR="$RUNNER_TEMP/theme-shots" QA_OUT="$RUNNER_TEMP/theme-parity-evidence.json" PARITY_BASELINE=governance/THEME_PARITY_BASELINE.json QA_URL=http://localhost:5190/ node scripts/qa/theme-parity.mjs || rc=1
-          QA_OUT="$RUNNER_TEMP/axe-evidence.json" AXE_BASELINE=governance/AXE_BASELINE.json QA_URL=http://localhost:5190/ node scripts/qa/axe-audit.mjs || rc=1
-          QA_OUT="$RUNNER_TEMP/keyboard-evidence.json" KEYBOARD_BASELINE=governance/KEYBOARD_BASELINE.json QA_URL=http://localhost:5190/ node scripts/qa/keyboard-audit.mjs || rc=1
-          QA_OUT="$RUNNER_TEMP/dialog-focus-evidence.json" QA_URL=http://localhost:5190/ node scripts/qa/dialog-focus-audit.mjs || rc=1
-          QA_SABOTASE=1 QA_URL=http://localhost:5190/ node scripts/qa/dialog-focus-audit.mjs || rc=1
-          SHOT_BASELINE=governance/SCREENSHOT_GRID_BASELINE.json QA_OUT="$RUNNER_TEMP/screenshot-grid-evidence.json" QA_URL=http://localhost:5190/ node scripts/qa/screenshot-regresi.mjs || rc=1
+          QA_OUT="$RUNNER_TEMP/kontras-evidence.json" KONTRAS_BASELINE=governance/KONTRAS_BASELINE.json QA_URL=http://localhost:5190/ run_api_suite contrast node scripts/qa/kontras-wcag.mjs || rc=1
+          SHOT_DIR="$RUNNER_TEMP/theme-shots" QA_OUT="$RUNNER_TEMP/theme-parity-evidence.json" PARITY_BASELINE=governance/THEME_PARITY_BASELINE.json QA_URL=http://localhost:5190/ run_api_suite theme node scripts/qa/theme-parity.mjs || rc=1
+          QA_OUT="$RUNNER_TEMP/axe-evidence.json" AXE_BASELINE=governance/AXE_BASELINE.json QA_URL=http://localhost:5190/ run_api_suite axe node scripts/qa/axe-audit.mjs || rc=1
+          QA_OUT="$RUNNER_TEMP/keyboard-evidence.json" KEYBOARD_BASELINE=governance/KEYBOARD_BASELINE.json QA_URL=http://localhost:5190/ run_api_suite keyboard node scripts/qa/keyboard-audit.mjs || rc=1
+          QA_OUT="$RUNNER_TEMP/dialog-focus-evidence.json" QA_URL=http://localhost:5190/ run_api_suite dialog node scripts/qa/dialog-focus-audit.mjs || rc=1
+          QA_SABOTASE=1 QA_OUT="$RUNNER_TEMP/dialog-focus-sabotage-evidence.json" QA_URL=http://localhost:5190/ run_api_suite dialog-sabotage node scripts/qa/dialog-focus-audit.mjs || rc=1
+          SHOT_BASELINE=governance/SCREENSHOT_GRID_BASELINE.json QA_OUT="$RUNNER_TEMP/screenshot-grid-evidence.json" QA_URL=http://localhost:5190/ run_api_suite screenshot node scripts/qa/screenshot-regresi.mjs || rc=1
           exit $rc
       - uses: actions/upload-artifact@v4
         if: always()
@@ -104,12 +153,15 @@ jobs:
           path: |
             ${{ runner.temp }}/ux-audit-evidence.json
             ${{ runner.temp }}/dialog-focus-evidence.json
+            ${{ runner.temp }}/dialog-focus-sabotage-evidence.json
             ${{ runner.temp }}/kontras-evidence.json
             ${{ runner.temp }}/theme-parity-evidence.json
             ${{ runner.temp }}/axe-evidence.json
             ${{ runner.temp }}/keyboard-evidence.json
             ${{ runner.temp }}/screenshot-grid-evidence.json
             ${{ runner.temp }}/daily-quote-layout-evidence.json
+            ${{ runner.temp }}/f2-for-you-touch-evidence.json
+            ${{ runner.temp }}/f2-harian-selected-contrast-evidence.json
             ${{ runner.temp }}/theme-shots
   perf-audit:
     # Audit performa terukur pada BUILD PRODUKSI: GERBANG ratchet byte JS + request per rute (governance/PERF_BASELINE.json); TBT/LCP/CLS laporan: metodologi dan batas di scripts/qa/perf-audit.mjs. Job terpisah agar tidak memperlambat ux-audit.
@@ -175,6 +227,21 @@ jobs:
             echo "::error::Fresh synthetic geometry API did not start"
             rc=1
           fi
+          # Keep workspace navigation checks after the performance measurements,
+          # on their own synthetic API; no work is injected into timed samples.
+          kill "$api" 2>/dev/null || true
+          wait "$api" || true
+          if curl -sS --max-time 2 http://127.0.0.1:18790/api/health >/dev/null 2>&1; then
+            echo "::error::Previous synthetic geometry API still responds after shutdown"
+            exit 1
+          fi
+          start_api "$RUNNER_TEMP/f2-workspace-tabs-data.json" "$RUNNER_TEMP/f2-workspace-tabs-server.log"
+          if wait_api; then
+            QA_OUT="$RUNNER_TEMP/f2-workspace-tabs-evidence.json" QA_URL=http://localhost:5191/ node scripts/qa/f2-workspace-tabs-touch.fixture.mjs || rc=1
+          else
+            echo "::error::Fresh synthetic workspace API did not start"
+            rc=1
+          fi
           exit $rc
       - uses: actions/upload-artifact@v4
         if: always()
@@ -183,3 +250,4 @@ jobs:
           path: |
             ${{ runner.temp }}/perf-evidence.json
             ${{ runner.temp }}/home-hero-geometry-evidence.json
+            ${{ runner.temp }}/f2-workspace-tabs-evidence.json

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { viewPose, smootherstep, stepTween, slerpDir, ANATOMICAL_VIEWS } from '../../src/domains/body-exposure/engine/cameraViews.ts'
+import { isCameraView, viewPose, smootherstep, stepTween, slerpDir, ANATOMICAL_VIEWS } from '../../src/domains/body-exposure/engine/cameraViews.ts'
 
 const C = [0, 0.87, 0], SZ = [0.6, 1.74, 0.3]   // tubuh dewasa: lebar 0,6, tinggi 1,74, tebal 0,3 m
 const near = (a, b, e = 1e-9) => Math.abs(a - b) <= e
@@ -137,4 +137,16 @@ test('slerp_titik_akhir_tepat', () => {
   const b = [0.6, 0.0, 0.8]
   slerpDir([1, 0, 0], b, 1).forEach((x, i) => assert.ok(near(x, b[i], 1e-9)))
   slerpDir([1, 0, 0], b, 0).forEach((x, i) => assert.ok(near(x, [1, 0, 0][i], 1e-9)))
+})
+
+const PANDANG = { position: [0, 1, 2], target: [0, 1, 0], minDistance: 0.1, maxDistance: 9 }
+test('pandangan_kamera_utuh_diterima', () => assert.equal(isCameraView(PANDANG), true))
+test('pandangan_kamera_cacat_ditolak_satu_per_satu', () => {
+  for (const [nama, cacat] of Object.entries({
+    kosong: null, teks: 'x', tanpaPosisi: { ...PANDANG, position: undefined }, duaAngka: { ...PANDANG, position: [0, 1] },
+    nan: { ...PANDANG, target: [0, NaN, 0] }, takHingga: { ...PANDANG, position: [0, Infinity, 2] }, angkaTeks: { ...PANDANG, target: ['0', 1, 0] },
+    berimpit: { ...PANDANG, position: [0, 1, 0] }, batasNegatif: { ...PANDANG, minDistance: -0.1 }, batasNan: { ...PANDANG, maxDistance: NaN },
+    batasTerbalik: { ...PANDANG, minDistance: 9 },
+  })) assert.equal(isCameraView(cacat), false, nama)
+  assert.equal(isCameraView({ ...PANDANG, minDistance: 0 }), true, 'batas: nol diterima')
 })

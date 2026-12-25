@@ -394,7 +394,7 @@ export function ForYouOmniFeed() {
             <Link
               to="/feed"
               data-pmd-native="true"
-              style={{ backgroundColor: '#00a857', color: '#ffffff' }}
+              style={{ backgroundColor: '#00a857', color: '#071b10' }}
               className="mt-3.5 inline-grid min-h-[40px] place-items-center rounded-full px-5 text-xs font-bold transition hover:opacity-95"
             >
               Create the first post ↗
