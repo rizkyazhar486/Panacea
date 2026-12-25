@@ -1,13 +1,14 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { parseWithdrawAmount, checkTokenAmount } from '../domains/wallet/index.ts'
 import { bindPersonalHealthAccount } from '../shared/kernel/personalHealthStorageScope.ts'
-import { resolveAutoResumeAccount, resolveLegacySessionAccount, rememberAccountProfile } from '../domains/identity/bootVitals.ts'
+import { listRememberedAccounts, resolveAutoResumeAccount, resolveLegacySessionAccount, rememberAccountProfile } from '../domains/identity/bootVitals.ts'
+import { isPersonalKey, switchVaultOwner, VAULT_FULL_EVENT } from '../domains/identity/accountVault.ts'
 import { normalisasiDaftarPasien } from './normalisasiPasien'
 import { hariIni } from './tanggal'
-import { api, backendEnabled, type BackendPost } from './api'
+import { api, backendEnabled, setAuthToken, type BackendPost } from './api'
 import { kirimAtauAntre, kurasAntrean, PERISTIWA_SINKRON, type JenisOperasi, type OperasiKlinis, type TerimaBalasan } from './antreanKlinis'
 import { buildPersistedSnapshot } from './state/storePersistScope'
-import { catatProfilServer, snapshotTanpaTranskripBaru, stateSaatDimuat, stateSaatGantiPasien, stateSaatSesiBerakhir } from './governance/transkripKlinisBrowser'
+import { catatProfilServer, modeRumahSakit, snapshotTanpaTranskripBaru, stateSaatDimuat, stateSaatGantiPasien, stateSaatSesiBerakhir } from './governance/transkripKlinisBrowser'
 import { createListenerSet } from './state/storeSnapshotScope'
 import type {
   AppState,
@@ -339,6 +340,23 @@ function loadSession(): Account | null {
   } catch { return null }
 }
 
+/**
+ * Pindahkan data pribadi peramban ke pemiliknya sebelum akun lain memakainya. false = tidak muat; akun baru tidak boleh
+ * masuk, karena ia akan membaca data pemilik lama. Mode RS tidak menyimpan data pribadi di peramban, jadi dilewati.
+ */
+function pindahPemilikData(account: Account | null, dikenal: readonly string[] = []): boolean {
+  if (typeof localStorage === 'undefined' || modeRumahSakit()) return true
+  try {
+    if (switchVaultOwner(localStorage, account ? account.email || account.id || '' : '', dikenal)) {
+      const sementara = Array.from({ length: sessionStorage.length }, (_, i) => sessionStorage.key(i))
+      for (const k of sementara) if (k && isPersonalKey(k)) sessionStorage.removeItem(k)
+    }
+    return true
+  } catch {
+    return false
+  }
+}
+
 function load(): AppState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
@@ -357,6 +375,7 @@ function load(): AppState {
         saveSession(account)
       }
     }
+    if (!pindahPemilikData(account, listRememberedAccounts().map((r) => r.email))) account = null
     const patients = Array.isArray(base.patients) ? base.patients : []
     let activePatientId = base.activePatientId
     if ((!activePatientId || activePatientId === 'none') && patients.length > 0) {
@@ -856,6 +875,11 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
           ),
         })),
       login: (account) => {
+        if (!pindahPemilikData(account)) {
+          setAuthToken(null)
+          window.dispatchEvent(new Event(VAULT_FULL_EVENT))
+          return
+        }
         try { localStorage.removeItem('panacea.explicit_logout.v1') } catch { /* ignore */ }
         return setState((stSebelum) => {
           // Mode RS: sesi baru dimulai tanpa percakapan sementara sesi sebelumnya.
@@ -905,6 +929,8 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
       },
       logout: () => {
         clearSession()
+        // Bila tidak muat, tetap keluar: catatan pemilik tidak berubah, jadi akun lain yang masuk akan ditahan.
+        pindahPemilikData(null)
         try { localStorage.setItem('panacea.explicit_logout.v1', '1') } catch { /* ignore */ }
         return setState((st) => stateSaatSesiBerakhir({ ...st, account: null }))
       },
