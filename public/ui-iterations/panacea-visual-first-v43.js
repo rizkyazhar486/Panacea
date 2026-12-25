@@ -22,8 +22,18 @@
     // role="button"/tabindex target: the click opens the interpretation
     // dialog on top of the control instead of (or as well as) activating it,
     // and the dialog then blocks every click underneath until closed.
+    // A label's descendants contribute the accessible name and native hit
+    // target of its control. They must not acquire an independent button.
+    'label',
     'button',
     'a',
+    '[role="checkbox"]',
+    '[role="radio"]',
+    '[role="switch"]',
+    '[role="combobox"]',
+    '[role="option"]',
+    '[role="slider"]',
+    '[role="menuitem"]',
     '[role="button"]',
     '[role="tab"]',
     'summary',

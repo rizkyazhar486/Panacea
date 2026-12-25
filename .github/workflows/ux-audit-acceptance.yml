@@ -7,6 +7,8 @@ on:
     paths:
       - 'scripts/qa/ux-audit.mjs'
       - 'scripts/qa/perf-audit.mjs'
+      - 'scripts/qa/perf-page-sample.mjs'
+      - 'scripts/qa/perf-page-sample.test.mjs'
       - 'scripts/qa/perf-sample-coverage.mjs'
       - 'scripts/qa/perf-sample-coverage.test.mjs'
       - 'scripts/qa/perf-stats.mjs'
@@ -22,6 +24,8 @@ on:
       - 'scripts/qa/axe-audit.mjs'
       - 'scripts/qa/keyboard-audit.mjs'
       - 'scripts/qa/dialog-focus-audit.mjs'
+      - 'scripts/qa/home-hero-geometry.mjs'
+      - 'src/domains/body-exposure/ui/home-hero/**'
       - 'scripts/qa/keyboard-analisis.mjs'
       - 'governance/KEYBOARD_BASELINE.json'
       - 'scripts/qa/axe-ratchet.mjs'
@@ -130,19 +134,52 @@ jobs:
           QA_OUT: ${{ runner.temp }}/perf-evidence.json
         run: |
           VITE_API_URL=http://127.0.0.1:18790 npx vite build
-          (cd server && OWNER_EMAIL=owner-f1@example.com ALLOW_DEV_LOGIN=true CORS_ORIGINS=http://localhost:5191 \
-            PANACEA_DATA_FILE="$RUNNER_TEMP/perf-data.json" PORT=18790 npx tsx src/index.ts > "$RUNNER_TEMP/perf-server.log" 2>&1) &
-          api=$!
+          # Each synthetic suite owns its API process and data file. The perf
+          # matrix can exhaust the real auth limiter before the next suite.
+          start_api() {
+            (cd server && OWNER_EMAIL=owner-f1@example.com ALLOW_DEV_LOGIN=true CORS_ORIGINS=http://localhost:5191 \
+              PANACEA_DATA_FILE="$1" PORT=18790 exec node --import tsx src/index.ts > "$2" 2>&1) &
+            api=$!
+          }
+          wait_api() {
+            for attempt in $(seq 1 60); do
+              kill -0 "$api" 2>/dev/null || return 1
+              if curl -fsS --max-time 2 http://127.0.0.1:18790/api/health >/dev/null; then return 0; fi
+              sleep 1
+            done
+            return 1
+          }
+          start_api "$RUNNER_TEMP/perf-data.json" "$RUNNER_TEMP/perf-server.log"
           npx vite preview --host 127.0.0.1 --port 5191 --strictPort > "$RUNNER_TEMP/perf-preview.log" 2>&1 &
           web=$!
           trap 'kill "$api" "$web" 2>/dev/null || true' EXIT
+          wait_api || { echo "::error::Synthetic performance API did not start"; exit 1; }
           for attempt in $(seq 1 60); do
-            if curl -fsS http://127.0.0.1:18790/api/health >/dev/null && curl -fsS http://127.0.0.1:5191/ >/dev/null; then break; fi
+            if curl -fsS --max-time 2 http://127.0.0.1:5191/ >/dev/null; then break; fi
             sleep 1
           done
-          PERF_BASELINE=governance/PERF_BASELINE.json QA_URL=http://localhost:5191/ node scripts/qa/perf-audit.mjs
+          curl -fsS --max-time 2 http://127.0.0.1:5191/ >/dev/null || exit 1
+          rc=0
+          PERF_BASELINE=governance/PERF_BASELINE.json QA_URL=http://localhost:5191/ node scripts/qa/perf-audit.mjs || rc=1
+          kill "$api" 2>/dev/null || true
+          wait "$api" || true
+          # Never run the geometry check against a stale API or its auth counters.
+          if curl -fsS --max-time 2 http://127.0.0.1:18790/api/health >/dev/null 2>&1; then
+            echo "::error::Previous synthetic API still responds after shutdown"
+            exit 1
+          fi
+          start_api "$RUNNER_TEMP/f2-geometry-data.json" "$RUNNER_TEMP/f2-geometry-server.log"
+          if wait_api; then
+            QA_OUT="$RUNNER_TEMP/home-hero-geometry-evidence.json" QA_URL=http://localhost:5191/ node scripts/qa/home-hero-geometry.mjs || rc=1
+          else
+            echo "::error::Fresh synthetic geometry API did not start"
+            rc=1
+          fi
+          exit $rc
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: perf-evidence
-          path: ${{ runner.temp }}/perf-evidence.json
+          path: |
+            ${{ runner.temp }}/perf-evidence.json
+            ${{ runner.temp }}/home-hero-geometry-evidence.json

@@ -1,31 +1,32 @@
-// Galat runtime dari browser. Hanya diagnosis teknis: pesan dipangkas dan disamarkan
-// (email, token/angka panjang, URL), berkas sumber hanya nama dasarnya, rute tanpa query.
-// Tidak pernah: isi formulir, data klinis, identitas pengguna, stack lengkap.
+// Runtime diagnostics accept only bounded technical categories; no free text.
 export interface GalatKlien { jenis: 'error' | 'rejection' | 'boundary'; pesan: string; berkas: string; baris: number; rute: string; fitur: string; versi: string }
 
-export function samarkan(t: string): string {
-  return t
-    .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, '[email]')
-    .replace(/https?:\/\/\S+/g, '[url]')
-    .replace(/\b(Bearer\s+)?[A-Za-z0-9_-]{24,}\b/g, '[token]')
-    .replace(/\d{4,}/g, '[n]')
-}
-
-const str = (v: unknown, n: number) => (typeof v === 'string' ? v : '').slice(0, n)
+const SAFE_ROUTES = new Set(['/', '/home', '/for-you', '/body', '/clinical', '/emr', '/owner', '/chatbot', '/harian', '/health-data'])
+// The real superpage URLs use these static aliases; the remainder of the path
+// is never included, preserving a useful diagnosis category without identifiers.
+const ROUTE_ALIASES = new Map([['/body-exposure', '/body'], ['/clinical-hub', '/clinical'], ['/social', '/for-you'], ['/community', '/for-you'], ['/feed', '/for-you']])
+const SAFE_ERRORS = new Set(['TypeError', 'RangeError', 'ReferenceError', 'SyntaxError', 'Error', 'Unknown'])
 export function bersihkanGalatKlien(masuk: unknown): GalatKlien | null {
   if (!masuk || typeof masuk !== 'object') return null
   const m = masuk as Record<string, unknown>
   const jenis = m.jenis === 'error' || m.jenis === 'rejection' || m.jenis === 'boundary' ? m.jenis : null
   if (!jenis) return null
-  const berkas = str(m.berkas, 200).split(/[?#]/)[0].split('/').pop() ?? ''
   const baris = Number.isInteger(m.baris) && (m.baris as number) >= 0 && (m.baris as number) < 1e7 ? (m.baris as number) : 0
-  const rute = str(m.rute, 120).split('?')[0].replace(/\/[A-Za-z0-9_-]{16,}/g, '/:x')
-  return { jenis, pesan: samarkan(str(m.pesan, 200)), berkas: samarkan(berkas).slice(0, 80), baris, rute: samarkan(rute), fitur: samarkan(str(m.fitur, 60)), versi: str(m.versi, 40).replace(/[^\w.-]/g, '') }
+  const route = typeof m.rute === 'string' ? '/' + (m.rute.replace(/^\/?/, '').split(/[/?#]/)[0] ?? '') : '/other'
+  return {
+    jenis, pesan: typeof m.pesan === 'string' && SAFE_ERRORS.has(m.pesan) ? m.pesan : 'Unknown',
+    berkas: '', baris, rute: ROUTE_ALIASES.get(route) ?? (SAFE_ROUTES.has(route) ? route : '/other'), fitur: '',
+    versi: typeof m.versi === 'string' && /^\d{1,3}(?:\.\d{1,3}){1,2}$/.test(m.versi) ? m.versi : '',
+  }
+
 }
 
 const terakhir: Array<GalatKlien & { at: string; jumlah: number }> = []
 let total = 0
 export function catatGalatKlien(g: GalatKlien, catat: (b: string) => void = (b) => console.log(b)) {
+  const safe = bersihkanGalatKlien(g)
+  if (!safe) return
+  g = safe
   total++
   const tanda = `${g.jenis}|${g.pesan}|${g.berkas}|${g.baris}|${g.rute}|${g.fitur}|${g.versi}`
   const ada = terakhir.find((x) => `${x.jenis}|${x.pesan}|${x.berkas}|${x.baris}|${x.rute}|${x.fitur}|${x.versi}` === tanda)

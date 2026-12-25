@@ -222,7 +222,7 @@ export function ForYouHub() {
             to="/chatbot"
             onClick={handoffPrompt}
             data-pmd-native="true"
-            style={{ backgroundColor: '#00a857', color: '#ffffff' }}
+            style={{ backgroundColor: '#00a857', color: '#071b10' }}
             className="grid min-h-[44px] place-items-center rounded-full px-4 text-xs font-black transition active:scale-[.98]"
           >
             Ask →
