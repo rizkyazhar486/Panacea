@@ -383,3 +383,76 @@ jobs:
             ${{ runner.temp }}/f2-for-you-mode-evidence.json
             ${{ runner.temp }}/f2-doctor-presentation-evidence.json
             ${{ runner.temp }}/f2-role-*-evidence.json
+
+
+  # One pre-registered matched-runner diagnosis for #3556, not a second
+  # attempt at the official acceptance gate. Remove this temporary job once
+  # the paired artifact has been reviewed; do not change perf-audit or its rc.
+  paired-diagnostic:
+    if: github.event_name == 'pull_request' && github.head_ref == 'alpha/f2-enforced-timing-home-shell-20261225'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 8
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Test fixed paired design and build exact revisions
+        env:
+          QA_BASE_SHA: 61d433c774ee40a651239e7005998e3e2cd5ca1b
+        run: |
+          node --test scripts/qa/perf-paired-diagnostic.test.mjs
+          git merge-base --is-ancestor "$QA_BASE_SHA" HEAD
+          git worktree add --detach "$RUNNER_TEMP/f2-pair-base" "$QA_BASE_SHA"
+          test "$(git -C "$RUNNER_TEMP/f2-pair-base" rev-parse HEAD)" = "$QA_BASE_SHA"
+          npm ci
+          (cd server && npm ci)
+          (cd "$RUNNER_TEMP/f2-pair-base" && npm ci && VITE_API_URL=http://127.0.0.1:18790 npx vite build)
+          VITE_API_URL=http://127.0.0.1:18790 npx vite build
+      - name: Install browser
+        run: |
+          npm install --no-save --no-package-lock --ignore-scripts @playwright/test@1.55.0
+          bash "$GITHUB_WORKSPACE/scripts/ops/disable-thirdparty-apt-sources.sh"
+          npx playwright install --with-deps chromium
+      - name: Interleaved measurements and separate CPU profiles
+        env:
+          QA_BASE_SHA: 61d433c774ee40a651239e7005998e3e2cd5ca1b
+          QA_BASE_URL: http://localhost:5192/
+          QA_URL: http://localhost:5191/
+          QA_OUT: ${{ runner.temp }}/f2-paired-diagnostic.json
+        run: |
+          export QA_CANDIDATE_SHA="$(git rev-parse HEAD)"
+          tmp="$(mktemp -d "$RUNNER_TEMP/f2-pair.XXXXXX")"
+          api=''
+          baseline=''
+          candidate=''
+          trap 'for pid in "$api" "$baseline" "$candidate"; do if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || true; fi; done' EXIT
+          (cd server && OWNER_EMAIL=owner-f1@example.com ALLOW_DEV_LOGIN=true CORS_ORIGINS=http://localhost:5191,http://localhost:5192 PANACEA_DATA_FILE="$tmp/data.json" PORT=18790 exec node --import tsx src/index.ts > "$tmp/api.log" 2>&1) &
+          api=$!
+          (cd "$RUNNER_TEMP/f2-pair-base" && exec node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 5192 --strictPort > "$tmp/base.log" 2>&1) &
+          baseline=$!
+          node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 5191 --strictPort > "$tmp/candidate.log" 2>&1 &
+          candidate=$!
+          wait_ready() {
+            for attempt in $(seq 1 60); do
+              kill -0 "$1" 2>/dev/null || return 1
+              if curl -fsS --max-time 2 "$2" >/dev/null; then return 0; fi
+              sleep 1
+            done
+            return 1
+          }
+          wait_ready "$api" http://127.0.0.1:18790/api/health
+          wait_ready "$baseline" http://127.0.0.1:5192/
+          wait_ready "$candidate" http://127.0.0.1:5191/
+          timeout -k 5s 480s node scripts/qa/perf-paired-diagnostic.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: f2-paired-diagnostic
+          path: ${{ runner.temp }}/f2-paired-diagnostic.json
+          if-no-files-found: warn
