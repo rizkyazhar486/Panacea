@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { canonicalJson, webCryptoSha256 } from '../../src/domains/offline-care/engine/canonical.ts'
 import { jsonKanonik, sha256Hex, dasarSinkronDari, putuskanUpsert, validasiOperasi } from '../../server/src/modules/offlineSync/domain/sinkronOffline.ts'
-import { applyResults, backoffMs, emptyQueue, enqueue, failBatch, opIdFor, recoverExpiredLeases, takeBatch, summarize, MIN_BATCH } from '../../src/domains/offline-care/engine/outbox.ts'
+import { applyResults, backoffMs, emptyQueue, enqueue, failBatch, opIdFor, recoverExpiredLeases, releaseBackoff, takeBatch, summarize, MIN_BATCH } from '../../src/domains/offline-care/engine/outbox.ts'
 import { encounterToRecord, formatVitals, recordToDraft, SOAP_FIELDS } from '../../src/domains/offline-care/engine/soapToRecord.ts'
 import { emptySoapDraft, parseVitalInput, validateSoapDraft, validateVitals } from '../../src/domains/offline-care/model/validation.ts'
 import { SESSION_TOKEN_KEY } from '../../src/domains/offline-care/adapters/httpTransport.ts'
@@ -70,6 +70,14 @@ d.subjective.chiefComplaint = 'x'.repeat(500)
 assert.deepEqual(validateSoapDraft(d), [])
 assert.equal(pinIsAcceptable('482915'), true)
 for (const weak of ['12345', '000000', '123456', '987654', '']) assert.equal(pinIsAcceptable(weak), false, `PIN lemah ditolak: ${weak}`)
+
+// --- jeda mundur dilepas hanya untuk entri yang menunggu ---
+{
+  const entri = (opId: string, state: 'pending' | 'inflight', nextAttemptAt: string) => ({ opId, kind: 'encounter.upsert' as const, entityId: opId, revision: 1, state, attempts: 3, nextAttemptAt })
+  const nanti = '2026-12-14T00:30:00.000Z'
+  const lepas = releaseBackoff({ batchSize: 10, entries: [entri('a', 'pending', nanti), entri('b', 'pending', T0), entri('c', 'inflight', nanti)] }, T0)
+  assert.deepEqual(lepas.entries.map((e) => [e.nextAttemptAt, e.attempts]), [[T0, 3], [T0, 3], [nanti, 3]], 'hanya entri menunggu yang dimajukan; hitungan percobaan tetap')
+}
 
 // --- antrean ---
 {
