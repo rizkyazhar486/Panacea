@@ -43,8 +43,8 @@ export class FeatureErrorBoundary extends Component<
     return { error }
   }
 
-  componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error(`[FeatureErrorBoundary:${this.props.featureName}]`, error, info)
+  componentDidCatch(error: Error, _info: ErrorInfo) {
+    // Never log raw exception or component stack; they may contain clinical input.
     laporGalat('boundary', error, this.props.featureName)
   }
 
@@ -95,7 +95,7 @@ export class FeatureErrorBoundary extends Component<
         </p>
         <details className="mt-3 rounded-2xl bg-neutral-50 px-3 py-2 text-xs text-neutral-500 dark:bg-white/5 dark:text-neutral-400">
           <summary className="cursor-pointer font-semibold">Technical detail</summary>
-          <p className="mt-2 break-words font-mono">{error.message || 'Unknown feature error'}</p>
+          <p className="mt-2 break-words font-mono">{error instanceof GalatApi && Number.isInteger(error.status) && error.status >= 100 && error.status <= 599 ? `HTTP ${error.status}` : 'Feature error'}</p>
           {error instanceof GalatApi && error.requestId && (
             <p className="mt-1 break-words font-mono" data-request-id={error.requestId}>Reference: {error.requestId}</p>
           )}
