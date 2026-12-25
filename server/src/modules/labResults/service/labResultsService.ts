@@ -296,7 +296,10 @@ function buktiRujukan(rec: RujukanRekam, a: Actor, to: ReferralStatus, m: MajuRu
     // Penerimaan milik tujuan lama; tujuan baru harus menerima sendiri.
     isi.acceptance = undefined
   }
-  if (to === 'closed_without_transfer') {
+  // Membatalkan rujukan berisiko menghapusnya dari daftar kewajiban, jadi menuntut klinisi dan rencana pengganti.
+  const batalBerisiko = to === 'cancelled' && rujukanBerisiko(rec)
+  if (batalBerisiko && (a.role !== 'clinician' || a.authorizedClinician !== true)) return gagal('clinician-not-authorized')
+  if (to === 'closed_without_transfer' || batalBerisiko) {
     const alternativePlan = str(m.alternativePlan, MAKS_CATATAN), followUp = str(m.followUp, MAKS_CATATAN)
     if (!alternativePlan || !followUp) return kurang([...(alternativePlan ? [] : ['alternativePlan']), ...(followUp ? [] : ['followUp'])])
     isi.withoutTransfer = { alternativePlan, followUp, ...cap }
