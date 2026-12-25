@@ -208,19 +208,27 @@
     }
   }
 
+  function setStyleIfChanged(el, name, value) {
+    // Check the actual inline value, not cached link text or URLs. Preserve
+    // reconciliation if another renderer changed or removed an owned token.
+    if (el.style.getPropertyValue(name) !== value || el.style.getPropertyPriority(name)) {
+      el.style.setProperty(name, value)
+    }
+  }
+
   function setTokens(el, prefix, t) {
-    el.style.setProperty(`${prefix}-primary`, t.primary)
-    el.style.setProperty(`${prefix}-secondary`, t.secondary)
-    el.style.setProperty(`${prefix}-tertiary`, t.tertiary)
-    el.style.setProperty(`${prefix}-metal`, t.metal)
-    el.style.setProperty(`${prefix}-soft`, t.soft)
-    el.style.setProperty(`${prefix}-soft-strong`, t.softStrong)
-    el.style.setProperty(`${prefix}-border`, t.border)
-    el.style.setProperty(`${prefix}-focus`, t.focus)
-    el.style.setProperty(`${prefix}-glow`, t.glow)
-    el.style.setProperty(`${prefix}-glow-strong`, t.glowStrong)
-    el.style.setProperty(`${prefix}-secondary-soft`, t.secondarySoft)
-    el.style.setProperty(`${prefix}-metal-soft`, t.metalSoft)
+    setStyleIfChanged(el, `${prefix}-primary`, t.primary)
+    setStyleIfChanged(el, `${prefix}-secondary`, t.secondary)
+    setStyleIfChanged(el, `${prefix}-tertiary`, t.tertiary)
+    setStyleIfChanged(el, `${prefix}-metal`, t.metal)
+    setStyleIfChanged(el, `${prefix}-soft`, t.soft)
+    setStyleIfChanged(el, `${prefix}-soft-strong`, t.softStrong)
+    setStyleIfChanged(el, `${prefix}-border`, t.border)
+    setStyleIfChanged(el, `${prefix}-focus`, t.focus)
+    setStyleIfChanged(el, `${prefix}-glow`, t.glow)
+    setStyleIfChanged(el, `${prefix}-glow-strong`, t.glowStrong)
+    setStyleIfChanged(el, `${prefix}-secondary-soft`, t.secondarySoft)
+    setStyleIfChanged(el, `${prefix}-metal-soft`, t.metalSoft)
   }
 
   function identityForLink(link, href) {
@@ -264,9 +272,9 @@
     setTokens(ROOT, '--pmd-route', tokens)
 
     // Feed the existing shell tokens rather than replacing the shell system.
-    ROOT.style.setProperty('--pmd-nav-active', tokens.soft)
-    ROOT.style.setProperty('--pmd-nav-active-border', tokens.border)
-    ROOT.style.setProperty('--pmd-nav-focus', tokens.focus)
+    setStyleIfChanged(ROOT, '--pmd-nav-active', tokens.soft)
+    setStyleIfChanged(ROOT, '--pmd-nav-active-border', tokens.border)
+    setStyleIfChanged(ROOT, '--pmd-nav-focus', tokens.focus)
 
     const darkMeta = document.querySelector('meta[name="theme-color"][media*="dark"]')
     if (darkMeta) darkMeta.setAttribute('content', palette.base)

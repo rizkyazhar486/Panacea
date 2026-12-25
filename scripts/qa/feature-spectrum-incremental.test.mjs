@@ -12,7 +12,7 @@ function fixture(){
  class Element {
   constructor(tag,attrs={},text=''){
    this.tagName=tag;this.attributes={...attrs};this.dataset={};this.textContent=text;this.children=[];this.parentElement=null;this.isConnected=true
-   this.style={writes:0,values:{},setProperty(k,v){this.writes++;this.values[k]=v},removeProperty(k){delete this.values[k]},getPropertyValue(k){return this.values[k]??''}}
+   this.style={writes:0,values:{},setProperty(k,v){this.writes++;this.values[k]=v},removeProperty(k){delete this.values[k]},getPropertyValue(k){return this.values[k]??''},getPropertyPriority(){return ''}}
    this.classList={add(){}}
   }
   append(node){node.parentElement=this;node.isConnected=true;this.children.push(node)}
@@ -87,4 +87,16 @@ test('nested reinserted anchor with href removed while detached clears stale dec
  link.parentElement=null;link.isConnected=false;f.mutate([{type:'childList',target:f.main,addedNodes:[],removedNodes:[link]}])
  f.flush();link.removeAttribute('href');wrapper.append(link);f.aside.append(wrapper);f.mutate([added(f.aside,wrapper)]);f.flush()
  assert.equal(link.dataset.pmdFeatureLink,undefined);assert.equal(link.style.values['--pmd-feature-primary'],undefined)
+})
+
+test('identical route and link styles are not rewritten, but altered owned values are repaired',()=>{
+ const f=fixture(),link=f.anchors[0],rootWrites=f.root.style.writes,linkWrites=link.style.writes
+ f.mutate([altered(link,'aria-label')]);f.flush()
+ assert.equal(f.root.style.writes,rootWrites,'unchanged route tokens written again')
+ assert.equal(link.style.writes,linkWrites,'unchanged link tokens written again')
+ const original=link.style.getPropertyValue('--pmd-feature-primary')
+ link.style.setProperty('--pmd-feature-primary','#000');f.mutate([altered(link,'aria-label')]);f.flush()
+ assert.equal(link.style.getPropertyValue('--pmd-feature-primary'),original)
+ f.window.location.pathname='/clinical';f.history.pushState({},'', '/clinical');f.flush()
+ assert.equal(f.root.dataset.pmdPalette,'crimson-web');assert.ok(f.root.style.writes>rootWrites)
 })

@@ -15,7 +15,7 @@ function element(attributes = {}) {
     attributes: { ...attributes },
     dataset: {},
     textContent: '',
-    style: { values: {}, setProperty(name, value) { this.values[name] = value } },
+    style: { values: {}, setProperty(name, value) { this.values[name] = value }, getPropertyValue(name) { return this.values[name] ?? '' }, getPropertyPriority() { return '' } },
     classList: { names: new Set(), add(name) { this.names.add(name) } },
     getAttribute(name) { return Object.hasOwn(this.attributes, name) ? this.attributes[name] : null },
     setAttribute(name, value) { this.attributes[name] = String(value) },

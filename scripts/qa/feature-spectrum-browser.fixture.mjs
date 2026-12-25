@@ -17,11 +17,11 @@ try{
   for(let i=0;i<40;i++){
    const a=document.createElement('a');a.href='/clinical?item='+i;a.textContent='Clinical '+i;a.id='link-'+i;main.append(a)
   }
-  window.__spectrumCounts={scans:0,writes:0}
+  window.__spectrumCounts={scans:0,writes:0};window.__spectrumRouteWrites=0
   const query=Document.prototype.querySelectorAll
   Document.prototype.querySelectorAll=function(s,...args){if(s==='a[href]'||s==='a[href], a[data-pmd-feature-link="true"]')window.__spectrumCounts.scans++;return query.call(this,s,...args)}
   const set=CSSStyleDeclaration.prototype.setProperty
-  CSSStyleDeclaration.prototype.setProperty=function(k,...args){if(k.startsWith('--pmd-feature-'))window.__spectrumCounts.writes++;return set.call(this,k,...args)}
+  CSSStyleDeclaration.prototype.setProperty=function(k,...args){if(k.startsWith('--pmd-feature-'))window.__spectrumCounts.writes++;if(k.startsWith('--pmd-route-')||k.startsWith('--pmd-nav-'))window.__spectrumRouteWrites++;return set.call(this,k,...args)}
  })
  await page.addScriptTag({path:fileURLToPath(new URL('../../public/ui-iterations/panacea-feature-spectrum-v48.js',import.meta.url))})
  const flush=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
@@ -33,6 +33,10 @@ try{
   await flush()
  }
  const quiet=await state();assert.deepEqual(quiet,initial);checks.push({name:'unrelated mutations unchanged',...quiet})
+ const routeWrites=await page.evaluate(()=>window.__spectrumRouteWrites);assert.equal(routeWrites,15)
+ await page.evaluate(()=>{const l=document.querySelector('#link-0');l.firstChild.data=l.textContent})
+ await flush();assert.deepEqual(await state(),quiet);assert.equal(await page.evaluate(()=>window.__spectrumRouteWrites),routeWrites)
+ checks.push({name:'identical route and link tokens not rewritten'})
  await page.evaluate(()=>{
   const container=document.createElement('section')
   const link=document.createElement('a');link.href='/sleep';link.id='new-one';link.textContent='Sleep';container.append(link)
@@ -71,6 +75,9 @@ try{
  assert.equal(await page.locator('#link-2').getAttribute('data-pmd-feature-link'),null)
  assert.equal(await page.locator('#link-2').evaluate(l=>l.style.getPropertyValue('--pmd-feature-primary')),'')
  checks.push({name:'nested reinsertion clears href-less decorated links'})
+ await page.evaluate(()=>{const l=document.querySelector('#new-one');const key='--pmd-feature-primary';l.style.setProperty(key,l.style.getPropertyValue(key),'important');l.firstChild.data=l.textContent})
+ await flush();assert.equal(await page.locator('#new-one').evaluate(l=>l.style.getPropertyPriority('--pmd-feature-primary')),'')
+ checks.push({name:'same-value important token reconciled'})
  console.log('feature spectrum native DOM:',checks.length,'checks passed')
 }finally{
  if(process.env.QA_OUT)writeFileSync(process.env.QA_OUT,JSON.stringify({checks},null,2))
