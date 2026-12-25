@@ -7,6 +7,10 @@
 
 import type { OrchestrationResult } from './bookingQueueEngine.js'
 
+import { isPermitted } from '../clinicalSafety/domain/actionPolicy.js'
+import type { ActionDecision } from '../clinicalSafety/domain/actionPolicy.js'
+import type { AuthorityGrant } from '../clinicalSafety/domain/clinicalAuthority.js'
+
 export type ClinicalDepartment =
   | 'outpatient'
   | 'igd'
@@ -336,11 +340,15 @@ export interface SurgicalCase {
   readonly readiness: SurgicalReadinessChecklist
   readonly whoChecklist: ThreeStageWhoChecklist
   readonly confirmedByCoordinatorId: string
+  /** Keputusan wewenang saat dijadwalkan; tidak ada pada jadwal lama = tidak pernah diperiksa. */
+  readonly authorization?: SurgeryAuthorization
+  /** Siapa yang menyatakan kesiapan pra-operasi, dan kapan. */
+  readonly readinessAttestedBy?: { readonly userId: string; readonly atMs: number }
 }
 
 export interface EmergencyDisplacementProposal {
   readonly proposalId: string
-  readonly emergencyCaseInput: Omit<SurgicalCase, 'caseId' | 'status' | 'readiness' | 'whoChecklist' | 'confirmedByCoordinatorId'>
+  readonly emergencyCaseInput: Omit<SurgicalCase, 'caseId' | 'status' | 'readiness' | 'whoChecklist' | 'confirmedByCoordinatorId' | 'authorization' | 'readinessAttestedBy'>
   readonly affectedConfirmedCaseIds: readonly string[]
   readonly requiresCoordinatorConfirmation: true
   readonly confirmed: boolean
@@ -350,15 +358,37 @@ function overlaps(aStart: number, aEnd: number, bStart: number, bEnd: number): b
   return aStart < bEnd && bStart < aEnd
 }
 
+/** Galat lama dipertahankan agar klien yang ada tetap mengenalinya. */
+function authorizationRefusal(d: ActionDecision): Extract<OrchestrationResult<never>, { ok: false }> | null {
+  if (isPermitted(d) || !d.enforced) return null
+  return d.reasons.some((r) => r.endsWith('-not-confirmed'))
+    ? { ok: false, status: 409, error: 'mandatory_surgical_resources_unavailable' }
+    : { ok: false, status: 403, error: 'required_clinical_privileges_missing' }
+}
+
+/** Mencatat kejadian keselamatan untuk ditinjau klinisi lain; null = tidak bisa dicatat. */
+export type RecordOverride = () => { readonly eventId: string } | null
+export type SurgeryAuthorization = ActionDecision & { readonly reviewEventId?: string }
+
+function withOverrideReview(d: ActionDecision, record: RecordOverride | undefined): SurgeryAuthorization | null {
+  if (d.decision !== 'EMERGENCY_BREAK_GLASS') return d
+  const event = record?.() ?? null
+  if (event) return { ...d, reviewEventId: event.eventId }
+  return d.enforced ? null : d
+}
+
 export interface SurgerySchedulerSnapshot {
   readonly cases: SurgicalCase[]
   readonly proposals: EmergencyDisplacementProposal[]
   readonly seq: number
+  /** Wewenang klinis yang dicatat dari keputusan institusi (modules/clinicalSafety/domain/clinicalAuthority). */
+  readonly authorities?: AuthorityGrant[]
 }
 
 export class SurgerySchedulerManager {
   private readonly cases = new Map<string, SurgicalCase>()
   private readonly proposals = new Map<string, EmergencyDisplacementProposal>()
+  private readonly authorities = new Map<string, AuthorityGrant>()
   private seq = 0
 
   exportSnapshot(): SurgerySchedulerSnapshot {
@@ -366,6 +396,7 @@ export class SurgerySchedulerManager {
       cases: [...this.cases.values()],
       proposals: [...this.proposals.values()],
       seq: this.seq,
+      authorities: [...this.authorities.values()],
     }
   }
 
@@ -373,6 +404,8 @@ export class SurgerySchedulerManager {
     if (!snap) return
     this.cases.clear()
     this.proposals.clear()
+    this.authorities.clear()
+    for (const g of snap.authorities ?? []) this.authorities.set(g.id, g)
     let maxSeq = typeof snap.seq === 'number' && Number.isFinite(snap.seq) ? snap.seq : 0
     for (const c of snap.cases ?? []) {
       this.cases.set(c.caseId, { ...c, whoChecklist: c.whoChecklist ?? emptyThreeStageWhoChecklist() })
@@ -395,6 +428,24 @@ export class SurgerySchedulerManager {
     })
   }
 
+  listAuthorities(organizationId?: string): AuthorityGrant[] {
+    return [...this.authorities.values()].filter((g) => !organizationId || g.organizationId === organizationId)
+  }
+
+  putAuthority(grant: AuthorityGrant): void {
+    this.authorities.set(grant.id, grant)
+  }
+
+  /** Pencabutan menambah catatan; wewenang yang pernah ada tidak dihapus dan tidak bisa dihidupkan lagi. */
+  revokeAuthority(id: string, revoked: { at: string; by: string; reason: string }): OrchestrationResult<AuthorityGrant> {
+    const cur = this.authorities.get(id)
+    if (!cur) return { ok: false, status: 404, error: 'authority_not_found' }
+    if (cur.revoked) return { ok: false, status: 409, error: 'authority_already_revoked' }
+    const updated: AuthorityGrant = { ...cur, revoked }
+    this.authorities.set(id, updated)
+    return { ok: true, data: updated }
+  }
+
   listProposals(organizationId?: string): EmergencyDisplacementProposal[] {
     return [...this.proposals.values()].filter((p) => !organizationId || p.emergencyCaseInput.organizationId === organizationId)
   }
@@ -410,24 +461,17 @@ export class SurgerySchedulerManager {
     readonly startMs: number
     readonly endMs: number
     readonly priority: 'elective' | 'urgent' | 'emergency'
-    readonly surgeonPrivileged: boolean
-    readonly anesthesiologistPrivileged: boolean
-    readonly equipmentAvailable: boolean
-    readonly sterileInstrumentsReady: boolean
-    readonly postOpBedAvailable: boolean
-    readonly proposedByAiOnly?: boolean
+    /** Dihitung server dari catatan wewenang; mesin ini tidak menerima pernyataan wewenang dari klien. */
+    readonly authorization: ActionDecision
+    readonly recordOverride?: RecordOverride
     readonly confirmedByCoordinatorId: string
   }): OrchestrationResult<SurgicalCase> {
-    if (input.proposedByAiOnly || !input.confirmedByCoordinatorId.trim()) {
+    if (input.authorization.decision === 'DENY' || !input.confirmedByCoordinatorId.trim()) {
       return { ok: false, status: 403, error: 'coordinator_confirmation_required' }
     }
     if (input.endMs <= input.startMs) return { ok: false, status: 400, error: 'invalid_time_window' }
-    if (!input.surgeonPrivileged || !input.anesthesiologistPrivileged) {
-      return { ok: false, status: 403, error: 'required_clinical_privileges_missing' }
-    }
-    if (!input.equipmentAvailable || !input.sterileInstrumentsReady || !input.postOpBedAvailable) {
-      return { ok: false, status: 409, error: 'mandatory_surgical_resources_unavailable' }
-    }
+    const refused = authorizationRefusal(input.authorization)
+    if (refused) return refused
 
     const activeCases = [...this.cases.values()].filter(
       (c) => c.organizationId === input.organizationId && (c.status === 'provisional_scheduled' || c.status === 'ready_to_proceed'),
@@ -444,6 +488,9 @@ export class SurgerySchedulerManager {
       }
     }
 
+    // Paling akhir, saat jadwalnya pasti sah: tinjauan darurat tidak boleh dibuat untuk jadwal yang gagal.
+    const authorization = withOverrideReview(input.authorization, input.recordOverride)
+    if (!authorization) return { ok: false, status: 409, error: 'override_not_recorded' }
     const caseId = `surg_${++this.seq}`
     const created: SurgicalCase = {
       caseId,
@@ -466,6 +513,7 @@ export class SurgerySchedulerManager {
       },
       whoChecklist: emptyThreeStageWhoChecklist(),
       confirmedByCoordinatorId: input.confirmedByCoordinatorId,
+      authorization,
     }
     this.cases.set(caseId, created)
     return { ok: true, data: created }
@@ -486,15 +534,7 @@ export class SurgerySchedulerManager {
     readonly startMs: number
     readonly endMs: number
   }): EmergencyDisplacementProposal {
-    const affected = [...this.cases.values()]
-      .filter(
-        (c) =>
-          c.organizationId === input.organizationId &&
-          c.operatingRoomId === input.operatingRoomId &&
-          (c.status === 'provisional_scheduled' || c.status === 'ready_to_proceed') &&
-          overlaps(input.startMs, input.endMs, c.startMs, c.endMs),
-      )
-      .map((c) => c.caseId)
+    const affected = this.displacedBy(input)
     const proposalId = `eprop_${++this.seq}`
     const proposal: EmergencyDisplacementProposal = {
       proposalId,
@@ -507,10 +547,31 @@ export class SurgerySchedulerManager {
     return proposal
   }
 
-  confirmEmergencyProposal(proposalId: string, coordinatorUserId: string): OrchestrationResult<SurgicalCase> {
+  private displacedBy(input: Pick<SurgicalCase, 'organizationId' | 'operatingRoomId' | 'startMs' | 'endMs'>): string[] {
+    return [...this.cases.values()]
+      .filter(
+        (c) =>
+          c.organizationId === input.organizationId &&
+          c.operatingRoomId === input.operatingRoomId &&
+          (c.status === 'provisional_scheduled' || c.status === 'ready_to_proceed') &&
+          overlaps(input.startMs, input.endMs, c.startMs, c.endMs),
+      )
+      .map((c) => c.caseId)
+  }
+
+  confirmEmergencyProposal(proposalId: string, coordinatorUserId: string, decision: ActionDecision, recordOverride?: RecordOverride): OrchestrationResult<SurgicalCase> {
     const prop = this.proposals.get(proposalId)
     if (!prop) return { ok: false, status: 404, error: 'proposal_not_found' }
     if (!coordinatorUserId.trim()) return { ok: false, status: 403, error: 'coordinator_confirmation_required' }
+    if (prop.confirmed) return { ok: false, status: 409, error: 'proposal_already_confirmed' }
+    const refused = authorizationRefusal(decision)
+    if (refused) return refused
+    // Jadwal yang masuk setelah usulan dibuat tidak boleh tergusur diam-diam: koordinator melihat daftarnya dulu.
+    if (this.displacedBy(prop.emergencyCaseInput).some((id) => !prop.affectedConfirmedCaseIds.includes(id))) {
+      return { ok: false, status: 409, error: 'schedule_changed_since_proposal' }
+    }
+    const authorization = withOverrideReview(decision, recordOverride)
+    if (!authorization) return { ok: false, status: 409, error: 'override_not_recorded' }
     for (const id of prop.affectedConfirmedCaseIds) {
       const c = this.cases.get(id)
       if (c) this.cases.set(id, { ...c, status: 'displaced_pending_reschedule' })
@@ -521,22 +582,31 @@ export class SurgerySchedulerManager {
       caseId,
       status: 'provisional_scheduled',
       readiness: {
-        preopWorkupComplete: true,
+        preopWorkupComplete: false,
         anesthesiaCleared: false,
         informedConsentSigned: false,
         whoSignInComplete: false,
       },
       whoChecklist: emptyThreeStageWhoChecklist(),
       confirmedByCoordinatorId: coordinatorUserId,
+      authorization,
     }
     this.cases.set(caseId, inserted)
     this.proposals.set(proposalId, { ...prop, confirmed: true })
     return { ok: true, data: inserted }
   }
 
-  markReadiness(caseId: string, readiness: SurgicalReadinessChecklist): OrchestrationResult<SurgicalCase> {
+  /** Sign-In WHO dibaca dari catatan tahapnya sendiri; pernyataan pemanggil tentang itu tidak dipakai. */
+  markReadiness(caseId: string, attested: Omit<SurgicalReadinessChecklist, 'whoSignInComplete'>, actor: { readonly userId: string; readonly atMs: number }): OrchestrationResult<SurgicalCase> {
     const cur = this.cases.get(caseId)
     if (!cur) return { ok: false, status: 404, error: 'surgical_case_not_found' }
+    if (cur.status !== 'provisional_scheduled') return { ok: false, status: 409, error: 'surgical_case_not_awaiting_readiness' }
+    const readiness: SurgicalReadinessChecklist = {
+      preopWorkupComplete: attested.preopWorkupComplete,
+      anesthesiaCleared: attested.anesthesiaCleared,
+      informedConsentSigned: attested.informedConsentSigned,
+      whoSignInComplete: (cur.whoChecklist ?? emptyThreeStageWhoChecklist()).signIn.completed,
+    }
     const allSafe =
       readiness.preopWorkupComplete &&
       readiness.anesthesiaCleared &&
@@ -545,7 +615,7 @@ export class SurgerySchedulerManager {
     if (!allSafe) {
       return { ok: false, status: 409, error: 'mandatory_preop_safety_checks_incomplete' }
     }
-    const updated: SurgicalCase = { ...cur, readiness, status: 'ready_to_proceed' }
+    const updated: SurgicalCase = { ...cur, readiness, status: 'ready_to_proceed', readinessAttestedBy: { userId: actor.userId, atMs: actor.atMs } }
     this.cases.set(caseId, updated)
     return { ok: true, data: updated }
   }

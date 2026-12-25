@@ -69,3 +69,12 @@ Code: `server/src/modules/clinicalSafety/`. Tests: `server/uji/clinicalSafety*.u
 - Competency and facility answers are the clinician's own statement; no verified registry exists yet.
 - Patient-facing delivery of the result message (B8) is recorded as evidence only (`communication`); sending is not implemented.
 - Storage is the existing file/Mongo persistence of the clinical store; no new database. Clinical sign-off of the workflow rules is pending (`clinically_reviewed = false`).
+
+## Surgical authority
+
+- `GET /api/orchestration/authorities`: verified doctors and the owner. `POST` and `POST /:id/revoke`: owner only, never for their own account.
+- A record holds `kind` (`surgeon`, `anesthesiologist`, `surgical-facility`), `organizationId`, `subjectId`, `procedures` (exact names or `all`), `documentRef`, `decidedBy`, `validFrom` and `expiresAt`. It records what an institution decided. It does not prove the document is genuine.
+- `POST /api/orchestration/surgeries` ignores `surgeonPrivileged` and `anesthesiologistPrivileged`. The response and every refusal carry `authorization`: `decision`, `reasons`, `obligations`, `policyVersion`, `enforced`.
+- `CLINICAL_PRIVILEGE_ENFORCEMENT=on` refuses unverified elective and urgent cases. Otherwise the case is scheduled and `authorization.enforced` is `false`.
+- An emergency with something unverified needs `emergencyReason`. It is scheduled as `EMERGENCY_BREAK_GLASS` and opens a level 3 safety event that only a different doctor can finish.
+- Pre-operative readiness takes WHO Sign-In from the recorded stage, not from the request.
