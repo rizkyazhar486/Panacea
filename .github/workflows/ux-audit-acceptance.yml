@@ -14,6 +14,8 @@ on:
       - 'scripts/qa/f2-workspace-tabs-touch.fixture.mjs'
       - 'scripts/qa/f2-body-tabs-keyboard.fixture.mjs'
       - 'scripts/qa/f2-atlas-module-targets.fixture.mjs'
+      - 'scripts/qa/f2-for-you-mode.fixture.mjs'
+      - 'scripts/qa/f2-doctor-presentation.fixture.mjs'
       - 'scripts/qa/perf-audit.mjs'
       - 'scripts/qa/perf-page-sample.mjs'
       - 'scripts/qa/perf-page-sample.test.mjs'
@@ -270,6 +272,23 @@ jobs:
             echo "::error::Fresh synthetic atlas module API did not start"
             rc=1
           fi
+          # The two role-specific fixtures are independent; neither modifies
+          # measured performance samples nor reuses another suite's sessions.
+          for suite in f2-for-you-mode f2-doctor-presentation; do
+            kill "$api" 2>/dev/null || true
+            wait "$api" || true
+            if curl -sS --max-time 2 http://127.0.0.1:18790/api/health >/dev/null 2>&1; then
+              echo "::error::Previous synthetic API still responds after shutdown"
+              exit 1
+            fi
+            start_api "$RUNNER_TEMP/$suite-data.json" "$RUNNER_TEMP/$suite-server.log"
+            if wait_api; then
+              QA_OUT="$RUNNER_TEMP/$suite-evidence.json" QA_URL=http://localhost:5191/ node "scripts/qa/$suite.fixture.mjs" || rc=1
+            else
+              echo "::error::Fresh synthetic $suite API did not start"
+              rc=1
+            fi
+          done
           exit $rc
       - uses: actions/upload-artifact@v4
         if: always()
@@ -281,3 +300,5 @@ jobs:
             ${{ runner.temp }}/f2-workspace-tabs-evidence.json
             ${{ runner.temp }}/f2-body-tabs-keyboard-evidence.json
             ${{ runner.temp }}/f2-atlas-module-targets-evidence.json
+            ${{ runner.temp }}/f2-for-you-mode-evidence.json
+            ${{ runner.temp }}/f2-doctor-presentation-evidence.json
