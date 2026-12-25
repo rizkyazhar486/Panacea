@@ -4,6 +4,7 @@ import { bindPersonalHealthAccount } from '../shared/kernel/personalHealthStorag
 import { resolveAutoResumeAccount, resolveLegacySessionAccount, rememberAccountProfile } from '../domains/identity/bootVitals.ts'
 import { normalisasiDaftarPasien } from './normalisasiPasien'
 import { hariIni } from './tanggal'
+import { afterFailedDelete, afterFailedShare, afterFailedUpdate, afterShare, afterUpdate } from '../domains/social'
 import { api, backendEnabled, penandaLogin, type BackendPost } from './api'
 import { bacaAntrean, kirimAtauAntre, kurasAntrean, PERISTIWA_SINKRON, type JenisOperasi, type OperasiKlinis, type TerimaBalasan } from './antreanKlinis'
 import { buildPersistedSnapshot } from './state/storePersistScope'
@@ -170,6 +171,7 @@ function mergePosts(server: SocialPost[], local: SocialPost[]): SocialPost[] {
       videoUrl: lp.videoUrl ?? sp.videoUrl,
       videoSec: lp.videoSec ?? sp.videoSec,
       audio: lp.audio ?? sp.audio,
+      syncProblem: lp.syncProblem,
       caption: sp.caption || lp.caption,
     }
   })
@@ -984,7 +986,8 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
           adminEmails: st.adminEmails.filter((e) => e !== email || e === OWNER_EMAIL),
         })),
       addPost: (p) => {
-        setState((st) => ({ ...st, posts: [p, ...st.posts] }))
+        // Sharing a post again after it failed replaces the local copy instead of adding a second one.
+        setState((st) => ({ ...st, posts: [{ ...p, syncProblem: undefined }, ...st.posts.filter((x) => x.id !== p.id)] }))
         // #9: best-effort push to the server so other users see the post.
         if (backendEnabled) {
           api
@@ -1000,19 +1003,27 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
             })
             .then((server) =>
               // Swap the local temp id for the server id so likes target the right row.
-              setState((st) => ({ ...st, posts: st.posts.map((x) => (x.id === p.id ? { ...x, id: server.id } : x)) })),
+              setState((st) => ({ ...st, posts: afterShare(st.posts, p.id, server.id) })),
             )
-            .catch(() => {})
+            .catch(() => setState((st) => ({ ...st, posts: afterFailedShare(st.posts, p.id) })))
         }
       },
       updatePost: (id, partial) => {
         setState((st) => ({ ...st, posts: st.posts.map((p) => (p.id === id ? { ...p, ...partial } : p)) }))
         // Sync owner-editable fields (caption/activity/flags) to the server.
-        if (backendEnabled) api.patchPost(id, partial as Record<string, unknown>).catch(() => {})
+        if (backendEnabled) {
+          api.patchPost(id, partial as Record<string, unknown>)
+            .then(() => setState((st) => ({ ...st, posts: afterUpdate(st.posts, id) })))
+            .catch((e: unknown) => setState((st) => ({ ...st, posts: afterFailedUpdate(st.posts, id, e) })))
+        }
       },
       deletePost: (id) => {
+        const removed = state.posts.find((p) => p.id === id)
         setState((st) => ({ ...st, posts: st.posts.filter((p) => p.id !== id) }))
-        if (backendEnabled) api.deletePost(id).catch(() => {})
+        if (backendEnabled) {
+          api.deletePost(id).catch((e: unknown) => setState((st) =>
+            st.account?.email === state.account?.email ? { ...st, posts: afterFailedDelete(st.posts, removed, e) } : st))
+        }
       },
       toggleLike: (id) => {
         setState((st) => ({
