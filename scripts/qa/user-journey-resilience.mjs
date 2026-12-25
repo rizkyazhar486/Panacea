@@ -68,7 +68,7 @@ try {
   // Peran -> sesi, rute yang diuji, dan penanda halaman yang HARUS tetap terlihat (bukan sekadar tidak kosong).
   const PERAN = [
     { J: 'pasien', akun: { email: 'pasien-res@example.com', name: 'Pasien Res', role: 'pasien' }, token: pasien.token, shell: { role: 'button', name: 'Notifications' },
-      rute: ['#/', '#/chatbot', '#/settings', '#/profile', '#/fitness-hub', '#/all-features'], minChar: 100 },
+      rute: ['#/', '#/chatbot', '#/settings', '#/profile', '#/fitness-hub', '#/all-features', '#/tubuh', '#/?t=for-you', '#/med-study', '#/health-simulator', '#/notifikasi'], minChar: 100 },
     { J: 'dokter', akun: { email: 'dokter-res@example.com', name: 'Dokter Res', role: 'dokter' }, token: dokter.token, shell: { role: 'button', name: 'Notifications' },
       rute: ['#/doctor-review', '#/doctor-review/lab-results'], minChar: 120 },
     { J: 'pemilik', akun: { email: OWNER, name: 'Pemilik Res', role: 'owner', isOwner: true }, token: owner.token, shell: { role: 'button', name: 'Notifications' },
@@ -93,9 +93,52 @@ try {
       const J = `ketahanan-${peran.J}`
       const buka = async (rute) => { await page.goto(APP + rute, { waitUntil: 'domcontentloaded', timeout: 120000 }); await cangkang(page) }
       // Halaman dinilai 'terisi' bila cukup teks ATAU, untuk halaman yang memang ringkas, penanda khasnya terlihat (bukan sekadar bukan-kosong).
-      const PENANDA = { '#/chatbot': /Anamnesis Assistant|educational & supportive/i, '#/settings': /Reset Saved App State/ }
+      const PENANDA = {
+        '#/chatbot': /Anamnesis Assistant|educational & supportive/i, '#/settings': /Reset Saved App State/,
+        '#/med-study': /Start with a question, find the source, then judge whether it applies\./,
+        '#/health-simulator': /What-If Health Simulator/, '#/notifikasi': /Notification Center/,
+      }
+      // Patient route-specific markers exclude a misleading shared-shell/404 pass.
+      const PENANDA_VISUAL = {
+        '#/': ['nav[aria-label="Home sections"]'],
+        '#/chatbot': ['textarea[placeholder="Describe your symptoms or medical question…"]'],
+        '#/settings': ['[aria-label="Settings section"],nav[aria-label="Settings sections"]'],
+        '#/profile': ['[role="tablist"][aria-label="Profile views"]'],
+        '#/fitness-hub': ['[role="tablist"][aria-label="Your Body workspace"]'],
+        '#/all-features': ['input[placeholder="Search Panacea"]'],
+        '#/tubuh': ['[data-atlas-stage]', '[data-your-systems-board]'],
+        '#/?t=for-you': ['[data-for-you-root="true"]'],
+        '#/med-study': ['input[placeholder="e.g. adults with newly diagnosed hypertension"]'],
+        '#/health-simulator': ['input[type="number"][inputmode="decimal"]', 'select'],
+        '#/notifikasi': ['[aria-label="Notification filters"]'],
+      }
       const sehat = (rute, t) => (!PENANDA[rute] || PENANDA[rute].test(t)) && (rute === '#/chatbot' || t.trim().length > peran.minChar)
-      const terisi = (rute, ms) => page.waitForFunction(([m, pen]) => { const t = document.body.innerText; return (!pen || new RegExp(pen.source, pen.flags).test(t)) && (m <= 0 || t.trim().length > m) }, [rute === '#/chatbot' ? 0 : peran.minChar, PENANDA[rute] ? { source: PENANDA[rute].source, flags: PENANDA[rute].flags } : null], { timeout: ms })
+      const terisi = (rute, ms) => {
+        const patient = peran.J === 'pasien'
+        const hash = patient ? (rute === '#/all-features' ? '#/semua-fitur' : rute) : null
+        if (patient) assert.ok(PENANDA_VISUAL[rute]?.length, `missing patient route marker: ${rute}`)
+        // One bounded readiness predicate: all conditions must be true together.
+        return page.waitForFunction(([m, pen, expected, selectors]) => {
+          const visible = node => {
+            const box = node.getBoundingClientRect()
+            if (box.width <= 0 || box.height <= 0) return false
+            for (let el = node; el; el = el.parentElement) {
+              const css = getComputedStyle(el)
+              if (el.hidden || el.getAttribute('aria-hidden') === 'true' || css.display === 'none' || css.visibility === 'hidden' || Number(css.opacity) === 0) return false
+            }
+            return true
+          }
+          let textRoot = document.body
+          if (expected) {
+            if (location.hash !== expected || [...document.querySelectorAll('[data-route-error]')].some(visible)) return false
+            const stage = [...document.querySelectorAll('main.pmd-page-stage')].find(visible)
+            if (!stage || !selectors.every(selector => [...stage.querySelectorAll(selector)].some(visible))) return false
+            textRoot = stage
+          }
+          const t = textRoot.innerText
+          return (!pen || new RegExp(pen.source, pen.flags).test(t)) && (m <= 0 || t.trim().length > m)
+        }, [rute === '#/chatbot' ? 0 : peran.minChar, PENANDA[rute] ? { source: PENANDA[rute].source, flags: PENANDA[rute].flags } : null, hash, patient ? PENANDA_VISUAL[rute] : []], { timeout: ms })
+      }
       // Kumpulkan SEMUA halaman sebelum menegaskan: satu run memberi data kalibrasi lengkap (ukuran teks per halaman) dan satu pesan gagal merinci semuanya.
       const periksa = async (nama, rutes, fn) => {
         const gagal = [], ukur = {}
@@ -139,6 +182,11 @@ try {
             await buka(rute)
             const o = await overflowX(page); assert.ok(o <= 1, `overflow ${o}px saat lambat`)
             const b = bocor(await teks(page)); assert.deepEqual(b, [], `teks bocor saat lambat: ${b}`)
+            // Once the slow requests settle, confirm the intended content also renders.
+            // The existing immediate checks above still detect the named negative controls.
+            await terisi(rute, 60000)
+            assert.ok(await overflowX(page) <= 1, 'overflow after slow route readiness')
+            assert.deepEqual(bocor(await teks(page)), [], 'unexpected text after slow route readiness')
           })
         } finally { await page.unroute(apiUrl) }
       })
