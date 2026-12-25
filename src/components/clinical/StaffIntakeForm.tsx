@@ -18,7 +18,7 @@ export function StaffIntakeForm({ onSaved }: { onSaved: () => void }) {
 
   useEffect(() => {
     let alive = true
-    api.staffMine().then((a) => { if (alive) { const ids = [...new Set(a)].sort(); setPatients(ids); setPatientId((p) => p || ids[0] || '') } })
+    api.staffMine().then((a) => { if (alive) { const ids = [...new Set(a)].sort(); setPatients(ids); setPatientId((p) => p || (ids.length === 1 ? ids[0] : '')) } })
       .catch(() => { if (alive) setLoadError(true) })
     return () => { alive = false }
   }, [])
@@ -80,6 +80,7 @@ export function StaffIntakeForm({ onSaved }: { onSaved: () => void }) {
               onChange={(e) => setPatientId(e.target.value)}
               className="pmd-surface-grouped mt-1.5 block min-h-[44px] w-full px-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
             >
+              {patients.length > 1 && <option value="">Choose a patient</option>}
               {patients.map((p) => <option key={p} value={p}>{p}</option>)}
             </SearchableSelect>
           </label>

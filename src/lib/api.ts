@@ -301,8 +301,13 @@ export const api = {
     req<unknown>(`/api/visual-consult/sessions/${encodeURIComponent(id)}/approve`, { method: 'POST', body: '{}' }),
   // Hasil lab (B7): kontrak server adalah otoritas; body advance dibangun oleh domains/lab-results.
   labResultsList: (patientId?: string) => req<unknown>(`/api/lab-results${patientId ? `?patientId=${encodeURIComponent(patientId)}` : ''}`),
-  labResultAdvance: (id: string, body: { to: string; expectedStatus: string; communication?: { channel: string; note: string } }) =>
+  labResultAdvance: (id: string, body: { to: string; expectedStatus: string; communication?: { channel: string; note: string }; criticalAction?: string }) =>
     req<unknown>(`/api/lab-results/${encodeURIComponent(id)}/advance`, { method: 'POST', body: JSON.stringify(body) }),
+  labResultCritical: (id: string, basis: string) => req<unknown>(`/api/lab-results/${encodeURIComponent(id)}/critical`, { method: 'POST', body: JSON.stringify({ basis }) }),
+  // Rujukan: bentuk jawaban diperiksa dan isian disusun di domains/referrals.
+  referralsList: (patientId?: string) => req<unknown>(`/api/referrals${patientId ? `?patientId=${encodeURIComponent(patientId)}` : ''}`),
+  referralCreate: (body: Record<string, unknown>) => req<unknown>('/api/referrals', { method: 'POST', body: JSON.stringify(body) }),
+  referralAdvance: (id: string, body: Record<string, unknown>) => req<unknown>(`/api/referrals/${encodeURIComponent(id)}/advance`, { method: 'POST', body: JSON.stringify(body) }),
   // Meja hasil lab perawat/staf lab (F1): akses hanya ke pasien yang ditugaskan owner; server menegakkan.
   labResultCreate: (body: { patientId: string; item: { name: string; value: number; unit?: string; collectedAt: string }; source: 'lab-intake' | 'manual-entry' }) =>
     req<unknown>('/api/lab-results', { method: 'POST', body: JSON.stringify(body) }),

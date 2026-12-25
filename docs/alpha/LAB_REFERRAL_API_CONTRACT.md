@@ -17,6 +17,7 @@ This is a **workflow control**, not a clinical judgement. Values are stored exac
 - `reviewed`: authorized clinician only. `communicated`: needs `communication {channel, note}` (`in-person|phone|portal-message|letter`).
 - `closed`: person (clinician/nurse), never the system.
 - Reading never changes status ("viewed ≠ done").
+- Screens: `src/pages/clinical/LabResultReview.tsx` (results) and `src/domains/referrals/` (referrals, on the Patients page for clinicians and the Lab desk for nurses). `scripts/uji/clinical-referrals.mts` sends every step the referral screen offers through these server rules.
 - Every transition appends a hash-chained audit entry `{seq, actorId, role, at, from, to, prevHash, hash}`; a tampered trail makes the record fail closed (`trail-corrupt`).
 
 - A person (lab, nurse, clinician) may flag a result critical with a stated `basis`; the server never infers it from the value and the flag cannot be removed. A critical result closes only when an authorized clinician records `criticalAction`.
@@ -36,7 +37,7 @@ This is a **workflow control**, not a clinical judgement. Values are stored exac
 | `POST /api/lab-results` | `{patientId, source: 'lab-intake'\|'manual-entry', item: {name, value\|valueText, unit?, referenceRange?, collectedAt}}` | 201 record |
 | `GET /api/lab-results?patientId=` | | `{results}` (scoped to the caller) |
 | `GET /api/lab-results/:id` | | record (404 if no access) |
-| `POST /api/lab-results/:id/advance` | `{to, expectedStatus?, communication?}` | record |
+| `POST /api/lab-results/:id/advance` | `{to, expectedStatus?, communication?, criticalAction?}` | record |
 | `GET /api/lab-results/metrics?dueHours=` | | `{total, byStatus, closed, closureRate\|null, oldestOpenHours\|null, overdue\|null, corrupt}` (staff only) |
 | `POST /api/lab-results/:id/critical` | `{basis}` | record |
 | `POST /api/referrals` | `{patientId, kind: 'lab'\|'specialist'\|'imaging'\|'other', reason, toFacility, urgency?, transfer?, consent?}` | 201 record |

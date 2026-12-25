@@ -21,6 +21,10 @@ assert.equal((await call('POST', `/api/doctors/${dokter.user.id}/verify`, dokter
 assert.equal((await call('POST', `/api/doctors/${dokter.user.id}/verify`, owner.token, { status: 'verified' })).status, 200, 'pemilik memverifikasi STR')
 // Tim perawatan (#3323): dokter terverifikasi hanya melihat pasien yang ditugaskan; pemilik menugaskannya ke pasien praktik ini.
 assert.equal((await call('POST', '/api/owner/staff-assignments', owner.token, { userId: dokter.user.id, patientId: 'p-e2e-1' })).status, 200, 'pemilik menugaskan dokter ke tim perawatan p-e2e-1')
+// Hasil kritis pada pasien kedua: tidak bisa ditutup tanpa tindakan yang tercatat.
+const seed2 = await call('POST', '/api/lab-results', owner.token, { patientId: 'p-e2e-2', item: { name: 'Potassium', value: 6.9, unit: 'mmol/L', collectedAt: '2026-10-09' }, source: 'lab-intake' })
+assert.equal(seed2.status, 201)
+assert.equal((await call('POST', '/api/owner/staff-assignments', owner.token, { userId: dokter.user.id, patientId: 'p-e2e-2' })).status, 200)
 const dokter2 = await login('dokter-qa@example.com', 'dokter')  // sesi baru setelah verifikasi
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, headless: true, args: ['--no-sandbox'] })
@@ -31,9 +35,9 @@ try {
   await page.goto(URL_, { timeout: 120000 })
   const row = page.locator('li', { hasText: 'p-e2e-1' })
   await row.getByText('Hemoglobin').waitFor({ timeout: 60000 })
-  const step = async (label, expectNext) => {
-    await row.getByRole('button', { name: label }).click()
-    await row.getByText(expectNext, { exact: true }).waitFor({ timeout: 20000 })
+  const step = async (label, expectNext, baris = row) => {
+    await baris.getByRole('button', { name: label }).click()
+    await baris.getByText(expectNext, { exact: true }).waitFor({ timeout: 20000 })
   }
   await step('Mark awaiting review', 'Awaiting review')
   await row.getByRole('button', { name: 'Mark reviewed' }).waitFor({ timeout: 20000 })
@@ -43,9 +47,27 @@ try {
   await comm.waitFor({ timeout: 20000 })
   assert.equal(await comm.isDisabled(), true, 'komunikasi tanpa catatan harus dinonaktifkan')
   await row.getByLabel('What was communicated').fill('Patient informed by phone')
+  assert.equal(await comm.isDisabled(), true, 'cara menghubungi pasien tidak boleh diandaikan')
+  await row.getByLabel('How', { exact: true }).selectOption('phone')
   assert.equal(await comm.isDisabled(), false)
   await step('Record communication', 'Communicated')
   await step('Close result', 'Closed')
+  const kritis = page.locator('li', { hasText: 'p-e2e-2' })
+  await kritis.getByRole('button', { name: 'Flag as critical' }).click()
+  await kritis.getByLabel('Why this result is critical').fill('Called by the laboratory')
+  await kritis.getByRole('button', { name: 'Save critical flag' }).click()
+  await kritis.getByText('No action is recorded yet').waitFor({ timeout: 20000 })
+  await step('Mark awaiting review', 'Awaiting review', kritis)
+  await step('Mark reviewed', 'Reviewed', kritis)
+  await kritis.getByLabel('How', { exact: true }).selectOption('phone')
+  await kritis.getByLabel('What was communicated').fill('Asked to come back now')
+  await step('Record communication', 'Communicated', kritis)
+  const tutup = kritis.getByRole('button', { name: 'Close result' })
+  await tutup.waitFor({ timeout: 20000 })
+  assert.equal(await tutup.isDisabled(), true, 'hasil kritis tidak boleh ditutup tanpa tindakan')
+  await kritis.getByLabel('What was done about this critical result').fill('Sent to the emergency department')
+  await step('Close result', 'Closed', kritis)
+  assert.equal((await call('GET', `/api/lab-results/${seed2.json.id}`, dokter2.token)).json.criticalAction?.note, 'Sent to the emergency department')
   // server adalah otoritas: status akhir dan jejak audit utuh
   const final = (await call('GET', `/api/lab-results/${id}`, dokter2.token)).json
   assert.equal(final.status, 'closed')
