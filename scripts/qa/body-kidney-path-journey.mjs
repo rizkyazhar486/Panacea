@@ -184,7 +184,7 @@ async function run(build, base, vp, { webgl = true, fullPath = false } = {}) {
       else await press(page, page.locator('[data-renal-step="tubuh"]'), vp, 'step tubuh')
       await openInspector(page, vp)
       const ids = await page.locator('[data-renal-step]').evaluateAll((ns) => ns.map((n) => n.getAttribute('data-renal-step')))
-      assert.deepEqual(ids, ['tubuh', 'sistem-urinaria', 'ginjal', 'korteks-nefron', 'jaringan', 'sel', 'organel', 'molekul'])
+      assert.deepEqual(ids, ['tubuh', 'sistem-urinaria', 'ginjal', 'korteks', 'nefron', 'jaringan', 'sel', 'organel', 'molekul'])
       // Label langkah tidak terpotong.
       const clipped = await page.locator('[data-renal-step] span span').evaluateAll((ns) => ns.filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent))
       result.clippedLabels = clipped
@@ -264,7 +264,10 @@ for (const r of evidence) {
   }
   const path = r.steps.filter((s) => s.scene === 'path')
   for (const s of path) assert.equal(s.active, s.id === 'tubuh' ? 'tubuh' : s.id, `${r.viewport}: langkah aktif ${s.id}`)
-  for (const s of path.filter((x) => ['jaringan', 'sel'].includes(x.id))) assert.equal(s.empty, s.id)
+  for (const s of path.filter((x) => ['nefron', 'jaringan', 'sel'].includes(x.id))) assert.equal(s.empty, s.id)
+  // Korteks: model acuan HRA yang benar-benar dimuat; tanpa WebGL viewer menyatakannya, bukan menampilkan tubuh.
+  const cortex = path.find((s) => s.id === 'korteks')
+  assert.deepEqual([cortex?.specimen, cortex?.status, cortex?.empty], ['region-kidney-cortex', r.webgl ? 'ready' : 'no-webgl', null], `${r.viewport}: korteks`)
   assert.deepEqual(r.clippedLabels, [], `${r.viewport}: label terpotong`)
   assert.deepEqual(r.backToBody, { level: 'body', pathPanel: 0 }, `${r.viewport}: kembali ke seluruh tubuh`)
 }
