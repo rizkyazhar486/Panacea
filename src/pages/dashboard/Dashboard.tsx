@@ -7,6 +7,7 @@ import { IconHeart, IconShield, IconPlus, IconSparkle } from '../../components/i
 import { computeBmi, ageFromDob } from '../../lib/anthro'
 import { GrowthChart } from '../../components/GrowthChart'
 import { api, backendEnabled } from '../../lib/api'
+import { MonitoringPanel } from '../../domains/clinical-monitoring'
 import { buildAiInsightContext } from '../../lib/governance/aiPatientContext'
 import { detectDrift, driftSummary } from '../../lib/physiologicalDrift'
 import { ResilienceQuoteCard } from '../../components/ResilienceQuoteCard'
@@ -461,7 +462,7 @@ const SUPPORTIVE_CAT_LABEL: Record<string, string> = {
 }
 
 export function Dashboard() {
-  const { state, activePatient, addVital, addPatient, addSupportive } = useStore()
+  const { state, account, activePatient, addVital, addPatient, addSupportive } = useStore()
   const p = activePatient
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const vitals: VitalSign[] = (state.vitals[p.id] ?? []) as any
@@ -656,6 +657,9 @@ export function Dashboard() {
         onAddVital={(vital) => addVital(p.id, vital)}
         onAddSupportive={(result) => addSupportive(p.id, result)}
       />
+
+      {/* Pengukuran sebagian hanya tampil di sini, lengkap dengan apa yang tidak diukur. */}
+      {backendEnabled && account?.role === 'dokter' && <MonitoringPanel key={p.id} patientId={p.id} clinician />}
 
       {/* AI Clinical Insight */}
       {backendEnabled && <AiClinicalInsight patient={p} vitals={vitals} supportive={supportive} />}

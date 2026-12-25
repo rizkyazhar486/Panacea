@@ -63,23 +63,24 @@ Code: `server/src/modules/clinicalSafety/`. Tests: `server/uji/clinicalSafety*.u
 | `POST /api/safety-events/:id/assign` | `{ownerId?, due?, reason}` |
 | `GET /api/safety-obligations?patientId=` | `{obligations, clinicians}` |
 
-## Deterioration surveillance (`CLINICAL_SURVEILLANCE=on`, default off)
-Code: `domain/surveillance.ts`, `service/surveillanceService.ts`, `http/surveillanceRoutes.ts`. Tests: `server/uji/clinicalSurveillance*.uji.ts`. Policy `surveillance-1`, `clinically_reviewed = false`.
+## Deterioration surveillance (on unless `CLINICAL_SURVEILLANCE=off`)
+Code: `domain/surveillance.ts`, `service/surveillanceService.ts`, `http/surveillanceRoutes.ts`. Screen: `src/domains/clinical-monitoring/` (Patients page for clinicians, Lab desk for nurses). Tests: `server/uji/clinicalSurveillance*.uji.ts`, `scripts/uji/clinical-monitoring.mts`. Policy `surveillance-1`, `clinically_reviewed = false`.
 - **Plan**: a care-team clinician sets the measurements, interval, its `basis` and an end time. The server supplies no default interval. One active plan per patient.
 - **Score**: NEWS2 (SpO2 scale 1) only when a clinician recorded age 16 or over, not pregnant and no hypercapnic oxygen target. Anything unknown means not eligible and no score. An incomplete set gives no score, only a lower bound that may raise an alert, never reassure.
 - **Alerts**: score 7 or more is level 4; 5 to 6, or one parameter at 3, is level 2; a personal limit, a rise the clinician defined, or a recorded concern also raises an event. This mapping awaits an independent clinician.
-- **Missed**: a sweep at start and every 60 seconds opens an event when no complete observation arrived in the interval, when a due time passes, or when a plan ends unreviewed. `GET` returns `on` and `lastSweepAt`, so "off" or "stale" cannot look like "no problem".
+- **Missed**: a sweep at start and every 60 seconds opens an event when no complete observation arrived in the interval, and alerts the team once when an event's due time passes or a plan reaches its end. `GET` returns `on` and `watching` (false after 5 minutes without a sweep), so "off" or "stopped" cannot look like "no problem".
+- **Partial readings** are stored with `sebagian: true` and left out of `GET /api/clinical`, whose screens expect complete sets. They appear in `recent` of the plan with the names of what was not measured.
 - **Patients** see only `careTeamAlerted`, never a score. Notifications carry no patient data.
 
 | Method & path | Body |
 |---|---|
-| `POST /api/monitoring-plans` | `{patientId, reason, basis, measurements, everyMinutes, until, eligibility, limits?, reviewIfScoreRisesBy?}` |
+| `POST /api/monitoring-plans` | `{patientId, reason, basis, measurements, everyMinutes, until, eligibility, responsibleId?, limits?, reviewIfScoreRisesBy?, respondWithinMinutes?, acceptPatientReadings?}` |
 | `GET /api/monitoring-plans?patientId=` | |
-| `POST /api/monitoring-plans/:id/observations` | `{id, takenAt, ...measurements, concern?}` |
+| `POST /api/monitoring-plans/:id/observations` | `{id, takenAt, ...measurements, diastolic?, concern?}` |
 | `POST /api/monitoring-plans/:id/end` | `{reason}` |
 
 ## Not done / open
-- Detection is off by default and has no screen yet. Alerts are in-app only; nothing phones or messages anyone outside the app.
+- Only patients with a monitoring plan are watched. Alerts are in-app only; nothing phones or messages anyone outside the app.
 - Referral refusal, handover and the critical-result flag have an API but no screen yet.
 - Competency and facility answers are the clinician's own statement; no verified registry exists yet.
 - Patient-facing delivery of the result message (B8) is recorded as evidence only (`communication`); sending is not implemented.

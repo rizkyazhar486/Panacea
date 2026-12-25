@@ -6,7 +6,7 @@ import { startIsolatedServer, assignCareTeam } from './support/isolatedServer.ts
 const ownerEmail = 'surveil-owner@localhost.test'
 const NORMAL = { respRate: 16, spo2: 98, systolic: 120, diastolic: 80, heartRate: 72, tempC: 36.8, onOxygen: false, consciousness: 'alert' }
 const kini = () => new Date().toISOString()
-const jalan = await startIsolatedServer('surveillance', ownerEmail, { env: { CLINICAL_SURVEILLANCE: 'on' } })
+const jalan = await startIsolatedServer('surveillance', ownerEmail)
 try {
   const { call } = jalan
   const login = async (email: string, role: string) => { const r = await call('POST', '/api/auth/dev-login', undefined, { email, role, name: email }); assert.equal(r.status, 200); return r.body as { token: string; user: { id: string } } }
@@ -24,7 +24,7 @@ try {
   const p = await call('POST', '/api/monitoring-plans', doctor.token, RENCANA); assert.equal(p.status, 201); assert.ok(p.body.nextDueAt)
   assert.equal((await call('POST', '/api/monitoring-plans', second.token, RENCANA)).status, 409, 'satu rencana aktif per pasien')
   const daftar = async (t: string) => (await call('GET', `/api/monitoring-plans?patientId=${pid}`, t)).body
-  const d1 = await daftar(second.token); assert.equal(d1.on, true); assert.ok(d1.lastSweepAt, 'jadwal sudah diperiksa sekali sejak server hidup'); assert.equal(d1.plans.length, 1)
+  const d1 = await daftar(second.token); assert.equal(d1.on, true); assert.equal(d1.watching, true); assert.ok(d1.lastSweepAt, 'jadwal sudah diperiksa sekali sejak server hidup'); assert.equal(d1.plans.length, 1)
   assert.deepEqual((await daftar(outsider.token)).plans, []); assert.equal((await call('GET', '/api/monitoring-plans', patient.token)).status, 403)
   for (const t of [owner.token, doctor.token, patient.token]) assert.ok(!JSON.stringify((await call('GET', '/api/clinical', t)).body).includes('surgery marker'), 'rencana tidak bocor lewat simpanan klinis mentah')
 
@@ -48,6 +48,12 @@ try {
   assert.deepEqual((await amati(second.token, { id: 'o1', ...NORMAL })).body, { duplicate: true })
   const tersimpan = (await call('GET', '/api/clinical', doctor.token)).body.vitals[pid].find((x: any) => x.id === 'o1'); assert.deepEqual(tersimpan.dicatatOleh, { id: second.user.id, klinisi: true })
 
+  // Pengukuran sebagian hanya keluar lewat pemantauan, dengan yang tidak diukur disebut; layar tanda vital biasa tidak menerimanya.
+  assert.equal((await amati(second.token, { id: 'o2', takenAt: kini(), heartRate: 88 })).status, 201)
+  assert.deepEqual((await amati(second.token, { id: 'o3', ...NORMAL, diastolic: 130 })).body, { error: 'invalid-input', missing: ['diastolic'] })
+  for (const t of [doctor.token, owner.token, patient.token]) { const v = (await call('GET', '/api/clinical', t)).body.vitals[pid]; assert.ok(v.some((x: any) => x.id === 'o1')); assert.ok(!v.some((x: any) => x.id === 'o2')) }
+  const terbaru = (await daftar(second.token)).plans[0].recent; assert.equal(terbaru[0].values.heartRate, 88); assert.ok(terbaru[0].missing.includes('spo2')); assert.equal(terbaru[0].byStaff, true); assert.ok(terbaru.some((x: any) => x.byStaff === false))
+
   // 4. Server mati saat jadwal lewat: begitu hidup lagi, celahnya sudah dilaporkan.
   await jalan.restart()
   assert.equal((await kejadian()).length, 1, 'belum terlambat: tidak ada peringatan palsu setelah restart')
@@ -69,7 +75,7 @@ try {
   assert.equal((await kejadian()).length, 2, 'mengakhiri rencana tidak menghapus kejadian yang terbuka')
 } finally { await jalan.stop() }
 
-const mati = await startIsolatedServer('surveillance-off', ownerEmail)
+const mati = await startIsolatedServer('surveillance-off', ownerEmail, { env: { CLINICAL_SURVEILLANCE: 'off' } })
 try {
   const { call } = mati
   const login = async (email: string, role: string) => (await call('POST', '/api/auth/dev-login', undefined, { email, role, name: email })).body as { token: string; user: { id: string } }
@@ -77,7 +83,7 @@ try {
   assert.equal((await call('POST', `/api/doctors/${doctor.user.id}/verify`, owner.token, { status: 'verified' })).status, 200)
   assert.equal((await call('POST', '/api/clinical/patient', doctor.token, { patient: { id: 'synthetic-off', name: 'Synthetic' } })).status, 200)
   const r = await call('POST', '/api/monitoring-plans', doctor.token, { patientId: 'synthetic-off' }); assert.equal(r.status, 503); assert.equal(r.body.error, 'surveillance-off')
-  assert.deepEqual((await call('GET', '/api/monitoring-plans', doctor.token)).body, { on: false, lastSweepAt: null, plans: [] }, 'layar bisa membedakan mati dari tidak ada masalah')
+  assert.deepEqual((await call('GET', '/api/monitoring-plans', doctor.token)).body, { on: false, watching: false, lastSweepAt: null, plans: [] }, 'layar bisa membedakan mati dari tidak ada masalah')
   assert.deepEqual((await call('POST', '/api/clinical/vital', doctor.token, { patientId: 'synthetic-off', vital: { id: 'x', spo2: 80 } })).body, { ok: true })
 } finally { await mati.stop() }
 console.log('clinicalSurveillanceHttp: access, single vital path, patient-safe answers, restart, off state; passed')

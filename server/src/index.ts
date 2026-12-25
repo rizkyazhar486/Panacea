@@ -1357,7 +1357,10 @@ app.get('/api/clinical', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
   addAudit(u, 'clinical.read')
   // Hasil lab, rujukan dan kejadian keselamatan hanya keluar lewat rute RBAC modulnya, bukan lewat simpanan klinis mentah.
-  const { hasilLab: _hl, rujukanKlinis: _rk, kejadianKeselamatan: _kk, rencanaPantau: _rp, ...c } = getClinical()
+  const { hasilLab: _hl, rujukanKlinis: _rk, kejadianKeselamatan: _kk, rencanaPantau: _rp, vitals, ...lain } = getClinical()
+  // Layar biasa menganggap tiap tanda vital lengkap. Pengukuran sebagian dari pemantauan akan tampil sebagai "undefined"
+  // atau warna normal di sana, jadi hanya keluar lewat /api/monitoring-plans yang menyebut apa yang tidak diukur.
+  const c = { ...lain, vitals: Object.fromEntries(Object.entries(vitals).map(([pid, v]) => [pid, v.filter((x) => x?.sebagian !== true)])) }
   // Hash kode tautan tidak pernah keluar dari server.
   const { kodeTaut: _k, ...tanpaKode } = c as typeof c & { kodeTaut?: unknown }
   res.json(aksesSeluruhPasien(u, isOwner(u)) ? tanpaKode : saringKlinis(c, (pid) => bolehPasien(u, pid)))
@@ -1486,9 +1489,10 @@ const aktorKeselamatan = (u: { id: string; role: string }) => aktorDariPengguna(
 function peringatkanKlinisi(userIds: string[]): void {
   for (const id of userIds) notify(id, { title: 'A patient on your care team needs attention', body: 'Open the clinical record to see the safety item and who is responsible.', url: './#/emr' }).catch(() => {})
 }
-// Pemantauan perburukan: mati kecuali CLINICAL_SURVEILLANCE=on. Aturannya menunggu tinjauan klinisi independen.
-const pemantauanAktif = (): boolean => process.env.CLINICAL_SURVEILLANCE === 'on'
-const konteksPemantauan = (): SurveillanceContext => ({ ...konteksKeselamatan(), plans: repoRencanaPantau() })
+// Pemantauan perburukan: hanya bekerja untuk pasien yang punya rencana dari klinisi. CLINICAL_SURVEILLANCE=off mematikannya,
+// dan layar mengatakannya dengan jelas. Aturannya menunggu tinjauan klinisi independen.
+const pemantauanAktif = (): boolean => process.env.CLINICAL_SURVEILLANCE !== 'off'
+const konteksPemantauan = (): SurveillanceContext => ({ ...konteksKeselamatan(), plans: repoRencanaPantau(), readings: (pid) => getClinical().vitals[pid] ?? [] })
 let penyapuanTerakhir: string | null = null
 const PEMANTAU = { id: 'system:surveillance', email: '' } as User
 function panggilTim(a: Alert): void {

@@ -8,12 +8,16 @@ import { evaluateDisposition } from '../domain/disposition.js'
 import type { SafetyLevel, Tri } from '../domain/disposition.js'
 import { HIGH_RISK_LEVEL, isFinished, isOverdue, safetyLifecycle } from '../domain/safetyEvent.js'
 import type { SafetyEvent } from '../domain/safetyEvent.js'
-import { MEASUREMENTS, NUMERIC, NUMERIC_KEYS, assess, missedIntervals, nextDue, readObservation } from '../domain/surveillance.js'
-import type { Assessment, Eligibility, MonitoringPlan } from '../domain/surveillance.js'
+import { MEASUREMENTS, NUMERIC, NUMERIC_KEYS, assess, missedIntervals, missingFrom, nextDue, readObservation } from '../domain/surveillance.js'
+import type { Assessment, Eligibility, MonitoringPlan, Observation } from '../domain/surveillance.js'
 import { MAX_ID, MAX_TEXT } from './clinicalSafetyService.js'
 import type { SafetyContext, SafetyRejection, SafetyResult } from './clinicalSafetyService.js'
 
-export interface SurveillanceContext extends SafetyContext { plans: RepoRekam<MonitoringPlan> }
+export interface SurveillanceContext extends SafetyContext {
+  plans: RepoRekam<MonitoringPlan>
+  /** Tanda vital tersimpan pasien ini, sesuai urutan masuk. */
+  readings: (patientId: string) => readonly unknown[]
+}
 const gagal = (reason: SafetyRejection, missing?: string[]): { ok: false; reason: SafetyRejection; missing?: string[] } => ({ ok: false, reason, ...(missing?.length ? { missing } : {}) })
 const teks = (v: unknown, max = MAX_TEXT): string | undefined => { const t = typeof v === 'string' ? v.trim() : ''; return t && t.length <= max ? t : undefined }
 const objek = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {})
@@ -79,8 +83,20 @@ export function endPlan(k: SurveillanceContext, a: Actor, id: string, m: { reaso
 
 const bolehBaca = (a: Actor, p: { tenantId: string; patientId: string }) =>
   a.tenantId === p.tenantId && (a.role === 'admin' || ((a.role === 'clinician' || a.role === 'nurse') && (a.patientIds ?? []).includes(p.patientId)))
-export type PlanView = MonitoringPlan & { nextDueAt: string | null; missedIntervals: number }
-export const planView = (k: SurveillanceContext, p: MonitoringPlan): PlanView => ({ ...p, nextDueAt: p.ended ? null : new Date(nextDue(p)).toISOString(), missedIntervals: missedIntervals(p, k.now()) })
+/** Pengukuran terakhir sejak rencana dimulai. `missing` = yang diminta rencana tetapi tidak diukur saat itu. */
+export interface RecentReading { takenAt: string; values: Observation['values']; onOxygen: boolean | null; consciousness: Observation['consciousness']; concern: string | null; missing: string[]; byStaff: boolean }
+const MAX_RECENT = 5
+function recentReadings(k: SurveillanceContext, p: MonitoringPlan): RecentReading[] {
+  const out: RecentReading[] = []
+  for (const v of k.readings(p.patientId)) {
+    const o = readObservation(v, k.now()), b = objek(v)
+    if (!o.takenAt || o.takenAt < p.startedAt) continue
+    out.push({ takenAt: o.takenAt, values: o.values, onOxygen: o.onOxygen, consciousness: o.consciousness, concern: o.concern, missing: missingFrom(p, o), byStaff: objek(b.dicatatOleh).klinisi === true || typeof objek(b.dicatatPerawat).id === 'string' })
+  }
+  return out.sort((x, y) => y.takenAt.localeCompare(x.takenAt)).slice(0, MAX_RECENT)
+}
+export type PlanView = MonitoringPlan & { nextDueAt: string | null; missedIntervals: number; recent: RecentReading[] }
+export const planView = (k: SurveillanceContext, p: MonitoringPlan): PlanView => ({ ...p, nextDueAt: p.ended ? null : new Date(nextDue(p)).toISOString(), missedIntervals: missedIntervals(p, k.now()), recent: p.ended ? [] : recentReadings(k, p) })
 export function listPlans(k: SurveillanceContext, a: Actor, patientId?: string): PlanView[] {
   return k.plans.all().filter((p) => bolehBaca(a, p) && (!patientId || p.patientId === patientId)).map((p) => planView(k, p))
     .sort((x, y) => Number(!!x.ended) - Number(!!y.ended) || y.missedIntervals - x.missedIntervals || x.startedAt.localeCompare(y.startedAt) || x.id.localeCompare(y.id))
@@ -113,6 +129,8 @@ function bukaAtauTambah(k: SurveillanceContext, p: MonitoringPlan, group: Kelomp
   return { event, panggil: true }
 }
 
+/** Yang dianggap ada oleh layar tanda vital biasa. Bila satu saja kosong, pengukuran hanya tampil di pemantauan. */
+const INTI = ['respRate', 'spo2', 'systolic', 'heartRate', 'tempC'] as const
 /** Pengamatan dari perawat atau dokter yang ditugaskan. Hanya bidang yang dikenal yang tersimpan; identitas pencatat dari sesi. */
 export function staffObservation(k: SurveillanceContext, a: Actor, id: string, m: Record<string, unknown>): SafetyResult<{ patientId: string; vital: Record<string, unknown> & { id: string } }> {
   const p = k.plans.get(id)
@@ -122,11 +140,14 @@ export function staffObservation(k: SurveillanceContext, a: Actor, id: string, m
   if (!obsId) return gagal('invalid-input', ['id'])
   const o = readObservation(m, k.now())
   // Salah ketik ditolak di sini karena pencatatnya masih di depan layar; tidak ada yang disimpan sebagai angka palsu.
-  const salah = [...o.invalid, ...(o.takenAt ? [] : ['takenAt'])]
+  // Diastolik tidak dinilai, tetapi disimpan bila diukur.
+  const dia = m.diastolic === undefined || m.diastolic === null ? null : m.diastolic
+  const diaSah = dia === null || (typeof dia === 'number' && dia >= 10 && dia <= 200 && o.values.systolic !== undefined && dia < o.values.systolic)
+  const salah = [...o.invalid, ...(diaSah ? [] : ['diastolic']), ...(o.takenAt ? [] : ['takenAt'])]
   if (salah.length) return gagal('invalid-input', salah)
   if (!Object.keys(o.values).length && o.onOxygen === null && !o.consciousness && !o.concern) return gagal('evidence-required', ['measurement'])
   return { ok: true, value: { patientId: p.patientId, vital: {
-    id: obsId, takenAt: o.takenAt, ...o.values, ...(o.onOxygen === null ? {} : { onOxygen: o.onOxygen }), ...(o.consciousness ? { consciousness: o.consciousness } : {}), ...(o.concern ? { concern: o.concern } : {}),
+    id: obsId, takenAt: o.takenAt, ...o.values, ...(dia === null ? {} : { diastolic: dia }), ...(dia !== null && INTI.every((x) => o.values[x] !== undefined) ? {} : { sebagian: true }), ...(o.onOxygen === null ? {} : { onOxygen: o.onOxygen }), ...(o.consciousness ? { consciousness: o.consciousness } : {}), ...(o.concern ? { concern: o.concern } : {}),
     ...(a.role === 'nurse' ? { dicatatPerawat: { id: a.actorId } } : { dicatatOleh: { id: a.actorId, klinisi: true } }),
   } } }
 }

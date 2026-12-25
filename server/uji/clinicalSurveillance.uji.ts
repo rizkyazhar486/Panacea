@@ -78,7 +78,7 @@ const obs = (x: object) => readObservation({ takenAt: NOW.toISOString(), ...NORM
 let t = NOW.getTime(), n = 0
 const mem = <T extends { id: string }>() => { const m = new Map<string, T>(); return { get: (id: string) => m.get(id), put: (r: T) => { m.set(r.id, structuredClone(r)) }, all: () => [...m.values()].map((x) => structuredClone(x)) } }
 const P = 'surveillance-patient', MENIT = 60_000
-const dunia = (tim: string[] = ['surgeon', 'gp']): v.SurveillanceContext => ({ events: mem<SafetyEvent>(), referrals: mem<RujukanRekam>(), results: mem<HasilLabRekam>(), plans: mem<MonitoringPlan>(), now: () => new Date(t), newId: (p) => `${p}-${++n}`, careTeamClinicians: () => tim })
+const dunia = (tim: string[] = ['surgeon', 'gp']): v.SurveillanceContext => ({ events: mem<SafetyEvent>(), referrals: mem<RujukanRekam>(), results: mem<HasilLabRekam>(), plans: mem<MonitoringPlan>(), now: () => new Date(t), newId: (p) => `${p}-${++n}`, careTeamClinicians: () => tim, readings: () => [] })
 const bedah: Actor = { actorId: 'surgeon', role: 'clinician', tenantId: TENANT_PRAKTIK, authorizedClinician: true, patientIds: [P] }
 const umum: Actor = { ...bedah, actorId: 'gp' }, perawat: Actor = { actorId: 'home-nurse', role: 'nurse', tenantId: TENANT_PRAKTIK, patientIds: [P] }
 const ok = <T>(r: { ok: true; value: T } | { ok: false; reason: string; missing?: string[] }): T => { assert.ok(r.ok, JSON.stringify(r)); return r.value }
@@ -131,7 +131,7 @@ const catat = (k: v.SurveillanceContext, x: object = {}, clinical = true) => v.o
   assert.equal(k.plans.get(p.id)!.lastCompleteAt, null)
   const pasien = catat(k, { spo2: 88 }, false)!; assert.ok(pasien.alert); assert.match(pasien.event!.findings, /reported by the patient/)
   const o = v.staffObservation(k, perawat, p.id, { id: 'n1', takenAt: new Date(t).toISOString(), respRate: 18, dicatatOleh: { id: 'surgeon', klinisi: true }, extra: 'x' })
-  assert.deepEqual(ok(o).vital, { id: 'n1', takenAt: new Date(t).toISOString(), respRate: 18, dicatatPerawat: { id: 'home-nurse' } }, 'identitas pencatat tidak bisa dikirim klien')
+  assert.deepEqual(ok(o).vital, { id: 'n1', takenAt: new Date(t).toISOString(), respRate: 18, sebagian: true, dicatatPerawat: { id: 'home-nurse' } }, 'identitas pencatat tidak bisa dikirim klien')
   assert.equal(v.staffObservation(k, { ...perawat, patientIds: [] }, p.id, { id: 'n2' }).ok, false)
   assert.deepEqual(v.staffObservation(k, perawat, p.id, { id: 'n2', takenAt: new Date(t).toISOString(), tempC: 370 }), { ok: false, reason: 'invalid-input', missing: ['tempC'] })
   assert.equal(v.staffObservation(k, perawat, p.id, { id: 'n2', takenAt: new Date(t).toISOString() }).ok, false)

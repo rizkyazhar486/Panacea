@@ -306,6 +306,11 @@ export const api = {
   // Meja hasil lab perawat/staf lab (F1): akses hanya ke pasien yang ditugaskan owner; server menegakkan.
   labResultCreate: (body: { patientId: string; item: { name: string; value: number; unit?: string; collectedAt: string }; source: 'lab-intake' | 'manual-entry' }) =>
     req<unknown>('/api/lab-results', { method: 'POST', body: JSON.stringify(body) }),
+  // Pemantauan perburukan: server yang menilai; bentuk jawabannya diperiksa di domains/clinical-monitoring.
+  monitoringPlans: (patientId?: string) => req<unknown>(`/api/monitoring-plans${patientId ? `?patientId=${encodeURIComponent(patientId)}` : ''}`),
+  monitoringStart: (body: Record<string, unknown>) => req<unknown>('/api/monitoring-plans', { method: 'POST', body: JSON.stringify(body) }),
+  monitoringObserve: (id: string, body: Record<string, unknown>) => req<unknown>(`/api/monitoring-plans/${encodeURIComponent(id)}/observations`, { method: 'POST', body: JSON.stringify(body) }),
+  monitoringEnd: (id: string, reason: string) => req<unknown>(`/api/monitoring-plans/${encodeURIComponent(id)}/end`, { method: 'POST', body: JSON.stringify({ reason }) }),
   staffMine: () => req<{ patientIds: string[] }>('/api/staff/assignments').then((r) => r.patientIds),
   ownerStaff: () => req<{ staff: { id: string; name: string; email: string; role: Role; patientIds: string[] }[] }>('/api/owner/staff').then((r) => r.staff),
   ownerStaffRole: (userId: string, role: 'perawat' | 'lab' | 'pasien') =>
