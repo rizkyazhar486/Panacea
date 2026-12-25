@@ -17,7 +17,8 @@ import {
   runCaiInspectionGate,
   type CappProcessPlanInput,
 } from '../../domains/body-exposure/cappCamCaiEngine'
-import { transpulmonaryPressure } from '../../domains/physiology/engine/transpulmonaryPressure'
+// Lewat pintu domain (src/domains/physiology/index.ts), bukan impor dalam: itu aturan domain ini sendiri.
+import { transpulmonaryPressure } from '../../domains/physiology'
 
 type SolverTab = 'fea' | 'cfd' | 'neural' | 'robotics' | 'pkpd' | 'physiology' | 'transpulmonary' | 'capp_cam_cai'
 
