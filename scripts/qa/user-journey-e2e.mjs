@@ -238,6 +238,88 @@ try {
         await page.waitForFunction(() => location.hash === '#/' || location.hash === '', null, { timeout: 30000 })
         await page.locator('nav[aria-label="Home sections"]').waitFor({ state: 'visible', timeout: 60000 })
       })
+      await step(vp.name, J, 'For You Ask: Enter carries a local draft once, never sends it', async () => {
+        const question = 'F1 synthetic lifestyle question'
+        const sent = []
+        const observe = request => { if ((request.postData() ?? '').includes(question)) sent.push(true) }
+        page.on('request', observe)
+        try {
+          await page.goto(APP + '#/?t=for-you', { waitUntil: 'domcontentloaded' })
+          const ask = page.getByRole('region', { name: 'Ask Panacea', exact: true })
+          const entry = ask.getByRole('textbox', { name: 'Ask Panacea' })
+          await entry.fill(question)
+          await entry.press('Enter')
+          await page.waitForFunction(() => location.hash.split('?')[0] === '#/chatbot', null, { timeout: 30000 })
+          const input = page.getByPlaceholder('Describe your symptoms or medical question…')
+          await page.waitForFunction(q => document.querySelector('textarea[placeholder="Describe your symptoms or medical question…"]')?.value === q, question, { timeout: 60000 })
+          assert.equal(await input.inputValue(), question)
+          assert.equal(await page.evaluate(q => !location.href.includes(q) && !JSON.stringify(history.state).includes(q) && ![localStorage, sessionStorage].some(storage => Array.from({ length: storage.length }, (_, i) => storage.getItem(storage.key(i)) ?? '').some(value => value.includes(q))) && sessionStorage.getItem('pm_chat_draft') === null, question), true)
+          assert.equal(sent.length, 0, 'draft navigation must not send a question')
+          await page.goBack({ waitUntil: 'domcontentloaded' })
+          await entry.waitFor({ state: 'visible', timeout: 30000 })
+          assert.equal(await entry.inputValue(), '')
+          await page.goForward({ waitUntil: 'domcontentloaded' })
+          await input.waitFor({ state: 'visible', timeout: 30000 })
+          assert.equal(await input.inputValue(), '', 'used draft must not replay on Forward')
+          assert.equal(sent.length, 0)
+        } finally { page.off('request', observe) }
+      })
+      await step(vp.name, J, 'For You personal tools: own budget save, blank update and score survive reload correctly', async () => {
+        const note = 'F1 synthetic budget note'
+        // Unowned synthetic legacy bytes must not be adopted or destroyed.
+        await page.evaluate(() => {
+          localStorage.setItem('pm_for_you_budget_note', 'synthetic older note')
+          localStorage.setItem('pm_for_you_score', '17')
+        })
+        await page.goto(APP + '#/?t=for-you', { waitUntil: 'domcontentloaded' })
+        const tools = page.getByRole('region', { name: 'Personal tools' })
+        const budget = tools.getByPlaceholder('Budget note')
+        const openBudget = async () => {
+          if (!(await budget.isVisible())) await tools.locator('summary', { hasText: 'Budget note' }).click()
+          await budget.waitFor({ state: 'visible', timeout: 30000 })
+        }
+        await openBudget()
+        assert.equal(await budget.inputValue(), '', 'unowned legacy note must not be adopted')
+        await budget.fill(note)
+        await tools.getByRole('button', { name: 'Save', exact: true }).click()
+        await tools.getByRole('button', { name: /Saved/ }).waitFor({ timeout: 30000 })
+        await page.reload({ waitUntil: 'domcontentloaded' })
+        await openBudget()
+        assert.equal(await budget.inputValue(), note)
+        await budget.fill('')
+        await tools.getByRole('button', { name: 'Save', exact: true }).click()
+        await tools.getByRole('button', { name: /Saved/ }).waitFor({ timeout: 30000 })
+        await page.reload({ waitUntil: 'domcontentloaded' })
+        await openBudget()
+        assert.equal(await budget.inputValue(), '')
+        assert.equal(await page.evaluate(() => localStorage.getItem('pm_for_you_budget_note')), 'synthetic older note', 'the unowned device-global key must remain unchanged')
+        const slider = tools.getByRole('slider', { name: 'Self-rated daily check-in' })
+        await tools.locator('summary', { hasText: 'Daily check-in' }).click()
+        assert.equal(await slider.inputValue(), '50', 'unowned score must not be adopted')
+        await slider.press('Home')
+        await slider.press('ArrowRight')
+        assert.equal(await slider.inputValue(), '1')
+        await page.reload({ waitUntil: 'domcontentloaded' })
+        await tools.locator('summary', { hasText: 'Daily check-in' }).click()
+        assert.equal(await slider.inputValue(), '1', 'own score survives reload')
+        assert.equal(await page.evaluate(() => localStorage.getItem('pm_for_you_score')), '17', 'unowned device-global score stays unchanged')
+      })
+      await step(vp.name, J, 'Clinical Ask: button carries a draft in the current synthetic patient context', async () => {
+        const question = 'F1 synthetic clinical education question'
+        const sent = []
+        const observe = request => { if ((request.postData() ?? '').includes(question)) sent.push(true) }
+        page.on('request', observe)
+        try {
+          await page.goto(APP + '#/clinical-hub', { waitUntil: 'domcontentloaded' })
+          const ask = page.getByRole('region', { name: 'Ask and record' })
+          await ask.getByRole('textbox', { name: 'Ask Panacea' }).fill(question)
+          await ask.getByRole('button', { name: /Ask/ }).click()
+          await page.waitForFunction(() => location.hash.split('?')[0] === '#/chatbot', null, { timeout: 30000 })
+          await page.waitForFunction(q => document.querySelector('textarea[placeholder="Describe your symptoms or medical question…"]')?.value === q, question, { timeout: 60000 })
+          assert.equal(await page.evaluate(q => !location.href.includes(q) && !JSON.stringify(history.state).includes(q) && ![localStorage, sessionStorage].some(storage => Array.from({ length: storage.length }, (_, i) => storage.getItem(storage.key(i)) ?? '').some(value => value.includes(q))) && sessionStorage.getItem('pm_chat_draft') === null, question), true)
+          assert.equal(sent.length, 0, 'draft navigation must not send a question')
+        } finally { page.off('request', observe) }
+      })
       await step(vp.name, J, 'deep link + refresh mempertahankan sesi', async () => {
         await page.goto(APP + '#/harian', { waitUntil: 'domcontentloaded' })
         await page.reload({ waitUntil: 'domcontentloaded' })
