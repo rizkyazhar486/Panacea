@@ -106,7 +106,11 @@ const TOLAK_LENGKAP = {
     ok(go('accepted', { acceptance: { acceptedBy: 'dr. B', channel: 'phone' } }))
     const batal = ok(go('facility_unavailable', { closeReason: 'Bed lost' })); assert.equal(batal.acceptance?.acceptedBy, 'dr. B')
     assert.equal(ok(go('requested', { closeReason: 'Try C', toFacility: 'Hospital C' })).acceptance, undefined, 'penerimaan RS lama tidak terbawa')
-    ok(go('cancelled', { closeReason: 'Synthetic cleanup' }))
+    // Pembatalan bukan jalan pintas: rujukan mendesak tidak hilang tanpa klinisi dan rencana pengganti.
+    const batal2 = { to: 'cancelled', closeReason: 'Synthetic cleanup', alternativePlan: 'Treated at the clinic', followUp: 'Review tomorrow' }
+    assert.equal(alasan(go('cancelled', { closeReason: 'Synthetic cleanup' })), 'evidence-required')
+    assert.equal(alasan(majukanRujukan(lab, { actorId: 'desk', role: 'admin', tenantId: TENANT_PRAKTIK }, r.id, batal2)), 'clinician-not-authorized')
+    assert.ok(tertahan(k)); ok(majukanRujukan(lab, bedah, r.id, batal2)); assert.ok(!tertahan(k))
   }
 }
 console.log('clinicalSafetySentinel.uji: ok (A, B, D, F, G; C, E, H diuji di batch lain, I di clinicalSafety.uji)')
