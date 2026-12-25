@@ -198,7 +198,7 @@ export function UnifiedBodyWorkspace() {
                       role="tab"
                       aria-selected={selected}
                       onClick={() => select(view)}
-                      className="min-h-[38px] shrink-0 snap-start cursor-pointer rounded-full px-3.5 text-xs font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40"
+                      className="min-h-[44px] shrink-0 snap-start cursor-pointer rounded-full px-3.5 text-xs font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40"
                       style={
                         selected
                           ? {
