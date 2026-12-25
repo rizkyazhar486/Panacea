@@ -493,5 +493,41 @@
       "userJourneyTotal": 72,
       "independentScopedReview": "APPROVED_FOR_EXACT_CI_NOT_MERGE"
     }
+  },
+  "exactHeadCi": {
+    "pr": 3556,
+    "headPrefix": "f0720e7",
+    "ciPassed": 8,
+    "ciTotal": 9,
+    "failedWorkflow": "UX Audit Acceptance (F2) strict performance job",
+    "run": 51786865438,
+    "perfJob": 160098906224,
+    "uxJob": 160098906013,
+    "validSamples": 60,
+    "resourceRatchetPassed": true,
+    "reportedTimingPassed": 30,
+    "reportedTimingTotal": 36,
+    "mandatoryLcpTbtPassed": 18,
+    "mandatoryLcpTbtTotal": 24,
+    "tbtLimitMs": 200,
+    "tbtMissesMs": {
+      "mobile landing": 216,
+      "mobile Home": 300,
+      "mobile Harian": 261,
+      "mobile Clinical": 213,
+      "desktop Chatbot": 202,
+      "desktop Clinical": 318
+    },
+    "uxAuditPassed": true,
+    "atlasVisibilityCasesPassed": 8,
+    "atlasGeometryContextsPassed": 2,
+    "criticalRoleContextsPassed": 24,
+    "disposition": "Do not merge, F2 remains REPORTED. Timing gate correctly rejects six failures. No threshold or acceptance denominator change."
+  },
+  "nextDiagnostic": {
+    "status": "CODE_IMPLEMENTED_UNIT_TESTED_RUNTIME_PENDING",
+    "method": "Bounded CPU profile after every existing functional suite on fresh synthetic API, only after measured perf failure. Up to six exact failed contexts, no raw profiles, app-frame aggregates only. Original gate failure/rc remains intact. Diagnostic samples cannot replace acceptance samples.",
+    "localTests": "10/10 targeted tests including original audit source checks; browser profiling not executed locally.",
+    "limitation": "The sampled self-time frames identify investigation candidates, not proven causal attribution or a product timing correction."
   }
 }

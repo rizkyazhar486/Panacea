@@ -27,6 +27,9 @@ on:
       - 'scripts/qa/f2-gradient-evidence.mjs'
       - 'scripts/qa/f2-live-context.fixture.mjs'
       - 'scripts/qa/perf-audit.mjs'
+      - 'scripts/qa/perf-failure-profile.mjs'
+      - 'scripts/qa/perf-failure-profile-lib.mjs'
+      - 'scripts/qa/perf-failure-profile.test.mjs'
       - 'scripts/qa/perf-page-sample.mjs'
       - 'scripts/qa/perf-page-sample.test.mjs'
       - 'scripts/qa/perf-sample-coverage.mjs'
@@ -228,6 +231,7 @@ jobs:
           curl -fsS --max-time 2 http://127.0.0.1:5191/ >/dev/null || exit 1
           rc=0
           PERF_BASELINE=governance/PERF_BASELINE.json QA_URL=http://localhost:5191/ node scripts/qa/perf-audit.mjs || rc=1
+          perf_failed=$rc
           kill "$api" 2>/dev/null || true
           wait "$api" || true
           # Never run the geometry check against a stale API or its auth counters.
@@ -346,6 +350,23 @@ jobs:
               rc=1
             fi
           done
+          # Failure-only CPU diagnosis, after all measured/functional checks.
+          # A fresh synthetic API and bounded profile do not change any timing
+          # sample, resource ratchet or existing failure return code.
+          if [ "$perf_failed" -ne 0 ] && [ -s "$RUNNER_TEMP/perf-evidence.json" ]; then
+            kill "$api" 2>/dev/null || true
+            wait "$api" || true
+            if curl -sS --max-time 2 http://127.0.0.1:18790/api/health >/dev/null 2>&1; then
+              echo "::error::Previous synthetic API still responds after shutdown"
+              exit 1
+            fi
+            start_api "$RUNNER_TEMP/f2-failure-profile-data.json" "$RUNNER_TEMP/f2-failure-profile-server.log"
+            if wait_api; then
+              PERF_EVIDENCE="$RUNNER_TEMP/perf-evidence.json" QA_OUT="$RUNNER_TEMP/perf-failure-profile.json" QA_URL=http://localhost:5191/ timeout -k 5s 150s node scripts/qa/perf-failure-profile.mjs || echo "::warning::Timing failure diagnosis unavailable; original performance gate remains failed"
+            else
+              echo "::warning::Fresh profile API did not start; original performance gate remains failed"
+            fi
+          fi
           exit $rc
       - uses: actions/upload-artifact@v4
         if: always()
@@ -353,6 +374,7 @@ jobs:
           name: perf-evidence
           path: |
             ${{ runner.temp }}/perf-evidence.json
+            ${{ runner.temp }}/perf-failure-profile.json
             ${{ runner.temp }}/home-hero-geometry-evidence.json
             ${{ runner.temp }}/home-hero-visibility-evidence.json
             ${{ runner.temp }}/f2-workspace-tabs-evidence.json
