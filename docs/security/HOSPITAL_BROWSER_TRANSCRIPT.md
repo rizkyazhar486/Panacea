@@ -68,6 +68,15 @@ Pilihan yang perlu diputuskan RS sebelum pilot:
 - atau pasang perangkat RS dari profil peramban yang bersih;
 - dan tentukan apakah perlu tombol hapus terkelola di aplikasi (belum ada di patch ini).
 
+## Data keluar dari peramban
+
+Di mode RS, `src/app/pasangKebijakanKeluarRs.ts` memasang Content-Security-Policy yang ditegakkan peramban: koneksi
+(fetch, XHR, WebSocket, beacon) hanya ke asal aplikasi, API yang dikonfigurasi, dan masuk dengan Google. Fitur yang
+menghubungi pihak ketiga langsung dari peramban (unggah gambar, pencarian obat/gen, peta, cuaca) tidak tersedia di mode RS.
+Kebijakan ini tidak mengatur gambar, skrip, tautan yang diklik, atau unduhan; pembatasan di jaringan RS tetap diperlukan.
+
+Di server, gerbang keluar juga memeriksa setiap alihan (3xx): host yang diizinkan tidak bisa meneruskan data ke host lain.
+
 ## Cakupan dan yang belum terbukti
 
 - Halaman HTML mandiri di `public/` memuat skripnya sendiri dan tidak melewati penjaga. Jangan sertakan

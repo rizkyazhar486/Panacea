@@ -40,6 +40,13 @@ export class GalatKebijakanTranskrip extends Error {
 }
 
 let rsDariServer = false
+let saatModeRs: (() => void) | null = null
+
+/** Pasang `kerja` begitu mode RS diketahui: sekarang bila sudah RS, atau saat server melaporkannya. */
+export function padaModeRumahSakit(kerja: () => void): void {
+  saatModeRs = kerja
+  if (modeRumahSakit()) kerja()
+}
 
 function profilBuild(): string | undefined {
   try {
@@ -81,6 +88,7 @@ export function catatProfilServer(profil: unknown): void {
   try { penyimpanan()?.setItem(KUNCI_TANDA_PROFIL, 'hospital') } catch { /* kuota: kunci tetap berlaku di memori */ }
   // Mulai titik ini tab yang sama berhenti menulis data klinis ke peramban.
   pasangPenjagaPenyimpananRs()
+  saatModeRs?.()
 }
 
 /** Untuk uji saja: lupakan kunci yang dipegang di memori proses ini. */
