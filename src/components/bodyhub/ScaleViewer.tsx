@@ -93,7 +93,7 @@ function buildAtoms(molecule: MoleculeFile, table: ElementFile, atomStyle: Scale
   const sticks = atomStyle === 'element'
   const buried = keterbenaman(molecule.xyz)
   const identity = molecule.atomName && molecule.resSeq
-    ? { residue: molecule.residue, atomName: molecule.atomName, chain: molecule.chain, resSeq: molecule.resSeq }
+    ? { residue: molecule.residue, atomName: molecule.atomName, chain: molecule.chain, resSeq: molecule.resSeq, iCode: molecule.iCode }
     : undefined
   const bonds = sticks ? ikatanKovalen(molecule.element, molecule.xyz, identity) : new Uint32Array(0)
   const material = new THREE.MeshStandardMaterial({ roughness: sticks ? 0.32 : 0.55, metalness: 0 })

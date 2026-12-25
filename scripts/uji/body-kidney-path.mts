@@ -119,7 +119,8 @@ for (const cell of cells) {
 }
 assert.equal(cells.find((c) => c.system === 'urinary' && c.column === 'jaringan')?.status, 'belum-ada')
 assert.equal(cells.find((c) => c.system === 'urinary' && c.column === 'organel')?.status, 'belum-teruji')
-assert.equal(summary.counts.teruji, 0, 'tidak ada sel yang boleh disebut teruji tanpa bukti browser nyata pada SHA yang tercatat')
+for (const cell of cells.filter((c) => c.status === 'teruji')) assert.match(cell.note, /Uji browser [0-9a-f]{8} \(1440x900 dan 390x844\)/, `${cell.system}/${cell.column}: teruji tanpa SHA uji browser`)
+assert.deepEqual(cells.filter((c) => c.status === 'teruji').map((c) => `${c.system}/${c.column}`).sort(), ['digestive/protein', 'musculoskeletal/protein', 'sensory-ent/protein', 'urinary/protein'], 'sel teruji hanya yang dibuka body-organ-proteins-journey')
 assert.deepEqual(computeMultiscaleCoverageLedger().viewableSystemScale.counts, summary.counts)
 
 console.log(`jalur ginjal: ${counts.tersedia}/${counts.total} langkah beraset, ${counts.kosong} kosong dengan alasan`)

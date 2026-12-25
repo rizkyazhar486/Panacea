@@ -34,11 +34,13 @@ export function RenalPathStart({ onStart }: { onStart: () => void }) {
 
 interface RenalPathPanelProps {
   active: RenalStepId
+  /** Name of the molecule on the stage when it is not the one this path describes. */
+  otherMolecule?: string | null
   onStep: (step: RenalStep) => void
   onBack: () => void
 }
 
-export function RenalPathPanel({ active, onStep, onBack }: RenalPathPanelProps) {
+export function RenalPathPanel({ active, otherMolecule, onStep, onBack }: RenalPathPanelProps) {
   const counts = renalPathCounts()
   const current = RENAL_PATH.find((s) => s.id === active) ?? RENAL_PATH[0]
   return (
@@ -47,6 +49,7 @@ export function RenalPathPanel({ active, onStep, onBack }: RenalPathPanelProps) 
         <div style={eyebrow}>Jalur ginjal · {counts.tersedia} dari {counts.total} langkah punya aset</div>
         <h3 id="renal-path-title" lang="id" style={{ margin: '4px 0 0', fontSize: 16, fontWeight: 800, color: TONE.text }}>{current.label}</h3>
         <p lang="id" data-renal-step-note={current.id} style={paragraph}>{current.note}</p>
+        {otherMolecule && <p lang="id" data-renal-other-molecule style={paragraph}>Di panggung sekarang: {otherMolecule}, bukan ATP. Teks langkah ini tentang ATP.</p>}
       </div>
       <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
         {RENAL_PATH.map((step, i) => {
