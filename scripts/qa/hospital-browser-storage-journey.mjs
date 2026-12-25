@@ -6,7 +6,8 @@
 //   3. muat ulang: rekam kembali dari server, bukan dari peramban;
 //   4. jaringan putus: tulisan tertahan di memori, layar menyebutnya, disk tetap bersih, lalu terkirim saat tersambung;
 //   5. logout: dokter lain di tab yang sama tidak melihat pasien, SOAP atau vital sesi sebelumnya;
-//   6. jawaban API memakai Cache-Control: no-store.
+//   6. jawaban API memakai Cache-Control: no-store;
+//   7. peramban tidak bisa mengirim data langsung ke host selain aplikasi dan API-nya (penerima sintetis di loopback).
 // QA_PROFIL=public (kontrol kepekaan): langkah yang sama HARUS menemukan penanda di peramban. Bila tidak, alat ukur
 //   ini buta dan hasil hijau mode RS tidak berarti.
 //
@@ -14,6 +15,7 @@
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
 
 const pw = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const chromium = pw.chromium ?? pw.default.chromium
@@ -54,6 +56,12 @@ assert.equal((await call('POST', '/api/owner/staff-assignments', owner.token, { 
 assert.equal((await call('POST', '/api/clinical/patient', dokterA.token, { patient: { id: PID, name: NAMA, sex: 'L', dob: '1980-01-01', mrn: 'RS-SINTETIS-1', heightCm: 170, weightKg: 70, allergies: [], chronicConditions: [], riskFlags: [], avatarColor: '#00BF63' } })).status, 200, 'pasien sintetis')
 const rekamServer = async () => JSON.stringify((await call('GET', `/api/clinical/records/${PID}`, dokterA.token)).json)
 const klinisServer = async () => JSON.stringify((await call('GET', '/api/clinical', dokterA.token)).json)
+
+// Pihak ketiga tiruan: menerima dari asal mana pun, jadi yang menahan hanya kebijakan aplikasi.
+const diterima = []
+const pihakKetiga = createServer((req, res) => { let b = ''; req.on('data', (c) => { b += c }); req.on('end', () => { if (req.method !== 'OPTIONS') diterima.push(b); res.writeHead(200, { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }).end('ok') }) })
+await new Promise((ok) => pihakKetiga.listen(0, '127.0.0.1', ok))
+const LUAR = `http://127.0.0.1:${pihakKetiga.address().port}/unggah`
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, headless: true, args: ['--no-sandbox'] })
 let failed = null
@@ -131,6 +139,27 @@ try {
     return d
   })
 
+  await step(RS ? 'peramban tidak bisa mengirim data langsung ke pihak ketiga; API tetap terjangkau' : 'kontrol: build publik MEMANG bisa mengirim ke pihak ketiga, jadi alat ukur peka', async () => {
+    await buka('/clinical/patients')
+    await page.getByText(NAMA).first().waitFor({ timeout: 60000 })
+    const hasil = await page.evaluate(async ([luar, api, isi]) => {
+      const coba = async (f) => { try { return (await f()) ? 'terkirim' : 'ditolak' } catch { return 'ditolak' } }
+      const xhr = () => new Promise((ok) => { const x = new XMLHttpRequest(); x.onload = () => ok(true); x.onerror = () => ok(false); x.open('POST', luar); x.send(`${isi}-xhr`) })
+      return {
+        fetch: await coba(async () => (await fetch(luar, { method: 'POST', body: `${isi}-fetch` })).ok),
+        xhr: await coba(xhr),
+        beacon: await coba(async () => navigator.sendBeacon(luar, `${isi}-beacon`)),
+        api: await coba(async () => (await fetch(`${api}/api/health`)).ok),
+      }
+    }, [LUAR, API, SOAP])
+    await page.waitForTimeout(1000)
+    assert.equal(hasil.api, 'terkirim', 'API aplikasi harus tetap terjangkau')
+    const sampaiLuar = diterima.filter((b) => b.includes(SOAP)).length
+    if (RS) assert.equal(sampaiLuar, 0, `${sampaiLuar} kiriman sampai ke pihak ketiga`)
+    else assert.equal(sampaiLuar, 3, `alat ukur buta: hanya ${sampaiLuar} kiriman sampai`)
+    return { ...hasil, sampaiKePihakKetiga: sampaiLuar }
+  })
+
   if (RS) {
     await step('jawaban API klinis memakai no-store', async () => {
       const r = await call('GET', '/api/clinical', dokterA.token)
@@ -192,7 +221,7 @@ try {
     console.error('LAYAR SAAT GAGAL', page.url(), (await page.locator('body').innerText().catch(() => '')).slice(0, 2500))
     throw e
   }
-} catch (e) { failed = e; console.error(e) } finally { await browser.close() }
+} catch (e) { failed = e; console.error(e) } finally { await browser.close(); pihakKetiga.close(); pihakKetiga.closeAllConnections() }
 writeFileSync(OUT, JSON.stringify({ profil: PROFIL, lulus: !failed, langkah: results }, null, 2))
 for (const r of results) console.log(r.ok ? 'PASS' : 'FAIL', r.step, r.detail ? JSON.stringify(r.detail) : '')
 process.exit(failed ? 1 : 0)
