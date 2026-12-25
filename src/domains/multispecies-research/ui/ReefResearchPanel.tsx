@@ -19,7 +19,7 @@ const HEAD = 'cursor-pointer min-h-11 py-2 text-sm font-bold text-neutral-900 da
 const pct = (v: number) => `${v.toFixed(1)}%`
 
 const Tag = ({ of }: { of: TruthClass }) => (
-  <span title={TRUTH_CLASSES[of]} className="inline-block rounded-full border border-neutral-400 px-2 text-xs font-semibold capitalize text-neutral-700 dark:border-white/30 dark:text-neutral-200">{of}</span>
+  <span title={TRUTH_CLASSES[of]} className="inline-block rounded-full border border-neutral-400 px-2 text-xs font-semibold capitalize text-neutral-700 dark:border-white/20 dark:text-neutral-200">{of}</span>
 )
 
 export default function ReefResearchPanel() {
@@ -74,7 +74,7 @@ export default function ReefResearchPanel() {
         <button type="button" className={BUTTON} onClick={() => setView(view === 'side' ? 'above' : 'side')}>{view === 'side' ? 'See from above' : 'See from the side'}</button>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(300px,1fr)]">
         <figure className="min-w-0 space-y-2">
           <ReefPlotViewer shares={shares} view={view} label={`Drawn ${PLOT_METRES} by ${PLOT_METRES} metre reef plot with ${pct(shares[0])} stony coral, matching the ${entry.year} survey`} />
           <figcaption className={NOTE}><Tag of="simulated" /> The share of each colour matches the {entry.year} survey. Where the colonies sit and how they look is drawn, not measured.</figcaption>
@@ -123,7 +123,7 @@ export default function ReefResearchPanel() {
           <p>{SOURCE.acquisition} Cover is coral points divided by all valid points. The range uses the standard error for sites drawn at random from {FGB_GRID_CELLS} grid cells.</p>
           <ul className="list-disc space-y-1 pl-5">{SOURCE.limitations.map((l) => <li key={l}>{l}</li>)}</ul>
           <p>Not recorded: {NOT_RECORDED.join(', ')}. {researchAccess('read-site-position').reason}</p>
-          <dl className="grid gap-1 sm:grid-cols-[auto_1fr] sm:gap-x-4">{Object.entries(REEF_STATUS).map(([k, v]) => <div key={k} className="contents"><dt className="font-semibold capitalize">{k.replace(/([A-Z])/g, ' $1').toLowerCase()}</dt><dd>{v}</dd></div>)}</dl>
+          <dl className="space-y-1">{Object.entries(REEF_STATUS).map(([k, v]) => <div key={k}><dt className="inline font-semibold capitalize">{k.replace(/([A-Z])/g, ' $1').toLowerCase()}: </dt><dd className="inline">{v}</dd></div>)}</dl>
           <p>{SOURCE.licence} {SOURCE.allowedUse}</p>
           <p className="break-words">{SOURCE.attribution}</p>
           <p><a className="font-semibold underline" href={SOURCE.sourceUrl} target="_blank" rel="noreferrer">Open the NOAA archive</a></p>

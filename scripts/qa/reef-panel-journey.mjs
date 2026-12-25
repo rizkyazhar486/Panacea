@@ -66,13 +66,14 @@ try {
     must(evidence.record.sites.length === 60 && /^[0-9a-f]{64}$/.test(evidence.digest), 'the evidence file is incomplete')
 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
-    const small = await panel.locator('button').evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height < 44).length)
+    // Layout height: the app shrinks a button for a moment while it is pressed.
+    const small = await panel.locator('button').evaluateAll((els) => els.map((e) => [e.textContent, e.offsetHeight]).filter(([, h]) => h < 44))
     const result = { device: device.name, openMs, buildMs: builds, overflow, small, errors, sent }
     results.push(result)
     console.log(JSON.stringify(result))
     must(builds.every((b) => b > 0 && b < device.buildLimitMs), `building the reef took ${builds.join(', ')} ms`)
     must(overflow <= 2, `the page is ${overflow}px too wide`)
-    must(small === 0, `${small} buttons are too small to tap`)
+    must(small.length === 0, `too small to tap: ${JSON.stringify(small)}`)
     must(sent.length === 0, `the panel sent data: ${sent.join(' | ')}`)
     must(errors.filter((m) => !/ResizeObserver loop/.test(m)).length === 0, `page errors: ${errors.join(' | ')}`)
     await context.close()

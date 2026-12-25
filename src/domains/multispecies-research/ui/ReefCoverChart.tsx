@@ -1,5 +1,7 @@
 import type { TimelineEntry } from '../engine/surveyTimeline.ts'
 
+/** One series, one blue that keeps 3:1 contrast on both the light and the dark page. */
+const MARK = '#338ced'
 const W = 640, H = 210, LEFT = 38, RIGHT = 14, TOP = 12, BOTTOM = 34
 const y = (pct: number) => TOP + (1 - pct / 100) * (H - TOP - BOTTOM)
 
@@ -21,13 +23,13 @@ export function ReefCoverChart({ timeline, active, onPick }: { timeline: readonl
         if (t.kind === 'no-survey') return <text key={t.year} x={x(i)} y={H - 14} textAnchor="middle" fontSize={12} fill="currentColor" opacity={0.55}>–<title>{t.year}: no survey</title></text>
         const c = t.groups[0], range = c.range95 ?? [c.mean, c.mean], on = i === active
         return (
-          <g key={t.year} className="cursor-pointer text-[#257de0] dark:text-[#338ced]" onClick={() => onPick(i)}>
+          <g key={t.year} className="cursor-pointer text-neutral-900 dark:text-white" onClick={() => onPick(i)}>
             <title>{`${t.year}: ${c.mean.toFixed(1)}%, 95% range ${range[0].toFixed(1)} to ${range[1].toFixed(1)}%, ${t.sites} sites`}</title>
             <rect x={x(i) - 21} y={TOP} width={42} height={H - TOP} fill="transparent" />
-            <line x1={x(i)} x2={x(i)} y1={y(range[1])} y2={y(range[0])} stroke="currentColor" strokeWidth={2} />
-            <circle cx={x(i)} cy={y(c.mean)} r={on ? 7 : 5} fill="currentColor" className="stroke-white dark:stroke-neutral-900" strokeWidth={2} />
-            {on && <text x={x(i)} y={y(range[1]) - 8} textAnchor="middle" fontSize={14} fontWeight={700} className="fill-neutral-900 dark:fill-white">{c.mean.toFixed(0)}%</text>}
-            <text x={x(i)} y={H - 14} textAnchor="middle" fontSize={13} fontWeight={on ? 700 : 400} className="fill-neutral-700 dark:fill-neutral-200">{t.year}</text>
+            <line x1={x(i)} x2={x(i)} y1={y(range[1])} y2={y(range[0])} stroke={MARK} strokeWidth={2} />
+            <circle cx={x(i)} cy={y(c.mean)} r={on ? 7 : 5} fill={MARK} />
+            {on && <text x={x(i)} y={y(range[1]) - 8} textAnchor="middle" fontSize={14} fontWeight={700} fill="currentColor">{c.mean.toFixed(0)}%</text>}
+            <text x={x(i)} y={H - 14} textAnchor="middle" fontSize={13} fontWeight={on ? 700 : 400} fill="currentColor">{t.year}</text>
           </g>
         )
       })}

@@ -5,6 +5,7 @@ import { buatRendererAman, tandaiTanpaWebgl } from '../../../lib/rendererAman'
 import { buildReefPlot, PLOT_KINDS, PLOT_METRES } from '../engine/reefPlot.ts'
 import { PLOT_COLORS } from './plotColors.ts'
 
+const WATER = '#06283d'
 export type ReefView = 'side' | 'above'
 const EYE: Record<ReefView, readonly [number, number, number]> = { side: [7.4, 5.8, 9.4], above: [0, 12.5, 0.01] }
 
@@ -25,8 +26,8 @@ export function ReefPlotViewer({ shares, view, label }: { shares: readonly numbe
     el.appendChild(renderer.domElement)
 
     const scene = new THREE.Scene()
-    scene.background = new THREE.Color(0x06283d)
-    scene.fog = new THREE.Fog(0x06283d, 11, 25)
+    scene.background = new THREE.Color(WATER)
+    scene.fog = new THREE.Fog(WATER, 11, 25)
     scene.add(new THREE.HemisphereLight(0xbfe9ff, 0x12303a, 1.7))
     const sun = new THREE.DirectionalLight(0xfff3dc, 2.6)
     sun.position.set(5, 9, 3)
@@ -111,5 +112,5 @@ export function ReefPlotViewer({ shares, view, label }: { shares: readonly numbe
     s.draw()
   }, [view])
 
-  return <div ref={box} role="img" aria-label={label} data-reef-plot className="min-h-[260px] w-full overflow-hidden rounded-2xl bg-[#06283d]" />
+  return <div ref={box} role="img" aria-label={label} data-reef-plot className="w-full overflow-hidden rounded-2xl" style={{ minHeight: 260, background: WATER }} />
 }
