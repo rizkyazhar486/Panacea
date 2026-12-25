@@ -204,14 +204,14 @@ async function printImage(browser, file, width) {
   console.log(`==ATLAS-END ${name}==`)
 }
 
-/** A screen point where the 3D canvas itself is on top, so a real drag reaches the camera. */
+/** A screen point where the 3D canvas itself is on top, with room for a fingertip around it, so a real drag reaches the camera. */
 const canvasPoint = (page) => page.evaluate(() => {
   const canvas = document.querySelector('[data-body3d-camera] canvas')
   const box = canvas?.getBoundingClientRect()
   if (!box) return null
   for (const fy of [0.5, 0.4, 0.3, 0.6, 0.2]) for (const fx of [0.5, 0.4, 0.6, 0.3]) {
     const x = box.left + box.width * fx, y = box.top + box.height * fy
-    if (document.elementFromPoint(x, y) === canvas) return { x, y }
+    if ([[0, 0], [-22, 0], [22, 0], [0, -22], [0, 22]].every(([dx, dy]) => document.elementFromPoint(x + dx, y + dy) === canvas)) return { x, y }
   }
   return null
 })
@@ -227,9 +227,18 @@ async function orbit(page, screen) {
     await page.mouse.up()
     return
   }
+  // What the page receives is kept, so a drag that does nothing can be told from one that never arrived.
+  await page.evaluate(() => {
+    window.__touchLog = []
+    const note = (e) => window.__touchLog.push(`${e.type}@${Math.round(e.clientX)},${Math.round(e.clientY)}>${e.target?.tagName}`)
+    for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) window.addEventListener(type, note, { capture: true })
+  })
   const cdp = await page.context().newCDPSession(page)
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] })
-  for (const p of steps) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [p] })
+  for (const p of steps) {
+    await page.waitForTimeout(40)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [p] })
+  }
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   await cdp.detach()
 }
@@ -270,7 +279,8 @@ async function backRestoresView(page, screen, result) {
   const before = await settledCamera(page)
   await orbit(page, screen)
   const left = await settledCamera(page)
-  assert.ok(apart(before, left) > 0.01, `the drag moved the camera (${apart(before, left).toFixed(4)} m)`)
+  const touches = await page.evaluate(() => (window.__touchLog ?? []).slice(-12).join(' '))
+  assert.ok(apart(before, left) > 0.01, `the drag moved the camera only ${apart(before, left).toFixed(4)} m; the page received: ${touches || 'a mouse drag'}`)
   await page.screenshot({ animations: 'disabled', path: `${OUT}/ours-${screen.name}-back-1-left.png` })
   result.backRestores = { turnedBy: apart(before, left), ways: [] }
   for (const [way, back] of [
@@ -440,6 +450,7 @@ async function journey(browser, screen) {
     result.failure = String(error.message)
     result.failurePage = { url: page.url(), facts: await page.locator('[data-atlas-key-facts]').evaluateAll((n) => n.map((x) => x.getAttribute('data-atlas-key-facts'))).catch(() => []) }
     await page.screenshot({ path: `${OUT}/failure-${screen.name}.png` }).catch(() => {})
+    await printImage(browser, `${OUT}/failure-${screen.name}.png`, screen.isMobile ? 390 : 1100).catch(() => {})
     console.log(`atlas-graph FAILURE ${screen.name}: ${result.failure} ${JSON.stringify(result.failurePage)}`)
   } finally {
     result.pageErrors = errors
