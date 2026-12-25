@@ -113,10 +113,12 @@ export function UnifiedBodyWorkspace() {
   const isCharacter = activeKey === 'character'
   const showAtlas = activeKey === 'body'
   const primaryViews = VIEWS.filter((view) => PRIMARY_VIEW_KEYS.has(view.key))
+  const primarySelected = PRIMARY_VIEW_KEYS.has(activeKey)
   const secondaryViews = VIEWS.filter((view) => !PRIMARY_VIEW_KEYS.has(view.key))
   const secondaryValue = secondaryViews.some((view) => view.key === activeKey) ? activeKey : ''
   const workspaceRailRef = useRef<HTMLDivElement | null>(null)
   const [infoOpen, setInfoOpen] = useState(false)
+  const [focusedPrimaryKey, setFocusedPrimaryKey] = useState<BodyView | null>(null)
   const [compModalOpen, setCompModalOpen] = useState(false)
   const [toolsModalOpen, setToolsModalOpen] = useState(false)
 
@@ -180,6 +182,9 @@ export function UnifiedBodyWorkspace() {
               <div
                 role="tablist"
                 aria-label="Your Body workspace"
+                onBlur={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) setFocusedPrimaryKey(null)
+                }}
                 data-one-shape="aria"
                 className="inline-flex shrink-0 items-center gap-1 rounded-full p-1"
                 style={{
@@ -196,7 +201,30 @@ export function UnifiedBodyWorkspace() {
                       type="button"
                       data-pmd-native="true"
                       role="tab"
+                      id={`body-workspace-tab-${view.key}`}
+                      aria-controls="body-workspace-panel"
                       aria-selected={selected}
+                      tabIndex={(focusedPrimaryKey
+                        ? focusedPrimaryKey === view.key
+                        : selected || (!primarySelected && view.key === primaryViews[0]?.key)) ? 0 : -1}
+                      onFocus={() => setFocusedPrimaryKey(view.key)}
+                      onKeyDown={(event) => {
+                        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+                        const tabs = Array.from(event.currentTarget.closest('[role="tablist"]')?.querySelectorAll<HTMLButtonElement>('button[role="tab"]') ?? [])
+                        const current = tabs.indexOf(event.currentTarget)
+                        if (current < 0) return
+                        let next: number
+                        if (event.key === 'ArrowRight') next = (current + 1) % tabs.length
+                        else if (event.key === 'ArrowLeft') next = (current + tabs.length - 1) % tabs.length
+                        else if (event.key === 'Home') next = 0
+                        else if (event.key === 'End') next = tabs.length - 1
+                        else return
+                        event.preventDefault()
+                        // Manual activation: heavy Body tools load only on the native
+                        // Enter/Space click, not while a keyboard user explores tabs.
+                        tabs[next].focus({ preventScroll: true })
+                        tabs[next].scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+                      }}
                       onClick={() => select(view)}
                       className="min-h-[44px] shrink-0 snap-start cursor-pointer rounded-full px-3.5 text-xs font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40"
                       style={
@@ -340,7 +368,14 @@ export function UnifiedBodyWorkspace() {
         </div>
       </section>
 
-      <section role="tabpanel" aria-label={active.label} className="min-w-0 space-y-3">
+      <section
+        id="body-workspace-panel"
+        role={primarySelected ? 'tabpanel' : 'region'}
+        aria-labelledby={primarySelected ? `body-workspace-tab-${activeKey}` : undefined}
+        aria-label={primarySelected ? undefined : active.label}
+        tabIndex={primarySelected ? 0 : undefined}
+        className="min-w-0 space-y-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+      >
         {showAtlas ? (
           <section aria-label="Body atlas" data-body-stage="v1" className="dark rounded-[24px] border border-white/[.075] bg-[#020306]">
             <Suspense fallback={<Loader exposure />}><BodyAtlasStage /></Suspense>
