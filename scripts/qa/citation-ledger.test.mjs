@@ -219,7 +219,7 @@ test('audit: entri ledger yang tidak dikutip siapa pun ditolak', () => {
 })
 
 // Plafon utang: jumlah pengenal yang belum diverifikasi. HANYA BOLEH DITURUNKAN, seiring verifikasi berjalan.
-const DEBT_CEILING = 248
+const DEBT_CEILING = 244
 
 test('repo nyata: ledger sah, setiap sitasi terdaftar dan terikat, utang tidak melebihi plafon', () => {
   const root = fileURLToPath(new URL('../..', import.meta.url))

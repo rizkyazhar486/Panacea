@@ -38,7 +38,7 @@ test('descendants honour depth bound; common ancestor of RyR2 and L-type channel
 
 test('typed relations resolve their references and carry evidence grade', () => {
   const rel = relationsOf(G.graph, 'pcg:ryanodine_receptor_2')
-  assert.deepEqual(rel.map((r) => r.edge.type).sort(), ['encoded_by', 'participates_in'])
+  assert.deepEqual(rel.map((r) => `${r.edge.type} ${r.edge.to}`).sort(), ['encoded_by pcg:gene_ryr2', 'participates_in pcg:calcium_induced_calcium_release', 'participates_in pcg:excitation_contraction_coupling'])
   assert.ok(rel.every((r) => r.references.length > 0 && r.edge.grade === 'established'))
 })
 

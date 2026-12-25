@@ -40,6 +40,8 @@ export interface ScientificReference {
   doi?: string
   /** PubMed id. Must also be listed in governance/LITERATURE_CITATION_LEDGER.json. */
   pmid?: string
+  /** NCBI Gene id. */
+  ncbiGene?: string
   url?: string
   license: string
   verification: ReferenceVerification

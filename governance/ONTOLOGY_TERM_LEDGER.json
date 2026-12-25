@@ -153,6 +153,7 @@
     {"id":"GO:0042470","name":"melanosome","synonyms":[]},
     {"id":"GO:0042599","name":"lamellar body","synonyms":["lamellar granule","membrane-coating granule"]},
     {"id":"GO:0060048","name":"cardiac muscle contraction","synonyms":["heart muscle contraction"]},
+    {"id":"GO:1990584","name":"cardiac Troponin complex","synonyms":[]},
     {"id":"UBERON:0000006","name":"islet of Langerhans","synonyms":["pancreatic insula","pancreatic islet"]},
     {"id":"UBERON:0000010","name":"peripheral nervous system","synonyms":["pars peripherica","systema nervosum periphericum"]},
     {"id":"UBERON:0000029","name":"lymph node","synonyms":[]},

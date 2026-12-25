@@ -61,6 +61,8 @@ export type VerticalRepresentationKind =
 
 export interface VerticalBiologicalNode {
   id: string
+  /** Concept of the biological concept graph that this step shows. */
+  conceptId?: string
   label: string
   scale: BiologicalScale
   status: 'implemented'

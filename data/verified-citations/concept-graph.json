@@ -96,7 +96,7 @@
       "checkedOn": "2026-12-25",
       "source": "https://storage.googleapis.com/public-download-files/hgnc/tsv/tsv/hgnc_complete_set.txt",
       "version": "sha256:fc4222387a3a348f28f535ceb61155ac4924812ce980af51b7a36c9db09a2165",
-      "found": "RYR2 HGNC:10484, CACNA1C HGNC:1390 and ATP2A2 HGNC:812 are approved symbols."
+      "found": "RYR2 HGNC:10484, CACNA1C HGNC:1390, ATP2A2 HGNC:812 and TNNC1 HGNC:11943 are approved symbols."
     },
     "ref:hgnc-chrna1": {
       "level": "record",
@@ -160,6 +160,48 @@
       "source": "https://shop.elsevier.com/books/guyton-and-hall-text-book-of-medical-physiology/hall/978-0-323-59712-8",
       "version": "14th edition, ISBN 9780323597128",
       "found": "The publisher's contents list chapters 26, 27 and 28 as now cited. The graph named chapter 26 differently before."
+    },
+    "ref:gambardella-2018": {
+      "level": "abstract",
+      "checkedOn": "2026-12-25",
+      "source": "https://pubmed.ncbi.nlm.nih.gov/28956314/",
+      "version": "PMID 28956314",
+      "found": "Title, authors, journal, year, pages and DOI match. The abstract covers the systems of cardiac calcium handling in excitation-contraction coupling."
+    },
+    "ref:lu-pu-2020": {
+      "level": "abstract",
+      "checkedOn": "2026-12-25",
+      "source": "https://pubmed.ncbi.nlm.nih.gov/32661902/",
+      "version": "PMID 32661902",
+      "found": "Title, authors, journal, year, pages and DOI match. The abstract covers the dyad, the junctional sarcoplasmic reticulum, ryanodine receptors and calcium-induced calcium release."
+    },
+    "ref:crocini-2021": {
+      "level": "abstract",
+      "checkedOn": "2026-12-25",
+      "source": "https://pubmed.ncbi.nlm.nih.gov/34745372/",
+      "version": "PMID 34745372",
+      "found": "Title, authors, journal, year, pages and DOI match. The abstract covers sarcomere composition, activation and force. PubMed lists a published correction, PMID 38737206."
+    },
+    "ref:ragusa-2024": {
+      "level": "abstract",
+      "checkedOn": "2026-12-25",
+      "source": "https://pubmed.ncbi.nlm.nih.gov/39211905/",
+      "version": "PMID 39211905",
+      "found": "Title, authors, journal, year, pages and DOI match. The abstract covers the three troponin subunits, their gene expression and calcium sensitivity."
+    },
+    "ref:ncbi-gene-ryr2": {
+      "level": "record",
+      "checkedOn": "2026-12-25",
+      "source": "https://storage.googleapis.com/public-download-files/hgnc/tsv/tsv/hgnc_complete_set.txt",
+      "version": "sha256:fc4222387a3a348f28f535ceb61155ac4924812ce980af51b7a36c9db09a2165",
+      "found": "HGNC lists NCBI Gene id 6262 for RYR2."
+    },
+    "ref:ncbi-gene-tnnc1": {
+      "level": "record",
+      "checkedOn": "2026-12-25",
+      "source": "https://storage.googleapis.com/public-download-files/hgnc/tsv/tsv/hgnc_complete_set.txt",
+      "version": "sha256:fc4222387a3a348f28f535ceb61155ac4924812ce980af51b7a36c9db09a2165",
+      "found": "HGNC lists NCBI Gene id 7134 for TNNC1."
     }
   }
 }
