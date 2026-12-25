@@ -9,6 +9,8 @@ on:
       - 'scripts/qa/f2-audit-route.mjs'
       - 'scripts/qa/f2-audit-route.test.mjs'
       - 'scripts/qa/f2-audit-route-browser.fixture.mjs'
+      - 'scripts/qa/f2-for-you-touch.fixture.mjs'
+      - 'scripts/qa/f2-harian-selected-contrast.fixture.mjs'
       - 'scripts/qa/perf-audit.mjs'
       - 'scripts/qa/perf-page-sample.mjs'
       - 'scripts/qa/perf-page-sample.test.mjs'
@@ -91,6 +93,8 @@ jobs:
           rc=0
           node --test scripts/qa/f2-audit-route.test.mjs || rc=1
           node scripts/qa/f2-audit-route-browser.fixture.mjs || rc=1
+          QA_OUT="$RUNNER_TEMP/f2-for-you-touch-evidence.json" QA_URL=http://localhost:5190/ node scripts/qa/f2-for-you-touch.fixture.mjs || rc=1
+          QA_OUT="$RUNNER_TEMP/f2-harian-selected-contrast-evidence.json" node scripts/qa/f2-harian-selected-contrast.fixture.mjs || rc=1
           QA_OUT="$RUNNER_TEMP/daily-quote-layout-evidence.json" QA_URL=http://localhost:5190/ node scripts/qa/daily-quote-layout.mjs || rc=1
           UX_BASELINE=governance/UX_AUDIT_BASELINE.json QA_URL=http://localhost:5190/ node scripts/qa/ux-audit.mjs || rc=1
           node scripts/qa/kontras-ukur.fixture.mjs || rc=1
@@ -115,6 +119,8 @@ jobs:
             ${{ runner.temp }}/keyboard-evidence.json
             ${{ runner.temp }}/screenshot-grid-evidence.json
             ${{ runner.temp }}/daily-quote-layout-evidence.json
+            ${{ runner.temp }}/f2-for-you-touch-evidence.json
+            ${{ runner.temp }}/f2-harian-selected-contrast-evidence.json
             ${{ runner.temp }}/theme-shots
   perf-audit:
     # Audit performa terukur pada BUILD PRODUKSI: GERBANG ratchet byte JS + request per rute (governance/PERF_BASELINE.json); TBT/LCP/CLS laporan: metodologi dan batas di scripts/qa/perf-audit.mjs. Job terpisah agar tidak memperlambat ux-audit.
