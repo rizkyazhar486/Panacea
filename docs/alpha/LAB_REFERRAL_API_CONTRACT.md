@@ -63,8 +63,23 @@ Code: `server/src/modules/clinicalSafety/`. Tests: `server/uji/clinicalSafety*.u
 | `POST /api/safety-events/:id/assign` | `{ownerId?, due?, reason}` |
 | `GET /api/safety-obligations?patientId=` | `{obligations, clinicians}` |
 
+## Deterioration surveillance (`CLINICAL_SURVEILLANCE=on`, default off)
+Code: `domain/surveillance.ts`, `service/surveillanceService.ts`, `http/surveillanceRoutes.ts`. Tests: `server/uji/clinicalSurveillance*.uji.ts`. Policy `surveillance-1`, `clinically_reviewed = false`.
+- **Plan**: a care-team clinician sets the measurements, interval, its `basis` and an end time. The server supplies no default interval. One active plan per patient.
+- **Score**: NEWS2 (SpO2 scale 1) only when a clinician recorded age 16 or over, not pregnant and no hypercapnic oxygen target. Anything unknown means not eligible and no score. An incomplete set gives no score, only a lower bound that may raise an alert, never reassure.
+- **Alerts**: score 7 or more is level 4; 5 to 6, or one parameter at 3, is level 2; a personal limit, a rise the clinician defined, or a recorded concern also raises an event. This mapping awaits an independent clinician.
+- **Missed**: a sweep at start and every 60 seconds opens an event when no complete observation arrived in the interval, when a due time passes, or when a plan ends unreviewed. `GET` returns `on` and `lastSweepAt`, so "off" or "stale" cannot look like "no problem".
+- **Patients** see only `careTeamAlerted`, never a score. Notifications carry no patient data.
+
+| Method & path | Body |
+|---|---|
+| `POST /api/monitoring-plans` | `{patientId, reason, basis, measurements, everyMinutes, until, eligibility, limits?, reviewIfScoreRisesBy?}` |
+| `GET /api/monitoring-plans?patientId=` | |
+| `POST /api/monitoring-plans/:id/observations` | `{id, takenAt, ...measurements, concern?}` |
+| `POST /api/monitoring-plans/:id/end` | `{reason}` |
+
 ## Not done / open
-- Detection: nothing here notices deterioration by itself; a person must record it. Overdue items are shown, not pushed on a timer.
+- Detection is off by default and has no screen yet. Alerts are in-app only; nothing phones or messages anyone outside the app.
 - Referral refusal, handover and the critical-result flag have an API but no screen yet.
 - Competency and facility answers are the clinician's own statement; no verified registry exists yet.
 - Patient-facing delivery of the result message (B8) is recorded as evidence only (`communication`); sending is not implemented.

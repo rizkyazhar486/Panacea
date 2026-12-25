@@ -7,7 +7,7 @@ import type { SafetyEvent } from '../domain/safetyEvent.js'
 
 export interface SafetyUser { id: string; role: string }
 
-const STATUS_HTTP: Record<SafetyRejection, number> = {
+export const SAFETY_STATUS_HTTP: Record<SafetyRejection, number> = {
   'not-found': 404,
   forbidden: 403, 'role-not-permitted': 403, 'system-cannot-record': 403, 'clinician-not-authorized': 403, 'tenant-mismatch': 403, 'second-clinician-required': 403,
   'stale-status': 409, 'not-allowed-step': 409, 'time-before-last-entry': 409,
@@ -38,7 +38,7 @@ export function mountClinicalSafetyRoutes(app: Express, d: SafetyRouteDeps): voi
   const id = (req: Request) => String(req.params.id ?? '').slice(0, svc.MAX_ID)
   const tolak = (res: Response, u: SafetyUser, aksi: string, r: { reason: SafetyRejection; missing?: string[] }) => {
     d.audit(u, `${aksi}.rejected:${r.reason}`)
-    res.status(STATUS_HTTP[r.reason]).json({ error: r.reason, ...(r.missing ? { missing: r.missing } : {}) })
+    res.status(SAFETY_STATUS_HTTP[r.reason]).json({ error: r.reason, ...(r.missing ? { missing: r.missing } : {}) })
   }
   const balas = (res: Response, c: { u: SafetyUser; k: SafetyContext }, aksi: string, r: svc.SafetyResult<SafetyEvent>, sukses = 200) => {
     if (!r.ok) { tolak(res, c.u, aksi, r); return false }

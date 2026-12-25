@@ -438,7 +438,8 @@ assert.equal(memoriJejak.audit.length, 2, 'muat versi lengkap menghapus jejak au
   const rekamHasil = { id: 'lab-1', tenantId: 'praktik', patientId: 'p1', status: 'closed', item: { name: 'Hemoglobin', value: 13.2, collectedAt: '2026-10-09' }, provenance: { source: 'manual-entry', recordedBy: 'd1', recordedAt: '2026-10-10T08:00:00.000Z' }, trail: [{ seq: 1, subjectId: 'lab-1', actorId: 'd1', role: 'clinician', at: '2026-10-10T08:01:00.000Z', from: 'received', to: 'pending_review', prevHash: '0'.repeat(64), hash: 'h1' }], communication: { channel: 'phone', note: 'ok', at: '2026-10-10T08:02:00.000Z', by: 'd1' } }
   const rekamRujukan = { id: 'ref-1', tenantId: 'praktik', patientId: 'p1', status: 'requested', kind: 'lab', reason: 'cek', toFacility: 'Lab X', trail: [] }
   const rekamKejadian = { id: 'safety-1', tenantId: 'praktik', patientId: 'p1', status: 'open', level: 3, findings: 'Synthetic', owner: null, due: null, entries: [], trail: [] }
-  const denganHasil = { clinical: { ...klinis, hasilLab: { 'lab-1': rekamHasil, 'lab-2': { ...rekamHasil, id: 'lab-2', patientId: 'p2', status: 'received', trail: [] } }, rujukanKlinis: { 'ref-1': rekamRujukan }, kejadianKeselamatan: { 'safety-1': rekamKejadian } } }
+  const rencanaPantau = { 'monitor-1': { id: 'monitor-1', tenantId: 'praktik', patientId: 'p1', everyMinutes: 240, lastCompleteAt: null, missed: null, ended: null } }
+  const denganHasil = { clinical: { rencanaPantau, ...klinis, hasilLab: { 'lab-1': rekamHasil, 'lab-2': { ...rekamHasil, id: 'lab-2', patientId: 'p2', status: 'received', trail: [] } }, rujukanKlinis: { 'ref-1': rekamRujukan }, kejadianKeselamatan: { 'safety-1': rekamKejadian } } }
   const dbHasil = dbPalsu()
   await simpanIrisan(dbHasil, denganHasil)
   assert.equal(dbHasil.isi(KOLEKSI_IRISAN.hasilLab).length, 2, 'hasil lab tidak punya dokumen sendiri di irisan')
@@ -449,6 +450,7 @@ assert.equal(memoriJejak.audit.length, 2, 'muat versi lengkap menghapus jejak au
   assert.deepEqual(muatHasil?.data.clinical?.hasilLab?.['lab-1'], rekamHasil, 'hasil lab berubah setelah simpan/muat (jejak audit harus utuh)')
   assert.deepEqual(muatHasil?.data.clinical?.rujukanKlinis, { 'ref-1': rekamRujukan })
   assert.deepEqual(muatHasil?.data.clinical?.kejadianKeselamatan, { 'safety-1': rekamKejadian }, 'kejadian keselamatan hilang di irisan Mongo')
+  assert.deepEqual(muatHasil?.data.clinical?.rencanaPantau, rencanaPantau, 'rencana pemantauan hilang di irisan Mongo')
   assert.equal(Object.keys(muatHasil?.data.clinical?.hasilLab ?? {}).length, 2)
   // Restart penuh: keadaan memori dipasang ulang dari irisan, lalu disimpan lagi tanpa kehilangan apa pun.
   const memori: Record<string, unknown> = {}
@@ -459,7 +461,7 @@ assert.equal(memoriJejak.audit.length, 2, 'muat versi lengkap menghapus jejak au
   const dbTanpa = dbPalsu()
   await simpanIrisan(dbTanpa, { clinical: klinis })
   const tanpa = (await muatIrisan(dbTanpa))?.data.clinical
-  assert.equal('hasilLab' in (tanpa ?? {}), false); assert.equal('rujukanKlinis' in (tanpa ?? {}), false); assert.equal('kejadianKeselamatan' in (tanpa ?? {}), false)
+  assert.equal('hasilLab' in (tanpa ?? {}), false); assert.equal('rujukanKlinis' in (tanpa ?? {}), false); assert.equal('kejadianKeselamatan' in (tanpa ?? {}), false); assert.equal('rencanaPantau' in (tanpa ?? {}), false)
   assert.deepEqual(tanpa, klinis)
   // Rekam yang dihapus dari memori ikut hilang dari irisan (tidak ada sisa yatim).
   const { 'lab-2': _hapus, ...sisa } = denganHasil.clinical.hasilLab

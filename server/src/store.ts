@@ -158,6 +158,7 @@ export interface Clinical {
   rujukanKlinis?: Record<string, import('./modules/labResults/service/labResultsService.js').RujukanRekam>
   /** Kejadian keselamatan klinis (modul clinicalSafety): kewajiban yang tetap ada sampai diselesaikan orang. */
   kejadianKeselamatan?: Record<string, import('./modules/clinicalSafety/domain/safetyEvent.js').SafetyEvent>
+  rencanaPantau?: Record<string, import('./modules/clinicalSafety/domain/surveillance.js').MonitoringPlan>
   /** Penugasan staf (perawat/lab) per pasien: patientId -> id akun staf. Tanpa penugasan, staf tidak melihat data pasien mana pun. */
   penugasanStaf?: Record<string, string[]>
   /** Kapan tim perawatan klinisi diisi awal dari jejak klinis (sekali saja; setelah itu hanya penugasan eksplisit). */
@@ -1868,6 +1869,13 @@ export function repoKejadianKeselamatan() {
     all: () => Object.values(ensureClinical().kejadianKeselamatan ?? {}),
   }
 }
+export function repoRencanaPantau() {
+  return {
+    get: (id: string) => { const m = ensureClinical().rencanaPantau; return m && Object.prototype.hasOwnProperty.call(m, id) ? m[id] : undefined },
+    put: (rec: import('./modules/clinicalSafety/domain/surveillance.js').MonitoringPlan) => { (ensureClinical().rencanaPantau ??= {})[rec.id] = rec; save() },
+    all: () => Object.values(ensureClinical().rencanaPantau ?? {}),
+  }
+}
 /** Klinisi (peran dokter saat ini) dalam tim perawatan pasien; staf perawat/lab tidak termasuk. */
 export function klinisiTimPerawatan(patientId: string): string[] {
   const p = ensureClinical().penugasanStaf ?? {}
@@ -1884,12 +1892,14 @@ export function saveEducation(patientId: string, sheet: any) {
 }
 // Tambah idempoten berdasarkan id butir: kiriman ulang dari antrean sinkron klien
 // (respons pertama hilang di jalan) tidak menggandakan data klinis.
-export function addVital(patientId: string, vital: any) {
+/** true = tersimpan baru; false = kiriman ulang yang sudah ada. */
+export function addVital(patientId: string, vital: any): boolean {
   const c = ensureClinical()
   const ada = c.vitals[patientId] ?? []
-  if (vital?.id && ada.some((v) => v?.id === vital.id)) return
+  if (vital?.id && ada.some((v) => v?.id === vital.id)) return false
   c.vitals[patientId] = [...ada, vital]
   save()
+  return true
 }
 export function addSupportive(patientId: string, r: any) {
   const c = ensureClinical()

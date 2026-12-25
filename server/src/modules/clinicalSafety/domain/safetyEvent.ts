@@ -40,7 +40,7 @@ export interface SafetyOwner { id: string; assignedBy: string; at: string }
 
 export interface SafetyEvent {
   id: string; tenantId: string; patientId: string; status: SafetyStatus
-  source: 'clinician' | 'nurse' | 'lab-staff' | 'close-override' | 'authority-override'
+  source: 'clinician' | 'nurse' | 'lab-staff' | 'close-override' | 'authority-override' | 'surveillance'
   level: SafetyLevel
   disposition: Disposition
   /** Temuan sebagaimana ditulis pelapor; server tidak menambah atau menafsirkannya. */
@@ -55,6 +55,10 @@ export interface SafetyEvent {
   owner: SafetyOwner | null
   /** Batas waktu hanya ada bila orang menetapkannya beserta dasarnya; server tidak mengarang batas. */
   due: { at: string; basis: string; by: string } | null
+  /** Hanya pada kejadian yang dibuka pemantauan. */
+  surveillance?: { planId: string; group: 'deterioration' | 'missed'; codes: string[] }
+  /** Batas waktu yang keterlambatannya sudah diberitahukan; batas baru memicu pemberitahuan baru. */
+  overdueAlertedFor?: string
   referralId: string | null
   entries: SafetyEntry[]
   resolution: { outcome: Resolution; note: string; at: string; by: string } | null
