@@ -1,3 +1,4 @@
+import './LabResultReview.css'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Prosa } from '../../components/Prosa'
 import { Link } from 'react-router-dom'
@@ -302,7 +303,7 @@ export function LabResultReview() {
               return (
                 <li
                   key={r.id}
-                  className={isDesktop ? 'list-none px-5 py-4 transition-colors hover:bg-black/[0.015] dark:hover:bg-white/[0.02]' : 'pmd-surface-card list-none p-4'}
+                  className={isDesktop ? 'list-none px-5 py-4 transition-colors pmd-lab-row-hover' : 'pmd-surface-card list-none p-4'}
                   style={isDesktop && idx > 0 ? { borderTop: '1px solid var(--separator)' } : undefined}
                 >
                   <div className={isDesktop ? 'grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] items-start gap-4' : 'space-y-3'}>
@@ -367,7 +368,7 @@ export function LabResultReview() {
                       className="mt-4 space-y-3 pt-4"
                       style={{ borderTop: '1px solid var(--separator)' }}
                     >
-                      <div className="grid gap-3 sm:grid-cols-[11rem_1fr]">
+                      <div className="grid gap-3 pmd-lab-communication-grid">
                         <label className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
                           Channel
                           <SearchableSelect
