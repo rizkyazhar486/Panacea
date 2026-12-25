@@ -2,6 +2,7 @@
 // dan memastikan rasio dinilai benar. Cacat yang dijaga: latar oklch() dibaca transparan -> jatuh ke latar halaman -> positif/negatif palsu.
 //   node scripts/qa/kontras-ukur.fixture.mjs      (PLAYWRIGHT_MODULE / CHROME opsional, sama dengan kontras-wcag.mjs)
 import { ukur } from './kontras-ukur.mjs'
+import { homeCtaContrastAudit } from './home-cta-contrast.fixture.mjs'
 const pw = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const chromium = pw.chromium ?? pw.default.chromium
 // Tiap kasus: id (muncul di pesan gagal), latar, warna teks, dan hasil yang diharapkan (true = harus GAGAL AA). Ambang AA teks normal 4.5:1.
@@ -32,6 +33,7 @@ try {
   const page = await (await browser.newContext({ viewport: { width: 800, height: 600 } })).newPage()
   await page.setContent(html)
   hasil = await page.evaluate(ukur)
+  await homeCtaContrastAudit(browser)
 } finally { await browser.close() }
 const masalah = []
 for (const k of KASUS) {

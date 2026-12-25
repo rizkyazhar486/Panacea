@@ -53,7 +53,7 @@ function Petak({ p }: { p: Petak }) {
     <div className={`rounded-xl p-2.5 ${kosong ? 'border border-dashed border-neutral-300 dark:border-white/15' : 'bg-black/[0.03] dark:bg-white/5'}`}>
       <span className="block truncate text-[9.5px] font-bold uppercase tracking-wide text-neutral-500">{p.label}</span>
       <span className="flex items-baseline gap-1">
-        <span className={`text-[17px] font-black leading-none tabular-nums ${kosong ? 'text-neutral-300 dark:text-neutral-600' : 'text-ink dark:text-white'}`}>
+        <span className={`text-[17px] font-black leading-none tabular-nums ${kosong ? 'text-[#525252] dark:text-[#d4d4d4]' : 'text-ink dark:text-white'}`}>
           {p.nilai}
         </span>
         {p.satuan && !kosong && <span className="text-[9.5px] font-bold text-neutral-400">{p.satuan}</span>}
@@ -196,8 +196,9 @@ export function Harian() {
                 key={l}
                 onClick={() => { const n = i + 1; setTenaga(n); logWellness(tgl, { tenaga: n }) }}
                 aria-pressed={tenaga === i + 1}
-                className={`flex min-h-[40px] flex-1 items-center justify-center rounded-xl text-[11px] font-bold transition ${
-                  tenaga === i + 1 ? 'bg-brand text-white' : 'bg-neutral-100 text-neutral-600 dark:bg-white/10 dark:text-neutral-300'
+                data-pmd-native={tenaga === i + 1 ? 'true' : undefined}
+                className={`flex min-h-11 flex-1 items-center justify-center rounded-xl text-[11px] font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0b7a4b] dark:focus-visible:outline-[#66e793] ${
+                  tenaga === i + 1 ? 'bg-[#0b7a4b] text-white' : 'bg-neutral-100 text-neutral-600 dark:bg-white/10 dark:text-neutral-300'
                 }`}
               >
                 {l}
