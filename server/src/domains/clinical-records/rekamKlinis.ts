@@ -185,7 +185,7 @@ function terapkanAsalIsian(lama: any | undefined, r: any, penulis: Penulis, kini
   // Kolom penilaian klinis dan butir: siapa yang terakhir mengubah ISINYA, agar draf bisa ditahan dari pasien (drafUntukPasien.ts).
   // Disimpan di sini, bukan di butirnya, karena asalIsian tidak ikut dalam perbandingan tanda tangan.
   for (const k of KOLOM_PENILAIAN) {
-    if (kosong(r?.[k])) continue
+    if (kosong(r?.[k]) || (Array.isArray(r[k]) && !r[k].length)) continue // daftar kosong bukan isi, jadi tidak berasal dari siapa pun
     const isi = (x: any) => (k === 'surgery' ? tanpaPersetujuan(x) : x)
     if (lama && isDeepStrictEqual(isi(lama[k]), isi(r[k]))) { capTetap(k); continue }
     keluar[k] = cap(k)
