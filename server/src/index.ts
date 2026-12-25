@@ -1410,7 +1410,7 @@ app.post('/api/clinical/encounter/close', requireAuth, (req, res) => {
     const kejadian = pelaku && recordCloseOverride(konteksAman, pelaku, patientId, putusan)
     if (putusan.record?.override && !kejadian?.ok) {
       addAudit(actor, 'emr.encounter_close_refused:override_not_recorded', patientId)
-      return res.status(409).json({ error: 'override_not_recorded', obligations: putusan.obligations })
+      return res.status(409).json({ error: 'override_not_recorded', obligations: kewajiban })
     }
     if (kejadian?.ok) {
       addAudit(actor, 'emr.encounter_close_override', `${patientId}:${kejadian.value.id}`)
