@@ -278,10 +278,10 @@ export function HomeSocialWorkspace() {
               <div className="pmd-fold-dock">
                 <div className={activeTab === 'tools' ? 'contents' : 'hidden'}>
                   <Fold label="Widgets" subtitle="Tools">
-                    <RelWidgetRumah />
+                    <WhenOpened><RelWidgetRumah /></WhenOpened>
                   </Fold>
                   <Fold label="Live" subtitle="Vitals">
-                    <HomeLiveWidgetRail />
+                    <WhenOpened><HomeLiveWidgetRail /></WhenOpened>
                   </Fold>
                   <Fold label="Stories" subtitle="Insights">
                     {/* Six organ photos: fetched when the fold is opened, not on every Home visit. */}
@@ -292,7 +292,7 @@ export function HomeSocialWorkspace() {
                 </div>
                 <div className={activeTab === 'explore' ? 'w-full pmd-explore-stage' : 'hidden'}>
                   <Fold label="Deck" subtitle="Commands">
-                    <HomeCommandDeck />
+                    <WhenOpened><HomeCommandDeck /></WhenOpened>
                   </Fold>
                 </div>
               </div>

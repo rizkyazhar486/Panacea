@@ -90,6 +90,34 @@ function draft(cc: string, extra: Partial<ReturnType<typeof emptySoapDraft>['sub
 
 const sha = webCryptoSha256
 
+// Ciphertext is random base64; a short word can occur by chance. The storage
+// invariant checks complete synthetic plaintext markers, the exact envelope
+// shape, and decoded bytes. This is supplemental to the actual vault roundtrip
+// and locked-device tests, not proof of cryptography by string matching alone.
+function assertEncryptedStorage(raw: ReadonlyMap<string, unknown>, markers: readonly string[]) {
+  assert.ok(raw.size > 1 && raw.has('vault:meta'), 'brankas dan rekam sintetis benar-benar tersimpan')
+  for (const [key, value] of raw) {
+    assert.ok(value && typeof value === 'object' && !Array.isArray(value), 'bentuk amplop penyimpanan')
+    const serialized = JSON.stringify(value)
+    for (const marker of markers) assert.equal(key.includes(marker) || serialized.includes(marker), false, 'penanda klinis lengkap tidak boleh polos')
+    const record = value as Record<string, unknown>
+    if (key === 'vault:meta') {
+      assert.deepEqual(Object.keys(record).sort(), ['createdAt', 'failedUnlocks', 'iterations', 'saltB64', 'version', 'wrapIvB64', 'wrappedKeyB64'], 'metadata hanya berisi medan brankas')
+      continue
+    }
+    assert.ok(key.startsWith('data:'), 'rekam hanya dalam ruang brankas')
+    assert.deepEqual(Object.keys(record).sort(), ['ctB64', 'ivB64'], 'rekam hanya berisi amplop ciphertext')
+    assert.ok(typeof record.ivB64 === 'string' && typeof record.ctB64 === 'string')
+    const iv = Buffer.from(record.ivB64, 'base64')
+    const ct = Buffer.from(record.ctB64, 'base64')
+    assert.equal(iv.length, 12, 'nonce AES-GCM')
+    assert.ok(ct.length > 16, 'ciphertext dan tag autentikasi')
+    assert.equal(iv.toString('base64'), record.ivB64, 'nonce base64 kanonis')
+    assert.equal(ct.toString('base64'), record.ctB64, 'ciphertext base64 kanonis')
+    for (const marker of markers) assert.equal(ct.includes(Buffer.from(marker)), false, 'penanda klinis lengkap tidak boleh hanya dikodekan')
+  }
+}
+
 // ===== Skenario 1: Puskesmas tanpa internet sama sekali — alur klinis minimal tetap jalan =====
 {
   const clock = clockFrom('2026-12-14T00:00:00.000Z')
@@ -269,13 +297,30 @@ const sha = webCryptoSha256
   const clock = clockFrom('2026-12-14T00:00:00.000Z')
   const server = fakeServer(clock)
   const { repo, store } = await newClinic(clock)
-  const p = (await repo.registerPatient({ name: 'Pasien Sintetis G' }, clock.now())) as any
-  await repo.saveEncounter({ patientId: p.id, draft: draft('Rahasia klinis sintetis: HIV reaktif') }, clock.now())
-  // (a) Penyimpanan mentah tidak berisi teks klinis.
-  const mentah = JSON.stringify([...store.raw.values()])
-  // Frasa berspasi: ciphertext disimpan sebagai base64, dan tiga huruf seperti "HIV" bisa muncul di sana secara kebetulan.
-  for (const frasa of ['HIV reaktif', 'Rahasia klinis sintetis']) assert.equal(mentah.includes(frasa), false, 'tidak ada teks klinis polos di penyimpanan perangkat')
-  assert.equal(mentah.includes('Pasien Sintetis G'), false, 'nama pasien juga terenkripsi')
+  const nama = 'Pasien Sintetis G'
+  const keluhan = 'Rahasia klinis sintetis: HIV reaktif'
+  const p = await repo.registerPatient({ name: nama }, clock.now())
+  assert.ok(!('error' in p))
+  const saved = await repo.saveEncounter({ patientId: p.id, draft: draft(keluhan) }, clock.now())
+  assert.ok(saved.ok, 'rekam sintetis tersimpan')
+  assert.equal((await repo.getPatient(p.id))?.name, nama, 'nama terbaca kembali melalui brankas')
+  assert.equal((await repo.getEncounter(saved.encounter.id))?.draft.subjective.chiefComplaint, keluhan, 'keluhan terbaca kembali melalui brankas')
+  // (a) Penyimpanan mentah tidak berisi penanda klinis lengkap, baik polos
+  // maupun sekadar base64. Tiga huruf 'HIV' saja bukan bukti kebocoran:
+  // ciphertext acak dapat mengandung rangkaian tersebut secara kebetulan.
+  const markers = [nama, keluhan, 'HIV reaktif']
+  assertEncryptedStorage(store.raw, markers)
+  // Kontrol negatif untuk pemeriksa (salinan sintetis, bukan brankas aktif).
+  const [recordKey, record] = [...store.raw.entries()].find(([k]) => k.startsWith('data:'))!
+  const plaintext = new Map(store.raw)
+  plaintext.set(recordKey, { ...(record as object), plaintext: keluhan })
+  assert.throws(() => assertEncryptedStorage(plaintext, markers), /penanda klinis lengkap tidak boleh polos/)
+  const plaintextKey = new Map(store.raw)
+  plaintextKey.set(`data:${nama}`, record)
+  assert.throws(() => assertEncryptedStorage(plaintextKey, markers), /penanda klinis lengkap tidak boleh polos/)
+  const encoded = new Map(store.raw)
+  encoded.set(recordKey, { ...(record as object), ctB64: Buffer.from(keluhan).toString('base64') })
+  assert.throws(() => assertEncryptedStorage(encoded, markers), /penanda klinis lengkap tidak boleh hanya dikodekan/)
   // (b) Pencuri menebak PIN: setelah batas, brankas dihapus.
   const thief = EncryptedVault.open(store)
   for (let i = 1; i < MAX_FAILED_UNLOCKS; i++) await assert.rejects(thief.unlock('111222'), (e: any) => e instanceof VaultError && e.code === 'wrong_pin')
