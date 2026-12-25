@@ -230,6 +230,8 @@ let authToken: string | null = (() => {
   }
 })()
 let authGeneration = 0
+/** Berubah pada tiap login/logout; dipakai pengirim antrean untuk berhenti saat akun berganti. */
+export const penandaLogin = () => authGeneration
 export function setAuthToken(token: string | null) {
   authGeneration += 1
   authToken = token

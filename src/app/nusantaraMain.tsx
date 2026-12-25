@@ -1,5 +1,6 @@
 // Entri terpisah Klinik Lapangan (Project Nusantara). Tidak memuat shell, CSS iterasi, atau rute aplikasi utama,
 // supaya bundel kecil dan bisa dibuka tanpa internet di ponsel murah. Service worker-nya hanya mengatur /nusantara/.
+import './pasangPenjagaRs'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { resolveApiOrigin } from '../domains/identity/apiOrigin'
