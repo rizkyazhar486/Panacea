@@ -21,6 +21,9 @@ export const OUTCOMES = [
   { id: 'patient-died', label: 'Patient died' },
 ] as const
 
+// Target frontend ES2021: Object.hasOwn belum ada di lib-nya.
+const punya = (o: object, k: string): boolean => Object.prototype.hasOwnProperty.call(o, k)
+
 const REASON_LABEL: Record<string, string> = {
   'safety-event-open': 'Nobody has taken this on yet',
   'safety-event-unresolved': 'Taken on, outcome not recorded',
@@ -37,7 +40,7 @@ const REASON_LABEL: Record<string, string> = {
   'result-not-closed': 'Result not closed',
   'record-integrity': 'This record failed its integrity check',
 }
-export const reasonLabel = (r: string): string => (Object.hasOwn(REASON_LABEL, r) ? REASON_LABEL[r] : 'Unresolved item')
+export const reasonLabel = (r: string): string => (punya(REASON_LABEL, r) ? REASON_LABEL[r] : 'Unresolved item')
 
 export interface Duty { kind: string; id: string; reason: string; blocking: boolean; label: string; status: string; ownerId: string | null; dueAt: string | null; overdue: boolean }
 export interface SafetyEventRow { id: string; status: string; level: number; findings: string; requiredResponse: string; ownerId: string | null; dueAt: string | null; overdue: boolean; missing: string[]; dismissedBy: string | null; raisedBy: string; source: string }
@@ -105,4 +108,4 @@ const ERROR_TEXT: Record<string, string> = {
   'trail-corrupt': 'This record failed its integrity check and is locked.',
   'not-signed': 'Sign and save this record on the server before closing it.',
 }
-export const safetyErrorText = (code: string): string => (Object.hasOwn(ERROR_TEXT, code) ? ERROR_TEXT[code] : 'The server did not accept this. Nothing was changed.')
+export const safetyErrorText = (code: string): string => (punya(ERROR_TEXT, code) ? ERROR_TEXT[code] : 'The server did not accept this. Nothing was changed.')
