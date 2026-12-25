@@ -747,3 +747,32 @@ risks:
       - server/src/store.ts
       - server/uji/mongoTulisHemat.uji.ts
       - render.yaml
+
+  - risk_id: risk.unresolved_clinical_duty_lost_at_encounter_close
+    category: clinical_safety
+    severity: critical
+    state: mitigated_in_part
+    description: >-
+      A signed encounter could be closed while an urgent referral, an unreviewed or critical
+      result, or a deteriorating patient had no owner or outcome. A referral the receiving
+      hospital declined ended in a terminal state and disappeared, a patient refusal could only
+      be recorded as a one-line cancellation, and acceptance or transfer needed no evidence.
+    mitigation: >-
+      Persistent safety events with an owner, a hash-chained trail and a deterministic, versioned
+      disposition policy in which unknown is never safe; declined, unavailable and refused
+      referrals stay open until redirected or closed with a plan; urgent referrals need a named
+      acceptance and an SBAR handover; critical results need a recorded clinical action; closing
+      an encounter is refused with the list of open items, and an override is reviewed by a
+      different clinician. clinically_reviewed is false: the level mapping and the blocking rules
+      await review by an independent clinician. Residual: no automatic deterioration detection,
+      no timed escalation when a due time passes, competency and facility capability are
+      self-declared, surgery scheduling still trusts client-sent privilege flags, and a solo
+      practice has no second clinician to finish a review. Passing tests are not clinical validation.
+    evidence:
+      - server/src/modules/clinicalSafety/domain/disposition.ts
+      - server/src/modules/clinicalSafety/domain/obligations.ts
+      - server/src/modules/labResults/domain/referralEvidence.ts
+      - server/uji/clinicalSafety.uji.ts
+      - server/uji/clinicalSafetySentinel.uji.ts
+      - server/uji/clinicalSafetyHttp.uji.ts
+      - docs/alpha/LAB_REFERRAL_API_CONTRACT.md

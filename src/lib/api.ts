@@ -825,8 +825,14 @@ export const api = {
     req<{ ok: boolean; patientId: string }>('/api/clinical/link', { method: 'POST', body: JSON.stringify({ code }) }),
   myLinks: () => req<{ links: { patientId: string; linkedAt: string }[] }>('/api/clinical/links'),
   unlink: (patientId: string) => req<{ ok: boolean }>(`/api/clinical/link/${encodeURIComponent(patientId)}`, { method: 'DELETE' }),
-  closeEncounter: (patientId: string) =>
-    req<{ ok: boolean; encounter: EMRRecord & { encounterId: string; closedAt: string; closedBy?: string }; record: EMRRecord }>('/api/clinical/encounter/close', { method: 'POST', body: JSON.stringify({ patientId }) }),
+  // Kewajiban keselamatan (domains/clinical-safety): server menegakkan peran, tim perawatan dan kelengkapan bukti.
+  safetyObligations: (patientId: string) => req<unknown>(`/api/safety-obligations?patientId=${encodeURIComponent(patientId)}`),
+  safetyEvents: (patientId: string) => req<unknown>(`/api/safety-events?open=1&patientId=${encodeURIComponent(patientId)}`),
+  safetyEventRaise: (body: Record<string, unknown>) => req<unknown>('/api/safety-events', { method: 'POST', body: JSON.stringify(body) }),
+  safetyEventAdvance: (id: string, body: Record<string, unknown>) => req<unknown>(`/api/safety-events/${encodeURIComponent(id)}/advance`, { method: 'POST', body: JSON.stringify(body) }),
+  safetyEventEntry: (id: string, body: { kind: string; text: string }) => req<unknown>(`/api/safety-events/${encodeURIComponent(id)}/entries`, { method: 'POST', body: JSON.stringify(body) }),
+  closeEncounter: (patientId: string, safety: import('../domains/clinical-safety/model/safetyDuties').CloseBody = {}) =>
+    req<{ ok: boolean; encounter: EMRRecord & { encounterId: string; closedAt: string; closedBy?: string }; record: EMRRecord }>('/api/clinical/encounter/close', { method: 'POST', body: JSON.stringify({ patientId, ...safety }) }),
   encounters: (patientId: string) =>
     req<{ encounters: (EMRRecord & { encounterId: string; closedAt: string; closedBy?: string })[] }>(`/api/clinical/encounters/${encodeURIComponent(patientId)}`),
   saveRecordRemote: (patientId: string, record: EMRRecord) =>

@@ -3,7 +3,8 @@ import { BatasKlaimKesehatan } from '../BatasKlaimKesehatan'
 // lihat kunjungan tertutup. Hanya rekam bertanda tangan server yang dapat ditutup;
 // draf baru membawa daftar masalah saja (bukan diagnosis, rencana atau tanda tangan).
 import { useEffect, useState } from 'react'
-import { api, backendEnabled } from '../../lib/api'
+import { api, backendEnabled, GalatApi } from '../../lib/api'
+import { buildCloseBody, EMPTY_CLOSE_FORM, SafetyDutiesPanel, SafetyField, SafetySelect, safetyErrorText, useSafetyDuties } from '../../domains/clinical-safety'
 import { useStore } from '../../lib/store'
 import type { EMRRecord } from '../../lib/types'
 import { SinceLastVisitPanel } from './SinceLastVisitPanel'
@@ -15,11 +16,14 @@ export function bolehTutupKunjungan(r: Pick<EMRRecord, 'signedAt' | 'signedById'
 }
 
 export function KunjunganEmr({ record, dirty, klinisi }: { record: EMRRecord; dirty: boolean; klinisi: boolean }) {
-  const { state, terapkanRekamServer } = useStore()
+  const { state, account, terapkanRekamServer } = useStore()
   const [daftar, setDaftar] = useState<Tertutup[] | null>(null)
   const [status, setStatus] = useState<'idle' | 'busy' | 'error'>('idle')
   const [galat, setGalat] = useState('')
   const pid = record.patientId
+  const aman = useSafetyDuties(pid, backendEnabled && klinisi)
+  const [isian, setIsian] = useState(EMPTY_CLOSE_FORM)
+  useEffect(() => { setIsian(EMPTY_CLOSE_FORM) }, [pid])
 
   useEffect(() => {
     if (!backendEnabled) return
@@ -29,17 +33,23 @@ export function KunjunganEmr({ record, dirty, klinisi }: { record: EMRRecord; di
   }, [pid, record.id])
 
   if (!backendEnabled) return <p className="text-xs text-neutral-500">Encounters need the server; this record stays a single draft offline.</p>
-  const boleh = bolehTutupKunjungan(record, dirty, klinisi)
+  // Daftar yang gagal dimuat tidak dianggap kosong: penutupan menunggu daftar yang terbaca.
+  const kewajiban = aman.load.state === 'ready' ? aman.load.duties : null
+  const penutupan = buildCloseBody(kewajiban ?? [], isian)
+  const siapRekam = bolehTutupKunjungan(record, dirty, klinisi)
+  const boleh = siapRekam && kewajiban !== null && penutupan.missing.length === 0
+  const isiTutup = (k: keyof typeof EMPTY_CLOSE_FORM) => (v: string) => setIsian((x) => ({ ...x, [k]: v }))
 
   async function tutup() {
     setStatus('busy'); setGalat('')
     try {
-      const r = await api.closeEncounter(pid)
+      const r = await api.closeEncounter(pid, penutupan.body)
       terapkanRekamServer(r.record)
-      setStatus('idle')
+      setStatus('idle'); setIsian(EMPTY_CLOSE_FORM)
     } catch (e) {
-      setStatus('error'); setGalat(e instanceof Error ? e.message : 'Could not close the encounter')
+      setStatus('error'); setGalat(e instanceof GalatApi ? safetyErrorText(e.message) : 'Could not reach the server. The encounter was not confirmed closed.')
     }
+    await aman.reload()
   }
 
   return (
@@ -54,7 +64,27 @@ export function KunjunganEmr({ record, dirty, klinisi }: { record: EMRRecord; di
           </button>
         )}
       </div>
-      {klinisi && !boleh && <p className="mt-1 text-xs text-neutral-500">Sign and save this record on the server before closing it.</p>}
+      {klinisi && <SafetyDutiesPanel key={pid} patientId={pid} userId={account?.id} load={aman.load} reload={aman.reload} />}
+      {klinisi && siapRekam && kewajiban !== null && kewajiban.length > 0 && (
+        <fieldset className="mt-3 space-y-2 rounded-xl border border-neutral-200 p-3">
+          <legend className="px-1 text-xs font-bold">Closing with open items</legend>
+          <p className="text-xs text-neutral-500">Closing does not resolve them. They stay on this patient’s record.</p>
+          {kewajiban.some((d) => d.blocking) && <>
+            <SafetyField label="Why close before the urgent items are resolved" value={isian.rationale} onChange={isiTutup('rationale')} />
+            <SafetyField label="What supports this decision" value={isian.evidence} onChange={isiTutup('evidence')} />
+            <SafetyField label="How the patient is kept safe meanwhile" value={isian.alternativePlan} onChange={isiTutup('alternativePlan')} />
+            <p className="text-xs text-neutral-500">Another clinician is asked to review this decision.</p>
+          </>}
+          {kewajiban.some((d) => !d.blocking) && <>
+            <SafetyField label="Follow-up plan for the other items" value={isian.followUp} onChange={isiTutup('followUp')} />
+            <SafetySelect label="Who follows up" value={isian.responsibleId} onChange={isiTutup('responsibleId')}>
+              <option value="">Choose</option>
+              {aman.load.state === 'ready' && aman.load.clinicians.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </SafetySelect>
+          </>}
+        </fieldset>
+      )}
+      {klinisi && !siapRekam && <p className="mt-1 text-xs text-neutral-500">Sign and save this record on the server before closing it.</p>}
       {status === 'error' && <p role="alert" className="mt-1 text-xs text-red-600">{galat}</p>}
       {record.previousEncounterId && <p className="mt-1 text-xs text-neutral-500">New encounter — problem list carried from the previous visit; diagnosis and plan start empty.</p>}
       {daftar && daftar.length > 0 && <SinceLastVisitPanel encounters={daftar} current={record} vitals={state.vitals[pid] ?? []} />}

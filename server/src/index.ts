@@ -196,6 +196,10 @@ import { putusanPengingatCek, PESAN_PENGINGAT_CEK } from './domains/push/penging
 import { penyimpananSehat, status as statusSimpan } from './simpanAman.js'
 import { pasangRuteHasilLab } from './modules/labResults/http/routes.js'
 import { pasangRuteSinkronOffline } from './modules/offlineSync/http/routes.js'
+import { aktorDariPengguna } from './modules/labResults/http/aktor.js'
+import { mountClinicalSafetyRoutes } from './modules/clinicalSafety/http/routes.js'
+import { decideEncounterClose, patientObligations, recordCloseOverride } from './modules/clinicalSafety/service/clinicalSafetyService.js'
+import type { SafetyContext } from './modules/clinicalSafety/service/clinicalSafetyService.js'
 import { ambilPerangkatOffline, simpanPerangkatOffline, daftarPerangkatOffline, ambilHasilSinkron, simpanHasilSinkron } from './store.js'
 import {
   applyServerBedTransition,
@@ -205,7 +209,7 @@ import {
 } from './domains/facility-architect/facilityStore.js'
 import { pasangRuteReviewManusia } from './modules/humanReview/http/routes.js'
 import { parseMeetCoordinates } from './modules/meets/domain/coordinates.js'
-import { repoHasilLab, repoRujukan, pasienDitugaskan, tugaskanStaf, cabutStaf, setStaffRole, STAFF_ROLES, CARE_TEAM_ROLES, dalamTimPerawatan, isiAwalTimPerawatan, riwayatAksesDarurat, simpanAksesDarurat, daftarStaf, getUser } from './store.js'
+import { repoHasilLab, repoRujukan, repoKejadianKeselamatan, klinisiTimPerawatan, pasienDitugaskan, tugaskanStaf, cabutStaf, setStaffRole, STAFF_ROLES, CARE_TEAM_ROLES, dalamTimPerawatan, isiAwalTimPerawatan, riwayatAksesDarurat, simpanAksesDarurat, daftarStaf, getUser } from './store.js'
 import { aksesSeluruhPasien, bolehAksesPasien, idPasienDiri, idPasienDicadangkan, klinisiAtauPemilik, saringKlinis, statusTautanPasien, terbitkanKodeTaut, tebusKodeTaut, tertautKe, timDariJejakKlinis, bukaAksesDarurat, aksesDaruratBerlaku } from './domains/clinical-records/aksesKlinis.js'
 import { pemeriksaanTetapSama, terapkanSimpanRekam, tandaTanganDitolak, tutupKunjungan } from './domains/clinical-records/rekamKlinis.js'
 import { sambung, protokolKini, susunPenilaian, susunKeselamatan, susunAdjudikasi, susunUsabilitas, type IdentitasPenilai } from './domains/clinical-records/validasiLedger.js'
@@ -1339,8 +1343,8 @@ const bolehPasien = (u: User, patientId: string) => bolehAksesPasien(u, patientI
 app.get('/api/clinical', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
   addAudit(u, 'clinical.read')
-  // Hasil lab dan rujukan hanya keluar lewat rute RBAC modul labResults, bukan lewat simpanan klinis mentah.
-  const { hasilLab: _hl, rujukanKlinis: _rk, ...c } = getClinical()
+  // Hasil lab, rujukan dan kejadian keselamatan hanya keluar lewat rute RBAC modulnya, bukan lewat simpanan klinis mentah.
+  const { hasilLab: _hl, rujukanKlinis: _rk, kejadianKeselamatan: _kk, ...c } = getClinical()
   // Hash kode tautan tidak pernah keluar dari server.
   const { kodeTaut: _k, ...tanpaKode } = c as typeof c & { kodeTaut?: unknown }
   res.json(aksesSeluruhPasien(u, isOwner(u)) ? tanpaKode : saringKlinis(c, (pid) => bolehPasien(u, pid)))
@@ -1391,9 +1395,35 @@ app.post('/api/clinical/encounter/close', requireAuth, (req, res) => {
   if (!bolehPasien(actor, patientId)) return res.status(403).json({ error: 'no access to this patient record' })
   const hasil = tutupKunjungan(getRecord(patientId), { id: actor.id, nama: actor.name, klinisi: actor.role === 'dokter' }, new Date(), `emr-${randomUUID()}`)
   if (!hasil.ok) return res.status(hasil.alasan === 'not-clinician' ? 403 : 409).json({ error: hasil.alasan })
+  // Kewajiban keselamatan tidak boleh hilang karena kunjungan ditutup (modules/clinicalSafety).
+  // CLINICAL_SAFETY_INTERLOCK=off mengubah kunci ini menjadi peringatan saja; kewajibannya tetap dilaporkan.
+  const konteksAman = konteksKeselamatan()
+  const kewajiban = patientObligations(konteksAman, patientId)
+  if (process.env.CLINICAL_SAFETY_INTERLOCK !== 'off') {
+    const b = req.body as { carryForward?: unknown; override?: unknown }
+    const putusan = decideEncounterClose(konteksAman, patientId, actor.id, { carryForward: b.carryForward, override: b.override })
+    if (!putusan.ok) {
+      addAudit(actor, `emr.encounter_close_refused:${putusan.error}`, patientId)
+      return res.status(409).json({ error: putusan.error, missing: putusan.missing, obligations: putusan.obligations, policyVersion: putusan.policyVersion })
+    }
+    const pelaku = aktorKeselamatan(actor)
+    const kejadian = pelaku && recordCloseOverride(konteksAman, pelaku, patientId, putusan)
+    if (putusan.record?.override && !kejadian?.ok) {
+      addAudit(actor, 'emr.encounter_close_refused:override_not_recorded', patientId)
+      return res.status(409).json({ error: 'override_not_recorded', obligations: putusan.obligations })
+    }
+    if (kejadian?.ok) {
+      addAudit(actor, 'emr.encounter_close_override', `${patientId}:${kejadian.value.id}`)
+      peringatkanKlinisi(konteksAman.careTeamClinicians(patientId).filter((x) => x !== actor.id))
+    }
+    if (putusan.record) hasil.kunjungan.safetyClosure = {
+      policyVersion: putusan.record.policyVersion, decidedAt: putusan.record.decidedAt, decidedBy: putusan.record.decidedBy,
+      carriedForward: putusan.record.carriedForward, override: putusan.record.override ? { ids: putusan.record.override.ids, eventId: kejadian?.ok ? kejadian.value.id : null } : null,
+    }
+  }
   closeEncounter(patientId, hasil.kunjungan, hasil.rekamBaru)
   addAudit(actor, 'emr.encounter_closed', patientId)
-  res.json({ ok: true, encounter: hasil.kunjungan, record: hasil.rekamBaru })
+  res.json({ ok: true, encounter: hasil.kunjungan, record: hasil.rekamBaru, ...(kewajiban.length ? { openObligations: kewajiban } : {}) })
 })
 app.get('/api/clinical/encounters/:patientId', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
@@ -1422,6 +1452,30 @@ pasangRuteHasilLab(app, {
   pasienDitugaskan,
   konteks: () => ({ hasil: repoHasilLab(), rujukan: repoRujukan(), now: () => new Date(), newId: (p) => `${p}-${randomUUID()}` }),
   audit: (u, aksi, target) => addAudit(u as User, aksi, target),
+})
+
+// Kejadian keselamatan: eskalasi, penanggung jawab, dan kewajiban yang belum selesai (modules/clinicalSafety).
+const konteksKeselamatan = (): SafetyContext => ({
+  events: repoKejadianKeselamatan(), referrals: repoRujukan(), results: repoHasilLab(),
+  now: () => new Date(), newId: (p) => `${p}-${randomUUID()}`, careTeamClinicians: klinisiTimPerawatan,
+})
+// Akses darurat yang masih berlaku ikut dihitung: dokter yang menolong pasien di luar timnya harus bisa mencatat eskalasi.
+const aktorKeselamatan = (u: { id: string; role: string }) => aktorDariPengguna(u, {
+  isOwner: (x) => isOwner(x as User), idPasienDiri,
+  pasienTertaut: (userId) => Object.values(getTautan()).filter((t) => t.userId === userId).map((t) => t.patientId),
+  pasienDitugaskan: (userId) => {
+    const kini = new Date(), riwayat = riwayatAksesDarurat()
+    return [...new Set([...pasienDitugaskan(userId), ...riwayat.filter((x) => x.userId === userId && aksesDaruratBerlaku(riwayat, x.patientId, userId, kini)).map((x) => x.patientId)])]
+  },
+})
+// Teks pemberitahuan muncul di layar kunci: tanpa nama, diagnosis, atau id pasien.
+function peringatkanKlinisi(userIds: string[]): void {
+  for (const id of userIds) notify(id, { title: 'A patient on your care team needs attention', body: 'Open the clinical record to see the safety item and who is responsible.', url: './#/emr' }).catch(() => {})
+}
+mountClinicalSafetyRoutes(app, {
+  requireAuth, actor: aktorKeselamatan, context: konteksKeselamatan, displayName: (id) => getUser(id)?.name,
+  audit: (u, aksi, target) => addAudit(u as User, aksi, target),
+  alert: (ids) => peringatkanKlinisi(ids),
 })
 
 // Project Nusantara: sinkronisasi kunjungan offline (Puskesmas/daerah tanpa internet). Aturan simpan
