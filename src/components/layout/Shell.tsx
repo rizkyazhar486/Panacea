@@ -48,6 +48,7 @@ import {
 import { useStore } from '../../lib/store'
 import { getTheme, toggleTheme, type Theme } from '../../lib/theme'
 import { ageFromDob } from '../../lib/anthro'
+import { patientAvatarPalette } from './patientAvatarPalette'
 import { Badge, SearchableSelect } from '../ui'
 const Landing = lazy(() => import('../../pages/Landing').then((m) => ({ default: m.Landing })))
 const Login = lazy(() => import('../../pages/Login').then((m) => ({ default: m.Login })))
@@ -864,8 +865,8 @@ export function Shell({ children, edenChat }: { children: ReactNode; edenChat?: 
                 title="Active patient"
               >
                 <span
-                  className="grid h-8 w-8 place-items-center rounded-lg text-xs font-bold text-white"
-                  style={{ background: activePatient.avatarColor }}
+                  className="grid h-8 w-8 place-items-center rounded-lg text-xs font-bold"
+                  style={patientAvatarPalette(activePatient.avatarColor)}
                 >
                   {activePatient.name.replace(/^[^ ]+ /, '').slice(0, 2).toUpperCase()}
                 </span>
