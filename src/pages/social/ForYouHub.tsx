@@ -5,6 +5,8 @@ import { SuperPageCapabilityRail } from '../../components/SuperPageCapabilityRai
 import { ForYouOmniFeed } from '../../components/ForYouOmniFeed'
 import { InfoDisclosure } from '../../components/ui/InfoDisclosure'
 import { useOptionalStore } from '../../lib/store'
+import { askDraftScope } from '../../shared/hooks/askPanaceaDraft'
+import { useAskPanacea } from '../../shared/hooks/useAskPanacea'
 import { useOptionalLongitudinalState } from '../../lib/useLongitudinalState'
 import { getVitals } from '../../lib/healthVitals'
 import {
@@ -102,7 +104,7 @@ export function ForYouHub() {
   const [score, setScore] = useState<number | null>(null)
   const [budget, setBudget] = useState('')
   const [motivation, setMotivation] = useState(0)
-  const [prompt, setPrompt] = useState('')
+  const ask = useAskPanacea(askDraftScope(account, store?.activePatient.id, true))
   const [saved, setSaved] = useState(false)
 
   const triage = useMemo(() => {
@@ -176,12 +178,6 @@ export function ForYouHub() {
     window.setTimeout(() => setSaved(false), 1200)
   }
 
-  const handoffPrompt = () => {
-    if (typeof window !== 'undefined' && prompt.trim()) {
-      window.sessionStorage.setItem('pm_chat_draft', prompt.trim())
-    }
-  }
-
   return (
     <main data-for-you-root="true" className="mx-auto w-full max-w-[1440px] space-y-4 pb-24 text-slate-900 dark:text-white" aria-label="For You super page">
       <section className="pmd-surface-card space-y-3 p-4 sm:p-5" aria-label="Ask Panacea">
@@ -207,27 +203,27 @@ export function ForYouHub() {
           </div>
         </header>
 
-        <div className="grid gap-2.5 sm:grid-cols-[minmax(0,1fr)_104px]">
+        <form onSubmit={ask.submit} className="grid gap-2.5 sm:grid-cols-[minmax(0,1fr)_104px]">
           <label className="flex min-h-[44px] items-center gap-2.5 rounded-xl border border-black/10 bg-slate-50/80 px-3.5 text-slate-900 transition focus-within:border-emerald-600 dark:border-white/12 dark:bg-white/[.05] dark:text-white dark:focus-within:border-emerald-400">
             <IconChat size={15} className="shrink-0 text-slate-500 dark:text-slate-400" />
             <span className="sr-only">Ask Panacea</span>
             <input
-              value={prompt}
-              onChange={(event) => setPrompt(event.target.value)}
+              value={ask.value}
+              onChange={(event) => ask.change(event.target.value)}
               placeholder="Ask Panacea anything about your health or schedule…"
               className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-slate-900 outline-none placeholder:text-slate-400 dark:text-white dark:placeholder:text-slate-500"
             />
           </label>
-          <Link
-            to="/chatbot"
-            onClick={handoffPrompt}
+          <button
+            type="submit"
             data-pmd-native="true"
             style={{ backgroundColor: '#00a857', color: '#071b10' }}
             className="grid min-h-[44px] place-items-center rounded-full px-4 text-xs font-black transition active:scale-[.98]"
           >
             Ask →
-          </Link>
-        </div>
+          </button>
+          {ask.error && <p role="status" className="text-sm text-slate-700 dark:text-slate-200 sm:col-span-2">Open your own health context and try again. Your question has not been sent.</p>}
+        </form>
       </section>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start lg:gap-5">

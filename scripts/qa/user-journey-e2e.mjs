@@ -238,6 +238,48 @@ try {
         await page.waitForFunction(() => location.hash === '#/' || location.hash === '', null, { timeout: 30000 })
         await page.locator('nav[aria-label="Home sections"]').waitFor({ state: 'visible', timeout: 60000 })
       })
+      await step(vp.name, J, 'For You Ask: Enter carries a local draft once, never sends it', async () => {
+        const question = 'F1 synthetic lifestyle question'
+        const sent = []
+        const observe = request => { if ((request.postData() ?? '').includes(question)) sent.push(true) }
+        page.on('request', observe)
+        try {
+          await page.goto(APP + '#/?t=for-you', { waitUntil: 'domcontentloaded' })
+          const ask = page.getByRole('region', { name: 'Ask Panacea', exact: true })
+          const entry = ask.getByRole('textbox', { name: 'Ask Panacea' })
+          await entry.fill(question)
+          await entry.press('Enter')
+          await page.waitForFunction(() => location.hash.split('?')[0] === '#/chatbot', null, { timeout: 30000 })
+          const input = page.getByPlaceholder('Describe your symptoms or medical question…')
+          await page.waitForFunction(q => document.querySelector('textarea[placeholder="Describe your symptoms or medical question…"]')?.value === q, question, { timeout: 60000 })
+          assert.equal(await input.inputValue(), question)
+          assert.equal(await page.evaluate(q => !location.href.includes(q) && !JSON.stringify(history.state).includes(q) && ![localStorage, sessionStorage].some(storage => Array.from({ length: storage.length }, (_, i) => storage.getItem(storage.key(i)) ?? '').some(value => value.includes(q))) && sessionStorage.getItem('pm_chat_draft') === null, question), true)
+          assert.equal(sent.length, 0, 'draft navigation must not send a question')
+          await page.goBack({ waitUntil: 'domcontentloaded' })
+          await entry.waitFor({ state: 'visible', timeout: 30000 })
+          assert.equal(await entry.inputValue(), '')
+          await page.goForward({ waitUntil: 'domcontentloaded' })
+          await input.waitFor({ state: 'visible', timeout: 30000 })
+          assert.equal(await input.inputValue(), '', 'used draft must not replay on Forward')
+          assert.equal(sent.length, 0)
+        } finally { page.off('request', observe) }
+      })
+      await step(vp.name, J, 'Clinical Ask: button carries a draft in the current synthetic patient context', async () => {
+        const question = 'F1 synthetic clinical education question'
+        const sent = []
+        const observe = request => { if ((request.postData() ?? '').includes(question)) sent.push(true) }
+        page.on('request', observe)
+        try {
+          await page.goto(APP + '#/clinical-hub', { waitUntil: 'domcontentloaded' })
+          const ask = page.getByRole('region', { name: 'Ask and record' })
+          await ask.getByRole('textbox', { name: 'Ask Panacea' }).fill(question)
+          await ask.getByRole('button', { name: /Ask/ }).click()
+          await page.waitForFunction(() => location.hash.split('?')[0] === '#/chatbot', null, { timeout: 30000 })
+          await page.waitForFunction(q => document.querySelector('textarea[placeholder="Describe your symptoms or medical question…"]')?.value === q, question, { timeout: 60000 })
+          assert.equal(await page.evaluate(q => !location.href.includes(q) && !JSON.stringify(history.state).includes(q) && ![localStorage, sessionStorage].some(storage => Array.from({ length: storage.length }, (_, i) => storage.getItem(storage.key(i)) ?? '').some(value => value.includes(q))) && sessionStorage.getItem('pm_chat_draft') === null, question), true)
+          assert.equal(sent.length, 0, 'draft navigation must not send a question')
+        } finally { page.off('request', observe) }
+      })
       await step(vp.name, J, 'deep link + refresh mempertahankan sesi', async () => {
         await page.goto(APP + '#/harian', { waitUntil: 'domcontentloaded' })
         await page.reload({ waitUntil: 'domcontentloaded' })
