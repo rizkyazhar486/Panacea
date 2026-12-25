@@ -80,31 +80,38 @@ export function LivingBodyHero() {
   const [selected, setSelected] = useState<BodySystemId>('cardiovascular')
   const stageRef = useRef<HTMLDivElement>(null)
   const tagRef = useRef<HTMLDivElement>(null)
-  const [geom, setGeom] = useState<{ stage: { w: number; h: number }; tag: { w: number; h: number }; px: number; py: number } | null>(null)
+  const [geom, setGeom] = useState<{ selected: BodySystemId; stage: { w: number; h: number }; tag: { w: number; h: number }; px: number; py: number } | null>(null)
 
   // The label follows the SELECTED marker's layout position; it re-measures on resize and on every selection.
   useEffect(() => {
     const stage = stageRef.current, tag = tagRef.current
-    if (!stage || !tag || typeof ResizeObserver === 'undefined') return
+    if (!stage || !tag) return
     const measure = () => {
       const spot = stage.querySelector<HTMLElement>(`[data-spot="${selected}"]`)
       const box = spot?.offsetParent as HTMLElement | null
       if (!spot || !box) return
-      setGeom({
+      const next = {
+        selected,
         stage: { w: stage.offsetWidth, h: stage.offsetHeight },
         tag: { w: tag.offsetWidth, h: tag.offsetHeight },
         px: box.offsetLeft + spot.offsetLeft + spot.offsetWidth / 2,
         py: box.offsetTop + spot.offsetTop + spot.offsetHeight / 2,
-      })
+      }
+      setGeom(previous => previous?.selected === next.selected &&
+        previous.stage.w === next.stage.w && previous.stage.h === next.stage.h &&
+        previous.tag.w === next.tag.w && previous.tag.h === next.tag.h &&
+        previous.px === next.px && previous.py === next.py ? previous : next)
     }
+    // ResizeObserver delivers its first measurement after layout. Avoid a
+    // duplicate synchronous layout read immediately after the React commit.
+    if (typeof ResizeObserver === 'undefined') { measure(); return }
     const ro = new ResizeObserver(measure)
     ro.observe(stage); ro.observe(tag)
-    measure()
     return () => ro.disconnect()
   }, [selected])
 
   const system = HOME_SYSTEMS.find((s) => s.id === selected) ?? HOME_SYSTEMS[0]
-  const place = geom ? cardPlacement(geom.px, geom.py, geom.tag, geom.stage, 14) : null
+  const place = geom && geom.selected === selected ? cardPlacement(geom.px, geom.py, geom.tag, geom.stage, 14) : null
 
   return (
     // data-pmd-unclamped: the site-wide tap-to-explain script must not turn table and label text into tiny buttons.
