@@ -26,7 +26,6 @@
  */
 import { KUNCI_ANTREAN_KLINIS } from '../antreanKlinis.ts'
 import type { ChatMessage } from '../types'
-import { pasangKebijakanKeluarRs } from './penjagaKeluarRs.ts'
 import { pasangPenjagaPenyimpananRs, penyimpananMentah } from './penjagaPenyimpananRs.ts'
 
 export const KUNCI_TANDA_PROFIL = 'panacea.deployment_profile.v1'
@@ -41,6 +40,13 @@ export class GalatKebijakanTranskrip extends Error {
 }
 
 let rsDariServer = false
+let saatModeRs: (() => void) | null = null
+
+/** Pasang `kerja` begitu mode RS diketahui: sekarang bila sudah RS, atau saat server melaporkannya. */
+export function padaModeRumahSakit(kerja: () => void): void {
+  saatModeRs = kerja
+  if (modeRumahSakit()) kerja()
+}
 
 function profilBuild(): string | undefined {
   try {
@@ -82,8 +88,7 @@ export function catatProfilServer(profil: unknown): void {
   try { penyimpanan()?.setItem(KUNCI_TANDA_PROFIL, 'hospital') } catch { /* kuota: kunci tetap berlaku di memori */ }
   // Mulai titik ini tab yang sama berhenti menulis data klinis ke peramban.
   pasangPenjagaPenyimpananRs()
-  // ... dan berhenti menghubungi pihak ketiga langsung dari peramban.
-  pasangKebijakanKeluarRs()
+  saatModeRs?.()
 }
 
 /** Untuk uji saja: lupakan kunci yang dipegang di memori proses ini. */

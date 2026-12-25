@@ -70,7 +70,7 @@ Pilihan yang perlu diputuskan RS sebelum pilot:
 
 ## Data keluar dari peramban
 
-Di mode RS, `src/lib/governance/penjagaKeluarRs.ts` memasang Content-Security-Policy yang ditegakkan peramban: koneksi
+Di mode RS, `src/app/pasangKebijakanKeluarRs.ts` memasang Content-Security-Policy yang ditegakkan peramban: koneksi
 (fetch, XHR, WebSocket, beacon) hanya ke asal aplikasi, API yang dikonfigurasi, dan masuk dengan Google. Fitur yang
 menghubungi pihak ketiga langsung dari peramban (unggah gambar, pencarian obat/gen, peta, cuaca) tidak tersedia di mode RS.
 Kebijakan ini tidak mengatur gambar, skrip, tautan yang diklik, atau unduhan; pembatasan di jaringan RS tetap diperlukan.

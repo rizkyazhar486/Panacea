@@ -14,6 +14,7 @@ const pasangDokumen = (rusak = false) => {
   return isi
 }
 const K = await import('../../src/lib/governance/penjagaKeluarRs.ts')
+const D = await import('../../src/app/pasangKebijakanKeluarRs.ts')
 const T = await import('../../src/lib/governance/transkripKlinisBrowser.ts')
 
 const kebijakan = K.kebijakanKeluarRs('https://api.rs.internal:8443/dasar')
@@ -22,8 +23,8 @@ chk('tanpa wildcard atau skema terbuka', !/\*|\shttps?:(\s|;|$)|\swss?:(\s|;|$)/
 for (const h of ['cloudinary.com', 'api.fda.gov', 'nominatim', 'open-meteo', 'onrender.com', 'panaceamed.id']) chk(`tidak mengizinkan ${h}`, !kebijakan.includes(h))
 chk('API kosong: asal aplikasi saja, tanpa backend publik', K.kebijakanKeluarRs('') === "connect-src 'self' blob: data: https://accounts.google.com/gsi/; form-action 'self'")
 
-T.catatProfilServer('hospital') // tanpa document (server/uji): tidak melempar
 const isi = pasangDokumen()
+T.padaModeRumahSakit(() => D.pasangKebijakanKeluarRs())
 T.catatProfilServer('public')
 chk('publik: tidak ada kebijakan dipasang', isi.length === 0)
 T.catatProfilServer('hospital')
@@ -31,7 +32,7 @@ T.catatProfilServer('hospital')
 chk('RS: tepat satu kebijakan, di head', isi.length === 1 && isi[0]!.httpEquiv === 'Content-Security-Policy' && isi[0]!.content!.startsWith("connect-src 'self'"))
 pasangDokumen(true)
 let gagal = ''
-try { K.pasangKebijakanKeluarRs('') } catch (e) { gagal = (e as Error).message }
+try { D.pasangKebijakanKeluarRs('') } catch (e) { gagal = (e as Error).message }
 chk('gagal tertutup bila tidak terpasang', gagal.includes('could not be installed'))
 const masuk = readFileSync(new URL('../../src/app/pasangPenjagaRs.ts', import.meta.url), 'utf8')
-chk('kedua entri aplikasi memasangnya sebelum modul lain', masuk.includes('pasangKebijakanKeluarRs()') && ['main.tsx', 'app/nusantaraMain.tsx'].every((f) => /^import '\.\/(app\/)?pasangPenjagaRs'/m.test(readFileSync(new URL(`../../src/${f}`, import.meta.url), 'utf8').split('\n').find((l) => l.startsWith('import')) ?? '')))
+chk('kedua entri aplikasi memasangnya sebelum modul lain', masuk.includes('padaModeRumahSakit(() => pasangKebijakanKeluarRs())') && ['main.tsx', 'app/nusantaraMain.tsx'].every((f) => /^import '\.\/(app\/)?pasangPenjagaRs'/m.test(readFileSync(new URL(`../../src/${f}`, import.meta.url), 'utf8').split('\n').find((l) => l.startsWith('import')) ?? '')))
