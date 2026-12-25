@@ -1,3 +1,4 @@
+import './OwnerMilestone.css'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useStore, uid, PLATFORM_FEE, TOKEN_TO_IDR, OWNER_EMAIL } from '../../lib/store'
 import { Card, SectionTitle, Badge, Button, inputClass, SkeletonRows } from '../../components/ui'
@@ -527,7 +528,7 @@ function UserDirectoryPanel() {
                   Milestone ini memakai jumlah akun nyata sebagai checkpoint operasional, bukan bukti product-market fit. Keputusan penjualan tetap harus membaca conversion, retention, dan revenue nyata.
                 </p>
               </div>
-              <a href="#/owner-analytics" className="rounded-full border border-brand/30 bg-white px-3 py-1.5 text-[11px] font-black text-brand-dark shadow-sm hover:bg-brand-50">
+              <a href="#/owner-analytics" className="inline-flex min-h-[44px] items-center rounded-full border border-brand/30 bg-white px-3 py-1.5 text-[11px] font-black text-brand-dark shadow-sm hover:bg-brand-50">
                 {tr('Open Owner Analytics')} →
               </a>
             </div>
@@ -545,13 +546,15 @@ function UserDirectoryPanel() {
                 const done = total >= m.target
                 const current = nextMilestone?.target === m.target
                 return (
-                  <div key={m.target} className={`rounded-xl border p-3 ${done ? 'border-brand/30 bg-white' : current ? 'border-amber-300 bg-amber-50' : 'border-neutral-100 bg-white/70'}`}>
+                  <div key={m.target} className={`rounded-xl border p-3 ${done ? 'border-brand/30 bg-white dark:bg-neutral-800' : current ? 'border-amber-300 bg-amber-50 pmd-owner-next-milestone' : 'border-neutral-100 bg-white dark:border-white/10 dark:bg-neutral-800'}`}>
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-lg font-black text-ink">{m.target.toLocaleString('en-GB')}</span>
-                      <Badge tone={done ? 'brand' : current ? 'high' : 'neutral'}>{done ? 'Tercapai' : current ? 'Berikutnya' : 'Nanti'}</Badge>
+                      {current ? (
+                        <span className="inline-flex min-h-[26px] items-center rounded-full px-2.5 py-1 text-[11px] font-bold pmd-owner-current-badge">Berikutnya</span>
+                      ) : <Badge tone={done ? 'brand' : 'neutral'}>{done ? 'Tercapai' : 'Nanti'}</Badge>}
                     </div>
                     <div className="mt-1 text-xs font-black text-ink">{m.label}</div>
-                    <p className="mt-1 text-[10px] leading-relaxed text-neutral-500">{m.detail}</p>
+                    <p className="mt-1 text-[10px] leading-relaxed pmd-owner-milestone-detail">{m.detail}</p>
                   </div>
                 )
               })}
@@ -601,7 +604,7 @@ function UserDirectoryPanel() {
                 ))}
               </div>
             </div>
-            <div className="mt-3 max-h-[38rem] space-y-2 overflow-y-auto pr-1">
+            <div className="mt-3 pmd-owner-directory-height space-y-2 overflow-y-auto pr-1">
               {filtered.length === 0 && <p className="py-6 text-center text-sm text-neutral-500">No accounts match the filter.</p>}
               {filtered.map((r) => (
                 <div key={r.id} className="rounded-xl border border-neutral-100 bg-white/70 p-3">

@@ -110,7 +110,7 @@ export function Messages() {
             <div className="flex items-center gap-3 px-3 py-2.5">
               <span
                 className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-bold"
-                style={{ backgroundColor: 'var(--accent-brand-soft)', color: 'var(--accent-brand-ink)' }}
+                style={{ backgroundColor: 'var(--accent-brand-soft)', color: 'var(--text-primary)' }}
                 aria-hidden="true"
               >
                 {t.peer.slice(0, 2).toUpperCase()}
