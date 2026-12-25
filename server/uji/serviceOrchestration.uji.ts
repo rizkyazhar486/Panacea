@@ -5,6 +5,7 @@ import {
   PublishingVerifierManager,
   SurgerySchedulerManager,
 } from '../src/modules/orchestration/workflowSurgeryPublishingEngine.js'
+import type { ActionDecision } from '../src/modules/clinicalSafety/domain/actionPolicy.js'
 
 const T0 = 1_764_640_000_000
 
@@ -153,12 +154,12 @@ const T0 = 1_764_640_000_000
 // ── Acceptance Tests E & F: Constraint-based Surgery Scheduling & Safe Emergency Insertion ──
 {
   const sched = new SurgerySchedulerManager()
+  const IZIN: ActionDecision = { policyVersion: 'test', decision: 'ALLOW', reasons: [], obligations: [], enforced: true }
   const baseCase = sched.scheduleCase({
     organizationId: 'rs_harapan', patientUserId: 'pat_s1', procedureName: 'Laparoscopic Cholecystectomy',
     operatingRoomId: 'OR-1', surgeonUserId: 'surg_1', anesthesiologistUserId: 'anes_1', nurseUserIds: ['rn_1'],
     startMs: T0 + 3_600_000, endMs: T0 + 7_200_000, priority: 'elective',
-    surgeonPrivileged: true, anesthesiologistPrivileged: true, equipmentAvailable: true, sterileInstrumentsReady: true,
-    postOpBedAvailable: true, confirmedByCoordinatorId: 'coord_1',
+    authorization: IZIN, confirmedByCoordinatorId: 'coord_1',
   })
   assert.equal(baseCase.ok, true)
 
@@ -167,8 +168,7 @@ const T0 = 1_764_640_000_000
     organizationId: 'rs_harapan', patientUserId: 'pat_s2', procedureName: 'Herniorrhaphy',
     operatingRoomId: 'OR-1', surgeonUserId: 'surg_2', anesthesiologistUserId: 'anes_2', nurseUserIds: ['rn_2'],
     startMs: T0 + 5_000_000, endMs: T0 + 8_000_000, priority: 'elective',
-    surgeonPrivileged: true, anesthesiologistPrivileged: true, equipmentAvailable: true, sterileInstrumentsReady: true,
-    postOpBedAvailable: true, confirmedByCoordinatorId: 'coord_1',
+    authorization: IZIN, confirmedByCoordinatorId: 'coord_1',
   })
   assert.equal(roomConflict.ok, false)
 
@@ -181,14 +181,14 @@ const T0 = 1_764_640_000_000
   assert.equal(proposal.affectedConfirmedCaseIds.length, 1)
   if (baseCase.ok) {
     assert.equal(sched.getCase(baseCase.data.caseId)?.status, 'provisional_scheduled', 'confirmed case untouched until coordinator confirms')
-    const confirmed = sched.confirmEmergencyProposal(proposal.proposalId, 'coord_1')
+    const confirmed = sched.confirmEmergencyProposal(proposal.proposalId, 'coord_1', IZIN)
     assert.equal(confirmed.ok, true)
     assert.equal(sched.getCase(baseCase.data.caseId)?.status, 'displaced_pending_reschedule')
     // Readiness gate blocks incomplete WHO Sign-In
     if (confirmed.ok) {
       const incomplete = sched.markReadiness(confirmed.data.caseId, {
-        preopWorkupComplete: true, anesthesiaCleared: true, informedConsentSigned: true, whoSignInComplete: false,
-      })
+        preopWorkupComplete: true, anesthesiaCleared: true, informedConsentSigned: true,
+      }, { userId: 'coord_1', atMs: T0 })
       assert.equal(incomplete.ok, false)
     }
   }

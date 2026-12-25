@@ -40,7 +40,7 @@ export interface SafetyOwner { id: string; assignedBy: string; at: string }
 
 export interface SafetyEvent {
   id: string; tenantId: string; patientId: string; status: SafetyStatus
-  source: 'clinician' | 'nurse' | 'lab-staff' | 'close-override' | 'surveillance'
+  source: 'clinician' | 'nurse' | 'lab-staff' | 'close-override' | 'authority-override' | 'surveillance'
   level: SafetyLevel
   disposition: Disposition
   /** Temuan sebagaimana ditulis pelapor; server tidak menambah atau menafsirkannya. */
@@ -66,6 +66,8 @@ export interface SafetyEvent {
   trail: AuditEntry<SafetyStatus>[]
 }
 
+/** Kejadian yang lahir dari keputusan melewati aturan: pembuatnya tidak boleh menutupnya sendiri. */
+export const needsOtherClinician = (e: Pick<SafetyEvent, 'source'>): boolean => e.source === 'close-override' || e.source === 'authority-override'
 export const isFinished = (s: SafetyStatus): boolean => s === 'resolved' || s === 'dismissal_confirmed'
 export const isOverdue = (e: Pick<SafetyEvent, 'due' | 'status'>, now: Date): boolean =>
   e.due !== null && !isFinished(e.status) && now.getTime() > Date.parse(e.due.at)

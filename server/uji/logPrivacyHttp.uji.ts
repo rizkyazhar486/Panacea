@@ -282,6 +282,7 @@ try {
     ['doctor', 'GET /api/orchestration/surgeries'], ['doctor', 'POST /api/orchestration/surgeries', (t) => ({ patientUserId: mk(t), procedureName: mk(`${t}p`), operatingRoomId: mk(`${t}r`) })],
     ['doctor', 'POST /api/orchestration/surgeries/emergency-proposals', (t) => ({ patientUserId: mk(t), procedureName: mk(`${t}p`), operatingRoomId: mk(`${t}r`) })],
     ['doctor', 'POST /api/orchestration/surgeries/emergency-proposals/:id/confirm'],
+    ['doctor', 'GET /api/orchestration/authorities'], ['owner', 'POST /api/orchestration/authorities', (t) => ({ kind: 'surgeon', subjectId: mk(t), organizationId: mk(`${t}o`), documentRef: mk(`${t}d`), decidedBy: mk(`${t}b`) })], ['owner', 'POST /api/orchestration/authorities/:id/revoke', (t) => ({ reason: mk(t) })],
     ['doctor', 'POST /api/orchestration/surgeries/:id/readiness', (t) => ({ note: mk(t) })],
     ['doctor', 'POST /api/orchestration/surgeries/:id/who-checklist', (t) => ({ stage: 'SIGN_IN', verifiedItems: [mk(t)] })],
     ['alice', 'GET /api/orchestration/manuscripts'], ['alice', 'POST /api/orchestration/manuscripts', (t) => ({ title: mk(t), licenseType: 'CC-BY-4.0', distributionRightsAuthorized: true })],

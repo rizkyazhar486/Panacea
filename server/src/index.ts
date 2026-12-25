@@ -198,7 +198,7 @@ import { pasangRuteHasilLab } from './modules/labResults/http/routes.js'
 import { pasangRuteSinkronOffline } from './modules/offlineSync/http/routes.js'
 import { aktorDariPengguna } from './modules/labResults/http/aktor.js'
 import { mountClinicalSafetyRoutes } from './modules/clinicalSafety/http/routes.js'
-import { decideEncounterClose, patientObligations, recordCloseOverride } from './modules/clinicalSafety/service/clinicalSafetyService.js'
+import { decideEncounterClose, patientObligations, recordAuthorityOverride, recordCloseOverride } from './modules/clinicalSafety/service/clinicalSafetyService.js'
 import type { SafetyContext } from './modules/clinicalSafety/service/clinicalSafetyService.js'
 import { mountSurveillanceRoutes } from './modules/clinicalSafety/http/surveillanceRoutes.js'
 import { observe, sweep } from './modules/clinicalSafety/service/surveillanceService.js'
@@ -324,7 +324,17 @@ app.use('/api', globalLimiter)
 mountHttpMcp(app)
 app.use(express.json({ limit: '12mb' })) // allow base64 images for AI vision
 mountVisitRoutes(app)
-mountOrchestrationRoutes(app)
+mountOrchestrationRoutes(app, {
+  recordAuthorityOverride: (u, patientIds, m) => {
+    const pelaku = aktorKeselamatan(u), konteks = konteksKeselamatan()
+    const pid = pelaku && patientIds.find((id) => (pelaku.patientIds ?? []).includes(id))
+    const r = pelaku && pid ? recordAuthorityOverride(konteks, pelaku, pid, m) : null
+    if (!r?.ok) return null
+    addAudit(u, 'orchestration.authority_override', r.value.id)
+    peringatkanKlinisi(konteks.careTeamClinicians(r.value.patientId).filter((x) => x !== u.id))
+    return { eventId: r.value.id }
+  },
+})
 mountScientificFoundationModelRoutes(app)
 mountSpatialFindingRoutes(app)
 app.use(['/api/auth', '/api/login', '/api/dev-login'], authLimiter)

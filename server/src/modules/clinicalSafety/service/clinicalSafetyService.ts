@@ -7,7 +7,7 @@ import { evaluateDisposition } from '../domain/disposition.js'
 import type { SafetyLevel } from '../domain/disposition.js'
 import { decideClose, openObligations } from '../domain/obligations.js'
 import type { CloseDecision, CloseRequest, Obligation } from '../domain/obligations.js'
-import { ENTRY_KINDS, HIGH_RISK_LEVEL, RESOLUTIONS, SAFETY_STATUSES, isFinished, isOverdue, safetyLifecycle } from '../domain/safetyEvent.js'
+import { ENTRY_KINDS, HIGH_RISK_LEVEL, RESOLUTIONS, SAFETY_STATUSES, isFinished, isOverdue, needsOtherClinician, safetyLifecycle } from '../domain/safetyEvent.js'
 import type { SafetyEvent } from '../domain/safetyEvent.js'
 
 export interface SafetyContext {
@@ -61,7 +61,7 @@ export interface RaiseInput {
   disposition?: unknown; level?: unknown; ownerId?: unknown; due?: unknown; referralId?: unknown
 }
 
-export function raiseEvent(k: SafetyContext, a: Actor, m: RaiseInput, source?: 'close-override'): SafetyResult<SafetyEvent> {
+export function raiseEvent(k: SafetyContext, a: Actor, m: RaiseInput, source?: 'close-override' | 'authority-override'): SafetyResult<SafetyEvent> {
   if (a.tenantId !== TENANT_PRAKTIK) return gagal('tenant-mismatch')
   if (!PELAPOR.includes(a.role)) return gagal('role-not-permitted')
   const patientId = teks(m.patientId, MAX_ID)
@@ -134,7 +134,7 @@ export function advanceEvent(k: SafetyContext, a: Actor, id: string, m: AdvanceI
     const b = objek(m.dismissal), rationale = teks(b.rationale), evidence = teks(b.evidence), alternativePlan = teks(b.alternativePlan)
     if (!rationale || !evidence || !alternativePlan) return gagal('evidence-required', [...(rationale ? [] : ['dismissal.rationale']), ...(evidence ? [] : ['dismissal.evidence']), ...(alternativePlan ? [] : ['dismissal.alternativePlan'])])
     // Pengesampingan penutupan kunjungan tidak boleh dihapus oleh orang yang membuatnya.
-    if (e.source === 'close-override' && e.raisedBy === a.actorId) return gagal('second-clinician-required')
+    if (needsOtherClinician(e) && e.raisedBy === a.actorId) return gagal('second-clinician-required')
     isi.dismissal = { rationale, evidence, alternativePlan, ...stempel }
   }
   if (to === 'dismissal_confirmed' && e.dismissal?.by === a.actorId) return gagal('second-clinician-required')
@@ -150,7 +150,7 @@ export function advanceEvent(k: SafetyContext, a: Actor, id: string, m: AdvanceI
 
 /** Selesai = ada tindakan tercatat SEJAK terakhir dibuka, pasien diberi tahu (atau tidak terjangkau), dan hasilnya disebut. */
 function selesaikan(k: SafetyContext, a: Actor, e: SafetyEvent, m: AdvanceInput): SafetyResult<Pick<SafetyEvent, 'referralId'> & { resolution: { outcome: (typeof RESOLUTIONS)[number]; note: string } }> {
-  if (e.source === 'close-override' && e.raisedBy === a.actorId) return gagal('second-clinician-required')
+  if (needsOtherClinician(e) && e.raisedBy === a.actorId) return gagal('second-clinician-required')
   const b = objek(m.resolution), outcome = RESOLUTIONS.find((o) => o === b.outcome), note = teks(b.note)
   const kurang = [...(outcome ? [] : ['resolution.outcome']), ...(note ? [] : ['resolution.note'])]
   const dibukaLagi = [...e.trail].reverse().find((t) => t.to === 'open')?.at ?? ''
@@ -241,6 +241,15 @@ export function recordCloseOverride(k: SafetyContext, a: Actor, patientId: strin
     requiredResponse: `Second clinician reviews this decision. Plan given: ${o.alternativePlan}`.slice(0, MAX_TEXT),
     // Pertanyaan disposisi sengaja tidak dijawab: tidak ada yang menilainya di sini, jadi tercatat 'unknown'.
   }, 'close-override')
+}
+
+/** Jadwal darurat yang jalan walau wewenang atau sumber dayanya belum terverifikasi. */
+export function recordAuthorityOverride(k: SafetyContext, a: Actor, patientId: string, m: { procedure: string; reasons: readonly string[]; rationale: string }): SafetyResult<SafetyEvent> {
+  return raiseEvent(k, a, {
+    patientId, level: HIGH_RISK_LEVEL, rationale: m.rationale,
+    findings: `Emergency procedure scheduled with unverified items: ${m.procedure.slice(0, 200)} (${m.reasons.join(', ')})`.slice(0, MAX_TEXT),
+    requiredResponse: 'Another clinician reviews who performed the procedure, on what basis, and what still needs to be verified.',
+  }, 'authority-override')
 }
 
 export const needsTeamAlert = (e: Pick<SafetyEvent, 'level'>): boolean => e.level >= HIGH_RISK_LEVEL
