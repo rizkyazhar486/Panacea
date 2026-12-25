@@ -768,8 +768,8 @@ risks:
       no timed escalation when a due time passes, competency and facility capability in a safety
       event are self-declared, and a solo practice has no second clinician to finish a review.
       Surgery scheduling no longer reads privilege flags from the client: it reads authorities
-      recorded from an institution's decision (surgery-authority-1), refuses when
-      CLINICAL_PRIVILEGE_ENFORCEMENT=on and otherwise only reports what is unverified; an
+      recorded from an institution's decision (surgery-authority-1), refuses
+      unless CLINICAL_PRIVILEGE_ENFORCEMENT=off, which only reports what is unverified; an
       emergency goes ahead with a written reason that another clinician reviews. The system
       records the document reference, it does not check that the document is genuine. Passing tests are not clinical validation.
     evidence:
