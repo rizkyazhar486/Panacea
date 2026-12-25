@@ -174,6 +174,70 @@ try {
         await page.waitForFunction(() => !location.hash.startsWith('#/chatbot'), null, { timeout: 30000 })
         await page.getByRole('button', { name: 'Notifications' }).waitFor({ timeout: 30000 })
       })
+      // Canonical Body entry, not the legacy fitness workspace: use the actual
+      // patient login above, navigate with visible shell links and keep reference
+      // atlas data separate from the patient's own empty/measured record.
+      await step(vp.name, J, 'Body: Home to canonical Your Body with real patient session', async () => {
+        await page.waitForFunction(() => location.hash === '#/' || location.hash === '', null, { timeout: 30000 })
+        await page.locator('nav[aria-label="Home sections"]').waitFor({ state: 'visible', timeout: 60000 })
+        await page.locator('a[href="#/tubuh"]:visible').first().click({ timeout: 30000 })
+        await page.waitForFunction(() => location.hash.split('?')[0] === '#/tubuh', null, { timeout: 30000 })
+        await page.locator('[data-atlas-stage]').waitFor({ state: 'visible', timeout: 90000 })
+        await page.locator('[data-your-systems-board]').waitFor({ state: 'visible', timeout: 60000 })
+        const board = page.locator('[data-your-systems-board]')
+        await board.getByRole('heading', { name: 'Your systems' }).waitFor()
+        const summary = await board.innerText()
+        assert.match(summary, /\d+ of 11 have data/, 'real longitudinal board, not just a shell')
+        if (/0 of 11 have data/.test(summary)) {
+          assert.match(summary, /Nothing you recorded is linked to a body system yet/)
+          assert.equal(await board.locator('[data-system]').count(), 0, 'empty state must not invent readings')
+        }
+        assert.equal(await page.locator('[data-route-error]').count(), 0)
+        assert.ok(await overflowX(page) <= 1, 'Body layout overflow')
+      })
+      await step(vp.name, J, 'Body: selecting an anatomical system updates the actual place and Back restores it', async () => {
+        if (vp.width === 390) await page.locator('[data-atlas-explore]:visible').click({ timeout: 30000 })
+        const system = page.locator('[data-atlas-node-link="system-urinary"]:visible').first()
+        await system.waitFor({ state: 'visible', timeout: 60000 })
+        await system.focus()
+        await page.keyboard.press('Enter')
+        await page.waitForFunction(() => new URLSearchParams(location.hash.split('?')[1] || '').get('node') === 'system-urinary', null, { timeout: 60000 })
+        if (vp.width === 390) {
+          const sheet = page.locator('[data-atlas-sheet]')
+          if (await sheet.getAttribute('data-atlas-sheet') === 'peek') {
+            await sheet.getByRole('button', { name: 'Open the inspector', exact: true }).focus()
+            await page.keyboard.press('Enter')
+            await page.waitForFunction(() => {
+              const sheet = document.querySelector('[data-atlas-sheet]')
+              return sheet && sheet.getAttribute('data-atlas-sheet') !== 'peek'
+            }, null, { timeout: 30000 })
+          }
+        }
+        const facts = page.locator('[data-atlas-key-facts="system-urinary"]')
+        await facts.waitFor({ state: 'visible', timeout: 60000 })
+        await facts.locator('h3').waitFor({ state: 'visible', timeout: 30000 })
+        assert.match(await facts.locator('h3').innerText(), /urinary/i, 'intended reference system, not a fallback')
+        await page.goBack({ waitUntil: 'domcontentloaded' })
+        await page.waitForFunction(() => location.hash === '#/tubuh', null, { timeout: 30000 })
+        await page.locator('[data-atlas-stage]').waitFor({ state: 'visible', timeout: 90000 })
+        await facts.waitFor({ state: 'detached', timeout: 30000 })
+        await page.locator('[data-atlas-node-bar]').waitFor({ state: 'hidden', timeout: 30000 })
+      })
+      await step(vp.name, J, 'Body: full atlas opens and browser Back returns to the same Body entry', async () => {
+        await page.getByRole('link', { name: /Open full-screen atlas/ }).click({ timeout: 30000 })
+        await page.waitForFunction(() => location.hash.split('?')[0] === '#/body-exposure', null, { timeout: 30000 })
+        await page.locator('[data-atlas-stage]').waitFor({ state: 'visible', timeout: 90000 })
+        assert.equal(await page.locator('[data-route-error]').count(), 0)
+        await page.goBack({ waitUntil: 'domcontentloaded' })
+        await page.waitForFunction(() => location.hash.split('?')[0] === '#/tubuh', null, { timeout: 30000 })
+        await page.locator('[data-your-systems-board]').waitFor({ state: 'visible', timeout: 60000 })
+        assert.ok(await overflowX(page) <= 1, 'Body return layout overflow')
+      })
+      await step(vp.name, J, 'Body: browser Back returns to the actual Home workspace', async () => {
+        await page.goBack({ waitUntil: 'domcontentloaded' })
+        await page.waitForFunction(() => location.hash === '#/' || location.hash === '', null, { timeout: 30000 })
+        await page.locator('nav[aria-label="Home sections"]').waitFor({ state: 'visible', timeout: 60000 })
+      })
       await step(vp.name, J, 'deep link + refresh mempertahankan sesi', async () => {
         await page.goto(APP + '#/harian', { waitUntil: 'domcontentloaded' })
         await page.reload({ waitUntil: 'domcontentloaded' })
