@@ -17,7 +17,8 @@ await mkdir(OUT, { recursive: true })
 const SCREENS = [
   { name: 'desktop-1440x900', width: 1440, height: 900, isMobile: false, deviceScaleFactor: 1 },
   { name: 'mobile-390x844', width: 390, height: 844, isMobile: true, deviceScaleFactor: 2 },
-]
+].filter((screen) => !process.env.PROTEIN_QA_SCREEN || screen.name === process.env.PROTEIN_QA_SCREEN)
+assert.ok(SCREENS.length > 0, `no screen named ${process.env.PROTEIN_QA_SCREEN}`)
 /** A result reads as one word with its layer ("PancreasOrgans"), so the names match from the start, not to a word end. */
 /** Typed text, the result to pick, the protein, and what the level shows before anything is pressed. */
 const ORGANS = [
@@ -158,4 +159,4 @@ for (const screen of SCREENS) {
     await browser.close()
   }
 }
-console.log(`body-organ-proteins: ${evidence.length} organ views on ${SCREENS.length} screens`)
+console.log(`body-organ-proteins: ${evidence.length} organ views on ${SCREENS.map((s) => s.name).join(' and ')}`)

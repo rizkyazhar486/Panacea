@@ -53,15 +53,45 @@ jobs:
           npm run dev -- --host 127.0.0.1 --port 5180 --strictPort > /tmp/vite.log 2>&1 &
           for attempt in $(seq 1 60); do curl -fsS http://127.0.0.1:5180/ >/dev/null && break; sleep 1; done
           node scripts/qa/body-atlas-graph-journey.mjs
-      - name: Open each organ's own protein
-        if: ${{ !cancelled() }}
-        env:
-          PROTEIN_QA_OUTPUT: test-results/body-atlas-graph/proteins
-          AFTER_URL: http://127.0.0.1:5180
-          ATLAS_QA_PRINT: '1'
-        run: node scripts/qa/body-organ-proteins-journey.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: body-atlas-graph-evidence
           path: test-results/body-atlas-graph
+
+  # Eight organs per screen take about ten minutes on software WebGL, so each screen has a runner of its own.
+  organ-proteins:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        screen: [desktop-1440x900, mobile-390x844]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Install browser runner
+        run: |
+          npm install --no-save --no-package-lock @playwright/test@1.55.0
+          bash "$GITHUB_WORKSPACE/scripts/ops/disable-thirdparty-apt-sources.sh"
+          npx playwright install --with-deps chromium
+      - name: Open each organ's own protein
+        env:
+          PROTEIN_QA_OUTPUT: test-results/body-organ-proteins
+          PROTEIN_QA_SCREEN: ${{ matrix.screen }}
+          AFTER_URL: http://127.0.0.1:5180
+          ATLAS_QA_PRINT: '1'
+        run: |
+          echo "sha=$(git rev-parse HEAD)"
+          npm run dev -- --host 127.0.0.1 --port 5180 --strictPort > /tmp/vite.log 2>&1 &
+          for attempt in $(seq 1 60); do curl -fsS http://127.0.0.1:5180/ >/dev/null && break; sleep 1; done
+          node scripts/qa/body-organ-proteins-journey.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: body-organ-proteins-${{ matrix.screen }}
+          path: test-results/body-organ-proteins
