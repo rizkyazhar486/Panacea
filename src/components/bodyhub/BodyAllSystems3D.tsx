@@ -650,7 +650,7 @@ export default function BodyAllSystems3D({
         </div>
 
         <aside className="space-y-2.5">
-          <div className="rounded-[20px] border border-white/[.08] bg-white/[.025] p-3.5">
+          <div data-pmd-unclamped="true" className="rounded-[20px] border border-white/[.08] bg-white/[.025] p-3.5">
             <div className="text-[9px] font-black uppercase tracking-[.16em] text-[#a5f3fc]">{selected.label}</div>
             <div className="mt-1 text-xl font-black tracking-[-.025em] text-white">{open ? represented.length : sourceResolved}/{selected.targets.length}</div>
             <div className="text-[10px] font-bold text-white/45">{open ? 'rendered source targets' : 'targets resolved in source index'}</div>

@@ -1,5 +1,5 @@
 // F2 / Task 45 — fungsi ukur kontras yang dijalankan DI DALAM halaman (page.evaluate); dipisah agar bisa diuji pada fixture (kontras-ukur.fixture.mjs).
-export const ukur = () => {
+export const ukur = (options = {}) => {
   // Warna terhitung bisa berupa oklch()/color()/lab() (Tailwind v4 dan color-mix); regex rgb() saja membaca itu sebagai transparan, lalu latar
   // jatuh ke latar halaman dan rasio salah (positif palsu pada kotak krem oklch). Kanvas menormalkan semua ruang warna ke sRGB; nilai tak dikenal = null (tidak ditebak).
   const kanvas = document.createElement('canvas'); kanvas.width = kanvas.height = 1
@@ -70,6 +70,22 @@ export const ukur = () => {
     return { warna: hasil, ok, ruang }
   }
   const out = { teksDiukur: 0, gagal: [], tidakDapatDiukur: 0 }
+  // Opt-in metadata only for the synthetic rendered-pixel diagnostic. The
+  // existing automated ratchet's return shape and classification are unchanged.
+  const detail = options?.detailUnknown === true
+  if (detail) {
+    out.unknown = []
+    for (const e of document.querySelectorAll('[data-f2-pixel-audit]')) e.removeAttribute('data-f2-pixel-audit')
+  }
+  const catatUnknown = (el, n, reason) => {
+    if (!detail) return
+    const id = String(out.unknown.length)
+    el.setAttribute('data-f2-pixel-audit', id)
+    const nodeIndex = Array.from(el.childNodes).indexOf(n)
+    const selector = el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') +
+      (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\s+/).slice(0, 5).join('.') : '')
+    out.unknown.push({ id, nodeIndex, reason, text: n.nodeValue.trim().slice(0, 55), selector })
+  }
   const seen = new Set()
   const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
   for (let n; (n = w.nextNode());) {
@@ -81,7 +97,7 @@ export const ukur = () => {
     if (el.disabled || el.closest('[disabled]')) continue // WCAG 1.4.3 mengecualikan komponen nonaktif
     const fg0 = parse(s.color); if (!fg0) continue
     const { warna: bg, ok, ruang: bgRuang } = latar(el, n)
-    if (!ok) { out.tidakDapatDiukur++; continue }
+    if (!ok) { out.tidakDapatDiukur++; catatUnknown(el, n, "gradient-or-image"); continue }
     const op = parseFloat(s.opacity) // opasitas elemen sendiri saja (opasitas ancestor tidak dihitung: dicatat di metode)
     const fg = over({ ...fg0, a: fg0.a * op }, bg)
     const px = parseFloat(s.fontSize)
@@ -94,7 +110,7 @@ export const ukur = () => {
     // failures in the unresolved-sibling category.
     const ownBg = parse(s.backgroundColor)
     const ownOpaque = !!ownBg && ownBg.a >= 0.999 && s.backgroundImage === 'none' && s.backgroundClip !== 'text' && s.mixBlendMode === 'normal'
-    if (k < 1.5 && !ownOpaque) { out.latarTakTerselesaikan = (out.latarTakTerselesaikan || 0) + 1; continue }
+    if (k < 1.5 && !ownOpaque) { out.latarTakTerselesaikan = (out.latarTakTerselesaikan || 0) + 1; catatUnknown(el, n, "unresolved-backdrop"); continue }
     out.teksDiukur++
     if (k < perlu) out.gagal.push({ ruang: !!(fg0.ruang || bgRuang), sel: `${el.tagName.toLowerCase()}${typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/).slice(0, 3).join('.') : ''}`, teks: n.nodeValue.trim().slice(0, 30), rasio: Math.round(k * 100) / 100, perlu, px, fg: `rgb(${Math.round(fg.r)},${Math.round(fg.g)},${Math.round(fg.b)})`, bg: `rgb(${Math.round(bg.r)},${Math.round(bg.g)},${Math.round(bg.b)})` })
   }

@@ -24,7 +24,9 @@
  *      diingat (tanpa data pasien) supaya muat berikutnya langsung tertutup.
  * Sekali RS, tidak ada jalan di aplikasi untuk kembali ke publik.
  */
+import { KUNCI_ANTREAN_KLINIS } from '../antreanKlinis.ts'
 import type { ChatMessage } from '../types'
+import { pasangPenjagaPenyimpananRs, penyimpananMentah } from './penjagaPenyimpananRs.ts'
 
 export const KUNCI_TANDA_PROFIL = 'panacea.deployment_profile.v1'
 export const PESAN_EKSPOR_DITOLAK =
@@ -38,6 +40,13 @@ export class GalatKebijakanTranskrip extends Error {
 }
 
 let rsDariServer = false
+let saatModeRs: (() => void) | null = null
+
+/** Pasang `kerja` begitu mode RS diketahui: sekarang bila sudah RS, atau saat server melaporkannya. */
+export function padaModeRumahSakit(kerja: () => void): void {
+  saatModeRs = kerja
+  if (modeRumahSakit()) kerja()
+}
 
 function profilBuild(): string | undefined {
   try {
@@ -77,6 +86,9 @@ export function catatProfilServer(profil: unknown): void {
   if (profil !== 'hospital') return
   rsDariServer = true
   try { penyimpanan()?.setItem(KUNCI_TANDA_PROFIL, 'hospital') } catch { /* kuota: kunci tetap berlaku di memori */ }
+  // Mulai titik ini tab yang sama berhenti menulis data klinis ke peramban.
+  pasangPenjagaPenyimpananRs()
+  saatModeRs?.()
 }
 
 /** Untuk uji saja: lupakan kunci yang dipegang di memori proses ini. */
@@ -149,21 +161,42 @@ export function snapshotTanpaTranskripBaru<T extends DenganChats>(snapshot: T): 
 /** Jumlah pasien yang punya salinan transkrip lama di peramban ini (tanpa isinya). */
 export function hitungSalinanLama(): number {
   const pasien = new Set<string>()
-  if (warisanChats && typeof warisanChats === 'object') {
-    for (const [id, pesan] of Object.entries(warisanChats as Record<string, unknown>)) {
+  const catat = (chats: unknown) => {
+    if (!chats || typeof chats !== 'object') return
+    for (const [id, pesan] of Object.entries(chats as Record<string, unknown>)) {
       if (Array.isArray(pesan) && pesan.length > 0) pasien.add(id)
     }
   }
+  catat(warisanChats)
   const s = penyimpanan()
   if (s) {
     try {
-      for (let i = 0; i < s.length; i++) {
-        const k = s.key(i)
-        if (k && k.startsWith('ph_') && (s.getItem(k) ?? '[]') !== '[]') pasien.add(k.slice(3))
+      // Salinan lama tidak terlihat lewat penjaga mode RS, jadi dihitung dari isi mentah.
+      const asli = penyimpananMentah(s)
+      if (warisanChats === undefined) catat((JSON.parse(asli.getItem('panaceamed.state.v3') ?? '{}') as DenganChats).chats)
+      for (let i = 0; i < asli.panjang(); i++) {
+        const k = asli.key(i)
+        if (k && k.startsWith('ph_') && (asli.getItem(k) ?? '[]') !== '[]') pasien.add(k.slice(3))
       }
     } catch { /* penyimpanan tak terbaca: anggap tidak ada */ }
   }
   return pasien.size
+}
+
+/**
+ * Tulisan klinis belum terkirim yang tertinggal di peramban ini SEBELUM mode RS
+ * aktif. Hanya dihitung. Tidak dikirim otomatis: server mencap identitas akun yang
+ * sedang masuk, jadi catatan klinisi lain bisa tercatat atas nama yang salah.
+ */
+export function hitungAntreanLama(): number {
+  const s = penyimpanan()
+  if (!s || !modeRumahSakit()) return 0
+  try {
+    const v = JSON.parse(penyimpananMentah(s).getItem(KUNCI_ANTREAN_KLINIS) ?? '[]')
+    return Array.isArray(v) ? v.length : 0
+  } catch {
+    return 0
+  }
 }
 
 /** Ganti pasien: di mode RS, percakapan sementara pasien sebelumnya dibuang. */
@@ -172,8 +205,12 @@ export function stateSaatGantiPasien<T extends DenganChats & { activePatientId: 
   return { ...st, activePatientId: id, chats: {} }
 }
 
-/** Keluar / sesi berakhir: di mode RS, seluruh percakapan sementara dibuang. */
-export function stateSaatSesiBerakhir<T extends DenganChats>(st: T): T {
+/**
+ * Keluar / sesi berakhir: di mode RS, seluruh percakapan sementara dibuang. Bila
+ * `kosong` diberikan, state klinis lain (pasien, rekam SOAP, vital) juga dibuang,
+ * supaya pengguna berikutnya mulai kosong.
+ */
+export function stateSaatSesiBerakhir<T extends DenganChats>(st: T, kosong?: () => T): T {
   if (!modeRumahSakit()) return st
-  return { ...st, chats: {} }
+  return kosong ? kosong() : { ...st, chats: {} }
 }

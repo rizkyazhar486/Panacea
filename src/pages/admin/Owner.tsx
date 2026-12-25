@@ -1,3 +1,4 @@
+import './OwnerMilestone.css'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useStore, uid, PLATFORM_FEE, TOKEN_TO_IDR, OWNER_EMAIL } from '../../lib/store'
 import { Card, SectionTitle, Badge, Button, inputClass, SkeletonRows } from '../../components/ui'
@@ -33,14 +34,14 @@ export function Owner() {
           title="Owner — Company Profit"
           subtitle="Panaceamed monetary summary (all revenue streams)"
         />
-        <div className="rounded-2xl bg-gradient-to-br from-[#00BF63] to-[#0b7a4b] p-5 text-white sm:p-6">
-          <div className="text-xs font-semibold uppercase tracking-wide text-white/90">Estimated Gross Revenue</div>
+        <div className="rounded-2xl bg-gradient-to-br from-[#065f46] to-[#064e3b] p-5 text-white sm:p-6">
+          <div className="text-xs font-semibold uppercase tracking-wide text-white">Estimated Gross Revenue</div>
           <div className="mt-1 break-words text-3xl font-extrabold sm:text-4xl">Rp{grossIdr.toLocaleString('en-GB')}</div>
-          <div className="mt-1 text-sm leading-relaxed text-white/90">≈ {grossPNC} PNC + Rp{consultRevenue.toLocaleString('en-GB')} consultations</div>
+          <div className="mt-1 text-sm leading-relaxed text-white">≈ {grossPNC} PNC + Rp{consultRevenue.toLocaleString('en-GB')} consultations</div>
           <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/20">
             <div className="h-full rounded-full bg-white" style={{ width: `${Math.min(100, (grossIdr / monthlyTarget) * 100)}%` }} />
           </div>
-          <div className="mt-1 text-[11px] text-white/90">Monthly target Rp{monthlyTarget.toLocaleString('en-GB')}</div>
+          <div className="mt-1 text-[11px] text-white">Monthly target Rp{monthlyTarget.toLocaleString('en-GB')}</div>
         </div>
       </Card>
 
@@ -146,16 +147,18 @@ function CompliancePanel() {
       <DoctorVerifyPanel />
 
       <Card>
-        <SectionTitle
-          icon={<IconShield size={20} />}
-          title="SATUSEHAT — Ministry of Health Interoperability"
-          subtitle="Permenkes 24/2022 · FHIR R4 data exchange"
-          right={
-            <Badge tone={sehatErr ? 'critical' : !sehat ? 'neutral' : sehat.configured ? 'brand' : 'high'}>
-              {sehatErr ? 'Unavailable' : !sehat ? (backendEnabled ? 'Loading…' : 'Offline') : sehat.configured ? 'Connected' : 'Not configured'}
-            </Badge>
-          }
-        />
+        <div data-pmd-unclamped="true">
+          <SectionTitle
+            icon={<IconShield size={20} />}
+            title="SATUSEHAT — Ministry of Health Interoperability"
+            subtitle="Permenkes 24/2022 · FHIR R4 data exchange"
+            right={
+              <Badge tone={sehatErr ? 'critical' : !sehat ? 'neutral' : sehat.configured ? 'brand' : 'high'}>
+                {sehatErr ? 'Unavailable' : !sehat ? (backendEnabled ? 'Loading…' : 'Offline') : sehat.configured ? 'Connected' : 'Not configured'}
+              </Badge>
+            }
+          />
+        </div>
         <div className="flex items-start gap-2 rounded-xl bg-neutral-50 p-3 text-sm text-neutral-600">
           <span className={`mt-0.5 h-2.5 w-2.5 shrink-0 rounded-full ${sehatErr ? 'bg-red-500' : sehat?.configured ? 'bg-brand' : 'bg-amber-400'}`} />
           <div>
@@ -521,13 +524,13 @@ function UserDirectoryPanel() {
 
           <div className="mt-4 rounded-2xl border border-brand/20 bg-brand-50/60 p-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
+              <div data-pmd-unclamped="true">
                 <div className="text-sm font-black text-ink">Pathway pertumbuhan → penjualan</div>
                 <p className="mt-0.5 max-w-2xl text-[11px] leading-relaxed text-neutral-600">
                   Milestone ini memakai jumlah akun nyata sebagai checkpoint operasional, bukan bukti product-market fit. Keputusan penjualan tetap harus membaca conversion, retention, dan revenue nyata.
                 </p>
               </div>
-              <a href="#/owner-analytics" className="rounded-full border border-brand/30 bg-white px-3 py-1.5 text-[11px] font-black text-brand-dark shadow-sm hover:bg-brand-50">
+              <a href="#/owner-analytics" className="inline-flex min-h-[44px] items-center rounded-full border border-brand/30 bg-white px-3 py-1.5 text-[11px] font-black text-brand-dark shadow-sm hover:bg-brand-50">
                 {tr('Open Owner Analytics')} →
               </a>
             </div>
@@ -545,13 +548,15 @@ function UserDirectoryPanel() {
                 const done = total >= m.target
                 const current = nextMilestone?.target === m.target
                 return (
-                  <div key={m.target} className={`rounded-xl border p-3 ${done ? 'border-brand/30 bg-white' : current ? 'border-amber-300 bg-amber-50' : 'border-neutral-100 bg-white/70'}`}>
+                  <div key={m.target} className={`rounded-xl border p-3 ${done ? 'border-brand/30 bg-white dark:bg-neutral-800' : current ? 'border-amber-300 bg-amber-50 pmd-owner-next-milestone' : 'border-neutral-100 bg-white dark:border-white/10 dark:bg-neutral-800'}`}>
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-lg font-black text-ink">{m.target.toLocaleString('en-GB')}</span>
-                      <Badge tone={done ? 'brand' : current ? 'high' : 'neutral'}>{done ? 'Tercapai' : current ? 'Berikutnya' : 'Nanti'}</Badge>
+                      {current ? (
+                        <span className="inline-flex min-h-[26px] items-center rounded-full px-2.5 py-1 text-[11px] font-bold pmd-owner-current-badge">Berikutnya</span>
+                      ) : <Badge tone={done ? 'brand' : 'neutral'}>{done ? 'Tercapai' : 'Nanti'}</Badge>}
                     </div>
                     <div className="mt-1 text-xs font-black text-ink">{m.label}</div>
-                    <p className="mt-1 text-[10px] leading-relaxed text-neutral-500">{m.detail}</p>
+                    <p className="mt-1 text-[10px] leading-relaxed pmd-owner-milestone-detail">{m.detail}</p>
                   </div>
                 )
               })}
@@ -601,7 +606,7 @@ function UserDirectoryPanel() {
                 ))}
               </div>
             </div>
-            <div className="mt-3 max-h-[38rem] space-y-2 overflow-y-auto pr-1">
+            <div className="mt-3 pmd-owner-directory-height space-y-2 overflow-y-auto pr-1">
               {filtered.length === 0 && <p className="py-6 text-center text-sm text-neutral-500">No accounts match the filter.</p>}
               {filtered.map((r) => (
                 <div key={r.id} className="rounded-xl border border-neutral-100 bg-white/70 p-3">

@@ -10,6 +10,7 @@ import { Fold } from '../../shared/ui/Fold'
 import { WhenOpened } from '../../shared/ui/WhenOpened'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 import { readUnifiedLocalVitals } from '../../domains/identity/localRecovery'
+import './ClinicalHub.css'
 
 const ClinicalPatientContext = lazy(() => import('../../components/ClinicalPatientContext').then((m) => ({ default: m.ClinicalPatientContext })))
 const LabPasienUntukDokter = lazy(() => import('../../components/LabPasienUntukDokter').then((m) => ({ default: m.LabPasienUntukDokter })))
@@ -212,7 +213,7 @@ export function ClinicalHub() {
           {(account?.role === 'dokter' || account?.isOwner) && (
             <Link
               to="/doctor-review"
-              className="mt-4 flex min-h-[48px] items-center justify-between border-y border-white/10 text-xs font-black text-emerald-200/80 transition hover:text-emerald-100"
+              className="mt-4 flex min-h-[48px] items-center justify-between border-y border-white/10 text-xs font-black text-emerald-200 transition hover:text-emerald-100"
             >
               <span>Doctor Review Checklist</span>
               <span aria-hidden>→</span>
@@ -221,7 +222,7 @@ export function ClinicalHub() {
           {(account?.role === 'dokter' || account?.isOwner) && (
             <Link
               to="/doctor-review/lab-results"
-              className="flex min-h-[48px] items-center justify-between border-b border-white/10 text-xs font-black text-emerald-200/80 transition hover:text-emerald-100"
+              className="flex min-h-[48px] items-center justify-between border-b border-white/10 text-xs font-black text-emerald-200 transition hover:text-emerald-100"
             >
               <span>Lab Result Review</span>
               <span aria-hidden>→</span>
@@ -230,7 +231,7 @@ export function ClinicalHub() {
           {(account?.role === 'dokter' || account?.isOwner) && (
             <Link
               to="/doctor-review/body"
-              className="flex min-h-[48px] items-center justify-between border-b border-white/10 text-xs font-black text-emerald-200/80 transition hover:text-emerald-100"
+              className="flex min-h-[48px] items-center justify-between border-b border-white/10 text-xs font-black text-emerald-200 transition hover:text-emerald-100"
             >
               <span>Body Structure Review</span>
               <span aria-hidden>→</span>
@@ -486,7 +487,7 @@ export function ClinicalHub() {
         </nav>
       </main>
 
-      <Fold label="Capabilities"><SuperPageCapabilityRail domain="clinical" initialLimit={28} /></Fold>
+      <Fold label="Capabilities" className="pmd-clinical-capabilities-fold"><SuperPageCapabilityRail domain="clinical" initialLimit={28} /></Fold>
     </div>
   )
 }
