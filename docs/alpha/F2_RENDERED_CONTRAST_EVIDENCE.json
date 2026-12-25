@@ -1,0 +1,399 @@
+{
+  "schema": "panaceamed-f2-rendered-gradient-evidence-v1",
+  "date": "2026-12-25",
+  "repositoryBase": "#3554 head 600c8f8 (before Fold/Chatbot/diagnostic correction)",
+  "candidateSourceTreePrefix": "0bac51785449",
+  "status": "SCOPED_LOCAL_EVIDENCE_NOT_FULL_WCAG_OR_F2_ACCEPTANCE",
+  "method": "Production Vite preview, separate fresh synthetic loopback API per audit, no external/model requests, known route/account/theme; desktop batch plus complete mobile batch with focused Body dark rerun because its intentional atlas reading state hides FAB. Existing classifier unknown inventory only; original automated ratchet unchanged. Actual glyph/background raster before/transparent/restored, stable geometry/paint and nonoverlapping groups. Passive overlay and isolated opacity cases measured directly; targeted white/black ink masks identify role/intro glyphs. Exact route/viewport/theme/text/selector multiset matches unknown and directed measurements (duplicates preserved).",
+  "reproduction": {
+    "prerequisite": "Repo-defined production build with VITE_API_URL=http://127.0.0.1:18790; fresh synthetic server and browser dependencies as in existing F2 workflow, preview on loopback port 5191. Use no patient data.",
+    "batch": "QA_GRADIENT_MODE=batch QA_OUT=gradient-batch.json node scripts/qa/f2-gradient-evidence.mjs",
+    "passive": "QA_GRADIENT_MODE=passive QA_OUT=gradient-passive.json node scripts/qa/f2-gradient-evidence.mjs",
+    "ink": "QA_GRADIENT_MODE=ink QA_OUT=gradient-ink.json node scripts/qa/f2-gradient-evidence.mjs",
+    "mobileAtlasFocus": "QA_GRADIENT_MODE=batch QA_WIDTHS=390 QA_THEMES=dark QA_ROUTES=#/fitness-hub QA_OUT=gradient-body.json node scripts/qa/f2-gradient-evidence.mjs"
+  },
+  "coverage": {
+    "criticalPatientRouteContexts": 36,
+    "originalUnknownObservations": 630,
+    "batchPass": 607,
+    "batchUnknown": 23,
+    "batchFailure": 0,
+    "batchBlockedInSelectedValidContexts": 0,
+    "directedPassivePass": 14,
+    "directedInkMaskPass": 13,
+    "matchedPreviouslyUnknown": 23,
+    "additionalDirectedPassNotDoubleCounted": 4,
+    "remainingUnmeasuredInThisScopedInventory": 0,
+    "minBatchContrast": 4.542,
+    "minDirectedContrast": 5.731
+  },
+  "contexts": [
+    {
+      "route": "#/",
+      "width": 390,
+      "theme": "dark",
+      "inventory": 16,
+      "batchPass": 16,
+      "batchUnknown": 0,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "route": "#/",
+      "width": 390,
+      "theme": "light",
+      "inventory": 4,
+      "batchPass": 4,
+      "batchUnknown": 0,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "route": "#/",
+      "width": 1440,
+      "theme": "dark",
+      "inventory": 15,
+      "batchPass": 14,
+      "batchUnknown": 1,
+      "directedResolved": 1,
+      "remaining": 0
+    },
+    {
+      "route": "#/",
+      "width": 1440,
+      "theme": "light",
+      "inventory": 1,
+      "batchPass": 1,
+      "batchUnknown": 0,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "route": "#/all-features",
+      "width": 390,
+      "theme": "dark",
+      "inventory": 4,
+      "batchPass": 4,
+      "batchUnknown": 0,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "route": "#/all-features",
+      "width": 390,
+      "theme": "light",
+      "inventory": 3,
+      "batchPass": 3,
+      "batchUnknown": 0,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "route": "#/all-features",
+      "width": 1440,
+      "theme": "dark",
+      "inventory": 3,
+      "batchPass": 2,
+      "batchUnknown": 1,
+      "directedResolved": 1,
+      "remaining": 0
+    },
+    {
+      "route": "#/all-features",
+      "width": 1440,
+      "theme": "light",
+      "inventory": 0,
+      "batchPass": 0,
+      "batchUnknown": 0,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "route": "#/chatbot",
+      "width": 390,
+      "theme": "dark",
+      "inventory": 14,
+      "batchPass": 14,
+      "batchUnknown": 0,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "route": "#/chatbot",
+      "width": 390,
+      "theme": "light",
+      "inventory": 7,
+      "batchPass": 7,
+      "batchUnknown": 0,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "route": "#/chatbot",
+      "width": 1440,
+      "theme": "dark",
+      "inventory": 13,
+      "batchPass": 12,
+      "batchUnknown": 1,
+      "directedResolved": 1,
+      "remaining": 0
+    },
+    {
+      "route": "#/chatbot",
+      "width": 1440,
+      "theme": "light",
+      "inventory": 4,
+      "batchPass": 4,
+      "batchUnknown": 0,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "route": "#/clinical-hub",
+      "width": 390,
+      "theme": "dark",
+      "inventory": 5,
+      "batchPass": 5,
+      "batchUnknown": 0,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "route": "#/clinical-hub",
+      "width": 390,
+      "theme": "light",
+      "inventory": 3,
+      "batchPass": 3,
+      "batchUnknown": 0,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "route": "#/clinical-hub",
+      "width": 1440,
+      "theme": "dark",
+      "inventory": 203,
+      "batchPass": 195,
+      "batchUnknown": 8,
+      "directedResolved": 8,
+      "remaining": 0
+    },
+    {
+      "route": "#/clinical-hub",
+      "width": 1440,
+      "theme": "light",
+      "inventory": 120,
+      "batchPass": 113,
+      "batchUnknown": 7,
+      "directedResolved": 7,
+      "remaining": 0
+    },
+    {
+      "route": "#/fitness-hub",
+      "width": 390,
+      "theme": "dark",
+      "inventory": 4,
+      "batchPass": 4,
+      "batchUnknown": 0,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "route": "#/fitness-hub",
+      "width": 390,
+      "theme": "light",
+      "inventory": 3,
+      "batchPass": 3,
+      "batchUnknown": 0,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "route": "#/fitness-hub",
+      "width": 1440,
+      "theme": "dark",
+      "inventory": 6,
+      "batchPass": 5,
+      "batchUnknown": 1,
+      "directedResolved": 1,
+      "remaining": 0
+    },
+    {
+      "route": "#/fitness-hub",
+      "width": 1440,
+      "theme": "light",
+      "inventory": 0,
+      "batchPass": 0,
+      "batchUnknown": 0,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "route": "#/harian",
+      "width": 390,
+      "theme": "dark",
+      "inventory": 50,
+      "batchPass": 50,
+      "batchUnknown": 0,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "route": "#/harian",
+      "width": 390,
+      "theme": "light",
+      "inventory": 32,
+      "batchPass": 32,
+      "batchUnknown": 0,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "route": "#/harian",
+      "width": 1440,
+      "theme": "dark",
+      "inventory": 49,
+      "batchPass": 48,
+      "batchUnknown": 1,
+      "directedResolved": 1,
+      "remaining": 0
+    },
+    {
+      "route": "#/harian",
+      "width": 1440,
+      "theme": "light",
+      "inventory": 29,
+      "batchPass": 29,
+      "batchUnknown": 0,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "route": "#/health-data",
+      "width": 390,
+      "theme": "dark",
+      "inventory": 12,
+      "batchPass": 12,
+      "batchUnknown": 0,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "route": "#/health-data",
+      "width": 390,
+      "theme": "light",
+      "inventory": 3,
+      "batchPass": 3,
+      "batchUnknown": 0,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "route": "#/health-data",
+      "width": 1440,
+      "theme": "dark",
+      "inventory": 11,
+      "batchPass": 10,
+      "batchUnknown": 1,
+      "directedResolved": 1,
+      "remaining": 0
+    },
+    {
+      "route": "#/health-data",
+      "width": 1440,
+      "theme": "light",
+      "inventory": 0,
+      "batchPass": 0,
+      "batchUnknown": 0,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "route": "#/profile",
+      "width": 390,
+      "theme": "dark",
+      "inventory": 3,
+      "batchPass": 3,
+      "batchUnknown": 0,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "route": "#/profile",
+      "width": 390,
+      "theme": "light",
+      "inventory": 3,
+      "batchPass": 3,
+      "batchUnknown": 0,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "route": "#/profile",
+      "width": 1440,
+      "theme": "dark",
+      "inventory": 2,
+      "batchPass": 1,
+      "batchUnknown": 1,
+      "directedResolved": 1,
+      "remaining": 0
+    },
+    {
+      "route": "#/profile",
+      "width": 1440,
+      "theme": "light",
+      "inventory": 0,
+      "batchPass": 0,
+      "batchUnknown": 0,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "route": "#/settings",
+      "width": 390,
+      "theme": "dark",
+      "inventory": 3,
+      "batchPass": 3,
+      "batchUnknown": 0,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "route": "#/settings",
+      "width": 390,
+      "theme": "light",
+      "inventory": 3,
+      "batchPass": 3,
+      "batchUnknown": 0,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "route": "#/settings",
+      "width": 1440,
+      "theme": "dark",
+      "inventory": 2,
+      "batchPass": 1,
+      "batchUnknown": 1,
+      "directedResolved": 1,
+      "remaining": 0
+    },
+    {
+      "route": "#/settings",
+      "width": 1440,
+      "theme": "light",
+      "inventory": 0,
+      "batchPass": 0,
+      "batchUnknown": 0,
+      "directedResolved": 0,
+      "remaining": 0
+    }
+  ],
+  "limits": [
+    "Only the original unknown text-node inventory (first direct text node per element, not every glyph or all interaction states).",
+    "Positive raster glyph mask proves measured rendered regions, not formal WCAG certification or a screen-reader/real-device test.",
+    "Does not test authorized clinical decisions, actual patient data, accessibility of all role gradients, or real-world health outcomes.",
+    "Mobile reading-state diagnostic exception verifies identity/route/content and expected header/FAB/atlas state; does not establish reveal/atlas gesture functionality.",
+    "Failed prior contexts excluded and replaced with actual valid reruns. No thresholds weakened; pending exact-head CI and full F2 adjudication."
+  ]
+}
