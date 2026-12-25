@@ -1,10 +1,12 @@
 import { useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useStore, uid } from '../../lib/store'
 import { Card, SectionTitle, Badge, Button, Field, inputClass, SearchableSelect } from '../../components/ui'
 import { IconStore, IconUpload, IconToken, IconBook, IconShield, IconCheck } from '../../components/icons'
-import { verifyMaterial } from '../../lib/ai'
+import { backendEnabled } from '../../lib/api'
+import { modeRumahSakit } from '../../lib/governance/transkripKlinisBrowser'
 import { ButtonGroup } from '../../components/Carousel'
-import { downloadWatermarkedPdf } from '../../lib/pdf'
+import { simpanTeks } from '../../lib/unduh'
 import { validateMaterialPrice } from '../../domains/marketplace'
 import type { Material, MaterialCategory, ExamTrack, FileType } from '../../lib/types'
 
@@ -12,7 +14,6 @@ const EXAMS: (ExamTrack | 'Semua')[] = ['Semua', 'USMLE', 'UKMPPD', 'Umum']
 const CATS: (MaterialCategory | 'Semua')[] = ['Semua', 'Catatan', 'Materi', 'Jurnal', 'Artikel']
 const EXAM_LABELS: Record<string, string> = { Semua: 'All', USMLE: 'USMLE', UKMPPD: 'UKMPPD', Umum: 'General' }
 const CAT_LABELS: Record<string, string> = { Semua: 'All', Catatan: 'Notes', Materi: 'Study Material', Jurnal: 'Journal', Artikel: 'Article' }
-const ROLE_LABELS: Record<string, string> = { Spesialis: 'Specialist', Subspesialis: 'Subspecialist' }
 
 function fileTypeFromName(name: string): FileType {
   const n = name.toLowerCase()
@@ -21,19 +22,20 @@ function fileTypeFromName(name: string): FileType {
   return 'Word'
 }
 
-function downloadOwned(m: Material, buyerId: string) {
-  const meta = `Category: ${CAT_LABELS[m.category] ?? m.category} · ${EXAM_LABELS[m.exam] ?? m.exam} · ${m.specialty} · Author: ${m.authorName}`
-  const body =
-    `${m.description}\n\n` +
-    `This material has been verified by AI pre-screen & a specialist verifier (${ROLE_LABELS[m.verifierReview?.verifierRole ?? ''] ?? m.verifierReview?.verifierRole ?? 'Specialist'}).\n` +
-    `Original file: ${m.fileName} (${m.fileType}).\n\n` +
-    `This document is licensed to the buyer with the ID below. Each page is watermarked with the buyer's ID; ` +
-    `unauthorized copying or redistribution may be subject to legal action.`
-  downloadWatermarkedPdf({ title: m.title, meta, body, buyerId })
+async function downloadDemoSummary(m: Material) {
+  if (backendEnabled || modeRumahSakit()) return 'gagal' as const
+  const summary = [
+    'PANACEAMED — DEMO SUMMARY ONLY',
+    'Not the original file, an independently verified document, a real purchase or a license.',
+    '', m.title,
+    `Category: ${CAT_LABELS[m.category] ?? m.category} · ${EXAM_LABELS[m.exam] ?? m.exam} · ${m.specialty}`,
+    '', m.description,
+  ].join('\n')
+  return simpanTeks(summary, 'panaceamed-demo-reference-summary.txt')
 }
 
 export function Marketplace() {
-  const { state, account, buyMaterial, uploadMaterial, setMaterialAIReview, buySubscription, setAuthorSubPrice, subscribeAuthor } = useStore()
+  const { state, account, buyMaterial, uploadMaterial, buySubscription, setAuthorSubPrice, subscribeAuthor } = useStore()
   const buyerId = account?.email ?? 'guest@panaceamed.id'
   const subActive = (authorEmail: string) => {
     const exp = state.authorSubs[authorEmail]
@@ -43,12 +45,14 @@ export function Marketplace() {
   const [cat, setCat] = useState<(typeof CATS)[number]>('Semua')
   const [toast, setToast] = useState('')
 
-  const listed = state.materials.filter(
+  // Material upload, review, delivery and purchases are still local demo state.
+  const demoMaterials = !backendEnabled && !modeRumahSakit()
+  const listed = demoMaterials ? state.materials.filter(
     (m) =>
       m.status === 'verified' &&
       (exam === 'Semua' || m.exam === exam) &&
       (cat === 'Semua' || m.category === cat),
-  )
+  ) : []
 
   function notify(msg: string) {
     setToast(msg)
@@ -56,8 +60,9 @@ export function Marketplace() {
   }
 
   function buy(m: Material) {
+    if (backendEnabled || modeRumahSakit()) return
     const res = buyMaterial(m.id)
-    notify(res.ok ? `Successfully purchased “${m.title}”.` : res.reason ?? 'Failed.')
+    notify(res.ok ? `Demo purchase recorded for “${m.title}”; no real payment.` : res.reason ?? 'Failed.')
   }
 
   return (
@@ -100,17 +105,21 @@ export function Marketplace() {
         <SectionTitle
           icon={<IconStore size={20} />}
           title="Medical Reference Hub"
-          subtitle="Find, study, and share curated medical references from verified contributors. Every document is watermarked for security and authenticity."
+          subtitle={demoMaterials ? 'Offline demo only: sample metadata and simulated transactions, not real publication.' : 'Live reference publishing and purchases are paused until server-backed verification and delivery are available.'}
           right={
             <span className="flex items-center gap-1.5 rounded-xl bg-ink px-3 py-1.5 text-sm font-bold text-white">
               <IconToken size={16} className="text-brand" /> {state.wallet.balance} PNC
             </span>
           }
         />
-        <div className="flex flex-wrap items-center gap-3">
+        {!demoMaterials && <div role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
+          Live reference marketplace paused. No material will be uploaded, verified, sold, or delivered from local state.
+          {' '}<Link className="font-semibold underline" to="/editor">Prepare an unpublished draft</Link>.
+        </div>}
+        {demoMaterials && <div className="flex flex-wrap items-center gap-3">
           <ButtonGroup value={exam} options={EXAMS.map((e) => ({ id: e, label: EXAM_LABELS[e] ?? e }))} onChange={setExam} />
           <ButtonGroup value={cat} options={CATS.map((c) => ({ id: c, label: CAT_LABELS[c] ?? c }))} onChange={setCat} />
-        </div>
+        </div>}
       </Card>
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -131,7 +140,7 @@ export function Marketplace() {
               <p className="mt-1 line-clamp-3 text-sm text-neutral-500">{m.description}</p>
               <div className="mt-3 flex items-center gap-1.5 text-xs text-neutral-500">
                 <IconShield size={13} className="text-brand" />
-                AI-verified + {ROLE_LABELS[m.verifierReview?.verifierRole ?? ''] ?? m.verifierReview?.verifierRole ?? 'Specialist'} · {m.specialty}
+                Demo review status · {m.specialty}
               </div>
               <div className="mt-1 text-xs text-neutral-500">
                 by {m.authorName} · ★ {m.rating || '—'} · {m.downloads}× downloaded
@@ -149,52 +158,48 @@ export function Marketplace() {
                   </span>
                 </span>
                 {owned ? (
-                  <Button variant="outline" onClick={() => downloadOwned(m, buyerId)}>
-                    <IconCheck size={14} /> Download PDF
+                  <Button variant="outline" onClick={async () => {
+                    try {
+                      const result = await downloadDemoSummary(m)
+                      if (result === 'gagal') notify('Demo summary export failed.')
+                      else if (result !== 'dibatalkan') notify('Demo summary export requested. No material or license was delivered.')
+                    } catch { notify('Demo summary export failed.') }
+                  }}>
+                    <IconCheck size={14} /> Download demo summary
                   </Button>
                 ) : (
-                  <Button onClick={() => buy(m)}>Buy {m.priceTokens} PNC</Button>
+                  <Button onClick={() => buy(m)}>Demo buy {m.priceTokens} PNC</Button>
                 )}
               </div>
               {!owned && subPrice > 0 && m.authorId !== buyerId && (
                 <button
-                  onClick={() => { const r = subscribeAuthor(m.authorId); notify(r.ok ? `Subscribed to ${m.authorName} — access all their materials for 30 days.` : r.reason ?? 'Failed.') }}
+                  onClick={() => { if (backendEnabled || modeRumahSakit()) return; const r = subscribeAuthor(m.authorId); notify(r.ok ? `Demo subscription recorded for ${m.authorName}; no real payment.` : r.reason ?? 'Failed.') }}
                   className="mt-2 w-full rounded-xl border border-brand bg-brand-50 px-3 py-1.5 text-xs font-bold text-brand-dark hover:bg-brand-100"
                 >
-                  Author subscription · {subPrice} PNC/mo
+                  Demo author subscription · {subPrice} PNC/mo
                 </button>
               )}
             </Card>
           )
         })}
-        {listed.length === 0 && (
+        {demoMaterials && listed.length === 0 && (
           <Card className="md:col-span-2 lg:col-span-3 text-center text-sm text-neutral-500">
             No materials match this filter.
           </Card>
         )}
       </div>
 
-      <UploadPanel
-        onUpload={async (m) => {
+      {demoMaterials && <UploadPanel
+        onUpload={(m) => {
+          if (backendEnabled || modeRumahSakit()) return
           uploadMaterial(m)
-          notify('Material saved locally — running AI pre-screen…')
-          try {
-            const review = await verifyMaterial(state.settings, m)
-            setMaterialAIReview(m.id, review)
-            notify(
-              review.verdict === 'approved'
-                ? 'AI pre-screen complete — awaiting specialist verifier.'
-                : 'AI pre-screen requested revisions. See the Verification tab.',
-            )
-          } catch {
-            notify('Material saved locally — AI review is unavailable, so it remains awaiting review.')
-          }
+          notify('Demo metadata queued locally — no file upload, AI review or publication occurred.')
         }}
         authorId={buyerId}
         authorName={account?.name ?? 'Me'}
         subPrice={state.authorSubPrices[buyerId] ?? 0}
-        onSubPrice={(p) => setAuthorSubPrice(buyerId, p)}
-      />
+        onSubPrice={(p) => { if (!backendEnabled && !modeRumahSakit()) setAuthorSubPrice(buyerId, p) }}
+      />}
     </div>
   )
 }
@@ -261,8 +266,8 @@ function UploadPanel({
     <Card>
       <SectionTitle
         icon={<IconUpload size={18} />}
-        title="Share & Verify Medical References"
-        subtitle="Contributors can submit medical material for review by AI and specialist verifiers before publication."
+        title="Demo reference metadata"
+        subtitle="Synthetic sample metadata only. No file is uploaded, reviewed or published."
       />
       <div className="grid gap-3 md:grid-cols-2">
         <Field label="Title">
@@ -318,11 +323,10 @@ function UploadPanel({
       </div>
       <div className="mt-4 flex items-center gap-3">
         <Button onClick={submit} disabled={busy || !f.title.trim() || !f.fileName}>
-          <IconBook size={16} /> {busy ? 'Uploading & AI verification…' : 'Upload & Verify'}
+          <IconBook size={16} /> {busy ? 'Queuing demo…' : 'Queue demo metadata'}
         </Button>
         <p className="text-xs text-neutral-500">
-          Uploading as <b>{authorName}</b>. Royalty earnings are credited to your PNC balance once
-          sold.
+          Demo author <b>{authorName}</b>. Any displayed royalties are simulated, not real earnings.
         </p>
       </div>
     </Card>

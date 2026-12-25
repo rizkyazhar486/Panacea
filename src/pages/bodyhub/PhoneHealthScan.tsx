@@ -178,11 +178,11 @@ export function PhoneHealthScan() {
             </div>
 
             <div className="absolute inset-x-3 bottom-3 grid grid-cols-2 gap-2">
-              <label className="grid min-h-11 cursor-pointer place-items-center rounded-full bg-white text-[11px] font-black text-black">
+              <label className="grid min-h-11 cursor-pointer place-items-center rounded-full bg-white text-[11px] font-black text-black focus-within:ring-2 focus-within:ring-[#a5f3fc] focus-within:ring-offset-2 focus-within:ring-offset-[#071a1b]">
                 Front photo
                 <input className="sr-only" type="file" accept="image/*" capture="user" onChange={(event) => void capture('front', event)} />
               </label>
-              <label className="grid min-h-11 cursor-pointer place-items-center rounded-full border border-white/15 bg-black/55 text-[11px] font-black text-white backdrop-blur-xl">
+              <label className="grid min-h-11 cursor-pointer place-items-center rounded-full border border-white/15 bg-black/55 text-[11px] font-black text-white backdrop-blur-xl focus-within:ring-2 focus-within:ring-[#a5f3fc] focus-within:ring-offset-2 focus-within:ring-offset-[#071a1b]">
                 Profile photo
                 <input className="sr-only" type="file" accept="image/*" capture="user" onChange={(event) => void capture('profile', event)} />
               </label>

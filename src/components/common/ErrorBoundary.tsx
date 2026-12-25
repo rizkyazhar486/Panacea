@@ -1,4 +1,5 @@
 import React, { Component, type ReactNode } from "react";
+import { laporGalat } from "../../lib/laporGalatKlien";
 
 interface Props {
   readonly children: ReactNode;
@@ -19,8 +20,8 @@ export default class ErrorBoundary extends Component<Props, State> {
     return { hasError: true, error };
   }
 
-  componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
-    console.error("PanaceaOS SafeCatch — Uncaught UI Error:", error, errorInfo);
+  componentDidCatch(error: Error, _errorInfo: React.ErrorInfo) {
+    laporGalat("boundary", error, "common");
   }
 
   handleReset = () => {
@@ -47,7 +48,7 @@ export default class ErrorBoundary extends Component<Props, State> {
             PanaceaOS Recovery Shield
           </h2>
           <p style={{ fontSize: 13, color: "#94A3B8", marginBottom: 16, maxWidth: 440, lineHeight: 1.5 }}>
-            An unexpected rendering anomaly was safely isolated. Clinical telemetry remains uncompromised.
+            A rendering error occurred. Check unfinished work before retrying.
           </p>
           <button
             type="button"

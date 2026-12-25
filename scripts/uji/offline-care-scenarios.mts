@@ -90,6 +90,34 @@ function draft(cc: string, extra: Partial<ReturnType<typeof emptySoapDraft>['sub
 
 const sha = webCryptoSha256
 
+// Ciphertext is random base64; a short word can occur by chance. The storage
+// invariant checks complete synthetic plaintext markers, the exact envelope
+// shape, and decoded bytes. This is supplemental to the actual vault roundtrip
+// and locked-device tests, not proof of cryptography by string matching alone.
+function assertEncryptedStorage(raw: ReadonlyMap<string, unknown>, markers: readonly string[]) {
+  assert.ok(raw.size > 1 && raw.has('vault:meta'), 'brankas dan rekam sintetis benar-benar tersimpan')
+  for (const [key, value] of raw) {
+    assert.ok(value && typeof value === 'object' && !Array.isArray(value), 'bentuk amplop penyimpanan')
+    const serialized = JSON.stringify(value)
+    for (const marker of markers) assert.equal(key.includes(marker) || serialized.includes(marker), false, 'penanda klinis lengkap tidak boleh polos')
+    const record = value as Record<string, unknown>
+    if (key === 'vault:meta') {
+      assert.deepEqual(Object.keys(record).sort(), ['createdAt', 'failedUnlocks', 'iterations', 'saltB64', 'version', 'wrapIvB64', 'wrappedKeyB64'], 'metadata hanya berisi medan brankas')
+      continue
+    }
+    assert.ok(key.startsWith('data:'), 'rekam hanya dalam ruang brankas')
+    assert.deepEqual(Object.keys(record).sort(), ['ctB64', 'ivB64'], 'rekam hanya berisi amplop ciphertext')
+    assert.ok(typeof record.ivB64 === 'string' && typeof record.ctB64 === 'string')
+    const iv = Buffer.from(record.ivB64, 'base64')
+    const ct = Buffer.from(record.ctB64, 'base64')
+    assert.equal(iv.length, 12, 'nonce AES-GCM')
+    assert.ok(ct.length > 16, 'ciphertext dan tag autentikasi')
+    assert.equal(iv.toString('base64'), record.ivB64, 'nonce base64 kanonis')
+    assert.equal(ct.toString('base64'), record.ctB64, 'ciphertext base64 kanonis')
+    for (const marker of markers) assert.equal(ct.includes(Buffer.from(marker)), false, 'penanda klinis lengkap tidak boleh hanya dikodekan')
+  }
+}
+
 // ===== Skenario 1: Puskesmas tanpa internet sama sekali — alur klinis minimal tetap jalan =====
 {
   const clock = clockFrom('2026-12-14T00:00:00.000Z')
@@ -269,12 +297,30 @@ const sha = webCryptoSha256
   const clock = clockFrom('2026-12-14T00:00:00.000Z')
   const server = fakeServer(clock)
   const { repo, store } = await newClinic(clock)
-  const p = (await repo.registerPatient({ name: 'Pasien Sintetis G' }, clock.now())) as any
-  await repo.saveEncounter({ patientId: p.id, draft: draft('Rahasia klinis sintetis: HIV reaktif') }, clock.now())
-  // (a) Penyimpanan mentah tidak berisi teks klinis.
-  const mentah = JSON.stringify([...store.raw.values()])
-  assert.equal(mentah.includes('HIV'), false, 'tidak ada teks klinis polos di penyimpanan perangkat')
-  assert.equal(mentah.includes('Pasien Sintetis G'), false, 'nama pasien juga terenkripsi')
+  const nama = 'Pasien Sintetis G'
+  const keluhan = 'Rahasia klinis sintetis: HIV reaktif'
+  const p = await repo.registerPatient({ name: nama }, clock.now())
+  assert.ok(!('error' in p))
+  const saved = await repo.saveEncounter({ patientId: p.id, draft: draft(keluhan) }, clock.now())
+  assert.ok(saved.ok, 'rekam sintetis tersimpan')
+  assert.equal((await repo.getPatient(p.id))?.name, nama, 'nama terbaca kembali melalui brankas')
+  assert.equal((await repo.getEncounter(saved.encounter.id))?.draft.subjective.chiefComplaint, keluhan, 'keluhan terbaca kembali melalui brankas')
+  // (a) Penyimpanan mentah tidak berisi penanda klinis lengkap, baik polos
+  // maupun sekadar base64. Tiga huruf 'HIV' saja bukan bukti kebocoran:
+  // ciphertext acak dapat mengandung rangkaian tersebut secara kebetulan.
+  const markers = [nama, keluhan, 'HIV reaktif']
+  assertEncryptedStorage(store.raw, markers)
+  // Kontrol negatif untuk pemeriksa (salinan sintetis, bukan brankas aktif).
+  const [recordKey, record] = [...store.raw.entries()].find(([k]) => k.startsWith('data:'))!
+  const plaintext = new Map(store.raw)
+  plaintext.set(recordKey, { ...(record as object), plaintext: keluhan })
+  assert.throws(() => assertEncryptedStorage(plaintext, markers), /penanda klinis lengkap tidak boleh polos/)
+  const plaintextKey = new Map(store.raw)
+  plaintextKey.set(`data:${nama}`, record)
+  assert.throws(() => assertEncryptedStorage(plaintextKey, markers), /penanda klinis lengkap tidak boleh polos/)
+  const encoded = new Map(store.raw)
+  encoded.set(recordKey, { ...(record as object), ctB64: Buffer.from(keluhan).toString('base64') })
+  assert.throws(() => assertEncryptedStorage(encoded, markers), /penanda klinis lengkap tidak boleh hanya dikodekan/)
   // (b) Pencuri menebak PIN: setelah batas, brankas dihapus.
   const thief = EncryptedVault.open(store)
   for (let i = 1; i < MAX_FAILED_UNLOCKS; i++) await assert.rejects(thief.unlock('111222'), (e: any) => e instanceof VaultError && e.code === 'wrong_pin')
@@ -332,6 +378,81 @@ const sha = webCryptoSha256
   assert.equal(summarize((await repo.load()).queue).pending, 0)
 }
 
+// ===== Skenario 11: petugas menyimpan lagi selagi unggahan berjalan (sinyal lambat) =====
+{
+  const clock = clockFrom('2026-12-14T00:00:00.000Z')
+  const server = fakeServer(clock)
+  const { repo } = await newClinic(clock)
+  const p = await repo.registerPatient({ name: 'Pasien Sintetis K' }, clock.now())
+  const s = await repo.saveEncounter({ patientId: (p as any).id, draft: draft('Demam (sintetis)') }, clock.now())
+  const eid = (s as any).encounter.id as string
+  const dasar = transportFor(server, { mode: 'online' })
+  let pasienBaru = ''
+  let sekali = true
+  const lambat: SyncTransport = {
+    deviceStatus: dasar.deviceStatus,
+    sendBatch: async (d, ops) => {
+      const res = await dasar.sendBatch(d, ops)
+      if (sekali) {
+        sekali = false
+        // Jawaban server belum tiba; petugas mengoreksi kunjungan yang sama dan mendaftarkan pasien lain.
+        assert.equal((await repo.saveEncounter({ id: eid, patientId: (p as any).id, draft: draft('Demam 5 hari, ruam (sintetis)') }, clock.now())).ok, true)
+        pasienBaru = ((await repo.registerPatient({ name: 'Pasien Sintetis L' }, clock.now())) as any).id
+      }
+      return res
+    },
+  }
+  const r = await runSync(repo, lambat, clock.now, sha)
+  assert.equal(r.outcome, 'complete')
+  const ws = await repo.load()
+  assert.equal(server.rekam.get(`${(p as any).id}/${eid}`)?.anamnesis.keluhanUtama, 'Demam 5 hari, ruam (sintetis)', 'koreksi selama unggahan sampai ke server')
+  assert.equal(server.pasien.has(pasienBaru), true, 'pasien yang didaftarkan selama unggahan sampai ke server')
+  assert.equal(ws.encounters.find((e) => e.id === eid)?.status, 'synced')
+  assert.equal(summarize(ws.queue).pending + summarize(ws.queue).inflight, 0)
+}
+
+// ===== Skenario 12: unggahan gagal, sinyal kembali, petugas menekan Sinkronkan =====
+{
+  const clock = clockFrom('2026-12-14T00:00:00.000Z')
+  const server = fakeServer(clock)
+  const net = { mode: 'drop-response' as Net }
+  const { repo } = await newClinic(clock)
+  const p = await repo.registerPatient({ name: 'Pasien Sintetis M' }, clock.now())
+  await repo.saveEncounter({ patientId: (p as any).id, draft: draft('Batuk (sintetis)') }, clock.now())
+  const t = transportFor(server, net)
+  assert.equal((await runSync(repo, t, clock.now, sha)).outcome, 'offline')
+  net.mode = 'online'
+  clock.advance(1_000) // jauh di bawah jeda mundur 5 detik
+  assert.equal((await runSync(repo, t, clock.now, sha)).sent, 0, 'percobaan otomatis tetap menghormati jeda mundur')
+  const r = await runSync(repo, t, clock.now, sha, { ignoreBackoff: true })
+  assert.equal(r.outcome, 'complete')
+  assert.ok(r.sent > 0, 'permintaan petugas atau sinyal kembali tidak menunggu jeda mundur')
+  assert.equal(summarize((await repo.load()).queue).pending, 0)
+  assert.equal(server.rekam.size, 1, 'kiriman ulang tidak menggandakan rekam')
+}
+
+// ===== Skenario 13: layar terkunci saat catatan belum disimpan =====
+{
+  const clock = clockFrom('2026-12-14T00:00:00.000Z')
+  const { repo, vault, store } = await newClinic(clock)
+  const p = (await repo.registerPatient({ name: 'Pasien Sintetis N' }, clock.now())) as any
+  assert.equal(await repo.getWorkingDraft(), undefined, 'tanpa isian tertunda tidak ada yang dipulihkan')
+  const isian = { patientId: p.id, draft: draft('Belum disimpan (sintetis)'), vitalText: { heartRateBpm: '9' }, updatedAt: clock.now() }
+  const antreanSebelum = (await repo.load()).queue
+  await repo.setWorkingDraft(isian)
+  assert.ok(![...store.raw.values()].some((v) => JSON.stringify(v).includes('Belum disimpan')), 'isian tertunda terenkripsi')
+  vault.lock()
+  assert.equal(await repo.getWorkingDraft(), undefined, 'terkunci: isian tertunda tidak terbaca')
+  await assert.rejects(repo.setWorkingDraft(isian), (e: any) => e instanceof VaultError && e.code === 'locked')
+  await vault.unlock(PIN)
+  assert.deepEqual(await repo.getWorkingDraft(), isian, 'isian tertunda pulih utuh, termasuk angka yang belum lengkap')
+  const ws = await repo.load()
+  assert.equal(ws.encounters.length, 0, 'isian tertunda belum menjadi kunjungan')
+  assert.deepEqual(ws.queue, antreanSebelum, 'isian tertunda tidak masuk antrean sinkron')
+  await repo.setWorkingDraft(null)
+  assert.equal(await repo.getWorkingDraft(), undefined)
+}
+
 // ===== Skenario 10: validasi entri & kunci =====
 {
   const clock = clockFrom('2026-12-14T00:00:00.000Z')
@@ -350,4 +471,4 @@ const sha = webCryptoSha256
   await assert.rejects(EncryptedVault.open(memoryStore()).initialize('111111', clock.now(), ITER), (e: any) => e.code === 'weak_pin')
 }
 
-console.log('offline-care-scenarios: tanpa internet, unggahan terputus, duplikat, restart, bandwidth sempit, rekam rusak, pembaruan bersamaan, perangkat hilang/dicabut, 30 hari offline, pemulihan gagal sinkron: lulus (sintetis, bukan validasi klinis)')
+console.log('offline-care-scenarios: tanpa internet, unggahan terputus, duplikat, restart, bandwidth sempit, rekam rusak, pembaruan bersamaan, perangkat hilang/dicabut, 30 hari offline, pemulihan gagal sinkron, simpan selama unggahan, kirim ulang atas permintaan, isian tertunda: lulus (sintetis, bukan validasi klinis)')

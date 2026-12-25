@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Portal } from '../Portal'
+import { useModalFocus } from '../../shared/hooks/useModalFocus'
 import { NAV_UNTUK_PENGATURAN } from '../../data/navPengaturan'
 import { ambilTersembunyi } from '../../lib/fiturTersembunyi'
 import { buildFeatureIndex } from '../../lib/navigation/searchIndex'
@@ -127,6 +128,7 @@ export function PencarianGlobal({ buka, tutup }: { buka: boolean; tutup: () => v
     return () => { batal = true }
   }, [buka, katalog])
 
+  const dialogRef = useModalFocus<HTMLDivElement>(buka, tutup)
   useEffect(() => { if (buka) setTimeout(() => kotak.current?.focus(), 50) }, [buka])
   useEffect(() => { setSorot(0); setFilterKategori('all') }, [q, buka])
 
@@ -285,7 +287,6 @@ export function PencarianGlobal({ buka, tutup }: { buka: boolean; tutup: () => v
   const pergi = useCallback((ke: string) => { tutup(); setQ(''); nav(ke) }, [nav, tutup])
 
   const padaTombol = (e: React.KeyboardEvent) => {
-    if (e.key === 'Escape') { tutup(); return }
     if (e.key === 'ArrowDown') { e.preventDefault(); setSorot((i) => Math.min(i + 1, semua.length - 1)) }
     if (e.key === 'ArrowUp') { e.preventDefault(); setSorot((i) => Math.max(i - 1, 0)) }
     if (e.key === 'Enter' && semua[sorot]) {
@@ -303,7 +304,7 @@ export function PencarianGlobal({ buka, tutup }: { buka: boolean; tutup: () => v
 
   return (
     <Portal>
-      <div className="fixed inset-0 z-[90] flex items-start justify-center bg-black/50 p-3 pt-12 backdrop-blur-md sm:pt-20"
+      <div ref={dialogRef} className="fixed inset-0 z-[90] flex items-start justify-center bg-black/50 p-3 pt-12 backdrop-blur-md sm:pt-20"
         onClick={tutup} role="dialog" aria-modal="true" aria-label="Search">
         <div
           data-pmd-unclamped="true"
