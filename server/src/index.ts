@@ -200,6 +200,9 @@ import { aktorDariPengguna } from './modules/labResults/http/aktor.js'
 import { mountClinicalSafetyRoutes } from './modules/clinicalSafety/http/routes.js'
 import { decideEncounterClose, patientObligations, recordCloseOverride } from './modules/clinicalSafety/service/clinicalSafetyService.js'
 import type { SafetyContext } from './modules/clinicalSafety/service/clinicalSafetyService.js'
+import { mountSurveillanceRoutes } from './modules/clinicalSafety/http/surveillanceRoutes.js'
+import { observe, sweep } from './modules/clinicalSafety/service/surveillanceService.js'
+import type { Alert, ObserveResult, SurveillanceContext } from './modules/clinicalSafety/service/surveillanceService.js'
 import { ambilPerangkatOffline, simpanPerangkatOffline, daftarPerangkatOffline, ambilHasilSinkron, simpanHasilSinkron } from './store.js'
 import {
   applyServerBedTransition,
@@ -209,7 +212,7 @@ import {
 } from './domains/facility-architect/facilityStore.js'
 import { pasangRuteReviewManusia } from './modules/humanReview/http/routes.js'
 import { parseMeetCoordinates } from './modules/meets/domain/coordinates.js'
-import { repoHasilLab, repoRujukan, repoKejadianKeselamatan, klinisiTimPerawatan, pasienDitugaskan, tugaskanStaf, cabutStaf, setStaffRole, STAFF_ROLES, CARE_TEAM_ROLES, dalamTimPerawatan, isiAwalTimPerawatan, riwayatAksesDarurat, simpanAksesDarurat, daftarStaf, getUser } from './store.js'
+import { repoHasilLab, repoRujukan, repoKejadianKeselamatan, repoRencanaPantau, klinisiTimPerawatan, pasienDitugaskan, tugaskanStaf, cabutStaf, setStaffRole, STAFF_ROLES, CARE_TEAM_ROLES, dalamTimPerawatan, isiAwalTimPerawatan, riwayatAksesDarurat, simpanAksesDarurat, daftarStaf, getUser } from './store.js'
 import { aksesSeluruhPasien, bolehAksesPasien, idPasienDiri, idPasienDicadangkan, klinisiAtauPemilik, saringKlinis, statusTautanPasien, terbitkanKodeTaut, tebusKodeTaut, tertautKe, timDariJejakKlinis, bukaAksesDarurat, aksesDaruratBerlaku } from './domains/clinical-records/aksesKlinis.js'
 import { pemeriksaanTetapSama, terapkanSimpanRekam, tandaTanganDitolak, tutupKunjungan } from './domains/clinical-records/rekamKlinis.js'
 import { sambung, protokolKini, susunPenilaian, susunKeselamatan, susunAdjudikasi, susunUsabilitas, type IdentitasPenilai } from './domains/clinical-records/validasiLedger.js'
@@ -1344,7 +1347,7 @@ app.get('/api/clinical', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
   addAudit(u, 'clinical.read')
   // Hasil lab, rujukan dan kejadian keselamatan hanya keluar lewat rute RBAC modulnya, bukan lewat simpanan klinis mentah.
-  const { hasilLab: _hl, rujukanKlinis: _rk, kejadianKeselamatan: _kk, ...c } = getClinical()
+  const { hasilLab: _hl, rujukanKlinis: _rk, kejadianKeselamatan: _kk, rencanaPantau: _rp, ...c } = getClinical()
   // Hash kode tautan tidak pernah keluar dari server.
   const { kodeTaut: _k, ...tanpaKode } = c as typeof c & { kodeTaut?: unknown }
   res.json(aksesSeluruhPasien(u, isOwner(u)) ? tanpaKode : saringKlinis(c, (pid) => bolehPasien(u, pid)))
@@ -1473,6 +1476,25 @@ const aktorKeselamatan = (u: { id: string; role: string }) => aktorDariPengguna(
 function peringatkanKlinisi(userIds: string[]): void {
   for (const id of userIds) notify(id, { title: 'A patient on your care team needs attention', body: 'Open the clinical record to see the safety item and who is responsible.', url: './#/emr' }).catch(() => {})
 }
+// Pemantauan perburukan: mati kecuali CLINICAL_SURVEILLANCE=on. Aturannya menunggu tinjauan klinisi independen.
+const pemantauanAktif = (): boolean => process.env.CLINICAL_SURVEILLANCE === 'on'
+const konteksPemantauan = (): SurveillanceContext => ({ ...konteksKeselamatan(), plans: repoRencanaPantau() })
+let penyapuanTerakhir: string | null = null
+const PEMANTAU = { id: 'system:surveillance', email: '' } as User
+function panggilTim(a: Alert): void {
+  addAudit(PEMANTAU, `safety_surveillance.${a.kind}${a.recipients.length ? '' : ':no_clinician_to_alert'}`, `${a.patientId}:${a.eventId ?? 'plan'}`)
+  peringatkanKlinisi(a.recipients)
+}
+function sapuPemantauan(): void {
+  if (!pemantauanAktif()) return
+  for (const a of sweep(konteksPemantauan())) panggilTim(a)
+  penyapuanTerakhir = new Date().toISOString()
+}
+mountSurveillanceRoutes(app, {
+  requireAuth, actor: aktorKeselamatan, context: konteksPemantauan, enabled: pemantauanAktif, lastSweepAt: () => penyapuanTerakhir,
+  record: (patientId, vital, oleh) => simpanVital(patientId, vital, { id: oleh.id, clinical: true }),
+  audit: (u, aksi, target) => addAudit(u as User, aksi, target),
+})
 mountClinicalSafetyRoutes(app, {
   requireAuth, actor: aktorKeselamatan, context: konteksKeselamatan, displayName: (id) => getUser(id)?.name,
   audit: (u, aksi, target) => addAudit(u as User, aksi, target),
@@ -1587,6 +1609,12 @@ app.post('/api/clinical/education', requireAuth, (req, res) => {
   addAudit((req as express.Request & { user: User }).user, 'clinical.education.save', patientId)
   res.json({ ok: true })
 })
+// Satu-satunya jalan tanda vital tersimpan, supaya tidak ada pengukuran yang lolos dari pemantauan.
+function simpanVital(patientId: string, vital: unknown, pencatat: { id: string; clinical: boolean }): ObserveResult | null {
+  const hasil = addVital(patientId, vital) && pemantauanAktif() ? observe(konteksPemantauan(), patientId, vital, pencatat) : null
+  if (hasil?.alert) panggilTim(hasil.alert)
+  return hasil
+}
 app.post('/api/clinical/vital', requireAuth, (req, res) => {
   if (!bolehPasien((req as express.Request & { user: User }).user, String((req.body as { patientId?: unknown })?.patientId ?? ''))) return res.status(403).json({ error: 'no access to this patient record' })
   const { patientId, vital } = req.body as { patientId?: string; vital?: unknown }
@@ -1594,9 +1622,10 @@ app.post('/api/clinical/vital', requireAuth, (req, res) => {
   // Siapa yang mencatat (dari sesi, bukan payload): klinisi → 'clinician-entered', selain itu 'patient-reported'.
   const pencatat = (req as express.Request & { user: User }).user
   const vitalTercap = vital && typeof vital === 'object' ? { ...(vital as object), dicatatOleh: { id: pencatat.id, klinisi: klinisiAtauPemilik(pencatat, isOwner(pencatat)) } } : vital
-  addVital(patientId, vitalTercap)
+  const pantauan = simpanVital(patientId, vitalTercap, { id: pencatat.id, clinical: pencatat.role === 'dokter' })
   addAudit(pencatat, 'clinical.vital.add', patientId)
-  res.json({ ok: true })
+  // Pasien hanya diberi tahu bahwa timnya dipanggil, tanpa skor atau penilaian.
+  res.json({ ok: true, ...(pantauan ? (pencatat.role === 'dokter' ? { surveillance: { assessment: pantauan.assessment, countsAsMonitoring: pantauan.countsAsMonitoring, eventId: pantauan.event?.id ?? null } } : { careTeamAlerted: pantauan.event !== null && klinisiTimPerawatan(patientId).length > 0 }) : {}) })
 })
 app.post('/api/clinical/supportive', requireAuth, (req, res) => {
   if (!bolehPasien((req as express.Request & { user: User }).user, String((req.body as { patientId?: unknown })?.patientId ?? ''))) return res.status(403).json({ error: 'no access to this patient record' })
@@ -3145,6 +3174,11 @@ setInterval(() => {
     console.log('[connect] akun dihapus karena kredit di bawah ambang:', penandaLog(config.jwtSecret, email))
   }
 }, 3600_000)
+
+// Sapuan pertama segera setelah server hidup: jadwal yang terlewat selama server mati langsung terlihat.
+const sapuAman = () => { try { sapuPemantauan() } catch (e) { alertOwner('Clinical surveillance sweep failed', e instanceof Error ? e.message : String(e)) } }
+sapuAman()
+setInterval(sapuAman, 60_000)
 
 setInterval(() => { pollSportsFavorites().catch((e) => console.log('[sports] poll error:', (e as Error).message)) }, 90_000)
 // Medication reminder scheduler — checked every minute; a reminder is due
