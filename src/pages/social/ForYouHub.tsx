@@ -7,7 +7,10 @@ import { InfoDisclosure } from '../../components/ui/InfoDisclosure'
 import { useOptionalStore } from '../../lib/store'
 import { useOptionalLongitudinalState } from '../../lib/useLongitudinalState'
 import { getVitals } from '../../lib/healthVitals'
+import { askDraftScope } from '../../shared/hooks/askPanaceaDraft'
 import { useAskPanacea } from '../../shared/hooks/useAskPanacea'
+import { readPersonalHealthStorageScope, readToolkitStorage, writeToolkitStorage } from '../../domains/personal-health'
+import { BUDGET_KEY, SCORE_KEY, sanitizeBudget, sanitizeScore, scopedLifestyleAccount, type LifestyleScope } from './forYouLifestyleStorage'
 import {
   IconActivity,
   IconBook,
@@ -81,6 +84,22 @@ function DestinationRail({ label, items }: { label: string; items: Destination[]
 
 export function ForYouHub() {
   const store = useOptionalStore()
+  const account = store?.account ?? null
+  const [, refresh] = useState(0)
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => { if (event.key === 'panaceamed.session.v1' || event.key === null) refresh(x => x + 1) }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
+  const remembered = readPersonalHealthStorageScope()
+  const scope = scopedLifestyleAccount(remembered, account)
+  // Do not inherit device-global notes or retain a previous user's mounted form.
+  const key = scope ? JSON.stringify([scope.token, account?.loggedAt, account?.role]) : 'unavailable'
+  return <ForYouHubInner key={key} lifestyleScope={scope} />
+}
+
+function ForYouHubInner({ lifestyleScope }: { lifestyleScope: LifestyleScope }) {
+  const store = useOptionalStore()
   const longitudinal = useOptionalLongitudinalState()
   const account = store?.account ?? null
   const [rev, setRev] = useState(0)
@@ -100,11 +119,11 @@ export function ForYouHub() {
     return getVitals(account)
   }, [account, longitudinal, rev])
   const name = account?.name?.trim().split(/\s+/)[0] || 'You'
-  const [score, setScore] = useState<number | null>(null)
-  const [budget, setBudget] = useState('')
+  const [score, setScore] = useState<number | null>(() => readToolkitStorage(SCORE_KEY, lifestyleScope, sanitizeScore))
+  const [budget, setBudget] = useState(() => readToolkitStorage(BUDGET_KEY, lifestyleScope, sanitizeBudget))
+  const [toolProblem, setToolProblem] = useState(false)
   const [motivation, setMotivation] = useState(0)
-  const [prompt, setPrompt] = useState('')
-  const askPanacea = useAskPanacea(prompt)
+  const ask = useAskPanacea(askDraftScope(account, store?.activePatient.id, true))
   const [saved, setSaved] = useState(false)
 
   const triage = useMemo(() => {
@@ -157,23 +176,21 @@ export function ForYouHub() {
     }
   }, [vitals])
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    const rawScore = window.localStorage.getItem('pm_for_you_score')
-    const stored = rawScore == null ? Number.NaN : Number(rawScore)
-    if (Number.isFinite(stored) && stored >= 0 && stored <= 100) setScore(stored)
-    setBudget(window.localStorage.getItem('pm_for_you_budget_note') ?? '')
-  }, [])
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || score == null) return
-    window.localStorage.setItem('pm_for_you_score', String(score))
-  }, [score])
+  const changeScore = (value: number) => {
+    if (sanitizeScore(value) !== null && writeToolkitStorage(SCORE_KEY, lifestyleScope, value)) {
+      setScore(value)
+      setToolProblem(false)
+    } else setToolProblem(true)
+  }
 
   const saveBudget = () => {
-    // An emptied note is a change too: without the removal it said "Saved" and the old note came back on the next visit.
-    if (budget.trim()) window.localStorage.setItem('pm_for_you_budget_note', budget.trim())
-    else window.localStorage.removeItem('pm_for_you_budget_note')
+    // Blank is a valid update to this account's own note; never touch old device-global keys.
+    if (!writeToolkitStorage(BUDGET_KEY, lifestyleScope, budget.trim())) {
+      setSaved(false)
+      setToolProblem(true)
+      return
+    }
+    setToolProblem(false)
     setSaved(true)
     window.setTimeout(() => setSaved(false), 1200)
   }
@@ -203,13 +220,13 @@ export function ForYouHub() {
           </div>
         </header>
 
-        <form onSubmit={askPanacea} className="grid gap-2.5 sm:grid-cols-[minmax(0,1fr)_104px]">
+        <form onSubmit={ask.submit} className="grid gap-2.5 sm:grid-cols-[minmax(0,1fr)_104px]">
           <label className="flex min-h-[44px] items-center gap-2.5 rounded-xl border border-black/10 bg-slate-50/80 px-3.5 text-slate-900 transition focus-within:border-emerald-600 dark:border-white/12 dark:bg-white/[.05] dark:text-white dark:focus-within:border-emerald-400">
             <IconChat size={15} className="shrink-0 text-slate-500 dark:text-slate-400" />
             <span className="sr-only">Ask Panacea</span>
             <input
-              value={prompt}
-              onChange={(event) => setPrompt(event.target.value)}
+              value={ask.value}
+              onChange={(event) => ask.change(event.target.value)}
               placeholder="Ask Panacea anything about your health or schedule…"
               className="min-w-0 flex-1 bg-transparent text-sm font-semibold text-slate-900 outline-none placeholder:text-slate-400 dark:text-white dark:placeholder:text-slate-500"
             />
@@ -222,6 +239,7 @@ export function ForYouHub() {
           >
             Ask →
           </button>
+          {ask.error && <p role="status" className="text-sm text-slate-700 dark:text-slate-200 sm:col-span-2">Open your own health context and try again. Your question has not been sent.</p>}
         </form>
       </section>
 
@@ -267,6 +285,7 @@ export function ForYouHub() {
             <div className="border-b border-black/10 py-2.5 text-[10px] font-bold uppercase tracking-[.14em] text-slate-500 dark:border-white/10 dark:text-slate-400">
               Personal Tools
             </div>
+            {(!lifestyleScope || toolProblem) && <p role="status" className="py-2 text-sm text-slate-700 dark:text-slate-200">Personal tools were not saved. Confirm your own account and try again.</p>}
 
             <details className="group border-b border-white/10">
               <summary className="flex min-h-[46px] cursor-pointer list-none items-center justify-between gap-4 text-xs font-black text-slate-900 dark:text-white">
@@ -275,7 +294,7 @@ export function ForYouHub() {
               </summary>
               <div className="pb-4">
                 <div className="mb-2 text-[10px] font-bold uppercase tracking-[.12em] text-slate-500 dark:text-slate-400">Self-rated · 0–100</div>
-                <input type="range" min="0" max="100" value={score ?? 50} onChange={(event) => setScore(Number(event.target.value))} className="block w-full accent-emerald-600 dark:accent-emerald-400" style={{ minHeight: 44 }} aria-label="Self-rated daily check-in" />
+                <input type="range" min="0" max="100" value={score ?? 50} disabled={!lifestyleScope} onChange={(event) => changeScore(Number(event.target.value))} className="block w-full accent-emerald-600 dark:accent-emerald-400" style={{ minHeight: 44 }} aria-label="Self-rated daily check-in" />
               </div>
             </details>
 
@@ -287,6 +306,7 @@ export function ForYouHub() {
               <div className="grid gap-3 pb-4 sm:grid-cols-[minmax(0,1fr)_88px]">
                 <input
                   value={budget}
+                  disabled={!lifestyleScope}
                   onChange={(event) => setBudget(event.target.value)}
                   placeholder="Budget note"
                   className="min-h-[42px] rounded-xl border border-black/10 bg-slate-50 px-3 text-sm font-semibold text-slate-900 outline-none placeholder:text-slate-400 focus:border-emerald-600 dark:border-white/15 dark:bg-white/[.05] dark:text-white dark:placeholder:text-slate-500"
@@ -294,6 +314,7 @@ export function ForYouHub() {
                 <button
                   type="button"
                   onClick={saveBudget}
+                  disabled={!lifestyleScope}
                   data-pmd-native="true"
                   className="min-h-[42px] rounded-full border border-black/15 bg-slate-900 px-3 text-[11px] font-black text-white transition active:scale-[.98] dark:border-white/15 dark:bg-white dark:text-slate-900"
                 >

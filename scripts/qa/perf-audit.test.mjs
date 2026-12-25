@@ -17,9 +17,12 @@ test('script measures the production build with cold contexts, mobile CPU thrott
   assert.ok(script.includes('landing-anonim') && script.includes('beranda-pasien'), 'anonymous and signed-in landing')
 })
 
-test('script is honest about its limits and fails only when a page cannot be measured at all', () => {
+test('script is honest about limits and fails closed for unmeasurable pages or CI timing/resource violations', () => {
   assert.ok(/BATAS: runner CI bukan perangkat pengguna/.test(script) && /bukan klaim pengalaman pengguna/.test(script), 'limits are stated in the script')
   assert.ok(/gagalUkur > 0/.test(script) && /process\.exit\(1\)/.test(script), 'unmeasurable page fails the run')
+  assert.match(script, /const gerbangWaktu = evaluasiGerbangWaktu\(hasil, VIEWPORTS\.flatMap/);
+  assert.match(script, /if \(!gerbang\.ok \|\| !gerbangWaktu\.ok\) process\.exit\(1\)/);
+  assert.match(script, /ringkas\.gerbangWaktu = \{ diterapkan: Boolean\(process\.env\.PERF_BASELINE\)/);
   assert.ok(!/process\.exit\(0\)/.test(script) && !/ANGGARAN\.\w+ \* /.test(script), 'no invented thresholds or silent success')
 })
 
@@ -49,4 +52,20 @@ test('geometry audit uses fresh synthetic API and data after performance audit',
   assert.match(job.slice(wait, fresh), /Previous synthetic API still responds/)
   assert.match(job.slice(fresh, check), /if wait_api; then/)
   assert.match(job.slice(check), /rc=1[\s\S]*exit \$rc/)
+})
+
+test('visibility and retention fixture runs after measured performance on a fresh synthetic API', () => {
+  const job = workflow.split('\n  perf-audit:')[1]
+  const prior = job.indexOf('node scripts/qa/home-hero-geometry.mjs || rc=1')
+  const stop = job.indexOf('kill "$api" 2>/dev/null || true', prior)
+  const wait = job.indexOf('wait "$api" || true', stop)
+  const start = job.indexOf('start_api "$RUNNER_TEMP/f2-hero-visibility-data.json"', wait)
+  const check = job.indexOf('node scripts/qa/home-hero-visibility.fixture.mjs || rc=1', start)
+  const next = job.indexOf('start_api "$RUNNER_TEMP/f2-workspace-tabs-data.json"', check)
+  assert.ok(prior >= 0 && stop > prior && wait > stop && start > wait && check > start && next > check)
+  assert.match(job.slice(wait, start), /Previous synthetic geometry API still responds/)
+  assert.match(job.slice(start, check), /if wait_api; then/)
+  assert.match(job.slice(check, next), /Previous synthetic atlas visibility API still responds/)
+  assert.ok(workflow.includes("'scripts/qa/home-hero-visibility.fixture.mjs'"))
+  assert.ok(workflow.includes('home-hero-visibility-evidence.json'))
 })

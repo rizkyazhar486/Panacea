@@ -9,6 +9,8 @@ on:
       - 'scripts/qa/f2-audit-route.mjs'
       - 'scripts/qa/f2-audit-route.test.mjs'
       - 'scripts/qa/f2-audit-route-browser.fixture.mjs'
+      - 'scripts/qa/feature-spectrum-incremental.test.mjs'
+      - 'scripts/qa/feature-spectrum-browser.fixture.mjs'
       - 'scripts/qa/f2-for-you-touch.fixture.mjs'
       - 'scripts/qa/f2-harian-selected-contrast.fixture.mjs'
       - 'scripts/qa/f2-workspace-tabs-touch.fixture.mjs'
@@ -27,6 +29,9 @@ on:
       - 'scripts/qa/f2-gradient-evidence.mjs'
       - 'scripts/qa/f2-live-context.fixture.mjs'
       - 'scripts/qa/perf-audit.mjs'
+      - 'scripts/qa/perf-failure-profile.mjs'
+      - 'scripts/qa/perf-failure-profile-lib.mjs'
+      - 'scripts/qa/perf-failure-profile.test.mjs'
       - 'scripts/qa/perf-page-sample.mjs'
       - 'scripts/qa/perf-page-sample.test.mjs'
       - 'scripts/qa/perf-sample-coverage.mjs'
@@ -45,6 +50,7 @@ on:
       - 'scripts/qa/keyboard-audit.mjs'
       - 'scripts/qa/dialog-focus-audit.mjs'
       - 'scripts/qa/home-hero-geometry.mjs'
+      - 'scripts/qa/home-hero-visibility.fixture.mjs'
       - 'src/domains/body-exposure/ui/home-hero/**'
       - 'scripts/qa/keyboard-analisis.mjs'
       - 'governance/KEYBOARD_BASELINE.json'
@@ -159,6 +165,7 @@ jobs:
           QA_OUT="$RUNNER_TEMP/dialog-focus-evidence.json" QA_URL=http://localhost:5190/ run_api_suite dialog node scripts/qa/dialog-focus-audit.mjs || rc=1
           QA_SABOTASE=1 QA_OUT="$RUNNER_TEMP/dialog-focus-sabotage-evidence.json" QA_URL=http://localhost:5190/ run_api_suite dialog-sabotage node scripts/qa/dialog-focus-audit.mjs || rc=1
           SHOT_BASELINE=governance/SCREENSHOT_GRID_BASELINE.json QA_OUT="$RUNNER_TEMP/screenshot-grid-evidence.json" QA_URL=http://localhost:5190/ run_api_suite screenshot node scripts/qa/screenshot-regresi.mjs || rc=1
+          QA_OUT="$RUNNER_TEMP/feature-spectrum-browser-evidence.json" node scripts/qa/feature-spectrum-browser.fixture.mjs || rc=1
           exit $rc
       - uses: actions/upload-artifact@v4
         if: always()
@@ -176,9 +183,10 @@ jobs:
             ${{ runner.temp }}/daily-quote-layout-evidence.json
             ${{ runner.temp }}/f2-for-you-touch-evidence.json
             ${{ runner.temp }}/f2-harian-selected-contrast-evidence.json
+            ${{ runner.temp }}/feature-spectrum-browser-evidence.json
             ${{ runner.temp }}/theme-shots
   perf-audit:
-    # Audit performa terukur pada BUILD PRODUKSI: GERBANG ratchet byte JS + request per rute (governance/PERF_BASELINE.json); TBT/LCP/CLS laporan: metodologi dan batas di scripts/qa/perf-audit.mjs. Job terpisah agar tidak memperlambat ux-audit.
+    # Audit performa terukur pada BUILD PRODUKSI: GERBANG ratchet byte JS + request per rute (governance/PERF_BASELINE.json); median LCP/TBT digerbang pada ambang tetap ENG-F2-05; CLS dilaporkan (metodologi dan batas di scripts/qa/perf-audit.mjs). Job terpisah agar tidak memperlambat ux-audit.
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -227,6 +235,7 @@ jobs:
           curl -fsS --max-time 2 http://127.0.0.1:5191/ >/dev/null || exit 1
           rc=0
           PERF_BASELINE=governance/PERF_BASELINE.json QA_URL=http://localhost:5191/ node scripts/qa/perf-audit.mjs || rc=1
+          perf_failed=$rc
           kill "$api" 2>/dev/null || true
           wait "$api" || true
           # Never run the geometry check against a stale API or its auth counters.
@@ -247,6 +256,19 @@ jobs:
           wait "$api" || true
           if curl -sS --max-time 2 http://127.0.0.1:18790/api/health >/dev/null 2>&1; then
             echo "::error::Previous synthetic geometry API still responds after shutdown"
+            exit 1
+          fi
+          start_api "$RUNNER_TEMP/f2-hero-visibility-data.json" "$RUNNER_TEMP/f2-hero-visibility-server.log"
+          if wait_api; then
+            QA_OUT="$RUNNER_TEMP/home-hero-visibility-evidence.json" QA_URL=http://localhost:5191/ node scripts/qa/home-hero-visibility.fixture.mjs || rc=1
+          else
+            echo "::error::Fresh synthetic atlas visibility API did not start"
+            rc=1
+          fi
+          kill "$api" 2>/dev/null || true
+          wait "$api" || true
+          if curl -sS --max-time 2 http://127.0.0.1:18790/api/health >/dev/null 2>&1; then
+            echo "::error::Previous synthetic atlas visibility API still responds after shutdown"
             exit 1
           fi
           start_api "$RUNNER_TEMP/f2-workspace-tabs-data.json" "$RUNNER_TEMP/f2-workspace-tabs-server.log"
@@ -332,6 +354,23 @@ jobs:
               rc=1
             fi
           done
+          # Failure-only CPU diagnosis, after all measured/functional checks.
+          # A fresh synthetic API and bounded profile do not change any timing
+          # sample, resource ratchet or existing failure return code.
+          if [ "$perf_failed" -ne 0 ] && [ -s "$RUNNER_TEMP/perf-evidence.json" ]; then
+            kill "$api" 2>/dev/null || true
+            wait "$api" || true
+            if curl -sS --max-time 2 http://127.0.0.1:18790/api/health >/dev/null 2>&1; then
+              echo "::error::Previous synthetic API still responds after shutdown"
+              exit 1
+            fi
+            start_api "$RUNNER_TEMP/f2-failure-profile-data.json" "$RUNNER_TEMP/f2-failure-profile-server.log"
+            if wait_api; then
+              PERF_EVIDENCE="$RUNNER_TEMP/perf-evidence.json" QA_OUT="$RUNNER_TEMP/perf-failure-profile.json" QA_URL=http://localhost:5191/ timeout -k 5s 150s node scripts/qa/perf-failure-profile.mjs || echo "::warning::Timing failure diagnosis unavailable; original performance gate remains failed"
+            else
+              echo "::warning::Fresh profile API did not start; original performance gate remains failed"
+            fi
+          fi
           exit $rc
       - uses: actions/upload-artifact@v4
         if: always()
@@ -339,7 +378,9 @@ jobs:
           name: perf-evidence
           path: |
             ${{ runner.temp }}/perf-evidence.json
+            ${{ runner.temp }}/perf-failure-profile.json
             ${{ runner.temp }}/home-hero-geometry-evidence.json
+            ${{ runner.temp }}/home-hero-visibility-evidence.json
             ${{ runner.temp }}/f2-workspace-tabs-evidence.json
             ${{ runner.temp }}/f2-body-tabs-keyboard-evidence.json
             ${{ runner.temp }}/f2-atlas-module-targets-evidence.json

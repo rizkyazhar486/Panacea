@@ -8,6 +8,7 @@
 //   QA_URL=http://localhost:5190/ QA_OUT=<json> QA_SHOTS=<dir> node scripts/qa/superpage-walk.mjs
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
+import { judgeWalkPress } from './superpage-walk-observation.mjs'
 
 const pw = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const chromium = pw.chromium ?? pw.default.chromium
@@ -203,16 +204,20 @@ async function pressButtons(role, viewport, surface, part = 0, parts = 1) {
         spot = (await target.count()) ? await target.evaluate(REACH).catch((e) => ({ why: short(e) })) : { why: 'gone after reload' }
       }
       if (spot.x === undefined) result = `not pressable: ${spot.why}`
-      const before = await page.evaluate(() => { const w = window.__walk; if (w) { w.learning = false; w.hits = 0 } return { hash: location.hash, y: window.scrollY, dialogs: document.querySelectorAll('[role="dialog"], dialog[open]').length } })
+      const before = await page.evaluate(() => {
+        const w = window.__walk
+        if (w) { w.learning = false; w.hits = 0 }
+        return { hash: location.hash, y: window.scrollY, dialogs: document.querySelectorAll('[role="dialog"], dialog[open]').length, focusInput: ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName), observed: !!w }
+      })
       const n0 = network, s0 = side
       if (!result) await page.mouse.click(spot.x, spot.y)
       await page.waitForTimeout(450)
-      const after = await page.evaluate(() => ({ hash: location.hash, hits: window.__walk?.hits ?? 1, dialogs: document.querySelectorAll('[role="dialog"], dialog[open]').length, focusInput: ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) })).catch(() => ({ hash: '', hits: 1, dialogs: 0 }))
-      if (!result) {
-        const worked = after.hash !== before.hash || after.hits > 0 || after.dialogs !== before.dialogs || after.focusInput || network > n0 || side > s0
-        result = worked ? 'ok' : (now.find((x) => x.key === b.key) ?? b).selected ? 'ok (already selected)' : /^BUTTON\|Reset/.test(b.key) ? 'not judged: a reset with nothing changed yet' : 'DEAD'
-      }
-      if (after.hash !== before.hash || after.dialogs !== before.dialogs) dirty = true
+      const after = await page.evaluate(() => ({ hash: location.hash, hits: window.__walk?.hits ?? null, dialogs: document.querySelectorAll('[role="dialog"], dialog[open]').length, focusInput: ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) })).catch(() => null)
+      if (!result) result = judgeWalkPress(before, after, {
+        networkDelta: network - n0, sideDelta: side - s0,
+        selected: (now.find((x) => x.key === b.key) ?? b).selected, key: b.key
+      })
+      if (!after || after.hash !== before.hash || after.dialogs !== before.dialogs || typeof after.hits !== 'number') dirty = true
       report.buttons.push({ where, key: b.key, result })
       if (result === 'DEAD') fail('dead-button', where, b.key)
     }
@@ -222,16 +227,32 @@ async function pressButtons(role, viewport, surface, part = 0, parts = 1) {
 // ---- 3. Ask Panacea --------------------------------------------------------------------------------------------------------
 async function ask(role, surface, how) {
   const where = `${role.role}/${surface.id}/ask-by-${how}`
-  const ctx = await context(role, 'mobile')
+  // Actual login creates the self patient context, unlike a fabricated preloaded session.
+  const ctx = await browser.newContext({ viewport: VIEWPORTS.mobile, acceptDownloads: true })
+  // Flags only: onboarding is already tested by the F1 patient journey. No session or account injection.
+  await ctx.addInitScript(() => {
+    if (location.origin === 'null') return
+    localStorage.setItem('panacea_onboarded_v1', '1')
+    localStorage.setItem('panacea_assessment_prompt_v1', '1')
+  })
   const page = await ctx.newPage()
   try {
-    await open(page, surface.hash)
+    await page.goto(APP + '#/', { waitUntil: 'domcontentloaded' })
+    await page.getByRole('button', { name: /^Masuk( \/ Daftar Gratis)?$/ }).first().click({ timeout: 60000 })
+    await page.getByPlaceholder('nama@email.com').fill(role.account.email)
+    await page.getByRole('checkbox').check()
+    await page.getByRole('button', { name: /Masuk|Lanjut/ }).last().click()
+    await page.getByRole('button', { name: 'Notifications' }).first().waitFor({ timeout: 60000 })
+    // Keep the actual logged-in React store and its self-patient context alive.
+    await page.evaluate(hash => { location.hash = hash }, surface.hash)
     const question = `Walk question ${surface.id} ${how}`
-    const input = page.getByRole('textbox', { name: 'Ask Panacea' }).first()
+    const form = page.getByRole('region', { name: surface.id === 'clinical' ? 'Ask and record' : 'Ask Panacea', exact: true })
+    const input = form.getByRole('textbox', { name: 'Ask Panacea' })
     await input.fill(question)
     if (how === 'enter') await input.press('Enter')
-    else await page.getByRole('main').getByText('Ask →', { exact: true }).first().click()
-    await page.waitForFunction((q) => [...document.querySelectorAll('textarea, input')].some((n) => n.value === q && n.placeholder !== 'Ask Panacea' && !/schedule/.test(n.placeholder)), question, { timeout: 15000 })
+    else await form.getByRole('button', { name: /Ask/ }).click()
+    await page.waitForFunction(() => location.hash.split('?')[0] === '#/chatbot', null, { timeout: 30000 })
+    await page.waitForFunction(q => document.querySelector('textarea[placeholder="Describe your symptoms or medical question…"]')?.value === q, question, { timeout: 60000 })
     const stored = await page.evaluate((q) => [localStorage, sessionStorage].some((s) => Object.keys(s).some((k) => (s.getItem(k) ?? '').includes(q))), question)
     assert.equal(stored, false, 'an unsent question must not be left in browser storage')
     report.ask.push({ where, ok: true })

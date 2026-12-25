@@ -8,6 +8,7 @@ import { SurfaceGuide } from '../../components/SurfaceGuide'
 import { Fold } from '../../shared/ui/Fold'
 import { WhenOpened } from '../../shared/ui/WhenOpened'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
+import { askDraftScope } from '../../shared/hooks/askPanaceaDraft'
 import { useAskPanacea } from '../../shared/hooks/useAskPanacea'
 import { readUnifiedLocalVitals } from '../../domains/identity/localRecovery'
 import './ClinicalHub.css'
@@ -93,8 +94,7 @@ const REFERENCE_LINKS = [
 export function ClinicalHub() {
   const { account, activePatient, state } = useStore()
   const [calculator, setCalculator] = useState<Calculator>('bmi')
-  const [question, setQuestion] = useState('')
-  const askPanacea = useAskPanacea(question)
+  const ask = useAskPanacea(askDraftScope(account, activePatient?.id))
   const [weight, setWeight] = useState('')
   const [height, setHeight] = useState('')
   const [sbp, setSbp] = useState('')
@@ -176,13 +176,13 @@ export function ClinicalHub() {
         />
 
         <section aria-label="Ask and record" className="border-b border-white/10 pb-8">
-          <form onSubmit={askPanacea} className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_96px]">
+          <form onSubmit={ask.submit} className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_96px]">
             <label className="flex min-h-[52px] items-center gap-3 border-b border-white/20 px-1 focus-within:border-white/70">
               <span className="text-white/38" aria-hidden>✦</span>
               <span className="sr-only">Ask Panacea</span>
               <input
-                value={question}
-                onChange={(event) => setQuestion(event.target.value)}
+                value={ask.value}
+                onChange={(event) => ask.change(event.target.value)}
                 placeholder="Ask Panacea"
                 className="min-w-0 flex-1 bg-transparent text-sm font-semibold outline-none placeholder:text-white/30"
               />
@@ -194,6 +194,7 @@ export function ClinicalHub() {
             >
               Ask →
             </button>
+            {ask.error && <p role="status" className="text-sm text-white/80 sm:col-span-2">Choose a patient context and try again. Your question has not been sent.</p>}
           </form>
 
           <nav className="mt-4 grid grid-cols-2 gap-x-5 sm:grid-cols-6" aria-label="Primary clinical actions">

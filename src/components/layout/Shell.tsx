@@ -422,35 +422,11 @@ export function Shell({ children, edenChat }: { children: ReactNode; edenChat?: 
   }, [])
 
   // Satu pendengar untuk seluruh halaman — lihat catatan di lib/kilau.ts.
-  // Tinggi bilah atas, disiarkan supaya lapisan mengambang tidak menimpanya.
-  //
-  // Spanduk kutipan harian dipasang `fixed top-4 z-[60]`, tepat di atas bilah
-  // ini yang hanya z-10. Di layar 390px ia menutupi SELURUH baris navigasi --
-  // menu, tombol kembali, judul halaman, pencarian, notifikasi, profil dan
-  // keluar -- dan karena spanduknya menerima penunjuk, tombol-tombol di
-  // bawahnya juga tidak bisa ditekan sampai spanduknya ditutup. Angka tetap
-  // tidak dipakai di sini: tinggi bilah berubah menurut lebar layar dan isi
-  // judulnya, dan tebakan yang meleset mengembalikan tumpang-tindih yang sama.
-  // State (bukan useRef): bilah baru ada setelah login/onboarding selesai, dan
-  // efek ber-deps [] yang jalan sekali saat mount tidak pernah mengukurnya.
+  // DailyQuoteBanner now lives in normal document flow, and the current
+  // Home navigation does not consume the retired legacy sticky-height token.
+  // Keep the command bar's actual DOM ref without a second state or forced
+  // layout read on every authenticated route.
   const bilahAtas = useRef<HTMLElement | null>(null)
-  const [bilahEl, setBilahEl] = useState<HTMLElement | null>(null)
-  const pasangBilah = useCallback((el: HTMLElement | null) => {
-    bilahAtas.current = el
-    setBilahEl(el)
-  }, [])
-  useEffect(() => {
-    const el = bilahEl
-    if (!el) return
-    const ukur = () => {
-      document.documentElement.style.setProperty('--tinggi-bilah-atas', `${Math.round(el.getBoundingClientRect().height)}px`)
-    }
-    ukur()
-    if (typeof ResizeObserver === 'undefined') return
-    const pengamat = new ResizeObserver(ukur)
-    pengamat.observe(el)
-    return () => pengamat.disconnect()
-  }, [bilahEl])
 
   useEffect(() => pasangKilau(), [])
   const account = state.account
@@ -692,7 +668,7 @@ export function Shell({ children, edenChat }: { children: ReactNode; edenChat?: 
             menelan klik milik isi halaman di bawahnya. */}
         <div className="panacea-command-bar-reveal-zone" aria-hidden />
         <header
-          ref={pasangBilah}
+          ref={bilahAtas}
           data-panacea-command-bar={keadaanBilah}
           style={spacesOpen ? { zIndex: 50 } : undefined}
           className={`kaca panacea-command-bar sticky top-0 ${spacesOpen ? 'z-50' : 'z-10'} flex items-center justify-between gap-1.5 rounded-none border-x-0 border-t-0 px-3 py-3 sm:gap-2 sm:px-5`}

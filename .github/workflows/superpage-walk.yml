@@ -16,7 +16,7 @@ on:
       - 'src/lib/superPages.ts'
       - 'src/lib/navigation/**'
       - 'src/main.tsx'
-      - 'scripts/qa/superpage-walk.mjs'
+      - 'scripts/qa/superpage-walk*.mjs'
       - '.github/workflows/superpage-walk.yml'
 permissions:
   contents: read
@@ -38,6 +38,8 @@ jobs:
           npm install --no-save --no-package-lock @playwright/test@1.55.0
           bash "$GITHUB_WORKSPACE/scripts/ops/disable-thirdparty-apt-sources.sh"
           npx playwright install --with-deps chromium
+      - name: Verify observation verdicts
+        run: node --test scripts/qa/superpage-walk-observation.test.mjs
       - name: Build frontend against the local API
         run: VITE_API_URL=http://127.0.0.1:18790 npx vite build
       - name: Walk Home, For You and Clinical
