@@ -6,6 +6,9 @@ on:
     branches: [main]
     paths:
       - 'scripts/qa/ux-audit.mjs'
+      - 'scripts/qa/f2-audit-route.mjs'
+      - 'scripts/qa/f2-audit-route.test.mjs'
+      - 'scripts/qa/f2-audit-route-browser.fixture.mjs'
       - 'scripts/qa/perf-audit.mjs'
       - 'scripts/qa/perf-page-sample.mjs'
       - 'scripts/qa/perf-page-sample.test.mjs'
@@ -86,6 +89,8 @@ jobs:
             sleep 1
           done
           rc=0
+          node --test scripts/qa/f2-audit-route.test.mjs || rc=1
+          node scripts/qa/f2-audit-route-browser.fixture.mjs || rc=1
           QA_OUT="$RUNNER_TEMP/daily-quote-layout-evidence.json" QA_URL=http://localhost:5190/ node scripts/qa/daily-quote-layout.mjs || rc=1
           UX_BASELINE=governance/UX_AUDIT_BASELINE.json QA_URL=http://localhost:5190/ node scripts/qa/ux-audit.mjs || rc=1
           node scripts/qa/kontras-ukur.fixture.mjs || rc=1
