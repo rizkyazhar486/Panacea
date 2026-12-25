@@ -62,7 +62,9 @@ Services named in the directive but **not** found as active data stores in this 
 | Rate limiting (global, auth, webhook) | Enforced | `server/src/index.ts` |
 | Security headers (API: helmet; web: `_headers`) | Partial | No full CSP on the web app; no HSTS set in repo |
 | Encryption in transit | Enforced by hosts (HTTPS) | Not configurable in repo |
-| Encryption at rest | Missing in app (PR #3352 pending) | Host-dependent |
+| Encryption at rest | Partial (#3352) | Data file and file archive encrypted, required in the hospital profile (`uji/enkripsiDiamHttp.uji.ts`); MongoDB depends on the host |
+| Hospital profile: outbound traffic denied by default | Enforced in app | Server allowlist checked on every redirect hop (`uji/hospitalAiEgressHttp.uji.ts`); browser `connect-src` policy (`scripts/uji/keluar-peramban-rs.mts`, `scripts/qa/hospital-browser-storage-journey.mjs`). Network-level blocking stays with hospital IT |
+| Audit entries survive a failed archive write | Enforced | `uji/arsipKlinis.uji.ts`. Removal of the newest entries is still undetectable without an external anchor |
 | Backup and tested restore | Partial (#3344) | `uji/simpanAman.uji.ts` verifies synthetic file-store recovery; MongoDB PITR & scheduled ops drills remain infra scope |
 | Break-glass emergency access (incl. orchestration & visits) | Enforced (#3329 + this PR) | `uji/breakGlassHttp.uji.ts`, `uji/orchestrationPersistenceAndSecurity.uji.ts`, `DOCS/governance/decisions/EXT_F1_A_RBAC_DECISION.md` |
 | Separation of platform operator from clinical data | Missing | Owner sees all, audited |
@@ -73,7 +75,7 @@ Services named in the directive but **not** found as active data stores in this 
 
 1. **Operator super-access.** The owner account reads all clinical data. A hospital tenant will expect its data to be invisible to the vendor except under a logged, approved support procedure.
 2. **AI provider data processing.** Clinical text goes to Anthropic or, when configured, to OpenRouter (which routes to other model hosts). A data processing agreement and a decision on data residency are needed before hospital PHI flows through it.
-3. **No encryption at rest controlled by the app**, no field-level encryption of identifiers.
+3. **No field-level encryption of identifiers**; MongoDB at-rest encryption depends on the host (file mode is encrypted, #3352).
 4. **Partial backup/restore drill:** synthetic file-store AES-256-GCM backup/restore is tested (`#3344`), but managed MongoDB snapshots/PITR and scheduled production restore drills remain unverified.
 5. **Second-opinion queue** shows every pending request to every verified doctor in public profile (disabled in hospital profile via `#3334`).
 6. **Orchestration orders** (`/api/orchestration/*`) now enforce care-team scoping (`#3342`) and audited break-glass continuity, but cross-hospital `organizationId` tenant isolation (`SEC-AC-05`) and multi-writer persistence remain open.
