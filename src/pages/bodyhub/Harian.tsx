@@ -53,7 +53,7 @@ function Petak({ p }: { p: Petak }) {
     <div className={`rounded-xl p-2.5 ${kosong ? 'border border-dashed border-neutral-300 dark:border-white/15' : 'bg-black/[0.03] dark:bg-white/5'}`}>
       <span className="block truncate text-[9.5px] font-bold uppercase tracking-wide text-neutral-500">{p.label}</span>
       <span className="flex items-baseline gap-1">
-        <span className={`text-[17px] font-black leading-none tabular-nums ${kosong ? 'text-neutral-300 dark:text-neutral-600' : 'text-ink dark:text-white'}`}>
+        <span className={`text-[17px] font-black leading-none tabular-nums ${kosong ? 'text-[#525252] dark:text-[#d4d4d4]' : 'text-ink dark:text-white'}`}>
           {p.nilai}
         </span>
         {p.satuan && !kosong && <span className="text-[9.5px] font-bold text-neutral-400">{p.satuan}</span>}

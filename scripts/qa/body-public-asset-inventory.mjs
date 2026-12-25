@@ -83,9 +83,19 @@ export function inventory(root) {
 }
 
 export function compareInventory(expected, actual) {
-  const prior = new Map(expected.entries.map((entry) => [entry.path, entry]))
-  const current = new Map(actual.entries.map((entry) => [entry.path, entry]))
   const findings = []
+  // A duplicate path is invalid evidence even when the last row appears legitimate.
+  // Preserve the first row and report contradictions rather than silently overwriting it.
+  const indexUnique = (entries, side) => {
+    const indexed = new Map()
+    for (const entry of entries) {
+      if (indexed.has(entry.path)) findings.push(`duplicate-${side}-resource:${entry.path}`)
+      else indexed.set(entry.path, entry)
+    }
+    return indexed
+  }
+  const prior = indexUnique(expected.entries, 'expected')
+  const current = indexUnique(actual.entries, 'actual')
   // A clean replay requires identical report contracts, not just identical asset rows.
   for (const field of ['schema', 'scope', 'permissionDisclaimer']) {
     if (expected[field] !== actual[field]) findings.push(`changed-report-header:${field}`)

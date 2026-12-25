@@ -34,6 +34,8 @@ export const DEFAULT_COMMAND_BAR_THRESHOLDS: CommandBarThresholds = {
 }
 
 export interface CommandBarInput {
+  /** Desktop has no persistent mobile FAB. Keep the primary account/navigation controls visible. */
+  desktopPinned?: boolean
   /** Posisi gulir sekarang. */
   scrollY: number
   /** Posisi gulir pada pembacaan sebelumnya. */
@@ -74,6 +76,7 @@ export function nextCommandBarState(
   input: CommandBarInput,
   thresholds: CommandBarThresholds = DEFAULT_COMMAND_BAR_THRESHOLDS,
 ): CommandBarState {
+  if (input.desktopPinned) return 'shown'
   if (input.focusWithin) return 'shown'
   if (input.tapAtTop) return 'shown'
   if (input.navigated) return 'shown'
