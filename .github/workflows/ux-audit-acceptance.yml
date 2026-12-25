@@ -23,6 +23,8 @@ on:
       - 'scripts/qa/f2-atlas-provenance.fixture.mjs'
       - 'scripts/qa/f2-health-data-targets.fixture.mjs'
       - 'scripts/qa/f2-lab-tabs-keyboard.fixture.mjs'
+      - 'scripts/qa/f2-chatbot-empty-scroll.fixture.mjs'
+      - 'scripts/qa/f2-gradient-evidence.mjs'
       - 'scripts/qa/f2-live-context.fixture.mjs'
       - 'scripts/qa/perf-audit.mjs'
       - 'scripts/qa/perf-page-sample.mjs'
@@ -299,7 +301,7 @@ jobs:
           done
           # One fresh synthetic server per role; never reuse clinical sessions or
           # count shell-only navigation as a role surface.
-          for surface in doctor-checklist doctor-lab-review owner owner-staff perawat lab brand capabilities provenance context health-targets lab-tabs; do
+          for surface in doctor-checklist doctor-lab-review owner owner-staff perawat lab brand capabilities provenance context health-targets lab-tabs chatbot-empty; do
             kill "$api" 2>/dev/null || true
             wait "$api" || true
             if curl -sS --max-time 2 http://127.0.0.1:18790/api/health >/dev/null 2>&1; then
@@ -320,6 +322,8 @@ jobs:
                 QA_OUT="$RUNNER_TEMP/f2-role-$surface-evidence.json" QA_URL=http://localhost:5191/ node scripts/qa/f2-health-data-targets.fixture.mjs || rc=1
               elif [ "$surface" = lab-tabs ]; then
                 QA_OUT="$RUNNER_TEMP/f2-role-$surface-evidence.json" QA_URL=http://localhost:5191/ node scripts/qa/f2-lab-tabs-keyboard.fixture.mjs || rc=1
+              elif [ "$surface" = chatbot-empty ]; then
+                QA_OUT="$RUNNER_TEMP/f2-role-$surface-evidence.json" QA_URL=http://localhost:5191/ node scripts/qa/f2-chatbot-empty-scroll.fixture.mjs || rc=1
               else
                 ROLE_SURFACE="$surface" QA_OUT="$RUNNER_TEMP/f2-role-$surface-evidence.json" QA_URL=http://localhost:5191/ node scripts/qa/f2-critical-role.fixture.mjs || rc=1
               fi
