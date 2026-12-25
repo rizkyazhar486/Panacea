@@ -236,7 +236,7 @@ const CHECKED: Partial<Record<BodySystemId, Partial<Record<BodyScaleColumn, Over
       reference: 'BodyParts3D 4.0 (CC BY 4.0) & Z-Anatomy telinga (CC BY-SA 4.0)',
       note: 'Mata, jalur optik, laring, faring, septum nasi, modul mata/THT (BodyParts3D 4.0), dan telinga tengah/dalam (Z-Anatomy).',
     },
-    jaringan: { status: 'belum-teruji', assets: ['public/scale/tissue-meissner.glb'], reference: 'tikus (jrc_mus-meissner-corpuscle-2); umur dan jenis kelamin tidak dinyatakan sumber', note: '5 segmen akson sensorik tak bermielin korpuskel Meissner tikus (OpenOrganelle FIB-SEM, CC BY 4.0); bukan jaringan manusia.' },
+    jaringan: { status: 'belum-ada', assets: [], reference: '-', note: 'Berkas tissue-meissner.glb ada dan terkredit, tetapi TIDAK ADA struktur tubuh yang membukanya: dari 569 GLB publik di luar public/scale tidak satu pun namanya cocok dengan aturan Meissner (meissner, tactile corpuscle, fingertip, skin of finger/thumb/toe/palm/sole); satu-satunya struktur kulit bernama "Skin" dan itu membuka tissue-skin. Jadi sel ini kosong sampai ada jalan masuknya, bukan sekadar belum diuji.' },
     protein: {
       status: 'belum-teruji',
       assets: ['public/struktur/2wj7.pdb', 'public/struktur/1rex.pdb'],

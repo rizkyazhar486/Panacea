@@ -49,51 +49,53 @@ export const SCALE_LEVELS: readonly ScaleLevel[] = [
 ]
 
 const OPEN_ORGANELLE = 'OpenOrganelle, Janelia COSEM (registry.opendata.aws/janelia-cosem)'
-const FIB_SEM = 'FIB-SEM volume electron microscopy at 4 nm voxels; organelles are machine-learning segmentations'
+// Voxel size differs per dataset, so each entry states its own. Read from the OME-Zarr .zattrs of
+// recon-1/em/fibsem-uint8 (s0 scale) in the public janelia-cosem-datasets bucket, 2026-12-23.
+const FIB_SEM = (voxel: string) => `FIB-SEM volume electron microscopy at ${voxel} voxels; organelles are machine-learning segmentations`
 const NOT_THIS_BODY = 'A real sample shown for its level; it is not taken from the reference body or from you.'
 const KIDNEY_CORTEX = 'OpenOrganelle, Janelia COSEM / CellMap, dataset jrc_mus-kidney (renal cortex, EM DOI 10.25378/janelia.16913035)'
 
 export const SPECIMENS: Readonly<Record<string, ScaleSpecimen>> = {
   'tissue-liver': {
     id: 'tissue-liver', name: 'Liver tissue', label: 'Liver tissue: nuclei and mitochondria', kind: 'mesh', url: '/scale/tissue-liver.glb',
-    organism: 'Mouse', evidence: FIB_SEM, source: `${OPEN_ORGANELLE}, dataset jrc_mus-liver`, licence: 'CC BY 4.0',
+    organism: 'Mouse', evidence: FIB_SEM('8 nm'), source: `${OPEN_ORGANELLE}, dataset jrc_mus-liver`, licence: 'CC BY 4.0',
     extent: '≈100 × 100 × 70 µm', relation: NOT_THIS_BODY, classes: ['nucleus_seg', 'mito_seg'],
   },
   'tissue-heart': {
     id: 'tissue-heart', name: 'Heart tissue', label: 'Heart tissue: segmented nuclei', kind: 'mesh', url: '/scale/tissue-heart.glb',
-    organism: 'Mouse', evidence: FIB_SEM, source: `${OPEN_ORGANELLE}, dataset jrc_mus-heart-1`, licence: 'CC BY 4.0',
+    organism: 'Mouse', evidence: FIB_SEM('8 nm'), source: `${OPEN_ORGANELLE}, dataset jrc_mus-heart-1`, licence: 'CC BY 4.0',
     extent: '136.5 × 138.0 × 130.2 µm', relation: NOT_THIS_BODY, classes: ['nucleus_seg'],
   },
   'tissue-hippocampus': {
     id: 'tissue-hippocampus', name: 'Hippocampus tissue', label: 'Hippocampus tissue: segmented nuclei', kind: 'mesh', url: '/scale/tissue-hippocampus.glb',
-    organism: 'Mouse', evidence: FIB_SEM, source: `${OPEN_ORGANELLE}, dataset jrc_mus-hippocampus-1`, licence: 'CC BY 4.0',
+    organism: 'Mouse', evidence: FIB_SEM('8 nm'), source: `${OPEN_ORGANELLE}, dataset jrc_mus-hippocampus-1`, licence: 'CC BY 4.0',
     extent: '132.6 × 122.7 × 146.2 µm', relation: NOT_THIS_BODY, classes: ['nucleus_seg'],
   },
   'tissue-skin': {
     id: 'tissue-skin', name: 'Skin tissue', label: 'Skin tissue: segmented nuclei', kind: 'mesh', url: '/scale/tissue-skin.glb',
-    organism: 'Mouse', evidence: FIB_SEM, source: `${OPEN_ORGANELLE}, dataset jrc_mus-skin-1`, licence: 'CC BY 4.0',
+    organism: 'Mouse', evidence: FIB_SEM('8 nm'), source: `${OPEN_ORGANELLE}, dataset jrc_mus-skin-1`, licence: 'CC BY 4.0',
     extent: '121.8 × 92.6 × 117.6 µm', relation: NOT_THIS_BODY, classes: ['nucleus_seg'],
   },
   'tissue-epididymis': {
     id: 'tissue-epididymis', name: 'Epididymis tissue', label: 'Epididymis tissue: segmented nuclei', kind: 'mesh', url: '/scale/tissue-epididymis.glb',
-    organism: 'Mouse', evidence: FIB_SEM, source: `${OPEN_ORGANELLE}, dataset jrc_mus-epididymis-1`, licence: 'CC BY 4.0',
+    organism: 'Mouse', evidence: FIB_SEM('4 nm'), source: `${OPEN_ORGANELLE}, dataset jrc_mus-epididymis-1`, licence: 'CC BY 4.0',
     extent: '7.0 × 20.1 × 20.0 µm', relation: NOT_THIS_BODY, classes: ['nucleus_seg'],
   },
   'tissue-thymus': {
     id: 'tissue-thymus', name: 'Thymus tissue', label: 'Thymus tissue: segmented nuclei', kind: 'mesh', url: '/scale/tissue-thymus.glb',
-    organism: 'Mouse', evidence: FIB_SEM, source: `${OPEN_ORGANELLE}, dataset jrc_mus-thymus-1`, licence: 'CC BY 4.0',
+    organism: 'Mouse', evidence: FIB_SEM('8 nm'), source: `${OPEN_ORGANELLE}, dataset jrc_mus-thymus-1`, licence: 'CC BY 4.0',
     extent: '113.6 × 106.6 × 111.0 µm', relation: NOT_THIS_BODY, classes: ['nucleus_seg'],
   },
   'cell-macrophage': {
     id: 'cell-macrophage', name: 'Macrophage', label: 'Macrophage: membrane, nucleus, mitochondria, ER, Golgi', kind: 'mesh', url: '/scale/cell-macrophage.glb',
-    organism: 'Cultured macrophage', evidence: `${FIB_SEM}; the dataset files do not state the species`,
+    organism: 'Cultured macrophage', evidence: `${FIB_SEM('3.36 × 4 × 4 nm')}; the dataset files do not state the species`,
     source: `${OPEN_ORGANELLE}, dataset jrc_macrophage-2`, licence: 'CC BY 4.0',
     extent: '26 × 26 µm window around the nucleus', relation: NOT_THIS_BODY,
     classes: ['pm_seg', 'nucleus_seg', 'mito_seg', 'er_seg', 'golgi_seg'], startHidden: ['er_seg'],
   },
   mitochondrion: {
     id: 'mitochondrion', name: 'Mitochondrion', label: 'Mitochondrial network', kind: 'mesh', url: '/scale/mitochondrion.glb',
-    organism: 'Cultured macrophage', evidence: `${FIB_SEM}; the dataset files do not state the species`,
+    organism: 'Cultured macrophage', evidence: `${FIB_SEM('3.36 × 4 × 4 nm')}; the dataset files do not state the species`,
     source: `${OPEN_ORGANELLE}, dataset jrc_macrophage-2, mito_seg 380`, licence: 'CC BY 4.0',
     extent: '≈4 × 1 × 4 µm', relation: NOT_THIS_BODY, classes: ['mito_seg'],
   },
