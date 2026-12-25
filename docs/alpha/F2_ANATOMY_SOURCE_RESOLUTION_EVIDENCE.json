@@ -1,0 +1,155 @@
+{
+  "status": "LOCAL_FUNCTIONAL_AND_CPU_MICROBENCHMARK_PASS_BROWSER_PENDING",
+  "profileEvidence": {
+    "candidate": "bf87f17a3f72f330a9cdf136a2bb695c8b4777ee",
+    "run": 51800764024,
+    "job": 160143193763,
+    "artifact": 17855086395,
+    "method": "Rebuilt product-identical cleanup c60c02d with Vite production hidden sourcemaps; exact chunk filename body3dQuality-CqBkFvcW.js reproduced. Used originalPositionFor with CDP zero-based line +1, column unchanged. No maps uploaded.",
+    "desktopClinicalHotFrames": [
+      {
+        "generatedLine": 0,
+        "column": 14356,
+        "selfUs": 168981,
+        "source": "src/lib/anatomySourceNodeRegistry.ts:216",
+        "function": "normalizeAnatomySourceName"
+      },
+      {
+        "generatedLine": 0,
+        "column": 14530,
+        "selfUs": 116164,
+        "source": "src/lib/anatomySourceNodeRegistry.ts:238",
+        "function": "anatomySourceNameMatchesHint"
+      }
+    ],
+    "limitation": "CPU profiler self-time is a diagnostic, not proof of duration savings in browser TBT."
+  },
+  "productChange": "Token cache is restricted to exact names from the finite trimmed shipped generated source index, computed lazily; runtime-only inputs and hints not retained. Each hint normalized once per search, matching stops at original positive integer limit. Preserve exact name/order/region/layer/dedup and legacy unusual slice behavior. No geometry, authorization, data flow, or UI inventory change.",
+  "normalizationRegression": {
+    "before": {
+      "first": 142436,
+      "repeat": 142436,
+      "passed": 2,
+      "total": 3
+    },
+    "after": {
+      "first": 2516,
+      "repeat": 186,
+      "passed": 3,
+      "total": 3
+    },
+    "uniqueCanonicalNames": 2586,
+    "queryHints": 186,
+    "test": "node --test scripts/qa/anatomy-source-node-cache.test.mjs"
+  },
+  "exactParityLocal": {
+    "calls": 1188,
+    "reference": "exact prior registry source, same current generated index",
+    "runtimePublishClear": true,
+    "sourceWaveSystems": 11,
+    "targets": 78
+  },
+  "benchmark": {
+    "status": "CPU_MICROBENCHMARK_NOT_BROWSER_ACCEPTANCE",
+    "base": "c60c02d8ab9d17082d9434ecdbd907fbedbd8c39",
+    "parity": {
+      "calls": 1188,
+      "digest": "51570863a8af5aa134a2767bd7e52563db3570180accd2626ea23e55c5e7c4f6"
+    },
+    "pairs": [
+      {
+        "baseMs": 142.666313,
+        "candidateMs": 22.041286999999997,
+        "digest": "16fb89c7ab1801c51f8b806739d8e456f0b081b0322442591949f6eaae0edcdc",
+        "systems": 11,
+        "targets": 78
+      },
+      {
+        "baseMs": 144.653632,
+        "candidateMs": 17.573736999999994,
+        "digest": "16fb89c7ab1801c51f8b806739d8e456f0b081b0322442591949f6eaae0edcdc",
+        "systems": 11,
+        "targets": 78
+      },
+      {
+        "baseMs": 153.57572199999998,
+        "candidateMs": 18.543324,
+        "digest": "16fb89c7ab1801c51f8b806739d8e456f0b081b0322442591949f6eaae0edcdc",
+        "systems": 11,
+        "targets": 78
+      },
+      {
+        "baseMs": 134.83410100000003,
+        "candidateMs": 18.453357999999994,
+        "digest": "16fb89c7ab1801c51f8b806739d8e456f0b081b0322442591949f6eaae0edcdc",
+        "systems": 11,
+        "targets": 78
+      },
+      {
+        "baseMs": 136.664023,
+        "candidateMs": 20.74521,
+        "digest": "16fb89c7ab1801c51f8b806739d8e456f0b081b0322442591949f6eaae0edcdc",
+        "systems": 11,
+        "targets": 78
+      },
+      {
+        "baseMs": 134.460996,
+        "candidateMs": 19.279801000000006,
+        "digest": "16fb89c7ab1801c51f8b806739d8e456f0b081b0322442591949f6eaae0edcdc",
+        "systems": 11,
+        "targets": 78
+      },
+      {
+        "baseMs": 150.15375000000003,
+        "candidateMs": 29.260238,
+        "digest": "16fb89c7ab1801c51f8b806739d8e456f0b081b0322442591949f6eaae0edcdc",
+        "systems": 11,
+        "targets": 78
+      },
+      {
+        "baseMs": 131.48100399999998,
+        "candidateMs": 26.025633,
+        "digest": "16fb89c7ab1801c51f8b806739d8e456f0b081b0322442591949f6eaae0edcdc",
+        "systems": 11,
+        "targets": 78
+      },
+      {
+        "baseMs": 145.151256,
+        "candidateMs": 22.977549999999994,
+        "digest": "16fb89c7ab1801c51f8b806739d8e456f0b081b0322442591949f6eaae0edcdc",
+        "systems": 11,
+        "targets": 78
+      },
+      {
+        "baseMs": 153.99589099999997,
+        "candidateMs": 28.19354,
+        "digest": "16fb89c7ab1801c51f8b806739d8e456f0b081b0322442591949f6eaae0edcdc",
+        "systems": 11,
+        "targets": 78
+      }
+    ],
+    "baseMedianMs": 143.65997249999998,
+    "candidateMedianMs": 21.3932485,
+    "wins": 10
+  },
+  "reproduction": {
+    "command": "node scripts/qa/benchmark-anatomy-source-resolution.mjs c60c02d8ab9d17082d9434ecdbd907fbedbd8c39",
+    "method": "Historical registry is read from exact git object and substituted only in baseline esbuild; both variants invoke actual exported resolveBodySystemSourceWave with identical current data/other modules; 10 fresh Node process alternating pairs. Explicit git fetch of base object may be needed on shallow clone.",
+    "testCommand": "node --test scripts/qa/anatomy-source-node-cache.test.mjs",
+    "typecheck": "node_modules/.bin/tsc -b --pretty false",
+    "existingTestMethod": "esbuild each scripts/uji/<name>.mts to temporary sibling ESM file and execute Node (relative source assertions preserved), remove temporary file"
+  },
+  "localVerification": {
+    "typecheckExit": 0,
+    "existingTestsPassed": [
+      "anatomy-source-node-registry",
+      "z-anatomy-region-source-resolution",
+      "z-anatomy-runtime-source-nodes",
+      "z-anatomy-source-mesh-browser",
+      "surgical-spatial-exact-source-nodes",
+      "biomechanics-exact-source-nodes",
+      "respiratory-upper-airway-source-truth"
+    ]
+  },
+  "limits": "Microbenchmark measures one source-wave computation, not browser TBT, user device latency, representational completeness or clinical authorization. Exact-head real browser CI with strict existing gate and provenance checks required. F2 remains REPORTED."
+}
