@@ -7,11 +7,15 @@
 import type { ComponentType } from 'react'
 import type { RegionFrame } from './regionFraming.ts'
 import type { AtlasLayerId } from './stageLayers.ts'
+import type { CameraView } from '../cameraViews.ts'
 import type { BodyMotionPlan } from '../body-motion/bodyMotion.ts'
 
 export type AtlasCameraCommand =
   | { action: 'reset' | 'zoomIn' | 'zoomOut' | 'front' | 'back' }
   | { action: 'frame'; frame: RegionFrame }
+
+/** Where the viewer leaves a function that says where its camera stands; null while no body is on show. */
+export interface AtlasCameraReader { current: (() => CameraView | null) | null }
 
 export interface AtlasViewerProps {
   /** Layers to mount; anything absent is neither drawn nor downloaded. */
@@ -32,6 +36,10 @@ export interface AtlasViewerProps {
   motion?: BodyMotionPlan | null
   /** The device could not keep up with the light even at its slowest pace; the viewer stopped it. */
   onMotionStall?: () => void
+  /** Filled by the viewer while it is mounted, so the stage can remember the view when a place is left. */
+  cameraReader?: AtlasCameraReader
+  /** A remembered view to go back to: flown to now, or taken instead of "home" when the viewer mounts again. */
+  resumeCamera?: CameraView | null
 }
 
 export type AtlasViewerComponent = ComponentType<AtlasViewerProps>

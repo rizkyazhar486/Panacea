@@ -10,7 +10,7 @@ import { TONE, TOUCH, eyebrow, paragraph, primaryButton, subtleButton } from './
 
 export function StructureHeader({ structure, layer, showName, onClear }: { structure: SelectedStructureInfo; layer: AtlasLayerInfo | null; showName: boolean; onClear: () => void }) {
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
+    <div data-atlas-structure={structure.meshName} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
       <div style={{ minWidth: 0 }}>
         <div style={{ ...eyebrow, color: layer?.color ?? TONE.liveText }}>
           {layer ? layer.label : 'Atlas structure'} <span style={{ color: TONE.faint }}>· Inspected structure</span>

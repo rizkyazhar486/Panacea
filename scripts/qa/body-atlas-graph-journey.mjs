@@ -188,6 +188,106 @@ async function printImage(browser, file, width) {
   console.log(`==ATLAS-END ${name}==`)
 }
 
+/** A screen point where the 3D canvas itself is on top, with room for a fingertip around it, so a real drag reaches the camera. */
+const canvasPoint = (page) => page.evaluate(() => {
+  const canvas = document.querySelector('[data-body3d-camera] canvas')
+  const box = canvas?.getBoundingClientRect()
+  if (!box) return null
+  for (const fy of [0.5, 0.4, 0.3, 0.6, 0.2]) for (const fx of [0.5, 0.4, 0.6, 0.3]) {
+    const x = box.left + box.width * fx, y = box.top + box.height * fy
+    if ([[0, 0], [-22, 0], [22, 0], [0, -22], [0, 22]].every(([dx, dy]) => document.elementFromPoint(x + dx, y + dy) === canvas)) return { x, y }
+  }
+  return null
+})
+
+/** Turns the body by hand: mouse on desktop, a real touch sequence on the phone. */
+async function orbit(page, screen) {
+  const from = await canvasPoint(page)
+  assert.ok(from, 'the canvas can be reached for a drag')
+  const steps = Array.from({ length: 6 }, (_, i) => ({ x: from.x + 14 * (i + 1), y: from.y + 5 * (i + 1) }))
+  if (!screen.isMobile) {
+    await page.mouse.move(from.x, from.y); await page.mouse.down()
+    for (const p of steps) await page.mouse.move(p.x, p.y)
+    await page.mouse.up()
+    return
+  }
+  // What the page receives is kept, so a drag that does nothing can be told from one that never arrived.
+  await page.evaluate(() => {
+    window.__touchLog = []
+    const note = (e) => window.__touchLog.push(`${e.type}@${Math.round(e.clientX)},${Math.round(e.clientY)}>${e.target?.tagName}`)
+    for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) window.addEventListener(type, note, { capture: true })
+  })
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] })
+  for (const p of steps) {
+    await page.waitForTimeout(40)
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [p] })
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await cdp.detach()
+}
+
+/** Where the camera stands once it has stopped moving (position and target, in metres). */
+async function settledCamera(page) {
+  let last = null
+  for (let i = 0; i < 40; i += 1) {
+    const now = await page.locator('[data-body3d-camera]').getAttribute('data-body3d-camera')
+    if (now && now === last) return now.split(',').map(Number)
+    last = now
+    await page.waitForTimeout(1000)
+  }
+  throw new Error('the camera never settled')
+}
+const apart = (a, b) => Math.max(...a.map((n, i) => Math.abs(n - b[i])))
+
+/**
+ * Back returns to a place the way it was left. At Kidney the person takes the right kidney (the place itself opens the
+ * left one) and turns the body by hand; one level down the 3D body is gone; Back brings back both, by the stage's own
+ * button and by the browser.
+ */
+async function backRestoresView(page, screen, result) {
+  if (screen.isMobile) {
+    const more = page.locator('[data-atlas-more]')
+    if ((await more.count()) && (await more.getAttribute('aria-pressed')) !== 'true') await more.evaluate((el) => el.click())
+  }
+  const opener = page.locator('[data-atlas-search] input[role="searchbox"], button[aria-label="Search a structure"]').first()
+  if ((await opener.getAttribute('role')) !== 'searchbox') await opener.evaluate((el) => el.click())
+  await page.locator('[data-atlas-search] input[role="searchbox"]').fill('Kidney')
+  await page.locator('[role="group"][aria-label="Matching structures"] button').filter({ hasText: /Kidney.*right/i }).first().evaluate((el) => el.click())
+  if (screen.isMobile) {
+    // The search lives in the "More" view, which has no room for Back; "Simple" brings Back into view again.
+    await page.locator('[data-atlas-more][aria-pressed="true"]').evaluate((el) => el.click())
+    await openSheet(page)
+  }
+  await page.locator('[data-atlas-structure="Kidney.r"]').waitFor({ state: 'attached' })
+  const before = await settledCamera(page)
+  await orbit(page, screen)
+  const left = await settledCamera(page)
+  const touches = await page.evaluate(() => (window.__touchLog ?? []).slice(-12).join(' '))
+  assert.ok(apart(before, left) > 0.01, `the drag moved the camera only ${apart(before, left).toFixed(4)} m; the page received: ${touches || 'a mouse drag'}`)
+  await page.screenshot({ animations: 'disabled', path: `${OUT}/ours-${screen.name}-back-1-left.png` })
+  result.backRestores = { turnedBy: apart(before, left), ways: [] }
+  for (const [way, back] of [
+    ['stage Back', () => page.locator('[data-atlas-node-bar] button[aria-label="Back"]').evaluate((el) => el.click())],
+    ['browser Back', () => page.goBack()],
+  ]) {
+    if (screen.isMobile) await openSheet(page)
+    await page.locator('[data-atlas-next="kidney-cortex"]').evaluate((el) => el.click())
+    await expectPlace(page, 'kidney-cortex', screen, result.steps, `${way}: down to the cortex`)
+    await page.waitForFunction(() => !document.querySelector('[data-body3d-camera]'))
+    await back()
+    await expectPlace(page, 'kidney', screen, result.steps, `${way} → Kidney`)
+    await page.locator('[data-body3d-camera]').waitFor({ state: 'attached' })
+    await waitAtlas(page)
+    const now = await settledCamera(page)
+    const selected = await page.locator('[data-atlas-structure]').getAttribute('data-atlas-structure')
+    result.backRestores.ways.push({ way, selected, off: apart(left, now) })
+    assert.equal(selected, 'Kidney.r', `${way}: the right kidney is still selected`)
+    assert.ok(apart(left, now) <= 0.002, `${way}: the camera is ${apart(left, now).toFixed(4)} m from where it was left`)
+  }
+  await page.screenshot({ animations: 'disabled', path: `${OUT}/ours-${screen.name}-back-2-returned.png` })
+}
+
 async function journey(browser, screen) {
   const context = await browser.newContext({
     viewport: { width: screen.width, height: screen.height }, deviceScaleFactor: screen.deviceScaleFactor, isMobile: screen.isMobile, hasTouch: screen.isMobile,
@@ -267,6 +367,7 @@ async function journey(browser, screen) {
     await expectPlace(page, 'kidney-cortex', screen, result.steps, 'browser Back → cortex')
     await page.goBack()
     await expectPlace(page, 'kidney', screen, result.steps, 'browser Back → Kidney')
+    await backRestoresView(page, screen, result)
     await page.locator('[data-atlas-stage]').hover({ position: { x: 40, y: 200 }, force: true }).catch(() => {})
     await page.keyboard.press('Backspace')
     await page.waitForTimeout(500)
@@ -332,6 +433,7 @@ async function journey(browser, screen) {
     result.failure = String(error.message)
     result.failurePage = { url: page.url(), facts: await page.locator('[data-atlas-key-facts]').evaluateAll((n) => n.map((x) => x.getAttribute('data-atlas-key-facts'))).catch(() => []) }
     await page.screenshot({ path: `${OUT}/failure-${screen.name}.png` }).catch(() => {})
+    await printImage(browser, `${OUT}/failure-${screen.name}.png`, screen.isMobile ? 390 : 1100).catch(() => {})
     console.log(`atlas-graph FAILURE ${screen.name}: ${result.failure} ${JSON.stringify(result.failurePage)}`)
   } finally {
     result.pageErrors = errors
@@ -353,11 +455,11 @@ try {
       const file = await sideBySide(browser, screen, place.name)
       if (file) { run.sideBySide.push(file.split('/').pop()); await printImage(browser, file, screen.isMobile ? 800 : 1400) }
     }
-    for (const place of ['kidney-cortex', 'kidney-nephron']) await printImage(browser, `${OUT}/ours-${screen.name}-${place}.png`, screen.isMobile ? 390 : 1100)
+    for (const place of ['kidney-cortex', 'kidney-nephron', 'back-1-left', 'back-2-returned']) await printImage(browser, `${OUT}/ours-${screen.name}-${place}.png`, screen.isMobile ? 390 : 1100)
     for (const card of run.cards) await printImage(browser, `${OUT}/${card}`, screen.isMobile ? 390 : 300)
     summary.runs.push(run)
   }
 } finally { await browser.close() }
 await writeFile(`${OUT}/summary.json`, JSON.stringify(summary, null, 2))
-console.log(JSON.stringify(summary.runs.map((r) => ({ screen: r.screen, ok: r.ok, failure: r.failure, firstAssetMs: r.firstAssetMs, steps: r.steps.length, reference: r.reference, regression: r.regression, sideBySide: r.sideBySide })), null, 2))
+console.log(JSON.stringify(summary.runs.map((r) => ({ screen: r.screen, ok: r.ok, failure: r.failure, firstAssetMs: r.firstAssetMs, steps: r.steps.length, backRestores: r.backRestores, reference: r.reference, regression: r.regression, sideBySide: r.sideBySide })), null, 2))
 for (const run of summary.runs) assert.equal(run.failure, undefined, `${run.screen}: ${run.failure}`)

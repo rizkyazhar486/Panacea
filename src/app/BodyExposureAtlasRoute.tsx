@@ -11,7 +11,7 @@ import { Body3D, CT_WINDOWS, MOTION_OFF, type AnatomyLayer } from '../components
 import { ScaleViewer } from '../components/bodyhub/ScaleViewer'
 // The stage component is React (.tsx); the domain index stays importable from plain Node, so it is reached here
 // directly, as src/app may (only domain-to-domain imports must go through an index).
-import { useSearchParams } from 'react-router-dom'
+import { useNavigationType, useSearchParams } from 'react-router-dom'
 import { SearchableSelect } from '../components/ui/SearchableSelect'
 import { BodyExposureAtlasHome } from '../domains/body-exposure/ui/BodyExposureAtlasHome.tsx'
 import { BodyVariantPicker } from '../domains/body-exposure/ui/BodyVariantPicker'
@@ -26,7 +26,7 @@ const BodyExposureLocalHub = lazy(() =>
 /** The stage fills the box the home gives it; these utilities already exist in the compiled CSS. */
 const STAGE_CLASS = 'relative h-full w-full overflow-hidden'
 
-export function AtlasViewer({ layers, dissect, senses, highlighted, focusKeywords, homeFrame, onPick, motion, onMotionStall }: AtlasViewerProps) {
+export function AtlasViewer({ layers, dissect, senses, highlighted, focusKeywords, homeFrame, onPick, motion, onMotionStall, cameraReader, resumeCamera }: AtlasViewerProps) {
   const mounted = useMemo(() => new Set<AnatomyLayer['key']>(layers), [layers])
   const exact = useMemo(() => [...highlighted], [highlighted])
   const keywords = useMemo(() => [...focusKeywords], [focusKeywords])
@@ -49,6 +49,8 @@ export function AtlasViewer({ layers, dissect, senses, highlighted, focusKeyword
       homeFrame={homeFrame}
       bodyMotion={motion ?? null}
       onBodyMotionStall={onMotionStall}
+      cameraReader={cameraReader}
+      resumeCamera={resumeCamera}
     />
   )
 }
@@ -73,10 +75,12 @@ export function BodyAtlasStage({ focusSystem = null }: { focusSystem?: BodySyste
   // The place on show lives in the address (?node=kidney), pushed so the browser's Back walks back through places.
   const [params, setParams] = useSearchParams()
   const node = params.get('node')
+  // Back and Forward arrive as POP: the place opens the way it was left, not the way it opens the first time.
+  const walkedBack = useNavigationType() === 'POP'
   const goNode = useCallback((id: string | null) => {
     setParams((current) => { const next = new URLSearchParams(current); if (id) next.set('node', id); else next.delete('node'); return next })
   }, [setParams])
-  return <BodyExposureAtlasHome Viewer={AtlasViewer} sendCamera={sendCamera} ScaleViewer={ScaleViewer} latestLab={latestLab} focusSystem={focusSystem} ScenarioPicker={SearchableSelect} node={node} onNode={goNode} />
+  return <BodyExposureAtlasHome Viewer={AtlasViewer} sendCamera={sendCamera} ScaleViewer={ScaleViewer} latestLab={latestLab} focusSystem={focusSystem} ScenarioPicker={SearchableSelect} node={node} onNode={goNode} walkedBack={walkedBack} />
 }
 
 export default function BodyExposureAtlasRoute() {
