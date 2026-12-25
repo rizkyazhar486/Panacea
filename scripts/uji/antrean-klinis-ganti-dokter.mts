@@ -14,13 +14,13 @@ Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
   removeItem: (k: string) => void simpan.delete(k), key: (i: number) => [...simpan.keys()][i] ?? null, get length() { return simpan.size },
 } })
 const out = await build({
-  stdin: { contents: "export { StoreProvider, useStore, kurasSinkronKlinis } from './src/lib/store.tsx'; export { setAuthToken } from './src/lib/api.ts'", resolveDir: process.cwd(), loader: 'ts' },
+  stdin: { contents: "export { StoreProvider, useStore, kurasSinkronKlinis } from './src/lib/store.tsx'; export { setAuthToken } from './src/lib/api.ts'; export { akhiriSesiRs } from './src/lib/governance/penjagaPenyimpananRs.ts'", resolveDir: process.cwd(), loader: 'ts' },
   bundle: true, write: false, format: 'esm', platform: 'node', jsx: 'automatic', external: ['react', 'react/jsx-runtime', 'react-dom'],
   define: { 'import.meta.env': '{"VITE_API_URL":"http://127.0.0.1:1"}' }, loader: { '.css': 'empty', '.png': 'empty', '.svg': 'empty' }, logLevel: 'silent',
 })
 mkdirSync('node_modules/.cache', { recursive: true })
 writeFileSync('node_modules/.cache/antrean-klinis-ganti-dokter.uji.mjs', out.outputFiles[0].text)
-const { StoreProvider, useStore, kurasSinkronKlinis, setAuthToken } = await import(pathToFileURL(resolve('node_modules/.cache/antrean-klinis-ganti-dokter.uji.mjs')).href)
+const { StoreProvider, useStore, kurasSinkronKlinis, setAuthToken, akhiriSesiRs } = await import(pathToFileURL(resolve('node_modules/.cache/antrean-klinis-ganti-dokter.uji.mjs')).href)
 
 const SESI = 'panaceamed.session.v1'
 const jeda = () => new Promise((r) => setTimeout(r, 10))
@@ -78,6 +78,16 @@ for (const siapa of ['sudah masuk', 'sedang masuk']) {
   assert.deepEqual(tiba, [], `dokter B ${siapa}: tulisan dokter A berangkat dengan sesinya`)
   assert.deepEqual(antre(), ['record:p2:dokter-a'], `dokter B ${siapa}: tulisan dokter A hilang`)
 }
+
+// Mode RS: sesi dokter A berakhir saat simpanannya masih di jalan. Isinya hanya di memori dan sudah dikosongkan, jadi sisanya
+// tidak berangkat dengan sesi dokter B, tidak menimpa antrean dokter B, dan tidak masuk lagi ke antrean.
+{ mulai(); const a = masuk('dokter-a'); lambat = true
+  a.addVital('p1', { id: 'v1' }); a.saveRecord(rekam('p2', 'catatan-a')); await jeda()
+  assert.ok(tahan, 'RS: simpanan pertama seharusnya masih di jalan')
+  keluar(); akhiriSesiRs(); simpan.clear(); const b = masuk('dokter-b')
+  b.saveRecord(rekam('p3', 'catatan-b')); tahan!(); await jeda()
+  assert.deepEqual(denganToken('dokter-b'), ['catatan-b <= Bearer token-dokter-b-1'], 'RS: tulisan dokter A berangkat dengan sesi dokter B')
+  assert.deepEqual(antre(), [], 'RS: tulisan dokter A masuk antrean dokter B') }
 
 console.log('antrean-klinis-ganti-dokter: tulisan yang menunggu giliran tidak pernah berangkat dengan sesi dokter lain')
 process.exit(0)
