@@ -7,6 +7,7 @@ import {
   lmsAt,
   valueAtZ,
   zscore,
+  classifyZ,
   GROWTH_REFERENCE_SOURCE,
 } from '../../src/lib/growthData.ts'
 
@@ -65,4 +66,28 @@ assert.ok(geserTigaSd > 0.5, `P3 bergeser 0,5 cm seharusnya menggeser garis -3 S
 const anakDiGarisDuaSd = valueAtZ(-2, semula)
 assert.ok(zscore(anakDiGarisDuaSd, sesudah) < -2, 'anak yang tepat di garis -2 SD semula harus jatuh di bawah -2 SD pada kurva yang digeser')
 
-console.log('lulus: asal-usul kurva, jangkar WHO 19 tahun, sifat ekstrapolasi garis SD, dan kerapuhannya')
+// 5. Vonis gizi harus tetap ditahan. classifyZ sengaja tidak lagi menerima metrik
+//    atau z, supaya tidak ada jalan untuk menurunkan vonis dari kurva ini.
+const vonis = classifyZ()
+assert.equal(vonis.assessed, false, 'vonis gizi hanya boleh dinilai lagi setelah tabel L, M, S terbit dimuat')
+assert.equal(vonis.tone, 'neutral', 'nada vonis tidak boleh memberi kesan normal atau gawat')
+assert.equal(classifyZ.length, 0, 'classifyZ tidak boleh menerima argumen: itu pintu masuk vonis lama')
+for (const kata of ['Stunted', 'Wasted', 'Underweight', 'Normal', 'Obese']) {
+  assert.ok(!vonis.kesan.includes(kata), `kesan masih memuat vonis "${kata}"`)
+}
+
+// 6. Hasil pembandingan terhadap tabel terbit WHO 2007 dikunci di sini, berikut
+//    pendiriannya soal lisensi. Tabelnya GPL (>= 3) dan hak cipta WHO, jadi tidak
+//    disalin ke repo ini; menyalinnya keputusan pemilik produk, bukan keputusan uji.
+const w = GROWTH_REFERENCE_SOURCE.whoComparison
+assert.equal(w.copiedIntoRepo, false, 'tabel WHO berlisensi copyleft; penyalinannya butuh keputusan pemilik produk')
+assert.match(w.sourceLicense, /GPL/, 'lisensi sumber pembanding harus tercatat')
+// Bentuk kesalahannya: makin jauh diekstrapolasi, makin besar melesetnya.
+assert.ok(w.medianWorstCm < w.heightMinusTwoSdWorstCm, 'garis tengah harus lebih dekat daripada garis -2 SD')
+assert.ok(w.heightMinusTwoSdWorstCm < w.heightMinusThreeSdWorstCm, 'garis -3 SD harus meleset lebih jauh daripada -2 SD')
+assert.ok(w.heightMinusThreeSdWorstCm > 5, 'garis -3 SD tinggi badan meleset lebih dari 5 cm dari tabel WHO')
+// Arah salahnya: anak yang tepat di garis -2 SD WHO terbaca lebih ringan di sini.
+assert.ok(w.zReadForChildAtWhoMinusTwoSd.heightBoys13y > -2, 'anak di garis -2 SD WHO terbaca di atas -2 SD, jadi stunting diremehkan')
+assert.ok(w.zReadForChildAtWhoMinusTwoSd.weightBoys5y > -2, 'anak di garis -2 SD WHO terbaca di atas -2 SD, jadi berat kurang diremehkan')
+
+console.log('lulus: asal-usul kurva, jangkar WHO 19 tahun, sifat ekstrapolasi, kerapuhannya, vonis yang ditahan, dan hasil pembandingan WHO 2007')

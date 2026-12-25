@@ -2,9 +2,7 @@ import { useState } from 'react'
 import {
   growthSet,
   lmsAt,
-  zscore,
   valueAtZ,
-  percentile,
   classifyZ,
   METRIC_LABEL,
   GROWTH_REFERENCE_SOURCE,
@@ -16,13 +14,12 @@ import type { Patient } from '../../lib/types'
 import { BatasKlaimKesehatan } from '../BatasKlaimKesehatan'
 
 const METRICS: GrowthMetric[] = ['weightForAge', 'heightForAge', 'bmiForAge']
-const SD_LINES = [-3, -2, 0, 2, 3]
+// Hanya garis tengah yang digambar. Garis -2 SD dan -3 SD dicabut dari bagan karena
+// meleset sampai 2,91 cm dan 7,03 cm dari tabel terbit WHO 2007; menggambarnya sebagai
+// garis acuan akan menyesatkan justru di tempat vonis gizi biasanya dibaca.
+const SD_LINES = [0]
 const SD_STYLE: Record<number, { color: string; dash: string; label: string }> = {
-  [-3]: { color: '#FF3131', dash: '2 3', label: '-3 SD*' },
-  [-2]: { color: '#f59e0b', dash: '4 3', label: '-2 SD*' },
-  [0]: { color: '#00BF63', dash: '', label: 'Median' },
-  [2]: { color: '#f59e0b', dash: '4 3', label: '+2 SD*' },
-  [3]: { color: '#FF3131', dash: '2 3', label: '+3 SD*' },
+  [0]: { color: '#00BF63', dash: '', label: 'Garis tengah' },
 }
 
 function PediatricChart({ patient, ageYears }: { patient: Patient; ageYears: number }) {
@@ -76,9 +73,9 @@ function PediatricChart({ patient, ageYears }: { patient: Patient; ageYears: num
   }
   const inRange = ageYears >= xMin && ageYears <= xMax
   const lms = lmsAt(set, metric, ageYears, patient.sex)
-  const z = zscore(patientValue, lms)
-  const pct = percentile(z)
-  const cls = classifyZ(metric, z)
+  // z-score dan persentil tidak ditampilkan: keduanya lahir dari kurva yang sama dengan
+  // garis vonis, dan anak yang tepat di garis -2 SD WHO terbaca z -1,71 di sini.
+  const cls = classifyZ()
 
   const yTicks = 5
   const xTicks = [2, 5, 8, 11, 14, 17, 19]
@@ -123,13 +120,6 @@ function PediatricChart({ patient, ageYears }: { patient: Patient; ageYears: num
             Age (years)
           </text>
 
-          {/* normal band ±2 SD shaded */}
-          <polygon
-            points={`${poly(curves.find((c) => c.z === 2)!.pts)} ${poly([...curves.find((c) => c.z === -2)!.pts].reverse())}`}
-            fill="#00BF63"
-            opacity="0.07"
-          />
-
           {curves.map((c) => {
             const st = SD_STYLE[c.z]
             return (
@@ -157,47 +147,37 @@ function PediatricChart({ patient, ageYears }: { patient: Patient; ageYears: num
         </svg>
       </div>
 
-      <div className="mt-3 grid gap-3 sm:grid-cols-3">
-        <div className="rounded-xl bg-neutral-50 p-3">
-          <div className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500">{label.short}</div>
-          <div className="text-xl font-extrabold">
-            {patientValue} <span className="text-xs font-medium text-neutral-500">{label.unit}</span>
-          </div>
-        </div>
-        <div className="rounded-xl bg-neutral-50 p-3">
-          <div className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500">Z-score (SD)</div>
-          <div className={`text-xl font-extrabold ${Math.abs(z) > 2 ? 'text-accent' : 'text-brand-dark'}`}>
-            {z >= 0 ? '+' : ''}
-            {z.toFixed(2)}
-          </div>
-        </div>
-        <div className="rounded-xl bg-neutral-50 p-3">
-          <div className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500">Percentile</div>
-          <div className="text-xl font-extrabold">P{pct}</div>
+      <div className="mt-3 rounded-xl bg-neutral-50 p-3">
+        <div className="text-[11px] font-semibold uppercase tracking-wide text-neutral-500">{label.short}</div>
+        <div className="text-xl font-extrabold">
+          {patientValue} <span className="text-xs font-medium text-neutral-500">{label.unit}</span>
         </div>
       </div>
       <div className="mt-2 flex items-center justify-between">
-        <span className="text-sm text-neutral-500">Assessment ({label.short})</span>
+        <span className="text-sm text-neutral-500">Status gizi ({label.short})</span>
         <Badge tone={cls.tone}>{cls.kesan}</Badge>
       </div>
+      <p className="mt-2 text-sm text-neutral-600">
+        Status pertumbuhan anak ini belum dinilai di sini, jadi mohon diperiksakan ke posyandu atau
+        dokter untuk penilaian yang sebenarnya.
+      </p>
       <div className="mt-2 space-y-1 rounded-xl bg-amber-50 p-3 text-[11px] leading-relaxed text-neutral-600">
-        <p className="font-semibold text-amber-700">Kurva acuan di bagan ini belum terverifikasi.</p>
+        <p className="font-semibold text-amber-700">Kurva acuan di aplikasi ini belum cocok dengan tabel terbit WHO.</p>
         <p>
-          Titik P3, P50 dan P97 yang membentuknya ditulis tangan dan dihaluskan, bukan tabel LMS terbit
-          WHO atau CDC.
+          Titik P3, P50 dan P97 yang membentuknya ditulis tangan dan dihaluskan, bukan tabel L, M dan S
+          terbit WHO atau CDC.
         </p>
         <p>
-          Hanya satu titik yang sudah dicocokkan: IMT/U pada umur 19 tahun, yang meleset {GROWTH_REFERENCE_SOURCE.anchorMaxDeviation} {GROWTH_REFERENCE_SOURCE.anchorUnit} dari
-          angka yang disebut makalah WHO 2007.
+          Dibandingkan dengan tabel WHO 2007, garis tengahnya masih dekat, meleset paling jauh {GROWTH_REFERENCE_SOURCE.whoComparison.medianWorstCm} cm.
         </p>
         <p>
-          Tanda bintang pada tiap garis SD di bagan berarti garis itu diekstrapolasi di luar titik
-          terendah yang ditabelkan.
+          Garis vonisnya tidak: garis -2 SD tinggi badan meleset sampai {GROWTH_REFERENCE_SOURCE.whoComparison.heightMinusTwoSdWorstCm} cm dan
+          garis -3 SD sampai {GROWTH_REFERENCE_SOURCE.whoComparison.heightMinusThreeSdWorstCm} cm.
         </p>
         <p>
-          Karena itu vonis di atas belum boleh dipakai sebagai klasifikasi gizi WHO.
+          Karena itu garis -2 SD dan -3 SD dicabut dari bagan, dan z-score, persentil serta vonis gizi
+          ditahan sampai tabel terbitnya dimuat.
         </p>
-        <p>Z-score dihitung dengan metode LMS (Cole) dari ketiga titik itu.</p>
       </div>
     </div>
   )
