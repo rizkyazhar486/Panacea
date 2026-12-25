@@ -253,6 +253,26 @@ function requestIdentity(): string {
   }
 }
 
+/**
+ * Ikat pengiriman yang ditunda ke sesi `akun` SAAT INI. Token dibaca saat permintaan berangkat, jadi antrean milik dokter A
+ * yang baru mendapat giliran setelah dokter B masuk akan berangkat dengan token B. Panggil hasilnya tepat sebelum setiap
+ * permintaan; ia melempar SesiBerubah (sementara, tulisan tetap diantre) bila sesinya bukan lagi sesi itu.
+ */
+export function ikatSesi(akun: string | undefined): () => void {
+  const identitasAkun = () => {
+    const identitas = requestIdentity()
+    let masuk: unknown
+    try { masuk = JSON.parse(localStorage.getItem('panaceamed.session.v1') ?? 'null')?.account?.id } catch { /* tidak terbaca: bukan sesi akun ini */ }
+    if (!akun || masuk !== akun) throw new SesiBerubah('Another account is signed in; this change waits for its author.')
+    return identitas
+  }
+  let awal: string | null = null
+  try { awal = identitasAkun() } catch { /* sesi sudah berganti: pengiriman ini tidak pernah berangkat */ }
+  return () => {
+    if (identitasAkun() !== awal) throw new SesiBerubah('Session changed; this change waits for its author.')
+  }
+}
+
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const identity = requestIdentity()
   const ensureCurrent = () => {
