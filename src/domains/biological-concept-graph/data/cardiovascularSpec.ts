@@ -1,14 +1,14 @@
 // Cardiovascular vertical slice: whole body → heart → myocardium → cardiomyocyte → sarcomere/SR/T-tubule → channels → EC coupling → genes.
 // Hierarchy note: `parentId` is hierarchical context (part_of for structures; for pathway/gene nodes, the cell type in which the cited function is described).
-// Typed biological relations live only in `edges`. Ontology ids are format-checked, not live-resolved. All references are `cited_not_retrieved`
-// (recorded from known bibliographic data; text not machine-verified in-repo) — review before any stronger claim.
+// Typed biological relations live only in `edges`. Every reference has a record in data/verified-citations/concept-graph.json that says
+// what was checked. A checked reference is not a clinical review of the statement that cites it.
 import { CONCEPT_GRAPH_SCHEMA_VERSION, type ConceptEdge, type ConceptGraphSpec, type ConceptNode, type ScientificReference, type VisualizationBinding } from '../model/types.ts'
 
 const REFS: ScientificReference[] = [
-  { id: 'ref:openstax-ap2e', kind: 'open_textbook', citation: 'OpenStax. Anatomy and Physiology 2e (ch. 10 Muscle Tissue; ch. 19 The Cardiovascular System: The Heart). Rice University.', url: 'https://openstax.org/books/anatomy-and-physiology-2e', license: 'CC BY 4.0', verification: 'cited_not_retrieved' },
-  { id: 'ref:bers-2002', kind: 'peer_reviewed', citation: 'Bers DM. Cardiac excitation–contraction coupling. Nature 2002;415:198–205.', doi: '10.1038/415198a', license: 'publisher copyright; cited only, no text reproduced', verification: 'cited_not_retrieved' },
-  { id: 'ref:esc-hf-2021', kind: 'peer_reviewed', citation: 'McDonagh TA et al. 2021 ESC Guidelines for the diagnosis and treatment of acute and chronic heart failure. Eur Heart J 2021;42:3599–3726.', doi: '10.1093/eurheartj/ehab368', license: 'publisher copyright; cited only, no text reproduced', verification: 'cited_not_retrieved' },
-  { id: 'ref:hgnc-symbols', kind: 'peer_reviewed', citation: 'HUGO Gene Nomenclature Committee (HGNC). Approved gene symbols RYR2, CACNA1C, ATP2A2.', url: 'https://www.genenames.org', license: 'CC0', verification: 'cited_not_retrieved' },
+  { id: 'ref:openstax-ap2e', kind: 'open_textbook', citation: 'OpenStax. Anatomy and Physiology 2e (ch. 10 Muscle Tissue; ch. 19 The Cardiovascular System: The Heart). Rice University.', url: 'https://openstax.org/books/anatomy-and-physiology-2e', license: 'CC BY-NC-SA 4.0; cited only, no text reproduced', verification: 'verified_in_repo' },
+  { id: 'ref:bers-2002', kind: 'peer_reviewed', citation: 'Bers DM. Cardiac excitation–contraction coupling. Nature 2002;415:198–205.', doi: '10.1038/415198a', pmid: '11805843', license: 'publisher copyright; cited only, no text reproduced', verification: 'verified_in_repo' },
+  { id: 'ref:esc-hf-2021', kind: 'peer_reviewed', citation: 'McDonagh TA et al. 2021 ESC Guidelines for the diagnosis and treatment of acute and chronic heart failure. Eur Heart J 2021;42:3599–3726.', doi: '10.1093/eurheartj/ehab368', pmid: '34447992', license: 'publisher copyright; cited only, no text reproduced', verification: 'verified_in_repo' },
+  { id: 'ref:hgnc-symbols', kind: 'curated_database', citation: 'HUGO Gene Nomenclature Committee (HGNC). Approved gene symbols RYR2, CACNA1C, ATP2A2.', url: 'https://www.genenames.org', license: 'CC0', verification: 'verified_in_repo' },
 ]
 
 const NO3D: VisualizationBinding = { representation: 'schematic', spatialPrecision: 'none', note: 'Evidence-labelled educational schematic, not anatomical realism.' }

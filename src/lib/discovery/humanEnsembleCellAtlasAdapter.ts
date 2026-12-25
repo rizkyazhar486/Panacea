@@ -82,7 +82,7 @@ export const CANONICAL_ATLAS_REFERENCE_NODES: MultiscaleCellularNode[] = [
     organSystem: 'Immune System',
     organName: 'Peripheral Blood Immune Compartment',
     tissueName: 'Circulating Mononuclear Cells (PBMCs)',
-    cellOntologyId: 'CL:0000909',
+    cellOntologyId: 'CL:0001062',
     cellTypeName: 'CD8-positive, Alpha-Beta Effector Memory T Cell (TEMRA)',
     lineage: 'Hematopoietic Lymphoid Lineage',
     rnaExpressionMarkers: ['CD8A', 'CD8B', 'GZMB', 'PRF1', 'GNLY', 'TBX21', 'KLRG1'],

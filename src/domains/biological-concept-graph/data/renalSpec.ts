@@ -3,11 +3,12 @@
 import { CONCEPT_GRAPH_SCHEMA_VERSION, type ConceptEdge, type ConceptGraphSpec, type ConceptNode, type ScientificReference, type VisualizationBinding } from '../model/types.ts'
 
 const REFS: ScientificReference[] = [
-  { id: 'ref:openstax-ap2e-renal', kind: 'open_textbook', citation: 'OpenStax. Anatomy and Physiology 2e (ch. 25 The Urinary System). Rice University.', url: 'https://openstax.org/books/anatomy-and-physiology-2e', license: 'CC BY 4.0', verification: 'cited_not_retrieved' },
-  { id: 'ref:guyton-renal-14e', kind: 'peer_reviewed', citation: 'Hall JE, Hall ME. Guyton and Hall Textbook of Medical Physiology. 14th ed. Elsevier; 2021: ch. 26 Urine Formation by the Kidneys: Glomerular Filtration, Tubular Processing.', license: 'publisher copyright; cited only, no text reproduced', verification: 'cited_not_retrieved' },
-  { id: 'ref:kestila-1998', kind: 'peer_reviewed', citation: 'Kestilä M et al. Positionally cloned gene for a novel glomerular protein—nephrin—is mutated in congenital nephrotic syndrome. Mol Cell 1998;1:575–582.', doi: '10.1016/s1097-2765(00)80057-x', license: 'publisher copyright; cited only, no text reproduced', verification: 'cited_not_retrieved' },
-  { id: 'ref:hgnc-nphs1', kind: 'peer_reviewed', citation: 'HUGO Gene Nomenclature Committee (HGNC). Approved gene symbol NPHS1, the gene encoding nephrin.', url: 'https://www.genenames.org/data/gene-symbol-report/#!/hgnc_id/HGNC:7908', license: 'CC0', verification: 'cited_not_retrieved' },
-  { id: 'ref:hgnc-slc5a2', kind: 'peer_reviewed', citation: 'HUGO Gene Nomenclature Committee (HGNC). Approved gene symbol SLC5A2 (solute carrier family 5 member 2 / SGLT2).', url: 'https://www.genenames.org/data/gene-symbol-report/#!/hgnc_id/HGNC:11006', license: 'CC0', verification: 'cited_not_retrieved' },
+  { id: 'ref:openstax-ap2e-renal', kind: 'open_textbook', citation: 'OpenStax. Anatomy and Physiology 2e (ch. 25 The Urinary System). Rice University.', url: 'https://openstax.org/books/anatomy-and-physiology-2e', license: 'CC BY-NC-SA 4.0; cited only, no text reproduced', verification: 'verified_in_repo' },
+  { id: 'ref:guyton-renal-14e', kind: 'textbook', citation: 'Hall JE, Hall ME. Guyton and Hall Textbook of Medical Physiology. 14th ed. Elsevier; 2021: ch. 26 The Urinary System: Functional Anatomy and Urine Formation by the Kidneys; ch. 27 Glomerular Filtration, Renal Blood Flow, and Their Control; ch. 28 Renal Tubular Reabsorption and Secretion.', license: 'publisher copyright; cited only, no text reproduced', verification: 'verified_in_repo' },
+  { id: 'ref:kestila-1998', kind: 'peer_reviewed', citation: 'Kestilä M et al. Positionally cloned gene for a novel glomerular protein—nephrin—is mutated in congenital nephrotic syndrome. Mol Cell 1998;1:575–582.', doi: '10.1016/s1097-2765(00)80057-x',
+    pmid: '9660941', license: 'publisher copyright; cited only, no text reproduced', verification: 'verified_in_repo' },
+  { id: 'ref:hgnc-nphs1', kind: 'curated_database', citation: 'HUGO Gene Nomenclature Committee (HGNC). Approved gene symbol NPHS1, the gene encoding nephrin.', url: 'https://www.genenames.org/data/gene-symbol-report/#!/hgnc_id/HGNC:7908', license: 'CC0', verification: 'verified_in_repo' },
+  { id: 'ref:hgnc-slc5a2', kind: 'curated_database', citation: 'HUGO Gene Nomenclature Committee (HGNC). Approved gene symbol SLC5A2 (solute carrier family 5 member 2 / SGLT2).', url: 'https://www.genenames.org/data/gene-symbol-report/#!/hgnc_id/HGNC:11037', license: 'CC0', verification: 'verified_in_repo' },
 ]
 
 const NO3D: VisualizationBinding = { representation: 'schematic', spatialPrecision: 'none', note: 'Evidence-labelled educational schematic, not anatomical realism.' }
@@ -26,7 +27,7 @@ const NODES: ConceptNode[] = [
   n({ id: 'pcg:kidney', label: 'Kidney', scale: 'organ', parentId: 'pcg:urinary_system', ontologyId: 'UBERON:0002113', definition: 'Paired retroperitoneal bean-shaped organ filtering blood plasma to generate urine and regulating arterial blood pressure via renin secretion.', function: 'Glomerular filtration, tubular reabsorption/secretion, and endocrine secretion of erythropoietin and calcitriol.', referenceIds: OS, visualization: KIDNEY3D, learningObjectives: ['State the normal glomerular filtration rate (~125 mL/min or 180 L/day) in a healthy adult.'] }),
   n({ id: 'pcg:renal_cortex', label: 'Renal cortex', scale: 'substructure', parentId: 'pcg:kidney', ontologyId: 'UBERON:0001225', definition: 'Outer region of the kidney containing renal corpuscles, proximal and distal convoluted tubules, and cortical collecting ducts.', referenceIds: OS, visualization: NO3D }),
   n({ id: 'pcg:nephron', label: 'Nephron', scale: 'substructure', parentId: 'pcg:renal_cortex', ontologyId: 'UBERON:0001285', definition: 'Microscopic functional filtration unit of the kidney, comprising approximately 1 million units per human kidney.', function: 'Generates primary ultrafiltrate and selectively processes electrolytes, solutes, and water.', referenceIds: BOTH, visualization: NO3D, learningObjectives: ['Trace fluid flow through the nephron segments from Bowman’s capsule to the collecting duct.'] }),
-  n({ id: 'pcg:renal_glomerular_capillaries', label: 'Glomerular capillary tuft', scale: 'substructure', parentId: 'pcg:nephron', definition: 'High-pressure capillary network interposed between afferent and efferent arterioles.', referenceIds: GUYTON, visualization: NO3D }),
+  n({ id: 'pcg:renal_glomerular_capillaries', label: 'Glomerular capillary tuft', scale: 'substructure', parentId: 'pcg:nephron', definition: 'High-pressure capillary network interposed between afferent and efferent arterioles.', referenceIds: BOTH, visualization: NO3D }),
   // No ontologyId: Uberon and GO have no term for the whole three-layer barrier, only for its parts.
   n({ id: 'pcg:glomerular_filtration_barrier', label: 'Glomerular filtration barrier', scale: 'tissue', parentId: 'pcg:nephron', definition: 'Three-layer trilaminar sieve: fenestrated capillary endothelium, anionic glomerular basement membrane, and podocyte foot processes.', referenceIds: BOTH, visualization: NO3D }),
   n({ id: 'pcg:podocyte', label: 'Podocyte (visceral epithelial cell)', scale: 'cell', parentId: 'pcg:glomerular_filtration_barrier', ontologyId: 'CL:0000653', definition: 'Terminally differentiated visceral epithelial cell with interdigitating pedicels bridging the urinary space.', function: 'Forms the final size- and charge-selective barrier restricting passage of albumin and high-molecular-weight proteins.', referenceIds: BOTH, visualization: NO3D, learningObjectives: ['Explain how podocyte effacement leads to nephrotic-range proteinuria.'] }),
@@ -56,12 +57,12 @@ const EDGES: ConceptEdge[] = [
   e('pcg:nephrin_protein', 'encoded_by', 'pcg:gene_nphs1', ['ref:hgnc-nphs1']),
   e('pcg:sglt2_transporter', 'participates_in', TGR, GUYTON),
   e('pcg:sglt2_transporter', 'encoded_by', 'pcg:gene_slc5a2', ['ref:hgnc-slc5a2']),
-  e('pcg:nephron', 'supplied_by', 'pcg:renal_glomerular_capillaries', GUYTON),
+  e('pcg:nephron', 'supplied_by', 'pcg:renal_glomerular_capillaries', BOTH),
 ]
 
 export const RENAL_NEPHRON_SPEC: ConceptGraphSpec = {
   schemaVersion: CONCEPT_GRAPH_SCHEMA_VERSION,
-  datasetVersion: '2026.12.25-renal2',
+  datasetVersion: '2026.12.25-renal3',
   references: REFS,
   nodes: NODES,
   edges: EDGES,

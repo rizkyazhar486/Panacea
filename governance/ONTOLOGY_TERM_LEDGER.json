@@ -119,7 +119,7 @@
     {"id":"CL:0000787","name":"memory B cell","synonyms":["memory B lymphocyte","memory B-cell","memory B-lymphocyte"]},
     {"id":"CL:0000815","name":"regulatory T cell","synonyms":["Treg","regulatory T lymphocyte","regulatory T-cell","regulatory T-lymphocyte"]},
     {"id":"CL:0000900","name":"naive thymus-derived CD8-positive, alpha-beta T cell","synonyms":["naive thymus-dervied CD8-positive, alpha-beta T lymphocyte","naive thymus-dervied CD8-positive, alpha-beta T-cell","naive thymus-dervied CD8-positive, alpha-beta T-lymphocyte"]},
-    {"id":"CL:0000909","name":"CD8-positive, alpha-beta memory T cell","synonyms":["CD8-positive, alpha-beta memory T lymphocyte","CD8-positive, alpha-beta memory T-cell","CD8-positive, alpha-beta memory T-lymphocyte"]},
+    {"id":"CL:0001062","name":"effector memory CD8-positive, alpha-beta T cell, terminally differentiated","synonyms":["CD8+ TEMRA","CD8-positive TEMRA"]},
     {"id":"CL:0002057","name":"CD14-positive, CD16-negative classical monocyte","synonyms":["CD16- monocyte","CD16-negative monocyte"]},
     {"id":"CL:0002062","name":"pulmonary alveolar type 1 cell","synonyms":["lung type 1 cells","membranous pneumocytes","pulmonary alveolar type I cell","small alveolar cells","squamous alveolar cell","squamous alveolar lining cell","type 1 alveolar epithelial cells","type 1 pneumocyte","type I alveolar cells","type I alveolar epithelial cells","type I pneumocyte"]},
     {"id":"CL:0002063","name":"pulmonary alveolar type 2 cell","synonyms":["cuboidal type II cell","granular pneumocyte","great alveolar cell","lung type 2 cell","type 2 alveolar epithelial cell","type 2 alveolocyte","type 2 pneumocyte","type II alveolar cell","type II alveolar epithelial cell","type II alveolocyte","type II pneumocyte"]},

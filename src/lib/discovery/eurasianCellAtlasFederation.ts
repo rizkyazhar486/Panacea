@@ -64,7 +64,7 @@ export const EURASIAN_CELL_ATLAS_CATALOG: readonly EurasianCellAtlasRecord[] = [
     repositoryId: 'CIMA_China',
     organ: 'Peripheral Blood / Immune System',
     cellTypeName: 'CD8+ Effector Memory T Cell (TEMRA)',
-    clOntologyId: 'CL:0000909',
+    clOntologyId: 'CL:0001062',
     curatedMarkerGenes: ['CD8A', 'CD8B', 'B3GAT1', 'KLRG1', 'GZMB', 'PRF1'],
     lineagePredecessors: ['CL:0000900'], // Naive CD8+ T cell
     lineageSuccessors: [],
