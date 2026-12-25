@@ -24,7 +24,14 @@ test('lifestyle account changes isolate budget/score and preserve unowned device
     assert.equal(readToolkitStorage(SCORE_KEY, a.scope, sanitizeScore), null)
     assert.ok(writeToolkitStorage(BUDGET_KEY, a.scope, 'synthetic note A'))
     assert.ok(writeToolkitStorage(SCORE_KEY, a.scope, 0))
+    for (const invalid of [NaN, Infinity, -Infinity, -1, 101, '72', null]) {
+      assert.equal(sanitizeScore(invalid), null)
+    }
     const b = session('synthetic-b')
+    assert.equal(readToolkitStorage(BUDGET_KEY, a.scope, sanitizeBudget), '')
+    assert.equal(readToolkitStorage(SCORE_KEY, a.scope, sanitizeScore), null)
+    assert.equal(writeToolkitStorage(BUDGET_KEY, a.scope, 'synthetic stale note'), false)
+    assert.equal(writeToolkitStorage(SCORE_KEY, a.scope, 42), false)
     assert.equal(scopedLifestyleAccount(b.remembered, a.account), null)
     assert.equal(readToolkitStorage(BUDGET_KEY, b.scope, sanitizeBudget), '')
     assert.equal(readToolkitStorage(SCORE_KEY, b.scope, sanitizeScore), null)
