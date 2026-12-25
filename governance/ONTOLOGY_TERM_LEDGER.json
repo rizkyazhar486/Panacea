@@ -63,7 +63,6 @@
     {"id":"UBERON:0000948","path":"src/domains/prometheus/engine/bodyExposurePrometheusIntegratedJourney.ts","usedFor":"CARDIOVASCULAR_WIGGERS","match":"exact","reason":"The id is chosen by domain: heart for the cardiac cycle."},
     {"id":"UBERON:0002113","path":"src/domains/prometheus/engine/bodyExposurePrometheusIntegratedJourney.ts","usedFor":"renal domain","match":"exact","reason":"The id is chosen by domain: kidney for renal autoregulation."},
     {"id":"CL:0000134","path":"src/lib/discovery/eurasianCellAtlasFederation.ts","usedFor":"Mesenchymal progenitor cell","match":"close","reason":"An engineered progenitor of this lineage; the ontology has no term for the engineered cell."},
-    {"id":"CL:0000909","path":"src/lib/discovery/eurasianCellAtlasFederation.ts","usedFor":"CD8+ effector memory T cell (TEMRA)","match":"broad","reason":"The official term covers every CD8 memory T cell."},
     {"id":"CL:0000900","path":"src/lib/discovery/eurasianCellAtlasFederation.ts","usedFor":"Naive CD8+ T cell","match":"exact","reason":"The official name is the long form of the same cell."},
     {"id":"CL:0000746","path":"src/lib/discovery/frontierBiomedicalTypes.ts","usedFor":"format example in a comment","match":"exact","reason":"Shows the shape of an id; it labels nothing."},
     {"id":"UBERON:0000468","path":"src/lib/discovery/humanEnsembleCellAtlasAdapter.ts","usedFor":"Whole human body","match":"broad","reason":"The official term covers any multicellular organism."}
