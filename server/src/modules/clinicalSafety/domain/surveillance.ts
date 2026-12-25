@@ -50,6 +50,8 @@ export function readObservation(vital: unknown, now: Date): Observation {
     concern: typeof b.concern === 'string' && b.concern.trim() ? b.concern.trim().slice(0, 500) : null, invalid,
   }
 }
+/** Yang diminta rencana tetapi tidak terukur pada pengamatan ini. */
+export const missingFrom = (p: { measurements: readonly Measurement[] }, o: Observation): Measurement[] => p.measurements.filter((m) => !terukur(o, m))
 const terukur = (o: Observation, m: Measurement): boolean => (m === 'onOxygen' ? o.onOxygen !== null : m === 'consciousness' ? o.consciousness !== null : o.values[m] !== undefined)
 
 /** Siapa yang boleh dinilai dengan NEWS2. Tidak tahu = tidak dinilai, dan alasannya disebut. */
@@ -130,7 +132,7 @@ export function assess(rules: AssessmentRules, o: Observation, previousScore: nu
   }
   if (o.concern) signals.push({ code: 'concern', level: 2, detail: `Concern reported: ${o.concern}` })
   return {
-    policyVersion: SURVEILLANCE_POLICY_VERSION, score, atLeast, notScored, missing: rules.measurements.filter((m) => !terukur(o, m)), invalid: o.invalid, signals,
+    policyVersion: SURVEILLANCE_POLICY_VERSION, score, atLeast, notScored, missing: missingFrom(rules, o), invalid: o.invalid, signals,
     level: signals.reduce<SafetyLevel>((m, s) => (s.level > m ? s.level : m), 0),
   }
 }

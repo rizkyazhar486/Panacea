@@ -9,6 +9,9 @@ import type { MonitoringPlan } from '../domain/surveillance.js'
 import { SAFETY_STATUS_HTTP } from './routes.js'
 import type { SafetyUser } from './routes.js'
 
+/** Jadwal diperiksa tiap menit; lewat lima menit tanpa pemeriksaan berarti pemantau macet. */
+const STALE_MS = 5 * 60_000
+
 export interface SurveillanceRouteDeps {
   requireAuth: RequestHandler
   actor: (u: SafetyUser) => Actor | null
@@ -47,7 +50,10 @@ export function mountSurveillanceRoutes(app: Express, d: SurveillanceRouteDeps):
     const c = ambil(req, res); if (!c) return
     const patientId = typeof req.query.patientId === 'string' ? req.query.patientId : undefined
     d.audit(c.u, 'monitoring_plan.list', patientId)
-    return res.json({ on: d.enabled(), lastSweepAt: d.lastSweepAt(), plans: svc.listPlans(c.k, c.a, patientId) })
+    const at = d.lastSweepAt()
+    // Jam server yang menilai, supaya jam perangkat yang salah tidak memberi rasa aman palsu.
+    const watching = d.enabled() && at !== null && Date.now() - Date.parse(at) < STALE_MS
+    return res.json({ on: d.enabled(), watching, lastSweepAt: at, plans: svc.listPlans(c.k, c.a, patientId) })
   })
   app.post('/api/monitoring-plans/:id/observations', d.requireAuth, (req, res) => {
     const c = ambil(req, res); if (!c) return

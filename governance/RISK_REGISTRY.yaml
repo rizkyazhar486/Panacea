@@ -765,9 +765,9 @@ risks:
       an encounter is refused with the list of open items, and an override is reviewed by a
       different clinician (this lock is off by default until its screen ships). clinically_reviewed is false: the level mapping and the blocking rules
       await review by an independent clinician. Deterioration surveillance (monitoring plans, early
-      warning score, missed observations and passed due times) exists behind CLINICAL_SURVEILLANCE,
-      off by default until its screen ships. Residual: while it is off nothing is detected or
-      escalated on time; alerts reach only the in-app care-team notification;
+      warning score, missed observations and passed due times) runs only for patients with a plan set
+      by a clinician; CLINICAL_SURVEILLANCE=off stops it and the screen says so. Residual: a patient
+      without a plan is not watched; vitals from offline visits are not assessed; alerts reach only the in-app care-team notification;
       competency and facility capability in a safety
       event are self-declared, and a solo practice has no second clinician to finish a review.
       Surgery scheduling no longer reads privilege flags from the client: it reads authorities
@@ -785,6 +785,7 @@ risks:
       - server/src/modules/clinicalSafety/domain/surveillance.ts
       - server/uji/clinicalSurveillance.uji.ts
       - server/uji/clinicalSurveillanceHttp.uji.ts
+      - scripts/uji/clinical-monitoring.mts
       - server/src/modules/clinicalSafety/domain/actionPolicy.ts
       - server/src/modules/clinicalSafety/domain/clinicalAuthority.ts
       - server/uji/clinicalAuthority.uji.ts

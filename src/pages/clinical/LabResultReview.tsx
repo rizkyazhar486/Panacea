@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { useStore } from '../../lib/store'
 import { api, backendEnabled, GalatApi } from '../../lib/api'
 import { COMMUNICATION_CHANNELS, MAX_NOTE, bolehLangkah, buildAdvance, buildQueue, formatValue, parseLabResults, peranMeja, type LabResultRecord, type QueueRow } from '../../domains/lab-results'
+import { MonitoringPanel } from '../../domains/clinical-monitoring'
 import { StaffIntakeForm } from '../../components/clinical/StaffIntakeForm'
 import { OwnerStaffPanel } from '../../components/clinical/OwnerStaffPanel'
 import { AdaptiveTabs, useAdaptive, type TabItem, SearchableSelect } from '../../shared/adaptive'
@@ -207,6 +208,7 @@ export function LabResultReview() {
       </header>
 
       {staff && backendEnabled && <StaffIntakeForm onSaved={() => void refresh()} />}
+      {peran === 'perawat' && backendEnabled && <MonitoringPanel clinician={false} />}
       {account?.isOwner && backendEnabled && <OwnerStaffPanel />}
 
       {!backendEnabled && (
