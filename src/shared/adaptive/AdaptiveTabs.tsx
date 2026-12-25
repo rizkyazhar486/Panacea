@@ -77,7 +77,7 @@ export function AdaptiveTabs<T extends string = string>({
                   className="pmd-num rounded-full px-1.5 py-0.5 text-[10px] font-semibold"
                   style={{
                     backgroundColor: isActive ? 'var(--accent-brand-soft)' : 'var(--surface-tertiary)',
-                    color: isActive ? 'var(--accent-brand)' : 'var(--text-tertiary)',
+                    color: isActive ? 'var(--accent-brand)' : 'var(--text-secondary)',
                   }}
                 >
                   {tab.badge}
@@ -120,7 +120,7 @@ export function AdaptiveTabs<T extends string = string>({
                 <span
                   className="pmd-num rounded-full px-1.5 py-0.5 text-[10px] font-bold"
                   style={{
-                    backgroundColor: isActive ? 'rgba(0, 0, 0, 0.16)' : 'var(--surface-tertiary)',
+                    backgroundColor: isActive ? 'rgba(255, 255, 255, 0.22)' : 'var(--surface-tertiary)',
                     color: isActive ? 'var(--accent-brand-ink)' : 'var(--text-secondary)',
                   }}
                 >

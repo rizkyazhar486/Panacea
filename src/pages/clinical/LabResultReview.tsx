@@ -36,7 +36,7 @@ type Load = { state: 'loading' } | { state: 'error'; message: string } | { state
 
 function statusBadgeTone(status: string, needsReview: boolean): { bg: string; fg: string } {
   if (needsReview || status === 'pending_review') {
-    return { bg: 'rgba(245, 158, 11, 0.14)', fg: '#b45309' }
+    return { bg: 'var(--lab-pending-surface)', fg: 'var(--lab-pending-ink)' }
   }
   if (status === 'reviewed' || status === 'communicated') {
     return { bg: 'var(--accent-brand-soft)', fg: 'var(--accent-brand)' }

@@ -3127,7 +3127,9 @@ html:not(.dark) body button[data-cta="primary"] {
   --accent-brand-solid: #00a857;
   --accent-brand-hover: #008f4a;
   --accent-brand-soft: rgba(0, 168, 87, 0.1);
-  --accent-brand-ink: #ffffff;
+  --accent-brand-ink: #000000;
+  --lab-pending-ink: #92400e;
+  --lab-pending-surface: #fef3c7;
 
   --radius-card: 20px;
   --radius-inner: 12px;
@@ -3158,6 +3160,8 @@ html:not(.dark) body button[data-cta="primary"] {
   --accent-brand-hover: #34d399;
   --accent-brand-soft: rgba(52, 211, 153, 0.14);
   --accent-brand-ink: #04150d;
+  --lab-pending-ink: #fde68a;
+  --lab-pending-surface: #451a03;
 
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 28px -16px rgba(0, 0, 0, 0.55);
   --shadow-card-hover: 0 4px 10px rgba(0, 0, 0, 0.4), 0 18px 40px -18px rgba(0, 0, 0, 0.7);
