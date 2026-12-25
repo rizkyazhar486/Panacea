@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { Express, Request, Response } from 'express'
 import { requireAuth } from '../../auth.js'
 import { config } from '../../config.js'
@@ -22,6 +23,10 @@ import {
   saveOrchestrationSnapshot,
   type User,
 } from '../../store.js'
+import { decideSurgery } from '../clinicalSafety/domain/actionPolicy.js'
+import type { ActionDecision, SurgeryFacts } from '../clinicalSafety/domain/actionPolicy.js'
+import { authorityStatus, createGrant } from '../clinicalSafety/domain/clinicalAuthority.js'
+import type { AuthorityKind, AuthorityStatus } from '../clinicalSafety/domain/clinicalAuthority.js'
 import {
   AtomicBookingManager,
   DepartmentQueueManager,
@@ -123,7 +128,15 @@ export function createOrchestrationRuntime() {
   }
 }
 
-export function mountOrchestrationRoutes(app: Express) {
+export interface OrchestrationDeps {
+  /** Mencatat kejadian keselamatan atas nama klinisi `u`; null bila klinisi itu tidak merawat pasiennya. */
+  recordAuthorityOverride: (u: User, patientIds: string[], m: { procedure: string; reasons: readonly string[]; rationale: string }) => { eventId: string } | null
+}
+
+/** Baru aktif dengan CLINICAL_PRIVILEGE_ENFORCEMENT=on, sampai layarnya dirilis; tanpa itu hanya dilaporkan. */
+const enforceAuthority = () => process.env.CLINICAL_PRIVILEGE_ENFORCEMENT === 'on'
+
+export function mountOrchestrationRoutes(app: Express, deps: OrchestrationDeps) {
   const rt = createOrchestrationRuntime()
   let hydrated = false
 
@@ -479,6 +492,54 @@ export function mountOrchestrationRoutes(app: Express) {
     return res.json({ cases: runtime.surgery.listCases({ patientUserId: u.id }), proposals: [] })
   })
 
+  type SurgeryPlan = { organizationId: string; procedureName: string; surgeonUserId: string; anesthesiologistUserId: string; startMs: number; endMs: number }
+  /** Wewenang dibaca dari catatan server. Registrasi (STR) yang tidak lagi terverifikasi membatalkan wewenangnya. */
+  const decide = (p: SurgeryPlan, f: Pick<SurgeryFacts, 'priority' | 'proposedByAiOnly' | 'resources' | 'emergencyReason'>, resourcesEnforced: boolean): ActionDecision => {
+    const grants = ensureRt().surgery.listAuthorities(p.organizationId)
+    const status = (kind: AuthorityKind, subjectId: string): AuthorityStatus => {
+      if (kind !== 'surgical-facility' && getSettings(subjectId)?.strStatus !== 'verified') return 'not-recorded'
+      return authorityStatus(grants, { organizationId: p.organizationId, kind, subjectId, procedure: p.procedureName, startMs: p.startMs, endMs: p.endMs })
+    }
+    return decideSurgery(
+      { ...f, surgeon: status('surgeon', p.surgeonUserId), anesthesiologist: status('anesthesiologist', p.anesthesiologistUserId), facility: status('surgical-facility', p.organizationId) },
+      { authority: enforceAuthority(), resources: resourcesEnforced },
+    )
+  }
+  const emergencyReason = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, 1000) : '')
+  const override = (u: User, patientId: string, procedure: string, d: ActionDecision, rationale: string) => () =>
+    deps.recordAuthorityOverride(u, careTeamCandidateIds(patientId), { procedure, reasons: d.reasons, rationale })
+
+  app.get('/api/orchestration/authorities', requireAuth, (req, res) => {
+    const u = (req as AuthedReq).user
+    if (u.role !== 'dokter' && !isOwnerUser(u)) return res.status(403).json({ error: 'clinician_authorization_required' })
+    return res.json({ enforced: enforceAuthority(), authorities: ensureRt().surgery.listAuthorities(typeof req.query.organizationId === 'string' ? req.query.organizationId : undefined) })
+  })
+
+  // Hanya pemilik yang mencatat keputusan institusi, dan tidak untuk dirinya sendiri. Ini catatan, bukan pemeriksaan keaslian dokumen.
+  app.post('/api/orchestration/authorities', requireAuth, (req, res) => {
+    const u = (req as AuthedReq).user
+    if (!isOwnerUser(u)) return res.status(403).json({ error: 'owner_required' })
+    const g = createGrant((req.body ?? {}) as Record<string, unknown>, u.id, new Date(), `auth-${randomUUID()}`)
+    if (!g.ok) return 'error' in g ? res.status(403).json({ error: g.error }) : res.status(400).json({ error: 'evidence_required', missing: g.missing })
+    if (g.value.kind !== 'surgical-facility' && getSettings(g.value.subjectId)?.strStatus !== 'verified') return res.status(422).json({ error: 'registration_not_verified' })
+    ensureRt().surgery.putAuthority(g.value)
+    persistRt()
+    addAudit(u, 'orchestration.authority_recorded', g.value.id)
+    return res.status(201).json({ authority: g.value })
+  })
+
+  app.post('/api/orchestration/authorities/:id/revoke', requireAuth, (req, res) => {
+    const u = (req as AuthedReq).user
+    if (!isOwnerUser(u)) return res.status(403).json({ error: 'owner_required' })
+    const reason = emergencyReason((req.body as Record<string, unknown> | undefined)?.reason)
+    if (!reason) return res.status(400).json({ error: 'evidence_required', missing: ['reason'] })
+    const r = ensureRt().surgery.revokeAuthority(String(req.params.id), { at: new Date().toISOString(), by: u.id, reason })
+    if (!r.ok) return res.status(r.status).json({ error: r.error })
+    persistRt()
+    addAudit(u, 'orchestration.authority_revoked', r.data.id)
+    return res.json({ authority: r.data })
+  })
+
   app.post('/api/orchestration/surgeries', requireAuth, (req, res) => {
     const u = (req as AuthedReq).user
     if (u.role !== 'dokter' && !isOwnerUser(u)) return res.status(403).json({ error: 'clinician_authorization_required' })
@@ -488,26 +549,35 @@ export function mountOrchestrationRoutes(app: Express) {
     if (!canAccessCareTeamPatient(u, patientUserId)) {
       return denyCareTeam(u, res, 'orchestration.surgery_care_team_denied')
     }
-    const r = ensureRt().surgery.scheduleCase({
+    const plan = {
       organizationId: String(b.organizationId ?? 'default'),
-      patientUserId,
       procedureName: String(b.procedureName ?? ''),
-      operatingRoomId: String(b.operatingRoomId ?? ''),
       surgeonUserId: String(b.surgeonUserId ?? ''),
       anesthesiologistUserId: String(b.anesthesiologistUserId ?? ''),
-      nurseUserIds: Array.isArray(b.nurseUserIds) ? b.nurseUserIds.map(String) : [],
       startMs: Number(b.startMs ?? 0),
       endMs: Number(b.endMs ?? 0),
-      priority: b.priority === 'urgent' || b.priority === 'emergency' ? b.priority : 'elective',
-      surgeonPrivileged: Boolean(b.surgeonPrivileged),
-      anesthesiologistPrivileged: Boolean(b.anesthesiologistPrivileged),
-      equipmentAvailable: Boolean(b.equipmentAvailable),
-      sterileInstrumentsReady: Boolean(b.sterileInstrumentsReady),
-      postOpBedAvailable: Boolean(b.postOpBedAvailable),
-      proposedByAiOnly: Boolean(b.proposedByAiOnly),
+    }
+    const priority = b.priority === 'urgent' || b.priority === 'emergency' ? b.priority : 'elective'
+    const reason = emergencyReason(b.emergencyReason)
+    // surgeonPrivileged dan anesthesiologistPrivileged dari klien sengaja diabaikan.
+    const authorization = decide(plan, {
+      priority, proposedByAiOnly: Boolean(b.proposedByAiOnly), emergencyReason: reason,
+      resources: { equipment: b.equipmentAvailable, sterileInstruments: b.sterileInstrumentsReady, postOpBed: b.postOpBedAvailable },
+    }, true)
+    const r = ensureRt().surgery.scheduleCase({
+      ...plan,
+      patientUserId,
+      operatingRoomId: String(b.operatingRoomId ?? ''),
+      nurseUserIds: Array.isArray(b.nurseUserIds) ? b.nurseUserIds.map(String) : [],
+      priority,
+      authorization,
+      recordOverride: override(u, patientUserId, plan.procedureName, authorization, reason),
       confirmedByCoordinatorId: u.id,
     })
-    if (!r.ok) return res.status(r.status).json({ error: r.error })
+    if (!r.ok) {
+      addAudit(u, `orchestration.surgery_refused:${r.error}`)
+      return res.status(r.status).json({ error: r.error, authorization })
+    }
     persistRt()
     addAudit(u, 'orchestration.surgery_scheduled', r.data.caseId)
     return res.status(201).json({ surgicalCase: r.data })
@@ -547,8 +617,16 @@ export function mountOrchestrationRoutes(app: Express) {
     if (!canAccessCareTeamPatient(u, proposal.emergencyCaseInput.patientUserId)) {
       return denyCareTeam(u, res, 'orchestration.emergency_confirm_care_team_denied')
     }
-    const r = runtime.surgery.confirmEmergencyProposal(req.params.id, u.id)
-    if (!r.ok) return res.status(r.status).json({ error: r.error })
+    const b = (req.body ?? {}) as Record<string, unknown>, plan = proposal.emergencyCaseInput, reason = emergencyReason(b.emergencyReason)
+    const authorization = decide(plan, {
+      priority: 'emergency', proposedByAiOnly: false, emergencyReason: reason,
+      resources: { equipment: b.equipmentAvailable, sterileInstruments: b.sterileInstrumentsReady, postOpBed: b.postOpBedAvailable },
+    }, enforceAuthority())
+    const r = runtime.surgery.confirmEmergencyProposal(req.params.id, u.id, authorization, override(u, plan.patientUserId, plan.procedureName, authorization, reason))
+    if (!r.ok) {
+      addAudit(u, `orchestration.emergency_confirm_refused:${r.error}`)
+      return res.status(r.status).json({ error: r.error, authorization })
+    }
     persistRt()
     addAudit(u, 'orchestration.emergency_proposal_confirmed', r.data.caseId)
     return res.json({ surgicalCase: r.data })
@@ -568,8 +646,7 @@ export function mountOrchestrationRoutes(app: Express) {
       preopWorkupComplete: Boolean(b.preopWorkupComplete),
       anesthesiaCleared: Boolean(b.anesthesiaCleared),
       informedConsentSigned: Boolean(b.informedConsentSigned),
-      whoSignInComplete: Boolean(b.whoSignInComplete),
-    })
+    }, { userId: u.id, atMs: Date.now() })
     if (!r.ok) return res.status(r.status).json({ error: r.error })
     persistRt()
     addAudit(u, 'orchestration.surgery_readiness_verified', r.data.caseId)
