@@ -226,14 +226,12 @@ export {
 } from './model/anticoagulationAfibRiskCds'
 
 export {
-  evaluateHeartFailureGdmtOptimization,
   type PatientHfRefProfileInput,
   type HfRefGdmtOptimizationEvaluation,
   type GdmtPillarTitrationItem,
 } from './model/heartFailureGdmtQuadrupleCds'
 
 export {
-  evaluateSepsisOneHourBundle,
   type SepsisBundleElementType,
   type BundleElementStatus,
   type SepsisActionRecord,
@@ -279,8 +277,15 @@ export {
   type AcwrRecoveryRecommendationOutput,
 } from './model/downstreamHilirisasiFhirPacsBridge'
 
+// Raw evaluators for heart failure GDMT, the sepsis bundle and Pantheon are not exported: they print treatment
+// instructions that no qualified reviewer has released. Use the gate.
 export {
-  evaluatePantheonClinicalConsensus,
+  requestPantheonConsensusView,
+  PANTHEON_WITHHELD_MESSAGE,
+  type PantheonConsensusView,
+} from './model/pantheonConsensusReleaseGate'
+
+export {
   type ClinicalSpecialtyId,
   type SpecialtyAgentVote,
   type GuidelineConflictItem,

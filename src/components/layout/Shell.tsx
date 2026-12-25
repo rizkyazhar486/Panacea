@@ -1,3 +1,4 @@
+import { bolehKeluar } from '../clinical/konfirmasiKeluar'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { isSignedOutPatientLinkPath } from '../../lib/clinical/visualConsultRoute'
 import { useGestur } from '../../lib/useGestur'
@@ -47,6 +48,7 @@ import {
 import { useStore } from '../../lib/store'
 import { getTheme, toggleTheme, type Theme } from '../../lib/theme'
 import { ageFromDob } from '../../lib/anthro'
+import { patientAvatarPalette } from './patientAvatarPalette'
 import { Badge, SearchableSelect } from '../ui'
 const Landing = lazy(() => import('../../pages/Landing').then((m) => ({ default: m.Landing })))
 const Login = lazy(() => import('../../pages/Login').then((m) => ({ default: m.Login })))
@@ -565,7 +567,7 @@ export function Shell({ children, edenChat }: { children: ReactNode; edenChat?: 
   // Harus berada SEBELUM return awal di bawah: hook yang dipanggil setelah
   // return kondisional membuat React crash ("rendered more hooks") saat rute
   // berpindah antara /design-demo atau Login dan halaman biasa.
-  const doLogout = () => { if (backendEnabled) api.logout().catch(() => {}); logout() }
+  const doLogout = () => { if (!bolehKeluar()) return; if (backendEnabled) api.logout().catch(() => {}); logout() }
   useEffect(() => {
     const onLogout = () => doLogout()
     window.addEventListener('panacea:logout', onLogout)
@@ -863,8 +865,8 @@ export function Shell({ children, edenChat }: { children: ReactNode; edenChat?: 
                 title="Active patient"
               >
                 <span
-                  className="grid h-8 w-8 place-items-center rounded-lg text-xs font-bold text-white"
-                  style={{ background: activePatient.avatarColor }}
+                  className="grid h-8 w-8 place-items-center rounded-lg text-xs font-bold"
+                  style={patientAvatarPalette(activePatient.avatarColor)}
                 >
                   {activePatient.name.replace(/^[^ ]+ /, '').slice(0, 2).toUpperCase()}
                 </span>

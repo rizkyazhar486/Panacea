@@ -11,6 +11,7 @@
 //   PLAYWRIGHT_MODULE=<path>/playwright/index.js CHROME=<path chrome> QA_OUT=<json> QA_URL=http://localhost:5191/ node scripts/qa/perf-audit.mjs
 import { readFileSync, writeFileSync } from 'node:fs'
 import { bandingkanPerf } from './perf-ratchet.mjs'
+import { collectPerfPageSample } from './perf-page-sample.mjs'
 import { ANGGARAN, agregat, cumulativeLayoutShift, statusAnggaran, totalBlockingTime } from './perf-stats.mjs'
 import { enoughPerfEvidence, minimumPerfSamples, perfSampleProblem } from './perf-sample-coverage.mjs'
 
@@ -59,14 +60,11 @@ try {
         const response = await page.goto(APP + h.rute, { waitUntil: 'load', timeout: 120000 })
         if (!response || response.status() !== 200) throw new Error(`public app navigation HTTP ${response?.status() ?? 'no response'}`)
         await page.waitForTimeout(SETTLE_MS)
-        const m = await page.evaluate(() => {
-          const nav = performance.getEntriesByType('navigation')[0]
-          const fcp = performance.getEntriesByName('first-contentful-paint')[0]
-          const rs = performance.getEntriesByType('resource')
-          const bytes = (xs) => xs.reduce((a, r) => a + (r.encodedBodySize || 0), 0)
-          return { nav: nav ? { ttfb: nav.responseStart, dcl: nav.domContentLoadedEventEnd, load: nav.loadEventEnd, doc: nav.encodedBodySize || 0 } : null, fcp: fcp ? fcp.startTime : null,
-            perf: window.__perf, requests: rs.length + 1, bytesTotal: bytes(rs) + (nav?.encodedBodySize || 0), bytesJs: bytes(rs.filter((r) => /\.m?js(\?|$)/.test(r.name))) }
+        const m = await page.evaluate(collectPerfPageSample, {
+          url: new URL(APP + h.rute).href, name: h.nama, signedIn: h.masuk,
+          email: 'perf@example.com', token: h.masuk ? login.token : null,
         })
+        if (m.galat) { sampel.push({ galat: m.galat }); continue }
         sampel.push({
           ttfbMs: m.nav?.ttfb ?? null, dclMs: m.nav?.dcl ?? null, loadMs: m.nav?.load ?? null, fcpMs: m.fcp, lcpMs: m.perf?.lcp ?? null,
           cls: cumulativeLayoutShift(m.perf?.shifts ?? null), tbtMs: m.fcp === null ? null : totalBlockingTime(m.perf?.longTasks ?? null, m.fcp),

@@ -342,7 +342,8 @@ export function ForYouOmniFeed() {
                 type="button"
                 data-pmd-native="true"
                 onClick={() => { setMode(value); recordAffectEvent('mode_switch') }}
-                className={`min-h-[38px] shrink-0 whitespace-nowrap rounded-xl px-3.5 text-xs font-bold transition sm:flex-1 ${
+                aria-pressed={mode === value}
+                className={`min-h-[44px] shrink-0 whitespace-nowrap rounded-xl px-3.5 text-xs font-bold transition sm:flex-1 ${
                   mode === value
                     ? 'bg-white text-slate-900 shadow-xs dark:bg-neutral-800 dark:text-white'
                     : 'text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white'
@@ -394,7 +395,7 @@ export function ForYouOmniFeed() {
             <Link
               to="/feed"
               data-pmd-native="true"
-              style={{ backgroundColor: '#00a857', color: '#ffffff' }}
+              style={{ backgroundColor: '#00a857', color: '#071b10' }}
               className="mt-3.5 inline-grid min-h-[40px] place-items-center rounded-full px-5 text-xs font-bold transition hover:opacity-95"
             >
               Create the first post ↗
