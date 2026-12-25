@@ -41,3 +41,23 @@ test('status anggaran: batas inklusif, tak terukur dan metrik tak dikenal', () =
   for (const bad of [null, undefined, NaN, Infinity, -1, '5']) assert.equal(statusAnggaran('lcpMs', bad), 'tak-terukur', String(bad))
   assert.throws(() => statusAnggaran('fps', 60), /anggaran tidak dikenal/)
 })
+
+test('ENG-F2-05 gates exact median LCP/TBT per expected page and viewport', async () => {
+  const { evaluasiGerbangWaktu } = await import('./perf-stats.mjs')
+  const ctx = ['mobile-390x844/beranda-pasien', 'desktop-1440x900/beranda-pasien']
+  const row = (viewport, lcp, tbt) => ({
+    viewport, halaman: 'beranda-pasien',
+    agg: { lcpMs: agregat(lcp.map(v => ({ v })), 'v'), tbtMs: agregat(tbt.map(v => ({ v })), 'v') },
+  })
+  const good = [row('mobile-390x844', [2500, 2499, 2500, 2501, 2500], [200, 200, 199, 201, 200]), row('desktop-1440x900', [1, 2, 3, 4, 5], [0, 0, 1, 2, 3])]
+  assert.equal(evaluasiGerbangWaktu(good, ctx).ok, true, 'inclusive boundaries, measured median')
+  const bad = [row('mobile-390x844', [1000, 2000, 2500.01, 2600, 2700], [100, 199, 200.01, 201, 215]), good[1]]
+  const failed = evaluasiGerbangWaktu(bad, ctx)
+  assert.equal(failed.ok, false)
+  assert.deepEqual(failed.pelanggaran.map(v => [v.kunci, v.metrik, v.jenis]), [[ctx[0], 'lcpMs', 'melebihi'], [ctx[0], 'tbtMs', 'melebihi']])
+  assert.equal(evaluasiGerbangWaktu([good[0]], ctx).ok, false, 'missing context fails')
+  assert.equal(evaluasiGerbangWaktu([good[0], good[0], good[1]], ctx).ok, false, 'duplicate context fails')
+  assert.equal(evaluasiGerbangWaktu([...good, row('unexpected', [1], [0])], ctx).ok, false, 'unexpected context fails')
+  assert.equal(evaluasiGerbangWaktu([row('mobile-390x844', [1, 2, null, 4, 5], [0, 0, 0, 0, 0]), good[1]], ctx).ok, false, 'missing median fails closed')
+  assert.equal(evaluasiGerbangWaktu([], []).ok, false, 'empty acceptance scope fails closed')
+})

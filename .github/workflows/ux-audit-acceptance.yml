@@ -45,6 +45,7 @@ on:
       - 'scripts/qa/keyboard-audit.mjs'
       - 'scripts/qa/dialog-focus-audit.mjs'
       - 'scripts/qa/home-hero-geometry.mjs'
+      - 'scripts/qa/home-hero-visibility.fixture.mjs'
       - 'src/domains/body-exposure/ui/home-hero/**'
       - 'scripts/qa/keyboard-analisis.mjs'
       - 'governance/KEYBOARD_BASELINE.json'
@@ -178,7 +179,7 @@ jobs:
             ${{ runner.temp }}/f2-harian-selected-contrast-evidence.json
             ${{ runner.temp }}/theme-shots
   perf-audit:
-    # Audit performa terukur pada BUILD PRODUKSI: GERBANG ratchet byte JS + request per rute (governance/PERF_BASELINE.json); TBT/LCP/CLS laporan: metodologi dan batas di scripts/qa/perf-audit.mjs. Job terpisah agar tidak memperlambat ux-audit.
+    # Audit performa terukur pada BUILD PRODUKSI: GERBANG ratchet byte JS + request per rute (governance/PERF_BASELINE.json); median LCP/TBT digerbang pada ambang tetap ENG-F2-05; CLS dilaporkan (metodologi dan batas di scripts/qa/perf-audit.mjs). Job terpisah agar tidak memperlambat ux-audit.
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -247,6 +248,19 @@ jobs:
           wait "$api" || true
           if curl -sS --max-time 2 http://127.0.0.1:18790/api/health >/dev/null 2>&1; then
             echo "::error::Previous synthetic geometry API still responds after shutdown"
+            exit 1
+          fi
+          start_api "$RUNNER_TEMP/f2-hero-visibility-data.json" "$RUNNER_TEMP/f2-hero-visibility-server.log"
+          if wait_api; then
+            QA_OUT="$RUNNER_TEMP/home-hero-visibility-evidence.json" QA_URL=http://localhost:5191/ node scripts/qa/home-hero-visibility.fixture.mjs || rc=1
+          else
+            echo "::error::Fresh synthetic atlas visibility API did not start"
+            rc=1
+          fi
+          kill "$api" 2>/dev/null || true
+          wait "$api" || true
+          if curl -sS --max-time 2 http://127.0.0.1:18790/api/health >/dev/null 2>&1; then
+            echo "::error::Previous synthetic atlas visibility API still responds after shutdown"
             exit 1
           fi
           start_api "$RUNNER_TEMP/f2-workspace-tabs-data.json" "$RUNNER_TEMP/f2-workspace-tabs-server.log"
@@ -340,6 +354,7 @@ jobs:
           path: |
             ${{ runner.temp }}/perf-evidence.json
             ${{ runner.temp }}/home-hero-geometry-evidence.json
+            ${{ runner.temp }}/home-hero-visibility-evidence.json
             ${{ runner.temp }}/f2-workspace-tabs-evidence.json
             ${{ runner.temp }}/f2-body-tabs-keyboard-evidence.json
             ${{ runner.temp }}/f2-atlas-module-targets-evidence.json
