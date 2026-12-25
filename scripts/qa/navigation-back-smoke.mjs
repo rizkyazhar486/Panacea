@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { mkdir } from 'node:fs/promises'
+import { desktopCommandBarAudit } from './command-bar-desktop-fixture.mjs'
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || '@playwright/test')
 const origin = process.env.NAVIGATION_QA_ORIGIN || 'http://127.0.0.1:4173'
@@ -49,5 +50,6 @@ try {
   await header.getByRole('button', { name: 'Go back', exact: true }).click()
   await page.waitForFunction(() => location.hash === '#/health-data')
   assert.deepEqual(errors, [])
+  await desktopCommandBarAudit(browser)
   console.log('Navigation Back: parent query restored, direct links stay in-app, canonical title and 390px/reduced-motion passed')
 } finally { await browser.close() }

@@ -2,8 +2,6 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
   DEFAULT_COMMAND_BAR_THRESHOLDS as AMBANG,
-  createUserScrollTracker,
-  isScrollKey,
   nextCommandBarState,
 } from '../../src/lib/interaction/commandBar.ts'
 
@@ -115,27 +113,5 @@ assert.equal(nextCommandBarState('shown', { ...PULIH }), 'hidden', 'an absent na
 assert.match(hook, /addEventListener\('popstate', padaNavigasi\)/, 'the hook no longer listens for Back/Forward')
 assert.match(hook, /addEventListener\('hashchange', padaNavigasi\)/, 'the hook no longer listens for hash navigation')
 assert.match(hook, /navigated: performance\.now\(\) < navigasiSampai\.current/, 'the hook no longer feeds the navigation window to the decision function')
-
-// ── 8. Gulir program tidak mengambil navigasi pengguna ───────────────────
-// CI 1440x900, panel pemilik: sesudah menekan Verify, gulir yang bukan digerakkan pengguna menyingkirkan bilah sehingga
-// tombol akun (dan logout) tidak terjangkau 30 detik.
-const TURUN = { ...DASAR, scrollY: 900, previousScrollY: 0 }
-assert.equal(nextCommandBarState('shown', { ...TURUN, userScroll: false }), 'shown', 'a programmatic scroll hides the account menu')
-assert.equal(nextCommandBarState('hidden', { ...TURUN, userScroll: false }), 'hidden', 'a programmatic scroll down must not reveal the bar either')
-assert.equal(nextCommandBarState('shown', { ...TURUN, userScroll: true }), 'hidden', 'a user scroll down no longer hides the bar')
-assert.equal(nextCommandBarState('hidden', { ...DASAR, scrollY: 400, userScroll: false }), 'shown', 'scrolling up must always reveal the bar')
-{
-  const t = createUserScrollTracker()
-  assert.equal(t.scrolled(1000), false, 'a scroll without any gesture counts as the user')
-  t.gesture(2000)
-  assert.equal(t.scrolled(2390), true, 'a scroll right after a wheel or touch is not counted as the user')
-  assert.equal(t.scrolled(2580), true, 'momentum after the finger lifts is not counted as the user')
-  assert.equal(t.scrolled(2900), false, 'the window never closes, so later programmatic scrolls count as the user')
-  t.gesture(5000, true)
-  assert.equal(t.scrolled(6400), true, 'dragging the scrollbar is not counted as the user')
-}
-assert.ok(isScrollKey('PageDown') && isScrollKey(' ') && !isScrollKey('Tab') && !isScrollKey('a'))
-for (const e of ['wheel', 'touchmove', 'keydown']) assert.match(hook, new RegExp(`addEventListener\\('${e}'`), `the hook no longer listens for ${e}`)
-assert.match(hook, /addEventListener\('scroll', padaGulir/, 'scroll events no longer pass through the user-scroll tracker')
 
 console.log('bilah-fab-menyingkir: ok (ketuk tepi atas memanggil bilah; orb ikut menyingkir tanpa membatalkan gerakan)')

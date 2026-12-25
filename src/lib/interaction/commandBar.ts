@@ -34,6 +34,8 @@ export const DEFAULT_COMMAND_BAR_THRESHOLDS: CommandBarThresholds = {
 }
 
 export interface CommandBarInput {
+  /** Desktop has no persistent mobile FAB. Keep the primary account/navigation controls visible. */
+  desktopPinned?: boolean
   /** Posisi gulir sekarang. */
   scrollY: number
   /** Posisi gulir pada pembacaan sebelumnya. */
@@ -61,41 +63,6 @@ export interface CommandBarInput {
    * terlihat.
    */
   navigated?: boolean
-  /**
-   * Salah bila gulir ini BUKAN digerakkan pengguna: scrollIntoView, gulir halus yang masih berjalan, atau isi yang
-   * tumbuh. Yang tidak dimaksudkan pengguna tidak boleh mengambil navigasinya; keadaan bilah dibiarkan seperti adanya.
-   * Tidak diisi = gulir pengguna.
-   */
-  userScroll?: boolean
-}
-
-/** Isyarat pengguna (roda, jari, tombol gulir) dianggap sebab gulir selama ini. */
-const ISYARAT_MS = 400
-/** Menahan bilah gulir: geseran bisa dimulai belakangan. */
-const BILAH_GULIR_MS = 1500
-/** Gulir yang masih mengalir (momentum jari, gulir halus tombol) memperpanjang jendelanya sendiri. */
-const ALIRAN_MS = 200
-
-const TOMBOL_GULIR = new Set(['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End', ' '])
-
-export function isScrollKey(key: string): boolean {
-  return TOMBOL_GULIR.has(key)
-}
-
-/** Memisahkan gulir pengguna dari gulir program. Waktu diberikan pemanggil supaya dapat diuji tanpa peramban. */
-export function createUserScrollTracker() {
-  let sampai = 0
-  return {
-    gesture(now: number, scrollbar = false) {
-      sampai = Math.max(sampai, now + (scrollbar ? BILAH_GULIR_MS : ISYARAT_MS))
-    },
-    /** Dipanggil pada tiap peristiwa gulir; mengembalikan apakah gulir itu milik pengguna. */
-    scrolled(now: number): boolean {
-      if (now >= sampai) return false
-      sampai = Math.max(sampai, now + ALIRAN_MS)
-      return true
-    },
-  }
 }
 
 /**
@@ -109,6 +76,7 @@ export function nextCommandBarState(
   input: CommandBarInput,
   thresholds: CommandBarThresholds = DEFAULT_COMMAND_BAR_THRESHOLDS,
 ): CommandBarState {
+  if (input.desktopPinned) return 'shown'
   if (input.focusWithin) return 'shown'
   if (input.tapAtTop) return 'shown'
   if (input.navigated) return 'shown'
@@ -117,6 +85,5 @@ export function nextCommandBarState(
 
   const delta = input.scrollY - input.previousScrollY
   if (Math.abs(delta) < thresholds.ignoreDeltaPx) return current
-  if (delta < 0) return 'shown'
-  return input.userScroll === false ? current : 'hidden'
+  return delta > 0 ? 'hidden' : 'shown'
 }
