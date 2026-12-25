@@ -273,6 +273,12 @@ export function ikatSesi(akun: string | undefined): () => void {
   }
 }
 
+/** Pengirim antrean yang terikat ke sesi penulisnya: sesi diikat sekarang dan diperiksa tepat sebelum setiap kiriman. */
+export function kirimDalamSesi<A, H>(akun: string | undefined, kirim: (a: A) => Promise<H>): (a: A) => Promise<H> {
+  const pastikanSesi = ikatSesi(akun)
+  return async (a) => { pastikanSesi(); return kirim(a) }
+}
+
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const identity = requestIdentity()
   const ensureCurrent = () => {

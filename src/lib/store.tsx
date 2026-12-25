@@ -4,7 +4,7 @@ import { bindPersonalHealthAccount } from '../shared/kernel/personalHealthStorag
 import { resolveAutoResumeAccount, resolveLegacySessionAccount, rememberAccountProfile } from '../domains/identity/bootVitals.ts'
 import { normalisasiDaftarPasien } from './normalisasiPasien'
 import { hariIni } from './tanggal'
-import { api, backendEnabled, ikatSesi, type BackendPost } from './api'
+import { api, backendEnabled, kirimDalamSesi, type BackendPost } from './api'
 import { bacaAntrean, kirimAtauAntre, kurasAntrean, PERISTIWA_SINKRON, type JenisOperasi, type OperasiKlinis, type TerimaBalasan } from './antreanKlinis'
 import { buildPersistedSnapshot } from './state/storePersistScope'
 import { catatProfilServer, snapshotTanpaTranskripBaru, stateSaatDimuat, stateSaatGantiPasien, stateSaatSesiBerakhir } from './governance/transkripKlinisBrowser'
@@ -78,20 +78,16 @@ const kirimOperasiKlinis = (op: OperasiKlinis): Promise<unknown> => {
     case 'education': return api.saveEducationRemote(op.patientId, op.payload as EducationSheet)
   }
 }
-/** Diikat saat tulisan dibuat atau antrean dikuras, bukan saat gilirannya tiba: di antaranya dokter lain bisa sudah masuk. */
-const kirimDalamSesi = (akun: string | undefined) => {
-  const pastikanSesi = ikatSesi(akun)
-  return async (op: OperasiKlinis) => { pastikanSesi(); return kirimOperasiKlinis(op) }
-}
 const kabarSinkron = () => { try { window.dispatchEvent(new Event(PERISTIWA_SINKRON)) } catch { /* SSR/uji */ } }
 function sinkronKlinis(jenis: JenisOperasi, patientId: string, payload: unknown, akun: string | undefined, terima?: TerimaBalasan) {
   if (!backendEnabled) return
   const op: OperasiKlinis = { opId: `${jenis}-${patientId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, jenis, patientId, payload, dibuat: new Date().toISOString(), akun }
-  void kirimAtauAntre(localStorage, op, kirimDalamSesi(akun), terima).then(kabarSinkron)
+  // Diikat saat tulisan dibuat atau antrean dikuras, bukan saat gilirannya tiba: di antaranya dokter lain bisa sudah masuk.
+  void kirimAtauAntre(localStorage, op, kirimDalamSesi(akun, kirimOperasiKlinis), terima).then(kabarSinkron)
 }
 export function kurasSinkronKlinis(akun: string | undefined, terima?: TerimaBalasan): Promise<unknown> {
   if (!backendEnabled || !akun) return Promise.resolve()
-  return kurasAntrean(localStorage, kirimDalamSesi(akun), terima, akun).then(kabarSinkron)
+  return kurasAntrean(localStorage, kirimDalamSesi(akun, kirimOperasiKlinis), terima, akun).then(kabarSinkron)
 }
 
 export function uid(): string {

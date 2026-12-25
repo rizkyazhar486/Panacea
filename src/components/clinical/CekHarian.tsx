@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, backendEnabled } from '../../lib/api'
+import { api, backendEnabled, kirimDalamSesi } from '../../lib/api'
 import { buatClientId, type ButirAntrean } from '../../lib/antreanCekHarian'
 import { idAkunLokal } from '../../lib/antreanKlinis'
 import {
@@ -52,7 +52,7 @@ export function CekHarian() {
   const kuras = async () => {
     if (!secureCareOutboxSupported()) return
     try {
-      const r = await drainEncryptedCareOutbox(kirimSatu, milikku)
+      const r = await drainEncryptedCareOutbox(kirimDalamSesi(account?.id, kirimSatu), milikku)
       await muatAntreanAman()
       if (r.terkirim) { setPesan('Saved answers sent to your doctor.'); void muat() }
       if (r.ditolak.length) setPesan(`A saved check-in could not be sent: ${r.ditolak[0]}`)
@@ -88,7 +88,8 @@ export function CekHarian() {
     const on = () => void kuras()
     window.addEventListener('online', on)
     return () => window.removeEventListener('online', on)
-  }, [])
+    // Per akun: pendengar 'online' akun lama tidak boleh menguras jawabannya setelah akun lain masuk.
+  }, [account?.id])
   // Penjaga ketuk-ganda: tiap ketukan membuat clientId baru, jadi idempotensi server
   // tidak mencegah dua laporan. Ref (bukan state) menutup celah render berikutnya.
   // Hook WAJIB di atas return awal: setelahnya React crash ("Rendered more hooks").
@@ -109,7 +110,7 @@ export function CekHarian() {
       answers: jawaban.filter((a) => pertanyaan.some((q) => q.id === a.questionId)) }
     sedangKirim.current = true; setMengirim(true)
     let r: Awaited<ReturnType<typeof sendOrQueueEncryptedCareReport>>
-    try { r = await sendOrQueueEncryptedCareReport(b, kirimSatu) } finally { sedangKirim.current = false; setMengirim(false) }
+    try { r = await sendOrQueueEncryptedCareReport(b, kirimDalamSesi(account?.id, kirimSatu)) } finally { sedangKirim.current = false; setMengirim(false) }
     if (r.status === 'terkirim') { setPesan('Sent to your doctor for review.'); setJawab({}); void muat() }
     else if (r.status === 'diantre') {
       setPesan('Not sent yet. Answers are encrypted on this device and will be sent when the connection is back.')

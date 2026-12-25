@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { drainEncryptedCareOutbox, queueEncryptedCareReport, readEncryptedCareQueue, sendOrQueueEncryptedCareReport } from '../../src/lib/secureCareOutbox.ts'
+import { build } from 'esbuild'
 import { GalatApi } from '../../src/lib/galatApi.ts'
 
 const secure = readFileSync(new URL('../../src/lib/secureCareOutbox.ts', import.meta.url), 'utf8')
@@ -187,5 +188,49 @@ test('a check-in saved by one account is neither sent nor deleted while another 
   assert.deepEqual((await readEncryptedCareQueue()).map((item) => item.clientId), ['a'])
   assert.deepEqual(await drainAs('patient-a'), { terkirim: 1, ditolak: [], sisa: 0 })
   assert.match(ui, /readEncryptedCareQueue\(\)\)\.filter\(milikku\)/, 'another account\'s waiting check-in is counted on screen')
-  assert.match(ui, /drainEncryptedCareOutbox\(kirimSatu, milikku\)/)
+  assert.match(ui, /drainEncryptedCareOutbox\(kirimDalamSesi\(account\?\.id, kirimSatu\), milikku\)/)
+  assert.match(ui, /sendOrQueueEncryptedCareReport\(b, kirimDalamSesi\(account\?\.id, kirimSatu\)\)/)
+  assert.match(ui, /removeEventListener\('online', on\)[\s\S]{0,160}\}, \[account\?\.id\]\)/, 'the online listener keeps the previous account')
+}))
+
+test('switching accounts while a saved check-in is being sent neither sends nor deletes the rest under the new account', () => withMemoryDb(async () => {
+  // The real api.ts and outbox in one bundle; only fetch is fake. The server refuses a report for another patient's plan.
+  const { outputFiles } = await build({
+    stdin: { contents: "export { api, kirimDalamSesi, setAuthToken } from './src/lib/api.ts'; export { drainEncryptedCareOutbox, queueEncryptedCareReport, readEncryptedCareQueue } from './src/lib/secureCareOutbox.ts'", resolveDir: process.cwd(), loader: 'ts' },
+    bundle: true, write: false, format: 'esm', platform: 'node', logLevel: 'silent', define: { 'import.meta.env': '{"VITE_API_URL":"https://api.example.test"}' },
+  })
+  const app = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+  const saved = new Map()
+  const names = ['localStorage', 'fetch']
+  const before = names.map((name) => Object.getOwnPropertyDescriptor(globalThis, name))
+  const define = (name, value) => Object.defineProperty(globalThis, name, { configurable: true, writable: true, value })
+  define('localStorage', { getItem: (k) => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, String(v)), removeItem: (k) => saved.delete(k) })
+  const signIn = (id) => { app.setAuthToken(`token-${id}`); saved.set('panaceamed.session.v1', JSON.stringify({ account: { id } })) }
+  const arrived = []
+  let duringSend = () => {}
+  define('fetch', async (_url, init) => {
+    arrived.push(init.headers.authorization)
+    duringSend()
+    const own = init.headers.authorization === 'Bearer token-patient-a'
+    return new Response(JSON.stringify(own ? { ok: true } : { error: 'plan_not_found' }), { status: own ? 200 : 404, headers: { 'content-type': 'application/json' } })
+  })
+  const drainA = () => app.drainEncryptedCareOutbox(app.kirimDalamSesi('patient-a', (b) => app.api.submitCareReport(b.planId, b.scheduledFor, b.answers, { clientId: b.clientId, authoredAt: b.authoredAt })), (b) => b.akun === 'patient-a')
+  const waiting = async () => (await app.readEncryptedCareQueue()).map((b) => b.clientId).sort()
+  try {
+    for (const id of ['one', 'two']) await app.queueEncryptedCareReport(answers(id, { akun: 'patient-a' }))
+    signIn('patient-a')
+    duringSend = () => signIn('patient-b')
+    assert.deepEqual(await drainA(), { terkirim: 0, ditolak: [], sisa: 2 })
+    // The old account's 'online' listener firing after the switch.
+    assert.deepEqual(await drainA(), { terkirim: 0, ditolak: [], sisa: 2 })
+    assert.deepEqual(arrived, ['Bearer token-patient-a'], 'sent under another account')
+    assert.deepEqual(await waiting(), ['one', 'two'], 'an answer was deleted')
+    // Pair: the same drain without a switch delivers both.
+    duringSend = () => {}
+    signIn('patient-a')
+    assert.deepEqual(await drainA(), { terkirim: 2, ditolak: [], sisa: 0 })
+    assert.deepEqual(new Set(arrived), new Set(['Bearer token-patient-a']))
+  } finally {
+    names.forEach((name, i) => { if (before[i]) Object.defineProperty(globalThis, name, before[i]); else delete globalThis[name] })
+  }
 }))
