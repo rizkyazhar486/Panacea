@@ -68,6 +68,21 @@ const lihatRevisi = rekamUntukPasien(revisi.rekam, 'p1', [revisi.arsip])
 assert.equal(lihatRevisi.prognosis, undefined); assert.equal(lihatRevisi.problems.length, 2)
 assert.deepEqual(lihatRevisi.menungguTandaTangan, ['prognosis'])
 
+// 5b. Pasien memuat rekam SEBELUM tanda tangan dan menyimpan SESUDAHNYA: yang ditahan di salinannya tidak ia hapus.
+const basi = { ...rekamUntukPasien(draf, 'p1'), anamnesis: { keluhanUtama: 'suntingan pasien' } }
+const simpanBasi = (kiriman: any) => simpan(ttd, pulihkanYangDitahan(ttd, kiriman, 'p1', [ttd]), pasien)
+const usaiBasi = simpanBasi(basi)
+for (const k of ['primaryDiagnosis', 'prognosis', 'problems', 'plan']) assert.deepEqual(usaiBasi.rekam[k], ttd[k], `${k} yang sudah ditandatangani hilang`)
+assert.equal(usaiBasi.rekam.surgery.procedure, ttd.surgery.procedure)
+assert.equal(usaiBasi.rekam.anamnesis.keluhanUtama, 'suntingan pasien', 'suntingan pasien sendiri tetap tersimpan')
+assert.equal(usaiBasi.rekam.menungguTandaTangan, undefined)
+assert.equal(usaiBasi.rekam.asalIsian['plan:b1'].olehId, 'd1', 'penulis butir yang dikembalikan tetap dokter')
+assert.equal(rekamUntukPasien(usaiBasi.rekam, 'p1', [usaiBasi.arsip]).prognosis, ttd.prognosis, 'isi yang pernah ditandatangani tetap terlihat pasien')
+// Butir tulisan pasien sendiri boleh ia hapus dari salinan yang sama; butir barunya ikut tersimpan.
+assert.deepEqual(simpanBasi({ ...basi, problems: [{ id: 'm9', title: 'baru dari pasien', source: 'AI' }] }).rekam.problems.map((x: any) => x.id), ['m1', 'm9'])
+// Pasangan: salinan yang dimuat SESUDAH tanda tangan tidak membawa penanda, jadi penghapusan di sana disengaja dan dihormati.
+assert.deepEqual(simpan(ttd, pulihkanYangDitahan(ttd, { ...ttd, problems: ttd.problems.slice(0, 1) }, 'p1', [ttd]), pasien).rekam.problems.map((x: any) => x.id), ['m0'])
+
 // 6. Masalah yang dibawa dari kunjungan bertanda tangan tetap terlihat sampai isinya diubah.
 const tutup = tutupKunjungan(ttd, dokter, kini, 'r2'); assert.ok(tutup.ok)
 if (tutup.ok) {
