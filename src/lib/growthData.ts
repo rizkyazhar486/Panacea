@@ -1,7 +1,32 @@
-// Approximate WHO/CDC growth reference curves for ages 2–19 years.
-// Each entry: [age (years), P3, P50, P97]. These are smoothed reference values
-// for in-app charting & interpretation; the AI computes exact LMS z-scores in a
-// full workup. Curves are clearly labelled as references in the UI.
+// Kurva pertumbuhan anak 2-19 tahun yang BELUM TERVERIFIKASI terhadap tabel terbit.
+// Tiap baris: [umur (tahun), P3, P50, P97]. Angka-angka ini ditulis tangan dan
+// dihaluskan; tidak satu pun ditelusuri ke tabel LMS resmi WHO 2007 (5-19 tahun),
+// Standar WHO 2006 (0-5 tahun), atau bagan CDC. Jangan sebut "sesuai WHO/CDC".
+//
+// Dua hal yang harus dipahami sebelum memakai angka ini secara klinis:
+//
+// 1. Hanya tiga titik per umur yang ditabelkan (P3, P50, P97). L, M, S dipasang
+//    balik dari ketiganya, jadi kurva -2 SD dan -3 SD adalah EKSTRAPOLASI di luar
+//    titik terendah yang ditabelkan (P3 = -1,8808 SD). Justru di situlah vonis
+//    "Stunted", "Severely stunted", "Wasted" dan "Underweight" diputuskan.
+// 2. WHO menerbitkan L, M, S langsung. Memasang L, M, S balik dari tiga titik
+//    tidak menghasilkan garis -3 SD milik WHO, bahkan seandainya P3/P50/P97 di
+//    sini sama persis dengan WHO.
+//
+// Yang sudah dan belum dicocokkan (25 Des 2026):
+// - COCOK pada satu jangkar: IMT/U umur 19 tahun. Makalah WHO 2007 sendiri
+//   (de Onis dkk., Bull World Health Organ 2007;85:660-7, PMID 18026621)
+//   menyebut +1 SD = 25,4 (laki-laki) dan 25,0 (perempuan), +2 SD = 29,7
+//   (keduanya). Kurva di sini memberi +1 SD 25,15 dan 24,87, +2 SD 29,63 dan
+//   30,07: selisih 0,07 sampai 0,37 kg/m2.
+// - BELUM DICOCOKKAN: seluruh TB/U dan BB/U, dan seluruh garis -2 SD dan -3 SD.
+//   Tabel WHO dan CDC tidak terbaca dari lingkungan kerja ini (who.int dan
+//   cdc.gov ditolak jaringan), dan entri PMC makalah WHO 2007 hanya memuat
+//   abstrak, tanpa tabel.
+//
+// Perbaikan yang benar: muat tabel L, M, S terbit WHO (dan CDC bila bagan CDC
+// memang diklaim) sebagai berkas acuan, seperti public/bodyexposure/
+// fetal_reference_tables.json, lalu baca L, M, S dari situ, bukan dipasang balik.
 
 export type Tri = [number, number, number, number] // age, p3, p50, p97
 
@@ -148,6 +173,21 @@ export const METRIC_LABEL: Record<GrowthMetric, { title: string; unit: string; s
   heightForAge: { title: 'Height-for-Age', unit: 'cm', short: 'H/A' },
   bmiForAge: { title: 'BMI-for-Age', unit: 'kg/m²', short: 'BMI/A' },
 }
+
+// Asal-usul kurva, dibaca oleh layar supaya tidak ada klaim yang tidak didukung.
+// tableVerified false artinya angkanya belum ditelusuri ke tabel terbit mana pun.
+export const GROWTH_REFERENCE_SOURCE = {
+  tableVerified: false,
+  verifiedFrom: 'none' as const,
+  anchorChecked: 'IMT/U 19 tahun, +1 SD dan +2 SD, terhadap abstrak WHO 2007',
+  anchorMaxDeviation: 0.37,
+  anchorUnit: 'kg/m²',
+  extrapolatedSdLines: [-3, -2, 2, 3] as const,
+  lowestTabulatedSd: -1.8807936,
+  pmids: ['18026621'] as const,
+  catatan:
+    'Titik P3/P50/P97 ditulis tangan dan dihaluskan, bukan tabel LMS terbit WHO atau CDC.',
+} as const
 
 // ---------------------------------------------------------------------------
 // LMS z-score engine (Cole's method, used by WHO/CDC growth standards).

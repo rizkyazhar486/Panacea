@@ -7,6 +7,7 @@ import {
   percentile,
   classifyZ,
   METRIC_LABEL,
+  GROWTH_REFERENCE_SOURCE,
   type GrowthMetric,
 } from '../../lib/growthData'
 import { computeBmi } from '../../lib/anthro'
@@ -17,11 +18,11 @@ import { BatasKlaimKesehatan } from '../BatasKlaimKesehatan'
 const METRICS: GrowthMetric[] = ['weightForAge', 'heightForAge', 'bmiForAge']
 const SD_LINES = [-3, -2, 0, 2, 3]
 const SD_STYLE: Record<number, { color: string; dash: string; label: string }> = {
-  [-3]: { color: '#FF3131', dash: '2 3', label: '-3 SD' },
-  [-2]: { color: '#f59e0b', dash: '4 3', label: '-2 SD' },
+  [-3]: { color: '#FF3131', dash: '2 3', label: '-3 SD*' },
+  [-2]: { color: '#f59e0b', dash: '4 3', label: '-2 SD*' },
   [0]: { color: '#00BF63', dash: '', label: 'Median' },
-  [2]: { color: '#f59e0b', dash: '4 3', label: '+2 SD' },
-  [3]: { color: '#FF3131', dash: '2 3', label: '+3 SD' },
+  [2]: { color: '#f59e0b', dash: '4 3', label: '+2 SD*' },
+  [3]: { color: '#FF3131', dash: '2 3', label: '+3 SD*' },
 }
 
 function PediatricChart({ patient, ageYears }: { patient: Patient; ageYears: number }) {
@@ -179,10 +180,25 @@ function PediatricChart({ patient, ageYears }: { patient: Patient; ageYears: num
         <span className="text-sm text-neutral-500">Assessment ({label.short})</span>
         <Badge tone={cls.tone}>{cls.kesan}</Badge>
       </div>
-      <p className="mt-2 text-[11px] leading-relaxed text-neutral-500">
-        Z-scores are computed using the LMS method (Cole) — consistent with WHO/CDC standards. Reference
-        curves are derived from tabulated percentile points.
-      </p>
+      <div className="mt-2 space-y-1 rounded-xl bg-amber-50 p-3 text-[11px] leading-relaxed text-neutral-600">
+        <p className="font-semibold text-amber-700">Kurva acuan di bagan ini belum terverifikasi.</p>
+        <p>
+          Titik P3, P50 dan P97 yang membentuknya ditulis tangan dan dihaluskan, bukan tabel LMS terbit
+          WHO atau CDC.
+        </p>
+        <p>
+          Hanya satu titik yang sudah dicocokkan: IMT/U pada umur 19 tahun, yang meleset {GROWTH_REFERENCE_SOURCE.anchorMaxDeviation} {GROWTH_REFERENCE_SOURCE.anchorUnit} dari
+          angka yang disebut makalah WHO 2007.
+        </p>
+        <p>
+          Tanda bintang pada tiap garis SD di bagan berarti garis itu diekstrapolasi di luar titik
+          terendah yang ditabelkan.
+        </p>
+        <p>
+          Karena itu vonis di atas belum boleh dipakai sebagai klasifikasi gizi WHO.
+        </p>
+        <p>Z-score dihitung dengan metode LMS (Cole) dari ketiga titik itu.</p>
+      </div>
     </div>
   )
 }
