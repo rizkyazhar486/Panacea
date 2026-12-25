@@ -91,7 +91,9 @@ try {
       page.on('pageerror', (e) => errors.push(e.message))
       const cangkang = (pg) => pg.getByRole(peran.shell.role, { name: peran.shell.name }).first().waitFor({ timeout: 90000 })
       const J = `ketahanan-${peran.J}`
-      const buka = async (rute) => { await page.goto(APP + rute, { waitUntil: 'domcontentloaded', timeout: 120000 }); await cangkang(page) }
+      // Muat ulang setelah goto: pindah antar-'#' tidak memuat ulang dokumen, jadi teks halaman LAMA sempat memenuhi 'terisi' dan
+      // halaman baru terbaca saat masih "Loading page" (salah gagal), atau tidak pernah dibaca sama sekali (salah lulus).
+      const buka = async (rute) => { await page.goto(APP + rute, { waitUntil: 'domcontentloaded', timeout: 120000 }); await page.reload({ waitUntil: 'domcontentloaded', timeout: 120000 }); await cangkang(page) }
       // Halaman dinilai 'terisi' bila cukup teks ATAU, untuk halaman yang memang ringkas, penanda khasnya terlihat (bukan sekadar bukan-kosong).
       const PENANDA = { '#/chatbot': /Anamnesis Assistant|educational & supportive/i, '#/settings': /Reset Saved App State/ }
       const sehat = (rute, t) => (!PENANDA[rute] || PENANDA[rute].test(t)) && (rute === '#/chatbot' || t.trim().length > peran.minChar)

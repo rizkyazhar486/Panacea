@@ -71,3 +71,8 @@ test('ENG-F1-03 crash render: QA build must contain every page crash, and the no
   assert.ok(workflow.includes("Kontrol negatif 'crash' LOLOS") && workflow.includes('f1-negative-evidence.mjs crash'), 'negative crash run must fail with verified detector evidence')
   assert.ok(workflow.includes('user-journey-resilience-negatif-crash.json') && workflow.includes('user-journey-resilience-crash.json'), 'crash evidence is uploaded')
 })
+
+test('every page is opened in a fresh document, so text from the previous page cannot satisfy readiness', () => {
+  const buka = script.split('\n').find((l) => l.includes('const buka = async'))
+  assert.match(buka ?? '', /page\.goto\(APP \+ rute,[\s\S]*?await page\.reload\([\s\S]*?await cangkang\(page\)/, 'a hash-only goto keeps the old page on screen while the new one loads')
+})
