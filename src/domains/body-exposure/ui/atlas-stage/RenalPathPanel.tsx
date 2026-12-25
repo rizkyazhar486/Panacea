@@ -104,17 +104,17 @@ export function RenalPathPanel({ active, onStep, onBack }: RenalPathPanelProps) 
 
 /** Isi viewer untuk tingkat jalur ginjal yang sengaja kosong: alasannya, bukan bentuk pengganti. */
 /**
- * An empty level, said on the stage between the panels. On a phone Explore and Back lie over the top of the stage and the
- * sheet already carries the reason, so only the heading and the one-line rule stand here, below those controls.
+ * An empty level, said on the stage between the panels. The side panel and the phone sheet already carry the reason, so
+ * it is repeated here only when that panel is closed (`reason`). On a phone the text starts below Explore and Back.
  */
-export function RenalEmptyStage({ step, clearance }: { step: RenalStep; clearance?: { left: number; right: number } }) {
+export function RenalEmptyStage({ step, clearance, reason }: { step: RenalStep; clearance?: { left: number; right: number }; reason: boolean }) {
   return (
     <div role="status" data-renal-empty={step.id} lang="id"
       style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: clearance ? 'center' : 'start center', padding: clearance ? `72px ${clearance.right}px 24px ${clearance.left}px` : '164px 24px 0' }}>
       <div style={{ maxWidth: 420, textAlign: 'center' }}>
         <div style={{ ...eyebrow, color: TONE.sim }}>Belum ada aset layak</div>
         <div style={{ fontSize: 18, fontWeight: 800, color: TONE.text, marginTop: 6 }}>{step.label}</div>
-        {clearance && <p style={paragraph}>{step.note}</p>}
+        {reason && <p style={paragraph}>{step.note}</p>}
         <p style={{ ...paragraph, fontSize: 12 }}>Tingkat ini sengaja dikosongkan. Tidak ada bentuk pengganti dari organ lain.</p>
       </div>
     </div>

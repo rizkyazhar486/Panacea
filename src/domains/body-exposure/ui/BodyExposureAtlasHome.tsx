@@ -577,7 +577,7 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
       inspectorBody: renalPanel,
     }),
     ...(renalGap && {
-      viewer: <RenalEmptyStage step={renalGap} clearance={isDesktop ? WIDE_CLEARANCE : undefined} />,
+      viewer: <RenalEmptyStage step={renalGap} clearance={isDesktop ? WIDE_CLEARANCE : undefined} reason={isDesktop && !isSidePanelOpen} />,
       rail: null,
       regionChips: null,
       referenceChip: <span data-scale-provenance style={{ display: 'block', fontSize: 11, color: TONE.dim }}>Jalur ginjal · tingkat ini kosong</span>,
