@@ -1,0 +1,650 @@
+{
+  "schema": "panaceamed-f2-home-performance-evidence-v1",
+  "date": "2026-12-25",
+  "status": "SCOPED_LOCAL_EVIDENCE_NOT_CI_TIMING_ACCEPTANCE",
+  "repositoryBase": "#3555 head bc9b957; merged main 61d433c identical tree before performance corrections",
+  "method": "Actual Vite production builds and fresh synthetic loopback API, cold Chromium contexts, mobile 390x844 CPU throttle4, fixed 2500ms settle, ten paired alternating variant order. Same route and date readiness observed; no external request. Device and CPU distribution differ from CI and real users. No sampling, threshold or resource ratchet changes.",
+  "pairedValidSamples": 20,
+  "pairedTbtWins": 9,
+  "summary": {
+    "before": {
+      "tbtMs": 444.5,
+      "lcpMs": 1048.0,
+      "cls": 0.062,
+      "bytesJs": 301375.0,
+      "bytesTotal": 634569.0,
+      "requests": 68.0,
+      "worstTbtMs": 554,
+      "worstLcpMs": 1200,
+      "atlasRequestsTotal": 22,
+      "hiddenAtlasMountedContexts": 10
+    },
+    "after": {
+      "tbtMs": 361.5,
+      "lcpMs": 1062.0,
+      "cls": 0.062,
+      "bytesJs": 301606.0,
+      "bytesTotal": 470502.0,
+      "requests": 66.0,
+      "worstTbtMs": 482,
+      "worstLcpMs": 1884,
+      "atlasRequestsTotal": 0,
+      "hiddenAtlasMountedContexts": 0
+    }
+  },
+  "pairs": [
+    {
+      "pair": 0,
+      "beforeTbtMs": 463,
+      "afterTbtMs": 396,
+      "beforeLcpMs": 1064,
+      "afterLcpMs": 1184,
+      "beforeAtlasRequests": 3,
+      "afterAtlasRequests": 0
+    },
+    {
+      "pair": 1,
+      "beforeTbtMs": 426,
+      "afterTbtMs": 454,
+      "beforeLcpMs": 972,
+      "afterLcpMs": 1180,
+      "beforeAtlasRequests": 2,
+      "afterAtlasRequests": 0
+    },
+    {
+      "pair": 2,
+      "beforeTbtMs": 415,
+      "afterTbtMs": 378,
+      "beforeLcpMs": 984,
+      "afterLcpMs": 964,
+      "beforeAtlasRequests": 2,
+      "afterAtlasRequests": 0
+    },
+    {
+      "pair": 3,
+      "beforeTbtMs": 370,
+      "afterTbtMs": 320,
+      "beforeLcpMs": 1032,
+      "afterLcpMs": 952,
+      "beforeAtlasRequests": 2,
+      "afterAtlasRequests": 0
+    },
+    {
+      "pair": 4,
+      "beforeTbtMs": 519,
+      "afterTbtMs": 482,
+      "beforeLcpMs": 1200,
+      "afterLcpMs": 1188,
+      "beforeAtlasRequests": 2,
+      "afterAtlasRequests": 0
+    },
+    {
+      "pair": 5,
+      "beforeTbtMs": 554,
+      "afterTbtMs": 324,
+      "beforeLcpMs": 1144,
+      "afterLcpMs": 900,
+      "beforeAtlasRequests": 2,
+      "afterAtlasRequests": 0
+    },
+    {
+      "pair": 6,
+      "beforeTbtMs": 491,
+      "afterTbtMs": 348,
+      "beforeLcpMs": 1184,
+      "afterLcpMs": 1884,
+      "beforeAtlasRequests": 2,
+      "afterAtlasRequests": 0
+    },
+    {
+      "pair": 7,
+      "beforeTbtMs": 484,
+      "afterTbtMs": 360,
+      "beforeLcpMs": 1116,
+      "afterLcpMs": 1096,
+      "beforeAtlasRequests": 2,
+      "afterAtlasRequests": 0
+    },
+    {
+      "pair": 8,
+      "beforeTbtMs": 389,
+      "afterTbtMs": 357,
+      "beforeLcpMs": 1008,
+      "afterLcpMs": 924,
+      "beforeAtlasRequests": 2,
+      "afterAtlasRequests": 0
+    },
+    {
+      "pair": 9,
+      "beforeTbtMs": 412,
+      "afterTbtMs": 363,
+      "beforeLcpMs": 1024,
+      "afterLcpMs": 1028,
+      "beforeAtlasRequests": 3,
+      "afterAtlasRequests": 0
+    }
+  ],
+  "visibility": {
+    "baselinePassed": 2,
+    "candidatePassed": 8,
+    "contexts": 8,
+    "initiallyHiddenBaselineMounts": 6,
+    "initiallyHiddenCandidateMounts": 0,
+    "summaryRetention": true,
+    "breakpointRetention": true,
+    "resetAfterLeavingHome": true,
+    "assetUnavailableAfterFirstLoad": true,
+    "sameDecodedImageAndSystemSelection": true,
+    "geometryRegressionPassed": 2
+  },
+  "timingContract": {
+    "requirement": "ENG-F2-05 median LCP/TBT enforced per expected page/viewport; report CLS separately",
+    "mandatoryTimingContexts": 12,
+    "mandatoryTimingMetrics": 24,
+    "lcpLimitMs": 2500,
+    "tbtLimitMs": 200,
+    "negativeControl": "Real #3554 measured 60/60 samples, 12 contexts; evaluator rejects mobile Home median TBT 215 > 200 while other 23 LCP/TBT medians pass. Existing resource ratchet unaffected.",
+    "localUnitTestsPassed": 22,
+    "actualLocalEnforcement": {
+      "exit": 1,
+      "sampleCount": 60,
+      "contexts": 12,
+      "resourceRatchetPassed": true,
+      "timingMetricsChecked": 24,
+      "timingPass": 17,
+      "timingFailures": [
+        {
+          "kunci": "mobile-390x844/landing-anonim",
+          "metrik": "tbtMs",
+          "jenis": "melebihi",
+          "terukur": 258,
+          "batas": 200
+        },
+        {
+          "kunci": "mobile-390x844/beranda-pasien",
+          "metrik": "tbtMs",
+          "jenis": "melebihi",
+          "terukur": 418,
+          "batas": 200
+        },
+        {
+          "kunci": "mobile-390x844/harian",
+          "metrik": "tbtMs",
+          "jenis": "melebihi",
+          "terukur": 383,
+          "batas": 200
+        },
+        {
+          "kunci": "mobile-390x844/chatbot",
+          "metrik": "tbtMs",
+          "jenis": "melebihi",
+          "terukur": 338,
+          "batas": 200
+        },
+        {
+          "kunci": "mobile-390x844/clinical-hub",
+          "metrik": "tbtMs",
+          "jenis": "melebihi",
+          "terukur": 379,
+          "batas": 200
+        },
+        {
+          "kunci": "mobile-390x844/health-data",
+          "metrik": "tbtMs",
+          "jenis": "melebihi",
+          "terukur": 474,
+          "batas": 200
+        },
+        {
+          "kunci": "desktop-1440x900/clinical-hub",
+          "metrik": "tbtMs",
+          "jenis": "melebihi",
+          "terukur": 345,
+          "batas": 200
+        }
+      ],
+      "interpretation": "Actual candidate production preview enforced the unchanged timing thresholds and exited nonzero. Local measurements do not establish CI acceptance; the failure is retained, not retried into a pass."
+    },
+    "latestBaselineCiTiming": {
+      "pr": 3555,
+      "head": "bc9b957",
+      "resourceRatchetPassed": true,
+      "samples": 60,
+      "contexts": 12,
+      "allReportedTimingPass": 30,
+      "allReportedTimingTotal": 36,
+      "lcpTbtPass": 18,
+      "lcpTbtTotal": 24,
+      "tbtMissesMs": {
+        "mobile Home": 290,
+        "mobile Harian": 296,
+        "mobile Chatbot": 250,
+        "mobile Clinical": 273,
+        "mobile Health Data": 243,
+        "desktop Clinical": 268
+      },
+      "interpretation": "Only Owner source changed from prior #3554; timing measurements vary across shared runners. The strict candidate keeps the original limits and records failures."
+    }
+  },
+  "limitations": [
+    "Local candidate mobile TBT median 361.5 remains above 200ms target on this environment. Exact-head CI must pass actual enforced timing before integration; do not treat relative improvement as target attainment.",
+    "LCP median nearly unchanged; maximum increased within reference threshold. No claim of uniform speedup or field performance.",
+    "External human QA EXT-F2-A remains deferred final stage."
+  ],
+  "reproduction": [
+    "Existing UX Audit Acceptance perf-audit workflow with required PERF_BASELINE and exact sample profile.",
+    "node --test scripts/qa/perf-stats.test.mjs scripts/qa/perf-audit.test.mjs scripts/qa/perf-ratchet.test.mjs",
+    "Fresh synthetic loopback API and Vite production preview: QA_OUT=/tmp/home-atlas-evidence.json node scripts/qa/home-hero-visibility.fixture.mjs"
+  ],
+  "additionalShellExperiment": {
+    "status": "LOCAL_PAIRED_AND_REGRESSION_PASS_NOT_CI_ACCEPTANCE",
+    "method": "Separate actual production-build paired experiment atop atlas/timing candidate before and after removing unused Shell height producer. Same synthetic loopback and fixed observation window, six alternating pairs per four contexts, desktop CPU1/mobile CPU4. All 48 valid. Existing command navigation ref preserved; only legacy no-live-consumer CSS offset now uses its existing fallback.",
+    "rootCause": "Common route source profile mapped forced layout to obsolete Shell header measurement. Source grep found no current rendered consumer; DailyQuote uses normal document flow, not the former fixed overlay.",
+    "contexts": [
+      {
+        "route": "beranda-pasien",
+        "width": 390,
+        "pairedTbtWins": 6,
+        "pairs": 6,
+        "before": {
+          "lcpMs": {
+            "median": 1164,
+            "maks": 1508,
+            "n": 6
+          },
+          "tbtMs": {
+            "median": 439.5,
+            "maks": 755,
+            "n": 6
+          },
+          "cls": {
+            "median": 0.062173581411667435,
+            "maks": 0.062173581411667435,
+            "n": 6
+          },
+          "bytesJs": {
+            "median": 301606,
+            "maks": 301606,
+            "n": 6
+          },
+          "requests": {
+            "median": 66,
+            "maks": 67,
+            "n": 6
+          }
+        },
+        "after": {
+          "lcpMs": {
+            "median": 1086,
+            "maks": 1320,
+            "n": 6
+          },
+          "tbtMs": {
+            "median": 347,
+            "maks": 381,
+            "n": 6
+          },
+          "cls": {
+            "median": 0.062173581411667435,
+            "maks": 0.062173581411667435,
+            "n": 6
+          },
+          "bytesJs": {
+            "median": 301482,
+            "maks": 301482,
+            "n": 6
+          },
+          "requests": {
+            "median": 66,
+            "maks": 66,
+            "n": 6
+          }
+        }
+      },
+      {
+        "route": "harian",
+        "width": 390,
+        "pairedTbtWins": 3,
+        "pairs": 6,
+        "before": {
+          "lcpMs": {
+            "median": 930,
+            "maks": 1020,
+            "n": 6
+          },
+          "tbtMs": {
+            "median": 336.5,
+            "maks": 461,
+            "n": 6
+          },
+          "cls": {
+            "median": 0.003195795647645968,
+            "maks": 0.003195795647645968,
+            "n": 6
+          },
+          "bytesJs": {
+            "median": 235461,
+            "maks": 235461,
+            "n": 6
+          },
+          "requests": {
+            "median": 42,
+            "maks": 43,
+            "n": 6
+          }
+        },
+        "after": {
+          "lcpMs": {
+            "median": 908,
+            "maks": 1060,
+            "n": 6
+          },
+          "tbtMs": {
+            "median": 335.5,
+            "maks": 395,
+            "n": 6
+          },
+          "cls": {
+            "median": 0.003195795647645968,
+            "maks": 0.003195795647645968,
+            "n": 6
+          },
+          "bytesJs": {
+            "median": 235338,
+            "maks": 235338,
+            "n": 6
+          },
+          "requests": {
+            "median": 42,
+            "maks": 43,
+            "n": 6
+          }
+        }
+      },
+      {
+        "route": "clinical-hub",
+        "width": 390,
+        "pairedTbtWins": 4,
+        "pairs": 6,
+        "before": {
+          "lcpMs": {
+            "median": 1180,
+            "maks": 1840,
+            "n": 6
+          },
+          "tbtMs": {
+            "median": 479,
+            "maks": 983,
+            "n": 6
+          },
+          "cls": {
+            "median": 0.003195795647645968,
+            "maks": 0.003195795647645968,
+            "n": 6
+          },
+          "bytesJs": {
+            "median": 501256,
+            "maks": 501256,
+            "n": 6
+          },
+          "requests": {
+            "median": 65,
+            "maks": 66,
+            "n": 6
+          }
+        },
+        "after": {
+          "lcpMs": {
+            "median": 1110,
+            "maks": 1432,
+            "n": 6
+          },
+          "tbtMs": {
+            "median": 374.5,
+            "maks": 699,
+            "n": 6
+          },
+          "cls": {
+            "median": 0.003195795647645968,
+            "maks": 0.003195795647645968,
+            "n": 6
+          },
+          "bytesJs": {
+            "median": 501145,
+            "maks": 501145,
+            "n": 6
+          },
+          "requests": {
+            "median": 65,
+            "maks": 65,
+            "n": 6
+          }
+        }
+      },
+      {
+        "route": "clinical-hub",
+        "width": 1440,
+        "pairedTbtWins": 5,
+        "pairs": 6,
+        "before": {
+          "lcpMs": {
+            "median": 120,
+            "maks": 148,
+            "n": 6
+          },
+          "tbtMs": {
+            "median": 375.5,
+            "maks": 448,
+            "n": 6
+          },
+          "cls": {
+            "median": 0.0008839626736111111,
+            "maks": 0.0008839626736111111,
+            "n": 6
+          },
+          "bytesJs": {
+            "median": 702398,
+            "maks": 702398,
+            "n": 6
+          },
+          "requests": {
+            "median": 85,
+            "maks": 87,
+            "n": 6
+          }
+        },
+        "after": {
+          "lcpMs": {
+            "median": 116,
+            "maks": 128,
+            "n": 6
+          },
+          "tbtMs": {
+            "median": 305.5,
+            "maks": 405,
+            "n": 6
+          },
+          "cls": {
+            "median": 0.0008839626736111111,
+            "maks": 0.0008839626736111111,
+            "n": 6
+          },
+          "bytesJs": {
+            "median": 702297,
+            "maks": 702297,
+            "n": 6
+          },
+          "requests": {
+            "median": 85,
+            "maks": 87,
+            "n": 6
+          }
+        }
+      }
+    ],
+    "limitations": [
+      "Harian median neutral (3/6 wins), worst LCP 1020→1060; three other median TBT improve. Local medians still exceed 200ms, so exact-head acceptance timing remains unproven.",
+      "Actual DailyQuote and standard user-journey regression pass, not proof of every untested workflow or human validation."
+    ],
+    "realRegressionEvidence": {
+      "dailyQuotePass": 112,
+      "dailyQuoteTotal": 112,
+      "userJourneyPass": 72,
+      "userJourneyTotal": 72,
+      "independentScopedReview": "APPROVED_FOR_EXACT_CI_NOT_MERGE"
+    }
+  },
+  "exactHeadCi": {
+    "pr": 3556,
+    "headPrefix": "f0720e7",
+    "ciPassed": 8,
+    "ciTotal": 9,
+    "failedWorkflow": "UX Audit Acceptance (F2) strict performance job",
+    "run": 51786865438,
+    "perfJob": 160098906224,
+    "uxJob": 160098906013,
+    "validSamples": 60,
+    "resourceRatchetPassed": true,
+    "reportedTimingPassed": 30,
+    "reportedTimingTotal": 36,
+    "mandatoryLcpTbtPassed": 18,
+    "mandatoryLcpTbtTotal": 24,
+    "tbtLimitMs": 200,
+    "tbtMissesMs": {
+      "mobile landing": 216,
+      "mobile Home": 300,
+      "mobile Harian": 261,
+      "mobile Clinical": 213,
+      "desktop Chatbot": 202,
+      "desktop Clinical": 318
+    },
+    "uxAuditPassed": true,
+    "atlasVisibilityCasesPassed": 8,
+    "atlasGeometryContextsPassed": 2,
+    "criticalRoleContextsPassed": 24,
+    "disposition": "Do not merge, F2 remains REPORTED. Timing gate correctly rejects six failures. No threshold or acceptance denominator change."
+  },
+  "nextDiagnostic": {
+    "status": "CODE_IMPLEMENTED_UNIT_TESTED_RUNTIME_PENDING",
+    "method": "Bounded CPU profile after every existing functional suite on fresh synthetic API, only after measured perf failure. Up to six exact failed contexts, no raw profiles, app-frame aggregates only. Original gate failure/rc remains intact. Diagnostic samples cannot replace acceptance samples.",
+    "localTests": "10/10 targeted tests including original audit source checks; browser profiling not executed locally.",
+    "limitation": "The sampled self-time frames identify investigation candidates, not proven causal attribution or a product timing correction."
+  },
+  "spectrumCandidate": {
+    "status": "LOCAL_VM_REGRESSION_PASS_CI_PENDING",
+    "source": "public/ui-iterations/panacea-feature-spectrum-v48.js",
+    "observedDefect": "Entire document rescanned and every anchor rewritten on unrelated DOM mutations; href/aria label/text changes can be stale. Actual CPU profiles sampled choosePalette/setTokens across affected routes.",
+    "before": "6/12 tests pass, six targeted failures. Five unrelated mutations cause five additional global scans and repeated anchor token writes; href-less decorated anchors also remain stale after full or nested reinserted scans.",
+    "after": "12/12 tests pass including five original percent-decode tests. Incrementally batch affected links; initial/history full paint retained; same-origin palette semantics preserved; externalized/href-less anchor loses only owned decoration, including simultaneous navigation and nested reinsertion. Native browser fixture and real measured performance not yet executed.",
+    "nextDiagnostic": "Compare preceding exact candidate 0a2d12a vs spectrum change on same runner, same preregistered six contexts and paired design, separately profile six. No threshold/sample change, no acceptance credit.",
+    "unitTests": "16/16 including four prior paired diagnostic tests."
+  },
+  "diagnosticHistory": {
+    "archive": "https://github.com/rizkyazhar486/Panacea/blob/bf87f17a3f72f330a9cdf136a2bb695c8b4777ee/docs/alpha/F2_HOME_PERFORMANCE_EVIDENCE.json",
+    "note": "The archived exact revision retains the complete first matched sample rows and profile summaries, plus all earlier measured failures. Runner variance remains a residual risk; the official gate is unchanged.",
+    "officialExactMeasurePasses": [
+      {
+        "head": "ba08827529aa83023a242bb13c58f4ccc0f58865",
+        "run": 51791590351,
+        "job": 160127005232,
+        "runner": "AWS us-east-1",
+        "mandatoryPassed": 24,
+        "mandatoryTotal": 24,
+        "validSamples": 60,
+        "note": "checkout-only cancellation 160113976803 retried once; no tests executed before cancellation"
+      },
+      {
+        "head": "0a2d12aa5d67f76720d1bb082c161a95ca623af4",
+        "run": 51798543653,
+        "job": 160136115859,
+        "runner": "Azure westus2",
+        "mandatoryPassed": 24,
+        "mandatoryTotal": 24,
+        "validSamples": 60
+      },
+      {
+        "head": "bf87f17a3f72f330a9cdf136a2bb695c8b4777ee",
+        "run": 51800764024,
+        "job": 160143193403,
+        "runner": "Azure westcentralus",
+        "mandatoryPassed": 24,
+        "mandatoryTotal": 24,
+        "validSamples": 60
+      }
+    ],
+    "matchedRouteOrder": [
+      "mobile landing",
+      "mobile Home",
+      "mobile Harian",
+      "mobile Clinical",
+      "desktop Chatbot",
+      "desktop Clinical"
+    ],
+    "pairedInvestigations": [
+      {
+        "base": "61d433c774ee40a651239e7005998e3e2cd5ca1b",
+        "candidate": "0a2d12aa5d67f76720d1bb082c161a95ca623af4",
+        "run": 51798543653,
+        "job": 160136115557,
+        "artifact": 17853748660,
+        "validSamples": 36,
+        "expectedSamples": 36,
+        "profilesCompleted": 5,
+        "profilesExpected": 6,
+        "jobStatus": "FAILURE: desktop Clinical profile blocked",
+        "baseTbtMs": [
+          86,
+          299,
+          239,
+          258,
+          284,
+          338
+        ],
+        "candidateTbtMs": [
+          84,
+          212,
+          164,
+          186,
+          421,
+          229
+        ],
+        "misses": 3,
+        "interpretation": "Product improvements in Home/Harian/Clinical, desktop Chatbot mixed/regressed; no acceptance credit."
+      },
+      {
+        "base": "0a2d12aa5d67f76720d1bb082c161a95ca623af4",
+        "candidate": "bf87f17a3f72f330a9cdf136a2bb695c8b4777ee",
+        "run": 51800764024,
+        "job": 160143193763,
+        "artifact": 17855086395,
+        "validSamples": 36,
+        "expectedSamples": 36,
+        "profilesCompleted": 6,
+        "profilesExpected": 6,
+        "jobStatus": "SUCCESS: diagnostic complete, four candidate timing misses",
+        "baseTbtMs": [
+          132,
+          278,
+          239,
+          280,
+          180,
+          259
+        ],
+        "candidateTbtMs": [
+          131,
+          280,
+          238,
+          280,
+          151,
+          286
+        ],
+        "misses": 4,
+        "interpretation": "Spectrum correctness fix, not broad timing improvement. Desktop Chatbot improved all three pairs. Desktop Clinical body3dQuality frames k/H sampled 168981/116164 us; source mapping required. Profiles not acceptance timing.",
+        "rawJsonSha256": "241ae548b9fafa6d6bb0788365509ca9de4cdb60b90d920012222de8dca954dc",
+        "retention": "Raw synthetic JSON also retained separately from the integration diff; hash verifies the original artifact."
+      }
+    ],
+    "method": "Both investigations pre-registered six contexts, 3 alternating cold pairs, same runner and synthetic API; 4x mobile/1x desktop CPU, 2500 ms settle, separate candidate profiles. Raw artifact references are exact. Shared API warm-state, runner/CPU variation and blocking external/model requests differ from official timing. No absolute or field claim.",
+    "disposition": "Temporary paired measurement code retired after both artifacts; original strict official timing/resource gates, native regression and permanent failure-only profiler remain active. F2 REPORTED; no status promotion."
+  }
+}

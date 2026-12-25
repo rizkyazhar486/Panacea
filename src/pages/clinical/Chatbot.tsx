@@ -1,8 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { simpanTeks } from '../../lib/unduh'
 import { hariIni } from '../../lib/tanggal'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useStore, uid } from '../../lib/store'
+import { ASK_SESSION_KEY, askDraftBuffer, askDraftScope, currentAskDraftSession, removeLegacyAskDraft } from '../../shared/hooks/askPanaceaDraft'
 import { Card, Button, Badge } from '../../components/ui'
 import { IconSend, IconSparkle, IconChat } from '../../components/icons'
 import { LogoMark } from '../../components/Logo'
@@ -175,6 +176,8 @@ function autoObjective(messages: ChatMessage[], latest?: PatientContext['latestV
   return lines.join('\n')
 }
 
+const EMPTY_CHAT: ChatMessage[] = []
+
 const QUICK_REPLIES = ['Explain in more detail', 'Provide alternative management options', 'What supporting tests are recommended?', 'What red flags should I watch for?']
 
 /** `embedded`: rendered inside the floating Eden panel, so it fills the panel instead of the page. */
@@ -182,8 +185,35 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
   const store = useStore()
   const { state, activePatient, setChat, saveRecord } = store
   const nav = useNavigate()
-  const messages = state.chats[activePatient.id] ?? []
+  const messages = state.chats[activePatient.id] ?? EMPTY_CHAT
   const [input, setInput] = useState('')
+  const location = useLocation()
+  const askScope = askDraftScope(store.account, activePatient.id)
+  const priorAskScope = useRef(askScope)
+  useLayoutEffect(() => {
+    if (priorAskScope.current !== askScope) {
+      priorAskScope.current = askScope
+      setInput('')
+    }
+    removeLegacyAskDraft()
+    // The embedded Eden panel is not the routed destination.
+    if (embedded || location.pathname !== '/chatbot') return
+    if (!currentAskDraftSession(askScope)) { askDraftBuffer.clear(); setInput(''); return }
+    askDraftBuffer.discardForScope(askScope)
+    const nonce = location.state?.askDraftId
+    if (typeof nonce !== 'string') return
+    const pending = askDraftBuffer.take(askScope, nonce)
+    // StrictMode may run this effect again; an empty buffer never erases the draft.
+    if (pending !== null) setInput(pending)
+  }, [askScope, embedded, location.key, location.pathname, location.state])
+  useLayoutEffect(() => {
+    const onSessionChange = (event: StorageEvent) => {
+      if (event.key !== ASK_SESSION_KEY && event.key !== null) return
+      if (!currentAskDraftSession(askScope)) { askDraftBuffer.clear(); setInput('') }
+    }
+    window.addEventListener('storage', onSessionChange)
+    return () => window.removeEventListener('storage', onSessionChange)
+  }, [askScope])
   const [busy, setBusy] = useState(false)
   const [drafting, setDrafting] = useState(false)
   const [error, setError] = useState('')
@@ -208,7 +238,17 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
   const [salinanLama] = useState(() => (rs ? hitungSalinanLama() : 0))
 
   useEffect(() => { setHistory(getHistory(activePatient.id)) }, [activePatient.id])
-  useEffect(() => { scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' }) }, [messages, busy, consulting])
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    // An empty or newly reset chat introduces the user at the top. Only
+    // ongoing work or a conversation should follow the latest content.
+    if (messages.length === 0 && !busy && !consulting) {
+      el.scrollTo({ top: 0, behavior: 'instant' })
+      return
+    }
+    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
+  }, [activePatient.id, messages, busy, consulting])
   useEffect(() => { if (backendEnabled) api.health().then((h) => h.aiConsultPnc && setPrice(h.aiConsultPnc)).catch(() => {}) }, [])
   useEffect(() => { return () => { window.speechSynthesis?.cancel() } }, [])
   useEffect(() => {

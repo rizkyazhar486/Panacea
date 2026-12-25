@@ -427,8 +427,8 @@
         "ENG-CI-02"
       ],
       "status": "PASS",
-      "statusSha": "f6dd71855b0555be10ba8d74f7aa05aa0d1fbbdb",
-      "statusNote": "PASS on main f6dd7185: ux-audit job 120391192973 (run 39946759961) measured teksDiukur 3253, gagal 0, gagalRuangWarna 0, gagalMobileTerang 0 against KONTRAS_BASELINE 0/0 (#2706); kontras-ukur.fixture (9 paired cases incl. 2.4:1 green-on-white) ran in the same job. CAVEAT kept: 1499 gradient/image-backed elements are unmeasurable and 16 backgrounds unresolved; passing measured text is not a claim that every page meets AA."
+      "statusSha": "57b4e7549824fdd788f53fe2bd7271903391a64c",
+      "statusNote": "PASS on main f6dd7185: ux-audit job 120391192973 (run 39946759961) measured teksDiukur 3253, gagal 0, gagalRuangWarna 0, gagalMobileTerang 0 against KONTRAS_BASELINE 0/0 (#2706); kontras-ukur.fixture (9 paired cases incl. 2.4:1 green-on-white) ran in the same job. CAVEAT kept: 1499 gradient/image-backed elements are unmeasurable and 16 backgrounds unresolved; passing measured text is not a claim that every page meets AA. Fresh main run 51822923282 job 160213815976: 2364 measured, zero contrast failures/colour-space failures/mobile-light failures, 630 automatic unknowns, zero unresolved backgrounds; nine paired contrast fixtures including negative passed. Prior scoped rendered inventories 630/630 patient and 496/496 roles remain separate; not full WCAG."
     },
     {
       "id": "ENG-F2-02",
@@ -458,8 +458,8 @@
         "ENG-CI-02"
       ],
       "status": "PASS",
-      "statusSha": "f6dd71855b0555be10ba8d74f7aa05aa0d1fbbdb",
-      "statusNote": "PASS on main f6dd7185: axe-audit in ux-audit job 120391192973 (run 39946759961): 0 serious/critical nodes, incompleteTotal 0 (AXE_BASELINE incompleteTotal 0); axe-ratchet.test.mjs ran in build job 120391193192 (run 39946759973, runs every scripts/qa/*.test.mjs). axe covers only part of accessibility; manual assistive-tech QA is a deferred final-stage gate (EXT-F2-A)."
+      "statusSha": "57b4e7549824fdd788f53fe2bd7271903391a64c",
+      "statusNote": "PASS on main f6dd7185: axe-audit in ux-audit job 120391192973 (run 39946759961): 0 serious/critical nodes, incompleteTotal 0 (AXE_BASELINE incompleteTotal 0); axe-ratchet.test.mjs ran in build job 120391193192 (run 39946759973, runs every scripts/qa/*.test.mjs). axe covers only part of accessibility; manual assistive-tech QA is a deferred final-stage gate (EXT-F2-A). Fresh main run 51822923282 job 160213815976: axe 36 contexts, zero serious/critical/incomplete; original negative controls unchanged."
     },
     {
       "id": "ENG-F2-03",
@@ -488,8 +488,8 @@
         "ENG-CI-02"
       ],
       "status": "PASS",
-      "statusSha": "f6dd71855b0555be10ba8d74f7aa05aa0d1fbbdb",
-      "statusNote": "PASS on main f6dd7185: keyboard-audit in ux-audit job 120391192973 (run 39946759961): 18 measurements, 0 without focus indicator, 0 invisible, 0 trapped, 0 missing stop; keyboard-analisis.test.mjs ran in build job 120391193192 (run 39946759973, runs every scripts/qa/*.test.mjs). Real screen-reader/keyboard judgment stays EXT-F2-A."
+      "statusSha": "57b4e7549824fdd788f53fe2bd7271903391a64c",
+      "statusNote": "PASS on main f6dd7185: keyboard-audit in ux-audit job 120391192973 (run 39946759961): 18 measurements, 0 without focus indicator, 0 invisible, 0 trapped, 0 missing stop; keyboard-analisis.test.mjs ran in build job 120391193192 (run 39946759973, runs every scripts/qa/*.test.mjs). Real screen-reader/keyboard judgment stays EXT-F2-A. Fresh main run 51822923282 job 160213815976: keyboard 18 contexts zero invisible/missing indicators/traps/missing stops; targeted keyboard and user-journey fixtures passed; EXT-F2-A remains deferred."
     },
     {
       "id": "ENG-F2-04",
@@ -518,8 +518,8 @@
         "ENG-CI-02"
       ],
       "status": "PASS",
-      "statusSha": "f6dd71855b0555be10ba8d74f7aa05aa0d1fbbdb",
-      "statusNote": "PASS on main f6dd7185: screenshot-regresi gate against SCREENSHOT_GRID_BASELINE in ux-audit job 120391192973 (run 39946759961) (36 measurements); screenshot-grid.test.mjs ran in build job 120391193192 (run 39946759973, runs every scripts/qa/*.test.mjs). Coarse luminance grid, not pixel-perfect visual review."
+      "statusSha": "57b4e7549824fdd788f53fe2bd7271903391a64c",
+      "statusNote": "PASS on main f6dd7185: screenshot-regresi gate against SCREENSHOT_GRID_BASELINE in ux-audit job 120391192973 (run 39946759961) (36 measurements); screenshot-grid.test.mjs ran in build job 120391193192 (run 39946759973, runs every scripts/qa/*.test.mjs). Coarse luminance grid, not pixel-perfect visual review. Fresh main run 51822923282 job 160213815976: screenshot 36 contexts, zero retries, fixed grid comparison passed; no baselines weakened."
     },
     {
       "id": "ENG-F2-05",
@@ -548,8 +548,8 @@
         "ENG-CI-02"
       ],
       "status": "PASS",
-      "statusSha": "f6dd71855b0555be10ba8d74f7aa05aa0d1fbbdb",
-      "statusNote": "PASS on main f6dd7185: perf-audit job 120391192556 (run 39946759961) success; perf-audit.test.mjs and perf-stats.test.mjs ran in build job 120391193192 (run 39946759973, runs every scripts/qa/*.test.mjs). Budgets are those in the repo scripts, measured on a shared CI runner."
+      "statusSha": "57b4e7549824fdd788f53fe2bd7271903391a64c",
+      "statusNote": "PASS on main f6dd7185: perf-audit job 120391192556 (run 39946759961) success; perf-audit.test.mjs and perf-stats.test.mjs ran in build job 120391193192 (run 39946759973, runs every scripts/qa/*.test.mjs). Budgets are those in the repo scripts, measured on a shared CI runner. Fresh main run 51822923282 job 160213815780: actual strict LCP/TBT median gate 24/24, all 36 timing/CLS reports within budget, 60 valid samples, resource 12/12; N=5, six routes by two viewports, cold contexts and mobile CPU4. Earlier measured failures retained in legacy F2 evidence and PR #3556; runner variability, not field evidence. Exact PR Validate 993/993 and perf fixture negative controls passed."
     },
     {
       "id": "ENG-D7-01",

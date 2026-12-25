@@ -22,14 +22,23 @@
     // role="button"/tabindex target: the click opens the interpretation
     // dialog on top of the control instead of (or as well as) activating it,
     // and the dialog then blocks every click underneath until closed.
+    // A label's descendants contribute the accessible name and native hit
+    // target of its control. They must not acquire an independent button.
+    'label',
     'button',
     'a',
+    '[role="checkbox"]',
+    '[role="radio"]',
+    '[role="switch"]',
+    '[role="combobox"]',
+    '[role="option"]',
+    '[role="slider"]',
+    '[role="menuitem"]',
     '[role="button"]',
     '[role="tab"]',
     'summary',
   ].join(',')
 
-  const originals = new WeakMap()
   let scheduled = false
   let dialog = null
   let dialogCopy = null
@@ -52,8 +61,6 @@
 
   function decorate(el) {
     if (!isEligible(el) || el.dataset.pmdVisualFirst === VERSION) return
-    const text = textOf(el)
-    originals.set(el, text)
     el.dataset.pmdVisualFirst = VERSION
     el.dataset.pmdHasContext = 'true'
     el.classList.add('pmd-vf-copy')
@@ -104,7 +111,9 @@
   }
 
   function openContext(el) {
-    const text = originals.get(el) || textOf(el)
+    // React may reuse a decorated node for a different item. Interpret its
+    // current text content, not an earlier snapshot of that node.
+    const text = textOf(el)
     if (!text) return
     const modal = ensureDialog()
     if (dialogCopy) dialogCopy.textContent = text

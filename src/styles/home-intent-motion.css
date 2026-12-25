@@ -43,7 +43,7 @@
 
 .panacea-intent-action--primary {
   background: linear-gradient(135deg, #00bf63, #009e52) !important;
-  color: #ffffff !important;
+  color: #071b10 !important;
   border-color: rgba(0, 191, 99, 0.4) !important;
   box-shadow: 0 4px 16px rgba(0, 191, 99, 0.25) !important;
   font-weight: 700 !important;
@@ -57,7 +57,7 @@
 
 .panacea-intent-action--primary .panacea-intent-action__icon {
   background: rgba(255, 255, 255, 0.22) !important;
-  color: #ffffff !important;
+  color: #071b10 !important;
 }
 
 .panacea-intent-action {

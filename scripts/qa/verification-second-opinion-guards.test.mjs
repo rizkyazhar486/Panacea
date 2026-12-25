@@ -23,12 +23,25 @@ test('Verification disables role switching, local approvals, and notifyUser when
   assert.match(verification, /role="alert"/)
 })
 
-test('Editor and Marketplace handle unavailable AI review honestly', () => {
-  for (const src of [editor, marketplace]) {
-    assert.match(src, /try\s*\{\s*const review = await verifyMaterial\(/)
-    assert.match(src, /catch\s*\{/)
-    assert.doesNotMatch(src, /Claude AI/)
-  }
+test('Editor exports full unpublished draft without pretending live verification is implemented', () => {
+  assert.doesNotMatch(editor, /verifyMaterial|setMaterialAIReview|Upload to Verifier|Claude AI/)
+  assert.match(editor, /if \(backendEnabled \|\| modeRumahSakit\(\) \|\| !completeDraft\) return/)
+  assert.match(editor, /formatEditorDraft\(\{ title, specialty,[^\n]*body \}\)/)
+  assert.match(editor, /if \(!canExport \|\| modeRumahSakit\(\)\)/)
+  assert.match(editor, /h\.deploymentProfile === 'public'/)
+  assert.doesNotMatch(editor, /setBody\(''\)/)
+  assert.match(editor, /No AI review, publication or payment occurred/)
+})
+
+test('Marketplace live mode does not offer local-only materials as genuine review or purchase', () => {
+  assert.match(marketplace, /const demoMaterials = !backendEnabled && !modeRumahSakit\(\)/)
+  assert.match(marketplace, /const listed = demoMaterials \? state\.materials\.filter/)
+  assert.match(marketplace, /if \(backendEnabled \|\| modeRumahSakit\(\)\) return/)
+  assert.match(marketplace, /demoMaterials && <UploadPanel/)
+  assert.match(marketplace, /DEMO SUMMARY ONLY/)
+  assert.match(marketplace, /panaceamed-demo-reference-summary\.txt/)
+  assert.doesNotMatch(marketplace, /downloadWatermarkedPdf|Licensed to:/)
+  assert.doesNotMatch(marketplace, /verifyMaterial|setMaterialAIReview|Upload & Verify|Claude AI/)
 })
 
 test('SecondOpinion surfaces load and submit failures instead of showing an empty queue', () => {
