@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import {
-  MOLECULE_CHOICES, ORGANELLE_STYLE, SCALE_LEVELS, SPECIMENS, provenanceLine, specimenFor,
+  MOLECULE_CHOICES, ORGANELLE_STYLE, SCALE_LEVELS, SPECIMENS, moleculeChoices, provenanceLine, specimenFor,
 } from '../../src/domains/body-exposure/engine/scale/scaleLadder.ts'
 import { clinicalTests } from '../../src/domains/body-exposure/engine/scale/clinicalLinks.ts'
 import { UKURAN } from '../../src/lib/fhir.ts'
@@ -36,6 +36,29 @@ gagal('molekul-mengikuti-struktur-yang-diketuk', () => {
   // Pilihan eksplisit orang menang atas tebakan dari struktur; pilihan yang bukan molekul diabaikan.
   assert.equal(specimenFor('molecule', 'Pancreas', 'dna')?.id, 'dna')
   assert.equal(specimenFor('molecule', 'Pancreas', 'tissue-liver')?.id, 'insulin')
+})
+
+gagal('protein-milik-organ-ditawarkan-hanya-di-organ-itu', () => {
+  const pertama = (n: string | null) => moleculeChoices(n)[0]
+  // Nama persis dari indeks atlas (bodyIndex.gen.ts).
+  for (const [struktur, protein, terbuka] of [
+    ['Kidney', 'renin', 'atp'], ['Pancreas', 'amylase', 'insulin'], ['Soleus muscle', 'myoglobin', 'actin'], ['Left ventricle', 'myoglobin', 'hemoglobin'],
+    ['Lens', 'crystallin', 'crystallin'], ['Lacrimal gland', 'lysozyme', 'lysozyme'], ['(Accessory parotid gland)', 'lysozyme', 'lysozyme'],
+    ['Superior lobe of left lung', 'ace2', 'ace2'], ['Duodenum', 'ace2', 'ace2'],
+  ] as const) {
+    assert.equal(pertama(struktur), protein, struktur)
+    assert.equal(specimenFor('molecule', struktur)?.id, terbuka, `${struktur}: yang pertama tampil`)
+    assert.equal(specimenFor('atom', struktur, protein)?.id, protein, `${struktur}: bisa dipilih`)
+    assert.ok(SPECIMENS[protein].reference?.includes('PMID'), `${protein}: rujukan keberadaannya di organ`)
+  }
+  // Pembuluh, saraf, saluran, dan ruang otak yang meminjam nama organ tidak membuka protein organ itu.
+  for (const bukan of ['Pancreatic duct', 'Lacrimal canaliculus', 'Lacrimal bone', 'Apical vein of right lung', 'Superficial parotid nodes', 'Nerve to piriformis muscle', 'Circumflex artery of heart', 'Lateral ventricle', 'Intrarenal arteries of left kidney', 'Tonsil of cerebellum', 'Femur', null]) {
+    assert.deepEqual(moleculeChoices(bukan), MOLECULE_CHOICES, String(bukan))
+  }
+  // Pilihan di satu organ tidak terbawa ke organ yang tidak menawarkannya; pilihan bersama tetap berlaku.
+  assert.equal(specimenFor('molecule', 'Lens', 'renin')?.id, 'crystallin')
+  assert.equal(specimenFor('molecule', 'Kidney', 'crystallin')?.id, 'atp')
+  assert.equal(specimenFor('molecule', 'Lens', 'dna')?.id, 'dna')
 })
 
 gagal('setiap-spesimen-jujur-tentang-asal-dan-lisensi', () => {
@@ -72,6 +95,13 @@ gagal('berkas-aset-ada-dan-sesuai-klaim', () => {
       assert.equal(m.xyz.length, m.element.length * 3, s.id)
       assert.equal(m.chain.length, m.element.length, s.id)
       assert.ok(!m.residue.includes('HOH'), `${s.id}: air sudah dibuang`)
+      if (m.iCode !== undefined) assert.equal(m.iCode.length, m.element.length, s.id)
+      if (m.pdbId) {
+        assert.ok(s.evidence.includes(m.pdbId) && s.evidence.includes(`${m.resolutionAngstrom} Å`), `${s.id}: resolusi di kartu cocok dengan berkas`)
+        // Semua atom, bukan rangka saja: rantai samping harus ada (berkas pita di public/struktur hanya memuat rangka).
+        if (s.reference) assert.ok(m.atomName.some((a: string) => ['CG', 'SG', 'NZ'].includes(a)), `${s.id}: rantai samping ada`)
+        if (/MUTANT/.test(m.title)) assert.match(s.evidence, /differs from the natural protein/, `${s.id}: varian disebut`)
+      }
     } else {
       const glb = readFileSync(path)
       assert.equal(glb.toString('ascii', 0, 4), 'glTF', s.id)
