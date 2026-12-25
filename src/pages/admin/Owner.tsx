@@ -34,14 +34,14 @@ export function Owner() {
           title="Owner — Company Profit"
           subtitle="Panaceamed monetary summary (all revenue streams)"
         />
-        <div className="rounded-2xl bg-gradient-to-br from-[#00BF63] to-[#0b7a4b] p-5 text-white sm:p-6">
-          <div className="text-xs font-semibold uppercase tracking-wide text-white/90">Estimated Gross Revenue</div>
+        <div className="rounded-2xl bg-gradient-to-br from-[#065f46] to-[#064e3b] p-5 text-white sm:p-6">
+          <div className="text-xs font-semibold uppercase tracking-wide text-white">Estimated Gross Revenue</div>
           <div className="mt-1 break-words text-3xl font-extrabold sm:text-4xl">Rp{grossIdr.toLocaleString('en-GB')}</div>
-          <div className="mt-1 text-sm leading-relaxed text-white/90">≈ {grossPNC} PNC + Rp{consultRevenue.toLocaleString('en-GB')} consultations</div>
+          <div className="mt-1 text-sm leading-relaxed text-white">≈ {grossPNC} PNC + Rp{consultRevenue.toLocaleString('en-GB')} consultations</div>
           <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/20">
             <div className="h-full rounded-full bg-white" style={{ width: `${Math.min(100, (grossIdr / monthlyTarget) * 100)}%` }} />
           </div>
-          <div className="mt-1 text-[11px] text-white/90">Monthly target Rp{monthlyTarget.toLocaleString('en-GB')}</div>
+          <div className="mt-1 text-[11px] text-white">Monthly target Rp{monthlyTarget.toLocaleString('en-GB')}</div>
         </div>
       </Card>
 
@@ -147,16 +147,18 @@ function CompliancePanel() {
       <DoctorVerifyPanel />
 
       <Card>
-        <SectionTitle
-          icon={<IconShield size={20} />}
-          title="SATUSEHAT — Ministry of Health Interoperability"
-          subtitle="Permenkes 24/2022 · FHIR R4 data exchange"
-          right={
-            <Badge tone={sehatErr ? 'critical' : !sehat ? 'neutral' : sehat.configured ? 'brand' : 'high'}>
-              {sehatErr ? 'Unavailable' : !sehat ? (backendEnabled ? 'Loading…' : 'Offline') : sehat.configured ? 'Connected' : 'Not configured'}
-            </Badge>
-          }
-        />
+        <div data-pmd-unclamped="true">
+          <SectionTitle
+            icon={<IconShield size={20} />}
+            title="SATUSEHAT — Ministry of Health Interoperability"
+            subtitle="Permenkes 24/2022 · FHIR R4 data exchange"
+            right={
+              <Badge tone={sehatErr ? 'critical' : !sehat ? 'neutral' : sehat.configured ? 'brand' : 'high'}>
+                {sehatErr ? 'Unavailable' : !sehat ? (backendEnabled ? 'Loading…' : 'Offline') : sehat.configured ? 'Connected' : 'Not configured'}
+              </Badge>
+            }
+          />
+        </div>
         <div className="flex items-start gap-2 rounded-xl bg-neutral-50 p-3 text-sm text-neutral-600">
           <span className={`mt-0.5 h-2.5 w-2.5 shrink-0 rounded-full ${sehatErr ? 'bg-red-500' : sehat?.configured ? 'bg-brand' : 'bg-amber-400'}`} />
           <div>
@@ -522,7 +524,7 @@ function UserDirectoryPanel() {
 
           <div className="mt-4 rounded-2xl border border-brand/20 bg-brand-50/60 p-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
+              <div data-pmd-unclamped="true">
                 <div className="text-sm font-black text-ink">Pathway pertumbuhan → penjualan</div>
                 <p className="mt-0.5 max-w-2xl text-[11px] leading-relaxed text-neutral-600">
                   Milestone ini memakai jumlah akun nyata sebagai checkpoint operasional, bukan bukti product-market fit. Keputusan penjualan tetap harus membaca conversion, retention, dan revenue nyata.

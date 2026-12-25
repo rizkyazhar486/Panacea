@@ -32,6 +32,47 @@ const targets=[
  {auth:owner,route:'#/doctor-review/lab-results',marker:'text=Nurse and lab staff',role:'owner-staff'},
  ...staff.map(a=>({auth:a,route:'#/',marker:'role=heading[name="Lab result review"]',role:a.user.role}))
 ]
+// Conservative rendered contrast of the entire text box against its actual
+// gradient. The text is temporarily made transparent without changing layout.
+async function revenueContrast(label, page) {
+ assert.equal(await label.count(),1)
+ await label.scrollIntoViewIfNeeded()
+ const geometry=await label.evaluate(el=>{
+  const r=el.getBoundingClientRect(),s=getComputedStyle(el)
+  const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=1
+  const c=canvas.getContext('2d');c.fillStyle=s.webkitTextFillColor;c.fillRect(0,0,1,1)
+  return {x:Math.ceil(r.left),y:Math.ceil(r.top),width:Math.floor(r.right)-Math.ceil(r.left),height:Math.floor(r.bottom)-Math.ceil(r.top),rgba:[...c.getImageData(0,0,1,1).data],visible:el.contains(hit)&&r.top>=0&&r.bottom<=innerHeight,font:parseFloat(s.fontSize),weight:parseInt(s.fontWeight,10)}
+ })
+ assert.ok(geometry.visible&&geometry.x>=0&&geometry.width>0&&geometry.height>0&&geometry.x+geometry.width<=(page.viewportSize()?.width??0))
+ const original=await label.evaluate(el=>{const key='-webkit-text-fill-color',v=el.style.getPropertyValue(key),p=el.style.getPropertyPriority(key);el.style.setProperty(key,'transparent','important');return {v,p,hidden:getComputedStyle(el).webkitTextFillColor}})
+ let png
+ try {assert.equal(original.hidden,'rgba(0, 0, 0, 0)');png=await page.screenshot({clip:{x:geometry.x,y:geometry.y,width:geometry.width,height:geometry.height}})}
+ finally {await label.evaluate((el,{v,p})=>{const key='-webkit-text-fill-color';if(v)el.style.setProperty(key,v,p);else el.style.removeProperty(key)},original)}
+ const ratio=await page.evaluate(async({png,rgba})=>{
+  const image=new Image();image.src='data:image/png;base64,'+png;await image.decode()
+  const can=document.createElement('canvas');can.width=image.width;can.height=image.height
+  const c=can.getContext('2d');c.drawImage(image,0,0);const d=c.getImageData(0,0,can.width,can.height).data
+  const luminance=rgb=>rgb.map(x=>{x/=255;return x<=.04045?x/12.92:((x+.055)/1.055)**2.4}).reduce((a,x,i)=>a+x*[.2126,.7152,.0722][i],0)
+  let min=Infinity
+  for(let i=0;i<d.length;i+=4){const bg=[...d.slice(i,i+3)],fg=bg.map((x,j)=>rgba[j]*rgba[3]/255+x*(1-rgba[3]/255)),a=luminance(bg),b=luminance(fg);min=Math.min(min,(Math.max(a,b)+.05)/(Math.min(a,b)+.05))}
+  return min
+ },{png:png.toString('base64'),rgba:geometry.rgba})
+ assert.ok(Number.isFinite(ratio))
+ return {name:'revenue gradient',gradientRatio:ratio,threshold:geometry.font>=24||(geometry.font>=18.66&&geometry.weight>=700)?3:4.5}
+}
+// Headings and substantive status guidance must remain fully readable on mobile.
+async function visibleCopy(label) {
+ assert.equal(await label.count(),1)
+ await label.evaluate(el=>el.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}))
+ const result=await label.evaluate(el=>{
+  const range=document.createRange();range.selectNodeContents(el)
+  const rects=[...range.getClientRects()].filter(r=>r.width>0&&r.height>0)
+  const contained=rects.every(r=>r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight&&el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)))
+  return {lines:rects.length,visible:rects.length>0&&contained}
+ })
+ return {name:'full owner copy',...result}
+}
 const axeSource=readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'),'utf8')
 const browser=await chromium.launch({headless:true,args:['--no-sandbox']}),rows=[]
 const selected=process.env.ROLE_SURFACE?targets.filter(t=>t.role===process.env.ROLE_SURFACE):targets;assert.equal(selected.length,1,'run exactly one role with fresh synthetic API')
@@ -52,6 +93,14 @@ try{for(const t of selected)for(const width of [390,1440])for(const theme of ['l
 
  const checks=[]
  if(t.role==='owner'){
+  const revenue=page.getByText('Estimated Gross Revenue',{exact:true}).locator('..')
+  assert.equal(await revenue.count(),1)
+  for(const label of [revenue.getByText('Estimated Gross Revenue',{exact:true}),revenue.locator('div').filter({hasText:/^Rp[\d,]+$/}),revenue.getByText(/^≈ /),revenue.getByText(/^Monthly target Rp/)]){
+   checks.push(await revenueContrast(label,page))
+  }
+  for(const label of [page.getByText('SATUSEHAT — Ministry of Health Interoperability',{exact:true}),page.getByText(/^Milestone ini memakai jumlah akun nyata sebagai checkpoint operasional/)]){
+   checks.push(await visibleCopy(label))
+  }
   const badge=page.getByText('Berikutnya',{exact:true});await badge.waitFor({state:'visible'});checks.push({name:'current milestone',ratio:await ratio(badge)})
   const guidance=page.getByText('Pastikan onboarding, aktivasi fitur inti, dan alasan pengguna kembali sudah terlihat.',{exact:true});await guidance.waitFor({state:'visible'});checks.push({name:'milestone guidance',ratio:await ratio(guidance)})
   const link=page.locator('a[href="#/owner-analytics"]').filter({hasText:'Open Owner Analytics'});checks.push({name:'owner analytics',height:(await link.boundingBox()).height})
@@ -92,11 +141,12 @@ for(const row of rows){
   assert.equal(row.labelTargets.length,8)
   assert.ok(row.labelTargets.every(t=>t.height>=44&&t.width>=44))
   assert.equal(row.checks.length,5)
- }else if(row.surface==='owner')assert.equal(row.checks.length,3)
+ }else if(row.surface==='owner')assert.equal(row.checks.length,9)
  else assert.equal(row.checks.length,['doctor-lab-review','owner-staff'].includes(row.surface)?10:7)
  if(row.width===390)assert.ok(row.geometry.small.every(c=>row.surface==='doctor-checklist'&&c.tag==='INPUT'&&c.type==='checkbox'&&c.labelTarget),JSON.stringify(row.geometry.small))
  for(const c of row.checks){
   if('ratio'in c)assert.ok(typeof c.ratio==='number'&&c.ratio>=4.5,JSON.stringify(c))
+  if('gradientRatio'in c)assert.ok(c.gradientRatio>=c.threshold,JSON.stringify(c))
   if('height'in c)assert.ok(c.height>=44,JSON.stringify(c))
   if('visible'in c)assert.equal(c.visible,true,JSON.stringify(c))
  }
