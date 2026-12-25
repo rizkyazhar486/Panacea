@@ -530,633 +530,6 @@
     "localTests": "10/10 targeted tests including original audit source checks; browser profiling not executed locally.",
     "limitation": "The sampled self-time frames identify investigation candidates, not proven causal attribution or a product timing correction."
   },
-  "infrastructureRetryCi": {
-    "head": "ba08827529aa83023a242bb13c58f4ccc0f58865",
-    "run": 51791590351,
-    "initialJob": 160113976803,
-    "initialOutcome": "checkout timeout before tests",
-    "retryJob": 160127005232,
-    "workflowsPassed": 9,
-    "workflowsTotal": 9,
-    "timingPassed": 24,
-    "timingTotal": 24,
-    "allReportedBudgetsPassed": 36,
-    "allReportedBudgetsTotal": 36,
-    "validSamples": 60,
-    "resourceRatchetPassed": true,
-    "tbtMsMobile": [
-      128,
-      140,
-      122,
-      85,
-      104,
-      86
-    ],
-    "tbtMsDesktop": [
-      0,
-      31,
-      0,
-      36,
-      126,
-      0
-    ],
-    "routeOrder": [
-      "landing",
-      "Home",
-      "Harian",
-      "Chatbot",
-      "Clinical",
-      "Health Data"
-    ],
-    "limitation": "Unchanged product had actually failed earlier on Azure westus3; passing runner AWS us-east-1 with same image. Runner is confounder, no causal proof or F2 closure. No rerun of measured failure."
-  },
-  "matchedRunnerDiagnosis": {
-    "status": "COMPLETE_PAIRED_MEASUREMENT_PROFILE_PARTIAL_NOT_ACCEPTANCE",
-    "run": 51798543653,
-    "job": 160136115557,
-    "artifact": 17853748660,
-    "outcome": "FAILURE: five of six candidate CPU profiles completed; desktop Clinical blocked",
-    "base": "61d433c774ee40a651239e7005998e3e2cd5ca1b",
-    "candidate": "0a2d12aa5d67f76720d1bb082c161a95ca623af4",
-    "method": "six historical TBT failures fixed from f0720e7; 3 interleaved cold pairs, 4x mobile CPU, 1x desktop, 2500ms settle, same runner and synthetic API; external/model requests blocked equally; profiles sampled separately (not timing evidence)",
-    "host": {
-      "cpuModel": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
-      "logicalCpus": 4,
-      "availableParallelism": 4,
-      "loadAtStart": 1.72
-    },
-    "summary": {
-      "expectedSamples": 36,
-      "receivedSamples": 36,
-      "invalidKeys": 0,
-      "complete": true,
-      "summaries": [
-        {
-          "context": "mobile-390x844/landing-anonim",
-          "previousTbtMs": 216,
-          "validPairs": 3,
-          "expectedPairs": 3,
-          "aggregate": {
-            "lcpMs": {
-              "base": 580,
-              "candidate": 588,
-              "medianPairedDelta": -32,
-              "candidateBelowOrEqualBudget": true,
-              "candidateBetterPairs": 2
-            },
-            "tbtMs": {
-              "base": 86,
-              "candidate": 84,
-              "medianPairedDelta": -7,
-              "candidateBelowOrEqualBudget": true,
-              "candidateBetterPairs": 2
-            },
-            "cls": {
-              "base": 0,
-              "candidate": 0,
-              "medianPairedDelta": 0,
-              "candidateBelowOrEqualBudget": true,
-              "candidateBetterPairs": 0
-            }
-          }
-        },
-        {
-          "context": "mobile-390x844/beranda-pasien",
-          "previousTbtMs": 300,
-          "validPairs": 3,
-          "expectedPairs": 3,
-          "aggregate": {
-            "lcpMs": {
-              "base": 1248,
-              "candidate": 764,
-              "medianPairedDelta": -436,
-              "candidateBelowOrEqualBudget": true,
-              "candidateBetterPairs": 3
-            },
-            "tbtMs": {
-              "base": 299,
-              "candidate": 212,
-              "medianPairedDelta": -70,
-              "candidateBelowOrEqualBudget": false,
-              "candidateBetterPairs": 3
-            },
-            "cls": {
-              "base": 0.062173581411667435,
-              "candidate": 0.062173581411667435,
-              "medianPairedDelta": 0,
-              "candidateBelowOrEqualBudget": true,
-              "candidateBetterPairs": 0
-            }
-          }
-        },
-        {
-          "context": "mobile-390x844/harian",
-          "previousTbtMs": 261,
-          "validPairs": 3,
-          "expectedPairs": 3,
-          "aggregate": {
-            "lcpMs": {
-              "base": 664,
-              "candidate": 668,
-              "medianPairedDelta": 20,
-              "candidateBelowOrEqualBudget": true,
-              "candidateBetterPairs": 1
-            },
-            "tbtMs": {
-              "base": 239,
-              "candidate": 164,
-              "medianPairedDelta": -85,
-              "candidateBelowOrEqualBudget": true,
-              "candidateBetterPairs": 3
-            },
-            "cls": {
-              "base": 0.003195795647645968,
-              "candidate": 0.003195795647645968,
-              "medianPairedDelta": 0,
-              "candidateBelowOrEqualBudget": true,
-              "candidateBetterPairs": 0
-            }
-          }
-        },
-        {
-          "context": "mobile-390x844/clinical-hub",
-          "previousTbtMs": 213,
-          "validPairs": 3,
-          "expectedPairs": 3,
-          "aggregate": {
-            "lcpMs": {
-              "base": 824,
-              "candidate": 836,
-              "medianPairedDelta": 16,
-              "candidateBelowOrEqualBudget": true,
-              "candidateBetterPairs": 1
-            },
-            "tbtMs": {
-              "base": 258,
-              "candidate": 186,
-              "medianPairedDelta": -60,
-              "candidateBelowOrEqualBudget": true,
-              "candidateBetterPairs": 3
-            },
-            "cls": {
-              "base": 0.003195795647645968,
-              "candidate": 0.003195795647645968,
-              "medianPairedDelta": 0,
-              "candidateBelowOrEqualBudget": true,
-              "candidateBetterPairs": 0
-            }
-          }
-        },
-        {
-          "context": "desktop-1440x900/chatbot",
-          "previousTbtMs": 202,
-          "validPairs": 3,
-          "expectedPairs": 3,
-          "aggregate": {
-            "lcpMs": {
-              "base": 140,
-              "candidate": 152,
-              "medianPairedDelta": -8,
-              "candidateBelowOrEqualBudget": true,
-              "candidateBetterPairs": 2
-            },
-            "tbtMs": {
-              "base": 284,
-              "candidate": 421,
-              "medianPairedDelta": 165,
-              "candidateBelowOrEqualBudget": false,
-              "candidateBetterPairs": 1
-            },
-            "cls": {
-              "base": 0.0009180838879243827,
-              "candidate": 0.0009180838879243827,
-              "medianPairedDelta": 0,
-              "candidateBelowOrEqualBudget": true,
-              "candidateBetterPairs": 0
-            }
-          }
-        },
-        {
-          "context": "desktop-1440x900/clinical-hub",
-          "previousTbtMs": 318,
-          "validPairs": 3,
-          "expectedPairs": 3,
-          "aggregate": {
-            "lcpMs": {
-              "base": 120,
-              "candidate": 124,
-              "medianPairedDelta": 12,
-              "candidateBelowOrEqualBudget": true,
-              "candidateBetterPairs": 0
-            },
-            "tbtMs": {
-              "base": 338,
-              "candidate": 229,
-              "medianPairedDelta": -51,
-              "candidateBelowOrEqualBudget": false,
-              "candidateBetterPairs": 3
-            },
-            "cls": {
-              "base": 0.0009180838879243827,
-              "candidate": 0.0009180838879243827,
-              "medianPairedDelta": 0,
-              "candidateBelowOrEqualBudget": true,
-              "candidateBetterPairs": 0
-            }
-          }
-        }
-      ]
-    },
-    "sampleTbtMs": [
-      {
-        "context": "mobile-390x844/landing-anonim",
-        "pair": 1,
-        "variant": "base",
-        "tbtMs": 93
-      },
-      {
-        "context": "mobile-390x844/landing-anonim",
-        "pair": 1,
-        "variant": "candidate",
-        "tbtMs": 84
-      },
-      {
-        "context": "mobile-390x844/landing-anonim",
-        "pair": 2,
-        "variant": "candidate",
-        "tbtMs": 74
-      },
-      {
-        "context": "mobile-390x844/landing-anonim",
-        "pair": 2,
-        "variant": "base",
-        "tbtMs": 81
-      },
-      {
-        "context": "mobile-390x844/landing-anonim",
-        "pair": 3,
-        "variant": "base",
-        "tbtMs": 86
-      },
-      {
-        "context": "mobile-390x844/landing-anonim",
-        "pair": 3,
-        "variant": "candidate",
-        "tbtMs": 86
-      },
-      {
-        "context": "mobile-390x844/beranda-pasien",
-        "pair": 1,
-        "variant": "candidate",
-        "tbtMs": 212
-      },
-      {
-        "context": "mobile-390x844/beranda-pasien",
-        "pair": 1,
-        "variant": "base",
-        "tbtMs": 344
-      },
-      {
-        "context": "mobile-390x844/beranda-pasien",
-        "pair": 2,
-        "variant": "base",
-        "tbtMs": 299
-      },
-      {
-        "context": "mobile-390x844/beranda-pasien",
-        "pair": 2,
-        "variant": "candidate",
-        "tbtMs": 250
-      },
-      {
-        "context": "mobile-390x844/beranda-pasien",
-        "pair": 3,
-        "variant": "candidate",
-        "tbtMs": 197
-      },
-      {
-        "context": "mobile-390x844/beranda-pasien",
-        "pair": 3,
-        "variant": "base",
-        "tbtMs": 267
-      },
-      {
-        "context": "mobile-390x844/harian",
-        "pair": 1,
-        "variant": "base",
-        "tbtMs": 239
-      },
-      {
-        "context": "mobile-390x844/harian",
-        "pair": 1,
-        "variant": "candidate",
-        "tbtMs": 154
-      },
-      {
-        "context": "mobile-390x844/harian",
-        "pair": 2,
-        "variant": "candidate",
-        "tbtMs": 170
-      },
-      {
-        "context": "mobile-390x844/harian",
-        "pair": 2,
-        "variant": "base",
-        "tbtMs": 229
-      },
-      {
-        "context": "mobile-390x844/harian",
-        "pair": 3,
-        "variant": "base",
-        "tbtMs": 252
-      },
-      {
-        "context": "mobile-390x844/harian",
-        "pair": 3,
-        "variant": "candidate",
-        "tbtMs": 164
-      },
-      {
-        "context": "mobile-390x844/clinical-hub",
-        "pair": 1,
-        "variant": "candidate",
-        "tbtMs": 209
-      },
-      {
-        "context": "mobile-390x844/clinical-hub",
-        "pair": 1,
-        "variant": "base",
-        "tbtMs": 258
-      },
-      {
-        "context": "mobile-390x844/clinical-hub",
-        "pair": 2,
-        "variant": "base",
-        "tbtMs": 246
-      },
-      {
-        "context": "mobile-390x844/clinical-hub",
-        "pair": 2,
-        "variant": "candidate",
-        "tbtMs": 186
-      },
-      {
-        "context": "mobile-390x844/clinical-hub",
-        "pair": 3,
-        "variant": "candidate",
-        "tbtMs": 184
-      },
-      {
-        "context": "mobile-390x844/clinical-hub",
-        "pair": 3,
-        "variant": "base",
-        "tbtMs": 258
-      },
-      {
-        "context": "desktop-1440x900/chatbot",
-        "pair": 1,
-        "variant": "base",
-        "tbtMs": 221
-      },
-      {
-        "context": "desktop-1440x900/chatbot",
-        "pair": 1,
-        "variant": "candidate",
-        "tbtMs": 421
-      },
-      {
-        "context": "desktop-1440x900/chatbot",
-        "pair": 2,
-        "variant": "candidate",
-        "tbtMs": 292
-      },
-      {
-        "context": "desktop-1440x900/chatbot",
-        "pair": 2,
-        "variant": "base",
-        "tbtMs": 625
-      },
-      {
-        "context": "desktop-1440x900/chatbot",
-        "pair": 3,
-        "variant": "base",
-        "tbtMs": 284
-      },
-      {
-        "context": "desktop-1440x900/chatbot",
-        "pair": 3,
-        "variant": "candidate",
-        "tbtMs": 449
-      },
-      {
-        "context": "desktop-1440x900/clinical-hub",
-        "pair": 1,
-        "variant": "candidate",
-        "tbtMs": 335
-      },
-      {
-        "context": "desktop-1440x900/clinical-hub",
-        "pair": 1,
-        "variant": "base",
-        "tbtMs": 338
-      },
-      {
-        "context": "desktop-1440x900/clinical-hub",
-        "pair": 2,
-        "variant": "base",
-        "tbtMs": 353
-      },
-      {
-        "context": "desktop-1440x900/clinical-hub",
-        "pair": 2,
-        "variant": "candidate",
-        "tbtMs": 227
-      },
-      {
-        "context": "desktop-1440x900/clinical-hub",
-        "pair": 3,
-        "variant": "candidate",
-        "tbtMs": 229
-      },
-      {
-        "context": "desktop-1440x900/clinical-hub",
-        "pair": 3,
-        "variant": "base",
-        "tbtMs": 280
-      }
-    ],
-    "profiles": [
-      {
-        "context": "mobile-390x844/landing-anonim",
-        "status": "SAMPLED",
-        "reason": null,
-        "applicationSampleUs": 222596,
-        "topRuntimeFrames": [
-          {
-            "script": "/ui-iterations/panacea-ui-runtime-d977b872.js",
-            "functionName": "choosePalette",
-            "line": 663,
-            "column": 24,
-            "samples": 5,
-            "selfUs": 5286
-          },
-          {
-            "script": "/ui-iterations/panacea-ui-runtime-d977b872.js",
-            "functionName": "isEligible",
-            "line": 48,
-            "column": 21,
-            "samples": 3,
-            "selfUs": 2921
-          }
-        ]
-      },
-      {
-        "context": "mobile-390x844/beranda-pasien",
-        "status": "SAMPLED",
-        "reason": null,
-        "applicationSampleUs": 496502,
-        "topRuntimeFrames": [
-          {
-            "script": "/ui-iterations/panacea-ui-runtime-d977b872.js",
-            "functionName": "setTokens",
-            "line": 694,
-            "column": 20,
-            "samples": 12,
-            "selfUs": 13821
-          },
-          {
-            "script": "/ui-iterations/panacea-ui-runtime-d977b872.js",
-            "functionName": "choosePalette",
-            "line": 663,
-            "column": 24,
-            "samples": 7,
-            "selfUs": 7077
-          },
-          {
-            "script": "/ui-iterations/panacea-ui-runtime-d977b872.js",
-            "functionName": "scanNode",
-            "line": 137,
-            "column": 19,
-            "samples": 4,
-            "selfUs": 6815
-          },
-          {
-            "script": "/ui-iterations/panacea-ui-runtime-d977b872.js",
-            "functionName": "isEligible",
-            "line": 48,
-            "column": 21,
-            "samples": 6,
-            "selfUs": 6231
-          }
-        ]
-      },
-      {
-        "context": "mobile-390x844/harian",
-        "status": "SAMPLED",
-        "reason": null,
-        "applicationSampleUs": 405721,
-        "topRuntimeFrames": [
-          {
-            "script": "/ui-iterations/panacea-ui-runtime-d977b872.js",
-            "functionName": "setTokens",
-            "line": 694,
-            "column": 20,
-            "samples": 11,
-            "selfUs": 12409
-          },
-          {
-            "script": "/ui-iterations/panacea-ui-runtime-d977b872.js",
-            "functionName": "isEligible",
-            "line": 48,
-            "column": 21,
-            "samples": 7,
-            "selfUs": 7175
-          }
-        ]
-      },
-      {
-        "context": "mobile-390x844/clinical-hub",
-        "status": "SAMPLED",
-        "reason": null,
-        "applicationSampleUs": 465147,
-        "topRuntimeFrames": [
-          {
-            "script": "/ui-iterations/panacea-ui-runtime-d977b872.js",
-            "functionName": "setTokens",
-            "line": 694,
-            "column": 20,
-            "samples": 16,
-            "selfUs": 17023
-          },
-          {
-            "script": "/ui-iterations/panacea-ui-runtime-d977b872.js",
-            "functionName": "choosePalette",
-            "line": 663,
-            "column": 24,
-            "samples": 5,
-            "selfUs": 6898
-          },
-          {
-            "script": "/ui-iterations/panacea-ui-runtime-d977b872.js",
-            "functionName": "isEligible",
-            "line": 48,
-            "column": 21,
-            "samples": 5,
-            "selfUs": 5438
-          }
-        ]
-      },
-      {
-        "context": "desktop-1440x900/chatbot",
-        "status": "SAMPLED",
-        "reason": null,
-        "applicationSampleUs": 112051,
-        "topRuntimeFrames": [
-          {
-            "script": "/ui-iterations/panacea-ui-runtime-d977b872.js",
-            "functionName": "setTokens",
-            "line": 694,
-            "column": 20,
-            "samples": 3,
-            "selfUs": 2797
-          }
-        ]
-      },
-      {
-        "context": "desktop-1440x900/clinical-hub",
-        "status": "BLOCKED",
-        "reason": "browser navigation, metrics or CPU aggregation did not complete",
-        "applicationSampleUs": null,
-        "topRuntimeFrames": []
-      }
-    ],
-    "limitations": "Three TBT medians still exceed 200 ms; desktop Chatbot mixed/regressed. Host load varied, paired design controls runner class but not all noise. CPU self-time candidates are hypotheses, not proven causes. No acceptance credit.",
-    "separateOfficialPerfJob": {
-      "job": 160136115859,
-      "status": "SUCCESS",
-      "validSamples": 60,
-      "reportedBudgetsPassed": 36,
-      "mandatoryLcpTbtPassed": 24,
-      "resourceRatchetPassed": true,
-      "tbtMsMobile": [
-        132,
-        194,
-        142,
-        94,
-        129,
-        108
-      ],
-      "tbtMsDesktop": [
-        0,
-        65,
-        11,
-        77,
-        189,
-        0
-      ],
-      "limitation": "Separate heterogeneous runner and official fixture; paired diagnosis still shows three TBT misses, not a basis to close F2."
-    }
-  },
   "spectrumCandidate": {
     "status": "LOCAL_VM_REGRESSION_PASS_CI_PENDING",
     "source": "public/ui-iterations/panacea-feature-spectrum-v48.js",
@@ -1165,5 +538,113 @@
     "after": "12/12 tests pass including five original percent-decode tests. Incrementally batch affected links; initial/history full paint retained; same-origin palette semantics preserved; externalized/href-less anchor loses only owned decoration, including simultaneous navigation and nested reinsertion. Native browser fixture and real measured performance not yet executed.",
     "nextDiagnostic": "Compare preceding exact candidate 0a2d12a vs spectrum change on same runner, same preregistered six contexts and paired design, separately profile six. No threshold/sample change, no acceptance credit.",
     "unitTests": "16/16 including four prior paired diagnostic tests."
+  },
+  "diagnosticHistory": {
+    "archive": "https://github.com/rizkyazhar486/Panacea/blob/bf87f17a3f72f330a9cdf136a2bb695c8b4777ee/docs/alpha/F2_HOME_PERFORMANCE_EVIDENCE.json",
+    "note": "The archived exact revision retains the complete first matched sample rows and profile summaries, plus all earlier measured failures. Runner variance remains a residual risk; the official gate is unchanged.",
+    "officialExactMeasurePasses": [
+      {
+        "head": "ba08827529aa83023a242bb13c58f4ccc0f58865",
+        "run": 51791590351,
+        "job": 160127005232,
+        "runner": "AWS us-east-1",
+        "mandatoryPassed": 24,
+        "mandatoryTotal": 24,
+        "validSamples": 60,
+        "note": "checkout-only cancellation 160113976803 retried once; no tests executed before cancellation"
+      },
+      {
+        "head": "0a2d12aa5d67f76720d1bb082c161a95ca623af4",
+        "run": 51798543653,
+        "job": 160136115859,
+        "runner": "Azure westus2",
+        "mandatoryPassed": 24,
+        "mandatoryTotal": 24,
+        "validSamples": 60
+      },
+      {
+        "head": "bf87f17a3f72f330a9cdf136a2bb695c8b4777ee",
+        "run": 51800764024,
+        "job": 160143193403,
+        "runner": "Azure westcentralus",
+        "mandatoryPassed": 24,
+        "mandatoryTotal": 24,
+        "validSamples": 60
+      }
+    ],
+    "matchedRouteOrder": [
+      "mobile landing",
+      "mobile Home",
+      "mobile Harian",
+      "mobile Clinical",
+      "desktop Chatbot",
+      "desktop Clinical"
+    ],
+    "pairedInvestigations": [
+      {
+        "base": "61d433c774ee40a651239e7005998e3e2cd5ca1b",
+        "candidate": "0a2d12aa5d67f76720d1bb082c161a95ca623af4",
+        "run": 51798543653,
+        "job": 160136115557,
+        "artifact": 17853748660,
+        "validSamples": 36,
+        "expectedSamples": 36,
+        "profilesCompleted": 5,
+        "profilesExpected": 6,
+        "jobStatus": "FAILURE: desktop Clinical profile blocked",
+        "baseTbtMs": [
+          86,
+          299,
+          239,
+          258,
+          284,
+          338
+        ],
+        "candidateTbtMs": [
+          84,
+          212,
+          164,
+          186,
+          421,
+          229
+        ],
+        "misses": 3,
+        "interpretation": "Product improvements in Home/Harian/Clinical, desktop Chatbot mixed/regressed; no acceptance credit."
+      },
+      {
+        "base": "0a2d12aa5d67f76720d1bb082c161a95ca623af4",
+        "candidate": "bf87f17a3f72f330a9cdf136a2bb695c8b4777ee",
+        "run": 51800764024,
+        "job": 160143193763,
+        "artifact": 17855086395,
+        "validSamples": 36,
+        "expectedSamples": 36,
+        "profilesCompleted": 6,
+        "profilesExpected": 6,
+        "jobStatus": "SUCCESS: diagnostic complete, four candidate timing misses",
+        "baseTbtMs": [
+          132,
+          278,
+          239,
+          280,
+          180,
+          259
+        ],
+        "candidateTbtMs": [
+          131,
+          280,
+          238,
+          280,
+          151,
+          286
+        ],
+        "misses": 4,
+        "interpretation": "Spectrum correctness fix, not broad timing improvement. Desktop Chatbot improved all three pairs. Desktop Clinical body3dQuality frames k/H sampled 168981/116164 us; source mapping required. Profiles not acceptance timing.",
+        "rawJsonSha256": "241ae548b9fafa6d6bb0788365509ca9de4cdb60b90d920012222de8dca954dc",
+        "retention": "Raw synthetic JSON also retained separately from the integration diff; hash verifies the original artifact."
+      }
+    ],
+    "method": "Both investigations pre-registered six contexts, 3 alternating cold pairs, same runner and synthetic API; 4x mobile/1x desktop CPU, 2500 ms settle, separate candidate profiles. Raw artifact references are exact. Shared API warm-state, runner/CPU variation and blocking external/model requests differ from official timing. No absolute or field claim.",
+    "disposition": "Temporary paired measurement code retired after both artifacts; original strict official timing/resource gates, native regression and permanent failure-only profiler remain active. F2 REPORTED; no status promotion."
   }
 }
