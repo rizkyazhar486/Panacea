@@ -1396,10 +1396,11 @@ app.post('/api/clinical/encounter/close', requireAuth, (req, res) => {
   const hasil = tutupKunjungan(getRecord(patientId), { id: actor.id, nama: actor.name, klinisi: actor.role === 'dokter' }, new Date(), `emr-${randomUUID()}`)
   if (!hasil.ok) return res.status(hasil.alasan === 'not-clinician' ? 403 : 409).json({ error: hasil.alasan })
   // Kewajiban keselamatan tidak boleh hilang karena kunjungan ditutup (modules/clinicalSafety).
-  // CLINICAL_SAFETY_INTERLOCK=off mengubah kunci ini menjadi peringatan saja; kewajibannya tetap dilaporkan.
+  // Kunci ini baru aktif dengan CLINICAL_SAFETY_INTERLOCK=on, sampai layar penutupannya ikut dirilis; tanpa itu
+  // kunjungan menutup seperti biasa dan kewajiban yang terbuka hanya dilaporkan di jawaban.
   const konteksAman = konteksKeselamatan()
   const kewajiban = patientObligations(konteksAman, patientId)
-  if (process.env.CLINICAL_SAFETY_INTERLOCK !== 'off') {
+  if (process.env.CLINICAL_SAFETY_INTERLOCK === 'on') {
     const b = req.body as { carryForward?: unknown; override?: unknown }
     const putusan = decideEncounterClose(konteksAman, patientId, actor.id, { carryForward: b.carryForward, override: b.override })
     if (!putusan.ok) {

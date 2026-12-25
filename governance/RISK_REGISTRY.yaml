@@ -763,7 +763,7 @@ risks:
       referrals stay open until redirected or closed with a plan; urgent referrals need a named
       acceptance and an SBAR handover; critical results need a recorded clinical action; closing
       an encounter is refused with the list of open items, and an override is reviewed by a
-      different clinician. clinically_reviewed is false: the level mapping and the blocking rules
+      different clinician (this lock is off by default until its screen ships). clinically_reviewed is false: the level mapping and the blocking rules
       await review by an independent clinician. Residual: no automatic deterioration detection,
       no timed escalation when a due time passes, competency and facility capability are
       self-declared, surgery scheduling still trusts client-sent privilege flags, and a solo

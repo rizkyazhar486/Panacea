@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { startIsolatedServer, assignCareTeam } from './support/isolatedServer.ts'
 
 const ownerEmail = 'safety-owner@localhost.test'
-const running = await startIsolatedServer('clinical-safety', ownerEmail)
+const running = await startIsolatedServer('clinical-safety', ownerEmail, { env: { CLINICAL_SAFETY_INTERLOCK: 'on' } })
 try {
   const { call } = running
   const login = async (email: string, role: string) => {
