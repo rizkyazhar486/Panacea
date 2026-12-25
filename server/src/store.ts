@@ -3133,7 +3133,14 @@ export function addSpatialFinding(record: ServerSpatialFindingRecord): ServerSpa
     ? (db.spatialFindings[record.patientId] ?? [])
     : []
   const stored = normalizeSpatialRecord(record)
-  db.spatialFindings[record.patientId] = [stored, ...prev].slice(0, MAX_SPATIAL_FINDINGS_PER_PATIENT)
+  // Batas dipenuhi dengan membuang temuan TERLAMA dari penulis yang sama, bukan milik orang lain: kiriman pasien tidak
+  // boleh menghapus temuan klinisi yang bahkan tidak terlihat olehnya.
+  const daftar = [stored, ...prev]
+  if (daftar.length > MAX_SPATIAL_FINDINGS_PER_PATIENT) {
+    const terlama = daftar.map((f) => f.createdByUserId).lastIndexOf(stored.createdByUserId)
+    if (terlama > 0) daftar.splice(terlama, 1)
+  }
+  db.spatialFindings[record.patientId] = daftar
   save()
   return stored
 }

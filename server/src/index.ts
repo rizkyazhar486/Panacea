@@ -207,7 +207,8 @@ import { pasangRuteReviewManusia } from './modules/humanReview/http/routes.js'
 import { parseMeetCoordinates } from './modules/meets/domain/coordinates.js'
 import { repoHasilLab, repoRujukan, pasienDitugaskan, tugaskanStaf, cabutStaf, setStaffRole, STAFF_ROLES, CARE_TEAM_ROLES, dalamTimPerawatan, isiAwalTimPerawatan, riwayatAksesDarurat, simpanAksesDarurat, daftarStaf, getUser } from './store.js'
 import { aksesSeluruhPasien, bolehAksesPasien, idPasienDiri, idPasienDicadangkan, klinisiAtauPemilik, saringKlinis, statusTautanPasien, terbitkanKodeTaut, tebusKodeTaut, tertautKe, timDariJejakKlinis, bukaAksesDarurat, aksesDaruratBerlaku } from './domains/clinical-records/aksesKlinis.js'
-import { pemeriksaanTetapSama, terapkanSimpanRekam, tandaTanganDitolak, tutupKunjungan } from './domains/clinical-records/rekamKlinis.js'
+import { pemeriksaanTetapSama, persetujuanDitolak, terapkanSimpanRekam, tandaTanganDitolak, tutupKunjungan } from './domains/clinical-records/rekamKlinis.js'
+import { edukasiBolehDilihatPasien, klinisUntukPasien, pulihkanYangDitahan, rekamBertandaTangan, rekamUntukPasien, rekamYangDitunggu } from './domains/clinical-records/drafUntukPasien.js'
 import { sambung, protokolKini, susunPenilaian, susunKeselamatan, susunAdjudikasi, susunUsabilitas, type IdentitasPenilai } from './domains/clinical-records/validasiLedger.js'
 import { parseHealthWebhookPayload, extractHeartRateSeries, extractSleepSessions, newestSampleDate } from './domains/push/healthWebhook.js'
 import { readBuildCommit } from './shared/buildInfo.js'
@@ -1336,6 +1337,12 @@ app.post('/api/second-opinion/:id/complete', requireAuth, (req, res) => {
 // Siapa boleh membaca/menulis rekam klinis pasien tertentu (lihat domains/clinical-records/aksesKlinis.ts).
 // Klinisi hanya melihat pasien dalam tim perawatannya (penugasan eksplisit); pemilik melihat semua, setiap akses diaudit.
 const bolehPasien = (u: User, patientId: string) => bolehAksesPasien(u, patientId, isOwner(u), findUserBySelfPatientId, (pid) => tertautKe(u, pid, getTautan()), (pid) => dalamTimPerawatan(pid, u.id) || aksesDaruratBerlaku(riwayatAksesDarurat(), pid, u.id, new Date()))
+// Pembaca pasien = akses lewat rekam diri/tautan, bukan lewat tim perawatan atau akses darurat. Draf yang belum
+// ditandatangani ditahan dari sesi ini di SEMUA jalur baca (lihat domains/clinical-records/drafUntukPasien.ts).
+const rekamMilikSendiri = (u: User, pid: string) => tertautKe(u, pid, getTautan()) || findUserBySelfPatientId(pid)?.id === u.id
+const dibacaSebagaiPasien = (u: User, pid: string) => !aksesSeluruhPasien(u, isOwner(u))
+  && !(u.role === 'dokter' && (dalamTimPerawatan(pid, u.id) || aksesDaruratBerlaku(riwayatAksesDarurat(), pid, u.id, new Date())))
+const untukPembaca = <R,>(u: User, pid: string, rekam: R): R => dibacaSebagaiPasien(u, pid) ? rekamUntukPasien(rekam, u.id, getRecordHistory(pid), findUserBySelfPatientId(pid)?.id === u.id) : rekam
 app.get('/api/clinical', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
   addAudit(u, 'clinical.read')
@@ -1343,11 +1350,14 @@ app.get('/api/clinical', requireAuth, (req, res) => {
   const { hasilLab: _hl, rujukanKlinis: _rk, ...c } = getClinical()
   // Hash kode tautan tidak pernah keluar dari server.
   const { kodeTaut: _k, ...tanpaKode } = c as typeof c & { kodeTaut?: unknown }
-  res.json(aksesSeluruhPasien(u, isOwner(u)) ? tanpaKode : saringKlinis(c, (pid) => bolehPasien(u, pid)))
+  const terlihat = aksesSeluruhPasien(u, isOwner(u)) ? tanpaKode : saringKlinis(c, (pid) => bolehPasien(u, pid))
+  // Draf klinisi yang belum ditandatangani ditahan pada rekam yang dibaca pemiliknya sebagai pasien.
+  res.json(klinisUntukPasien(terlihat, u.id, (pid) => dibacaSebagaiPasien(u, pid), (pid) => findUserBySelfPatientId(pid)?.id === u.id))
 })
 app.post('/api/clinical/record', requireAuth, (req, res) => {
   if (!bolehPasien((req as express.Request & { user: User }).user, String((req.body as { patientId?: unknown })?.patientId ?? ''))) return res.status(403).json({ error: 'no access to this patient record' })
-  const { patientId, record } = req.body as { patientId?: string; record?: any }
+  const { patientId, record: kiriman } = req.body as { patientId?: string; record?: any }
+  let record = kiriman
   if (!patientId) return res.status(400).json({ error: 'missing_patientId' })
   if (!record || typeof record !== 'object' || typeof record.id !== 'string' || !record.id.trim()) {
     return res.status(400).json({ error: 'missing_record_id' })
@@ -1356,8 +1366,10 @@ app.post('/api/clinical/record', requireAuth, (req, res) => {
   const actor = (req as express.Request & { user: User }).user
   // Tanda tangan dicap server; aturan integritas dibandingkan HANYA dengan encounter
   // yang sama. Encounter baru tidak boleh mewarisi tanda tangan dari kunjungan lama.
-  const penulis = { id: actor.id, nama: actor.name, klinisi: actor.role === 'dokter' }
+  const penulis = { id: actor.id, nama: actor.name, klinisi: actor.role === 'dokter', pasienSendiri: rekamMilikSendiri(actor, patientId) }
   const rekamLama = getRecord(patientId, record.id)
+  // Pasien menyimpan salinan tanpa draf yang ditahan: bagian itu dikembalikan dari server, tidak pernah terhapus.
+  if (dibacaSebagaiPasien(actor, patientId)) record = pulihkanYangDitahan(rekamLama, record, actor.id, getRecordHistory(patientId), findUserBySelfPatientId(patientId)?.id === actor.id)
   if (actor.role !== 'dokter' && !pemeriksaanTetapSama(rekamLama?.physicalExam, record.physicalExam)) {
     addAudit(actor, 'emr.examination_write_refused', patientId)
     return res.status(403).json({ error: 'clinician_required_for_examination' })
@@ -1371,16 +1383,19 @@ app.post('/api/clinical/record', requireAuth, (req, res) => {
   saveRecord(patientId, hasil.rekam, hasil.arsip)
   if (hasil.arsip) addAudit(actor, hasil.arsip.signedAt ? 'emr.signed_version_archived' : 'emr.draft_version_archived', patientId)
   addAudit(actor, 'emr.save', patientId)
-  // Notify the patient (if they have a linked account) that their EMR is ready.
+  // Dibandingkan dengan kiriman ASLI: pemulihan draf yang ditahan sudah membuang persetujuan yang diminta.
+  if (persetujuanDitolak(kiriman, hasil.rekam)) addAudit(actor, 'emr.consent_refused', patientId)
+  // Pasien diberi tahu hanya saat catatan BARU ditandatangani, bukan pada setiap simpanan draf.
+  const baruDitandatangani = rekamBertandaTangan(hasil.rekam) && hasil.rekam.signedAt !== rekamLama?.signedAt
   const patientUser = findUserBySelfPatientId(patientId)
-  if (patientUser && patientUser.id !== actor.id) {
+  if (baruDitandatangani && patientUser && patientUser.id !== actor.id) {
     notify(patientUser.id, {
       title: 'Your medical record was updated 🩺',
-      body: 'Your doctor has completed your AI-EMR note. Open it to see the education and the plan.',
+      body: 'Your doctor has signed your AI-EMR note. Open it to see the education and the plan.',
       url: './#/education',
     }, 'notifVitals').catch(() => {})
   }
-  res.json({ ok: true, record: hasil.rekam })
+  res.json({ ok: true, record: untukPembaca(actor, patientId, hasil.rekam) })
 })
 
 // Tutup kunjungan bertanda tangan dan mulai draf baru (klinisi saja).
@@ -1441,6 +1456,8 @@ pasangRuteSinkronOffline(app, {
   aturan: { pemeriksaanTetapSama, terapkanSimpanRekam },
   daftarPerangkat: daftarPerangkatOffline,
   daftarRekam: (pid) => getRecords(pid),
+  rekamUntukPembaca: (u, pid, rekam) => untukPembaca(u as User, pid, rekam),
+  pulihkanYangDitahan: (u, pid, lama, rekam) => dibacaSebagaiPasien(u as User, pid) ? pulihkanYangDitahan(lama, rekam, u.id, getRecordHistory(pid), findUserBySelfPatientId(pid)?.id === u.id) : rekam,
   bolehPasien: (u, pid) => bolehPasien(u as User, pid),
   // Sama dengan POST /api/clinical/patient: hanya dokter, id baru, bukan id diri/cadangan.
   bolehBuatPasienBaru: (u, pid) => u.role === 'dokter' && pid.length > 0 && pid.length <= 96 && !pid.startsWith('self-')
@@ -1512,7 +1529,7 @@ app.get('/api/clinical/records/:patientId', requireAuth, (req, res) => {
   const patientId = String(req.params.patientId)
   if (!bolehPasien(u, patientId)) return res.status(403).json({ error: 'no access to this patient record' })
   addAudit(u, 'emr.encounters.read', patientId)
-  res.json({ records: getRecords(patientId) })
+  res.json({ records: getRecords(patientId).map((r) => untukPembaca(u, patientId, r)) })
 })
 
 // Riwayat versi bertanda tangan (akses sama dengan rekamnya), opsional per encounter.
@@ -1522,14 +1539,24 @@ app.get('/api/clinical/record-history/:patientId', requireAuth, (req, res) => {
   if (!bolehPasien(u, patientId)) return res.status(403).json({ error: 'no access to this patient record' })
   const recordId = typeof req.query.recordId === 'string' ? req.query.recordId : undefined
   addAudit(u, 'emr.history.read', recordId ? `${patientId}:${recordId}` : patientId)
-  res.json({ history: getRecordHistory(patientId, recordId) })
+  res.json({ history: getRecordHistory(patientId, recordId).map((r) => untukPembaca(u, patientId, r)) })
 })
 app.post('/api/clinical/education', requireAuth, (req, res) => {
   if (!bolehPasien((req as express.Request & { user: User }).user, String((req.body as { patientId?: unknown })?.patientId ?? ''))) return res.status(403).json({ error: 'no access to this patient record' })
   const { patientId, sheet } = req.body as { patientId?: string; sheet?: unknown }
   if (!patientId) return res.status(400).json({ error: 'missing_patientId' })
-  saveEducation(patientId, sheet)
-  addAudit((req as express.Request & { user: User }).user, 'clinical.education.save', patientId)
+  // Penulis dan waktu dicap server: lembar dari draf klinisi baru sampai ke pasien setelah rekamnya ditandatangani.
+  const pencatat = (req as express.Request & { user: User }).user
+  const rekam = getRecords(patientId)
+  // Satu lembar per pasien: simpanan pasien tidak boleh menghapus lembar klinisi yang belum boleh ia lihat.
+  const semuaLembar = getClinical().education
+  const lama = Object.prototype.hasOwnProperty.call(semuaLembar, patientId) ? semuaLembar[patientId] : undefined
+  if (lama && dibacaSebagaiPasien(pencatat, patientId)
+    && !edukasiBolehDilihatPasien(lama, rekam, [...getRecordHistory(patientId), ...getEncounters(patientId)], pencatat.id, findUserBySelfPatientId(patientId)?.id === pencatat.id)) {
+    return res.status(409).json({ error: 'Your clinician has prepared an education sheet that is waiting for a signature, so this one was not saved.' })
+  }
+  saveEducation(patientId, sheet && typeof sheet === 'object' ? { ...(sheet as object), dicatatOleh: { id: pencatat.id, klinisi: klinisiAtauPemilik(pencatat, isOwner(pencatat)), pada: new Date().toISOString(), menungguRekam: rekamYangDitunggu(rekam) } } : sheet)
+  addAudit(pencatat, 'clinical.education.save', patientId)
   res.json({ ok: true })
 })
 app.post('/api/clinical/vital', requireAuth, (req, res) => {
@@ -1672,7 +1699,7 @@ app.get('/api/keadaan-longitudinal', requireAuth, (req, res) => {
   // Klinisi tetap memakai /api/clinical untuk praktik. Jalur ini hanya rekam diri.
   let clinical: { records: Record<string, unknown>; vitals: Record<string, unknown[]>; encounters: Record<string, unknown[]> } | null = null
   if (u.role === 'pasien') {
-    const saringan = saringKlinis(getClinical(), (pid) => bolehPasien(u, pid))
+    const saringan = klinisUntukPasien(saringKlinis(getClinical(), (pid) => bolehPasien(u, pid)), u.id, (pid) => dibacaSebagaiPasien(u, pid), (pid) => findUserBySelfPatientId(pid)?.id === u.id)
     clinical = {
       records: saringan.records as Record<string, unknown>,
       vitals: saringan.vitals as Record<string, unknown[]>,

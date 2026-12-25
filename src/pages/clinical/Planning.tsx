@@ -7,7 +7,7 @@ import { IconPlan, IconCheck, IconPlus, IconSparkle, IconShield } from '../../co
 import { evaluatePlanSafety, scorePlanItem, WEIGHTS } from '../../lib/cdss'
 import { checkInteractions } from '../../lib/ddi'
 import { ensureEpisodeFromVerifiedPlan } from '../../lib/careEpisode'
-import type { PlanItem, Patient } from '../../lib/types'
+import type { Account, PlanItem, Patient } from '../../lib/types'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 import { PanaceaZoneNav } from '../../components/PanaceaZoneNav'
 
@@ -54,7 +54,9 @@ export function Planning() {
     )
   }
 
-  const clinicianIdentity = (state.account?.name ?? state.settings.doctorName).trim()
+  // Server menegakkan aturan yang sama; tombol dinonaktifkan supaya pasien tidak diberi keputusan yang akan ditolak.
+  const canDecide = isVerifiedClinician(state.account)
+  const clinicianIdentity = canDecide ? (state.account?.name ?? '').trim() : ''
 
   function medicationContextFor(planItemId: string): string[] {
     return [
@@ -208,7 +210,7 @@ export function Planning() {
                   <Button
                     variant="outline"
                     onClick={() => setStatus(pi.id, 'diverifikasi')}
-                    disabled={!planSafety(pi).canVerify}
+                    disabled={!canDecide || !planSafety(pi).canVerify}
                   >
                     <IconCheck size={14} /> Verify
                   </Button>
@@ -270,6 +272,10 @@ export function Planning() {
   )
 }
 
+function isVerifiedClinician(account: Account | null | undefined): boolean {
+  return account?.role === 'dokter' && account.strStatus === 'verified'
+}
+
 // ---- Drug–drug interaction (DDI) checker ----------------------------------
 function DDICheck({ texts }: { texts: string[] }) {
   const hits = checkInteractions(texts)
@@ -311,6 +317,7 @@ function SurgeryCard() {
   const record = state.records[activePatient.id]
   if (!record) return null
   const s = record.surgery
+  const canDecide = isVerifiedClinician(state.account)
 
   function recommend() {
     const dx = record!.problems[0]?.title ?? 'procedure'
@@ -338,7 +345,8 @@ function SurgeryCard() {
     return (
       <Card>
         <SectionTitle icon={<IconShield size={18} />} title="Surgical / Procedure Recommendation" subtitle="If needed, pre/intra/post-operative education & multi-stage informed consent become active" />
-        <Button onClick={recommend}>Recommend Surgery</Button>
+        <Button onClick={recommend} disabled={!canDecide}>Recommend Surgery</Button>
+        {!canDecide && <p className="mt-2 text-xs text-neutral-500">Only a verified clinician can recommend a procedure.</p>}
       </Card>
     )
   }
@@ -372,7 +380,7 @@ function SurgeryCard() {
           </div>
         ))}
       </div>
-      <p className="mt-2 text-xs text-neutral-500">Multi-stage informed consent (Chatbot-AI → Recommendation → Medication → Procedure) approved by the patient on the Education page.</p>
+      <p className="mt-2 text-xs text-neutral-500">Multi-stage informed consent (Chatbot-AI → Recommendation → Medication → Procedure) approved by the patient on the Education page, after this record is signed.</p>
     </Card>
   )
 }
