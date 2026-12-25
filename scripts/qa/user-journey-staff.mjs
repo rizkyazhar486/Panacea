@@ -8,7 +8,6 @@
 // (lab: intake -> menunggu tinjauan; perawat: juga menyampaikan/menutup; keduanya tidak meninjau); pencabutan; logout mencabut token; 390x844 dan 1440x900.
 import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'
-import { settleAtTop } from './shared/settleAtTop.mjs'
 
 const pw = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const chromium = pw.chromium ?? pw.default.chromium
@@ -90,7 +89,16 @@ try {
       await page.getByPlaceholder('nama@email.com').waitFor({ timeout: 30000 })
     }
     const logout = async (page) => {
-      await settleAtTop(page)
+      // Instant, not smooth: a smooth scroll to the top is still travelling when the click starts (see user-journey-e2e.mjs).
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+      // The command bar slides back in when the page returns to the top. Clicking while it still moves makes Playwright scroll
+      // the page to "help", which hides the bar for good, so wait until it is shown and at rest. Its glow loops forever: only
+      // transitions count as moving.
+      await page.waitForFunction(() => {
+        if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'instant' })
+        const bar = document.querySelector('[data-panacea-command-bar]')
+        return !bar || (window.scrollY === 0 && bar.getAttribute('data-panacea-command-bar') === 'shown' && bar.getAnimations().every((a) => !(a instanceof CSSTransition) || a.playState !== 'running'))
+      }, null, { timeout: 30000 })
       const direct = page.getByRole('button', { name: 'Log out', exact: true })
       if (await direct.first().isVisible().catch(() => false)) { await direct.first().click(); return }
       const account = page.getByRole('button', { name: 'Menu akun dan keluar' })

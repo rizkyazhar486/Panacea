@@ -106,8 +106,8 @@ chk('store: muat lewat stateSaatDimuat', /stateSaatDimuat\(\{ \.\.\.seed\(\), \.
 chk('store: simpan lewat snapshotTanpaTranskripBaru', /buildPersistedSnapshot\(snapshotTanpaTranskripBaru\(rest\)\)/.test(store))
 chk('store: ganti pasien lewat stateSaatGantiPasien', /setActivePatient: \(id\) => setState\(\(st\) => stateSaatGantiPasien\(st, id\)\)/.test(store))
 chk('store: tambah pasien lewat stateSaatGantiPasien', /setState\(\(st\) => stateSaatGantiPasien\(\{[\s\S]*?\}, p\.id\)\)/.test(store))
-chk('store: logout lewat stateSaatSesiBerakhir', /stateSaatSesiBerakhir\(\{ \.\.\.st, account: null \}\)/.test(store))
-chk('store: login memulai dari stateSaatSesiBerakhir', /const st = stateSaatSesiBerakhir\(stSebelum\)/.test(store))
+chk('store: logout lewat stateSaatSesiBerakhir', /stateSaatSesiBerakhir\(\{ \.\.\.st, account: null \}, seed\)/.test(store))
+chk('store: login memulai dari stateSaatSesiBerakhir', /const st = stSebelum\.account\?\.email === account\.email \? stateSaatSesiBerakhir\(stSebelum\) : stateSaatSesiBerakhir\(stSebelum, seed\)/.test(store))
 chk('store: profil server dicatat dari /api/health', /catatProfilServer\(h\.deploymentProfile\)/.test(store))
 
 const chatbot = readFileSync(new URL('../../src/pages/clinical/Chatbot.tsx', import.meta.url), 'utf8')
