@@ -315,6 +315,10 @@ const authLimiter = rateLimit({
   message: { error: 'rate_limited' },
 })
 app.use('/api', globalLimiter)
+// Mode RS: jawaban API (rekam SOAP, vital) tidak boleh tertinggal di cache disk peramban bersama.
+if ((process.env.PANACEA_DEPLOYMENT_PROFILE ?? 'public') !== 'public') {
+  app.use('/api', (_req, res, next) => { res.setHeader('Cache-Control', 'private, no-store'); next() })
+}
 mountHttpMcp(app)
 app.use(express.json({ limit: '12mb' })) // allow base64 images for AI vision
 mountVisitRoutes(app)
