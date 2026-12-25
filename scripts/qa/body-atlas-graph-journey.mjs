@@ -245,7 +245,11 @@ async function backRestoresView(page, screen, result) {
   if ((await opener.getAttribute('role')) !== 'searchbox') await opener.evaluate((el) => el.click())
   await page.locator('[data-atlas-search] input[role="searchbox"]').fill('Kidney')
   await page.locator('[role="group"][aria-label="Matching structures"] button').filter({ hasText: /Kidney.*right/i }).first().evaluate((el) => el.click())
-  if (screen.isMobile) await openSheet(page)
+  if (screen.isMobile) {
+    // The search lives in the "More" view, which has no room for Back; "Simple" brings Back into view again.
+    await page.locator('[data-atlas-more][aria-pressed="true"]').evaluate((el) => el.click())
+    await openSheet(page)
+  }
   await page.locator('[data-atlas-structure="Kidney.r"]').waitFor({ state: 'attached' })
   const before = await settledCamera(page)
   await orbit(page, screen)
