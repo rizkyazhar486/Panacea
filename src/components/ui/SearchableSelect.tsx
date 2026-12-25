@@ -264,6 +264,10 @@ export function SearchableSelect({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault()
+        // Capture phase and stopPropagation, so a dialog that also closes on Escape (useModalFocus)
+        // never sees this press: Escape in an open dropdown closes the dropdown only and the dialog
+        // around it keeps whatever was typed.
+        event.stopPropagation()
         closeMenu(true)
       }
     }
@@ -271,12 +275,12 @@ export function SearchableSelect({
     window.addEventListener('resize', onResize)
     window.addEventListener('scroll', onScroll, true)
     document.addEventListener('pointerdown', onPointerDown)
-    document.addEventListener('keydown', onKeyDown)
+    document.addEventListener('keydown', onKeyDown, true)
     return () => {
       window.removeEventListener('resize', onResize)
       window.removeEventListener('scroll', onScroll, true)
       document.removeEventListener('pointerdown', onPointerDown)
-      document.removeEventListener('keydown', onKeyDown)
+      document.removeEventListener('keydown', onKeyDown, true)
     }
   }, [open, updatePosition, closeMenu]) // eslint-disable-line react-hooks/exhaustive-deps
 

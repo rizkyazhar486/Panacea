@@ -3,6 +3,8 @@
 //   1. Enter on its button opens it and focus moves inside;
 //   2. 8 × Shift+Tab (backwards past its first control) and 40 × Tab never leave it;
 //   3. Escape closes it and focus is back on the button that opened it.
+//   3b. For a dialog marked `dropdown`, Escape inside an open dropdown closes the dropdown ONLY
+//       and leaves the dialog open, so nothing typed in the dialog is lost.
 // Not a screen-reader test and not a replacement for manual review.
 //   node scripts/qa/dialog-focus-audit.mjs        (same env as keyboard-audit.mjs)
 //   QA_SABOTASE=1 swallows the Tab key before the app sees it, so the run has to fail: proof that step 2 can fail.
@@ -19,7 +21,7 @@ const DIALOGS = [
   { route: '#/harian', button: 'Search features, people, or hashtags', dialog: 'Search' },
   // The header button for Eden is desktop and tablet only by design (Shell.tsx); a phone reaches the same panel from the menu.
   { route: '#/harian', button: 'Open Eden AI assistant', dialog: 'Eden AI assistant', only: 'desktop-1440x900' },
-  { route: '#/clubs', button: /HOST$/, dialog: 'Host a meet' },
+  { route: '#/clubs', button: /HOST$/, dialog: 'Host a meet', dropdown: true },
 ]
 const SCREENS = [{ name: 'mobile-390x844', width: 390, height: 844 }, { name: 'desktop-1440x900', width: 1440, height: 900 }]
 
@@ -58,6 +60,20 @@ try {
           for (let i = 1; i <= times; i++) {
             await page.keyboard.press(key)
             if (!(await inside())) { problems.push(`${key} #${i} left the dialog: ${await where()}`); break }
+          }
+        }
+        if (item.dropdown && !SABOTAGE) {
+          const combo = page.getByRole('dialog', { name: item.dialog, exact: true }).getByRole('combobox').first()
+          await combo.waitFor({ timeout: 30000 })
+          await combo.focus()
+          await page.keyboard.press('Enter')
+          await page.waitForTimeout(300)
+          if ((await combo.getAttribute('aria-expanded')) !== 'true') problems.push('the dropdown did not open on Enter')
+          else {
+            await page.keyboard.press('Escape')
+            await page.waitForTimeout(300)
+            if ((await combo.getAttribute('aria-expanded')) === 'true') problems.push('Escape did not close the dropdown')
+            if (!(await dialog.evaluate((d) => d.isConnected))) problems.push('Escape in the dropdown closed the whole dialog')
           }
         }
         await page.keyboard.press('Escape')
