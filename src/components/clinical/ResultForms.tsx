@@ -22,7 +22,7 @@ export function CommunicationForm({ disabled, label, onSubmit }: { disabled: boo
   return (
     <Bingkai>
       <div className="grid gap-3 sm:grid-cols-[11rem_1fr]">
-        <label className="block text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>How
+        <label className="block text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>How the patient was told
           <select value={channel} onChange={(e) => setChannel(e.target.value)} className={KOTAK}><option value="">Choose</option>{COMMUNICATION_CHANNELS.map((c) => <option key={c} value={c}>{CHANNEL_LABEL[c]}</option>)}</select>
         </label>
         <Catatan label="What was communicated" value={note} onChange={setNote} />
