@@ -18,14 +18,15 @@ const SCREENS = [
   { name: 'desktop-1440x900', width: 1440, height: 900, isMobile: false, deviceScaleFactor: 1 },
   { name: 'mobile-390x844', width: 390, height: 844, isMobile: true, deviceScaleFactor: 2 },
 ]
+/** A result reads as one word with its layer ("PancreasOrgans"), so the names match from the start, not to a word end. */
 /** Typed text, the result to pick, the protein, and what the level shows before anything is pressed. */
 const ORGANS = [
-  { query: 'Kidney', hit: /Kidney\b.*left/i, protein: 'renin', first: 'atp' },
-  { query: 'Pancreas', hit: /Pancreas\b/i, protein: 'amylase', first: 'insulin' },
+  { query: 'Kidney', hit: /^Kidney.*left/i, protein: 'renin', first: 'atp' },
+  { query: 'Pancreas', hit: /^Pancreas/i, protein: 'amylase', first: 'insulin' },
   { query: 'Soleus muscle', hit: /Soleus muscle/i, protein: 'myoglobin', first: 'actin' },
   { query: 'Superior lobe of left lung', hit: /Superior lobe of left lung/i, protein: 'ace2', first: 'ace2' },
   { query: 'Duodenum', hit: /Duodenum/i, protein: 'ace2', first: 'ace2' },
-  { query: 'Lens', hit: /Lens\b/i, protein: 'crystallin', first: 'crystallin' },
+  { query: 'Lens', hit: /^Lens/i, protein: 'crystallin', first: 'crystallin' },
   { query: 'Lacrimal gland', hit: /Lacrimal gland/i, protein: 'lysozyme', first: 'lysozyme' },
   { query: 'Parotid gland', hit: /Parotid gland/i, protein: 'lysozyme', first: 'lysozyme' },
 ]
@@ -128,11 +129,19 @@ for (const screen of SCREENS) {
       assert.equal(await page.locator('[data-molecule][aria-checked="true"]').getAttribute('data-molecule'), organ.protein)
       assert.match(await page.locator('[data-scale-provenance]').innerText(), /^Real sample, not this body · Human/, `${organ.query}: says it is not this body`)
       await shot(`protein-${screen.name}-${organ.query.toLowerCase().replaceAll(' ', '-')}`)
+      if (!screen.isMobile) {
+        const [map, list, facts] = await Promise.all(['[data-scale-map]', '[data-atlas-node-list]', '[data-atlas-key-facts]'].map((sel) => page.locator(sel).first().boundingBox()))
+        for (const [name, panel] of [['place list', list], ['facts card', facts]]) {
+          const clear = !map || !panel || map.x + map.width <= panel.x || panel.x + panel.width <= map.x || map.y + map.height <= panel.y || panel.y + panel.height <= map.y
+          assert.ok(clear, `${organ.query}: the ${name} lies over the overview map`)
+        }
+      }
       evidence.push({ screen: screen.name, structure: organ.query, protein: organ.protein, offered })
       // On a phone the card lives in the sheet; its text is in the page either way once the sheet is open.
       if (!screen.isMobile) assert.match(await page.locator(`[data-scale-source="${organ.protein}"]`).innerText(), /Found here[\s\S]*PMID \d+/, `${organ.query}: names the publication`)
       if (organ.query === 'Kidney') {
         await level(page, 'atom')
+        if (!screen.isMobile) assert.match(await page.locator('[data-renal-other-molecule]').first().textContent(), /Renin, bukan ATP/, 'the kidney path says the stage shows renin')
         await loaded(page, 'renin')
         await shot(`protein-${screen.name}-kidney-atom`)
       }

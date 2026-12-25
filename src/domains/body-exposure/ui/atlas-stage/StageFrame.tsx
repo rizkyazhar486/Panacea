@@ -17,6 +17,10 @@ export const SHEET_PEEK = 148
 const WIDE_STRIP = 66
 /** Room kept at the canvas's right edge for the viewer's own Spatial button, so the Key facts card never covers it (px). */
 const SPATIAL_GUTTER = 96
+/** What the wide stage's place list (left) and facts card with its gutter (right) cover of the canvas, with a small margin. */
+export const WIDE_CLEARANCE = { left: 14 + 236 + 12, right: SPATIAL_GUTTER + 300 + 12 }
+/** The viewer's overview map in the lower left corner of the canvas (ScaleViewer: 104 px, 12 px in), plus a small gap. */
+export const OVERVIEW_MAP_FOOT = 116
 /** A press that travels less than this is a tap on the handle, not a drag (px). */
 const TAP_SLOP = 6
 
@@ -39,6 +43,8 @@ export interface StageSlots {
   nodeBar?: ReactNode
   /** Wide: the systems rail or Related structures. Phone: the Explore menu. */
   nodeNav?: ReactNode
+  /** Wide: pixels kept free under the place list, for the specimen's overview map in the canvas corner. */
+  navFoot?: number
   /** The Key facts card: over the canvas on a wide stage, at the top of the sheet on a phone. */
   nodeFacts?: ReactNode
   /** Laid over the whole stage (the search dialog). */
@@ -53,7 +59,7 @@ export interface WideStageProps extends StageSlots {
   onTogglePanel: () => void
 }
 
-export function WideStage({ plate, depth, viewer, search, rail, regionChips, referenceChip, tabs, inspectorHeader, inspectorBody, simulation, scaleControl, nodeBar, nodeNav, nodeFacts, overlay, title, caption, cameraButtons, panelOpen, onTogglePanel }: WideStageProps) {
+export function WideStage({ plate, depth, viewer, search, rail, regionChips, referenceChip, tabs, inspectorHeader, inspectorBody, simulation, scaleControl, nodeBar, nodeNav, navFoot, nodeFacts, overlay, title, caption, cameraButtons, panelOpen, onTogglePanel }: WideStageProps) {
   const sectionRef = useRef<HTMLElement | null>(null)
   useReportAtlasStageInView(sectionRef)
   return (
@@ -128,7 +134,7 @@ export function WideStage({ plate, depth, viewer, search, rail, regionChips, ref
                 <div style={{ pointerEvents: 'auto', display: 'flex', gap: 6 }}>{scaleControl}{cameraButtons}</div>
               </div>
               {/* The place list and the depth rail sit side by side, so neither squeezes the other to a sliver. */}
-              <div style={{ position: 'absolute', left: 14, top: 72, bottom: WIDE_STRIP + 8, display: 'flex', alignItems: nodeNav ? 'flex-start' : 'center', gap: 10, pointerEvents: 'none' }}>
+              <div style={{ position: 'absolute', left: 14, top: 72, bottom: WIDE_STRIP + 8 + (navFoot ?? 0), display: 'flex', alignItems: nodeNav ? 'flex-start' : 'center', gap: 10, pointerEvents: 'none' }}>
                 {nodeNav && <div style={{ pointerEvents: 'auto', maxHeight: '100%', display: 'flex' }}>{nodeNav}</div>}
                 <div style={{ pointerEvents: 'auto', alignSelf: 'center' }}>{rail}</div>
               </div>

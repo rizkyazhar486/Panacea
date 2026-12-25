@@ -34,11 +34,13 @@ export function RenalPathStart({ onStart }: { onStart: () => void }) {
 
 interface RenalPathPanelProps {
   active: RenalStepId
+  /** Name of the molecule on the stage when it is not the one this path describes. */
+  otherMolecule?: string | null
   onStep: (step: RenalStep) => void
   onBack: () => void
 }
 
-export function RenalPathPanel({ active, onStep, onBack }: RenalPathPanelProps) {
+export function RenalPathPanel({ active, otherMolecule, onStep, onBack }: RenalPathPanelProps) {
   const counts = renalPathCounts()
   const current = RENAL_PATH.find((s) => s.id === active) ?? RENAL_PATH[0]
   return (
@@ -47,6 +49,7 @@ export function RenalPathPanel({ active, onStep, onBack }: RenalPathPanelProps) 
         <div style={eyebrow}>Jalur ginjal · {counts.tersedia} dari {counts.total} langkah punya aset</div>
         <h3 id="renal-path-title" lang="id" style={{ margin: '4px 0 0', fontSize: 16, fontWeight: 800, color: TONE.text }}>{current.label}</h3>
         <p lang="id" data-renal-step-note={current.id} style={paragraph}>{current.note}</p>
+        {otherMolecule && <p lang="id" data-renal-other-molecule style={paragraph}>Di panggung sekarang: {otherMolecule}, bukan ATP. Teks langkah ini tentang ATP.</p>}
       </div>
       <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
         {RENAL_PATH.map((step, i) => {
@@ -103,14 +106,18 @@ export function RenalPathPanel({ active, onStep, onBack }: RenalPathPanelProps) 
 }
 
 /** Isi viewer untuk tingkat jalur ginjal yang sengaja kosong: alasannya, bukan bentuk pengganti. */
-export function RenalEmptyStage({ step }: { step: RenalStep }) {
+/**
+ * An empty level, said on the stage between the panels. The side panel and the phone sheet already carry the reason, so
+ * it is repeated here only when that panel is closed (`reason`). On a phone the text starts below Explore and Back.
+ */
+export function RenalEmptyStage({ step, clearance, reason }: { step: RenalStep; clearance?: { left: number; right: number }; reason: boolean }) {
   return (
     <div role="status" data-renal-empty={step.id} lang="id"
-      style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', padding: 24 }}>
+      style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: clearance ? 'center' : 'start center', padding: clearance ? `72px ${clearance.right}px 24px ${clearance.left}px` : '164px 24px 0' }}>
       <div style={{ maxWidth: 420, textAlign: 'center' }}>
         <div style={{ ...eyebrow, color: TONE.sim }}>Belum ada aset layak</div>
         <div style={{ fontSize: 18, fontWeight: 800, color: TONE.text, marginTop: 6 }}>{step.label}</div>
-        <p style={paragraph}>{step.note}</p>
+        {reason && <p style={paragraph}>{step.note}</p>}
         <p style={{ ...paragraph, fontSize: 12 }}>Tingkat ini sengaja dikosongkan. Tidak ada bentuk pengganti dari organ lain.</p>
       </div>
     </div>

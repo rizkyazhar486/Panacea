@@ -10,8 +10,9 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { tissueShading } from '../../domains/body-exposure/engine/tissueShading.ts'
 import { applyBakedAoToLayer } from '../../domains/body-exposure/adapters/bakedAoLayer.ts'
-import { stepTween, viewPose, type CameraPose, type CameraTween, type Vec3 } from '../../domains/body-exposure/engine/cameraViews.ts'
+import { isCameraView, stepTween, viewPose, type CameraPose, type CameraTween, type CameraView, type Vec3 } from '../../domains/body-exposure/engine/cameraViews.ts'
 import { firstPickableIndex, type PickCandidate } from '../../domains/body-exposure/engine/atlas-stage/pickPolicy.ts'
+import type { AtlasCameraReader } from '../../domains/body-exposure/engine/atlas-stage/viewerContract.ts'
 import type { RegionFrame } from '../../domains/body-exposure/engine/atlas-stage/regionFraming.ts'
 import type { AtlasLayerId } from '../../domains/body-exposure/engine/atlas-stage/stageLayers.ts'
 import { bodyMotionFrame, type BodyMotionPlan } from '../../domains/body-exposure/engine/body-motion/bodyMotion.ts'
@@ -328,6 +329,10 @@ interface Props {
   onBodyMotionStall?: () => void
   /** Opt-in visual camera interaction on reference anatomy only. */
   spatialInteraction?: boolean
+  /** Gets a function that reads where the camera stands (or is flying to) while this viewer is mounted. */
+  cameraReader?: AtlasCameraReader
+  /** A remembered view: flown to when it changes, or taken instead of "home" on the first fit. */
+  resumeCamera?: CameraView | null
 }
 
 function latarGradasi(atas: number, bawah: number): THREE.Texture {
@@ -453,6 +458,8 @@ export function Body3D({
   bodyMotion = null,
   onBodyMotionStall,
   spatialInteraction = false,
+  cameraReader,
+  resumeCamera = null,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const spatialCommandRef = useRef<(command: SpatialCommand) => void>(() => undefined)
@@ -464,6 +471,8 @@ export function Body3D({
   const particlesEnabled = spatialInteraction && renderMode === 'anatomy' && particleSpread !== null
   const homeFrameRef = useRef(homeFrame)
   homeFrameRef.current = homeFrame
+  const resumeCameraRef = useRef(resumeCamera)
+  resumeCameraRef.current = resumeCamera
   const flyToRef = useRef<(pose: CameraPose, limits: { minDistance: number; maxDistance: number }) => void>(() => undefined)
   const groupsRef = useRef<Partial<Record<AnatomyLayer['key'], THREE.Group>>>({})
   const senseRef = useRef<THREE.Group | null>(null)
@@ -701,6 +710,16 @@ export function Body3D({
       requestRender()
     }
     flyToRef.current = terbangKe
+    // Tujuan penerbangan, bukan pose di tengah jalan: yang diingat adalah pandangan yang diminta orangnya.
+    const bacaKamera = (): CameraView | null => {
+      if (!hasFitRef.current) return null
+      if (penerbangan) return { position: [...penerbangan.tween.to.position], target: [...penerbangan.tween.to.target], minDistance: penerbangan.minDistance, maxDistance: penerbangan.maxDistance }
+      return { position: tripel(camera.position), target: tripel(controls.target), minDistance: controls.minDistance, maxDistance: controls.maxDistance }
+    }
+    if (cameraReader) cameraReader.current = bacaKamera
+    // Untuk bukti browser: posisi dan target kamera, dibulatkan ke milimeter.
+    const catatPose = () => { container.dataset.body3dCamera = [...tripel(camera.position), ...tripel(controls.target)].map((n) => n.toFixed(3)).join(',') }
+    controls.addEventListener('change', catatPose)
     // Tangan pengguna selalu menang atas penerbangan yang sedang berjalan.
     const batalkanPenerbangan = () => { penerbangan = null }
     controls.addEventListener('start', batalkanPenerbangan)
@@ -882,6 +901,8 @@ export function Body3D({
       spatialCommandRef.current = () => undefined
       requestRenderRef.current = () => undefined
       flyToRef.current = () => undefined
+      if (cameraReader?.current === bacaKamera) cameraReader.current = null
+      controls.removeEventListener('change', catatPose)
       penerbangan = null
       if (motionTimer) { clearTimeout(motionTimer); motionTimer = null }
       motionResetRef.current = () => undefined
@@ -1027,6 +1048,15 @@ export function Body3D({
                   target: center.clone(),
                   minDistance: controls.minDistance,
                   maxDistance: controls.maxDistance,
+                }
+                // Kembali ke tempat yang sudah pernah dibuka: kamera berdiri di tempat ia ditinggalkan.
+                const lanjut = resumeCameraRef.current
+                if (isCameraView(lanjut)) {
+                  controls.minDistance = lanjut.minDistance
+                  controls.maxDistance = lanjut.maxDistance
+                  camera.position.set(...lanjut.position)
+                  controls.target.set(...lanjut.target)
+                  controls.update()
                 }
               }
             }
@@ -1331,6 +1361,12 @@ export function Body3D({
     }
     requestRenderRef.current()
   }, [highlighted, focusKeywords, loadingLayers, renderMode, senseReady])
+
+  // A remembered view while the body is already on show; before the first fit the loader takes it instead.
+  useEffect(() => {
+    if (!hasFitRef.current || !isCameraView(resumeCamera)) return
+    flyToRef.current({ position: resumeCamera.position, target: resumeCamera.target, up: [0, 1, 0] }, { minDistance: resumeCamera.minDistance, maxDistance: resumeCamera.maxDistance })
+  }, [resumeCamera])
 
   // Derived particles share the scene, camera, source geometry, and render scheduler.
   useEffect(() => {
