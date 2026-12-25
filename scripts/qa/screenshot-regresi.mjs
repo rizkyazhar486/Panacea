@@ -5,6 +5,7 @@
 import { writeFileSync, readFileSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { bandingkanSemua, tangkapDenganUlang, bacaDiagnostik, barisDiagnostik, KOLOM, BARIS } from './screenshot-grid.mjs'
+import { openF2AuditRoute } from './f2-audit-route.mjs'
 const pw = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const chromium = pw.chromium ?? pw.default.chromium
 const API = process.env.QA_API || 'http://127.0.0.1:18790'
@@ -26,9 +27,7 @@ if (import.meta.url === new URL(`file://${process.argv[1]}`).href) {
       await ctx.addInitScript(([s, t, th]) => { localStorage.setItem('panaceamed.session.v1', s); localStorage.setItem('pmd-token', t); localStorage.setItem('panacea_onboarded_v1', '1'); localStorage.setItem('panacea_assessment_prompt_v1', '1'); localStorage.setItem('pmd-theme', th) }, [session, login.token, tema])
       const page = await ctx.newPage()
       for (const rute of PAGES) {
-        await page.goto(APP + rute, { waitUntil: 'domcontentloaded', timeout: 120000 })
-        await page.getByRole('button', { name: 'Notifications' }).first().waitFor({ timeout: 60000 }).catch(() => {})
-        await page.waitForTimeout(3500)
+        await openF2AuditRoute(page, APP, rute, 'shot@example.com', login.token, 3500)
         const kasus = `${vp.name}|${tema}|${rute}`
         const mulai = performance.now()
         let hasil
