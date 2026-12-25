@@ -37,7 +37,7 @@ function paint({ links, search = '' }) {
   const document = {
     documentElement: root,
     readyState: 'complete',
-    querySelectorAll: (selector) => (selector === 'a[href]' ? anchors : []),
+    querySelectorAll: (selector) => (selector === 'a[href]' || selector === 'a[href], a[data-pmd-feature-link="true"]' ? anchors : []),
     querySelector: () => null,
     addEventListener() {},
   }

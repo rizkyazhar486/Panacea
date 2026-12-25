@@ -3,7 +3,8 @@
 import { ANGGARAN, median } from './perf-stats.mjs'
 import { perfSampleProblem } from './perf-sample-coverage.mjs'
 
-export const BASE_SHA = '61d433c774ee40a651239e7005998e3e2cd5ca1b'
+// Isolate the spectrum product change against the preceding exact candidate.
+export const BASE_SHA = '0a2d12aa5d67f76720d1bb082c161a95ca623af4'
 export const PAIRS = 3
 const mobile = { viewport: 'mobile-390x844', width: 390, height: 844, cpu: 4 }
 const desktop = { viewport: 'desktop-1440x900', width: 1440, height: 900, cpu: 1 }

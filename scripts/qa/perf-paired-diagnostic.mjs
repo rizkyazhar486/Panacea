@@ -41,7 +41,7 @@ const collector=`(() => { const p=window.__perf={lcp:null,shifts:[],longTasks:[]
  obs('largest-contentful-paint',e=>{p.lcp=e.startTime});obs('layout-shift',e=>{p.shifts.push({value:e.value,hadRecentInput:e.hadRecentInput})});obs('longtask',e=>{p.longTasks.push({startTime:e.startTime,duration:e.duration})}); })()`
 async function measure(context,variant,profile=false,deadline){
  const app=apps[variant],identity=identities[variant],row={context:context.key,variant,status:'BLOCKED',loadBefore:loadavg()[0]}
- let ctx
+ let ctx, stage='context'
  try{
   if(deadline-Date.now()<8000)return {...row,status:'NOT_MEASURED_TIME_BUDGET'}
   ctx=await browser.newContext({viewport:{width:context.width,height:context.height},reducedMotion:'no-preference',serviceWorkers:'block'})
@@ -54,17 +54,23 @@ async function measure(context,variant,profile=false,deadline){
    localStorage.setItem('panacea_onboarded_v1','1')
    localStorage.setItem('panacea_assessment_prompt_v1','1')
   },identity)
+  stage='page'
   const page=await ctx.newPage();page.on('pageerror',()=>pageErrors++)
   const cdp=await ctx.newCDPSession(page)
   if(context.cpu>1)await cdp.send('Emulation.setCPUThrottlingRate',{rate:context.cpu})
+  stage='profile-start'
   if(profile){await cdp.send('Profiler.enable');await cdp.send('Profiler.start')}
+  stage='navigation'
   const url=new URL(context.route,app).href
   const response=await page.goto(url,{waitUntil:'load',timeout:Math.max(1000,Math.min(20000,deadline-Date.now()-5000))})
   assert.equal(response?.status(),200)
   await page.waitForTimeout(2500)
+  stage='metrics'
   const m=await page.evaluate(collectPerfPageSample,{url,name:context.page,signedIn:context.signedIn,email:identity.email,token:context.signedIn?identity.token:null})
   let cpu
+  stage='profile-aggregate'
   if(profile){const p=await cdp.send('Profiler.stop');cpu=summarizeCpuProfile(p.profile,app.origin)}
+  stage='validation'
   const metrics={lcpMs:m.perf?.lcp??null,tbtMs:totalBlockingTime(m.perf?.longTasks,m.fcp),cls:cumulativeLayoutShift(m.perf?.shifts),observers:m.perf?.observers??null,
     bytesJs:m.bytesJs,bytesTotal:m.bytesTotal,requests:m.requests}
   if(m.galat||pageErrors||modelRequests||m.perf?.observers?.['largest-contentful-paint']!==true||perfSampleProblem(metrics)!==null||
@@ -73,7 +79,7 @@ async function measure(context,variant,profile=false,deadline){
     return row
   }
   return {...row,status:profile?(cpu.applicationSampleUs>0?'SAMPLED':'SAMPLED_NO_APP_FRAMES'):'MEASURED',metrics,...(profile?{cpu}:{})}
- }catch{return {...row,reason:'browser navigation, metrics or CPU aggregation did not complete'}}finally{if(ctx)await ctx.close().catch(()=>{})}
+ }catch{return {...row,reason:'diagnostic stage did not complete: '+stage}}finally{if(ctx)await ctx.close().catch(()=>{})}
 }
 try{
  const deadline=Date.now()+300000

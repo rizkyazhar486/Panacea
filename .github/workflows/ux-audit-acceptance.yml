@@ -9,6 +9,8 @@ on:
       - 'scripts/qa/f2-audit-route.mjs'
       - 'scripts/qa/f2-audit-route.test.mjs'
       - 'scripts/qa/f2-audit-route-browser.fixture.mjs'
+      - 'scripts/qa/feature-spectrum-incremental.test.mjs'
+      - 'scripts/qa/feature-spectrum-browser.fixture.mjs'
       - 'scripts/qa/f2-for-you-touch.fixture.mjs'
       - 'scripts/qa/f2-harian-selected-contrast.fixture.mjs'
       - 'scripts/qa/f2-workspace-tabs-touch.fixture.mjs'
@@ -163,6 +165,7 @@ jobs:
           QA_OUT="$RUNNER_TEMP/dialog-focus-evidence.json" QA_URL=http://localhost:5190/ run_api_suite dialog node scripts/qa/dialog-focus-audit.mjs || rc=1
           QA_SABOTASE=1 QA_OUT="$RUNNER_TEMP/dialog-focus-sabotage-evidence.json" QA_URL=http://localhost:5190/ run_api_suite dialog-sabotage node scripts/qa/dialog-focus-audit.mjs || rc=1
           SHOT_BASELINE=governance/SCREENSHOT_GRID_BASELINE.json QA_OUT="$RUNNER_TEMP/screenshot-grid-evidence.json" QA_URL=http://localhost:5190/ run_api_suite screenshot node scripts/qa/screenshot-regresi.mjs || rc=1
+          QA_OUT="$RUNNER_TEMP/feature-spectrum-browser-evidence.json" node scripts/qa/feature-spectrum-browser.fixture.mjs || rc=1
           exit $rc
       - uses: actions/upload-artifact@v4
         if: always()
@@ -180,6 +183,7 @@ jobs:
             ${{ runner.temp }}/daily-quote-layout-evidence.json
             ${{ runner.temp }}/f2-for-you-touch-evidence.json
             ${{ runner.temp }}/f2-harian-selected-contrast-evidence.json
+            ${{ runner.temp }}/feature-spectrum-browser-evidence.json
             ${{ runner.temp }}/theme-shots
   perf-audit:
     # Audit performa terukur pada BUILD PRODUKSI: GERBANG ratchet byte JS + request per rute (governance/PERF_BASELINE.json); median LCP/TBT digerbang pada ambang tetap ENG-F2-05; CLS dilaporkan (metodologi dan batas di scripts/qa/perf-audit.mjs). Job terpisah agar tidak memperlambat ux-audit.
@@ -385,8 +389,9 @@ jobs:
             ${{ runner.temp }}/f2-role-*-evidence.json
 
 
-  # One pre-registered matched-runner diagnosis for #3556, not a second
-  # attempt at the official acceptance gate. Remove this temporary job once
+  # Pre-registered matched-runner diagnosis for #3556, not a second
+  # attempt at the official acceptance gate. For the spectrum product fix,
+  # compare the previous exact candidate (0a2d12a) with the changed head. Remove this temporary job once
   # the paired artifact has been reviewed; do not change perf-audit or its rc.
   paired-diagnostic:
     if: github.event_name == 'pull_request' && github.head_ref == 'alpha/f2-enforced-timing-home-shell-20261225'
@@ -404,7 +409,7 @@ jobs:
           cache: npm
       - name: Test fixed paired design and build exact revisions
         env:
-          QA_BASE_SHA: 61d433c774ee40a651239e7005998e3e2cd5ca1b
+          QA_BASE_SHA: 0a2d12aa5d67f76720d1bb082c161a95ca623af4
         run: |
           node --test scripts/qa/perf-paired-diagnostic.test.mjs
           git merge-base --is-ancestor "$QA_BASE_SHA" HEAD
@@ -421,7 +426,7 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Interleaved measurements and separate CPU profiles
         env:
-          QA_BASE_SHA: 61d433c774ee40a651239e7005998e3e2cd5ca1b
+          QA_BASE_SHA: 0a2d12aa5d67f76720d1bb082c161a95ca623af4
           QA_BASE_URL: http://localhost:5192/
           QA_URL: http://localhost:5191/
           QA_OUT: ${{ runner.temp }}/f2-paired-diagnostic.json
