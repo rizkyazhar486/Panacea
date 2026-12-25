@@ -224,7 +224,26 @@ try {
         await page.locator('[data-atlas-node-bar]').waitFor({ state: 'hidden', timeout: 30000 })
       })
       await step(vp.name, J, 'Body: full atlas opens and browser Back returns to the same Body entry', async () => {
-        await page.getByRole('link', { name: /Open full-screen atlas/ }).click({ timeout: 30000 })
+        const link = page.getByRole('link', { name: /Open full-screen atlas/ })
+        await link.waitFor({ state: 'visible', timeout: 30000 })
+        assert.equal(await link.count(), 1, 'one full atlas entry, not duplicated')
+        assert.ok(await link.evaluate(el => {
+          const stage = document.querySelector('[data-atlas-stage]')
+          return stage && el.getBoundingClientRect().bottom <= stage.getBoundingClientRect().top + 1
+        }), 'full atlas entry must precede the long stage')
+        // Equivalent to a person scrolling the entry into an unobstructed part
+        // of the viewport; the subsequent pointer click remains a real click.
+        await link.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }))
+        await page.waitForFunction(() => {
+          const el = document.querySelector('[data-body-full-atlas]')
+          if (!el) return false
+          const rect = el.getBoundingClientRect()
+          const x = rect.left + rect.width / 2
+          const y = rect.top + rect.height / 2
+          const hit = document.elementFromPoint(x, y)
+          return rect.width > 0 && rect.height >= 44 && x >= 0 && x < innerWidth && y >= 0 && y < innerHeight && hit && el.contains(hit)
+        }, null, { timeout: 10000 })
+        await link.click({ timeout: 30000 })
         await page.waitForFunction(() => location.hash.split('?')[0] === '#/body-exposure', null, { timeout: 30000 })
         await page.locator('[data-atlas-stage]').waitFor({ state: 'visible', timeout: 90000 })
         assert.equal(await page.locator('[data-route-error]').count(), 0)
