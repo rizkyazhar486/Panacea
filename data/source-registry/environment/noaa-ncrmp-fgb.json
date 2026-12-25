@@ -1,0 +1,43 @@
+{
+  "id": "noaa_ncrmp_fgb",
+  "name": "NOAA National Coral Reef Monitoring Program, benthic cover, Flower Garden Banks 2013-2026",
+  "category": "environment",
+  "kind": ["dataset"],
+  "homepage": "https://doi.org/10.7289/v5vd6wts",
+  "repository": "https://github.com/MSE-NCCOS-NOAA/ncrmp_benthics",
+  "features": ["multispecies-research-coral-reef"],
+  "formats": ["rda"],
+  "usage": {
+    "runtime": false,
+    "buildTime": false,
+    "networkRequired": false,
+    "notes": "A reduced table is committed. scripts/bangun/ambil-terumbu-fgb.py rebuilds it from the pinned NOAA commit."
+  },
+  "license": {
+    "status": "CHECK_REQUIRED",
+    "identifier": "CC0-1.0 for part of the archive; MIT for the R package",
+    "commercialUse": "UNKNOWN",
+    "attributionRequired": true,
+    "shareAlike": false,
+    "scope": "The NCEI archive states that some of the data is dedicated to the public domain under CC0 1.0 and does not say which years. The R package that holds the tables is MIT.",
+    "verificationUrl": "https://doi.org/10.7289/v5vd6wts",
+    "verifiedAt": "2026-12-25",
+    "notes": "Research and education only until NOAA confirms the terms for every year, 2026 included."
+  },
+  "validation": {
+    "level": "RESEARCH",
+    "clinicalDecisionUse": "NO",
+    "notes": "Nonhuman field data. It never joins a human clinical record. Our estimates repeat NOAA's published figures; no independent ecological validation has been done."
+  },
+  "provenance": {
+    "authority": "NOAA National Centers for Coastal Ocean Science and NOAA Southeast Fisheries Science Center",
+    "sourceIdentityRequired": true,
+    "versionPinRequired": true,
+    "notes": "Pinned to commit 1b9f296ee60a492aee35e148d20eb877829b89e5 with a SHA-256 per source file. Site positions and sampling-unit numbers are removed because protected coral species were recorded."
+  },
+  "adapter": {
+    "status": "PROTOTYPE",
+    "normalizedTarget": "NcrmpFgbTable",
+    "module": "src/domains/multispecies-research/data/ncrmpFgb.generated.ts"
+  }
+}
