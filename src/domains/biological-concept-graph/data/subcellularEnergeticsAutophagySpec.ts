@@ -60,7 +60,7 @@ const NODES: ConceptNode[] = [
     label: 'Skeletal muscle organ',
     scale: 'organ',
     parentId: 'pcg:musculoskeletal_system',
-    ontologyId: 'UBERON:0001134',
+    ontologyId: 'UBERON:0014892',
     definition: 'Voluntary striated muscle contracting to perform biomechanical work, acting as the primary consumer of oxidative ATP.',
     function: 'Converts chemical energy (ATP) into mechanical force and thermogenic heat.',
     referenceIds: REF_MITCHELL,
@@ -82,7 +82,7 @@ const NODES: ConceptNode[] = [
     label: 'Skeletal myocyte (myofiber)',
     scale: 'cell',
     parentId: 'pcg:skeletal_muscle_tissue',
-    ontologyId: 'CL:0000187',
+    ontologyId: 'CL:0008002',
     definition: 'Long, multinucleated cylindrical contractile muscle cell with high metabolic plasticity responding dynamically to energy stress.',
     function: 'Maintains excitation-contraction coupling and energy homeostasis via AMPK-mTORC1 coordination.',
     referenceIds: REF_HARDIE,
@@ -224,7 +224,7 @@ const EDGES: ConceptEdge[] = [
 
 export const SUBCELLULAR_ENERGETICS_AUTOPHAGY_SPEC: ConceptGraphSpec = {
   schemaVersion: CONCEPT_GRAPH_SCHEMA_VERSION,
-  datasetVersion: '2026.11.03-subcellular-energetics-v1',
+  datasetVersion: '2026.12.25-subcellular-energetics-v2',
   references: REFS,
   nodes: NODES,
   edges: EDGES,
