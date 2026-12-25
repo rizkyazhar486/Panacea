@@ -260,6 +260,8 @@ export function LabResultReview() {
           activeTab={statusFilter}
           onChange={setStatusFilter}
           ariaLabel="Filter status hasil lab"
+          idPrefix="lab-results-filter-tab"
+          panelId="lab-results-filter-panel"
         />
       )}
 
@@ -269,7 +271,9 @@ export function LabResultReview() {
         </div>
       )}
 
-      {load.state === 'ready' && rows.length > 0 && visibleRows.length === 0 && (
+      {load.state === 'ready' && rows.length > 0 && (
+        <div id="lab-results-filter-panel" role="tabpanel" aria-labelledby={'lab-results-filter-tab-' + statusFilter} tabIndex={0}>
+      {visibleRows.length === 0 && (
         <div className="pmd-surface-card p-8 text-center text-sm" style={{ color: 'var(--text-secondary)' }}>
           No results in this status filter.
         </div>
@@ -406,6 +410,8 @@ export function LabResultReview() {
               )
             })}
           </ul>
+        </div>
+      )}
         </div>
       )}
     </section>
