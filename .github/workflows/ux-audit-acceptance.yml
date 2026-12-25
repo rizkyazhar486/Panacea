@@ -11,6 +11,7 @@ on:
       - 'scripts/qa/f2-audit-route-browser.fixture.mjs'
       - 'scripts/qa/f2-for-you-touch.fixture.mjs'
       - 'scripts/qa/f2-harian-selected-contrast.fixture.mjs'
+      - 'scripts/qa/f2-workspace-tabs-touch.fixture.mjs'
       - 'scripts/qa/perf-audit.mjs'
       - 'scripts/qa/perf-page-sample.mjs'
       - 'scripts/qa/perf-page-sample.test.mjs'
@@ -226,6 +227,21 @@ jobs:
             echo "::error::Fresh synthetic geometry API did not start"
             rc=1
           fi
+          # Keep workspace navigation checks after the performance measurements,
+          # on their own synthetic API; no work is injected into timed samples.
+          kill "$api" 2>/dev/null || true
+          wait "$api" || true
+          if curl -sS --max-time 2 http://127.0.0.1:18790/api/health >/dev/null 2>&1; then
+            echo "::error::Previous synthetic geometry API still responds after shutdown"
+            exit 1
+          fi
+          start_api "$RUNNER_TEMP/f2-workspace-tabs-data.json" "$RUNNER_TEMP/f2-workspace-tabs-server.log"
+          if wait_api; then
+            QA_OUT="$RUNNER_TEMP/f2-workspace-tabs-evidence.json" QA_URL=http://localhost:5191/ node scripts/qa/f2-workspace-tabs-touch.fixture.mjs || rc=1
+          else
+            echo "::error::Fresh synthetic workspace API did not start"
+            rc=1
+          fi
           exit $rc
       - uses: actions/upload-artifact@v4
         if: always()
@@ -234,3 +250,4 @@ jobs:
           path: |
             ${{ runner.temp }}/perf-evidence.json
             ${{ runner.temp }}/home-hero-geometry-evidence.json
+            ${{ runner.temp }}/f2-workspace-tabs-evidence.json
