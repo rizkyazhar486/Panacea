@@ -53,8 +53,12 @@ const TOLAK_LENGKAP = {
   const { k, lab } = dunia()
   const r = ok(buatRujukan(lab, bedah, { patientId: P, kind: 'specialist', reason: 'Synthetic indication', toFacility: 'Hospital A', urgency: 'urgent', transfer: true }))
   const go = (to: string, x = {}) => majukanRujukan(lab, bedah, r.id, { to, ...x })
-  for (const bidang of ['informationGiven', 'patientReasons', 'comprehensionEvidence', 'alternativesOffered', 'safetyNet', 'followUp', 'capacity'] as const) {
-    const g = go('patient_refused', { refusal: { ...TOLAK_LENGKAP, [bidang]: undefined } }); assert.equal(alasan(g), 'evidence-required', bidang)
+  // Kesepuluh isian wajib dikosongkan satu per satu; galatnya harus menyebut isian itu, bukan sebab lain.
+  const WAJIB = ['declinedItem', 'informationGiven', 'patientReasons', 'questionsAsked', 'comprehensionEvidence', 'alternativesOffered', 'recommendation', 'safetyNet', 'followUp', 'capacity'] as const
+  assert.deepEqual([...WAJIB].sort(), Object.keys(TOLAK_LENGKAP).sort(), 'tidak ada isian wajib yang luput diuji')
+  for (const bidang of WAJIB) {
+    const g = go('patient_refused', { refusal: { ...TOLAK_LENGKAP, [bidang]: undefined } })
+    assert.equal(alasan(g), 'evidence-required', bidang); assert.ok(!g.ok && g.detail?.split(',')[0].startsWith(bidang), `${bidang}: ${JSON.stringify(g)}`)
   }
   assert.equal(k.referrals.get(r.id)!.status, 'requested')
   const tolak = ok(go('patient_refused', { refusal: TOLAK_LENGKAP })); assert.equal(tolak.refusals?.[0].witness, null, 'saksi yang tidak ada dicatat tidak ada')
