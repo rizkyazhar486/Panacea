@@ -12,7 +12,7 @@
 // perjalanan antarmuka sendiri yang dapat diuji di sini; hasilnya dilaporkan "tidak-tercakup" di berkas bukti.
 import assert from 'node:assert/strict'
 import { writeFileSync } from 'node:fs'
-import { settleAtTop } from './shared/settleAtTop.mjs'
+import { waitForF1RouteReady } from './f1-route-readiness.mjs'
 
 const pw = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const chromium = pw.chromium ?? pw.default.chromium
@@ -40,7 +40,7 @@ const record = (viewport, journey, step, ok, detail) => results.push({ viewport,
 
 // Setiap tabrakan asersi dicatat lalu dilempar ulang: satu langkah gagal = skrip gagal (tidak ada pelonggaran).
 async function step(viewport, journey, name, fn) {
-  try { const detail = await fn(); record(viewport, journey, name, true, detail) } catch (e) { record(viewport, journey, name, false, String(e.message).split('\n')[0]); console.error(`GAGAL ${viewport} · ${journey} · ${name}`); throw e }
+  try { const detail = await fn(); record(viewport, journey, name, true, detail) } catch (e) { record(viewport, journey, name, false, String(e.message).split('\n')[0]); throw e }
 }
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, headless: true, args: ['--no-sandbox'] })
@@ -112,7 +112,17 @@ try {
     const logout = async (page) => {
       const answered = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/api/auth/logout', { timeout: 60000 })
       answered.catch(() => {}) // a failed click is reported by the click itself, not as an unhandled rejection
-      await settleAtTop(page)
+      // html scrolls smoothly, so a plain scrollTo(0, 0) is still travelling when the click starts and Playwright's own
+      // scroll-into-view cancels it partway down the page, where the command bar stays hidden (CI: owner logout, 1440x900).
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
+      // The command bar slides back in when the page returns to the top. Clicking while it still moves makes Playwright scroll
+      // the page to "help", which hides the bar for good, so wait until it is shown and at rest. Its glow loops forever: only
+      // transitions count as moving.
+      await page.waitForFunction(() => {
+        if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'instant' })
+        const bar = document.querySelector('[data-panacea-command-bar]')
+        return !bar || (window.scrollY === 0 && bar.getAttribute('data-panacea-command-bar') === 'shown' && bar.getAnimations().every((a) => !(a instanceof CSSTransition) || a.playState !== 'running'))
+      }, null, { timeout: 30000 })
       const direct = page.getByRole('button', { name: 'Log out', exact: true })
       if (await direct.first().isVisible().catch(() => false)) await direct.first().click()
       else {
@@ -347,9 +357,7 @@ try {
       await step(vp.name, J, 'kontrol positif tanpa gangguan: tiap rute terisi (pemanasan, batas 120 dtk)', async () => {
         for (const rute of RUTE) {
           await page.goto(APP + rute, { waitUntil: 'domcontentloaded', timeout: 120000 }); await cangkang(page)
-          await page.waitForFunction(() => document.body.innerText.trim().length > 200, null, { timeout: 120000 }).catch(() => {})
-          const t = await teksBadan(page)
-          assert.ok(t.trim().length > 200, `${rute} tidak terisi dalam 120 dtk TANPA gangguan (${t.trim().length} karakter; menggantung=${JSON.stringify([...menggantung].slice(-5).map((u) => u.slice(-80)))})`)
+          await waitForF1RouteReady(page, rute, 120000)
         }
       })
       // (a) loading lambat: semua panggilan API tertunda 1,5 dtk; cangkang harus tetap tampil, tanpa overflow, tanpa teks bocor

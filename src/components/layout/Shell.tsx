@@ -1,3 +1,4 @@
+import { bolehKeluar } from '../clinical/konfirmasiKeluar'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { isSignedOutPatientLinkPath } from '../../lib/clinical/visualConsultRoute'
 import { useGestur } from '../../lib/useGestur'
@@ -565,7 +566,7 @@ export function Shell({ children, edenChat }: { children: ReactNode; edenChat?: 
   // Harus berada SEBELUM return awal di bawah: hook yang dipanggil setelah
   // return kondisional membuat React crash ("rendered more hooks") saat rute
   // berpindah antara /design-demo atau Login dan halaman biasa.
-  const doLogout = () => { if (backendEnabled) api.logout().catch(() => {}); logout() }
+  const doLogout = () => { if (!bolehKeluar()) return; if (backendEnabled) api.logout().catch(() => {}); logout() }
   useEffect(() => {
     const onLogout = () => doLogout()
     window.addEventListener('panacea:logout', onLogout)

@@ -42,6 +42,9 @@ unmeasurable(evaluateFootSlide(null, C), 'no_stance')
 unmeasurable(evaluateFootSlide({ stance_phases: 2, slide_rms_mm: 1 }, C), 'missing_values')
 unmeasurable(evaluateFootSlide({ stance_phases: 2, slide_rms_mm: NaN, slide_max_mm: 1 }, C), 'missing_values')
 unmeasurable(evaluateFootSlide({ stance_phases: 2, slide_rms_mm: -1, slide_max_mm: 1 }, C), 'missing_values')
+// Root mean square of non-negative slip magnitudes cannot exceed the maximum.
+unmeasurable(evaluateFootSlide({ ...ok, slide_rms_mm: 12, slide_max_mm: 3 }, C), 'missing_values', 'RMS cannot exceed peak')
+assert.equal(evaluateFootSlide({ ...ok, slide_rms_mm: 12, slide_max_mm: 12 }, C).status, 'within', 'RMS equal to peak is physically possible')
 // Without independent sampling counts, an arithmetic RMS alone is never proof of contact.
 for (const sample of [
   { ...ok, stance_frames: undefined },

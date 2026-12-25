@@ -87,7 +87,9 @@ export default defineConfig({
         // Split rarely-changing vendor code into its own chunk so returning
         // visitors re-download only app code on each deploy (better caching).
         manualChunks: {
-          'react-vendor': ['react', 'react-dom', 'react-router-dom'],
+          // useModalFocus is shared by the search, bell, dock and widget chunks the signed-in shell always loads. On its own
+          // it would be one more request on every page (perf-audit counts them); here it rides along with React.
+          'react-vendor': ['react', 'react-dom', 'react-router-dom', fileURLToPath(new URL('./src/shared/hooks/useModalFocus.ts', import.meta.url))],
         },
       },
     },

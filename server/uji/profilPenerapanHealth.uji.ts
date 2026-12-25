@@ -19,6 +19,11 @@ for (const [label, env, harap] of kasus) {
     const h = await s.call('GET', '/api/health')
     assert.equal(h.status, 200)
     assert.equal(h.body.deploymentProfile, harap, `${label}: deploymentProfile`)
+    // Mode RS: jawaban API tidak boleh masuk cache disk peramban, termasuk jawaban yang ditolak.
+    for (const path of ['/api/health', '/api/clinical']) {
+      const cc = (await fetch(s.origin + path)).headers.get('cache-control') ?? ''
+      assert.equal(cc.includes('no-store'), harap === 'hospital', `${label}: ${path} cache-control ${cc}`)
+    }
     console.log(`profilPenerapanHealth ${label}: ${h.body.deploymentProfile}`)
   } finally { await s.stop() }
 }
