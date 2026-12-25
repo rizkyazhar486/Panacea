@@ -57,7 +57,7 @@ export default function ReefResearchPanel() {
     <section data-reef-panel data-reef-year={entry.year} aria-labelledby="reef-title" className="space-y-4">
       <header className="space-y-1">
         <h3 id="reef-title" className="text-lg font-bold text-neutral-900 dark:text-white">Coral reef, Flower Garden Banks</h3>
-        <p className={NOTE}>Real diver surveys from NOAA, 2013 to 2026. For research and teaching. Not yet checked against independent field data.</p>
+        <p className={NOTE}>NOAA diver surveys, for research and teaching. Not yet checked against independent field data.</p>
       </header>
 
       <div aria-live="polite">
@@ -91,7 +91,7 @@ export default function ReefResearchPanel() {
 
       <div className="space-y-1">
         <ReefCoverChart timeline={TIMELINE} active={index} onPick={pick} />
-        <p className={NOTE}>Each survey visited different random sites, so a change between years is not the growth or death of a followed colony. A dash is a year without a survey.</p>
+        <p className={NOTE}>Sites differ between surveys, so a change is not colony growth or death. A dash means no survey.</p>
       </div>
 
       <details>
