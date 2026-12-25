@@ -23,6 +23,7 @@ const results = []
 try {
   for (const width of [390, 1440]) {
     const ctx = await browser.newContext({ viewport: { width, height: width === 390 ? 844 : 900 }, serviceWorkers: 'block' })
+    let stage = 'application setup'
     try {
       await ctx.route('**/*', route => {
         const url = new URL(route.request().url())
@@ -40,6 +41,13 @@ try {
       const nav = await page.goto(new URL('#/', app).href, { waitUntil: 'load' })
       assert.equal(nav?.status(), 200)
       await page.getByRole('button', { name: 'Menu akun dan keluar' }).waitFor({ state: 'visible' })
+      await page.getByRole('navigation', { name: 'Home sections' }).waitFor({ state: 'visible' })
+      stage = 'closed secondary folds'
+      const widget = page.locator('[aria-label="Your widgets"]')
+      const liveRail = page.locator('#home-live-widget-rail-title')
+      const deck = page.locator('[data-panacea-command-surface]')
+      for (const panel of [widget, liveRail, deck]) assert.equal(await panel.count(), 0, 'closed panel must not mount on initial Home')
+      stage = 'reference atlas geometry'
       if (width === 390) await page.getByRole('button', { name: 'Body', exact: true }).click()
       const hero = page.locator('[data-living-body-hero]')
       await hero.waitFor({ state: 'visible' })
@@ -72,11 +80,22 @@ try {
       await hero.locator('button[data-chip="nervous"]').focus()
       await page.keyboard.press('Enter')
       await check('nervous')
+      stage = 'secondary folds become reachable and retain state'
+      await page.getByRole('button', { name: 'Tools', exact: true }).click()
+      await widget.waitFor({ state: 'visible' })
+      const liveFold = page.locator('details.fold').filter({ has: page.locator('summary').filter({ hasText: 'Live' }) }).first()
+      await liveFold.locator('summary').click()
+      await liveRail.waitFor({ state: 'visible' })
+      await page.getByRole('button', { name: 'Explore', exact: true }).click()
+      await deck.waitFor({ state: 'visible' })
+      await page.getByRole('button', { name: 'Overview', exact: true }).click()
+      await page.getByRole('button', { name: 'Tools', exact: true }).click()
+      assert.equal(await liveRail.count(), 1, 'previously opened panel must retain state')
       results.push({ width, passed: true })
       console.log(`Home reference atlas geometry PASS: ${width}px`)
     } catch {
-      results.push({ width, passed: false })
-      console.error(`Home reference atlas geometry FAIL: ${width}px`)
+      results.push({ width, passed: false, stage })
+      console.error(`Home reference atlas geometry FAIL: ${width}px (${stage})`)
     } finally { await ctx.close() }
   }
 } finally { await browser.close() }
