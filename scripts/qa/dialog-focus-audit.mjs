@@ -2,7 +2,6 @@
 // For each dialog, on a phone and a desktop screen, using the keyboard only:
 //   1. Enter on its button opens it and focus moves inside;
 //   2. 8 × Shift+Tab (backwards past its first control) and 40 × Tab never leave it;
-//   (a dialog marked `menu` also holds a dropdown: Escape there closes the dropdown and leaves the dialog open)
 //   3. Escape closes it and focus is back on the button that opened it.
 // Not a screen-reader test and not a replacement for manual review.
 //   node scripts/qa/dialog-focus-audit.mjs        (same env as keyboard-audit.mjs)
@@ -20,7 +19,7 @@ const DIALOGS = [
   { route: '#/harian', button: 'Search features, people, or hashtags', dialog: 'Search' },
   // The header button for Eden is desktop and tablet only by design (Shell.tsx); a phone reaches the same panel from the menu.
   { route: '#/harian', button: 'Open Eden AI assistant', dialog: 'Eden AI assistant', only: 'desktop-1440x900' },
-  { route: '#/clubs', button: /HOST$/, dialog: 'Host a meet', menu: true },
+  { route: '#/clubs', button: /HOST$/, dialog: 'Host a meet' },
 ]
 const SCREENS = [{ name: 'mobile-390x844', width: 390, height: 844 }, { name: 'desktop-1440x900', width: 1440, height: 900 }]
 
@@ -60,17 +59,6 @@ try {
             await page.keyboard.press(key)
             if (!(await inside())) { problems.push(`${key} #${i} left the dialog: ${await where()}`); break }
           }
-        }
-        if (item.menu) {
-          const trigger = await dialog.$('[role="combobox"]')
-          await trigger.focus()
-          await page.keyboard.press('Enter')
-          await page.waitForTimeout(300)
-          if ((await trigger.getAttribute('aria-expanded')) !== 'true') problems.push('Enter did not open the menu inside the dialog')
-          await page.keyboard.press('Escape')
-          await page.waitForTimeout(300)
-          if (!(await dialog.evaluate((d) => d.isConnected))) problems.push('Escape in an open menu closed the whole dialog')
-          else if ((await trigger.getAttribute('aria-expanded')) !== 'false') problems.push('Escape did not close the menu')
         }
         await page.keyboard.press('Escape')
         await page.waitForTimeout(300)

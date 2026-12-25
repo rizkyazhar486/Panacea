@@ -1,0 +1,7 @@
+/* Owner-only layout and milestone palette; lazy with the owner route. */
+.pmd-owner-current-badge { background-color: var(--color-amber-100); color: var(--color-amber-900); }
+.dark .pmd-owner-current-badge { background-color: var(--color-amber-900); color: var(--color-amber-200); }
+.pmd-owner-milestone-detail { color: var(--text-secondary); }
+.pmd-owner-directory-height { max-height: 38rem; }
+
+.dark .pmd-owner-next-milestone { border-color: var(--color-amber-700); background-color: var(--color-amber-950); }

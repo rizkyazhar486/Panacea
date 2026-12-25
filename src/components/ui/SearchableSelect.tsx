@@ -264,9 +264,6 @@ export function SearchableSelect({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault()
-        // Escape belongs to the open menu alone: the dialog around it also listens on the document and would close with
-        // everything typed in it. Heard on the way down, so it stops before the dialog's listener.
-        event.stopPropagation()
         closeMenu(true)
       }
     }
@@ -274,12 +271,12 @@ export function SearchableSelect({
     window.addEventListener('resize', onResize)
     window.addEventListener('scroll', onScroll, true)
     document.addEventListener('pointerdown', onPointerDown)
-    document.addEventListener('keydown', onKeyDown, true)
+    document.addEventListener('keydown', onKeyDown)
     return () => {
       window.removeEventListener('resize', onResize)
       window.removeEventListener('scroll', onScroll, true)
       document.removeEventListener('pointerdown', onPointerDown)
-      document.removeEventListener('keydown', onKeyDown, true)
+      document.removeEventListener('keydown', onKeyDown)
     }
   }, [open, updatePosition, closeMenu]) // eslint-disable-line react-hooks/exhaustive-deps
 

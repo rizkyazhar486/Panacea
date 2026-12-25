@@ -176,6 +176,8 @@ function autoObjective(messages: ChatMessage[], latest?: PatientContext['latestV
   return lines.join('\n')
 }
 
+const EMPTY_CHAT: ChatMessage[] = []
+
 const QUICK_REPLIES = ['Explain in more detail', 'Provide alternative management options', 'What supporting tests are recommended?', 'What red flags should I watch for?']
 
 /** `embedded`: rendered inside the floating Eden panel, so it fills the panel instead of the page. */
@@ -183,7 +185,7 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
   const store = useStore()
   const { state, activePatient, setChat, saveRecord } = store
   const nav = useNavigate()
-  const messages = state.chats[activePatient.id] ?? []
+  const messages = state.chats[activePatient.id] ?? EMPTY_CHAT
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [drafting, setDrafting] = useState(false)
@@ -211,7 +213,17 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
   useEffect(() => { setHistory(getHistory(activePatient.id)) }, [activePatient.id])
   // A question typed into "Ask Panacea" on a superpage waits here as a draft; the person still presses send.
   useEffect(() => { const asked = takePendingQuestion(); if (asked) setInput(asked) }, [])
-  useEffect(() => { scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' }) }, [messages, busy, consulting])
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    // An empty or newly reset chat introduces the user at the top. Only
+    // ongoing work or a conversation should follow the latest content.
+    if (messages.length === 0 && !busy && !consulting) {
+      el.scrollTo({ top: 0, behavior: 'instant' })
+      return
+    }
+    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
+  }, [activePatient.id, messages, busy, consulting])
   useEffect(() => { if (backendEnabled) api.health().then((h) => h.aiConsultPnc && setPrice(h.aiConsultPnc)).catch(() => {}) }, [])
   useEffect(() => { return () => { window.speechSynthesis?.cancel() } }, [])
   useEffect(() => {

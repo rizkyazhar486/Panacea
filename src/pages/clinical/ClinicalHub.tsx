@@ -10,6 +10,7 @@ import { WhenOpened } from '../../shared/ui/WhenOpened'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 import { useAskPanacea } from '../../shared/hooks/useAskPanacea'
 import { readUnifiedLocalVitals } from '../../domains/identity/localRecovery'
+import './ClinicalHub.css'
 
 // The 3D body brings three.js and its model loaders. Imported directly, the whole page stayed empty until they arrived.
 const PersonalBodyUnifiedSurface = lazy(() => import('../../components/PersonalBodyUnifiedSurface'))
@@ -486,7 +487,7 @@ export function ClinicalHub() {
         </nav>
       </main>
 
-      <Fold label="Capabilities"><SuperPageCapabilityRail domain="clinical" initialLimit={28} /></Fold>
+      <Fold label="Capabilities" className="pmd-clinical-capabilities-fold"><SuperPageCapabilityRail domain="clinical" initialLimit={28} /></Fold>
     </div>
   )
 }

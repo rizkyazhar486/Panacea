@@ -1,0 +1,5 @@
+/* The command surface forces a dark island in either app theme. This
+   sibling Fold must not let the light page canvas show behind light text. */
+.dark .fold.pmd-clinical-capabilities-fold {
+  background-color: var(--surface-primary);
+}
