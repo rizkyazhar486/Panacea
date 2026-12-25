@@ -1,6 +1,15 @@
 {
   "purpose": "Citations used as evidence in vertical biological graphs, with how each was verified. A graph may only cite an id listed here; unverified ids are labelled, never silently trusted.",
   "pmid": {
+    "11805843": {
+      "doi": "10.1038/415198a",
+      "title": "Cardiac excitation-contraction coupling.",
+      "journal": "Nature 2002;415(6868):198-205",
+      "supports": "calcium movement in cardiac excitation-contraction coupling",
+      "verification": "verified",
+      "verifiedVia": "PubMed metadata lookup (NCBI)",
+      "verifiedOn": "2026-12-25"
+    },
     "28956314": {
       "doi": "10.1007/5584_2017_106",
       "title": "New Insights in Cardiac Calcium Handling and Excitation-Contraction Coupling.",
