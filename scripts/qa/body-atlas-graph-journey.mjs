@@ -431,6 +431,8 @@ async function journey(browser, screen) {
     await page.goto(`${BASE}/#/tubuh?node=not-a-place`, { waitUntil: 'domcontentloaded' })
     await waitAtlas(page)
     if (screen.isMobile) await openSheet(page)
+    // Only the address changes here, so the stage is already loaded while the place still switches.
+    await page.locator('[data-atlas-key-facts="body"]').waitFor({ state: 'attached', timeout: 30_000 }).catch(() => {})
     assert.equal(await page.locator('[data-atlas-key-facts="body"]').count(), 1, 'unknown address falls back to the whole body')
 
     // Nothing the shell adds sits under another control (the first run on CI found Explore under the scale picker,

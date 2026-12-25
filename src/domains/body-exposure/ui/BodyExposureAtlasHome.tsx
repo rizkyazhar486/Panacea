@@ -25,7 +25,7 @@ import { ReferredPainDermatomeStudio } from './ReferredPainDermatomeStudio'
 import { KaloLumenVolumetricStudio } from './KaloLumenVolumetricStudio'
 import { LayerList, StructureCard, StructureHeader } from './atlas-stage/AnatomyInspector'
 import { DepthRail } from './atlas-stage/DepthRail'
-import { OVERVIEW_MAP_FOOT, PhoneStage, WIDE_CLEARANCE, WideStage, type StageSlots } from './atlas-stage/StageFrame'
+import { OVERVIEW_MAP, PhoneStage, WIDE_CLEARANCE, WideStage, type StageSlots } from './atlas-stage/StageFrame'
 import { CameraButton, CouplingBadge, DepthBadge, Note, ReferenceChip, RegionChips, ResetGlyph, Segmented, StageTabs, type SegmentOption } from './atlas-stage/StagePieces'
 import { StageSearch, type StageSearchHit } from './atlas-stage/StageSearch'
 import { SimulationDial, type SimulationDialProps } from './atlas-stage/SimulationDial'
@@ -629,7 +629,7 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
     ...(specimen && {
       viewer: <ScaleViewer specimen={specimen} atomStyle={atomStyle} hiddenClasses={hiddenClasses} clearance={isDesktop ? WIDE_CLEARANCE : undefined} />,
       rail: null,
-      navFoot: OVERVIEW_MAP_FOOT,
+      overviewMap: OVERVIEW_MAP,
       regionChips: choices,
       referenceChip: <span data-scale-provenance style={{ display: 'block', fontSize: 11, color: TONE.dim, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{provenanceLine(specimen)}</span>,
       simulation: undefined,
