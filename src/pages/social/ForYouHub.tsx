@@ -222,7 +222,7 @@ export function ForYouHub() {
             to="/chatbot"
             onClick={handoffPrompt}
             data-pmd-native="true"
-            style={{ backgroundColor: '#00a857', color: '#ffffff' }}
+            style={{ backgroundColor: '#00a857', color: '#071b10' }}
             className="grid min-h-[44px] place-items-center rounded-full px-4 text-xs font-black transition active:scale-[.98]"
           >
             Ask →
@@ -280,7 +280,7 @@ export function ForYouHub() {
               </summary>
               <div className="pb-4">
                 <div className="mb-2 text-[10px] font-bold uppercase tracking-[.12em] text-slate-500 dark:text-slate-400">Self-rated · 0–100</div>
-                <input type="range" min="0" max="100" value={score ?? 50} onChange={(event) => setScore(Number(event.target.value))} className="w-full accent-emerald-600 dark:accent-emerald-400" aria-label="Self-rated daily check-in" />
+                <input type="range" min="0" max="100" value={score ?? 50} onChange={(event) => setScore(Number(event.target.value))} className="block w-full accent-emerald-600 dark:accent-emerald-400" style={{ minHeight: 44 }} aria-label="Self-rated daily check-in" />
               </div>
             </details>
 

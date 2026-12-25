@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Check, Copy, Minus, Plus, ShoppingBag, Trash2, X
 import type { CartItem } from '../types/shop'
 import { formatPrice, productById } from '../data/products'
 import { scrollToSection } from '../utils'
+import { useModalFocus } from '../../../shared/hooks/useModalFocus'
 
 export function CartDrawer({
   open,
@@ -21,27 +22,17 @@ export function CartDrawer({
 }) {
   const [view, setView] = useState<'cart' | 'preview'>('cart')
 
-  useEffect(() => {
-    if (open) {
-      const handleKeyDown = (e: KeyboardEvent) => {
-        if (e.key === 'Escape') {
-          setView('cart')
-          onOpenChange(false)
-        }
-      }
-      document.addEventListener('keydown', handleKeyDown)
-      return () => document.removeEventListener('keydown', handleKeyDown)
-    } else {
-      setView('cart')
-    }
-  }, [open, onOpenChange])
-
-  if (!open) return null
-
   const handleClose = () => {
     setView('cart')
     onOpenChange(false)
   }
+  const dialogRef = useModalFocus<HTMLDivElement>(open, handleClose)
+
+  useEffect(() => {
+    if (!open) setView('cart')
+  }, [open])
+
+  if (!open) return null
 
   const total = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0)
   const savings = items.reduce((sum, item) => sum + ((item.originalUnitPrice ?? item.unitPrice) - item.unitPrice) * item.quantity, 0)
@@ -68,6 +59,7 @@ export function CartDrawer({
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-label="Shopping Cart"

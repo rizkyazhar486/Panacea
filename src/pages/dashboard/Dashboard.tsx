@@ -12,6 +12,7 @@ import { detectDrift, driftSummary } from '../../lib/physiologicalDrift'
 import { ResilienceQuoteCard } from '../../components/ResilienceQuoteCard'
 import { ManualClinicalFlowsheet } from '../../components/ManualClinicalFlowsheet'
 import type { VitalSign, Patient } from '../../lib/types'
+import { EMPTY_QUICK_VITAL, QUICK_VITAL_FIELDS, readQuickVital, type QuickVitalDraft } from '../../domains/offline-care/model/quickVitalEntry'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 
 /* ═══════════════════════════════════════════
@@ -364,29 +365,26 @@ function AddPatientForm({ onAdd }: { onAdd: (p: Patient) => void }) {
    ═══════════════════════════════════════════ */
 
 function AddVital({ onAdd }: { onAdd: (v: VitalSign) => void }) {
-  const [f, setF] = useState<Record<string, string>>({
-    sys: '120', dia: '80', hr: '78', rr: '16', temp: '36.6', spo2: '98', glu: '',
-  })
-  const fields: [string, string][] = [
-    ['sys', 'Systolic'], ['dia', 'Diastolic'], ['hr', 'Pulse'],
-    ['rr', 'RR'], ['temp', 'Temp'], ['spo2', 'SpO₂'], ['glu', 'Blood Glucose'],
-  ]
+  const [f, setF] = useState<QuickVitalDraft>(EMPTY_QUICK_VITAL)
+  const hasil = readQuickVital(f)
+  const kosong = Object.values(f).every((x) => !x.trim())
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
-      {fields.map(([k, label]) => (
-        <Field key={k} label={label}>
-          <input className={inputClass} type="number" value={f[k] ?? ''} onChange={(e) => setF({ ...f, [k]: e.target.value })} />
-        </Field>
-      ))}
-      <div className="flex items-end">
-        <Button onClick={() => onAdd({
-          id: uid(), takenAt: new Date().toISOString(),
-          systolic: Number(f.sys), diastolic: Number(f.dia),
-          heartRate: Number(f.hr), respRate: Number(f.rr),
-          tempC: Number(f.temp), spo2: Number(f.spo2),
-          glucose: f.glu ? Number(f.glu) : undefined,
-        })}>Save</Button>
+    <div>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+        {[...QUICK_VITAL_FIELDS, { key: 'glucose', label: 'Blood Glucose' } as const].map(({ key, label }) => (
+          <Field key={key} label={label}>
+            <input className={inputClass} type="text" inputMode="decimal" autoComplete="off" value={f[key]} onChange={(e) => setF({ ...f, [key]: e.target.value })} />
+          </Field>
+        ))}
+        <div className="flex items-end">
+          <Button disabled={!hasil.ok} onClick={() => { if (hasil.ok) onAdd({ id: uid(), takenAt: new Date().toISOString(), ...hasil.value }) }}>Save</Button>
+        </div>
       </div>
+      <p aria-live="polite" className="mt-2 text-xs text-neutral-600">
+        {kosong ? 'Enter only what you measured. For a partial set, use the flowsheet above.' : !hasil.ok && [
+          hasil.invalid.length ? `Check: ${hasil.invalid.join(', ')}.` : '', hasil.missing.length ? `Still empty: ${hasil.missing.join(', ')}.` : '',
+        ].filter(Boolean).join(' ')}
+      </p>
     </div>
   )
 }

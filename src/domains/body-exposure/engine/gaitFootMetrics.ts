@@ -73,7 +73,7 @@ export function evaluateFootSlide(m: FootSlideMeasure | null | undefined, criter
   if (!Number.isInteger(phases)) return { status: 'unmeasurable', criteria, reason: 'too_few_phases' }
   if (phases < criteria.minStancePhases) return { status: 'unmeasurable', criteria, reason: 'too_few_phases' }
   // Preserve the established error classification when slide values themselves are invalid.
-  if (!nonNeg(m?.slide_rms_mm) || !nonNeg(m?.slide_max_mm)) return { status: 'unmeasurable', criteria, reason: 'missing_values' }
+  if (!nonNeg(m?.slide_rms_mm) || !nonNeg(m?.slide_max_mm) || m.slide_rms_mm > m.slide_max_mm) return { status: 'unmeasurable', criteria, reason: 'missing_values' }
   // Only award an assessment when sample counts are sufficient; never invent a stance.
   if (!Number.isInteger(m?.stance_frames) || (m?.stance_frames ?? 0) < 3 * phases) {
     return { status: 'unmeasurable', criteria, reason: 'insufficient_frames' }

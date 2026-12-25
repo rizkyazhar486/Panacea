@@ -10,6 +10,7 @@ import { IconUsers, IconActivity, IconMapPin } from '../../components/icons'
 import { api, type BackendMeet, type BackendClub } from '../../lib/api'
 import { useStore } from '../../lib/store'
 import { geocode } from '../../lib/geocode'
+import { useModalFocus } from '../../shared/hooks/useModalFocus'
 import { parseMeetFee } from '../../domains/club'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -82,6 +83,7 @@ export function ClubHub() {
   const [meetView, setMeetView] = useState<'list' | 'map'>('list')
   const [query, setQuery] = useState('')
   const [detail, setDetail] = useState<Meet | null>(null)
+  const detailRef = useModalFocus<HTMLDivElement>(!!detail, () => setDetail(null))
   const [meets, setMeets] = useState<Meet[]>([])
   const [clubs, setClubs] = useState<Club[]>([])
   const [loadingMeets, setLoadingMeets] = useState(true)
@@ -407,7 +409,7 @@ export function ClubHub() {
         const start = meetDate(m)
         const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()
         return createPortal(
-          <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/60 sm:items-center sm:p-4" role="dialog" aria-label="Meet detail" onClick={() => setDetail(null)}>
+          <div ref={detailRef} className="fixed inset-0 z-[80] flex items-end justify-center bg-black/60 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Meet detail" onClick={() => setDetail(null)}>
             <div className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-5 dark:bg-neutral-900 sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
               <div className="flex items-start justify-between gap-3">
                 <div>
@@ -537,6 +539,7 @@ export function ClubHub() {
 }
 
 function HostMeetSheet({ email, initialDay, onClose, onCreated }: { email: string; initialDay: number; onClose: () => void; onCreated: () => void }) {
+  const dialogRef = useModalFocus<HTMLDivElement>(true, onClose)
   const [title, setTitle] = useState('')
   const [club, setClub] = useState('')
   const [tag, setTag] = useState<(typeof TAGS)[number]>('Social')
@@ -572,7 +575,7 @@ function HostMeetSheet({ email, initialDay, onClose, onCreated }: { email: strin
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/60 sm:items-center sm:p-4" role="dialog" aria-label="Host a meet" onClick={onClose}>
+    <div ref={dialogRef} className="fixed inset-0 z-[80] flex items-end justify-center bg-black/60 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Host a meet" onClick={onClose}>
       <div className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-5 dark:bg-neutral-900 sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-black text-ink dark:text-ink">Host a real meet</h2>
@@ -622,6 +625,7 @@ function HostMeetSheet({ email, initialDay, onClose, onCreated }: { email: strin
 }
 
 function NewClubSheet({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
+  const dialogRef = useModalFocus<HTMLDivElement>(true, onClose)
   const [name, setName] = useState('')
   const [sport, setSport] = useState<(typeof SPORTS)[number]>('Running')
   const [level, setLevel] = useState('All levels')
@@ -644,7 +648,7 @@ function NewClubSheet({ onClose, onCreated }: { onClose: () => void; onCreated: 
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/60 sm:items-center sm:p-4" role="dialog" aria-label="Start a club" onClick={onClose}>
+    <div ref={dialogRef} className="fixed inset-0 z-[80] flex items-end justify-center bg-black/60 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Start a club" onClick={onClose}>
       <div className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-5 dark:bg-neutral-900 sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-black text-ink dark:text-ink">Start a real club</h2>
