@@ -4,6 +4,8 @@
 //   2. every button does something when pressed (DOM, URL, focus, storage, download, dialog or network), otherwise it is a dead button;
 //   3. a question typed into "Ask Panacea" on Clinical and For You arrives in the chat, by button and by Enter;
 //   4. the surface shows exactly one active superpage and never scrolls sideways.
+// With QA_PART=outage it instead opens every page those links lead to on a phone screen while the API answers 500, cannot be
+// reached, or is slow: no crash, no blank page, no leaked text, no sideways overflow, no unhandled script error.
 // Run: fresh server + `vite preview`, then
 //   QA_URL=http://localhost:5190/ QA_OUT=<json> QA_SHOTS=<dir> node scripts/qa/superpage-walk.mjs
 import assert from 'node:assert/strict'
@@ -16,6 +18,7 @@ const API = process.env.QA_API || 'http://127.0.0.1:18790'
 const APP = process.env.QA_URL || 'http://localhost:5190/'
 const OWNER = process.env.QA_OWNER || 'owner-walk@example.com'
 const SHOTS = process.env.QA_SHOTS || ''
+const OUTAGE = process.env.QA_PART === 'outage'
 if (SHOTS) mkdirSync(SHOTS, { recursive: true })
 const VIEWPORTS = { mobile: { width: 390, height: 844 }, desktop: { width: 1440, height: 900 } }
 const SURFACES = [
@@ -45,7 +48,7 @@ const ROLES = [
 ]
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, headless: true, args: ['--no-sandbox'] })
-const report = { surfaces: [], links: [], buttons: [], ask: [], failures: [] }
+const report = { surfaces: [], links: [], buttons: [], ask: [], outage: [], failures: [] }
 const fail = (kind, where, detail) => report.failures.push({ kind, where, detail })
 
 async function context(role, viewport, options = {}) {
@@ -259,6 +262,100 @@ async function ask(role, surface, how) {
   } catch (e) { report.ask.push({ where, ok: false }); fail('ask', where, short(e)) } finally { await ctx.close() }
 }
 
+// ---- 4. outage ------------------------------------------------------------------------------------------------------------
+// Only calls to the API server are touched, never the app's own files.
+const isApi = (u) => u.origin === new URL(API).origin && u.pathname.startsWith('/api/')
+const CONDITIONS = {
+  'API 500': (r) => r.fulfill({ status: 500, contentType: 'application/json', headers: { 'access-control-allow-origin': new URL(APP).origin, 'access-control-allow-credentials': 'true' }, body: JSON.stringify({ error: 'synthetic outage' }) }),
+  'API unreachable': (r) => r.abort('connectionrefused'),
+  'API slow': async (r) => { await new Promise((done) => setTimeout(done, 3000)); await r.continue().catch(() => {}) },
+}
+async function outage(href, meta, condition, inject = '') {
+  const ctx = await context(meta.role, 'mobile')
+  if (inject) await ctx.addInitScript({ content: inject })
+  const page = await ctx.newPage()
+  const errors = [], calls = new Set()
+  page.on('pageerror', (e) => errors.push(short(e)))
+  const where = `${condition}: ${meta.role.role} ${href}`
+  const problems = []
+  let text = ''
+  try {
+    await page.route(isApi, (r) => { if (r.request().method() === 'OPTIONS') return r.continue(); calls.add(`${r.request().method()} ${new URL(r.request().url()).pathname}`); return CONDITIONS[condition](r) })
+    await open(page, href)
+    await page.waitForFunction(() => { const m = document.querySelector('main') ?? document.body; return m.innerText.trim().length >= 40 || !!m.querySelector('canvas, iframe, svg, img, input, textarea') }, null, { timeout: 30000 }).catch(() => {})
+    const f = await facts(page)
+    text = await page.evaluate(() => (document.querySelector('main') ?? document.body).innerText)
+    if (f.notFound) problems.push(['dead-link', 'page not found'])
+    if (f.crashed) problems.push(['crash', 'an error boundary is showing'])
+    if (f.chars < 40 && !f.visual) problems.push(['blank', `${f.chars} characters`])
+    if (f.overflow > 1) problems.push(['overflow', `${f.overflow}px`])
+    if (f.leaked.length) problems.push(['leaked-text', f.leaked.join(', ')])
+    if (errors.length) problems.push(['page-error', [...new Set(errors)].slice(0, 3).join(' | ')])
+  } catch (e) { problems.push(['open', short(e)]) } finally { await ctx.close() }
+  return { where, href, condition, calls: [...calls], problems, tells: /could ?n[o'\u2019]t|cannot|can['\u2019]t|unavailable|not available|failed|offline|try again|unreachable|gagal|tidak (dapat|tersedia)/i.test(text) }
+}
+// Search still finds features during an outage, so it has to say that people and hashtags are missing from the list.
+async function searchDuringOutage() {
+  const where = 'API 500: search'
+  const ctx = await context(ROLES[0], 'mobile')
+  const page = await ctx.newPage()
+  try {
+    await page.route(isApi, (r) => (r.request().method() === 'OPTIONS' ? r.continue() : CONDITIONS['API 500'](r)))
+    await open(page, '#/harian')
+    await page.getByRole('button', { name: 'Search features, people, or hashtags' }).first().click()
+    const dialog = page.getByRole('dialog', { name: 'Search', exact: true })
+    await dialog.locator('input').first().fill('sleep')
+    await dialog.getByText('People and hashtags could not be loaded').waitFor({ timeout: 15000 })
+  } catch (e) { fail('quiet-failure', where, short(e)) } finally { await ctx.close() }
+}
+// Saving the health form while the account copy cannot be read must leave that copy alone; once it can be read, only the edit goes over it.
+async function saveDuringOutage() {
+  const where = 'account copy unreadable: save on #/health-data'
+  const ctx = await context(ROLES[0], 'mobile')
+  const page = await ctx.newPage()
+  const saved = []
+  let readable = false
+  const cors = { 'access-control-allow-origin': new URL(APP).origin, 'access-control-allow-credentials': 'true' }
+  const account = { source: 'Manual', heightCm: 171, restingHr: 58, history: [{ date: '2026-01-02', restingHr: 61 }, { date: '2026-01-03', restingHr: 58, steps: 4000 }] }
+  try {
+    await page.route((u) => isApi(u) && u.pathname === '/api/health-profile', (r) => {
+      const method = r.request().method()
+      if (method === 'OPTIONS') return r.continue()
+      if (method === 'PUT') { saved.push(r.request().postDataJSON().profile); return r.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify({ ok: true, profile: {} }) }) }
+      return r.fulfill({ status: readable ? 200 : 500, contentType: 'application/json', headers: cors, body: JSON.stringify(readable ? { profile: account } : { error: 'synthetic outage' }) })
+    })
+    await open(page, '#/health-data')
+    await page.getByText('Your account data could not be loaded').waitFor({ timeout: 15000 })
+    await page.locator('details.fold > summary').filter({ hasText: /^Metrics/ }).first().click()
+    const weight = page.locator('input[aria-label="Weight (kg)"]').first()
+    await weight.fill('64')
+    await weight.blur()
+    const save = page.getByRole('button', { name: 'Save', exact: true }).last()
+    await save.click()
+    await page.getByText('so it was not changed').waitFor({ timeout: 15000 })
+    if (saved.length) fail('overwrite', where, 'the account copy was replaced without being read')
+    readable = true
+    await save.click()
+    for (let i = 0; i < 50 && !saved.length; i++) await page.waitForTimeout(200)
+    const sent = saved.at(-1)
+    if (sent?.weightKg !== 64) fail('overwrite', where, `the edit was not saved: ${sent?.weightKg}`)
+    if (sent?.heightCm !== 171 || sent?.restingHr !== 58) fail('overwrite', where, `account numbers were replaced: height ${sent?.heightCm}, resting ${sent?.restingHr}`)
+    if (!['2026-01-02', '2026-01-03'].every((d) => sent?.history?.some((h) => h.date === d))) fail('overwrite', where, 'the trend history was cut')
+    if (!report.failures.some((f) => f.kind === 'overwrite')) console.log('health form: a save during an outage left the account copy alone, and the next save added only the edit')
+  } catch (e) { fail('overwrite', where, short(e)) } finally { await ctx.close() }
+}
+async function walkOutage() {
+  // Proof that the detectors work here: the same visit with two defects planted has to report both.
+  const planted = await outage('#/settings', { role: ROLES[0] }, 'API 500', "document.addEventListener('DOMContentLoaded', () => { const d = document.createElement('div'); d.textContent = 'NaN'; d.style.width = '4000px'; document.body.appendChild(d) })")
+  for (const kind of ['overflow', 'leaked-text']) if (!planted.problems.some(([k]) => k === kind)) fail('control', planted.where, `a planted ${kind} was not noticed`)
+  const jobs = [...found].flatMap(([href, meta]) => Object.keys(CONDITIONS).map((condition) => async () => {
+    const seen = await outage(href, meta, condition)
+    report.outage.push(seen)
+    for (const [kind, detail] of seen.problems) fail(kind, seen.where, detail)
+  }))
+  await pool([...jobs, searchDuringOutage, saveDuringOutage], 4)
+}
+
 async function pool(jobs, size) {
   const queue = [...jobs]
   await Promise.all(Array.from({ length: size }, async () => { while (queue.length) await queue.shift()() }))
@@ -269,6 +366,8 @@ try {
   for (const role of ROLES) for (const viewport of Object.keys(VIEWPORTS)) for (const surface of SURFACES) surfaceJobs.push(() => walkSurface(role, viewport, surface))
   await pool(surfaceJobs, 3)
 
+  if (OUTAGE) await walkOutage()
+  else {
   const linkJobs = [...found].flatMap(([href, meta]) => Object.keys(VIEWPORTS).map((viewport) => async () => {
     const ctx = await context(meta.role, viewport)
     const page = await ctx.newPage()
@@ -296,9 +395,23 @@ try {
   await pool([...shared(ROLES[1], 'desktop'), ...shared(ROLES[0], 'mobile')], 4)
 
   await pool(['clinical', 'for-you'].flatMap((id) => ['button', 'enter'].map((how) => () => ask(ROLES[0], SURFACES.find((s) => s.id === id), how))), 2)
+  }
 } finally {
   await browser.close()
   if (process.env.QA_OUT) writeFileSync(process.env.QA_OUT, JSON.stringify(report, null, 2))
+}
+if (OUTAGE) {
+  if (report.outage.length < 100) fail('walk-incomplete', 'outage', `only ${report.outage.length} visits`)
+  console.log(`superpage-walk outage: ${found.size} pages, ${report.outage.length} visits, ${report.failures.length} problems`)
+  for (const f of report.failures) console.log(`- [${f.kind}] ${f.where}: ${f.detail}`)
+  // For the reader, not a verdict: pages that asked the API for something of their own, got nothing, and show no word about it.
+  const common = new Map()
+  for (const v of report.outage) for (const c of v.calls) common.set(c, (common.get(c) ?? 0) + 1)
+  const quiet = report.outage.filter((v) => v.condition === 'API 500' && !v.tells).map((v) => ({ ...v, own: v.calls.filter((c) => common.get(c) < report.outage.length / 2) })).filter((v) => v.own.length)
+  console.log(`pages that lost their own data and do not say so: ${quiet.length}`)
+  for (const v of quiet) console.log(`  ${v.href}: ${v.own.slice(0, 6).join(', ')}`)
+  console.log(`pages that needed a second try to open: ${slowStarts.length}`)
+  process.exit(report.failures.length ? 1 : 0)
 }
 // A walk that reached few controls proves little, so the share it really pressed is part of the verdict.
 const pressed = report.buttons.filter((b) => b.result.startsWith('ok') || b.result === 'DEAD').length

@@ -6,7 +6,8 @@ set -euo pipefail
 B=${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}
 ROOT=${PANACEA_BE_ROOT:-$HOME/Documents/Panaceamed.id/bodyexposure}
 M=$ROOT/PANACEA_HUMAN_MASTER_v011.blend; R=$ROOT/bodies; P=bodyexposure/pipeline; MAN=bodyexposure/manifest; QA=bodyexposure/qa_reports
-run() { "$B" -b "$@" 2>&1 | grep -E "^(RIG|HINGE|RIGPOSE|ROMANIM|CONTACT|PREVIEW|RIGGLB)|Error|Traceback" || true; }
+# Preserve process and Python-script failure status; stale outputs must not be reused.
+run() { "$B" -b --python-exit-code 1 "$@"; }
 run $M -P $P/build_rig.py -- --out $R/PANACEA_RIG_ADULT_MALE.blend --report $MAN/rig_adult_male.json            # 1. ISB
 python3 -c "import json,sys; d=json.load(open('$MAN/rig_adult_male.json')); sys.exit(1 if d.get('hinge_refinement') else 0)"  # wajib ISB murni
 run $M -P $P/fit_hinge_centres.py -- --rig $MAN/rig_adult_male.json --out $MAN/rig_hinge_refinement.json           # 2. fit dari ISB

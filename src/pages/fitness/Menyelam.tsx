@@ -83,7 +83,7 @@ export function Menyelam() {
             className="text-[40px] font-black leading-none tabular-nums"
             style={{ color: terbang.aman ? '#34d399' : '#fb7185' }}
           >
-            {terbang.aman ? 'Clear' : `${terbang.jamLagi} h`}
+            {terbang.aman ? `${terbang.syaratJam} h passed` : `${terbang.jamLagi} h`}
           </div>
           <p className="mt-1 text-[12px] leading-snug text-neutral-600 dark:text-neutral-300">{terbang.alasan}</p>
           <span className="mt-2 block h-2 overflow-hidden rounded-full bg-neutral-200 dark:bg-white/10">
@@ -97,7 +97,8 @@ export function Menyelam() {
           </span>
           <p className="mt-2 text-[10.5px] leading-relaxed text-neutral-500">
             Divers Alert Network guidance: at least 12 hours after a single no-decompression dive, at least 18 after
-            repetitive or multi-day diving. This is a consensus recommendation, not a guarantee — if you feel unwell,
+            repetitive or multi-day diving, and longer than 18 after any dive with decompression stops, which this log
+            does not record. This is a consensus recommendation, not a guarantee — if you feel unwell,
             wait longer regardless of what this says.
           </p>
         </Card>
