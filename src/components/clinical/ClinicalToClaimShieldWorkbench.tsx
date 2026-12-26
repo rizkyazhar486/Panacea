@@ -62,6 +62,9 @@ export default function ClinicalToClaimShieldWorkbench() {
   const [note, setNote] = useState<string>(PRESETS[0].note)
   const [query, setQuery] = useState<string>(PRESETS[0].query)
   const [showInfo, setShowInfo] = useState(false)
+  // The workbench opens on a written example. Say so until the note is changed,
+  // so its codes and risk are never read as a real patient's.
+  const isExampleCase = PRESETS.some((preset) => preset.note === note)
 
   const result = useMemo(
     () =>
@@ -140,6 +143,12 @@ export default function ClinicalToClaimShieldWorkbench() {
         <div className="rounded-xl border border-cyan-400/25 bg-black/60 px-3 py-2 text-[11px] text-white/75">
           Clinical truth over tariff optimization (zero upcoding). NURSE role strictly omits ICD-10/INA-CBG/BPJS confirmation blocks. Clinician sign-off required before claim submission.
         </div>
+      )}
+
+      {isExampleCase && (
+        <p data-claim-example role="note" className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-[11px] font-bold text-amber-100">
+          Example case, not a patient. Replace the note below to check your own draft.
+        </p>
       )}
 
       {/* Mode + Care Setting + Ventilator Hours */}
