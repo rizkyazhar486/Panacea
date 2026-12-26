@@ -1,0 +1,103 @@
+{
+ "chapters": [
+  {
+   "id": "masuk",
+   "seconds": 4,
+   "frames": 14
+  },
+  {
+   "id": "home",
+   "seconds": 4.2,
+   "frames": 62
+  },
+  {
+   "id": "cari",
+   "seconds": 3.5,
+   "frames": 25
+  },
+  {
+   "id": "body",
+   "seconds": 6,
+   "frames": 27
+  },
+  {
+   "id": "data",
+   "seconds": 4.6,
+   "frames": 23
+  },
+  {
+   "id": "foryou",
+   "seconds": 4.2,
+   "frames": 62
+  },
+  {
+   "id": "tanya",
+   "seconds": 4.3,
+   "frames": 25
+  },
+  {
+   "id": "clinical",
+   "seconds": 4.2,
+   "frames": 62
+  },
+  {
+   "id": "hitung",
+   "seconds": 4.4,
+   "frames": 56
+  },
+  {
+   "id": "emr",
+   "seconds": 5,
+   "frames": 68
+  },
+  {
+   "id": "atur",
+   "seconds": 4,
+   "frames": 44
+  }
+ ],
+ "hosts": {},
+ "models": {
+  "masuk": [
+   "/logo-mark.png",
+   "/landing/body-skeleton.webp",
+   "/landing/body-muscles.webp"
+  ],
+  "home": [
+   "/logo-mark.png"
+  ],
+  "cari": [
+   "/logo-mark.png"
+  ],
+  "body": [
+   "/logo-mark.png",
+   "/anatomy/skeletal.glb",
+   "/anatomy/muscular.glb",
+   "/anatomy/sensory.glb",
+   "/anatomy/surface.glb",
+   "/anatomy/cardiovascular.glb"
+  ],
+  "data": [
+   "/logo-mark.png"
+  ],
+  "foryou": [
+   "/logo-mark.png"
+  ],
+  "tanya": [
+   "/logo-mark.png"
+  ],
+  "clinical": [
+   "/logo-mark.png"
+  ],
+  "hitung": [
+   "/logo-mark.png"
+  ],
+  "emr": [
+   "/logo-mark.png"
+  ],
+  "atur": [
+   "/logo-mark.png"
+  ]
+ },
+ "problems": []
+}
