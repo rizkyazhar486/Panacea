@@ -3,11 +3,13 @@ import { Prosa } from '../../components/Prosa'
 import { Link } from 'react-router-dom'
 import { useStore } from '../../lib/store'
 import { api, backendEnabled, GalatApi } from '../../lib/api'
-import { COMMUNICATION_CHANNELS, MAX_NOTE, bolehLangkah, buildAdvance, buildQueue, formatValue, parseLabResults, peranMeja, type LabResultRecord, type QueueRow } from '../../domains/lab-results'
+import { MAX_NOTE, bolehLangkah, buildAdvance, buildQueue, formatValue, isOpenCritical, parseLabResults, peranMeja, type LabResultRecord, type QueueRow } from '../../domains/lab-results'
 import { MonitoringPanel } from '../../domains/clinical-monitoring'
+import { ReferralPanel } from '../../domains/referrals'
+import { CommunicationForm, CriticalActionForm, FlagCriticalForm } from '../../components/clinical/ResultForms'
 import { StaffIntakeForm } from '../../components/clinical/StaffIntakeForm'
 import { OwnerStaffPanel } from '../../components/clinical/OwnerStaffPanel'
-import { AdaptiveTabs, useAdaptive, type TabItem, SearchableSelect } from '../../shared/adaptive'
+import { AdaptiveTabs, useAdaptive, type TabItem } from '../../shared/adaptive'
 
 const STATUS_LABEL: Record<string, string> = {
   received: 'Received',
@@ -26,8 +28,9 @@ const ERROR_TEXT: Record<string, string> = {
   'stale-status': 'This result changed since you opened it. The list was refreshed.',
   forbidden: 'Your role is not allowed to do this.',
   'role-not-permitted': 'Your role is not allowed to do this step.',
-  'clinician-not-authorized': 'Only an authorized clinician can mark a result reviewed.',
-  'evidence-required': 'Add how the result was communicated.',
+  'clinician-not-authorized': 'Only an authorized clinician can do this step.',
+  'evidence-required': 'Add how the result was communicated, or what was done about a critical result.',
+  'not-allowed-step': 'This result changed since you opened it. The list was refreshed.',
   'not-found': 'Result not found.',
   'trail-corrupt': 'Audit trail failed verification; this result is blocked.',
 }
@@ -60,7 +63,6 @@ export function LabResultReview() {
   const cooldownTimers = useRef<number[]>([])
   useEffect(() => () => { for (const timer of cooldownTimers.current) window.clearTimeout(timer) }, [])
   const [notice, setNotice] = useState<string | null>(null)
-  const [comm, setComm] = useState<{ channel: string; note: string }>({ channel: COMMUNICATION_CHANNELS[0], note: '' })
 
   const refresh = useCallback(async () => {
     try {
@@ -99,31 +101,39 @@ export function LabResultReview() {
     return rows.filter((r) => r.status === statusFilter)
   }, [rows, statusFilter])
 
-  const advance = async (row: QueueRow) => {
-    if (busy || actionInFlight.current || cooldownRows[row.id]) return
+  const advance = async (row: QueueRow, comm?: { channel: string; note: string }) => {
     const built = buildAdvance(row, comm)
     if (!built.ok) {
       setNotice(built.reason === 'note-too-long' ? `Note is limited to ${MAX_NOTE} characters.` : ERROR_TEXT['evidence-required'])
       return
     }
+    await kirim(row, () => api.labResultAdvance(row.id, built.request))
+  }
+  const flagCritical = (row: QueueRow, basis: string) => kirim(row, () => api.labResultCritical(row.id, basis.trim()))
+  const recordAction = (row: QueueRow, note: string) => kirim(row, () => api.labResultCriticalAction(row.id, note.trim()))
+
+  async function kirim(row: QueueRow, kerja: () => Promise<unknown>) {
+    if (busy || actionInFlight.current || cooldownRows[row.id]) return
     actionInFlight.current = true
     setBusy(row.id)
     setNotice(null)
     try {
-      await api.labResultAdvance(row.id, built.request)
+      await kerja()
       // The same screen coordinate becomes a different clinical action after refresh.
       // Ignore repeat physical taps on this result for 1.5 seconds after success.
       setCooldownRows((prev) => ({ ...prev, [row.id]: true }))
       cooldownTimers.current.push(window.setTimeout(() => {
         setCooldownRows((prev) => { const next = { ...prev }; delete next[row.id]; return next })
       }, 1500))
-      if (built.request.communication) setComm((c) => ({ ...c, note: '' }))
     } catch (e) {
       setNotice(e instanceof GalatApi ? (ERROR_TEXT[e.message] ?? 'The server rejected this step.') : 'Could not reach the server.')
     } finally {
       try { await refresh() } finally { setBusy(null); actionInFlight.current = false }
     }
   }
+
+  const mati = (r: QueueRow) => busy !== null || Boolean(cooldownRows[r.id])
+  const labelLangkah = (r: QueueRow) => (busy === r.id ? 'Saving…' : cooldownRows[r.id] ? 'Wait before next step…' : r.nextStatus ? ACTION_LABEL[r.nextStatus] : '')
 
   if (!authorized) {
     return (
@@ -209,6 +219,7 @@ export function LabResultReview() {
 
       {staff && backendEnabled && <StaffIntakeForm onSaved={() => void refresh()} />}
       {peran === 'perawat' && backendEnabled && <MonitoringPanel clinician={false} />}
+      {peran === 'perawat' && backendEnabled && <ReferralPanel side="nurse" />}
       {account?.isOwner && backendEnabled && <OwnerStaffPanel />}
 
       {!backendEnabled && (
@@ -298,8 +309,9 @@ export function LabResultReview() {
           <ul className={isDesktop ? 'm-0 list-none p-0' : 'm-0 list-none space-y-3 p-0'}>
             {visibleRows.map((r, idx) => {
               const badge = statusBadgeTone(r.status, r.needsReview)
-              const canAct = Boolean(r.nextStatus && bolehLangkah(peran, r.nextStatus))
+              const canAct = Boolean(r.nextStatus && bolehLangkah(peran, r.nextStatus, Boolean(r.critical)))
               const needsComm = r.nextStatus === 'communicated'
+              const needsAction = isOpenCritical(r)
 
               return (
                 <li
@@ -346,63 +358,27 @@ export function LabResultReview() {
                     )}
 
                     {/* Action column (for direct steps on desktop) */}
-                    {canAct && !needsComm && r.nextStatus && (
+                    {canAct && !needsComm && !(needsAction && r.nextStatus === 'closed') && r.nextStatus && (
                       <div className={isDesktop ? 'flex justify-end' : ''}>
                         <button
                           type="button"
                           data-pmd-native="true"
-                          disabled={busy !== null || Boolean(cooldownRows[r.id])}
+                          disabled={mati(r)}
                           onClick={() => void advance(r)}
                           className={`pmd-btn-primary inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full px-4 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45 ${
                             isDesktop ? '' : 'w-full'
                           }`}
                         >
-                          {busy === r.id ? 'Saving…' : cooldownRows[r.id] ? 'Wait before next step…' : ACTION_LABEL[r.nextStatus]}
+                          {labelLangkah(r)}
                         </button>
                       </div>
                     )}
                   </div>
 
-                  {/* Communication evidence form when advancing to communicated */}
-                  {canAct && needsComm && r.nextStatus && (
-                    <div
-                      className="mt-4 space-y-3 pt-4"
-                      style={{ borderTop: '1px solid var(--separator)' }}
-                    >
-                      <div className="grid gap-3 sm:grid-cols-[11rem_1fr]">
-                        <label className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
-                          Channel
-                          <SearchableSelect
-                            value={comm.channel}
-                            onChange={(e) => setComm({ ...comm, channel: e.target.value })}
-                            className="pmd-surface-grouped mt-1.5 block min-h-[44px] w-full px-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
-                          >
-                            {COMMUNICATION_CHANNELS.map((c) => <option key={c} value={c}>{c}</option>)}
-                          </SearchableSelect>
-                        </label>
-                        <label className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
-                          What was communicated
-                          <input
-                            value={comm.note}
-                            maxLength={MAX_NOTE}
-                            onChange={(e) => setComm({ ...comm, note: e.target.value })}
-                            className="pmd-surface-grouped mt-1.5 block min-h-[44px] w-full px-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
-                          />
-                        </label>
-                      </div>
-                      <button
-                        type="button"
-                        data-pmd-native="true"
-                        disabled={busy !== null || Boolean(cooldownRows[r.id]) || !comm.note.trim()}
-                        onClick={() => void advance(r)}
-                        className={`pmd-btn-primary inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full px-5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45 ${
-                          isDesktop ? '' : 'w-full'
-                        }`}
-                      >
-                        {busy === r.id ? 'Saving…' : cooldownRows[r.id] ? 'Wait before next step…' : ACTION_LABEL[r.nextStatus]}
-                      </button>
-                    </div>
-                  )}
+                  {r.critical && <p className="mt-2 text-xs text-rose-600 dark:text-rose-300"><span className="font-bold">{r.status === 'closed' ? 'Was critical' : 'Critical'}</span>: {r.critical.basis}{r.criticalAction ? `. Done ${new Date(r.criticalAction.at).toLocaleString()}: ${r.criticalAction.note}` : r.status === 'closed' ? '' : '. No action is recorded yet.'}</p>}
+                  {canAct && needsComm && r.nextStatus && <CommunicationForm disabled={mati(r)} label={labelLangkah(r)} onSubmit={(c) => void advance(r, c)} />}
+                  {needsAction && peran === 'dokter' && <CriticalActionForm disabled={mati(r)} onSubmit={(a) => void recordAction(r, a)} />}
+                  {!r.critical && r.status !== 'closed' && <FlagCriticalForm disabled={mati(r)} onSubmit={(basis) => void flagCritical(r, basis)} />}
                 </li>
               )
             })}

@@ -15,4 +15,5 @@ export const peranMeja = (role: unknown, isOwner: boolean): PeranMeja | null =>
   isOwner || role === 'dokter' ? 'dokter' : role === 'perawat' ? 'perawat' : role === 'lab' ? 'lab' : null
 
 /** Boleh menampilkan tombol untuk masuk ke status `to`? Owner dipetakan ke dokter hanya untuk tampilan; server tetap menolak owner yang bukan klinisi. */
-export const bolehLangkah = (peran: PeranMeja | null, to: ResultStatus | null): boolean => peran !== null && to !== null && BOLEH[peran].includes(to)
+export const bolehLangkah = (peran: PeranMeja | null, to: ResultStatus | null, kritis = false): boolean =>
+  peran !== null && to !== null && BOLEH[peran].includes(to) && !(kritis && to === 'closed' && peran !== 'dokter') // hasil kritis ditutup klinisi

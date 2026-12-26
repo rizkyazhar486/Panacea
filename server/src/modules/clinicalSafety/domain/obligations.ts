@@ -63,7 +63,8 @@ function dariRujukan(r: RujukanRekam): Core | null {
 
 function dariHasil(h: HasilLabRekam): Core | null {
   if (h.status === 'closed') return null
-  if (h.critical) return { reason: 'critical-result-not-acted-on', blocking: true }
+  // Setelah tindakan dicatat, hasil tidak lagi menahan kunjungan, tetapi tetap terbuka sampai ditinjau, diberitahukan dan ditutup.
+  if (h.critical && !h.criticalAction) return { reason: 'critical-result-not-acted-on', blocking: true }
   return { reason: h.status === 'received' || h.status === 'pending_review' ? 'result-not-reviewed' : 'result-not-closed', blocking: false }
 }
 

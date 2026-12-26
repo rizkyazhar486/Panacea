@@ -2,7 +2,7 @@
 // Menguji alur kerja, BUKAN validasi klinis atas aturan disposisinya.
 import assert from 'node:assert/strict'
 import type { Actor } from '../src/modules/labResults/domain/lifecycle.js'
-import { TENANT_PRAKTIK, buatRujukan, majukanHasil, majukanRujukan, tandaiKritis, terimaHasil } from '../src/modules/labResults/service/labResultsService.js'
+import { catatTindakanKritis, TENANT_PRAKTIK, buatRujukan, majukanHasil, majukanRujukan, tandaiKritis, terimaHasil } from '../src/modules/labResults/service/labResultsService.js'
 import type { HasilLabRekam, Konteks, RujukanRekam } from '../src/modules/labResults/service/labResultsService.js'
 import { DISPOSITION_POLICY_VERSION, DISPOSITION_QUESTIONS, evaluateDisposition } from '../src/modules/clinicalSafety/domain/disposition.js'
 import type { DispositionInput, Tri } from '../src/modules/clinicalSafety/domain/disposition.js'
@@ -195,6 +195,26 @@ const LAPOR = { patientId: P, findings: 'Synthetic finding', rationale: 'Synthet
   const o = s.patientObligations(k, P)[0]; assert.equal(o.reason, 'critical-result-not-acted-on'); assert.equal(o.blocking, true, 'sudah ditinjau dan diberitahukan tetap belum ditangani')
   tolak(go(perawat, 'closed', { criticalAction: 'x' }), 'role-not-permitted'); tolak(go(d1, 'closed'), 'evidence-required')
   assert.equal(ok(go(d1, 'closed', { criticalAction: 'Synthetic: treated and repeat sample ordered' })).criticalAction?.by, 'd1'); assert.deepEqual(s.patientObligations(k, P), [])
+
+  // Tindakan dicatat saat dilakukan, sebelum hasil ditinjau atau diberitahukan; hasilnya tetap terbuka.
+  const biasa = ok(terimaHasil(lab, d1, { patientId: P, item, source: 'lab-intake' }))
+  const act = (a: Actor, note: unknown, id = biasa.id) => catatTindakanKritis(lab, a, id, { note })
+  tolak(act(d1, 'x'), 'not-allowed-step') // tidak ditandai kritis: tidak ada yang ditindak
+  ok(tandaiKritis(lab, perawat, biasa.id, { basis: 'Phoned by the laboratory' })); const sebelum = structuredClone(lab.hasil.get(biasa.id))
+  tolak(act(perawat, 'x'), 'role-not-permitted'); tolak(act({ ...d1, authorizedClinician: false }, 'x'), 'clinician-not-authorized'); tolak(act(d9, 'x'), 'not-found')
+  for (const kosong of [undefined, '', '   ', 5, {}, 'x'.repeat(501)]) tolak(act(d1, kosong), 'evidence-required')
+  assert.deepEqual(lab.hasil.get(biasa.id), sebelum, 'penolakan tidak mengubah rekaman'); assert.equal(s.patientObligations(k, P)[0].blocking, true)
+  const ditindak = ok(act(d1, ' Synthetic: calcium given ')); assert.equal(ditindak.status, 'received'); assert.equal(ditindak.criticalAction?.note, 'Synthetic: calcium given'); assert.equal(ditindak.criticalAction?.by, 'd1')
+  const sisa = s.patientObligations(k, P); assert.equal(sisa.length, 1, 'ditindak belum selesai'); assert.equal(sisa[0].reason, 'result-not-reviewed'); assert.equal(sisa[0].blocking, false)
+  tolak(act(d1, 'second'), 'not-allowed-step'); assert.deepEqual(lab.hasil.get(biasa.id)?.criticalAction, ditindak.criticalAction, 'tindakan pertama tidak ditimpa')
+  const maju = (a: Actor, to: string, x = {}) => majukanHasil(lab, a, biasa.id, { to, ...x })
+  ok(maju(perawat, 'pending_review')); ok(maju(d1, 'reviewed')); assert.equal(s.patientObligations(k, P)[0].reason, 'result-not-closed')
+  ok(maju(perawat, 'communicated', { communication: { channel: 'phone', note: 'told' } }))
+  tolak(maju(perawat, 'closed'), 'role-not-permitted'); tolak(maju(d1, 'closed', { criticalAction: 'rewrite' }), 'not-allowed-step')
+  assert.deepEqual(ok(maju(d1, 'closed')).criticalAction, ditindak.criticalAction, 'waktu dan pelaku tindakan tetap yang asli'); assert.deepEqual(s.patientObligations(k, P), [])
+  tolak(act(d1, 'x'), 'not-allowed-step')
+  const rusak = ok(terimaHasil(lab, d1, { patientId: P, item, source: 'lab-intake', critical: { basis: 'Phoned' } })); lab.hasil.put({ ...rusak, status: 'reviewed' })
+  tolak(act(d1, 'x', rusak.id), 'trail-corrupt')
 }
 
 // ── Rujukan berisiko: penerimaan bernama, persetujuan, serah terima ──────────

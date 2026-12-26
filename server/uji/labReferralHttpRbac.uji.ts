@@ -118,6 +118,7 @@ try {
     'GET /api/lab-results/:id': { path: `/api/lab-results/${first.lab.id}` },
     'POST /api/lab-results/:id/advance': { path: `/api/lab-results/${first.lab.id}/advance`, body: { to: 'pending_review' } },
     'POST /api/lab-results/:id/critical': { path: `/api/lab-results/${first.lab.id}/critical`, body: { basis: 'Synthetic basis' } },
+    'POST /api/lab-results/:id/critical-action': { path: `/api/lab-results/${first.lab.id}/critical-action`, body: { note: 'Synthetic action' } },
     'POST /api/referrals': { path: '/api/referrals', body: referralInput(first.patientId) },
     'GET /api/referrals': { path: '/api/referrals' },
     'GET /api/referrals/:id': { path: `/api/referrals/${first.referral.id}` },
@@ -152,6 +153,7 @@ try {
     await deny('POST', '/api/referrals', account.token, referralInput(patientId), 403, 'patient/effective unverified doctor referral create denied')
     await deny('POST', `/api/lab-results/${lab.id}/advance`, account.token, { to: 'pending_review' }, 403, 'own lab does not grant transition role')
     await deny('POST', `/api/lab-results/${lab.id}/critical`, account.token, { basis: 'Synthetic basis' }, 403, 'own lab does not grant critical flagging')
+    await deny('POST', `/api/lab-results/${lab.id}/critical-action`, account.token, { note: 'Synthetic action' }, 403, 'own lab does not grant recording a clinical action')
     await deny('POST', `/api/referrals/${referral.id}/advance`, account.token, { to: 'accepted' }, 403, 'own referral does not grant transition role')
     await deny('GET', '/api/lab-results/metrics', account.token, undefined, 403, 'patient/effective unverified doctor metrics denied')
   }
@@ -160,6 +162,7 @@ try {
     await deny('GET', `/api/referrals/${subject.referral.id}`, bob.token, undefined, 404, 'foreign existing referral concealed')
     await deny('POST', `/api/lab-results/${subject.lab.id}/advance`, bob.token, { to: 'pending_review' }, 404, 'foreign lab transition concealed')
     await deny('POST', `/api/lab-results/${subject.lab.id}/critical`, bob.token, { basis: 'Synthetic basis' }, 404, 'foreign lab critical flag concealed')
+    await deny('POST', `/api/lab-results/${subject.lab.id}/critical-action`, bob.token, { note: 'Synthetic action' }, 404, 'foreign lab critical action concealed')
     await deny('POST', `/api/referrals/${subject.referral.id}/advance`, bob.token, { to: 'accepted' }, 404, 'foreign referral transition concealed')
   }
   assert.deepEqual((await call('GET', '/api/lab-results', bob.token)).body, { results: [] })
@@ -183,7 +186,7 @@ try {
   const completed = await call('POST', `/api/referrals/${first.referral.id}/advance`, doctor.token, { to: 'completed' })
   assert.equal(completed.status, 200); assert.equal(completed.body.trail.at(-1).actorId, doctor.user.id)
   assert.equal((await call('GET', '/api/lab-results/metrics', doctor.token)).status, 200)
-  console.log('labReferralHttpRbac: ten real HTTP routes, populated own/foreign subjects, unverified doctor and admin limits, authenticated transitions and exact no-mutation denials; passed')
+  console.log(`labReferralHttpRbac: ${routes.length} real HTTP routes, populated own/foreign subjects, unverified doctor and admin limits, authenticated transitions and exact no-mutation denials; passed`)
 } finally {
   try { await running?.stop() } finally { rmSync(directory, { recursive: true, force: true }) }
 }

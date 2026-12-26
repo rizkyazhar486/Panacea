@@ -23,6 +23,9 @@ export interface LabResultRecord {
   item: LabResultItem
   source: 'lab-intake' | 'manual-entry'
   recordedAt: string
+  /** Dinyatakan kritis oleh orang, beserta dasarnya. Layar tidak pernah menyimpulkannya dari angka. */
+  critical?: { basis: string; at: string }
+  criticalAction?: { note: string; at: string }
 }
 
 const NEXT: Record<ResultStatus, ResultStatus | null> = {
@@ -52,8 +55,13 @@ export function parseLabResults(raw: unknown): ParseOutcome {
     const hasValue = (typeof item.value === 'number' && Number.isFinite(item.value)) || isStr(item.valueText)
     if (!isStr(r.id) || !isStr(r.patientId) || !status || !isStr(item.name) || !hasValue || !isIso(item.collectedAt)
       || !isIso(p.recordedAt) || (p.source !== 'lab-intake' && p.source !== 'manual-entry')) return { ok: false, reason: 'invalid-record', index: i }
+    // Tanda kritis yang rusak tidak boleh hilang diam-diam dan tampil sebagai hasil biasa.
+    const kritis = r.critical, tindakan = r.criticalAction
+    if (kritis !== undefined && !(isObj(kritis) && isStr(kritis.basis) && isIso(kritis.at))) return { ok: false, reason: 'invalid-record', index: i }
+    if (tindakan !== undefined && !(isObj(tindakan) && isStr(tindakan.note) && isIso(tindakan.at))) return { ok: false, reason: 'invalid-record', index: i }
     records.push({
       id: r.id, patientId: r.patientId, status, source: p.source, recordedAt: p.recordedAt,
+      ...(isObj(kritis) ? { critical: { basis: String(kritis.basis), at: String(kritis.at) } } : {}), ...(isObj(tindakan) ? { criticalAction: { note: String(tindakan.note), at: String(tindakan.at) } } : {}),
       item: {
         name: item.name, collectedAt: item.collectedAt,
         ...(typeof item.value === 'number' && Number.isFinite(item.value) ? { value: item.value } : {}),
@@ -73,7 +81,10 @@ export interface QueueRow extends LabResultRecord {
   needsReview: boolean
 }
 
-// Urutan kerja klinisi: yang menunggu tinjauan dulu, lalu tindak lanjut; selesai paling akhir.
+/** Kritis dan belum ada tindakan yang tercatat. */
+export const isOpenCritical = (r: Pick<LabResultRecord, 'critical' | 'criticalAction' | 'status'>): boolean => r.critical !== undefined && r.criticalAction === undefined && r.status !== 'closed'
+
+// Urutan kerja klinisi: hasil kritis yang belum ditindak paling atas, lalu yang menunggu tinjauan, lalu tindak lanjut; selesai paling akhir.
 const ORDER: Record<ResultStatus, number> = { pending_review: 0, received: 1, reviewed: 2, communicated: 3, closed: 4 }
 
 export function buildQueue(records: readonly LabResultRecord[], now: Date): QueueRow[] {
@@ -83,7 +94,7 @@ export function buildQueue(records: readonly LabResultRecord[], now: Date): Queu
       const h = (t - Date.parse(r.recordedAt)) / 3.6e6
       return { ...r, ageHours: Number.isFinite(h) && h >= 0 ? h : null, nextStatus: nextStatus(r.status), needsReview: r.status === 'pending_review' }
     })
-    .sort((a, b) => ORDER[a.status] - ORDER[b.status] || a.recordedAt.localeCompare(b.recordedAt) || a.id.localeCompare(b.id))
+    .sort((a, b) => Number(isOpenCritical(b)) - Number(isOpenCritical(a)) || ORDER[a.status] - ORDER[b.status] || a.recordedAt.localeCompare(b.recordedAt) || a.id.localeCompare(b.id))
 }
 
 export function formatValue(i: LabResultItem): string {
@@ -92,12 +103,13 @@ export function formatValue(i: LabResultItem): string {
 }
 
 export interface AdvanceRequest { to: ResultStatus; expectedStatus: ResultStatus; communication?: { channel: CommunicationChannel; note: string } }
-export type AdvanceBuild = { ok: true; request: AdvanceRequest } | { ok: false; reason: 'no-next-step' | 'communication-required' | 'invalid-channel' | 'note-required' | 'note-too-long' }
+export type AdvanceBuild = { ok: true; request: AdvanceRequest } | { ok: false; reason: 'no-next-step' | 'communication-required' | 'invalid-channel' | 'note-required' | 'note-too-long' | 'critical-action-required' }
 
 /** Bangun body advance. `expectedStatus` selalu dikirim agar server menolak (409) bila rekam sudah berubah. */
-export function buildAdvance(row: Pick<LabResultRecord, 'status'>, comm?: { channel: string; note: string }): AdvanceBuild {
+export function buildAdvance(row: Pick<LabResultRecord, 'status' | 'critical' | 'criticalAction'>, comm?: { channel: string; note: string }): AdvanceBuild {
   const to = nextStatus(row.status)
   if (!to) return { ok: false, reason: 'no-next-step' }
+  if (to === 'closed' && isOpenCritical(row)) return { ok: false, reason: 'critical-action-required' }
   if (to !== 'communicated') return { ok: true, request: { to, expectedStatus: row.status } }
   if (!comm) return { ok: false, reason: 'communication-required' }
   const channel = COMMUNICATION_CHANNELS.find((c) => c === comm.channel)
