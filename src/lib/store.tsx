@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { parseWithdrawAmount, checkTokenAmount } from '../domains/wallet/index.ts'
 import { bindPersonalHealthAccount } from '../shared/kernel/personalHealthStorageScope.ts'
 import { listRememberedAccounts, resolveAutoResumeAccount, resolveLegacySessionAccount, rememberAccountProfile } from '../domains/identity/bootVitals.ts'
@@ -353,8 +353,9 @@ function loadSession(): Account | null {
  * masuk, karena ia akan membaca data pemilik lama. Mode RS tidak menyimpan data pribadi di peramban, jadi dilewati.
  */
 function pindahPemilikData(account: Account | null, dikenal: readonly string[] = []): boolean {
-  if (typeof localStorage === 'undefined' || modeRumahSakit()) return true
   try {
+    if (typeof localStorage === 'undefined') return typeof window === 'undefined'
+    if (modeRumahSakit()) return true
     if (switchVaultOwner(localStorage, account ? account.email || account.id || '' : '', dikenal)) {
       const sementara = Array.from({ length: sessionStorage.length }, (_, i) => sessionStorage.key(i))
       for (const k of sementara) if (k && isPersonalKey(k)) sessionStorage.removeItem(k)
@@ -365,7 +366,7 @@ function pindahPemilikData(account: Account | null, dikenal: readonly string[] =
   }
 }
 
-function load(): AppState {
+function load(): AppState | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     // Mode RS: transkrip klinis tersimpan tidak dibaca (lihat governance/transkripKlinisBrowser).
@@ -383,7 +384,7 @@ function load(): AppState {
         saveSession(account)
       }
     }
-    if (!pindahPemilikData(account, listRememberedAccounts().map((r) => r.email))) account = null
+    if (!pindahPemilikData(account, listRememberedAccounts().map((r) => r.email))) return null
     const patients = Array.isArray(base.patients) ? base.patients : []
     let activePatientId = base.activePatientId
     if ((!activePatientId || activePatientId === 'none') && patients.length > 0) {
@@ -392,9 +393,9 @@ function load(): AppState {
     }
     return { ...base, account, activePatientId }
   } catch {
-    /* ignore */
+    // A browser initialization failure cannot establish that account isolation is safe.
+    return typeof window === 'undefined' ? seed() : null
   }
-  return seed()
 }
 
 interface Store {
@@ -537,8 +538,40 @@ export function useStoreSelector<T>(selector: (state: AppState) => T): T {
   return useSyncExternalStore(snap.subscribe, () => selector(snap.getSnapshot()))
 }
 
-export function StoreProvider({ children, visibilityDocument }: { children: ReactNode; visibilityDocument?: Pick<Document, 'visibilityState' | 'addEventListener' | 'removeEventListener'> }) {
-  const [state, setState] = useState<AppState>(load)
+interface StoreProviderProps {
+  children: ReactNode
+  visibilityDocument?: Pick<Document, 'visibilityState' | 'addEventListener' | 'removeEventListener'>
+}
+
+/** Never mount account-dependent providers/effects when preservation of browser data is uncertain. */
+export function StoreProvider(props: StoreProviderProps) {
+  const [initialState] = useState(load)
+  const [blocked, setBlocked] = useState(initialState === null)
+  const block = useCallback(() => {
+    setAuthToken(null)
+    bindPersonalHealthAccount(null)
+    setBlocked(true)
+  }, [])
+  useLayoutEffect(() => {
+    if (blocked) {
+      setAuthToken(null)
+      bindPersonalHealthAccount(null)
+    }
+  }, [blocked])
+  if (blocked || initialState === null) {
+    return (
+      <main role="alert" data-vault-boundary="blocked" className="mx-auto max-w-md p-6">
+        <h1 className="text-xl font-bold">Account data isolation paused</h1>
+        <p>Data akun belum dapat dipisahkan dengan aman.</p><p>Jangan hapus data peramban; hubungi dukungan, lalu muat ulang setelah konflik penyimpanan diselesaikan.</p>
+        <button type="button" className="mt-4 min-h-11 rounded-lg border px-4" onClick={() => window.location.reload()}>Muat ulang / Reload</button>
+      </main>
+    )
+  }
+  return <StoreProviderActive {...props} initialState={initialState} onIsolationBlocked={block} />
+}
+
+function StoreProviderActive({ children, visibilityDocument, initialState, onIsolationBlocked }: StoreProviderProps & { initialState: AppState; onIsolationBlocked: () => void }) {
+  const [state, setState] = useState<AppState>(initialState)
   const stateRef = useRef(state)
   const listenerSetRef = useRef(createListenerSet())
   // Runs after every commit where `state` changed; mirrors it into the ref +
@@ -899,6 +932,7 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
         if (!pindahPemilikData(account)) {
           setAuthToken(null)
           window.dispatchEvent(new Event(VAULT_FULL_EVENT))
+          onIsolationBlocked()
           return
         }
         try { localStorage.removeItem('panacea.explicit_logout.v1') } catch { /* ignore */ }
@@ -951,10 +985,13 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
       },
       logout: () => {
         clearSession()
-        // Bila tidak muat, tetap keluar: catatan pemilik tidak berubah, jadi akun lain yang masuk akan ditahan.
-        pindahPemilikData(null)
+        const isolated = pindahPemilikData(null)
         if (modeRumahSakit()) akhiriSesiRs()
         try { localStorage.setItem('panacea.explicit_logout.v1', '1') } catch { /* ignore */ }
+        if (!isolated) {
+          onIsolationBlocked()
+          return
+        }
         return setState((st) => stateSaatSesiBerakhir({ ...st, account: null }, seed))
       },
       syncWalletBalance: (balance) =>
@@ -1527,7 +1564,7 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
         return { ok: true }
       },
     }
-  }, [state])
+  }, [state, onIsolationBlocked])
 
   return (
     <SnapshotCtx.Provider value={snapshot}>
