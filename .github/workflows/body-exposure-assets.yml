@@ -8,6 +8,9 @@ on:
       - 'bodyexposure/pipeline/test_web_budget.py'
       - 'bodyexposure/pipeline/mtp_plane.py'
       - 'bodyexposure/pipeline/test_mtp_plane.py'
+      - 'bodyexposure/pipeline/rig_chain.sh'
+      - 'bodyexposure/pipeline/rig_chain_female.sh'
+      - 'bodyexposure/pipeline/test_rig_chain_fail_closed.py'
       - 'bodyexposure/pipeline/build_rig_lower_limb.py'
       - 'bodyexposure/qa_reports/forefoot_area_profile.vhf_denver_ct_adult_female.json'
       - 'bodyexposure/manifest/rig_vhf_denver_ct.json'
@@ -21,6 +24,9 @@ on:
       - 'bodyexposure/pipeline/test_web_budget.py'
       - 'bodyexposure/pipeline/mtp_plane.py'
       - 'bodyexposure/pipeline/test_mtp_plane.py'
+      - 'bodyexposure/pipeline/rig_chain.sh'
+      - 'bodyexposure/pipeline/rig_chain_female.sh'
+      - 'bodyexposure/pipeline/test_rig_chain_fail_closed.py'
       - 'bodyexposure/pipeline/build_rig_lower_limb.py'
       - 'bodyexposure/qa_reports/forefoot_area_profile.vhf_denver_ct_adult_female.json'
       - 'bodyexposure/manifest/rig_vhf_denver_ct.json'
@@ -44,5 +50,11 @@ jobs:
       # termasuk sensitivitas yang dipin. Mengubah bangun rig tanpa memperbarui manifest/profil akan gagal di sini.
       - name: Verify the derived female MTP plane heuristic and its pinned sensitivity
         run: python3 -m unittest discover -s bodyexposure/pipeline -p test_mtp_plane.py
+      - name: Verify offline rig-chain failure propagation
+        run: |
+          command -v zsh
+          zsh -n bodyexposure/pipeline/rig_chain.sh
+          zsh -n bodyexposure/pipeline/rig_chain_female.sh
+          python3 -m unittest discover -s bodyexposure/pipeline -p test_rig_chain_fail_closed.py -v
       - name: Verify viewer assets and initial triangle budgets
         run: python3 bodyexposure/pipeline/check_web_budget.py --out /tmp/body-exposure-web-budget.json
