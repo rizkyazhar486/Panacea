@@ -224,7 +224,26 @@ try {
         await page.locator('[data-atlas-node-bar]').waitFor({ state: 'hidden', timeout: 30000 })
       })
       await step(vp.name, J, 'Body: full atlas opens and browser Back returns to the same Body entry', async () => {
-        await page.getByRole('link', { name: /Open full-screen atlas/ }).click({ timeout: 30000 })
+        const link = page.getByRole('link', { name: /Open full-screen atlas/ })
+        await link.waitFor({ state: 'visible', timeout: 30000 })
+        assert.equal(await link.count(), 1, 'one full atlas entry, not duplicated')
+        assert.ok(await link.evaluate(el => {
+          const stage = document.querySelector('[data-atlas-stage]')
+          return stage && el.getBoundingClientRect().bottom <= stage.getBoundingClientRect().top + 1
+        }), 'full atlas entry must precede the long stage')
+        // Equivalent to a person scrolling the entry into an unobstructed part
+        // of the viewport; the subsequent pointer click remains a real click.
+        await link.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }))
+        await page.waitForFunction(() => {
+          const el = document.querySelector('[data-body-full-atlas]')
+          if (!el) return false
+          const rect = el.getBoundingClientRect()
+          const x = rect.left + rect.width / 2
+          const y = rect.top + rect.height / 2
+          const hit = document.elementFromPoint(x, y)
+          return rect.width > 0 && rect.height >= 44 && x >= 0 && x < innerWidth && y >= 0 && y < innerHeight && hit && el.contains(hit)
+        }, null, { timeout: 10000 })
+        await link.click({ timeout: 30000 })
         await page.waitForFunction(() => location.hash.split('?')[0] === '#/body-exposure', null, { timeout: 30000 })
         await page.locator('[data-atlas-stage]').waitFor({ state: 'visible', timeout: 90000 })
         assert.equal(await page.locator('[data-route-error]').count(), 0)
@@ -558,7 +577,12 @@ try {
 } catch (e) { failed = e } finally {
   await browser.close()
   const ringkas = { dihasilkan: new Date().toISOString(), api: API, app: APP, lulus: results.filter((r) => r.ok).length, gagal: results.filter((r) => !r.ok).length,
-    temuan, tidakTercakup: [{ peran: 'perawat', alasan: 'peran tidak ada di backend (Role = pasien|dokter|kontributor|verifikator|admin|owner); login mandiri sebagai perawat jatuh ke pasien; tidak dihitung lulus' }, { peran: 'laboratorium', alasan: 'peran tidak ada di backend; hasil lab masuk lewat jalur lab-intake/klinisi; tidak dihitung lulus' }, { peran: 'admin', alasan: 'peran ada tetapi tidak dapat diperoleh lewat login mandiri dan tidak ada UI admin terpisah dari pemilik; hanya RBAC API verifikator/pasien yang diuji' }, { peran: 'kontributor', alasan: 'peran ada; belum ada perjalanan UI diuji' }], hasil: results }
+    temuan, tidakTercakup: [
+      { peran: 'perawat', alasan: 'Peran tersedia dengan pemberian akses oleh owner; perjalanan diuji terpisah di user-journey-staff.mjs, bukan dihitung di runner utama ini.' },
+      { peran: 'laboratorium', alasan: 'Peran tersedia dengan pemberian akses oleh owner; perjalanan diuji terpisah di user-journey-staff.mjs, bukan dihitung di runner utama ini.' },
+      { peran: 'admin', alasan: 'Tidak ada UI admin terpisah; cakupan owner UI + API sesuai D-F1-ADMIN. Tidak menyatakan perjalanan admin terpisah lulus.' },
+      { peran: 'kontributor', alasan: 'Draft lokal dan PaperClinis memiliki runner terpisah; publikasi marketplace dan verifikasi live tidak dibuktikan atau dihitung lulus di runner utama ini.' },
+    ], hasil: results }
   writeFileSync(process.env.QA_OUT || 'user-journey-evidence.json', JSON.stringify(ringkas, null, 2))
   console.log(`user-journey-e2e: ${ringkas.lulus} lulus, ${ringkas.gagal} gagal`)
   if (failed) { console.error(failed.message); process.exit(1) }
