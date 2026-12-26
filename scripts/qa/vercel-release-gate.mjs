@@ -10,6 +10,13 @@ export const REQUIRED_RELEASE_GATES = Object.freeze([
   { path: '.github/workflows/dependency-audit.yml', jobs: ['dependency-audit'] },
 ].map(gate => Object.freeze({ ...gate, jobs: Object.freeze(gate.jobs) })))
 
+// F2 push runs are path-filtered. Absence preserves the existing release
+// requirements; a run that exists for this exact revision must pass both jobs.
+const OBSERVED_F2_GATE = Object.freeze({
+  path: '.github/workflows/ux-audit-acceptance.yml',
+  jobs: Object.freeze(['ux-audit', 'perf-audit']),
+})
+
 const SHA = /^[a-f0-9]{40}$/
 const MAIN_EVENTS = new Set(['push', 'workflow_dispatch', 'schedule'])
 const PAGE_SIZE = 100
@@ -52,10 +59,11 @@ function inspectReleaseRuns(sha, runs) {
   requireEvidence(Array.isArray(runs), 'INVALID_RUNS', 'Workflow evidence must be an array')
   const selected = []
   const errors = []
-  for (const gate of REQUIRED_RELEASE_GATES) {
+  for (const gate of [...REQUIRED_RELEASE_GATES, OBSERVED_F2_GATE]) {
     try {
       const candidates = runs.filter(run => run?.path === gate.path && run.head_sha === sha
         && run.head_branch === 'main' && MAIN_EVENTS.has(run.event))
+      if (gate === OBSERVED_F2_GATE && candidates.length === 0) continue
       requireEvidence(candidates.length > 0, 'MISSING_WORKFLOW', `No exact-main workflow evidence: ${gate.path}`)
       for (const run of candidates) {
         requireEvidence(Number.isSafeInteger(run.id) && run.id > 0
@@ -187,7 +195,7 @@ export async function verifyVercelRelease({ repository, sha, token, fetchImpl = 
   const refreshedInspection = inspect(await collection(runsPath, 'workflow_runs'))
   throwBlockingErrors(refreshedInspection.errors)
   const refreshed = refreshedInspection.selected
-  requireEvidence(refreshed.every(({ run }, index) => run.id === selected[index].run.id
+  requireEvidence(refreshed.length === selected.length && refreshed.every(({ run }, index) => run.id === selected[index].run.id
     && run.run_attempt === selected[index].run.run_attempt),
   'SUPERSEDED_EVIDENCE', 'Acceptance was superseded while collecting release evidence')
   await currentMain()
