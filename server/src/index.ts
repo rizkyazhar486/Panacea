@@ -189,7 +189,7 @@ import { parseIdempotencyKey, type WithdrawalStatus } from './domains/payments/w
 import { KATALOG, KATEGORI } from './domains/push/healthMetrics.js'
 import { validasiLogLab, validasiCapWaktu, terimaTulisan } from './domains/clinical-records/labLog.js'
 import { susunKeadaanLongitudinal } from './domains/clinical-records/keadaanLongitudinal.js'
-import { validasiSelfVitalsLog, validasiVo2maxLog, susunPatchDiary, buangKunciDiary } from './domains/clinical-records/catatanKesehatanDiri.js'
+import { gabungSelfVitalsLog, gabungVo2maxLog, susunPatchDiary, buangKunciDiary } from './domains/clinical-records/catatanKesehatanDiri.js'
 import { logKeBundelFhir, buatIzin, izinBerlaku, buatTinjauan } from './domains/clinical-records/labFhir.js'
 import { susunRencana, susunLaporan, laporanKeBundelFhir, signCarePlan, isSignedCarePlan } from './domains/clinical-records/carePlan.js'
 import { putusanPengingatCek, PESAN_PENGINGAT_CEK } from './domains/push/pengingatCek.js'
@@ -1648,11 +1648,11 @@ app.put('/api/health-profile', requireAuth, (req, res) => {
     res.status(400).json({ error: (e as Error).message })
   }
 })
-// Daftar self-vital / VO₂max dari AppState — last-write-wins setelah validasi server.
+// Daftar self-vital / VO₂max dari AppState: digabung per id setelah validasi, supaya perangkat kedua tidak menghapus catatan akun.
 app.put('/api/health-series/self-vitals', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
   try {
-    const selfVitalsLog = validasiSelfVitalsLog((req.body as { selfVitals?: unknown })?.selfVitals)
+    const selfVitalsLog = gabungSelfVitalsLog(getHealthProfile(u.email), (req.body as { selfVitals?: unknown })?.selfVitals)
     res.json({ ok: true, selfVitals: saveHealthProfile(u.email, { selfVitalsLog }).selfVitalsLog })
   } catch (e) {
     res.status(400).json({ error: (e as Error).message })
@@ -1661,7 +1661,7 @@ app.put('/api/health-series/self-vitals', requireAuth, (req, res) => {
 app.put('/api/health-series/vo2max', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
   try {
-    const vo2maxEntries = validasiVo2maxLog((req.body as { vo2maxLog?: unknown })?.vo2maxLog)
+    const vo2maxEntries = gabungVo2maxLog(getHealthProfile(u.email), (req.body as { vo2maxLog?: unknown })?.vo2maxLog)
     res.json({ ok: true, vo2maxLog: saveHealthProfile(u.email, { vo2maxEntries }).vo2maxEntries })
   } catch (e) {
     res.status(400).json({ error: (e as Error).message })
