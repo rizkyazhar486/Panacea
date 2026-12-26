@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { WIDGETS } from '../../src/lib/homeWidgets.ts'
-import { WIDGET_ROUTE_GROUPS } from '../../src/lib/widgetRouteGroups.gen.ts'
+import { WIDGET_ROUTE_GROUPS } from '../../src/domains/dashboard/widgetRouteGroups.gen.ts'
 import { rupa } from '../../src/lib/kategoriRupa.ts'
 import { NAV_UNTUK_PENGATURAN } from '../../src/data/navPengaturan.ts'
 const runtime = readFileSync(new URL('../../src/lib/warnaRute.ts', import.meta.url), 'utf8')

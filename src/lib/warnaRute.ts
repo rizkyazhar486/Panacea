@@ -1,5 +1,5 @@
 import type { FITUR_DARI_HUB as KatalogHub } from './katalogFitur'
-import { WIDGET_ROUTE_GROUPS } from './widgetRouteGroups.gen.ts'
+import { WIDGET_ROUTE_GROUPS } from '../domains/dashboard/widgetRouteGroups.gen.ts'
 import { NAV_UNTUK_PENGATURAN } from '../data/navPengaturan.ts'
 import { rupa, type Rupa } from './kategoriRupa.ts'
 
