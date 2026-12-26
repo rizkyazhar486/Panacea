@@ -22,6 +22,14 @@ const milikA = { pmd_health_profile: '{"weightKg":91}', pm_bodycomp_v1: '{"vo2":
   assert.deepEqual(terlihat(s), {}, 'unattributed legacy data must remain hidden');
   assert.equal(unattributedCount(s), 3, 'preserve every unattributed value');
 }
+// Existing scoped adapters already keep these raw legacy bytes unowned and unread.
+{ const legacy = ['pmd_symptom_map_v1', 'pmd_skincare_routine_v1', 'pmd_neat_tracker_v1', 'pmd_carbon_diet_v1', 'pm_for_you_budget_note', 'pm_for_you_score']
+  const s = toko(Object.fromEntries(legacy.map(key => [key, 'synthetic legacy value'])))
+  switchVaultOwner(s, A, [A]); switchVaultOwner(s, B, [A, B])
+  for (const key of legacy) assert.equal(s.getItem(key), 'synthetic legacy value')
+  assert.equal(unattributedCount(s), 0)
+  assert.deepEqual(terlihat(s), {})
+}
 // A -> B -> A: B tidak melihat apa pun milik A; A mendapatkan semuanya kembali; milik B juga tetap terpisah.
 { const s = toko({ ...milikA, [VAULT_OWNER_KEY]: encodeURIComponent(A), 'pmd-theme': 'dark' })
   switchVaultOwner(s, A, [A]); assert.deepEqual(terlihat(s), Object.fromEntries(Object.entries(milikA).sort()), 'data dengan penanda pemilik tetap di tempat')

@@ -26,7 +26,12 @@ const PUBLIC_CACHES = ['pmd_medical_news_last_good_v1', 'pmd-kitab-v1', 'pmd-had
  * sengaja dibiarkan di tempat; memindahkannya ke simpanan akun sama dengan menetapkan pemiliknya. Syarat masuk daftar ini:
  * tidak ada kode yang membaca kunci dasarnya langsung (dijaga di scripts/uji/simpanan-akun.mts).
  */
-export const LEGACY_RETAINED = ['pmd_beban_v1', 'pmd_jetlag_v1'] as const
+export const LEGACY_RETAINED = [
+  'pmd_beban_v1', 'pmd_jetlag_v1',
+  // Body, Carbon Diet and For You use the existing account+subject-scoped toolkit adapter.
+  'pmd_symptom_map_v1', 'pmd_skincare_routine_v1', 'pmd_neat_tracker_v1',
+  'pmd_carbon_diet_v1', 'pm_for_you_budget_note', 'pm_for_you_score',
+] as const
 
 const DEVICE_KEYS: ReadonlySet<string> = new Set([
   // Identitas dan sesi (punya aturan sendiri).
