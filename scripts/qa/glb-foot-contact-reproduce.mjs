@@ -1,5 +1,5 @@
 // Reproduksi independen D7 (selip kaki WALK/RUN) langsung dari GLB publik, tanpa Blender.
-// Pakai: node scripts/qa/glb-foot-contact-reproduce.mjs public/bodyexposure/adult_male.rig_rom.glb [--thresh-mm 15] (bukan gerbang CI)
+// Pakai: node scripts/qa/glb-foot-contact-reproduce.mjs public/bodyexposure/adult_male.rig_rom.glb [--thresh-mm 15] [--fps 24|96] (96 = diagnostic refinement; canonical reports use 24)
 //
 // Metodologi (berbeda dari bodyexposure/pipeline/check_foot_slide.py pada dua hal, keduanya dinyatakan):
 //  1. Lantai SATU nilai untuk seluruh klip dan kedua kaki = titik terendah semua simpul kaki di semua bingkai. Skrip Blender memakai
@@ -15,15 +15,19 @@ import { GLTFLoader } from '../../node_modules/three/examples/jsm/loaders/GLTFLo
 import { MeshoptDecoder } from '../../node_modules/three/examples/jsm/libs/meshopt_decoder.module.js'
 
 const args = process.argv.slice(2)
-const file = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--thresh-mm' && args[i - 1] !== '--out')
+const file = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--thresh-mm' && args[i - 1] !== '--out' && args[i - 1] !== '--fps')
 const ti = args.indexOf('--thresh-mm')
 const CONTACT_M = (ti >= 0 ? Number(args[ti + 1]) : 15) / 1000
 if (!file) throw new Error('a source GLB is required')
 if (!Number.isFinite(CONTACT_M) || CONTACT_M <= 0) throw new Error('contact threshold must be finite and positive')
 const oi = args.indexOf('--out')
 const OUT = oi >= 0 ? args[oi + 1] : null
-const FPS = 24
-const MIN_FRAMES = 3
+const fi = args.indexOf('--fps')
+const FPS = fi >= 0 ? Number(args[fi + 1]) : 24
+if (![24, 96].includes(FPS)) throw new Error('sampling fps must be 24 (canonical) or 96 (refinement diagnostic)')
+// Preserve the same minimum observed first-to-last contact span (2/24 s)
+// when interpolating the identical animation more finely; no clinical claim.
+const MIN_FRAMES = 2 * (FPS / 24) + 1
 const buf = fs.readFileSync(file)
 const loader = new GLTFLoader(); loader.setMeshoptDecoder(MeshoptDecoder)
 const gltf = await new Promise((res, rej) => loader.parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '', res, rej))
