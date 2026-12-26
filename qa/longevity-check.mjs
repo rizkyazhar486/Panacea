@@ -19,10 +19,10 @@ const seedSession = () => {
 }
 try {
   const errors = []
-  const open = async (width, preseed) => {
+  const open = async (width, preseed, preseedArg) => {
     const ctx = await browser.newContext({ viewport: { width, height: 844 }, isMobile: width < 500, hasTouch: width < 500 })
     await ctx.addInitScript(seedSession)
-    if (preseed) await ctx.addInitScript(preseed)
+    if (preseed) await ctx.addInitScript(preseed, preseedArg)
     const page = await ctx.newPage()
     page.on('pageerror', (e) => { errors.push(e.message); console.error('pageerror:', e.message) })
     page.on('crash', () => console.error('Longevity browser renderer crashed'))
@@ -102,14 +102,29 @@ try {
     await ctx.close()
   }
 
-  // 6. Legacy storage: every field saved with defaults; only values that differ are treated as entered.
+  // 6. Previously attributed synthetic legacy data: defaults are not user inputs.
+  // A fixture's prior ownership is explicit; a newly remembered account is not proof of legacy ownership.
+  const legacySnapshot = JSON.stringify({ age: 30, g: 'M', vo2: 44, grip: 0, chair30: 0, balance: 0, whr: 0, rhr: 0, sleepH: 7, smoke: 'never', alcohol: 0, protein: false, social: false, purpose: false, hba1c: 0, ldl: 0, crp: 0, sbp: 0, tests: {} })
+  const legacy = ({ snapshot, attributed }) => {
+    localStorage.setItem('pmd_longevity_v1', snapshot)
+    if (attributed) localStorage.setItem('panacea.vault_owner.v1', encodeURIComponent('longevity-qa@localhost.test'))
+  }
   {
-    const legacy = () => localStorage.setItem('pmd_longevity_v1', JSON.stringify({ age: 30, g: 'M', vo2: 44, grip: 0, chair30: 0, balance: 0, whr: 0, rhr: 0, sleepH: 7, smoke: 'never', alcohol: 0, protein: false, social: false, purpose: false, hba1c: 0, ldl: 0, crp: 0, sbp: 0, tests: {} }))
-    const { ctx, page } = await open(1440, legacy)
+    const { ctx, page } = await open(1440, legacy, { snapshot: legacySnapshot, attributed: true })
     assert.equal(await field(page, 'Age').inputValue(), '', 'a legacy default age is not shown as typed')
     assert.equal(await bioAge(page), '—')
     await fold(page, 'Pillars')
     assert.equal(await field(page, 'VO₂max (ml/kg/min)').inputValue(), '44', 'a real legacy measurement is kept')
+    await ctx.close()
+  }
+  // 7. Without prior attribution, preserve the synthetic bytes without making them the signed-in user's data.
+  {
+    const { ctx, page } = await open(1440, legacy, { snapshot: legacySnapshot, attributed: false })
+    assert.equal(await field(page, 'Age').inputValue(), '', 'an unattributed age is not shown as typed')
+    assert.equal(await bioAge(page), '—', 'unattributed legacy inputs do not produce a score')
+    await fold(page, 'Pillars')
+    assert.equal(await field(page, 'VO₂max (ml/kg/min)').inputValue(), '0', 'unattributed measurement is not adopted')
+    assert.equal(await store(page, 'panacea.vault.v1:_unattributed:pmd_longevity_v1'), legacySnapshot, 'original unattributed bytes are preserved')
     await ctx.close()
   }
   assert.deepEqual(errors, [], `no page errors: ${errors.join(' | ')}`)
