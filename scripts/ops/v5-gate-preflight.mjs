@@ -103,6 +103,18 @@ async function fetchJson(url, timeoutMs = 10_000) {
 
 const isCommitSha = (value) => typeof value === 'string' && /^[0-9a-f]{40}$/i.test(value)
 
+export function backendHealthProblems(health) {
+  const problems = []
+  if (health?.ok !== true || !isCommitSha(health?.build?.commit) || !['mongo', 'berkas'].includes(health?.penyimpanan) || typeof health?.penyimpananSehat !== 'boolean' || !Number.isSafeInteger(health?.http?.s5xx) || health.http.s5xx < 0) {
+    problems.push('backend health schema invalid or incomplete')
+  }
+  if (health?.penyimpananSehat === false) problems.push('backend reports penyimpananSehat=false')
+  if (typeof health?.http?.s5xx === 'number' && health.http.s5xx > 0) {
+    problems.push(`backend reports http.s5xx=${health.http.s5xx}`)
+  }
+  return problems
+}
+
 export function evaluateLiveSnapshot(snapshot, targetSha = null, backendTargetSha = null) {
   const problems = []
   const apexSha = snapshot.apex?.data?.commitSha ?? null
@@ -116,14 +128,7 @@ export function evaluateLiveSnapshot(snapshot, targetSha = null, backendTargetSh
   if (targetSha && wwwSha !== targetSha) problems.push('www does not serve --target')
   if (backendTargetSha && backendSha !== backendTargetSha) problems.push('backend does not serve --backend-target')
   if (!snapshot.backend?.ok) problems.push(`backend /api/health unreadable (HTTP ${snapshot.backend?.status ?? 0})`)
-  const health = snapshot.backend?.data
-  if (health?.ok !== true || !isCommitSha(backendSha) || !['mongo', 'berkas'].includes(health?.penyimpanan) || typeof health?.penyimpananSehat !== 'boolean' || !Number.isSafeInteger(health?.http?.s5xx) || health.http.s5xx < 0) {
-    problems.push('backend health schema invalid or incomplete')
-  }
-  if (snapshot.backend?.data?.penyimpananSehat === false) problems.push('backend reports penyimpananSehat=false')
-  if (typeof snapshot.backend?.data?.http?.s5xx === 'number' && snapshot.backend.data.http.s5xx > 0) {
-    problems.push(`backend reports http.s5xx=${snapshot.backend.data.http.s5xx}`)
-  }
+  problems.push(...backendHealthProblems(snapshot.backend?.data))
 
   return {
     apexSha,
