@@ -1,0 +1,71 @@
+name: Tutorial video recording
+# Lives only on the recording branch and is never merged: records the app in CI and leaves the video on a branch of its own.
+on:
+  push:
+    branches: ['claude/tutorial-video-recording']
+permissions:
+  contents: read
+jobs:
+  record:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm ci
+        working-directory: server
+      - name: Install browser
+        run: |
+          npm install --no-save --no-package-lock @playwright/test@1.55.0
+          bash "$GITHUB_WORKSPACE/scripts/ops/disable-thirdparty-apt-sources.sh"
+          npx playwright install --with-deps chromium
+          command -v ffmpeg || sudo apt-get install -y ffmpeg
+      - name: Build frontend against the local API
+        run: VITE_API_URL=http://127.0.0.1:18790 npx vite build
+      - name: Record
+        env:
+          OUT: ${{ runner.temp }}/video
+        run: |
+          mkdir -p "$OUT"
+          (cd server && OWNER_EMAIL=owner-video@example.com ALLOW_DEV_LOGIN=true CORS_ORIGINS=http://localhost:5190 \
+            PANACEA_DATA_FILE="$RUNNER_TEMP/video-data.json" PORT=18790 npx tsx src/index.ts > "$RUNNER_TEMP/server.log" 2>&1) &
+          npx vite preview --host 127.0.0.1 --port 5190 --strictPort > "$RUNNER_TEMP/preview.log" 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:18790/api/health >/dev/null && curl -fsS http://127.0.0.1:5190/ >/dev/null; then break; fi
+            sleep 1
+          done
+          QA_URL=http://localhost:5190/ node scripts/media/record-tutorial.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tutorial-video
+          path: |
+            ${{ runner.temp }}/video/tutorial-video.mp4
+            ${{ runner.temp }}/video/lembar.png
+            ${{ runner.temp }}/video/report.json
+  keep:
+    # Separate job, so that the only step holding a write token runs no project or package code.
+    needs: record
+    if: always()
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/download-artifact@v4
+        with:
+          name: tutorial-video
+          path: ${{ runner.temp }}/video
+      - run: |
+          git config user.name github-actions; git config user.email noreply@github.com
+          if git fetch --depth 1 origin claude/tutorial-video-output; then git checkout -B out FETCH_HEAD; else git checkout --orphan out; fi
+          git rm -rfq --ignore-unmatch .; cp "$RUNNER_TEMP"/video/* .
+          git add tutorial-video.mp4 lembar.png report.json
+          git commit -qm "Tutorial video recorded from $GITHUB_SHA"
+          git push origin out:refs/heads/claude/tutorial-video-output
