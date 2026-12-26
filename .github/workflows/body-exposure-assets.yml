@@ -50,6 +50,12 @@ jobs:
       # termasuk sensitivitas yang dipin. Mengubah bangun rig tanpa memperbarui manifest/profil akan gagal di sini.
       - name: Verify the derived female MTP plane heuristic and its pinned sensitivity
         run: python3 -m unittest discover -s bodyexposure/pipeline -p test_mtp_plane.py
+      - name: Ensure zsh is installed for rig-chain tests
+        run: |
+          if ! command -v zsh >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends zsh
+          fi
       - name: Verify offline rig-chain failure propagation
         run: |
           command -v zsh
