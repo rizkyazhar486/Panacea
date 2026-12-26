@@ -97,14 +97,31 @@ T.catatProfilServer('hospital')
 // 6. Antrean: bekerja di memori, hilang saat sesi berakhir, tidak pindah ke pengguna berikutnya.
 {
   localStorage.setItem('pmd_antrean_klinis_v1', '[]')
-  await A.kirimAtauAntre(P.penyimpanSesiIni(localStorage), op('baru-1', 'record', SOAP), putus)
+  const author = 'synthetic-doctor'
+  const authored = (id: string, jenis: 'record' | 'vital', payload: unknown) => ({ ...op(id, jenis, payload), akun: author })
+  await A.kirimAtauAntre(P.penyimpanSesiIni(localStorage), authored('baru-1', 'record', SOAP), putus)
   chk('RS: gagal jaringan mengantre di memori', A.bacaAntrean(localStorage).length === 1 && !isiDisk().includes(SOAP))
   const terkirim: string[] = []
-  await A.kurasAntrean(P.penyimpanSesiIni(localStorage), async (o) => { terkirim.push(o.opId) })
+  await A.kurasAntrean(P.penyimpanSesiIni(localStorage), async (o) => { terkirim.push(o.opId) }, undefined, author)
   chk('RS: antrean memori terkirim, salinan lama tidak ikut', terkirim.join() === 'baru-1' && A.bacaAntrean(localStorage).length === 0)
 
+  // An unowned synthetic operation must stay quarantined, even in RS memory.
+  let unownedCalls = 0
+  await A.kirimAtauAntre(P.penyimpanSesiIni(localStorage), op('tanpa-penulis', 'record', SOAP), async () => { unownedCalls++ })
+  await A.kurasAntrean(P.penyimpanSesiIni(localStorage), async () => { unownedCalls++ }, undefined, author)
+  chk('RS: antrean tanpa penulis tidak terkirim', unownedCalls === 0 && A.bacaAntrean(localStorage).map(o => o.opId).join() === 'tanpa-penulis')
+  chk('RS: karantina tetap hanya di memori', !isiDisk().includes(SOAP))
+  // Reset this synthetic fixture only, before testing an independent in-flight write.
+  localStorage.setItem('pmd_antrean_klinis_v1', '[]')
+
   let gagalkan: (e: unknown) => void = () => {}
-  const menggantung = A.kirimAtauAntre(P.penyimpanSesiIni(localStorage), op('dokter-1', 'vital', VITAL), () => new Promise((_, tolak) => { gagalkan = tolak }))
+  let began: () => void = () => {}
+  const started = new Promise<void>(resolve => { began = resolve })
+  const menggantung = A.kirimAtauAntre(P.penyimpanSesiIni(localStorage), authored('dokter-1', 'vital', VITAL), () => new Promise((_, tolak) => { gagalkan = tolak; began() }))
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const inFlight = await Promise.race([started.then(() => true), new Promise<false>(resolve => { timer = setTimeout(() => resolve(false), 1000) })])
+  clearTimeout(timer)
+  chk('RS: pengiriman penulis benar-benar berjalan sebelum sesi berakhir', inFlight)
   const sebelum = P.penandaSesiRs()
   P.akhiriSesiRs()
   gagalkan(new TypeError('Failed to fetch')); await menggantung
