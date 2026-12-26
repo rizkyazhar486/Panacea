@@ -43,6 +43,7 @@ const DEVICE_KEYS: ReadonlySet<string> = new Set([
   // Tampilan perangkat.
   'pmd-lang', 'pmd-theme', 'pmd-text-scale', 'pmd-reduced-motion', 'pmd-simple-mode', 'panacea.simpleStart.v1', 'pmd-assistive-v2',
   'pmd_fab_posisi_v1', 'pmd-aksi-fab-v1', 'pmd-home-widgets', 'pmd_baca_laju_v1', 'panacea_contact_btn_pos_v2', 'panacea_contact_btn_minimized_v1',
+  'pmd-cache-maintenance-version', // build maintenance stamp, not account data
   'pmd-install-dismissed', 'panacea_onboarded_v1', 'panacea_assessment_prompt_v1', 'pmd.folds', 'pmd_offline_ready_v1',
   'pmd_peringatan_penyimpanan_v1', 'panacea.render.backend', 'panacea:lightweight-mode', 'pmd-quote-seen-date',
   ...PUBLIC_CACHES,

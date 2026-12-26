@@ -16,6 +16,8 @@ on:
       - 'server/src/index.ts'
       - 'server/src/domains/security/**'
       - 'scripts/qa/hospital-*'
+      - 'scripts/qa/vault-isolation-boundary-*'
+      - 'src/domains/identity/accountVault.ts'
       - '.github/workflows/hospital-browser-storage.yml'
   push:
     branches: [main]
@@ -45,6 +47,8 @@ jobs:
           npm install --no-save --no-package-lock @playwright/test@1.55.0
           bash "$GITHUB_WORKSPACE/scripts/ops/disable-thirdparty-apt-sources.sh"
           npx playwright install --with-deps chromium
+      - name: Vault isolation failure boundary (synthetic loopback provider)
+        run: node scripts/qa/vault-isolation-boundary-smoke.mjs
       - name: Build hospital and public frontends
         run: |
           VITE_API_URL=http://127.0.0.1:18790 VITE_PANACEA_DEPLOYMENT_PROFILE=hospital npx vite build --emptyOutDir --outDir "$RUNNER_TEMP/dist-hospital" &

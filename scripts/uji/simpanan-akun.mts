@@ -95,7 +95,7 @@ for (const limit of [4240, 4080]) {
 }
 // Tolak secara bawaan: kunci baru dianggap pribadi. Kunci yang namanya memuat pemilik tetap di tempat, kecuali "anonymous".
 for (const k of ['pmd_fitur_baru_v9', 'apa_saja', 'pmd_lab_scope_v1:anonymous', 'pmd_vitals_v1', 'pm_athlete_profile', 'panacea:mental-safety-plan:v1', 'pmd_owner_customers_v1']) assert.equal(isPersonalKey(k), true, k)
-for (const k of [...LEGACY_RETAINED, 'pmd-home-widgets', 'pmd-token', 'pmd-lang', 'panaceamed.state.v3', 'pmd_lab_scope_v1:%5B%22u%22%5D', 'pmd_workouts_v1:scope_v1:x', VAULT_OWNER_KEY]) assert.equal(isPersonalKey(k), false, k)
+for (const k of [...LEGACY_RETAINED, 'pmd-cache-maintenance-version', 'pmd-home-widgets', 'pmd-token', 'pmd-lang', 'panaceamed.state.v3', 'pmd_lab_scope_v1:%5B%22u%22%5D', 'pmd_workouts_v1:scope_v1:x', VAULT_OWNER_KEY]) assert.equal(isPersonalKey(k), false, k)
 
 // Terpasang di semua pintu pergantian akun.
 const store = readFileSync('src/lib/store.tsx', 'utf8')
