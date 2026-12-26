@@ -38,6 +38,40 @@ gagal('molekul-mengikuti-struktur-yang-diketuk', () => {
   assert.equal(specimenFor('molecule', 'Pancreas', 'tissue-liver')?.id, 'insulin')
 })
 
+gagal('jaringan-dan-organel-mengikuti-organ-bukan-potongan-kata', () => {
+  const kasus: [string, string, string][] = [
+    ['Heart', 'tissue-heart', 'organelle-heart-crop423'],
+    ['Left ventricle of heart', 'tissue-heart', 'organelle-heart-crop423'],
+    ['Right atrium', 'tissue-heart', 'organelle-heart-crop423'],
+    ['Hippocampus', 'tissue-hippocampus', 'mitochondrion'],
+    ['Skin of face', 'tissue-skin', 'mitochondrion'],
+    ['Skin of finger', 'tissue-meissner', 'mitochondrion'],
+    ['Epididymis', 'tissue-epididymis', 'mitochondrion'],
+    ['Thymus', 'tissue-thymus', 'mitochondrion'],
+    ['Pancreas', 'tissue-pancreas', 'mitochondrion'],
+    ['Liver', 'tissue-liver', 'organelle-liver-crop267'],
+    // Yang TIDAK boleh meminjam spesimen organ lain: jatuh ke spesimen umum yang berlabel asalnya sendiri.
+    ['Ear', 'tissue-liver', 'mitochondrion'],
+    ['Eyeball', 'tissue-liver', 'mitochondrion'],
+    ['Left lateral ventricle', 'tissue-liver', 'mitochondrion'],
+    ['Atrium of left lateral ventricle', 'tissue-liver', 'mitochondrion'],
+    ['Brain ventricle', 'tissue-liver', 'mitochondrion'],
+    ['Adrenal cortex', 'tissue-liver', 'mitochondrion'],
+    ['Cerebral cortex', 'tissue-liver', 'mitochondrion'],
+    ['Parahippocampal gyrus', 'tissue-liver', 'mitochondrion'],
+    ['Thyroid gland', 'tissue-liver', 'mitochondrion'],
+    ['Spleen', 'tissue-liver', 'mitochondrion'],
+    ['Stomach', 'tissue-liver', 'mitochondrion'],
+    ['Pericardial artery', 'tissue-liver', 'mitochondrion'],
+    ['Artery to tail of pancreas', 'tissue-liver', 'mitochondrion'],
+    ['Aorta', 'tissue-liver', 'mitochondrion'],
+  ]
+  for (const [nama, jaringan, organel] of kasus) {
+    assert.equal(specimenFor('tissue', nama)?.id, jaringan, `jaringan: ${nama}`)
+    assert.equal(specimenFor('organelle', nama)?.id, organel, `organel: ${nama}`)
+  }
+})
+
 gagal('setiap-spesimen-jujur-tentang-asal-dan-lisensi', () => {
   for (const s of Object.values(SPECIMENS)) {
     assert.ok(s.source && s.licence && s.organism && s.evidence && s.extent && s.relation, s.id)

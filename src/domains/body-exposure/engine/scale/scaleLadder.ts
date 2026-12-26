@@ -49,26 +49,53 @@ export const SCALE_LEVELS: readonly ScaleLevel[] = [
 ]
 
 const OPEN_ORGANELLE = 'OpenOrganelle, Janelia COSEM (registry.opendata.aws/janelia-cosem)'
-const FIB_SEM = 'FIB-SEM volume electron microscopy at 4 nm voxels; organelles are machine-learning segmentations'
+// Voxel size differs per dataset, so each entry states its own. Read from the OME-Zarr .zattrs of
+// recon-1/em/fibsem-uint8 (s0 scale) in the public janelia-cosem-datasets bucket, 2026-12-23.
+const FIB_SEM = (voxel: string) => `FIB-SEM volume electron microscopy at ${voxel} voxels; organelles are machine-learning segmentations`
 const NOT_THIS_BODY = 'A real sample shown for its level; it is not taken from the reference body or from you.'
 const KIDNEY_CORTEX = 'OpenOrganelle, Janelia COSEM / CellMap, dataset jrc_mus-kidney (renal cortex, EM DOI 10.25378/janelia.16913035)'
 
 export const SPECIMENS: Readonly<Record<string, ScaleSpecimen>> = {
   'tissue-liver': {
     id: 'tissue-liver', name: 'Liver tissue', label: 'Liver tissue: nuclei and mitochondria', kind: 'mesh', url: '/scale/tissue-liver.glb',
-    organism: 'Mouse', evidence: FIB_SEM, source: `${OPEN_ORGANELLE}, dataset jrc_mus-liver`, licence: 'CC BY 4.0',
+    organism: 'Mouse', evidence: FIB_SEM('8 nm'), source: `${OPEN_ORGANELLE}, dataset jrc_mus-liver`, licence: 'CC BY 4.0',
     extent: '≈100 × 100 × 70 µm', relation: NOT_THIS_BODY, classes: ['nucleus_seg', 'mito_seg'],
+  },
+  'tissue-heart': {
+    id: 'tissue-heart', name: 'Heart tissue', label: 'Heart tissue: segmented nuclei', kind: 'mesh', url: '/scale/tissue-heart.glb',
+    organism: 'Mouse', evidence: FIB_SEM('8 nm'), source: `${OPEN_ORGANELLE}, dataset jrc_mus-heart-1`, licence: 'CC BY 4.0',
+    extent: '136.5 × 138.0 × 130.2 µm', relation: NOT_THIS_BODY, classes: ['nucleus_seg'],
+  },
+  'tissue-hippocampus': {
+    id: 'tissue-hippocampus', name: 'Hippocampus tissue', label: 'Hippocampus tissue: segmented nuclei', kind: 'mesh', url: '/scale/tissue-hippocampus.glb',
+    organism: 'Mouse', evidence: FIB_SEM('8 nm'), source: `${OPEN_ORGANELLE}, dataset jrc_mus-hippocampus-1`, licence: 'CC BY 4.0',
+    extent: '132.6 × 122.7 × 146.2 µm', relation: NOT_THIS_BODY, classes: ['nucleus_seg'],
+  },
+  'tissue-skin': {
+    id: 'tissue-skin', name: 'Skin tissue', label: 'Skin tissue: segmented nuclei', kind: 'mesh', url: '/scale/tissue-skin.glb',
+    organism: 'Mouse', evidence: FIB_SEM('8 nm'), source: `${OPEN_ORGANELLE}, dataset jrc_mus-skin-1`, licence: 'CC BY 4.0',
+    extent: '121.8 × 92.6 × 117.6 µm', relation: NOT_THIS_BODY, classes: ['nucleus_seg'],
+  },
+  'tissue-epididymis': {
+    id: 'tissue-epididymis', name: 'Epididymis tissue', label: 'Epididymis tissue: segmented nuclei', kind: 'mesh', url: '/scale/tissue-epididymis.glb',
+    organism: 'Mouse', evidence: FIB_SEM('4 nm'), source: `${OPEN_ORGANELLE}, dataset jrc_mus-epididymis-1`, licence: 'CC BY 4.0',
+    extent: '7.0 × 20.1 × 20.0 µm', relation: NOT_THIS_BODY, classes: ['nucleus_seg'],
+  },
+  'tissue-thymus': {
+    id: 'tissue-thymus', name: 'Thymus tissue', label: 'Thymus tissue: segmented nuclei', kind: 'mesh', url: '/scale/tissue-thymus.glb',
+    organism: 'Mouse', evidence: FIB_SEM('8 nm'), source: `${OPEN_ORGANELLE}, dataset jrc_mus-thymus-1`, licence: 'CC BY 4.0',
+    extent: '113.6 × 106.6 × 111.0 µm', relation: NOT_THIS_BODY, classes: ['nucleus_seg'],
   },
   'cell-macrophage': {
     id: 'cell-macrophage', name: 'Macrophage', label: 'Macrophage: membrane, nucleus, mitochondria, ER, Golgi', kind: 'mesh', url: '/scale/cell-macrophage.glb',
-    organism: 'Cultured macrophage', evidence: `${FIB_SEM}; the dataset files do not state the species`,
+    organism: 'Cultured macrophage', evidence: `${FIB_SEM('3.36 × 4 × 4 nm')}; the dataset files do not state the species`,
     source: `${OPEN_ORGANELLE}, dataset jrc_macrophage-2`, licence: 'CC BY 4.0',
     extent: '26 × 26 µm window around the nucleus', relation: NOT_THIS_BODY,
     classes: ['pm_seg', 'nucleus_seg', 'mito_seg', 'er_seg', 'golgi_seg'], startHidden: ['er_seg'],
   },
   mitochondrion: {
     id: 'mitochondrion', name: 'Mitochondrion', label: 'Mitochondrial network', kind: 'mesh', url: '/scale/mitochondrion.glb',
-    organism: 'Cultured macrophage', evidence: `${FIB_SEM}; the dataset files do not state the species`,
+    organism: 'Cultured macrophage', evidence: `${FIB_SEM('3.36 × 4 × 4 nm')}; the dataset files do not state the species`,
     source: `${OPEN_ORGANELLE}, dataset jrc_macrophage-2, mito_seg 380`, licence: 'CC BY 4.0',
     extent: '≈4 × 1 × 4 µm', relation: NOT_THIS_BODY, classes: ['mito_seg'],
   },
@@ -105,6 +132,36 @@ export const SPECIMENS: Readonly<Record<string, ScaleSpecimen>> = {
     organism: 'Not applicable (small molecule)', evidence: 'Computed 3D conformer (PubChem CID 5957), not an experimental structure', source: 'NCBI PubChem CID 5957', licence: 'Public domain (US Government work)',
     extent: '≈1.5 nm', relation: 'Made by mitochondria; kidney cells spend it on the transport work of filtering and reabsorbing.',
   },
+  'tissue-pancreas': {
+    id: 'tissue-pancreas', name: 'Pancreas tissue', label: 'Pancreas tissue: nuclei (mouse FIB-SEM)', kind: 'mesh', url: '/scale/tissue-pancreas.glb',
+    organism: 'Mouse', evidence: 'FIB-SEM volume electron microscopy; machine-learning nucleus_seg (age/sex not stated)',
+    source: `${OPEN_ORGANELLE}, dataset jrc_mus-pancreas-4`, licence: 'CC BY 4.0',
+    extent: '129.9 × 55.2 × 102.0 µm', relation: NOT_THIS_BODY, classes: ['nucleus_seg'],
+  },
+  'tissue-kidney': {
+    id: 'tissue-kidney', name: 'Kidney tissue', label: 'Kidney tissue: nuclei (mouse FIB-SEM)', kind: 'mesh', url: '/scale/tissue-kidney.glb',
+    organism: 'Mouse', evidence: 'FIB-SEM volume electron microscopy; machine-learning nucleus_seg (age/sex not stated)',
+    source: `${OPEN_ORGANELLE}, dataset jrc_mus-kidney-3`, licence: 'CC BY 4.0',
+    extent: '130.9 × 100.6 × 143.0 µm', relation: NOT_THIS_BODY, classes: ['nucleus_seg'],
+  },
+  'tissue-meissner': {
+    id: 'tissue-meissner', name: 'Meissner axons', label: 'Meissner corpuscle: unmyelinated axons (mouse FIB-SEM)', kind: 'mesh', url: '/scale/tissue-meissner.glb',
+    organism: 'Mouse', evidence: 'FIB-SEM volume electron microscopy; segmented unmyelinated sensory axons (age/sex not stated)',
+    source: `${OPEN_ORGANELLE}, dataset jrc_mus-meissner-corpuscle-2`, licence: 'CC BY 4.0',
+    extent: '12.8 × 42.6 × 42.4 µm', relation: NOT_THIS_BODY, classes: ['Unmyelinated'],
+  },
+  'organelle-liver-crop267': {
+    id: 'organelle-liver-crop267', name: 'Liver organelles', label: 'Liver hepatocyte crop: mitochondria, lysosomes, peroxisomes (mouse FIB-SEM)', kind: 'mesh', url: '/scale/organelle-liver-crop267.glb',
+    organism: 'Mouse', evidence: 'FIB-SEM volume electron microscopy; manual ground-truth annotation crop267 (age/sex not stated)',
+    source: `${OPEN_ORGANELLE}, dataset jrc_mus-liver-zon-1 (crop267)`, licence: 'CC BY 4.0',
+    extent: '1.6 × 1.6 × 1.6 µm', relation: NOT_THIS_BODY, classes: ['mito_seg', 'lyso_seg', 'perox_seg'],
+  },
+  'organelle-heart-crop423': {
+    id: 'organelle-heart-crop423', name: 'Heart nuclei', label: 'Heart tissue crop: nuclei (mouse FIB-SEM)', kind: 'mesh', url: '/scale/organelle-heart-crop423.glb',
+    organism: 'Mouse', evidence: 'FIB-SEM volume electron microscopy; manual ground-truth annotation crop423 (age/sex not stated)',
+    source: `${OPEN_ORGANELLE}, dataset jrc_mus-heart-1 (crop423)`, licence: 'CC BY 4.0',
+    extent: '11.3 × 12.8 × 10.0 µm', relation: NOT_THIS_BODY, classes: ['nucleus_seg'],
+  },
 }
 
 /** Molecules offered at the molecule level, in the order shown. */
@@ -115,6 +172,33 @@ const MOLECULE_BY_STRUCTURE: readonly (readonly [RegExp, (typeof MOLECULE_CHOICE
   [/heart|cardi|myocard|muscle|musculus|biceps|triceps|deltoid|gluteus|quadriceps|soleus|gastrocnemius/i, 'actin'],
   [/arter|vein|vena|aorta|blood|vessel|spleen|marrow/i, 'hemoglobin'],
 ]
+
+// Whole words only: 'ear' sits inside 'heart', and 'ventricle' alone may be a brain ventricle. A structure that is not
+// itself the organ (its vessel, nerve, or an impression it leaves on a neighbour) never borrows the organ's specimen.
+const NOT_THE_ORGAN = /\b(arter(y|ies|ial)|arterioles?|veins?|venous|venules?|nerves?|plexus|ganglion|branch(es)?|tributar(y|ies)|lymph(atic)?|impression|ligament|lateral ventricle)\b/i
+
+const HEART = /\b(heart|myocardium|epicardium|endocardium|cardiac (muscle|valve)|(left|right) (atrium|ventricle)|interatrial septum|interventricular septum)\b/i
+
+const TISSUE_BY_STRUCTURE: readonly (readonly [RegExp, string])[] = [
+  [HEART, 'tissue-heart'],
+  [/\bhippocamp(us|al)\b|^brain$/i, 'tissue-hippocampus'],
+  // Meissner corpuscles sit in hairless skin, so only that skin (or the corpuscle itself) opens them.
+  [/\b(meissner|tactile corpuscle|fingertip|skin of (the )?(finger|thumb|toe|palm|sole))/i, 'tissue-meissner'],
+  [/\b(skin|epidermis|dermis)\b/i, 'tissue-skin'],
+  [/\bepididymis\b/i, 'tissue-epididymis'],
+  [/\bthymus\b/i, 'tissue-thymus'],
+  [/\bpancreas\b|\bpancreatic islets?\b/i, 'tissue-pancreas'],
+]
+
+const ORGANELLE_BY_STRUCTURE: readonly (readonly [RegExp, string])[] = [
+  [/\b(liver|hepatocytes?)\b/i, 'organelle-liver-crop267'],
+  [HEART, 'organelle-heart-crop423'],
+]
+
+function byStructure(table: readonly (readonly [RegExp, string])[], structureName: string | null): string | undefined {
+  if (!structureName || NOT_THE_ORGAN.test(structureName)) return undefined
+  return table.find(([pattern]) => pattern.test(structureName))?.[1]
+}
 
 /** The specimen shown at a level, given what the person last tapped on the body (if anything). */
 export function specimenFor(level: ScaleLevelId, structureName: string | null, moleculeChoice: string | null = null): ScaleSpecimen | null {
@@ -127,11 +211,11 @@ export function specimenFor(level: ScaleLevelId, structureName: string | null, m
     case 'body':
       return null
     case 'tissue':
-      return SPECIMENS['tissue-liver']
+      return SPECIMENS[byStructure(TISSUE_BY_STRUCTURE, structureName) ?? 'tissue-liver']
     case 'cell':
       return SPECIMENS['cell-macrophage']
     case 'organelle':
-      return SPECIMENS.mitochondrion
+      return SPECIMENS[byStructure(ORGANELLE_BY_STRUCTURE, structureName) ?? 'mitochondrion']
     case 'molecule':
     case 'atom': {
       if (moleculeChoice && moleculeChoice in SPECIMENS && SPECIMENS[moleculeChoice].kind === 'atoms') return SPECIMENS[moleculeChoice]
@@ -152,6 +236,7 @@ export const ORGANELLE_STYLE: Readonly<Record<string, { label: string; color: st
   perox_seg: { label: 'Peroxisomes', color: '#6cc04a', opacity: 1 },
   endo_seg: { label: 'Endosomes', color: '#4f8fe0', opacity: 1 },
   bm_seg: { label: 'Basement membrane', color: '#c9b79c', opacity: 0.45 },
+  Unmyelinated: { label: 'Unmyelinated sensory axons', color: '#e6a84c', opacity: 1 },
 }
 
 /** One line for the stage, honesty first: a real sample, not the person on screen, then whose and under what licence. */

@@ -256,15 +256,16 @@ for (const r of evidence) {
   assert.equal(r.failure, undefined, `${r.viewport} webgl=${r.webgl}: ${r.failure}`)
   assert.deepEqual(r.pageErrors, [], `${r.viewport}: galat halaman`)
   const picker = Object.fromEntries(r.steps.filter((s) => s.scene === 'picker').map((s) => [s.level, s]))
-  assert.equal(picker.tissue.empty, 'jaringan', `${r.viewport}: jaringan ginjal harus kosong, bukan ${picker.tissue.specimen}`)
+  assert.equal(picker.tissue.empty, null, `${r.viewport}: jaringan ginjal punya spesimen sendiri, bukan langkah kosong`)
   assert.equal(picker.cell.empty, 'sel', `${r.viewport}: sel ginjal harus kosong, bukan ${picker.cell.specimen}`)
   if (r.webgl) {
+    assert.equal(picker.tissue.specimen, 'tissue-kidney')
     assert.equal(picker.organelle.specimen, 'organelle-kidney-cortex')
     assert.equal(picker.molecule.specimen, 'atp')
   }
   const path = r.steps.filter((s) => s.scene === 'path')
   for (const s of path) assert.equal(s.active, s.id === 'tubuh' ? 'tubuh' : s.id, `${r.viewport}: langkah aktif ${s.id}`)
-  for (const s of path.filter((x) => ['jaringan', 'sel'].includes(x.id))) assert.equal(s.empty, s.id)
+  for (const s of path) assert.equal(s.empty, s.id === 'sel' ? 'sel' : null, `${r.viewport}: hanya sel yang kosong (${s.id})`)
   assert.deepEqual(r.clippedLabels, [], `${r.viewport}: label terpotong`)
   assert.deepEqual(r.backToBody, { level: 'body', pathPanel: 0 }, `${r.viewport}: kembali ke seluruh tubuh`)
 }
