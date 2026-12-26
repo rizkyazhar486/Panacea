@@ -19,6 +19,39 @@ const jobFixtures = runs => new Map(runs.map((run, i) => [run.id,
 ]))
 const errorCode = code => error => error.code === code
 
+const f2Run = overrides => ({
+  ...runFixtures()[0], id: 900, path: '.github/workflows/ux-audit-acceptance.yml', ...overrides,
+})
+
+test('exact-main F2 failure blocks release even when required workflows pass', () => {
+  const runs = [...runFixtures(), f2Run({ conclusion: 'failure' })]
+  assert.throws(() => selectReleaseRuns(SHA, runs), errorCode('WORKFLOW_NOT_PASSED'))
+})
+
+test('scheduled release cannot accept an outstanding exact-main F2 run', () => {
+  const runs = [...runFixtures(), f2Run({ status: 'in_progress', conclusion: null })]
+  assert.throws(() => selectReleaseRuns(SHA, runs), errorCode('WORKFLOW_PENDING'))
+})
+
+test('a passing exact-main F2 run must supply both passing jobs', () => {
+  const required = runFixtures()
+  const f2 = f2Run({})
+  const jobs = jobFixtures(required)
+  jobs.set(f2.id, ['ux-audit', 'perf-audit'].map((name, i) => ({
+    id: 9900 + i, name, run_id: f2.id, run_attempt: 1, head_sha: SHA, status: 'completed', conclusion: 'success',
+  })))
+  const evidence = selectReleaseRuns(SHA, [...required, f2])
+  assert.equal(verifyReleaseJobs(SHA, evidence, jobs).at(-1).run_id, f2.id)
+  jobs.get(f2.id)[1].conclusion = 'failure'
+  assert.throws(() => verifyReleaseJobs(SHA, evidence, jobs), errorCode('JOB_NOT_PASSED'))
+})
+
+test('an F2 workflow appearing during verification invalidates the prior evidence snapshot', async () => {
+  const runs = runFixtures()
+  const { options } = harness({ runs, refreshedRuns: [...runs, f2Run({})] })
+  await assert.rejects(verifyVercelRelease(options), errorCode('SUPERSEDED_EVIDENCE'))
+})
+
 function harness({ runs = runFixtures(), refreshedRuns = runs, jobs = jobFixtures(runFixtures()),
   mainSha = SHA, finalMainSha = mainSha, intercept } = {}) {
   const calls = []
