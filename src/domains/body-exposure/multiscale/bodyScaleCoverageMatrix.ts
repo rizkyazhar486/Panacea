@@ -69,7 +69,7 @@ const CHECKED: Partial<Record<BodySystemId, Partial<Record<BodyScaleColumn, Over
       reference: HRA_KIDNEY_REF,
       note: 'Korteks ginjal kiri HRA v1.2 (perempuan & laki-laki, CC BY 4.0) plus kandung kemih & modul nefrologi BodyParts3D 4.0; belum terregistrasi ke visceral.glb.',
     },
-    jaringan: { status: 'belum-ada', assets: [], reference: '-', note: 'Tidak ada mesh jaringan ginjal dengan asal terverifikasi; viewer menampilkan keadaan kosong.' },
+    jaringan: { status: 'belum-teruji', assets: ['public/scale/tissue-kidney.glb'], reference: 'tikus (jrc_mus-kidney-3); umur dan jenis kelamin tidak dinyatakan sumber', note: '20 nukleus tersegmentasi FIB-SEM jaringan ginjal tikus (OpenOrganelle, CC BY 4.0); bukan jaringan manusia.' },
     sel: { status: 'belum-ada', assets: [], reference: '-', note: 'Potongan anotasi jrc_mus-kidney sekitar 2 µm, lebih kecil dari satu sel utuh.' },
     organel: { status: 'belum-teruji', assets: ['public/scale/organelle-kidney-cortex.glb'], reference: MOUSE_KIDNEY_REF, note: 'Korteks ginjal tikus, anotasi manual crop156, CC BY 4.0.' },
     protein: { status: 'belum-teruji', assets: ['public/struktur/2v0z.pdb'], reference: PDB_CC0_REF, note: 'Renin manusia kompleks aliskiren (PDB 2V0Z, sinar-X 2,20 Å, wwPDB CC0 1.0).' },
@@ -183,6 +183,7 @@ const CHECKED: Partial<Record<BodySystemId, Partial<Record<BodyScaleColumn, Over
       reference: 'BodyParts3D 4.0 (CC BY 4.0) & Z-Anatomy tiroid (CC BY-SA 4.0)',
       note: 'Adrenal, hipofisis, modul endokrin, dan tiroid/paratiroid sebagai rujukan mandiri.',
     },
+    jaringan: { status: 'belum-teruji', assets: ['public/scale/tissue-pancreas.glb'], reference: 'tikus (jrc_mus-pancreas-4); umur dan jenis kelamin tidak dinyatakan sumber', note: '20 nukleus tersegmentasi FIB-SEM jaringan pankreas tikus (OpenOrganelle, CC BY 4.0); bukan jaringan manusia.' },
     protein: { status: 'belum-teruji', assets: ['public/scale/insulin-3i40.json', 'public/struktur/4ins.pdb'], reference: 'manusia; wwPDB (CC0 1.0)', note: 'Insulin manusia: PDB 3I40 (monomer/dimer) dan PDB 4INS (heksamer Zn2+, 1,5 Å).' },
     molekul: {
       status: 'belum-teruji',
@@ -229,6 +230,7 @@ const CHECKED: Partial<Record<BodySystemId, Partial<Record<BodyScaleColumn, Over
       reference: 'BodyParts3D 4.0 (CC BY 4.0) & Z-Anatomy telinga (CC BY-SA 4.0)',
       note: 'Mata, jalur optik, laring, faring, septum nasi, modul mata/THT (BodyParts3D 4.0), dan telinga tengah/dalam (Z-Anatomy).',
     },
+    jaringan: { status: 'belum-teruji', assets: ['public/scale/tissue-meissner.glb'], reference: 'tikus (jrc_mus-meissner-corpuscle-2); umur dan jenis kelamin tidak dinyatakan sumber', note: '5 segmen akson sensorik tak bermielin korpuskel Meissner tikus (OpenOrganelle FIB-SEM, CC BY 4.0); bukan jaringan manusia.' },
     protein: {
       status: 'belum-teruji',
       assets: ['public/struktur/2wj7.pdb', 'public/struktur/1rex.pdb'],
