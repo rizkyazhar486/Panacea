@@ -560,7 +560,7 @@ export function StoreProvider(props: StoreProviderProps) {
     return (
       <main role="alert" data-vault-boundary="blocked" className="mx-auto max-w-md p-6">
         <h1 className="text-xl font-bold">Account data isolation paused</h1>
-        <p>Data akun belum dapat dipisahkan dengan aman. Jangan hapus data peramban; hubungi dukungan. Reload only after resolving the storage conflict.</p>
+        <p>Data akun belum dapat dipisahkan dengan aman.</p><p>Jangan hapus data peramban; hubungi dukungan, lalu muat ulang setelah konflik penyimpanan diselesaikan.</p>
         <button type="button" className="mt-4 min-h-11 rounded-lg border px-4" onClick={() => window.location.reload()}>Muat ulang / Reload</button>
       </main>
     )
