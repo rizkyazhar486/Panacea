@@ -2592,8 +2592,8 @@ export function ClinicalCalculators() {
   }, [q])
 
   useEffect(() => {
-    if (!backendEnabled) { setAccess({ unlocked: true, free: true, limit: 50, slotsLeft: 0, pricePnc: 500, priceIdr: 500000 }); return }
-    api.getClinicalCalcAccess().then(setAccess).catch(() => setAccess({ unlocked: true, free: true, limit: 50, slotsLeft: 0, pricePnc: 500, priceIdr: 500000 }))
+    if (!backendEnabled) { setAccess({ unlocked: true, free: false, limit: 50, slotsLeft: 0, pricePnc: 500, priceIdr: 500000 }); return }
+    api.getClinicalCalcAccess().then(setAccess).catch(() => setAccess({ unlocked: true, free: false, limit: 50, slotsLeft: 0, pricePnc: 500, priceIdr: 500000 }))
   }, [])
 
   if (access && !access.unlocked) {

@@ -155,7 +155,7 @@ export function UbinPangan() {
             </p>
           </div>
         ) : gagal ? (
-          <p role="status" className="t-kecil mt-2 text-neutral-500">The food database could not be reached, so this product was not looked up. Try again, or log it manually on the Nutrition page.</p>
+          <p role="status" className="t-kecil mt-2 text-neutral-500">The food database could not be reached, so this product was not looked up. Try again in a moment.</p>
         ) : hasil === null ? (
           <p className="t-mikro mt-2 leading-snug text-neutral-400">
             {sibuk ? 'Searching…' : 'Type the packaged product name or its barcode number. An open, volunteer-maintained database — check the brand before logging.'}

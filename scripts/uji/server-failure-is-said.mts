@@ -1,6 +1,7 @@
 // F1: when the server does not answer, a page must say so instead of showing an empty or finished result.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { editsOverAccount, mergeTrend } from '../../src/domains/personal-health/engine/profileSave.ts'
 import { afterFailedDelete, afterFailedShare, afterFailedUpdate, afterShare, afterUpdate, POST_SYNC_TEXT, type PostSyncProblem } from '../../src/domains/social/postSync.ts'
 
 type Post = { id: string; at: string; caption: string; syncProblem?: PostSyncProblem }
@@ -50,4 +51,25 @@ const food = read('components/tiles/UbinPangan.tsx')
 assert.doesNotMatch(food, /catch\(\(\) => setHasil\(\[\]\)\)/, 'an unreachable food database reads as "Not found"')
 assert.match(food, /could not be reached/)
 assert.match(read('lib/api.ts'), /if \(r\.error\) throw new Error\(r\.error\); return r\.pangan/)
-console.log('server-failure-is-said: feed, search and food lookup say when the server did not answer')
+
+// The health form: an account copy that was never read is not replaced, and once read only the person's edits go over it.
+type Row = { date: string; restingHr?: number; steps?: number }
+type Form = { weightKg: number; heightCm: number; restingHr: number; history?: Row[] }
+const openedWith: Form = { weightKg: 0, heightCm: 165, restingHr: 0, history: [] }
+const account: Partial<Form> = { heightCm: 171, restingHr: 58, history: [{ date: '2026-01-02', restingHr: 61 }, { date: '2026-01-03', steps: 4000 }] }
+const merged = editsOverAccount(account, openedWith, { ...openedWith, weightKg: 64, history: [{ date: '2026-01-03', restingHr: 58 }] })
+assert.deepEqual(merged, { weightKg: 64, heightCm: 171, restingHr: 58, history: [{ date: '2026-01-02', restingHr: 61 }, { date: '2026-01-03', restingHr: 58, steps: 4000 }] })
+assert.equal(editsOverAccount(account, openedWith, { ...openedWith, heightCm: 172 }).heightCm, 172, 'an edit wins over the account')
+assert.equal(editsOverAccount({ ...account, weightKg: 70 }, { ...openedWith, weightKg: 70 }, { ...openedWith, weightKg: 0 }).weightKg, 0, 'clearing a field is an edit too')
+assert.deepEqual(editsOverAccount({}, openedWith, openedWith), openedWith, 'a new account changes nothing')
+assert.deepEqual(mergeTrend<Row>([{ date: '2026-01-02', restingHr: 61 }], [{ date: '2026-01-02', restingHr: undefined }]), [{ date: '2026-01-02', restingHr: 61 }], 'an empty value erases nothing')
+assert.equal(mergeTrend(Array.from({ length: 120 }, (_, i) => ({ date: new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10) }))).length, 90)
+const health = read('pages/bodyhub/HealthProfile.tsx')
+assert.ok(health.indexOf('if (accountError) throw accountError') > 0 && health.indexOf('if (accountError) throw accountError') < health.indexOf('await api.saveHealthProfile('), 'the form is sent although the account copy was never read')
+assert.match(health, /Your account data could not be loaded/)
+
+// A source that did not answer is not a source without results, and a failed access check is not "among the first registrants".
+assert.match(read('lib/medicalSources.ts'), /const data = await api\.searchTrials\(query, false, ''\)\s+if \(signal\?\.aborted\) throw abortError\(\)\s+if \(data\.error\) throw/)
+assert.match(read('components/medstudy/MedicalEvidenceExplorer.tsx'), /could not be searched, so results from there are missing/)
+assert.doesNotMatch(read('pages/clinical/ClinicalCalculators.tsx'), /setAccess\(\{ unlocked: true, free: true/, 'an unanswered access check claims free access forever')
+console.log('server-failure-is-said: feed, search, food lookup, health form, evidence search and calculators say when the server did not answer')

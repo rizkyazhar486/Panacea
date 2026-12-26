@@ -308,6 +308,42 @@ async function searchDuringOutage() {
     await dialog.getByText('People and hashtags could not be loaded').waitFor({ timeout: 15000 })
   } catch (e) { fail('quiet-failure', where, short(e)) } finally { await ctx.close() }
 }
+// Saving the health form while the account copy cannot be read must leave that copy alone; once it can be read, only the edit goes over it.
+async function saveDuringOutage() {
+  const where = 'account copy unreadable: save on #/health-data'
+  const ctx = await context(ROLES[0], 'mobile')
+  const page = await ctx.newPage()
+  const saved = []
+  let readable = false
+  const cors = { 'access-control-allow-origin': new URL(APP).origin, 'access-control-allow-credentials': 'true' }
+  const account = { source: 'Manual', heightCm: 171, restingHr: 58, history: [{ date: '2026-01-02', restingHr: 61 }, { date: '2026-01-03', restingHr: 58, steps: 4000 }] }
+  try {
+    await page.route((u) => isApi(u) && u.pathname === '/api/health-profile', (r) => {
+      const method = r.request().method()
+      if (method === 'OPTIONS') return r.continue()
+      if (method === 'PUT') { saved.push(r.request().postDataJSON().profile); return r.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify({ ok: true, profile: {} }) }) }
+      return r.fulfill({ status: readable ? 200 : 500, contentType: 'application/json', headers: cors, body: JSON.stringify(readable ? { profile: account } : { error: 'synthetic outage' }) })
+    })
+    await open(page, '#/health-data')
+    await page.getByText('Your account data could not be loaded').waitFor({ timeout: 15000 })
+    await page.locator('details.fold > summary').filter({ hasText: /^Metrics/ }).first().click()
+    const weight = page.locator('input[aria-label="Weight (kg)"]').first()
+    await weight.fill('64')
+    await weight.blur()
+    const save = page.getByRole('button', { name: 'Save', exact: true }).last()
+    await save.click()
+    await page.getByText('so it was not changed').waitFor({ timeout: 15000 })
+    if (saved.length) fail('overwrite', where, 'the account copy was replaced without being read')
+    readable = true
+    await save.click()
+    for (let i = 0; i < 50 && !saved.length; i++) await page.waitForTimeout(200)
+    const sent = saved.at(-1)
+    if (sent?.weightKg !== 64) fail('overwrite', where, `the edit was not saved: ${sent?.weightKg}`)
+    if (sent?.heightCm !== 171 || sent?.restingHr !== 58) fail('overwrite', where, `account numbers were replaced: height ${sent?.heightCm}, resting ${sent?.restingHr}`)
+    if (!['2026-01-02', '2026-01-03'].every((d) => sent?.history?.some((h) => h.date === d))) fail('overwrite', where, 'the trend history was cut')
+    if (!report.failures.some((f) => f.kind === 'overwrite')) console.log('health form: a save during an outage left the account copy alone, and the next save added only the edit')
+  } catch (e) { fail('overwrite', where, short(e)) } finally { await ctx.close() }
+}
 async function walkOutage() {
   // Proof that the detectors work here: the same visit with two defects planted has to report both.
   const planted = await outage('#/settings', { role: ROLES[0] }, 'API 500', "document.addEventListener('DOMContentLoaded', () => { const d = document.createElement('div'); d.textContent = 'NaN'; d.style.width = '4000px'; document.body.appendChild(d) })")
@@ -317,7 +353,7 @@ async function walkOutage() {
     report.outage.push(seen)
     for (const [kind, detail] of seen.problems) fail(kind, seen.where, detail)
   }))
-  await pool([...jobs, searchDuringOutage], 4)
+  await pool([...jobs, searchDuringOutage, saveDuringOutage], 4)
 }
 
 async function pool(jobs, size) {
