@@ -68,6 +68,7 @@ export const KOLEKSI_IRISAN = {
   creatorSubs: 'langganan_kreator',
   manualTopups: 'isi_ulang',
   visualConsults: 'konsultasi_visual',
+  institutions: 'institusi',
   applications: 'lamaran',
   validasiLedger: 'buku_validasi',
   feedback: 'masukan',
@@ -90,7 +91,7 @@ const KUNCI_PESANAN = ['orders', 'notifications'] as const
 const KUNCI_TRANSAKSI = ['txs'] as const
 const KUNCI_SERI = ['hrSeries', 'sleepSeries', 'deviceWorkouts', 'hrNotifications', 'webhookDeliveries'] as const
 const KUNCI_PROFIL = ['healthProfiles', 'ringkasan', 'reminders', 'sportsFavorites', 'pushSubs', 'healthWebhookTokens'] as const
-const KUNCI_SISA = ['creatorSubs', 'manualTopups', 'visualConsults', 'applications', 'validasiLedger', 'feedback', 'meets', 'clubs', 'secondOpinions', 'facilityPrices', 'visitMemberships', 'audit'] as const
+const KUNCI_SISA = ['creatorSubs', 'manualTopups', 'visualConsults', 'institutions', 'applications', 'validasiLedger', 'feedback', 'meets', 'clubs', 'secondOpinions', 'facilityPrices', 'visitMemberships', 'audit'] as const
 const KUNCI_IRISAN = [...KUNCI_LAB, ...KUNCI_AKUN, ...KUNCI_RUANG, ...KUNCI_PESANAN, ...KUNCI_TRANSAKSI, ...KUNCI_SERI, ...KUNCI_PROFIL, ...KUNCI_SISA] as const
 type KunciIrisan = (typeof KUNCI_IRISAN)[number]
 
@@ -145,6 +146,7 @@ export interface IrisanData {
   creatorSubs?: Record<string, unknown>[]
   manualTopups?: Record<string, unknown>[]
   visualConsults?: Record<string, unknown>[]
+  institutions?: Record<string, unknown>[]
   applications?: Record<string, unknown>[]
   validasiLedger?: Record<string, unknown>[]
   feedback?: Record<string, unknown>[]
@@ -207,6 +209,7 @@ const INDEKS: Record<string, Record<string, number>[]> = {
   [KOLEKSI_IRISAN.facilityPrices]: [{ facilityId: 1 }],
   [KOLEKSI_IRISAN.manualTopups]: [{ userId: 1 }, { status: 1 }],
   [KOLEKSI_IRISAN.visualConsults]: [{ clinicianId: 1 }, { shareToken: 1 }],
+  [KOLEKSI_IRISAN.institutions]: [{ adminUserId: 1 }, { members: 1 }],
   [KOLEKSI_IRISAN.audit]: [{ userId: 1 }, { at: 1 }],
 }
 
@@ -409,6 +412,7 @@ export function susunDokumen(keadaan: Record<string, unknown>): Record<string, D
     [KOLEKSI_IRISAN.creatorSubs]: dokumenDaftar(keadaan.creatorSubs as unknown[] | undefined, (i) => `${String(i.subscriberId ?? '')}\n${String(i.authorEmail ?? '')}`),
     [KOLEKSI_IRISAN.manualTopups]: dokumenDaftar(keadaan.manualTopups as unknown[] | undefined, (i) => String(i.id ?? '')),
     [KOLEKSI_IRISAN.visualConsults]: dokumenDaftar(keadaan.visualConsults as unknown[] | undefined, (i) => String(i.id ?? '')),
+    [KOLEKSI_IRISAN.institutions]: dokumenDaftar(keadaan.institutions as unknown[] | undefined, (i) => String(i.id ?? '')),
     [KOLEKSI_IRISAN.applications]: dokumenDaftar(keadaan.applications as unknown[] | undefined, (i) => String(i.id ?? '')),
     [KOLEKSI_IRISAN.validasiLedger]: dokumenLedger(keadaan.validasiLedger),
     [KOLEKSI_IRISAN.feedback]: dokumenDaftar(keadaan.feedback as unknown[] | undefined, (i) => String(i.id ?? '')),
@@ -659,11 +663,12 @@ function gabungLedger(dokumen: Record<string, unknown>[]): Record<string, unknow
     .map((doc) => ({ urutan: doc.urutan, isi: doc.isi, sidikSebelum: doc.sidikSebelum, sidik: doc.sidik }))
 }
 
-function gabungSisa(koleksi: Record<string, Record<string, unknown>[]>): Pick<IrisanData, 'creatorSubs' | 'manualTopups' | 'visualConsults' | 'applications' | 'validasiLedger' | 'feedback' | 'meets' | 'clubs' | 'secondOpinions' | 'facilityPrices' | 'visitMemberships' | 'audit'> {
+function gabungSisa(koleksi: Record<string, Record<string, unknown>[]>): Pick<IrisanData, 'creatorSubs' | 'manualTopups' | 'visualConsults' | 'institutions' | 'applications' | 'validasiLedger' | 'feedback' | 'meets' | 'clubs' | 'secondOpinions' | 'facilityPrices' | 'visitMemberships' | 'audit'> {
   return {
     creatorSubs: urut(koleksi[KOLEKSI_IRISAN.creatorSubs] ?? []).map(tanpaMeta),
     manualTopups: urut(koleksi[KOLEKSI_IRISAN.manualTopups] ?? []).map(tanpaMeta),
     visualConsults: urut(koleksi[KOLEKSI_IRISAN.visualConsults] ?? []).map(tanpaMeta),
+    institutions: urut(koleksi[KOLEKSI_IRISAN.institutions] ?? []).map(tanpaMeta),
     applications: urut(koleksi[KOLEKSI_IRISAN.applications] ?? []).map(tanpaMeta),
     validasiLedger: gabungLedger(koleksi[KOLEKSI_IRISAN.validasiLedger] ?? []),
     feedback: urut(koleksi[KOLEKSI_IRISAN.feedback] ?? []).map(tanpaMeta),
@@ -744,6 +749,7 @@ export function pasangIrisan(keadaan: Record<string, unknown>, irisan: IrisanDat
   if (irisan.creatorSubs) keadaan.creatorSubs = irisan.creatorSubs
   if (irisan.manualTopups) keadaan.manualTopups = irisan.manualTopups
   if (irisan.visualConsults) keadaan.visualConsults = irisan.visualConsults
+  if (irisan.institutions) keadaan.institutions = irisan.institutions
   if (irisan.applications) keadaan.applications = irisan.applications
   if (irisan.validasiLedger) keadaan.validasiLedger = irisan.validasiLedger
   if (irisan.feedback) keadaan.feedback = irisan.feedback
@@ -958,7 +964,7 @@ export async function muatIrisan(db: DbIrisan): Promise<HasilMuatIrisan | null> 
   }
   const profil = { ...seri, ...gabungProfil(koleksi) }
   if (versi === VERSI_IRISAN_PROFIL) return { data: profil, lengkap: false }
-  for (const nama of [KOLEKSI_IRISAN.creatorSubs, KOLEKSI_IRISAN.manualTopups, KOLEKSI_IRISAN.visualConsults, KOLEKSI_IRISAN.applications, KOLEKSI_IRISAN.validasiLedger, KOLEKSI_IRISAN.feedback, KOLEKSI_IRISAN.meets, KOLEKSI_IRISAN.clubs, KOLEKSI_IRISAN.secondOpinions, KOLEKSI_IRISAN.facilityPrices, KOLEKSI_IRISAN.visitMemberships, KOLEKSI_IRISAN.butirRekam, KOLEKSI_IRISAN.rekamObjek, KOLEKSI_IRISAN.hrSamples, KOLEKSI_IRISAN.hasilLab, KOLEKSI_IRISAN.rujukanKlinis]) {
+  for (const nama of [KOLEKSI_IRISAN.creatorSubs, KOLEKSI_IRISAN.manualTopups, KOLEKSI_IRISAN.visualConsults, KOLEKSI_IRISAN.institutions, KOLEKSI_IRISAN.applications, KOLEKSI_IRISAN.validasiLedger, KOLEKSI_IRISAN.feedback, KOLEKSI_IRISAN.meets, KOLEKSI_IRISAN.clubs, KOLEKSI_IRISAN.secondOpinions, KOLEKSI_IRISAN.facilityPrices, KOLEKSI_IRISAN.visitMemberships, KOLEKSI_IRISAN.butirRekam, KOLEKSI_IRISAN.rekamObjek, KOLEKSI_IRISAN.hrSamples, KOLEKSI_IRISAN.hasilLab, KOLEKSI_IRISAN.rujukanKlinis]) {
     koleksi[nama] = await bacaKoleksi(db, nama)
   }
   const sisa = { ...profil, ...gabungSisa(koleksi) }
