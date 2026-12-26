@@ -37,7 +37,12 @@ const masuk = (id: string, ke = 1) => {
 let tiba: string[] = []
 let tahan: (() => void) | null = null
 let lambat = false
+let principalOverride: string | null = null
 globalThis.fetch = (async (_url: string, init: { body: string; headers: { authorization?: string } }) => {
+  if (_url.endsWith('/api/auth/me')) {
+    const id = principalOverride ?? init.headers.authorization?.match(/^Bearer token-(.+)-\d+$/)?.[1]
+    return new Response(JSON.stringify({ user: { id, email: `${id}@example.test`, name: 'Synthetic', role: 'dokter' } }), { status: 200, headers: { 'content-type': 'application/json' } })
+  }
   const isi = JSON.parse(init.body)
   const catat = () => void tiba.push(`${isi.vital?.id ?? isi.record?.assessment} <= ${init.headers.authorization}`)
   if (lambat) { lambat = false; await new Promise<void>((r) => { tahan = r }) }
@@ -45,7 +50,7 @@ globalThis.fetch = (async (_url: string, init: { body: string; headers: { author
   return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'content-type': 'application/json' } })
 }) as unknown as typeof fetch
 const antre = () => (JSON.parse(simpan.get('pmd_antrean_klinis_v1') ?? '[]') as { jenis: string; patientId: string; akun: string }[]).map((o) => `${o.jenis}:${o.patientId}:${o.akun}`)
-const mulai = () => { tiba = []; tahan = null; lambat = false; simpan.clear() }
+const mulai = () => { tiba = []; tahan = null; lambat = false; principalOverride = null; simpan.clear() }
 const rekam = (patientId: string, assessment: string) => ({ patientId, assessment, status: 'signed' })
 const denganToken = (id: string) => tiba.filter((t) => t.includes(`Bearer token-${id}`))
 
@@ -94,6 +99,11 @@ for (const siapa of ['sudah masuk', 'sedang masuk']) {
   b.saveRecord(rekam('p3', 'catatan-b')); tahan!(); await jeda()
   assert.deepEqual(denganToken('dokter-b'), ['catatan-b <= Bearer token-dokter-b-1'], 'RS: tulisan dokter A berangkat dengan sesi dokter B')
   assert.deepEqual(antre(), [], 'RS: tulisan dokter A masuk antrean dokter B') }
+
+// A server principal that is different from the remembered account cannot receive a clinical write.
+{ mulai(); const a = masuk('dokter-a'); principalOverride = 'other-synthetic'; a.saveRecord(rekam('p2','pending')); await jeda()
+  assert.deepEqual(tiba, []); assert.deepEqual(antre(), ['record:p2:dokter-a'])
+  principalOverride = null; await kurasSinkronKlinis('dokter-a'); assert.equal(tiba.length, 1); assert.deepEqual(antre(), []) }
 
 console.log('antrean-klinis-ganti-dokter: tulisan yang menunggu giliran tidak pernah berangkat dengan sesi dokter lain')
 process.exit(0)

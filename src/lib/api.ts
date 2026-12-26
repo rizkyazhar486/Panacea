@@ -230,6 +230,7 @@ let authToken: string | null = (() => {
   }
 })()
 let authGeneration = 0
+export const AUTH_SESSION_CHANGED = 'panacea:auth-session-changed'
 export function setAuthToken(token: string | null) {
   authGeneration += 1
   authToken = token
@@ -239,6 +240,7 @@ export function setAuthToken(token: string | null) {
   } catch {
     /* ignore */
   }
+  try { window.dispatchEvent(new Event(AUTH_SESSION_CHANGED)) } catch { /* SSR or test */ }
 }
 
 // A tab must never send its old bearer under a replacement remembered login.
@@ -276,7 +278,23 @@ export function ikatSesi(akun: string | undefined): () => void {
 /** Pengirim antrean yang terikat ke sesi penulisnya: sesi diikat sekarang dan diperiksa tepat sebelum setiap kiriman. */
 export function kirimDalamSesi<A, H>(akun: string | undefined, kirim: (a: A) => Promise<H>): (a: A) => Promise<H> {
   const pastikanSesi = ikatSesi(akun)
-  return async (a) => { pastikanSesi(); return kirim(a) }
+  let terverifikasi = false
+  return async (a) => {
+    pastikanSesi()
+    if (!terverifikasi) {
+      // Local account/token metadata alone is not proof of the server principal.
+      // An unavailable identity check must keep the clinical write pending, not
+      // classify its clinical contents as rejected or attribute it to another account.
+      try {
+        const principal = await api.me()
+        pastikanSesi()
+        if (!akun || principal.id !== akun) throw new SesiBerubah('Server account does not match the clinical author.')
+        terverifikasi = true
+      } catch { throw new SesiBerubah('Clinical author could not be verified; the change waits for its author.') }
+    }
+    pastikanSesi()
+    return kirim(a)
+  }
 }
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {

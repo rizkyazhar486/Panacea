@@ -577,7 +577,12 @@ try {
 } catch (e) { failed = e } finally {
   await browser.close()
   const ringkas = { dihasilkan: new Date().toISOString(), api: API, app: APP, lulus: results.filter((r) => r.ok).length, gagal: results.filter((r) => !r.ok).length,
-    temuan, tidakTercakup: [{ peran: 'perawat', alasan: 'peran tidak ada di backend (Role = pasien|dokter|kontributor|verifikator|admin|owner); login mandiri sebagai perawat jatuh ke pasien; tidak dihitung lulus' }, { peran: 'laboratorium', alasan: 'peran tidak ada di backend; hasil lab masuk lewat jalur lab-intake/klinisi; tidak dihitung lulus' }, { peran: 'admin', alasan: 'peran ada tetapi tidak dapat diperoleh lewat login mandiri dan tidak ada UI admin terpisah dari pemilik; hanya RBAC API verifikator/pasien yang diuji' }, { peran: 'kontributor', alasan: 'peran ada; belum ada perjalanan UI diuji' }], hasil: results }
+    temuan, tidakTercakup: [
+      { peran: 'perawat', alasan: 'Peran tersedia dengan pemberian akses oleh owner; perjalanan diuji terpisah di user-journey-staff.mjs, bukan dihitung di runner utama ini.' },
+      { peran: 'laboratorium', alasan: 'Peran tersedia dengan pemberian akses oleh owner; perjalanan diuji terpisah di user-journey-staff.mjs, bukan dihitung di runner utama ini.' },
+      { peran: 'admin', alasan: 'Tidak ada UI admin terpisah; cakupan owner UI + API sesuai D-F1-ADMIN. Tidak menyatakan perjalanan admin terpisah lulus.' },
+      { peran: 'kontributor', alasan: 'Draft lokal dan PaperClinis memiliki runner terpisah; publikasi marketplace dan verifikasi live tidak dibuktikan atau dihitung lulus di runner utama ini.' },
+    ], hasil: results }
   writeFileSync(process.env.QA_OUT || 'user-journey-evidence.json', JSON.stringify(ringkas, null, 2))
   console.log(`user-journey-e2e: ${ringkas.lulus} lulus, ${ringkas.gagal} gagal`)
   if (failed) { console.error(failed.message); process.exit(1) }

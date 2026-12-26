@@ -81,3 +81,23 @@ test('workflow_gagal_tertutup_smoke_bergantung_pada_kredensial_dan_hanya_dispatc
   assert.match(workflow, /PROD_URL: \$\{\{ vars\.STAGING_URL \}\}/, 'smoke memakai URL staging, bukan produksi')
   assert.ok(!/panaceamed\.id/.test(workflow), 'workflow staging tidak menyebut produksi')
 })
+
+
+test('staging rejects production aliases and absolute DNS spelling in both roles', () => {
+  for (const name of ['STAGING_URL', 'STAGING_API_URL']) {
+    for (const host of ['panaceamed-backend.onrender.com', 'panaceamed.vercel.app', 'panaceamed.pages.dev', 'rizkyazhar486.github.io', 'PANACEAMED.ID.']) {
+      assert.deepEqual(checkStagingEnv({ ...good, [name]: 'https://' + host + '/' }), { ok: false, problems: [name + ': points at production'] })
+    }
+  }
+})
+
+test('staging rejects URL credentials, query, fragment and non-root paths without leaking values', () => {
+  for (const name of ['STAGING_URL', 'STAGING_API_URL']) {
+    for (const url of ['https://user:private-token@staging.example.test/', 'https://staging.example.test/?key=private-token', 'https://staging.example.test/#private-token', 'https://staging.example.test/subpath']) {
+      assert.deepEqual(checkStagingEnv({ ...good, [name]: url }), { ok: false, problems: [name + ': must be a bare https origin'] })
+    }
+  }
+  const bad = runCli({ ...good, STAGING_URL: 'https://user:private-token@staging.example.test/' })
+  assert.equal(bad.status, 1)
+  assert.doesNotMatch(bad.stderr, /private-token|staging\.example\.test/)
+})

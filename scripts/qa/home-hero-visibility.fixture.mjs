@@ -13,12 +13,12 @@ const rows=[]
 const plans=[[390,'#/'],[390,'#/?tab=tools'],[390,'#/?tab=explore'],[1440,'#/?tab=tools'],[1440,'#/?tab=explore'],[1440,'#/'],[1023,'#/'],[1024,'#/']]
 try{for(const [width,route] of plans){
  const ctx=await browser.newContext({viewport:{width,height:width<1024?844:900},serviceWorkers:'block',reducedMotion:'reduce'})
- const errors=[],requests=[];let blockAtlas=false
+ const errors=[],requests=[],catalogRequests=[];let blockAtlas=false
  let stage='initial route'
  try{
   await ctx.route('**/*',r=>{const u=new URL(r.request().url());if(blockAtlas&&u.pathname.endsWith('/home/atlas-body-front.webp'))return r.abort();return [APP.origin,API.origin].includes(u.origin)||['blob:','data:'].includes(u.protocol)?r.continue():r.abort()})
   await ctx.addInitScript(([email,token])=>{localStorage.setItem('panaceamed.session.v1',JSON.stringify({loginAt:Date.now(),account:{email,name:'Synthetic QA',role:'pasien',isOwner:false,isSubscriber:false,loggedAt:new Date().toISOString()}}));localStorage.setItem('pmd-token',token);localStorage.setItem('panacea_onboarded_v1','1');localStorage.setItem('panacea_assessment_prompt_v1','1')},[email,token])
-  const page=await ctx.newPage();page.on('pageerror',()=>errors.push('pageerror'));page.on('request',r=>{if(new URL(r.url()).pathname.endsWith('/home/atlas-body-front.webp'))requests.push({stage,type:r.resourceType(),method:r.method()})})
+  const page=await ctx.newPage();page.on('pageerror',()=>errors.push('pageerror'));page.on('request',r=>{const path=new URL(r.url()).pathname;if(path.endsWith('/home/atlas-body-front.webp'))requests.push({stage,type:r.resourceType(),method:r.method()});if(/\/featureMap-[^/]+\.js$/.test(path))catalogRequests.push(stage)})
   assert.equal((await page.goto(new URL(route,APP).href,{waitUntil:'load'})).status(),200)
   await page.getByRole('navigation',{name:'Home sections'}).waitFor({state:'visible'})
   await page.getByRole('button',{name:'Menu akun dan keluar'}).waitFor({state:'visible'})
@@ -29,6 +29,7 @@ try{for(const [width,route] of plans){
   const initiallyVisible=width>=1024&&route==='#/'
   stage='initial hidden or visible atlas'
   const before={mounted:await hero.count(),requests:requests.length}
+  const catalogInitiallyDeferred=catalogRequests.length===0
   if(initiallyVisible){await hero.waitFor({state:'visible'});await page.waitForFunction(()=>document.querySelector('.lbh-body')?.naturalWidth===720)}
   const initialPass=initiallyVisible?before.mounted===1&&requests.length>=1:before.mounted===0&&before.requests===0
   stage='first visible atlas'
@@ -77,8 +78,28 @@ try{for(const [width,route] of plans){
    await hero.waitFor({state:'visible'})
    extra.breakpointRetention=await img.evaluate(el=>el===window.__f2DecodedAtlas&&el.naturalWidth===720)&&await hero.locator('[data-detail="urinary"]').count()===1&&requests.length===requestsAtFirstLoad
   }
-  const pass=initialPass&&retained&&requestPass&&Object.values(extra).every(Boolean)&&errors.length===0
-  rows.push({width,route,initiallyVisible,before,initialPass,retained,requests:requests.length,requestsAtFirstLoad,requestEvents:requests,requestPass,extra,errors:errors.length,pass})
+  if(route==='#/'&&(width===390||width===1440)){
+   // Active Explore keeps its existing search, without evaluating the full
+   // orbit catalogue. The actual Orbit Map opens and loads that catalogue on
+   // demand. This positive control makes the request assertion fail closed.
+   stage='lightweight Explore then full orbit catalogue'
+   await page.getByRole('button',{name:'Explore',exact:true}).click()
+   const search=page.getByRole('searchbox',{name:'Search Panacea capabilities'})
+   await search.waitFor({state:'visible'})
+   await search.fill('Sleep')
+   await page.getByRole('region',{name:'Panacea capabilities'}).getByText(/Sleep/i).first().waitFor({state:'visible'})
+   extra.catalogDeferredInExplore=catalogRequests.length===0
+   await page.getByRole('button',{name:'Overview',exact:true}).click()
+   if(width===390&&await page.getByRole('button',{name:'Summary',exact:true}).isVisible())await page.getByRole('button',{name:'Summary',exact:true}).click()
+   await page.getByRole('button',{name:'Orbit Map',exact:true}).click()
+   await page.getByRole('toolbar',{name:'Interactive feature navigator'}).waitFor({state:'visible'})
+   await page.getByRole('button',{name:'Toggle all feature widgets'}).click()
+   await page.getByRole('list',{name:'Visual feature widgets'}).waitFor({state:'visible'})
+   extra.orbitCatalogLoaded=catalogRequests.length>0
+   await page.getByRole('button',{name:'Done',exact:true}).click()
+  }
+  const pass=initialPass&&catalogInitiallyDeferred&&retained&&requestPass&&Object.values(extra).every(Boolean)&&errors.length===0
+  rows.push({width,route,initiallyVisible,before,initialPass,catalogInitiallyDeferred,catalogRequests,retained,requests:requests.length,requestsAtFirstLoad,requestEvents:requests,requestPass,extra,errors:errors.length,pass})
   console.log(width,route,'initial',initialPass,'retained',retained,'requests',requests.length)
  }catch(e){rows.push({width,route,stage,pass:false,reason:String(e.message).split('\n')[0]});console.log(width,route,'BLOCKED',stage)}finally{await ctx.close()}
 }}finally{await browser.close();writeFileSync(process.env.QA_OUT,JSON.stringify(rows,null,2))}

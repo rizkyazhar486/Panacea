@@ -13,7 +13,15 @@ export interface ButirAntrean {
   answers: { questionId: string; value: boolean | number | string }[]
   /** Id akun pasien yang menjawab. Tidak dikirim ke server; hanya menahan jawaban ini dari sesi akun lain. */
   akun?: string
+  /** A server refusal preserves encrypted answers for review, not automatic replay. */
+  reviewRequired?: true
 }
+/** Shape check only. The UI must bind this ID to the server principal before use. */
+export const isServerCareAccountId = (id: unknown): id is string =>
+  typeof id === 'string' && id.length > 0 && id.trim() === id && !id.startsWith('local:')
+export const careReportOwnedBy = (item: ButirAntrean, verifiedAccountId: unknown): boolean =>
+  isServerCareAccountId(verifiedAccountId) && item.akun === verifiedAccountId
+
 export interface Penyimpan { getItem(k: string): string | null; setItem(k: string, v: string): void }
 export type Kirim = (b: ButirAntrean) => Promise<unknown>
 
