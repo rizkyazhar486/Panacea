@@ -5,7 +5,9 @@ import { openFoldsAround } from '../../shared/ui/openFolds'
 import { kunciHari, hariIni } from '../../lib/tanggal'
 import { Link } from 'react-router-dom'
 import { Ringkas, Poin } from '../../components/Ringkas'
-import { useStore, uid } from '../../lib/store'
+import { useStore, useOptionalStore, uid } from '../../lib/store'
+import { readPersonalHealthStorageScope } from '../../domains/personal-health/adapters/storageScope'
+import { readToolkitStorage, writeToolkitStorage } from '../../domains/personal-health/adapters/toolkitStorage'
 import { Card, SectionTitle, Button, Field, inputClass, Badge, SearchableSelect } from '../../components/ui'
 import { PanelAngka, NADA, type Angka } from '../../components/PanelAngka'
 import { IconPlus, IconSparkle, IconHeart, IconStethoscope, IconHospital, IconFlame, IconDrop } from '../../components/icons'
@@ -67,15 +69,18 @@ interface LabEntry { date: string; values: Record<string, number> }
 // Data Kesehatan has no concept of.
 const BK = 'pm_body_v2'
 const LAB_K = 'pm_lab_weekly'
+const nutritionAccountScope = () => {
+  const s = readPersonalHealthStorageScope()
+  return s.kind === 'account' ? s : null
+}
 const defBody: Body = { w: 65, h: 165, age: 30, g: 'M', act: 1, goal: 'maintain' }
 const loadBody = (): Body => {
   const demo = getDemo()
-  let local: { act?: number; goal?: Body['goal'] } = {}
-  try { local = JSON.parse(localStorage.getItem(BK) || '{}') } catch { /* ignore */ }
+  const local = readToolkitStorage(BK, nutritionAccountScope(), (v) => (v && typeof v === 'object' && !Array.isArray(v) ? (v as { act?: number; goal?: Body['goal'] }) : {}))
   return { w: demo.weightKg || defBody.w, h: demo.heightCm || defBody.h, age: demo.age || defBody.age, g: demo.sex || defBody.g, act: local.act ?? defBody.act, goal: local.goal ?? defBody.goal }
 }
 const saveB = (b: Body) => {
-  localStorage.setItem(BK, JSON.stringify({ act: b.act, goal: b.goal }))
+  writeToolkitStorage(BK, nutritionAccountScope(), { act: b.act, goal: b.goal })
   setDemo({ weightKg: b.w, heightCm: b.h, age: b.age, sex: b.g })
 }
 let _br = 0
@@ -574,9 +579,9 @@ function avgIV(v: IV[]) {
    LAB PERSISTENCE
    ═══════════════════════════════════════════════════════ */
 function loadLabs(): LabEntry[] {
-  try { const d = JSON.parse(localStorage.getItem(LAB_K) || '[]'); return Array.isArray(d) ? d : [] } catch { return [] }
+  return readToolkitStorage(LAB_K, nutritionAccountScope(), (d) => (Array.isArray(d) ? (d as LabEntry[]) : []))
 }
-function saveLabs(labs: LabEntry[]) { localStorage.setItem(LAB_K, JSON.stringify(labs)) }
+function saveLabs(labs: LabEntry[]) { writeToolkitStorage(LAB_K, nutritionAccountScope(), labs) }
 
 /* ═══════════════════════════════════════════════════════
    RECOMMENDATION ENGINE (Clinical Grade)
@@ -771,7 +776,10 @@ function Pillar({ label, v, hl }: { label: string; v: number; hl?: boolean }) {
    1. BODY PROFILE CARD
    ═══════════════════════════════════════════════════════ */
 function BodyCard({ intakeKcal }: { intakeKcal: number }) {
+  const account = useOptionalStore()?.account ?? null
+  const accountKey = account ? `${account.id}:${account.email}` : ''
   const [b, setB] = useState(loadBody); useBR(); const [edit, setEdit] = useState(false)
+  useEffect(() => { setB(loadBody()) }, [accountKey])
   const bi = getBmi(b.w, b.h); const bm = getBmr(b.w, b.h, b.age, b.g); const td = getTdee(bm, b.act)
   const rec = Math.round(td * (1 + goalAdj(b.goal))); const info = bmiInfo(bi)
   function save() { saveB(b); emitB(); setEdit(false) }
@@ -1298,7 +1306,10 @@ function ChronicProtocolCard({ onSelect, active }: { onSelect: (p: ChronicProtoc
    6. LAB TRACKER (Weekly Comparison)
    ═══════════════════════════════════════════════════════ */
 function LabTracker({ activeProtocol }: { activeProtocol?: ChronicProtocol }) {
+  const account = useOptionalStore()?.account ?? null
+  const accountKey = account ? `${account.id}:${account.email}` : ''
   const [labs, setLabs] = useState<LabEntry[]>(() => gabungLabNutrisiDenganKanonic(loadLabs()))
+  useEffect(() => { setLabs(gabungLabNutrisiDenganKanonic(loadLabs())) }, [accountKey])
   const [editVals, setEditVals] = useState<Record<string, string>>({})
   const [editDate, setEditDate] = useState<string>(today())
   const [showForm, setShowForm] = useState(false)
