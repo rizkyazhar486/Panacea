@@ -15,7 +15,7 @@ const VAULT_PREFIX = 'panacea.vault.v1:'
 /** Dikirim saat akun baru ditahan karena data pemilik lama tidak muat disimpan terpisah. */
 export const VAULT_FULL_EVENT = 'panacea:vault-full'
 export const VAULT_OWNER_KEY = 'panacea.vault_owner.v1'
-/** Data lama yang pemiliknya tidak dapat dipastikan. Tidak pernah diberikan ke akun mana pun tanpa pernyataan pengguna. */
+/** Data lama yang pemiliknya tidak dapat dipastikan. Tidak diberikan ke akun mana pun tanpa bukti kepemilikan independen. */
 const UNATTRIBUTED = '_unattributed'
 
 /** Salinan data publik; bisa diunduh lagi, jadi dilepas lebih dulu bila penyimpanan penuh. */
@@ -56,16 +56,19 @@ function keys(s: VaultStorage): string[] {
   return Array.from({ length: s.length }, (_, i) => s.key(i)).filter((k): k is string => k !== null)
 }
 
-/** Pindah satu kunci. Saat penyimpanan penuh tidak ada ruang untuk dua salinan, jadi yang lama dilepas dulu lalu ditulis. */
+/** Keep the original until the destination is durably written. Never choose between conflicting values. */
 function move(s: VaultStorage, from: string, to: string): void {
   const value = s.getItem(from)
   if (value === null) return
-  try { s.setItem(to, value) } catch {
-    for (const cache of PUBLIC_CACHES) s.removeItem(cache)
-    s.removeItem(from)
-    try { s.setItem(to, value) } catch (error) { s.setItem(from, value); throw error }
-    return
+  const existing = s.getItem(to)
+  if (existing !== null && existing !== value) throw new Error('Stored data requires supervised reconciliation')
+  if (existing === null) {
+    try { s.setItem(to, value) } catch {
+      for (const cache of PUBLIC_CACHES) s.removeItem(cache)
+      s.setItem(to, value) // If quota still prevents a safe copy, leave the source untouched.
+    }
   }
+  if (s.getItem(to) !== value) throw new Error('Stored data could not be safely preserved')
   s.removeItem(from)
 }
 
@@ -73,32 +76,28 @@ function stash(s: VaultStorage, owner: string): void {
   for (const key of keys(s)) if (isPersonalKey(key)) move(s, key, vaultPrefix(owner) + key)
 }
 
-/** Kunci yang sudah terisi tidak ditimpa: isinya lebih baru daripada salinan di simpanan. */
+/** Keep competing versions, even if a live value already exists. */
 function restore(s: VaultStorage, owner: string): void {
+  if (!owner || owner === UNATTRIBUTED) return
   const prefix = vaultPrefix(owner)
   for (const key of keys(s)) if (key.startsWith(prefix)) {
     const live = key.slice(prefix.length)
-    if (s.getItem(live) === null) move(s, key, live)
-    else if (owner !== UNATTRIBUTED) s.removeItem(key)
+    const current = s.getItem(live)
+    if (current === null || current === s.getItem(key)) move(s, key, live)
+    // A different live value and its archived copy both survive for review.
   }
 }
 
 /**
- * Jadikan `next` pemilik data pribadi di peramban ini ('' = tidak ada yang masuk).
- * Urutannya aman bila tab mati di tengah: simpan milik lama, catat pemilik baru, baru kembalikan miliknya. Pemanggilan
- * berikutnya melanjutkan dari titik mana pun. `knownEmails` hanya dipakai sekali, untuk data dari sebelum fitur ini.
- * Melempar bila milik lama tidak muat disimpan: pemanggil TIDAK boleh memasukkan akun baru. Mengembalikan true bila pemilik berganti.
+ * Jadikan next pemilik data pribadi ('' = tidak ada yang masuk).
+ * A remembered email does not prove who authored pre-migration or guest data.
+ * Preserve unattributed data in quarantine. Never restore it through self-claim.
  */
-export function switchVaultOwner(s: VaultStorage, next: string, knownEmails: readonly string[]): boolean {
+export function switchVaultOwner(s: VaultStorage, next: string, _knownEmails: readonly string[]): boolean {
   const target = token(next)
   const recorded = s.getItem(VAULT_OWNER_KEY)
   if (recorded !== target) {
-    let previous = recorded === null ? '' : decodeURIComponent(recorded)
-    if (recorded === null) {
-      const known = [...new Set([next, ...knownEmails].map((e) => e.trim().toLowerCase()).filter(Boolean))]
-      previous = known.length === 1 ? known[0] : UNATTRIBUTED
-    }
-    if (previous !== UNATTRIBUTED && token(previous) === target) { s.setItem(VAULT_OWNER_KEY, target); return false }
+    const previous = recorded === null || recorded === '' ? UNATTRIBUTED : decodeURIComponent(recorded)
     stash(s, previous)
     s.setItem(VAULT_OWNER_KEY, target)
   }
@@ -108,11 +107,5 @@ export function switchVaultOwner(s: VaultStorage, next: string, knownEmails: rea
 
 /** Jumlah data lama tanpa pemilik yang masih disimpan terpisah. */
 export function unattributedCount(s: VaultStorage): number {
-  return keys(s).filter((key) => key.startsWith(vaultPrefix(UNATTRIBUTED))).length
-}
-
-/** Pengguna yang sedang masuk menyatakan data lama itu miliknya. Data yang sudah ia miliki tidak ditimpa. */
-export function claimUnattributed(s: VaultStorage): void {
-  if (!s.getItem(VAULT_OWNER_KEY)) return
-  restore(s, UNATTRIBUTED)
+  return keys(s).filter((key) => key.startsWith(vaultPrefix(UNATTRIBUTED)) || key.startsWith(vaultPrefix(''))).length
 }
