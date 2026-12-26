@@ -8,8 +8,13 @@ const fetalEvidence = [fetalBase + 'README.md', fetalBase + 'LICENSE']
 function inspect(p: string) {
   const required = [
     '<html lang="en">', '<main>', '<h1>Asset sources and licensing</h1>',
-    'bodyexposure/provenance.html', 'bodyexposure/software-notices.html', 'organs/CREDITS.txt',
+    'bodyexposure/provenance.html', 'bodyexposure/CREDITS.txt', 'bodyexposure/software-notices.html',
+    'anatomy/CREDITS.txt', 'atlas/CREDITS.txt', 'cardio/CREDITS.txt', 'organs-atlas/CREDITS.txt',
+    'home/CREDITS.txt', 'landing/CREDITS.txt', 'scale/CREDITS.txt', 'struktur/CREDITS.txt',
+    'molecules/CREDITS.txt', 'molekul/PROVENANCE.json', 'organs/CREDITS.txt',
+    'edukasi/koroner/PROVENANCE.txt', 'prometheus/arena/PROVENANCE.md',
     'media/ASSET_SOURCES.md', 'images/ASSET_SOURCES.md',
+    'vendor/molstar/LICENSE', 'vendor/rdkit/LICENSE',
     'logo-mark.png', 'tutorial-video.mp4',
     'https://www.icrp.org/page.asp?id=5',
     'https://github.com/tokotype/PlusJakartaSans/blob/master/OFL.txt',
@@ -21,10 +26,25 @@ function inspect(p: string) {
 assert.deepEqual(inspect(page), [], 'The public credit page must attribute sources and disclose unverified rights')
 for (const path of [
   'public/bodyexposure/provenance.html',
+  'public/bodyexposure/CREDITS.txt',
   'public/bodyexposure/software-notices.html',
+  'public/anatomy/CREDITS.txt',
+  'public/atlas/CREDITS.txt',
+  'public/cardio/CREDITS.txt',
+  'public/organs-atlas/CREDITS.txt',
+  'public/home/CREDITS.txt',
+  'public/landing/CREDITS.txt',
+  'public/scale/CREDITS.txt',
+  'public/struktur/CREDITS.txt',
+  'public/molecules/CREDITS.txt',
+  'public/molekul/PROVENANCE.json',
   'public/organs/CREDITS.txt',
+  'public/edukasi/koroner/PROVENANCE.txt',
+  'public/prometheus/arena/PROVENANCE.md',
   'public/media/ASSET_SOURCES.md',
   'public/images/ASSET_SOURCES.md',
+  'public/vendor/molstar/LICENSE',
+  'public/vendor/rdkit/LICENSE',
 ]) assert.ok(existsSync(path), `The credited file must actually exist: ${path}`)
 assert.ok(body.includes('href="../asset-credits.html"'), 'Body Exposure must link the global credits')
 // The directly linked anatomy page and its source credits must disclose the
@@ -63,8 +83,8 @@ for (const path of [
   for (const url of fetalEvidence) assert.ok(provenance.includes(url), path + ': pinned dataset licence evidence required')
   assert.doesNotMatch(provenance, /not re-verified|not reverified|not verified/i, path + ': stale licence uncertainty must be removed')
 }
-for (const removed of [...fetalEvidence, 'logo-mark.png', 'bodyexposure/software-notices.html', 'https://www.icrp.org/page.asp?id=5', 'not a blanket licence']) {
-  assert.ok(inspect(page.replace(removed, '')).includes(removed), `Negative control detects omitted ${removed}`)
+for (const removed of [...fetalEvidence, 'logo-mark.png', 'bodyexposure/software-notices.html', 'scale/CREDITS.txt', 'struktur/CREDITS.txt', 'vendor/molstar/LICENSE', 'vendor/rdkit/LICENSE', 'https://www.icrp.org/page.asp?id=5', 'not a blanket licence']) {
+  assert.ok(inspect(page.replaceAll(removed, '')).includes(removed), `Negative control detects omitted ${removed}`)
 }
 console.log('D8 public asset credits: source links, accessible markup, legal boundaries and negative controls pass')
 
