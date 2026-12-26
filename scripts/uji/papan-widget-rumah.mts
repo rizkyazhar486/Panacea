@@ -27,7 +27,9 @@ const tumpukan = readFileSync(new URL('../../src/components/ui/Tumpukan.tsx', im
 const home = readFileSync(new URL('../../src/pages/HomeSocialWorkspace.tsx', import.meta.url), 'utf8')
 const rel = readFileSync(new URL('../../src/components/dashboard/RelWidgetRumah.tsx', import.meta.url), 'utf8')
 
-assert.ok(/import \{ RelWidgetRumah \} from '\.\.\/components\/RelWidgetRumah'/.test(home),
+assert.ok(
+  /import \{ RelWidgetRumah \} from '\.\.\/components\/RelWidgetRumah'/.test(home) ||
+  /import\('\.\.\/components\/RelWidgetRumah'\)/.test(home),
   'Home no longer imports the widget rail')
 assert.ok(/<RelWidgetRumah \/>/.test(home),
   'the widget rail is imported but never rendered — that is exactly how it disappeared the first time')
