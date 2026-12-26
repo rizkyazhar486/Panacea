@@ -38,6 +38,7 @@
     "qa:limfe-3d": "node scripts/qa/limfe-3d-smoke.mjs",
     "qa:hepatobiliary-3d": "node scripts/qa/hepatobiliary-3d-smoke.mjs",
     "qa:kerangka-3d": "node scripts/qa/kerangka-3d-smoke.mjs",
+    "qa:motion-lab": "node scripts/qa/motion-lab-clip-smoke.mjs",
     "qa:lesi-3d": "node scripts/qa/lesi-neuro-3d-smoke.mjs",
     "qa:kelenjar-3d": "node scripts/qa/kelenjar-3d-smoke.mjs",
     "cakupan": "node scripts/medstudy/cakupanSkdi.mjs",

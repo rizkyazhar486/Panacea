@@ -1,0 +1,60 @@
+name: Motion Lab real clip
+
+# Plays a real, openly licensed walking clip through the Motion Lab in Chromium (WebGL2 via SwiftShader), desktop and
+# phone, and checks landmarks, joint angles and the skeleton rig. Uploads screenshots and numbers as an artifact.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/pages/bodyhub/BiomechanicsMotionLab.tsx'
+      - 'src/pages/bodyhub/motion/**'
+      - 'src/domains/personal-health/adapters/pose*'
+      - 'src/domains/personal-health/engine/poseVideoKinematics.ts'
+      - 'src/components/bodyhub/render/createBodyRenderer*'
+      - 'public/bodyexposure/adult_male.rig_rom.glb'
+      - 'scripts/qa/motion-lab-clip-smoke.mjs'
+      - 'scripts/qa/fixtures/motion-lab/**'
+      - '.github/workflows/motion-lab-clip.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: motion-lab-clip-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  motion-lab-clip:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx vite build
+      - name: Install browser
+        run: |
+          npm install --no-save --no-package-lock @playwright/test@1.55.0
+          bash "$GITHUB_WORKSPACE/scripts/ops/disable-thirdparty-apt-sources.sh"
+          npx playwright install --with-deps chromium
+      - name: Track a real walking clip on desktop and phone
+        timeout-minutes: 15
+        env:
+          MOTION_QA_OUTPUT: test-results/motion-lab-clip
+        run: |
+          npx vite preview --host 127.0.0.1 --port 4173 --strictPort > /tmp/motion-preview.log 2>&1 &
+          for attempt in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:4173/ >/dev/null; then break; fi
+            sleep 1
+          done
+          npm run qa:motion-lab
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: motion-lab-clip-evidence
+          path: test-results/motion-lab-clip
