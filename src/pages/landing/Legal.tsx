@@ -1,19 +1,50 @@
 import { useState, type ReactNode } from 'react'
 import { PRIVACY_DISCLOSURE } from '../../domains/privacy'
 import { IconShield, IconLock, IconCheck } from '../../components/icons'
+import { ASSET_CREDIT_FILES, ATTRIBUTION_GAPS, PROVENANCE_PAGE, UNVERIFIED_PERMISSIONS } from '../../lib/assetAttribution'
 
 // Describe implemented controls without asserting unverified deployment or legal approval.
 // Styled in Apple Legal editorial hierarchy: clean solid surfaces, hairline dividers,
 // sticky desktop TOC / mobile jump pills (HashRouter-safe scrollIntoView), zero rainbow borders.
 
-type SectionId = 'legal-privacy' | 'legal-security' | 'legal-terms' | 'legal-consent'
+type SectionId = 'legal-privacy' | 'legal-security' | 'legal-terms' | 'legal-consent' | 'legal-attribution'
 
 const SECTIONS: { id: SectionId; shortLabel: string; label: string }[] = [
   { id: 'legal-privacy', shortLabel: 'Privacy', label: 'Privacy & Data Protection' },
   { id: 'legal-security', shortLabel: 'Security', label: 'Deployment Security' },
   { id: 'legal-terms', shortLabel: 'Terms', label: 'Terms & Conditions' },
   { id: 'legal-consent', shortLabel: 'Consent', label: 'Informed Consent' },
+  { id: 'legal-attribution', shortLabel: 'Sumber', label: 'Sumber dan Lisensi Aset' },
 ]
+
+const ASSET_BASE = import.meta.env.BASE_URL
+
+// Isinya dibaca dari berkas kreditnya sendiri saat dibuka, bukan disalin ke sini,
+// supaya teks atribusi tidak pernah basi dan tidak ada transkripsi yang salah.
+function BerkasKredit({ path, label, covers }: { path: string; label: string; covers: string }) {
+  const [isi, setIsi] = useState<string | null>(null)
+  const [gagal, setGagal] = useState(false)
+  const buka = () => {
+    if (isi !== null || gagal) return
+    fetch(`${ASSET_BASE}${path}`)
+      .then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
+      .then((t) => setIsi(t))
+      .catch(() => setGagal(true))
+  }
+  return (
+    <details className="rounded-xl p-3" style={{ backgroundColor: 'var(--surface-secondary)' }} onToggle={buka}>
+      <summary className="cursor-pointer text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+        {label}
+      </summary>
+      <p className="mt-1 text-xs" style={{ color: 'var(--text-tertiary)' }}>{covers}</p>
+      <p className="mt-1 font-mono text-[11px]" style={{ color: 'var(--text-tertiary)' }}>public/{path}</p>
+      {gagal && <p className="mt-2 text-xs">Berkas kreditnya tidak dapat dibaca sekarang, jadi silakan buka jalurnya langsung.</p>}
+      {isi !== null && (
+        <pre className="mt-2 overflow-x-auto whitespace-pre-wrap text-[11px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>{isi}</pre>
+      )}
+    </details>
+  )
+}
 
 function LegalSectionCard({
   id,
@@ -293,6 +324,61 @@ export function Legal() {
               <BulletRow>Your health data is processed for service purposes as described in the Privacy Policy.</BulletRow>
               <BulletRow>In an emergency, immediately contact the nearest healthcare facility (Emergency SOS feature).</BulletRow>
             </ul>
+          </LegalSectionCard>
+
+          <LegalSectionCard
+            id="legal-attribution"
+            icon={<IconCheck size={18} />}
+            title="Sumber dan Lisensi Aset"
+            subtitle="Asal-usul setiap aset yang diterbitkan aplikasi ini"
+          >
+            <p>
+              Setiap kelompok aset di bawah membawa berkas kreditnya sendiri, dan isinya dibaca langsung
+              dari berkas itu.
+            </p>
+            <p>
+              Halaman tubuh komputasional punya halaman asal-usulnya sendiri yang lebih rinci.
+            </p>
+            <p>
+              <a className="underline" href={`${ASSET_BASE}${PROVENANCE_PAGE}`} target="_blank" rel="noopener">
+                Buka halaman asal-usul tubuh komputasional
+              </a>
+            </p>
+            <div className="space-y-2">
+              {ASSET_CREDIT_FILES.map((f) => (
+                <BerkasKredit key={f.path} path={f.path} label={f.label} covers={f.covers} />
+              ))}
+            </div>
+
+            <h3 className="pmd-type-title mt-5 text-base font-semibold" style={{ color: 'var(--text-primary)' }}>
+              Izin yang belum terbukti
+            </h3>
+            {UNVERIFIED_PERMISSIONS.map((izin) => (
+              <div key={izin.subject} className="rounded-xl p-3" style={{ backgroundColor: 'var(--surface-secondary)' }}>
+                <p className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>{izin.subject}</p>
+                <p className="mt-1 text-xs">{izin.state}</p>
+                <p className="mt-1 text-xs">{izin.recorded}</p>
+                <p className="mt-1 text-xs">
+                  <a className="underline" href={izin.policy} target="_blank" rel="noopener noreferrer">
+                    Kebijakan pemakaian ulang resmi ICRP
+                  </a>
+                </p>
+              </div>
+            ))}
+
+            <h3 className="pmd-type-title mt-5 text-base font-semibold" style={{ color: 'var(--text-primary)' }}>
+              Aset yang asal-usulnya belum lengkap
+            </h3>
+            <p>
+              Kedua aset berikut tetap dipakai aplikasi, dan catatannya tidak diisi dengan tebakan.
+            </p>
+            {ATTRIBUTION_GAPS.map((celah) => (
+              <div key={celah.asset} className="rounded-xl p-3" style={{ backgroundColor: 'var(--surface-secondary)' }}>
+                <p className="font-mono text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>public/{celah.asset}</p>
+                <p className="mt-1 text-xs">{celah.known}</p>
+                <p className="mt-1 text-xs">{celah.needed}</p>
+              </div>
+            ))}
           </LegalSectionCard>
 
           {/* Calm Informational Disclosure Footer */}
