@@ -5,6 +5,7 @@ import { useStore } from '../../lib/store'
 import { api, backendEnabled, GalatApi } from '../../lib/api'
 import { MAX_NOTE, bolehLangkah, buildAdvance, buildQueue, formatValue, isOpenCritical, parseLabResults, peranMeja, type LabResultRecord, type QueueRow } from '../../domains/lab-results'
 import { MonitoringPanel } from '../../domains/clinical-monitoring'
+import { StaffConcernPanel } from '../../domains/clinical-safety'
 import { ReferralPanel } from '../../domains/referrals'
 import { CommunicationForm, CriticalActionForm, FlagCriticalForm } from '../../components/clinical/ResultForms'
 import { StaffIntakeForm } from '../../components/clinical/StaffIntakeForm'
@@ -217,6 +218,7 @@ export function LabResultReview() {
         )}
       </header>
 
+      {staff && backendEnabled && <StaffConcernPanel />}
       {staff && backendEnabled && <StaffIntakeForm onSaved={() => void refresh()} />}
       {peran === 'perawat' && backendEnabled && <MonitoringPanel clinician={false} />}
       {peran === 'perawat' && backendEnabled && <ReferralPanel side="nurse" />}

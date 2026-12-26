@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { startIsolatedServer, assignCareTeam } from './support/isolatedServer.ts'
 
 const ownerEmail = 'safety-owner@localhost.test'
-const running = await startIsolatedServer('clinical-safety', ownerEmail, { env: { CLINICAL_SAFETY_INTERLOCK: 'on' } })
+const running = await startIsolatedServer('clinical-safety', ownerEmail)
 try {
   const { call } = running
   const login = async (email: string, role: string) => {
@@ -89,7 +89,25 @@ try {
   assert.equal((await call('POST', '/api/clinical/break-glass', outsider.token, { patientId: pid, reason: 'EMERGENCY_CONSULTATION', note: 'Synthetic emergency consultation' })).status, 200)
   assert.equal((await call('POST', '/api/safety-events', outsider.token, { ...LAPOR, disposition: { ...LAPOR.disposition, emergency: 'yes' } })).body.level, 4)
 
-  // 7. Tuas mundur: dengan kunci dimatikan, penutupan berjalan tetapi kewajibannya tetap dilaporkan.
+  // 7. Perawat melapor tanpa rencana pemantauan; ia tahu berapa klinisi yang dipanggil, dan tahu bila tidak ada satu pun.
+  const perawat = await login('safety-nurse@localhost.test', 'pasien'), jauh = 'synthetic-no-clinician'
+  assert.equal((await call('POST', '/api/safety-events', perawat.token, LAPOR)).status, 403, 'belum berperan perawat')
+  assert.equal((await call('POST', '/api/owner/staff-role', owner.token, { userId: perawat.user.id, role: 'perawat' })).status, 200)
+  assert.equal((await call('POST', '/api/safety-events', perawat.token, LAPOR)).status, 403, 'belum ditugaskan ke pasien ini')
+  for (const patientId of [pid, jauh]) assert.equal((await call('POST', '/api/owner/staff-assignments', owner.token, { userId: perawat.user.id, patientId })).status, 200)
+  const kabar = async (t: string) => ((await call('GET', '/api/notifications', t)).body.notifications as unknown[]).length
+  const [k1, k2] = [await kabar(doctor.token), await kabar(second.token)]
+  const { disposition: _d, ...singkat } = LAPOR
+  const suara = await call('POST', '/api/safety-events', perawat.token, singkat)
+  assert.equal(suara.status, 201); assert.equal(suara.body.source, 'nurse'); assert.equal(suara.body.owner, null); assert.equal(suara.body.level, 2, 'tanpa jawaban bukan rutin'); assert.equal(suara.body.alerted, 2)
+  assert.deepEqual([await kabar(doctor.token), await kabar(second.token)], [k1 + 1, k2 + 1])
+  const sepi = await call('POST', '/api/safety-events', perawat.token, { ...singkat, patientId: jauh })
+  assert.equal(sepi.status, 201, 'laporan tetap tersimpan'); assert.equal(sepi.body.alerted, 0); assert.equal(await audit('safety_event.raised:no_clinician_to_alert'), 1)
+  assert.deepEqual((await call('GET', '/api/safety-events?open=1', perawat.token)).body.events.filter((x: any) => x.source === 'nurse').map((x: any) => x.patientId).sort(), [pid, jauh].sort())
+  for (const to of ['acting', 'dismissed']) assert.notEqual((await maju(suara.body.id, { to }, perawat.token)).status, 200, 'perawat tidak menutup laporannya sendiri')
+  assert.equal((await maju(suara.body.id, { to: 'acknowledged' })).body.owner.id, doctor.user.id)
+
+  // 8. Tuas mundur: dengan kunci dimatikan, penutupan berjalan tetapi kewajibannya tetap dilaporkan.
   await tandaTangan(); assert.equal((await tutup()).status, 409)
   console.log('clinicalSafetyHttp: access, interlock, override with second review, restart, break-glass; passed')
 } finally { await running.stop() }
