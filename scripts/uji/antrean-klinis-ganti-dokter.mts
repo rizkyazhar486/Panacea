@@ -79,6 +79,12 @@ for (const siapa of ['sudah masuk', 'sedang masuk']) {
   assert.deepEqual(antre(), ['record:p2:dokter-a'], `dokter B ${siapa}: tulisan dokter A hilang`)
 }
 
+// Tulisan tanpa penulis terverifikasi (antrean versi lama): dokter mana pun yang masuk tidak mengirimnya, dan isinya tetap ada.
+{ mulai(); simpan.set('pmd_antrean_klinis_v1', JSON.stringify([{ opId: 'lama', jenis: 'record', patientId: 'p2', payload: rekam('p2', 'tanpa-penulis'), dibuat: 'x' }]))
+  for (const id of ['dokter-a', 'dokter-b']) { const d = masuk(id); await kurasSinkronKlinis(id); d.saveRecord(rekam('p3', `catatan-${id}`)); await jeda(); keluar() }
+  assert.deepEqual(tiba, ['catatan-dokter-a <= Bearer token-dokter-a-1', 'catatan-dokter-b <= Bearer token-dokter-b-1'], 'tulisan tanpa penulis berangkat')
+  assert.deepEqual(antre(), ['record:p2:undefined'], 'tulisan tanpa penulis hilang') }
+
 // Mode RS: sesi dokter A berakhir saat simpanannya masih di jalan. Isinya hanya di memori dan sudah dikosongkan, jadi sisanya
 // tidak berangkat dengan sesi dokter B, tidak menimpa antrean dokter B, dan tidak masuk lagi ke antrean.
 { mulai(); const a = masuk('dokter-a'); lambat = true

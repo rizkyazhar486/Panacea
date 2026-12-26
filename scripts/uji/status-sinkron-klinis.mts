@@ -1,5 +1,5 @@
 // Banner sinkron klinis dirender NYATA lewat StoreProvider: tiap akun hanya melihat tulisannya sendiri, tulisan akun lain
-// hanya dihitung (tanpa id pasien), dan antrean lama tanpa penulis menunggu pernyataan penulis.
+// hanya dihitung (tanpa id pasien), dan antrean tanpa penulis terverifikasi tetap di perangkat tanpa tombol kirim.
 import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -41,14 +41,13 @@ assert.doesNotMatch(punyaLain, /Retry now|I wrote/, 'dokter B dapat mengirim tul
 assert.doesNotMatch(punyaLain, /pasien-rahasia-7|isi klinis|dokter-a/, 'isi atau penulis tulisan akun lain bocor ke layar')
 
 const lama = tampil('dokter-a', [op('1')])
-assert.match(lama, /1 clinical change on this device has no verified author and will not be sent/)
-assert.match(lama, />I wrote this, send</)
-assert.doesNotMatch(lama, /Retry now/)
+assert.match(lama, /1 clinical change on this device has no verified author\. It stays on this device and will not be sent/)
+assert.doesNotMatch(lama, /Retry now|I wrote|, send</, 'tulisan tanpa penulis terverifikasi dapat dikirim')
 
 const galatMilikku = tampil('dokter-a', [], { pesan: 'record for pasien-rahasia-7: HTTP 403', waktu: 'x', akun: 'dokter-a' })
 assert.match(galatMilikku, /The server refused a clinical change/)
 assert.equal(tampil('dokter-b', [], { pesan: 'record for pasien-rahasia-7: HTTP 403', waktu: 'x', akun: 'dokter-a' }), '', 'penolakan milik dokter A tampil pada dokter B')
 assert.equal(tampil('dokter-a', []), '', 'banner memakan tempat saat tidak ada yang tertunda')
 
-console.log('status-sinkron-klinis: tulisan sendiri dapat dikirim ulang, akun lain hanya dihitung, tanpa penulis menunggu pengakuan')
+console.log('status-sinkron-klinis: tulisan sendiri dapat dikirim ulang, akun lain hanya dihitung, tanpa penulis terverifikasi dikarantina')
 process.exit(0)

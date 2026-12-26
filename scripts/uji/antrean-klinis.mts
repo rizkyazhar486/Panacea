@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { akuiAntrean, kirimAtauAntre, kurasAntrean, bacaAntrean, bacaGalat, antrekan, ringkasAntrean, type OperasiKlinis } from '../../src/lib/antreanKlinis.ts'
+import { kirimAtauAntre, kurasAntrean, bacaAntrean, bacaGalat, antrekan, ringkasAntrean, type OperasiKlinis } from '../../src/lib/antreanKlinis.ts'
 import { GalatApi, SesiBerubah } from '../../src/lib/galatApi.ts'
 
 const toko = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) } }
@@ -60,30 +60,30 @@ const akunDari = (id: string) => ({ id, email: `${id}@example.com` })
   antrekan(s, milik(op('record', 'p1', 'catatan-a'), 'dokter-a'))
   assert.deepEqual(await kurasAntrean(s, kirim, undefined, 'dokter-b'), { terkirim: 0, ditolak: 0, sisa: 0 })
   assert.deepEqual(terkirim, [], 'tulisan dokter A dikirim sebagai dokter B')
-  assert.deepEqual(ringkasAntrean(s, akunDari('dokter-b')), { milik: 0, akunLain: 1, perluDiakui: 0 })
-  assert.deepEqual(ringkasAntrean(s, null), { milik: 0, akunLain: 1, perluDiakui: 0 })
+  assert.deepEqual(ringkasAntrean(s, akunDari('dokter-b')), { milik: 0, akunLain: 1, karantina: 0 })
+  assert.deepEqual(ringkasAntrean(s, null), { milik: 0, akunLain: 1, karantina: 0 })
   // Simpanan dokter B untuk pasien yang sama tidak menggantikan catatan dokter A yang tertunda.
   assert.equal(await kirimAtauAntre(s, milik(op('record', 'p1', 'catatan-b'), 'dokter-b'), kirim), 'terkirim')
   assert.deepEqual(bacaAntrean(s).map((o) => o.opId), ['catatan-a'], 'catatan dokter A hilang')
   assert.deepEqual(await kurasAntrean(s, kirim, undefined, 'dokter-a'), { terkirim: 1, ditolak: 0, sisa: 0 })
   assert.deepEqual(terkirim, ['catatan-b', 'catatan-a']) }
-// Antrean lama tanpa penulis: ditahan sampai seseorang menyatakan itu tulisannya.
+// Antrean lama tanpa penulis dan tulisan sesi lokal: dikarantina, tidak pernah dikirim atas nama akun yang masuk.
 { const s = toko(); const terkirim: string[] = []; const kirim = async (o: OperasiKlinis) => { terkirim.push(`${o.opId}:${o.akun}`) }
   antrekan(s, op('vital', 'p1', 'lama'))
   await kurasAntrean(s, kirim, undefined, 'dokter-a')
   assert.deepEqual(terkirim, [], 'tulisan tanpa penulis dikirim atas nama siapa pun yang masuk')
-  assert.deepEqual(ringkasAntrean(s, akunDari('dokter-a')), { milik: 0, akunLain: 0, perluDiakui: 1 })
-  // Sesi lokal dengan email yang sama tidak diverifikasi server, jadi tetap menunggu pengakuan; email lain bukan urusannya.
+  assert.deepEqual(ringkasAntrean(s, akunDari('dokter-a')), { milik: 0, akunLain: 0, karantina: 1 })
+  // Sesi lokal dengan email yang sama tidak diverifikasi server, jadi tetap dikarantina; email lain bukan urusannya.
   antrekan(s, milik(op('vital', 'p1', 'sesi-lokal'), 'local:dokter-a%40example.com'))
   antrekan(s, milik(op('vital', 'p1', 'lokal-lain'), 'local:dokter-b%40example.com'))
   antrekan(s, milik(op('vital', 'p1', 'orang-lain'), 'dokter-b'))
   await kurasAntrean(s, kirim, undefined, 'dokter-a')
-  assert.deepEqual(terkirim, [], 'tulisan sesi lokal dikirim tanpa pengakuan')
-  assert.deepEqual(ringkasAntrean(s, akunDari('dokter-a')), { milik: 0, akunLain: 2, perluDiakui: 2 })
-  akuiAntrean(s, akunDari('dokter-a'))
-  assert.deepEqual(ringkasAntrean(s, akunDari('dokter-a')), { milik: 2, akunLain: 2, perluDiakui: 0 }, 'pengakuan mengambil tulisan akun lain')
-  await kurasAntrean(s, kirim, undefined, 'dokter-a')
-  assert.deepEqual(terkirim, ['lama:dokter-a', 'sesi-lokal:dokter-a']) }
+  assert.deepEqual(terkirim, [], 'tulisan sesi lokal dikirim atas nama akun terverifikasi')
+  assert.deepEqual(ringkasAntrean(s, akunDari('dokter-a')), { milik: 0, akunLain: 2, karantina: 2 })
+  // Simpanan baru dokter A terkirim seperti biasa dan tidak membawa atau menimpa isi karantina.
+  assert.equal(await kirimAtauAntre(s, milik(op('vital', 'p1', 'baru'), 'dokter-a'), kirim), 'terkirim')
+  assert.deepEqual(terkirim, ['baru:dokter-a'])
+  assert.deepEqual(bacaAntrean(s).map((o) => `${o.opId}:${o.akun ?? '-'}`), ['lama:-', 'sesi-lokal:local:dokter-a%40example.com', 'lokal-lain:local:dokter-b%40example.com', 'orang-lain:dokter-b'], 'isi karantina berubah atau hilang') }
 
 // Versi lama yang tertunda tidak boleh menimpa versi baru yang sudah tersimpan.
 { const s = toko(); const server: Record<string, string> = {}

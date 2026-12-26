@@ -43,23 +43,19 @@ export interface AkunPengirim { id: string; email: string }
 /** Id sesi lokal (tanpa verifikasi server) untuk sebuah email. */
 export const idAkunLokal = (email: string) => `local:${encodeURIComponent(email.trim().toLowerCase())}`
 /**
- * Tulisan yang hanya boleh dikirim setelah seseorang menyatakan ia penulisnya: antrean lama tanpa penulis, atau tulisan dari
- * sesi lokal dengan email yang sama. Sesi lokal tidak diverifikasi server (siapa pun bisa mengetik email itu).
+ * Karantina: antrean lama tanpa penulis, atau tulisan dari sesi lokal dengan email yang sama. Sesi lokal tidak diverifikasi server
+ * (siapa pun bisa mengetik email itu). Server mencap tanda tangan dari sesi pengirim, jadi tulisan ini tetap di perangkat dan tidak
+ * pernah dikirim atas nama akun yang kebetulan masuk, termasuk bila akun itu mengaku sebagai penulisnya.
  */
-const perluPengakuan = (op: OperasiKlinis, akun: AkunPengirim) =>
+const tanpaPenulisTerverifikasi = (op: OperasiKlinis, akun: AkunPengirim) =>
   op.akun !== akun.id && (!op.akun || op.akun === idAkunLokal(akun.email))
 
 /** Antrean dilihat dari akun yang sedang masuk; tulisan akun lain hanya dihitung, tidak dibuka. */
-export function ringkasAntrean(s: Penyimpan, akun: AkunPengirim | null): { milik: number; akunLain: number; perluDiakui: number } {
+export function ringkasAntrean(s: Penyimpan, akun: AkunPengirim | null): { milik: number; akunLain: number; karantina: number } {
   const semua = bacaAntrean(s)
   const milik = akun ? semua.filter((x) => x.akun === akun.id).length : 0
-  const perluDiakui = akun ? semua.filter((x) => perluPengakuan(x, akun)).length : 0
-  return { milik, perluDiakui, akunLain: semua.length - milik - perluDiakui }
-}
-
-/** Akun ini menyatakan dirinya penulis tulisan yang menunggu pengakuan. Tulisan akun lain tidak tersentuh. */
-export function akuiAntrean(s: Penyimpan, akun: AkunPengirim): void {
-  tulis(s, bacaAntrean(s).map((x) => (perluPengakuan(x, akun) ? { ...x, akun: akun.id } : x)))
+  const karantina = akun ? semua.filter((x) => tanpaPenulisTerverifikasi(x, akun)).length : 0
+  return { milik, karantina, akunLain: semua.length - milik - karantina }
 }
 
 export interface GalatKlinis { pesan: string; waktu: string; akun?: string }
