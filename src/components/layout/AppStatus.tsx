@@ -3,6 +3,7 @@ import type { AutoSyncStatus } from '../../lib/autoIsi'
 import { SmartNotificationOrchestrator } from '../SmartNotificationOrchestrator'
 import { tr } from '../../lib/i18n'
 import { useBahasa } from '../../lib/useBahasa'
+import { VaultNotice } from './VaultNotice'
 
 // Small ambient status layer: offline state, service-worker updates, and a
 // non-blocking automation-sync notice. The sync notice appears only after an
@@ -81,6 +82,7 @@ export function AppStatus() {
   return (
     <>
       <SmartNotificationOrchestrator />
+      <VaultNotice />
 
       {offline && (
         <div className="fixed inset-x-0 top-0 z-[60] flex items-center justify-center gap-2 bg-ink px-4 py-1.5 text-center text-xs font-semibold text-white">

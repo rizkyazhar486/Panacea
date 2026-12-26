@@ -87,6 +87,12 @@ export function HomeLiveWidgetRail() {
   const stepRail = (dir: -1 | 1) => {
     const el = railRef.current
     if (!el) return
+    const end = el.scrollWidth - el.clientWidth
+    // At either end the arrow goes round to the other side; it used to do nothing there.
+    if (dir < 0 ? el.scrollLeft <= 1 : el.scrollLeft >= end - 1) {
+      el.scrollTo({ left: dir < 0 ? end : 0, behavior: 'smooth' })
+      return
+    }
     el.scrollBy({ left: dir * Math.max(240, el.clientWidth), behavior: 'smooth' })
   }
 
