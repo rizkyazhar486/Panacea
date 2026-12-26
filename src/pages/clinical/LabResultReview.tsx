@@ -4,7 +4,7 @@ import { Prosa } from '../../components/Prosa'
 import { Link } from 'react-router-dom'
 import { useStore } from '../../lib/store'
 import { api, backendEnabled, GalatApi } from '../../lib/api'
-import { COMMUNICATION_CHANNELS, MAX_NOTE, bolehLangkah, buildAdvance, buildQueue, formatValue, parseLabResults, peranMeja, type LabResultRecord, type QueueRow } from '../../domains/lab-results'
+import { COMMUNICATION_CHANNELS, MAX_NOTE, bolehLangkah, buildAdvance, buildQueue, clearDraft, draftOf, editDraft, formatValue, parseLabResults, peranMeja, type CommunicationDrafts, type LabResultRecord, type QueueRow } from '../../domains/lab-results'
 import { StaffIntakeForm } from '../../components/clinical/StaffIntakeForm'
 import { OwnerStaffPanel } from '../../components/clinical/OwnerStaffPanel'
 import { AdaptiveTabs, useAdaptive, type TabItem, SearchableSelect } from '../../shared/adaptive'
@@ -60,7 +60,8 @@ export function LabResultReview() {
   const cooldownTimers = useRef<number[]>([])
   useEffect(() => () => { for (const timer of cooldownTimers.current) window.clearTimeout(timer) }, [])
   const [notice, setNotice] = useState<string | null>(null)
-  const [comm, setComm] = useState<{ channel: string; note: string }>({ channel: COMMUNICATION_CHANNELS[0], note: '' })
+  // One draft per result: a note typed for one patient must never show, or be saved, on another patient's row.
+  const [drafts, setDrafts] = useState<CommunicationDrafts>(() => new Map())
 
   const refresh = useCallback(async () => {
     try {
@@ -101,7 +102,7 @@ export function LabResultReview() {
 
   const advance = async (row: QueueRow) => {
     if (busy || actionInFlight.current || cooldownRows[row.id]) return
-    const built = buildAdvance(row, comm)
+    const built = buildAdvance(row, draftOf(drafts, row.id))
     if (!built.ok) {
       setNotice(built.reason === 'note-too-long' ? `Note is limited to ${MAX_NOTE} characters.` : ERROR_TEXT['evidence-required'])
       return
@@ -117,7 +118,7 @@ export function LabResultReview() {
       cooldownTimers.current.push(window.setTimeout(() => {
         setCooldownRows((prev) => { const next = { ...prev }; delete next[row.id]; return next })
       }, 1500))
-      if (built.request.communication) setComm((c) => ({ ...c, note: '' }))
+      if (built.request.communication) setDrafts((d) => clearDraft(d, row.id))
     } catch (e) {
       setNotice(e instanceof GalatApi ? (ERROR_TEXT[e.message] ?? 'The server rejected this step.') : 'Could not reach the server.')
     } finally {
@@ -376,8 +377,8 @@ export function LabResultReview() {
                         <label className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
                           Channel
                           <SearchableSelect
-                            value={comm.channel}
-                            onChange={(e) => setComm({ ...comm, channel: e.target.value })}
+                            value={draftOf(drafts, r.id).channel}
+                            onChange={(e) => setDrafts((d) => editDraft(d, r.id, { channel: e.target.value }))}
                             className="pmd-surface-grouped mt-1.5 block min-h-[44px] w-full px-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
                           >
                             {COMMUNICATION_CHANNELS.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -386,9 +387,9 @@ export function LabResultReview() {
                         <label className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
                           What was communicated
                           <input
-                            value={comm.note}
+                            value={draftOf(drafts, r.id).note}
                             maxLength={MAX_NOTE}
-                            onChange={(e) => setComm({ ...comm, note: e.target.value })}
+                            onChange={(e) => setDrafts((d) => editDraft(d, r.id, { note: e.target.value }))}
                             className="pmd-surface-grouped mt-1.5 block min-h-[44px] w-full px-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
                           />
                         </label>
@@ -396,7 +397,7 @@ export function LabResultReview() {
                       <button
                         type="button"
                         data-pmd-native="true"
-                        disabled={busy !== null || Boolean(cooldownRows[r.id]) || !comm.note.trim()}
+                        disabled={busy !== null || Boolean(cooldownRows[r.id]) || !draftOf(drafts, r.id).note.trim()}
                         onClick={() => void advance(r)}
                         className={`pmd-btn-primary inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full px-5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45 ${
                           isDesktop ? '' : 'w-full'
