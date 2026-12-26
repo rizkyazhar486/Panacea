@@ -132,17 +132,18 @@ const T0 = 1_764_640_000_000
   const rxOk = wf.authorizeOrder({
     idempotencyKey: 'rx_2', organizationId: 'rs_harapan', episodeId: 'ep_1', encounterId: 'enc_1',
     patientUserId: 'pat_a', orderType: 'prescription', sourceDepartment: 'outpatient', destinationDepartment: 'pharmacy',
-    description: 'Atorvastatin 20mg', medicationGeneric: 'atorvastatin', patientAllergies: ['Amoxicillin'],
+    description: 'Atorvastatin 20mg', medicationGeneric: 'atorvastatin', patientAllergies: ['Amoxicillin'], allergyStatement: 'reviewed',
     clinicianAuthorized: true, clinicianUserId: 'dr_siti', nowMs: T0,
   })
   const rxDup = wf.authorizeOrder({
     idempotencyKey: 'rx_3_different_key', organizationId: 'rs_harapan', episodeId: 'ep_1', encounterId: 'enc_1',
     patientUserId: 'pat_a', orderType: 'prescription', sourceDepartment: 'outpatient', destinationDepartment: 'pharmacy',
-    description: 'Atorvastatin 40mg', medicationGeneric: 'atorvastatin', patientAllergies: ['Amoxicillin'],
+    description: 'Atorvastatin 40mg', medicationGeneric: 'atorvastatin', patientAllergies: ['Amoxicillin'], allergyStatement: 'reviewed',
     clinicianAuthorized: true, clinicianUserId: 'dr_siti', nowMs: T0 + 5,
   })
   assert.equal(rxOk.ok, true)
   assert.equal(rxDup.ok, false)
+  if (!rxDup.ok) assert.equal(rxDup.error, 'therapeutic_duplication_blocked')
   if (rxOk.ok) {
     const d1 = wf.completeLabOrPharmacyTask({ taskId: rxOk.data.taskId, actorUserId: 'pharm_1', nextState: 'DISPENSED', nowMs: T0 + 50 })
     const d2 = wf.completeLabOrPharmacyTask({ taskId: rxOk.data.taskId, actorUserId: 'pharm_1', nextState: 'DISPENSED', nowMs: T0 + 60 })

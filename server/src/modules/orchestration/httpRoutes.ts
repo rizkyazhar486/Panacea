@@ -15,6 +15,7 @@ import {
   CARE_TEAM_ROLES,
   dalamTimPerawatan,
   findUserBySelfPatientId,
+  getClinical,
   getOrchestrationSnapshot,
   getSettings,
   getTautan,
@@ -31,6 +32,7 @@ import {
   type QueueDepartment,
   type ServiceCategory,
 } from './bookingQueueEngine.js'
+import { cleanAllergies, parseAllergyStatement } from './medicationAllergyCheck.js'
 import {
   InterdepartmentalWorkflowManager,
   PublishingVerifierManager,
@@ -101,6 +103,14 @@ export function canAccessCareTeamPatient(u: User, rawPatientId: string, now: Dat
   if (u.role !== 'dokter') return false
   const grants = riwayatAksesDarurat()
   return candidates.some((candidateId) => aksesDaruratBerlaku(grants, candidateId, u.id, now))
+}
+
+/** Allergies on every record this patient has here (own account and linked practice record). */
+function recordedAllergies(patientId: string): string[] {
+  const ids = new Set(careTeamCandidateIds(patientId))
+  return cleanAllergies(
+    getClinical().patients.flatMap((p) => (ids.has(String(p?.id ?? '')) ? cleanAllergies(p.allergies) : [])),
+  )
 }
 
 function denyCareTeam(u: User, res: Response, action: string) {
@@ -328,7 +338,8 @@ export function mountOrchestrationRoutes(app: Express) {
         return res.json({ orders: runtime.workflow.listPatientTasks(patientId) })
       }
       const orgId = typeof req.query.organizationId === 'string' ? req.query.organizationId : 'default'
-      const dept = (typeof req.query.department === 'string' ? req.query.department : 'laboratory') as ClinicalDepartment
+      // Without a department the list covers all of them: a prescription must not vanish because it went to the pharmacy.
+      const dept = typeof req.query.department === 'string' ? (req.query.department as ClinicalDepartment) : undefined
       return res.json({
         orders: runtime.workflow.listDepartmentWorklist(orgId, dept).filter((t) => canAccessCareTeamPatient(u, t.patientUserId)),
       })
@@ -345,26 +356,37 @@ export function mountOrchestrationRoutes(app: Express) {
     if (!canAccessCareTeamPatient(u, patientUserId)) {
       return denyCareTeam(u, res, 'orchestration.order_care_team_denied')
     }
+    // The request can add an allergy the patient just mentioned. It can never take a recorded one away.
+    const patientAllergies = cleanAllergies([...recordedAllergies(patientUserId), ...cleanAllergies(b.patientAllergies)])
     const r = ensureRt().workflow.authorizeOrder({
       idempotencyKey: String(b.idempotencyKey ?? ''),
       organizationId: String(b.organizationId ?? 'default'),
       episodeId: String(b.episodeId ?? ''),
       encounterId: String(b.encounterId ?? ''),
       patientUserId,
-      orderType: String(b.orderType ?? 'lab') as OrderType,
+      // The order screen calls a prescription "pharmacy".
+      orderType: (b.orderType === 'pharmacy' ? 'prescription' : String(b.orderType ?? 'lab')) as OrderType,
       sourceDepartment: String(b.sourceDepartment ?? 'outpatient') as ClinicalDepartment,
       destinationDepartment: String(b.destinationDepartment ?? 'laboratory') as ClinicalDepartment,
       description: String(b.description ?? ''),
       medicationGeneric: typeof b.medicationGeneric === 'string' ? b.medicationGeneric : undefined,
-      patientAllergies: Array.isArray(b.patientAllergies) ? b.patientAllergies.map(String) : undefined,
+      patientAllergies,
+      allergyStatement: parseAllergyStatement(b.allergyStatement),
+      allergyNote: typeof b.allergyNote === 'string' ? b.allergyNote : undefined,
+      repeatReviewed: b.repeatReviewed === true,
       proposedByAi: Boolean(b.proposedByAi),
       clinicianAuthorized: true,
       clinicianUserId: u.id,
       nowMs: Date.now(),
     })
-    if (!r.ok) return res.status(r.status).json({ error: r.error })
+    if (!r.ok) {
+      // The doctor needs to see what is on record to decide, so the refusal carries it.
+      const aboutAllergy = /allergy|emergency_reason/.test(r.error)
+      return res.status(r.status).json(aboutAllergy ? { error: r.error, knownAllergies: patientAllergies } : { error: r.error })
+    }
     persistRt()
-    addAudit(u, 'orchestration.order_authorized', r.data.taskId)
+    const stated = r.data.allergyCheck?.statement
+    addAudit(u, stated ? `orchestration.order_authorized:allergy_${stated}` : 'orchestration.order_authorized', r.data.taskId)
     return res.status(r.idempotentReplay ? 200 : 201).json({ task: r.data })
   })
 

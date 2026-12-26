@@ -6,6 +6,7 @@
  */
 
 import type { OrchestrationResult } from './bookingQueueEngine.js'
+import { checkMedicationAllergy, type AllergyCheck, type AllergyStatement } from './medicationAllergyCheck.js'
 
 export type ClinicalDepartment =
   | 'outpatient'
@@ -34,6 +35,8 @@ export interface InterdepartmentalTask {
   readonly destinationDepartment: ClinicalDepartment
   readonly description: string
   readonly medicationGeneric?: string
+  /** Only on medication orders: what was known about allergies when the order was written. */
+  readonly allergyCheck?: AllergyCheck
   readonly authorizedByClinicianId: string
   readonly proposedByAi: boolean
   readonly priority: 'routine' | 'urgent' | 'critical'
@@ -128,7 +131,7 @@ export class InterdepartmentalWorkflowManager {
    * Authorizes a clinical order and dispatches it to the destination department worklist.
    * - Rejects unreviewed AI suggestions (proposedByAi && !clinicianAuthorized).
    * - Enforces idempotency so duplicate lab orders, prescriptions, or charges cannot be created.
-   * - Performs allergy & active-therapy duplication safety checks on prescriptions.
+   * - Medication orders need a medicine name and pass the allergy and duplicate checks below.
    */
   authorizeOrder(input: {
     readonly idempotencyKey: string
@@ -141,7 +144,12 @@ export class InterdepartmentalWorkflowManager {
     readonly destinationDepartment: ClinicalDepartment
     readonly description: string
     readonly medicationGeneric?: string
+    /** Allergies on the patient's record, plus any the doctor just heard from the patient. */
     readonly patientAllergies?: readonly string[]
+    readonly allergyStatement?: AllergyStatement
+    readonly allergyNote?: string
+    /** The doctor saw that this medicine was already dispensed in this visit and wants it again. */
+    readonly repeatReviewed?: boolean
     readonly proposedByAi?: boolean
     readonly clinicianAuthorized: boolean
     readonly clinicianUserId: string
@@ -160,22 +168,31 @@ export class InterdepartmentalWorkflowManager {
       if (existing) return { ok: true, data: existing, idempotentReplay: true }
     }
 
-    if (input.orderType === 'prescription' && input.medicationGeneric) {
-      const med = input.medicationGeneric.trim().toLowerCase()
-      const allergies = (input.patientAllergies ?? []).map((a) => a.trim().toLowerCase())
-      if (allergies.includes(med)) {
-        return { ok: false, status: 409, error: 'medication_allergy_contraindication' }
-      }
-      const activeDup = [...this.tasks.values()].some(
+    // An order that goes to the pharmacy is a medication order, whatever type the caller gave it.
+    const isMedication =
+      input.orderType === 'prescription' || input.destinationDepartment === 'pharmacy' || Boolean(input.medicationGeneric?.trim())
+    let allergyCheck: AllergyCheck | undefined
+    if (isMedication) {
+      const med = input.medicationGeneric?.trim().toLowerCase() ?? ''
+      if (!med) return { ok: false, status: 400, error: 'medication_name_required' }
+      const allergy = checkMedicationAllergy({
+        medication: med,
+        known: input.patientAllergies ?? [],
+        statement: input.allergyStatement,
+        note: input.allergyNote,
+      })
+      if (!allergy.ok) return { ok: false, status: 409, error: allergy.error }
+      allergyCheck = allergy.check
+      const same = [...this.tasks.values()].filter(
         (t) =>
+          t.patientUserId === input.patientUserId &&
           t.encounterId === input.encounterId &&
-          t.orderType === 'prescription' &&
           t.state !== 'CANCELLED' &&
-          t.medicationGeneric?.toLowerCase() === med,
+          t.medicationGeneric?.trim().toLowerCase() === med,
       )
-      if (activeDup) {
-        return { ok: false, status: 409, error: 'therapeutic_duplication_blocked' }
-      }
+      const handedOver = (t: InterdepartmentalTask) => t.state === 'DISPENSED' || t.state === 'COMPLETED'
+      if (same.some((t) => !handedOver(t))) return { ok: false, status: 409, error: 'therapeutic_duplication_blocked' }
+      if (same.length > 0 && !input.repeatReviewed) return { ok: false, status: 409, error: 'repeat_medication_review_required' }
     }
 
     const taskId = `task_${++this.seq}`
@@ -190,7 +207,8 @@ export class InterdepartmentalWorkflowManager {
       sourceDepartment: input.sourceDepartment,
       destinationDepartment: input.destinationDepartment,
       description: input.description,
-      medicationGeneric: input.medicationGeneric,
+      medicationGeneric: input.medicationGeneric?.trim() || undefined,
+      allergyCheck,
       authorizedByClinicianId: input.clinicianUserId,
       proposedByAi: Boolean(input.proposedByAi),
       priority: input.priority ?? 'routine',
@@ -229,9 +247,9 @@ export class InterdepartmentalWorkflowManager {
     return { ok: true, data: updated }
   }
 
-  listDepartmentWorklist(organizationId: string, department: ClinicalDepartment): InterdepartmentalTask[] {
+  listDepartmentWorklist(organizationId: string, department?: ClinicalDepartment): InterdepartmentalTask[] {
     return [...this.tasks.values()].filter(
-      (t) => t.organizationId === organizationId && t.destinationDepartment === department,
+      (t) => t.organizationId === organizationId && (department === undefined || t.destinationDepartment === department),
     )
   }
 
