@@ -4,15 +4,15 @@
 // LCP/CLS/tugas panjang dikumpulkan dengan PerformanceObserver sejak dokumen mulai; TBT = jumlah (durasi - 50 ms) tugas panjang setelah FCP (proksi lab untuk INP);
 // ukuran = encodedBodySize sumber daya (tanpa kompresi di server preview, jadi sama dengan ukuran berkas). Acuan anggaran = ambang "baik" Web Vitals
 // (scripts/qa/perf-stats.mjs). BATAS: runner CI bukan perangkat pengguna dan tidak ada data lapangan (RUM); angka ini bukti lab, bukan klaim pengalaman pengguna.
-// Mode: tanpa PERF_BASELINE = LAPORAN (gagal hanya bila halaman tak terukur). Dengan PERF_BASELINE (CI) = GERBANG ratchet byte JS + jumlah request per
-// halaman x viewport (scripts/qa/perf-ratchet.mjs); TBT/LCP/CLS tetap laporan karena waktu di runner berderau.
+// Mode: tanpa PERF_BASELINE = LAPORAN (gagal bila halaman tak terukur). Dengan PERF_BASELINE (CI) = GERBANG ratchet byte JS + jumlah request per
+// halaman x viewport, ditambah median LCP/TBT terhadap ambang tetap (ENG-F2-05). CLS tetap dilaporkan. Waktu runner berderau; kegagalan dicatat, tidak disembunyikan.
 //
 // Jalankan: server API dan `vite preview` (build produksi) aktif, lalu
 //   PLAYWRIGHT_MODULE=<path>/playwright/index.js CHROME=<path chrome> QA_OUT=<json> QA_URL=http://localhost:5191/ node scripts/qa/perf-audit.mjs
 import { readFileSync, writeFileSync } from 'node:fs'
 import { bandingkanPerf } from './perf-ratchet.mjs'
 import { collectPerfPageSample } from './perf-page-sample.mjs'
-import { ANGGARAN, agregat, cumulativeLayoutShift, statusAnggaran, totalBlockingTime } from './perf-stats.mjs'
+import { ANGGARAN, agregat, cumulativeLayoutShift, evaluasiGerbangWaktu, statusAnggaran, totalBlockingTime } from './perf-stats.mjs'
 import { enoughPerfEvidence, minimumPerfSamples, perfSampleProblem } from './perf-sample-coverage.mjs'
 
 const pw = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
@@ -87,6 +87,8 @@ const ringkas = { dihasilkan: new Date().toISOString(), app: APP, sampelPerHalam
   metodologi: 'build produksi; cache dingin per sampel; median dan terburuk; mobile CPU 4x; jaringan tidak diperlambat; LCP/CLS/longtask via PerformanceObserver; TBT setelah FCP; bukan data lapangan',
   ringkasanAnggaran: { lulus: 0, melebihi: 0, takTerukur: 0 }, hasil }
 for (const r of hasil) for (const s of Object.values(r.anggaran)) { if (s === 'lulus') ringkas.ringkasanAnggaran.lulus++; else if (s === 'melebihi') ringkas.ringkasanAnggaran.melebihi++; else ringkas.ringkasanAnggaran.takTerukur++ }
+const gerbangWaktu = evaluasiGerbangWaktu(hasil, VIEWPORTS.flatMap(vp => HALAMAN.map(h => vp.name + '/' + h.nama)))
+ringkas.gerbangWaktu = { diterapkan: Boolean(process.env.PERF_BASELINE), ...gerbangWaktu }
 let gerbang = null
 if (process.env.PERF_BASELINE) {
   let baseline = null
@@ -101,6 +103,7 @@ if (gagalUkur > 0) { console.error(`perf-audit: ${gagalUkur} halaman tidak cukup
 if (gerbang) {
   for (const t of gerbang.saranTurun) console.log(`perf-audit: ${t.kunci} ${t.metrik} ${t.terukur} di bawah baseline ${t.batas} — turunkan baseline (ratchet)`)
   for (const p of gerbang.pelanggaran) console.error(`perf-audit GAGAL: ${p.kunci} ${p.jenis}${p.metrik ? ` ${p.metrik}` : ''}${p.terukur !== undefined ? ` ${p.terukur} > ${p.batas}` : ''}${p.pesan ? ` (${p.pesan})` : ''}`)
-  if (!gerbang.ok) process.exit(1)
-  console.log(`perf-audit: gerbang ratchet lulus (${hasil.length} halaman x viewport)`)
+  for (const p of gerbangWaktu.pelanggaran) console.error(`perf-audit GAGAL WAKTU: ${p.kunci ?? '-'} ${p.metrik ?? '-'} ${p.jenis}${p.terukur !== undefined ? ` (${p.terukur} / ${p.batas} ms)` : ''}`)
+  if (!gerbang.ok || !gerbangWaktu.ok) process.exit(1)
+  console.log(`perf-audit: gerbang ratchet lulus (${hasil.length} halaman x viewport); gerbang waktu ${gerbangWaktu.diperiksa}/${gerbangWaktu.diperiksa} lulus`)
 }

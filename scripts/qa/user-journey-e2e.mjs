@@ -174,6 +174,171 @@ try {
         await page.waitForFunction(() => !location.hash.startsWith('#/chatbot'), null, { timeout: 30000 })
         await page.getByRole('button', { name: 'Notifications' }).waitFor({ timeout: 30000 })
       })
+      // Canonical Body entry, not the legacy fitness workspace: use the actual
+      // patient login above, navigate with visible shell links and keep reference
+      // atlas data separate from the patient's own empty/measured record.
+      await step(vp.name, J, 'Body: Home to canonical Your Body with real patient session', async () => {
+        await page.waitForFunction(() => location.hash === '#/' || location.hash === '', null, { timeout: 30000 })
+        await page.locator('nav[aria-label="Home sections"]').waitFor({ state: 'visible', timeout: 60000 })
+        await page.locator('a[href="#/tubuh"]:visible').first().click({ timeout: 30000 })
+        await page.waitForFunction(() => location.hash.split('?')[0] === '#/tubuh', null, { timeout: 30000 })
+        await page.locator('[data-atlas-stage]').waitFor({ state: 'visible', timeout: 90000 })
+        await page.locator('[data-your-systems-board]').waitFor({ state: 'visible', timeout: 60000 })
+        const board = page.locator('[data-your-systems-board]')
+        await board.getByRole('heading', { name: 'Your systems' }).waitFor()
+        const summary = await board.innerText()
+        assert.match(summary, /\d+ of 11 have data/, 'real longitudinal board, not just a shell')
+        if (/0 of 11 have data/.test(summary)) {
+          assert.match(summary, /Nothing you recorded is linked to a body system yet/)
+          assert.equal(await board.locator('[data-system]').count(), 0, 'empty state must not invent readings')
+        }
+        assert.equal(await page.locator('[data-route-error]').count(), 0)
+        assert.ok(await overflowX(page) <= 1, 'Body layout overflow')
+      })
+      await step(vp.name, J, 'Body: selecting an anatomical system updates the actual place and Back restores it', async () => {
+        if (vp.width === 390) await page.locator('[data-atlas-explore]:visible').click({ timeout: 30000 })
+        const system = page.locator('[data-atlas-node-link="system-urinary"]:visible').first()
+        await system.waitFor({ state: 'visible', timeout: 60000 })
+        await system.focus()
+        await page.keyboard.press('Enter')
+        await page.waitForFunction(() => new URLSearchParams(location.hash.split('?')[1] || '').get('node') === 'system-urinary', null, { timeout: 60000 })
+        if (vp.width === 390) {
+          const sheet = page.locator('[data-atlas-sheet]')
+          if (await sheet.getAttribute('data-atlas-sheet') === 'peek') {
+            await sheet.getByRole('button', { name: 'Open the inspector', exact: true }).focus()
+            await page.keyboard.press('Enter')
+            await page.waitForFunction(() => {
+              const sheet = document.querySelector('[data-atlas-sheet]')
+              return sheet && sheet.getAttribute('data-atlas-sheet') !== 'peek'
+            }, null, { timeout: 30000 })
+          }
+        }
+        const facts = page.locator('[data-atlas-key-facts="system-urinary"]')
+        await facts.waitFor({ state: 'visible', timeout: 60000 })
+        await facts.locator('h3').waitFor({ state: 'visible', timeout: 30000 })
+        assert.match(await facts.locator('h3').innerText(), /urinary/i, 'intended reference system, not a fallback')
+        await page.goBack({ waitUntil: 'domcontentloaded' })
+        await page.waitForFunction(() => location.hash === '#/tubuh', null, { timeout: 30000 })
+        await page.locator('[data-atlas-stage]').waitFor({ state: 'visible', timeout: 90000 })
+        await facts.waitFor({ state: 'detached', timeout: 30000 })
+        await page.locator('[data-atlas-node-bar]').waitFor({ state: 'hidden', timeout: 30000 })
+      })
+      await step(vp.name, J, 'Body: full atlas opens and browser Back returns to the same Body entry', async () => {
+        const link = page.getByRole('link', { name: /Open full-screen atlas/ })
+        await link.waitFor({ state: 'visible', timeout: 30000 })
+        assert.equal(await link.count(), 1, 'one full atlas entry, not duplicated')
+        assert.ok(await link.evaluate(el => {
+          const stage = document.querySelector('[data-atlas-stage]')
+          return stage && el.getBoundingClientRect().bottom <= stage.getBoundingClientRect().top + 1
+        }), 'full atlas entry must precede the long stage')
+        // Equivalent to a person scrolling the entry into an unobstructed part
+        // of the viewport; the subsequent pointer click remains a real click.
+        await link.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }))
+        await page.waitForFunction(() => {
+          const el = document.querySelector('[data-body-full-atlas]')
+          if (!el) return false
+          const rect = el.getBoundingClientRect()
+          const x = rect.left + rect.width / 2
+          const y = rect.top + rect.height / 2
+          const hit = document.elementFromPoint(x, y)
+          return rect.width > 0 && rect.height >= 44 && x >= 0 && x < innerWidth && y >= 0 && y < innerHeight && hit && el.contains(hit)
+        }, null, { timeout: 10000 })
+        await link.click({ timeout: 30000 })
+        await page.waitForFunction(() => location.hash.split('?')[0] === '#/body-exposure', null, { timeout: 30000 })
+        await page.locator('[data-atlas-stage]').waitFor({ state: 'visible', timeout: 90000 })
+        assert.equal(await page.locator('[data-route-error]').count(), 0)
+        await page.goBack({ waitUntil: 'domcontentloaded' })
+        await page.waitForFunction(() => location.hash.split('?')[0] === '#/tubuh', null, { timeout: 30000 })
+        await page.locator('[data-your-systems-board]').waitFor({ state: 'visible', timeout: 60000 })
+        assert.ok(await overflowX(page) <= 1, 'Body return layout overflow')
+      })
+      await step(vp.name, J, 'Body: browser Back returns to the actual Home workspace', async () => {
+        await page.goBack({ waitUntil: 'domcontentloaded' })
+        await page.waitForFunction(() => location.hash === '#/' || location.hash === '', null, { timeout: 30000 })
+        await page.locator('nav[aria-label="Home sections"]').waitFor({ state: 'visible', timeout: 60000 })
+      })
+      await step(vp.name, J, 'For You Ask: Enter carries a local draft once, never sends it', async () => {
+        const question = 'F1 synthetic lifestyle question'
+        const sent = []
+        const observe = request => { if ((request.postData() ?? '').includes(question)) sent.push(true) }
+        page.on('request', observe)
+        try {
+          await page.goto(APP + '#/?t=for-you', { waitUntil: 'domcontentloaded' })
+          const ask = page.getByRole('region', { name: 'Ask Panacea', exact: true })
+          const entry = ask.getByRole('textbox', { name: 'Ask Panacea' })
+          await entry.fill(question)
+          await entry.press('Enter')
+          await page.waitForFunction(() => location.hash.split('?')[0] === '#/chatbot', null, { timeout: 30000 })
+          const input = page.getByPlaceholder('Describe your symptoms or medical question…')
+          await page.waitForFunction(q => document.querySelector('textarea[placeholder="Describe your symptoms or medical question…"]')?.value === q, question, { timeout: 60000 })
+          assert.equal(await input.inputValue(), question)
+          assert.equal(await page.evaluate(q => !location.href.includes(q) && !JSON.stringify(history.state).includes(q) && ![localStorage, sessionStorage].some(storage => Array.from({ length: storage.length }, (_, i) => storage.getItem(storage.key(i)) ?? '').some(value => value.includes(q))) && sessionStorage.getItem('pm_chat_draft') === null, question), true)
+          assert.equal(sent.length, 0, 'draft navigation must not send a question')
+          await page.goBack({ waitUntil: 'domcontentloaded' })
+          await entry.waitFor({ state: 'visible', timeout: 30000 })
+          assert.equal(await entry.inputValue(), '')
+          await page.goForward({ waitUntil: 'domcontentloaded' })
+          await input.waitFor({ state: 'visible', timeout: 30000 })
+          assert.equal(await input.inputValue(), '', 'used draft must not replay on Forward')
+          assert.equal(sent.length, 0)
+        } finally { page.off('request', observe) }
+      })
+      await step(vp.name, J, 'For You personal tools: own budget save, blank update and score survive reload correctly', async () => {
+        const note = 'F1 synthetic budget note'
+        // Unowned synthetic legacy bytes must not be adopted or destroyed.
+        await page.evaluate(() => {
+          localStorage.setItem('pm_for_you_budget_note', 'synthetic older note')
+          localStorage.setItem('pm_for_you_score', '17')
+        })
+        await page.goto(APP + '#/?t=for-you', { waitUntil: 'domcontentloaded' })
+        const tools = page.getByRole('region', { name: 'Personal tools' })
+        const budget = tools.getByPlaceholder('Budget note')
+        const openBudget = async () => {
+          if (!(await budget.isVisible())) await tools.locator('summary', { hasText: 'Budget note' }).click()
+          await budget.waitFor({ state: 'visible', timeout: 30000 })
+        }
+        await openBudget()
+        assert.equal(await budget.inputValue(), '', 'unowned legacy note must not be adopted')
+        await budget.fill(note)
+        await tools.getByRole('button', { name: 'Save', exact: true }).click()
+        await tools.getByRole('button', { name: /Saved/ }).waitFor({ timeout: 30000 })
+        await page.reload({ waitUntil: 'domcontentloaded' })
+        await openBudget()
+        assert.equal(await budget.inputValue(), note)
+        await budget.fill('')
+        await tools.getByRole('button', { name: 'Save', exact: true }).click()
+        await tools.getByRole('button', { name: /Saved/ }).waitFor({ timeout: 30000 })
+        await page.reload({ waitUntil: 'domcontentloaded' })
+        await openBudget()
+        assert.equal(await budget.inputValue(), '')
+        assert.equal(await page.evaluate(() => localStorage.getItem('pm_for_you_budget_note')), 'synthetic older note', 'the unowned device-global key must remain unchanged')
+        const slider = tools.getByRole('slider', { name: 'Self-rated daily check-in' })
+        await tools.locator('summary', { hasText: 'Daily check-in' }).click()
+        assert.equal(await slider.inputValue(), '50', 'unowned score must not be adopted')
+        await slider.press('Home')
+        await slider.press('ArrowRight')
+        assert.equal(await slider.inputValue(), '1')
+        await page.reload({ waitUntil: 'domcontentloaded' })
+        await tools.locator('summary', { hasText: 'Daily check-in' }).click()
+        assert.equal(await slider.inputValue(), '1', 'own score survives reload')
+        assert.equal(await page.evaluate(() => localStorage.getItem('pm_for_you_score')), '17', 'unowned device-global score stays unchanged')
+      })
+      await step(vp.name, J, 'Clinical Ask: button carries a draft in the current synthetic patient context', async () => {
+        const question = 'F1 synthetic clinical education question'
+        const sent = []
+        const observe = request => { if ((request.postData() ?? '').includes(question)) sent.push(true) }
+        page.on('request', observe)
+        try {
+          await page.goto(APP + '#/clinical-hub', { waitUntil: 'domcontentloaded' })
+          const ask = page.getByRole('region', { name: 'Ask and record' })
+          await ask.getByRole('textbox', { name: 'Ask Panacea' }).fill(question)
+          await ask.getByRole('button', { name: /Ask/ }).click()
+          await page.waitForFunction(() => location.hash.split('?')[0] === '#/chatbot', null, { timeout: 30000 })
+          await page.waitForFunction(q => document.querySelector('textarea[placeholder="Describe your symptoms or medical question…"]')?.value === q, question, { timeout: 60000 })
+          assert.equal(await page.evaluate(q => !location.href.includes(q) && !JSON.stringify(history.state).includes(q) && ![localStorage, sessionStorage].some(storage => Array.from({ length: storage.length }, (_, i) => storage.getItem(storage.key(i)) ?? '').some(value => value.includes(q))) && sessionStorage.getItem('pm_chat_draft') === null, question), true)
+          assert.equal(sent.length, 0, 'draft navigation must not send a question')
+        } finally { page.off('request', observe) }
+      })
       await step(vp.name, J, 'deep link + refresh mempertahankan sesi', async () => {
         await page.goto(APP + '#/harian', { waitUntil: 'domcontentloaded' })
         await page.reload({ waitUntil: 'domcontentloaded' })
