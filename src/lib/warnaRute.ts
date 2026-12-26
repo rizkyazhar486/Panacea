@@ -1,7 +1,7 @@
 import type { FITUR_DARI_HUB as KatalogHub } from './katalogFitur'
-import { WIDGETS } from './homeWidgets'
-import { NAV_UNTUK_PENGATURAN } from '../data/navPengaturan'
-import { rupa, type Rupa } from './kategoriRupa'
+import { WIDGET_ROUTE_GROUPS } from './widgetRouteGroups.gen.ts'
+import { NAV_UNTUK_PENGATURAN } from '../data/navPengaturan.ts'
+import { rupa, type Rupa } from './kategoriRupa.ts'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Warna sebuah halaman, diturunkan dari alamatnya.
@@ -52,7 +52,8 @@ function bangunPeta(): Map<string, string> {
      jatuh ke "Your Body" dan berwarna sama; kategori widget membedakan
      keduanya. Halaman yang tidak ada di daftar widget tetap memakai grup
      menunya, jadi tidak ada yang kehilangan warna. */
-  for (const w of WIDGETS) m.set(w.ke.split('?')[0], w.kategori)
+  // This build-time projection keeps the full widget cards out of the initial shell.
+  for (const [route, group] of WIDGET_ROUTE_GROUPS) m.set(route, group)
   return m
 }
 
