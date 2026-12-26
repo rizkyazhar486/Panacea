@@ -5,6 +5,8 @@ import { getWorkouts } from '../../lib/workoutStore'
 import { catatLatihanTangan, sesiTangan } from '../../lib/latihanManual'
 import { TrainingAnalyticsPanel } from '../TrainingAnalyticsPanel'
 import { workoutDurationSeconds } from '../../shared/kernel/workoutDurationEvidence'
+import { isRunLabel } from '../../domains/personal-health/engine/workout/runDelta'
+import { RunDelta } from './RunDelta'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Catatan latihan dengan tangan — bentuknya sengaja SAMA dengan catatan harian.
@@ -185,6 +187,7 @@ export function CatatanLatihan() {
               tanggal: new Date(x.mulai).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
               menit: detik === null ? null : Math.round(detik / 60),
               jarakKm: typeof x.jarakKm === 'number' && Number.isFinite(x.jarakKm) && x.jarakKm > 0 ? x.jarakKm : null,
+              paceSec: paceDetik,
               pace: paceDetik !== null ? `${Math.floor(paceDetik / 60)}:${String(paceDetik % 60).padStart(2, '0')}` : null,
               speed: typeof x.kecepatanKmh === 'number' && Number.isFinite(x.kecepatanKmh) && x.kecepatanKmh > 0 ? x.kecepatanKmh : null,
               cadence: typeof x.kadens === 'number' && Number.isFinite(x.kadens) && x.kadens > 0 ? Math.round(x.kadens) : null,
@@ -586,6 +589,14 @@ export function CatatanLatihan() {
               </div>
             ))}
           </div>
+
+          {isRunLabel(ringkas.labelBandingAktivitas) && (
+            <RunDelta
+              key={JSON.stringify(ringkas.bandingAktivitas.slice(0, 2).map((s) => s.id))}
+              latest={ringkas.bandingAktivitas[0]!}
+              previous={ringkas.bandingAktivitas[1]!}
+            />
+          )}
 
           <Prosa kelas="mt-2 text-[9px] leading-relaxed text-neutral-500 dark:text-neutral-400">
             Only sessions with the same normalized activity name are grouped. Route, duration, environment, and session purpose can still differ, so values are shown without ranking or causal interpretation.
