@@ -544,7 +544,7 @@ export function HealthProfile() {
                       `Recovery complete: ${res.mergedFieldsCount} vitals, ${res.historyDaysRecovered} history day(s), ${res.labsRecovered} lab(s), ${res.workoutsRecovered} workout(s), ${res.devicesDiscovered} connected device(s).`,
                     )
                   }}
-                  className="pmd-btn-secondary min-h-[36px] cursor-pointer rounded-xl px-3 py-1.5 text-xs font-semibold"
+                  className="pmd-btn-secondary min-h-11 cursor-pointer rounded-xl px-3 py-1.5 text-xs font-semibold"
                 >
                   Recover logs
                 </button>
@@ -552,7 +552,7 @@ export function HealthProfile() {
                   to="/sync"
                   data-pmd-native="true"
                   style={{ backgroundColor: '#047857', color: '#ffffff' }}
-                  className="inline-flex min-h-[36px] items-center rounded-xl px-3 py-1.5 text-xs font-bold no-underline transition hover:opacity-95"
+                  className="inline-flex min-h-11 items-center rounded-xl px-3 py-1.5 text-xs font-bold no-underline transition hover:opacity-95"
                 >
                   Device Sync Hub →
                 </Link>
@@ -613,10 +613,10 @@ export function HealthProfile() {
                     input.value = ''
                     input.click()
                   }} className="!px-4">Choose export file…</Button>
-                  <button onClick={exportJson} className="pmd-btn-secondary min-h-[38px] cursor-pointer rounded-xl px-4 py-2 text-xs font-bold">Download JSON</button>
-                  <button onClick={exportFhir} className="pmd-btn-secondary min-h-[38px] cursor-pointer rounded-xl px-4 py-2 text-xs font-bold">Download FHIR R4</button>
-                  <button onClick={exportSoapSbar} className="pmd-btn-secondary min-h-[38px] cursor-pointer rounded-xl px-4 py-2 text-xs font-bold">Download Summary</button>
-                  <button onClick={exportCsv} className="pmd-btn-secondary min-h-[38px] cursor-pointer rounded-xl px-4 py-2 text-xs font-bold">Download history CSV</button>
+                  <button onClick={exportJson} className="pmd-btn-secondary min-h-11 cursor-pointer rounded-xl px-4 py-2 text-xs font-bold">Download JSON</button>
+                  <button onClick={exportFhir} className="pmd-btn-secondary min-h-11 cursor-pointer rounded-xl px-4 py-2 text-xs font-bold">Download FHIR R4</button>
+                  <button onClick={exportSoapSbar} className="pmd-btn-secondary min-h-11 cursor-pointer rounded-xl px-4 py-2 text-xs font-bold">Download Summary</button>
+                  <button onClick={exportCsv} className="pmd-btn-secondary min-h-11 cursor-pointer rounded-xl px-4 py-2 text-xs font-bold">Download history CSV</button>
                   {note && <span className="w-full text-xs font-semibold text-emerald-700 dark:text-emerald-300">{note}</span>}
                 </div>
               </AppleCard>

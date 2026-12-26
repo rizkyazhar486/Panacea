@@ -61,5 +61,8 @@ assert.deepEqual([resign.physicalExam.verifiedBy, resign.physicalExam.verifiedBy
 assert.equal(terapkanSimpanRekam(tt, tt, dokter, kini).arsip, undefined)
 console.log('rekamKlinis: tanda tangan tidak dapat dipalsukan, dicap server, versi bertanda tangan diarsipkan')
 
+// Gerbang MD di sisi pembaca pasien: aturan murni, lalu rute HTTP asli.
+await import('./drafUntukPasien.uji.js')
 // A5: real HTTP persisted AI draft and explicit clinician approval boundary.
 await import('./aiDraftApprovalHttp.uji.js')
+await import('./drafUntukPasienHttp.uji.js')

@@ -1,3 +1,4 @@
+import './LabResultReview.css'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Prosa } from '../../components/Prosa'
 import { Link } from 'react-router-dom'
@@ -36,7 +37,7 @@ type Load = { state: 'loading' } | { state: 'error'; message: string } | { state
 
 function statusBadgeTone(status: string, needsReview: boolean): { bg: string; fg: string } {
   if (needsReview || status === 'pending_review') {
-    return { bg: 'rgba(245, 158, 11, 0.14)', fg: '#b45309' }
+    return { bg: 'var(--lab-pending-surface)', fg: 'var(--lab-pending-ink)' }
   }
   if (status === 'reviewed' || status === 'communicated') {
     return { bg: 'var(--accent-brand-soft)', fg: 'var(--accent-brand)' }
@@ -259,6 +260,8 @@ export function LabResultReview() {
           activeTab={statusFilter}
           onChange={setStatusFilter}
           ariaLabel="Filter status hasil lab"
+          idPrefix="lab-results-filter-tab"
+          panelId="lab-results-filter-panel"
         />
       )}
 
@@ -268,7 +271,9 @@ export function LabResultReview() {
         </div>
       )}
 
-      {load.state === 'ready' && rows.length > 0 && visibleRows.length === 0 && (
+      {load.state === 'ready' && rows.length > 0 && (
+        <div id="lab-results-filter-panel" role="tabpanel" aria-labelledby={'lab-results-filter-tab-' + statusFilter} tabIndex={0}>
+      {visibleRows.length === 0 && (
         <div className="pmd-surface-card p-8 text-center text-sm" style={{ color: 'var(--text-secondary)' }}>
           No results in this status filter.
         </div>
@@ -302,7 +307,7 @@ export function LabResultReview() {
               return (
                 <li
                   key={r.id}
-                  className={isDesktop ? 'list-none px-5 py-4 transition-colors hover:bg-black/[0.015] dark:hover:bg-white/[0.02]' : 'pmd-surface-card list-none p-4'}
+                  className={isDesktop ? 'list-none px-5 py-4 transition-colors pmd-lab-row-hover' : 'pmd-surface-card list-none p-4'}
                   style={isDesktop && idx > 0 ? { borderTop: '1px solid var(--separator)' } : undefined}
                 >
                   <div className={isDesktop ? 'grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] items-start gap-4' : 'space-y-3'}>
@@ -367,7 +372,7 @@ export function LabResultReview() {
                       className="mt-4 space-y-3 pt-4"
                       style={{ borderTop: '1px solid var(--separator)' }}
                     >
-                      <div className="grid gap-3 sm:grid-cols-[11rem_1fr]">
+                      <div className="grid gap-3 pmd-lab-communication-grid">
                         <label className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
                           Channel
                           <SearchableSelect
@@ -405,6 +410,8 @@ export function LabResultReview() {
               )
             })}
           </ul>
+        </div>
+      )}
         </div>
       )}
     </section>

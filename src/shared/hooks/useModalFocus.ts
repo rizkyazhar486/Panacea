@@ -6,7 +6,8 @@ const CANDIDATES =
 /** Everything Tab can reach inside `root`, in document order. A radio group counts once, as it does for the browser. */
 export function tabStops(root: HTMLElement): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>(CANDIDATES)).filter((el) => {
-    if (el.tabIndex < 0 || el.getClientRects().length === 0 || el.closest('[inert]')) return false
+    // :disabled also covers inherited fieldset disabling, except the first legend.
+    if (el.matches(':disabled') || el.tabIndex < 0 || el.getClientRects().length === 0 || el.closest('[inert]')) return false
     if (getComputedStyle(el).visibility === 'hidden') return false
     if (el instanceof HTMLInputElement && el.type === 'radio' && el.name && !el.checked) {
       return !root.querySelector(`input[type="radio"][name="${CSS.escape(el.name)}"]:checked`)

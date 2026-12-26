@@ -85,7 +85,7 @@ test('workflow_gagal_tertutup_smoke_bergantung_pada_kredensial_dan_hanya_dispatc
 
 test('staging rejects production aliases and absolute DNS spelling in both roles', () => {
   for (const name of ['STAGING_URL', 'STAGING_API_URL']) {
-    for (const host of ['panaceamed-backend.onrender.com', 'panaceamed.vercel.app', 'rizkyazhar486.github.io', 'PANACEAMED.ID.']) {
+    for (const host of ['panaceamed-backend.onrender.com', 'panaceamed.vercel.app', 'panaceamed.pages.dev', 'rizkyazhar486.github.io', 'PANACEAMED.ID.']) {
       assert.deepEqual(checkStagingEnv({ ...good, [name]: 'https://' + host + '/' }), { ok: false, problems: [name + ': points at production'] })
     }
   }

@@ -4,13 +4,17 @@ import { PanaceaZoneNav } from '../../components/PanaceaZoneNav'
 import { SuperPageCapabilityRail } from '../../components/SuperPageCapabilityRail'
 import { SurfaceDepthNavigator } from '../../components/SurfaceDepthNavigator'
 import { useStore } from '../../lib/store'
-import { PersonalBodyUnifiedSurface } from '../../components/PersonalBodyUnifiedSurface'
 import { SurfaceGuide } from '../../components/SurfaceGuide'
 import { Fold } from '../../shared/ui/Fold'
 import { WhenOpened } from '../../shared/ui/WhenOpened'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
+import { askDraftScope } from '../../shared/hooks/askPanaceaDraft'
+import { useAskPanacea } from '../../shared/hooks/useAskPanacea'
 import { readUnifiedLocalVitals } from '../../domains/identity/localRecovery'
+import './ClinicalHub.css'
 
+// The 3D body brings three.js and its model loaders. Imported directly, the whole page stayed empty until they arrived.
+const PersonalBodyUnifiedSurface = lazy(() => import('../../components/PersonalBodyUnifiedSurface'))
 const ClinicalPatientContext = lazy(() => import('../../components/ClinicalPatientContext').then((m) => ({ default: m.ClinicalPatientContext })))
 const LabPasienUntukDokter = lazy(() => import('../../components/LabPasienUntukDokter').then((m) => ({ default: m.LabPasienUntukDokter })))
 const StudiValidasiKlinis = lazy(() => import('../../components/StudiValidasiKlinis').then((m) => ({ default: m.StudiValidasiKlinis })))
@@ -90,7 +94,7 @@ const REFERENCE_LINKS = [
 export function ClinicalHub() {
   const { account, activePatient, state } = useStore()
   const [calculator, setCalculator] = useState<Calculator>('bmi')
-  const [question, setQuestion] = useState('')
+  const ask = useAskPanacea(askDraftScope(account, activePatient?.id))
   const [weight, setWeight] = useState('')
   const [height, setHeight] = useState('')
   const [sbp, setSbp] = useState('')
@@ -151,11 +155,6 @@ export function ClinicalHub() {
     return 'IN RANGE'
   }, [high, lab, low])
 
-  const handoffQuestion = () => {
-    const draft = question.trim()
-    if (draft) window.sessionStorage.setItem('pm_chat_draft', draft)
-  }
-
   return (
     // `dark` bukan hiasan di sini. Permukaan ini memang ruang komando gelap
     // apa pun tema aplikasinya, sementara tema aplikasi bisa saja terang —
@@ -177,25 +176,26 @@ export function ClinicalHub() {
         />
 
         <section aria-label="Ask and record" className="border-b border-white/10 pb-8">
-          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_96px]">
+          <form onSubmit={ask.submit} className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_96px]">
             <label className="flex min-h-[52px] items-center gap-3 border-b border-white/20 px-1 focus-within:border-white/70">
               <span className="text-white/38" aria-hidden>✦</span>
               <span className="sr-only">Ask Panacea</span>
               <input
-                value={question}
-                onChange={(event) => setQuestion(event.target.value)}
+                value={ask.value}
+                onChange={(event) => ask.change(event.target.value)}
                 placeholder="Ask Panacea"
                 className="min-w-0 flex-1 bg-transparent text-sm font-semibold outline-none placeholder:text-white/30"
               />
             </label>
-            <Link
-              to="/chatbot"
-              onClick={handoffQuestion}
+            <button
+              type="submit"
+              data-pmd-native="true"
               className="grid min-h-[52px] place-items-center rounded-full bg-white px-4 text-xs font-black text-black transition active:scale-[.98]"
             >
               Ask →
-            </Link>
-          </div>
+            </button>
+            {ask.error && <p role="status" className="text-sm text-white/80 sm:col-span-2">Choose a patient context and try again. Your question has not been sent.</p>}
+          </form>
 
           <nav className="mt-4 grid grid-cols-2 gap-x-5 sm:grid-cols-6" aria-label="Primary clinical actions">
             {PRIMARY_ACTIONS.map((item) => (
@@ -212,7 +212,7 @@ export function ClinicalHub() {
           {(account?.role === 'dokter' || account?.isOwner) && (
             <Link
               to="/doctor-review"
-              className="mt-4 flex min-h-[48px] items-center justify-between border-y border-white/10 text-xs font-black text-emerald-200/80 transition hover:text-emerald-100"
+              className="mt-4 flex min-h-[48px] items-center justify-between border-y border-white/10 text-xs font-black text-emerald-200 transition hover:text-emerald-100"
             >
               <span>Doctor Review Checklist</span>
               <span aria-hidden>→</span>
@@ -221,7 +221,7 @@ export function ClinicalHub() {
           {(account?.role === 'dokter' || account?.isOwner) && (
             <Link
               to="/doctor-review/lab-results"
-              className="flex min-h-[48px] items-center justify-between border-b border-white/10 text-xs font-black text-emerald-200/80 transition hover:text-emerald-100"
+              className="flex min-h-[48px] items-center justify-between border-b border-white/10 text-xs font-black text-emerald-200 transition hover:text-emerald-100"
             >
               <span>Lab Result Review</span>
               <span aria-hidden>→</span>
@@ -230,7 +230,7 @@ export function ClinicalHub() {
           {(account?.role === 'dokter' || account?.isOwner) && (
             <Link
               to="/doctor-review/body"
-              className="flex min-h-[48px] items-center justify-between border-b border-white/10 text-xs font-black text-emerald-200/80 transition hover:text-emerald-100"
+              className="flex min-h-[48px] items-center justify-between border-b border-white/10 text-xs font-black text-emerald-200 transition hover:text-emerald-100"
             >
               <span>Body Structure Review</span>
               <span aria-hidden>→</span>
@@ -410,7 +410,9 @@ export function ClinicalHub() {
         />
         </Fold>
 
-        <PersonalBodyUnifiedSurface compact defaultFocus="clinical" shareable={false} cameraCapture={false} />
+        <Suspense fallback={<div className="min-h-[80px] py-4 text-xs text-white/60 lg:min-h-[420px]">Loading 3D body…</div>}>
+          <PersonalBodyUnifiedSurface compact defaultFocus="clinical" shareable={false} cameraCapture={false} />
+        </Suspense>
 
         <Fold label="Visual Atlas">
           <WhenOpened>
@@ -486,7 +488,7 @@ export function ClinicalHub() {
         </nav>
       </main>
 
-      <Fold label="Capabilities"><SuperPageCapabilityRail domain="clinical" initialLimit={28} /></Fold>
+      <Fold label="Capabilities" className="pmd-clinical-capabilities-fold"><SuperPageCapabilityRail domain="clinical" initialLimit={28} /></Fold>
     </div>
   )
 }

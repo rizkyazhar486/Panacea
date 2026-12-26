@@ -108,10 +108,10 @@ export function ForYouDailyStack() {
             : 'No wearable readings recorded yet — connect a monitor in Body or enter Health Data.'}
         </span>
         <div className="flex items-center gap-3">
-          <Link to="/fitness?t=body-exposure" className="font-bold text-emerald-700 transition hover:text-emerald-900 dark:text-emerald-300 dark:hover:text-white">
+          <Link to="/fitness?t=body-exposure" className="inline-flex min-h-[44px] min-w-[44px] items-center font-bold text-emerald-700 transition hover:text-emerald-900 dark:text-emerald-300 dark:hover:text-white">
             Wearables →
           </Link>
-          <Link to="/emergency" className="font-bold text-rose-600 transition hover:text-rose-800 dark:text-rose-300 dark:hover:text-white">
+          <Link to="/emergency" className="inline-flex min-h-[44px] min-w-[44px] items-center font-bold text-rose-600 transition hover:text-rose-800 dark:text-rose-300 dark:hover:text-white">
             Emergency 118/119 →
           </Link>
         </div>

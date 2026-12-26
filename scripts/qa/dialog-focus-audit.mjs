@@ -7,6 +7,7 @@
 //   node scripts/qa/dialog-focus-audit.mjs        (same env as keyboard-audit.mjs)
 //   QA_SABOTASE=1 swallows the Tab key before the app sees it, so the run has to fail: proof that step 2 can fail.
 import { writeFileSync } from 'node:fs'
+import { fieldsetFocusAudit } from './dialog-focus-fieldset.mjs'
 const pw = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const chromium = pw.chromium ?? pw.default.chromium
 const API = process.env.QA_API || 'http://127.0.0.1:18790'
@@ -29,6 +30,7 @@ const session = JSON.stringify({ loginAt: Date.now(), account: { email, name: 'D
 const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, headless: true, args: ['--no-sandbox'] })
 const results = []
 try {
+  if (!SABOTAGE) results.push(...await fieldsetFocusAudit(browser))
   for (const screen of SABOTAGE ? SCREENS.slice(1) : SCREENS) {
     const ctx = await browser.newContext({ viewport: { width: screen.width, height: screen.height }, colorScheme: 'light', reducedMotion: 'reduce' })
     await ctx.addInitScript(([s, t, sabotage]) => {
