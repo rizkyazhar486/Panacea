@@ -646,5 +646,680 @@
     ],
     "method": "Both investigations pre-registered six contexts, 3 alternating cold pairs, same runner and synthetic API; 4x mobile/1x desktop CPU, 2500 ms settle, separate candidate profiles. Raw artifact references are exact. Shared API warm-state, runner/CPU variation and blocking external/model requests differ from official timing. No absolute or field claim.",
     "disposition": "Temporary paired measurement code retired after both artifacts; original strict official timing/resource gates, native regression and permanent failure-only profiler remain active. F2 REPORTED; no status promotion."
+  },
+  "dec26ReproducibilityFollowup": {
+    "status": "DIAGNOSTIC_ONLY_NOT_ACCEPTANCE",
+    "baselineMain": "6e10b3e2256531ed19fe3b9adaf6991dd113fb03",
+    "knownFailures": {
+      "f1EvidenceHead": "e88f2846868298f6f89df6a46d66be66d86056f1",
+      "run": 51863285024,
+      "attempts": [
+        {
+          "job": 160343031846,
+          "artifact": 17878009832,
+          "tbtMs": [
+            239,
+            240,
+            247,
+            222
+          ],
+          "validSamples": 60,
+          "budgetsPassed": 32
+        },
+        {
+          "job": 160353582537,
+          "artifact": 17880334098,
+          "tbtMs": [
+            210,
+            252,
+            226,
+            240
+          ],
+          "validSamples": 60,
+          "budgetsPassed": 32
+        }
+      ],
+      "contextOrder": [
+        "landing mobile",
+        "Home mobile",
+        "Harian mobile",
+        "Chatbot desktop"
+      ],
+      "limitMs": 200,
+      "result": "Both measured red, one bounded reproducibility repeat exhausted, no further unchanged retry."
+    },
+    "method": "Local Chromium 1187, paired alternate cold contexts, 5 pairs per context, same synthetic loopback API and equivalent fresh synthetic accounts, 4x mobile CPU/1x desktop, 2500ms settle, original perf collector + TBT/CLS functions, external requests blocked equally. Sparse build omits unrelated public assets; not CI or real-device evidence.",
+    "experiments": [
+      {
+        "variant": "visual-first-only",
+        "valid": 40,
+        "total": 40,
+        "summary": [
+          {
+            "context": "landing-anonim",
+            "variants": {
+              "base": {
+                "n": 5,
+                "lcpMs": {
+                  "median": 740,
+                  "maks": 888,
+                  "n": 5
+                },
+                "tbtMs": {
+                  "median": 144,
+                  "maks": 279,
+                  "n": 5
+                },
+                "cls": {
+                  "median": 0,
+                  "maks": 0,
+                  "n": 5
+                },
+                "bytesJs": {
+                  "median": 211189,
+                  "maks": 211189,
+                  "n": 5
+                },
+                "requests": {
+                  "median": 23,
+                  "maks": 24,
+                  "n": 5
+                }
+              },
+              "candidate": {
+                "n": 5,
+                "lcpMs": {
+                  "median": 672,
+                  "maks": 824,
+                  "n": 5
+                },
+                "tbtMs": {
+                  "median": 121,
+                  "maks": 279,
+                  "n": 5
+                },
+                "cls": {
+                  "median": 0,
+                  "maks": 0,
+                  "n": 5
+                },
+                "bytesJs": {
+                  "median": 211367,
+                  "maks": 211367,
+                  "n": 5
+                },
+                "requests": {
+                  "median": 23,
+                  "maks": 24,
+                  "n": 5
+                }
+              }
+            }
+          },
+          {
+            "context": "beranda-pasien",
+            "variants": {
+              "base": {
+                "n": 5,
+                "lcpMs": {
+                  "median": 964,
+                  "maks": 1064,
+                  "n": 5
+                },
+                "tbtMs": {
+                  "median": 320,
+                  "maks": 349,
+                  "n": 5
+                },
+                "cls": {
+                  "median": 0.062173581411667435,
+                  "maks": 0.062173581411667435,
+                  "n": 5
+                },
+                "bytesJs": {
+                  "median": 303956,
+                  "maks": 303956,
+                  "n": 5
+                },
+                "requests": {
+                  "median": 66,
+                  "maks": 67,
+                  "n": 5
+                }
+              },
+              "candidate": {
+                "n": 5,
+                "lcpMs": {
+                  "median": 920,
+                  "maks": 1076,
+                  "n": 5
+                },
+                "tbtMs": {
+                  "median": 290,
+                  "maks": 301,
+                  "n": 5
+                },
+                "cls": {
+                  "median": 0.062173581411667435,
+                  "maks": 0.062173581411667435,
+                  "n": 5
+                },
+                "bytesJs": {
+                  "median": 304134,
+                  "maks": 304134,
+                  "n": 5
+                },
+                "requests": {
+                  "median": 66,
+                  "maks": 67,
+                  "n": 5
+                }
+              }
+            }
+          },
+          {
+            "context": "harian",
+            "variants": {
+              "base": {
+                "n": 5,
+                "lcpMs": {
+                  "median": 816,
+                  "maks": 916,
+                  "n": 5
+                },
+                "tbtMs": {
+                  "median": 232,
+                  "maks": 302,
+                  "n": 5
+                },
+                "cls": {
+                  "median": 0.003195795647645968,
+                  "maks": 0.003195795647645968,
+                  "n": 5
+                },
+                "bytesJs": {
+                  "median": 236918,
+                  "maks": 236918,
+                  "n": 5
+                },
+                "requests": {
+                  "median": 42,
+                  "maks": 42,
+                  "n": 5
+                }
+              },
+              "candidate": {
+                "n": 5,
+                "lcpMs": {
+                  "median": 848,
+                  "maks": 888,
+                  "n": 5
+                },
+                "tbtMs": {
+                  "median": 257,
+                  "maks": 280,
+                  "n": 5
+                },
+                "cls": {
+                  "median": 0.003195795647645968,
+                  "maks": 0.003195795647645968,
+                  "n": 5
+                },
+                "bytesJs": {
+                  "median": 237096,
+                  "maks": 237096,
+                  "n": 5
+                },
+                "requests": {
+                  "median": 42,
+                  "maks": 42,
+                  "n": 5
+                }
+              }
+            }
+          },
+          {
+            "context": "chatbot",
+            "variants": {
+              "base": {
+                "n": 5,
+                "lcpMs": {
+                  "median": 104,
+                  "maks": 108,
+                  "n": 5
+                },
+                "tbtMs": {
+                  "median": 31,
+                  "maks": 83,
+                  "n": 5
+                },
+                "cls": {
+                  "median": 0.0008839626736111111,
+                  "maks": 0.0008839626736111111,
+                  "n": 5
+                },
+                "bytesJs": {
+                  "median": 252804,
+                  "maks": 252804,
+                  "n": 5
+                },
+                "requests": {
+                  "median": 51,
+                  "maks": 52,
+                  "n": 5
+                }
+              },
+              "candidate": {
+                "n": 5,
+                "lcpMs": {
+                  "median": 100,
+                  "maks": 116,
+                  "n": 5
+                },
+                "tbtMs": {
+                  "median": 29,
+                  "maks": 110,
+                  "n": 5
+                },
+                "cls": {
+                  "median": 0.0008839626736111111,
+                  "maks": 0.0008839626736111111,
+                  "n": 5
+                },
+                "bytesJs": {
+                  "median": 252982,
+                  "maks": 252982,
+                  "n": 5
+                },
+                "requests": {
+                  "median": 52,
+                  "maks": 53,
+                  "n": 5
+                }
+              }
+            }
+          }
+        ],
+        "sampleColumns": [
+          "context",
+          "pair",
+          "variant",
+          "lcpMs",
+          "tbtMs",
+          "cls",
+          "bytesJs",
+          "requests",
+          "featureResources"
+        ],
+        "samples": [
+          ["landing-anonim",1,"base",740,205,0,211189,23,null],
+          ["landing-anonim",1,"candidate",696,121,0,211367,23,null],
+          ["landing-anonim",2,"candidate",664,136,0,211367,23,null],
+          ["landing-anonim",2,"base",888,279,0,211189,24,null],
+          ["landing-anonim",3,"base",660,129,0,211189,23,null],
+          ["landing-anonim",3,"candidate",824,279,0,211367,23,null],
+          ["landing-anonim",4,"candidate",624,94,0,211367,24,null],
+          ["landing-anonim",4,"base",728,136,0,211189,23,null],
+          ["landing-anonim",5,"base",796,144,0,211189,23,null],
+          ["landing-anonim",5,"candidate",672,111,0,211367,24,null],
+          ["beranda-pasien",1,"base",964,320,0.062173581411667435,303956,66,null],
+          ["beranda-pasien",1,"candidate",912,266,0.062173581411667435,304134,67,null],
+          ["beranda-pasien",2,"candidate",892,292,0.062173581411667435,304134,66,null],
+          ["beranda-pasien",2,"base",888,295,0.062173581411667435,303956,67,null],
+          ["beranda-pasien",3,"base",1044,349,0.062173581411667435,303956,66,null],
+          ["beranda-pasien",3,"candidate",1076,301,0.062173581411667435,304134,66,null],
+          ["beranda-pasien",4,"candidate",920,249,0.062173581411667435,304134,66,null],
+          ["beranda-pasien",4,"base",820,207,0.062173581411667435,303956,66,null],
+          ["beranda-pasien",5,"base",1064,335,0.062173581411667435,303956,66,null],
+          ["beranda-pasien",5,"candidate",976,290,0.062173581411667435,304134,66,null],
+          ["harian",1,"base",716,140,0.003195795647645968,236918,42,null],
+          ["harian",1,"candidate",848,231,0.003195795647645968,237096,42,null],
+          ["harian",2,"candidate",848,276,0.003195795647645968,237096,42,null],
+          ["harian",2,"base",816,232,0.003195795647645968,236918,42,null],
+          ["harian",3,"base",720,203,0.003195795647645968,236918,42,null],
+          ["harian",3,"candidate",888,280,0.003195795647645968,237096,42,null],
+          ["harian",4,"candidate",792,257,0.003195795647645968,237096,42,null],
+          ["harian",4,"base",916,302,0.003195795647645968,236918,42,null],
+          ["harian",5,"base",848,242,0.003195795647645968,236918,42,null],
+          ["harian",5,"candidate",772,188,0.003195795647645968,237096,42,null],
+          ["chatbot",1,"base",108,83,0.0008839626736111111,252804,51,null],
+          ["chatbot",1,"candidate",116,29,0.0008839626736111111,252982,52,null],
+          ["chatbot",2,"candidate",88,4,0.0008839626736111111,252982,51,null],
+          ["chatbot",2,"base",104,4,0.0008839626736111111,252804,51,null],
+          ["chatbot",3,"base",104,31,0.0008839626736111111,252804,51,null],
+          ["chatbot",3,"candidate",100,12,0.0008839626736111111,252982,52,null],
+          ["chatbot",4,"candidate",88,47,0.0008839626736111111,252982,51,null],
+          ["chatbot",4,"base",92,18,0.0008839626736111111,252804,52,null],
+          ["chatbot",5,"base",108,35,0.0008839626736111111,252804,52,null],
+          ["chatbot",5,"candidate",116,110,0.0008839626736111111,252982,53,null]
+        ]
+      },
+      {
+        "variant": "visual-first-plus-catalog-separation",
+        "valid": 40,
+        "total": 40,
+        "summary": [
+          {
+            "context": "landing-anonim",
+            "variants": {
+              "base": {
+                "n": 5,
+                "lcpMs": {
+                  "median": 736,
+                  "maks": 900,
+                  "n": 5
+                },
+                "tbtMs": {
+                  "median": 153,
+                  "maks": 214,
+                  "n": 5
+                },
+                "cls": {
+                  "median": 0,
+                  "maks": 0,
+                  "n": 5
+                },
+                "bytesJs": {
+                  "median": 211189,
+                  "maks": 211189,
+                  "n": 5
+                },
+                "requests": {
+                  "median": 24,
+                  "maks": 24,
+                  "n": 5
+                }
+              },
+              "candidate": {
+                "n": 5,
+                "lcpMs": {
+                  "median": 744,
+                  "maks": 812,
+                  "n": 5
+                },
+                "tbtMs": {
+                  "median": 153,
+                  "maks": 191,
+                  "n": 5
+                },
+                "cls": {
+                  "median": 0,
+                  "maks": 0,
+                  "n": 5
+                },
+                "bytesJs": {
+                  "median": 211344,
+                  "maks": 211344,
+                  "n": 5
+                },
+                "requests": {
+                  "median": 23,
+                  "maks": 24,
+                  "n": 5
+                }
+              }
+            }
+          },
+          {
+            "context": "beranda-pasien",
+            "variants": {
+              "base": {
+                "n": 5,
+                "lcpMs": {
+                  "median": 1008,
+                  "maks": 1100,
+                  "n": 5
+                },
+                "tbtMs": {
+                  "median": 330,
+                  "maks": 373,
+                  "n": 5
+                },
+                "cls": {
+                  "median": 0.062173581411667435,
+                  "maks": 0.062173581411667435,
+                  "n": 5
+                },
+                "bytesJs": {
+                  "median": 303956,
+                  "maks": 303956,
+                  "n": 5
+                },
+                "requests": {
+                  "median": 66,
+                  "maks": 67,
+                  "n": 5
+                }
+              },
+              "candidate": {
+                "n": 5,
+                "lcpMs": {
+                  "median": 840,
+                  "maks": 1012,
+                  "n": 5
+                },
+                "tbtMs": {
+                  "median": 236,
+                  "maks": 436,
+                  "n": 5
+                },
+                "cls": {
+                  "median": 0.062173581411667435,
+                  "maks": 0.062173581411667435,
+                  "n": 5
+                },
+                "bytesJs": {
+                  "median": 301910,
+                  "maks": 301910,
+                  "n": 5
+                },
+                "requests": {
+                  "median": 66,
+                  "maks": 66,
+                  "n": 5
+                }
+              }
+            }
+          },
+          {
+            "context": "harian",
+            "variants": {
+              "base": {
+                "n": 5,
+                "lcpMs": {
+                  "median": 832,
+                  "maks": 880,
+                  "n": 5
+                },
+                "tbtMs": {
+                  "median": 250,
+                  "maks": 297,
+                  "n": 5
+                },
+                "cls": {
+                  "median": 0.003195795647645968,
+                  "maks": 0.003195795647645968,
+                  "n": 5
+                },
+                "bytesJs": {
+                  "median": 236918,
+                  "maks": 236918,
+                  "n": 5
+                },
+                "requests": {
+                  "median": 42,
+                  "maks": 43,
+                  "n": 5
+                }
+              },
+              "candidate": {
+                "n": 5,
+                "lcpMs": {
+                  "median": 772,
+                  "maks": 876,
+                  "n": 5
+                },
+                "tbtMs": {
+                  "median": 216,
+                  "maks": 247,
+                  "n": 5
+                },
+                "cls": {
+                  "median": 0.003195795647645968,
+                  "maks": 0.003195795647645968,
+                  "n": 5
+                },
+                "bytesJs": {
+                  "median": 237085,
+                  "maks": 237085,
+                  "n": 5
+                },
+                "requests": {
+                  "median": 42,
+                  "maks": 43,
+                  "n": 5
+                }
+              }
+            }
+          },
+          {
+            "context": "chatbot",
+            "variants": {
+              "base": {
+                "n": 5,
+                "lcpMs": {
+                  "median": 104,
+                  "maks": 116,
+                  "n": 5
+                },
+                "tbtMs": {
+                  "median": 16,
+                  "maks": 82,
+                  "n": 5
+                },
+                "cls": {
+                  "median": 0.0008839626736111111,
+                  "maks": 0.0008839626736111111,
+                  "n": 5
+                },
+                "bytesJs": {
+                  "median": 252804,
+                  "maks": 252804,
+                  "n": 5
+                },
+                "requests": {
+                  "median": 52,
+                  "maks": 54,
+                  "n": 5
+                }
+              },
+              "candidate": {
+                "n": 5,
+                "lcpMs": {
+                  "median": 100,
+                  "maks": 104,
+                  "n": 5
+                },
+                "tbtMs": {
+                  "median": 8,
+                  "maks": 40,
+                  "n": 5
+                },
+                "cls": {
+                  "median": 0.0008839626736111111,
+                  "maks": 0.0008839626736111111,
+                  "n": 5
+                },
+                "bytesJs": {
+                  "median": 252973,
+                  "maks": 252973,
+                  "n": 5
+                },
+                "requests": {
+                  "median": 51,
+                  "maks": 53,
+                  "n": 5
+                }
+              }
+            }
+          }
+        ],
+        "sampleColumns": [
+          "context",
+          "pair",
+          "variant",
+          "lcpMs",
+          "tbtMs",
+          "cls",
+          "bytesJs",
+          "requests",
+          "featureResources"
+        ],
+        "samples": [
+          ["landing-anonim",1,"base",900,214,0,211189,24,[]],
+          ["landing-anonim",1,"candidate",728,141,0,211344,24,[]],
+          ["landing-anonim",2,"candidate",744,191,0,211344,23,[]],
+          ["landing-anonim",2,"base",832,153,0,211189,23,[]],
+          ["landing-anonim",3,"base",708,118,0,211189,24,[]],
+          ["landing-anonim",3,"candidate",812,153,0,211344,23,[]],
+          ["landing-anonim",4,"candidate",668,108,0,211344,23,[]],
+          ["landing-anonim",4,"base",688,123,0,211189,24,[]],
+          ["landing-anonim",5,"base",736,168,0,211189,23,[]],
+          ["landing-anonim",5,"candidate",744,185,0,211344,24,[]],
+          ["beranda-pasien",1,"base",908,274,0.062173581411667435,303956,67,["featureMap-CkC3FnnU.js"]
+          ],
+          ["beranda-pasien",1,"candidate",768,263,0.062173581411667435,301910,66,["featureVisual-BoyRqf7y.js"]
+          ],
+          ["beranda-pasien",2,"candidate",840,221,0.062173581411667435,301910,66,["featureVisual-BoyRqf7y.js"]
+          ],
+          ["beranda-pasien",2,"base",1008,252,0.062173581411667435,303956,66,["featureMap-CkC3FnnU.js"]
+          ],
+          ["beranda-pasien",3,"base",1100,373,0.062173581411667435,303956,66,["featureMap-CkC3FnnU.js"]
+          ],
+          ["beranda-pasien",3,"candidate",920,222,0.062173581411667435,301910,66,["featureVisual-BoyRqf7y.js"]
+          ],
+          ["beranda-pasien",4,"candidate",836,236,0.062173581411667435,301910,66,["featureVisual-BoyRqf7y.js"]
+          ],
+          ["beranda-pasien",4,"base",1008,330,0.062173581411667435,303956,66,["featureMap-CkC3FnnU.js"]
+          ],
+          ["beranda-pasien",5,"base",1020,332,0.062173581411667435,303956,66,["featureMap-CkC3FnnU.js"]
+          ],
+          ["beranda-pasien",5,"candidate",1012,436,0.062173581411667435,301910,66,["featureVisual-BoyRqf7y.js"]
+          ],
+          ["harian",1,"base",880,236,0.003195795647645968,236918,43,[]],
+          ["harian",1,"candidate",876,247,0.003195795647645968,237085,43,[]],
+          ["harian",2,"candidate",808,244,0.003195795647645968,237085,42,[]],
+          ["harian",2,"base",872,297,0.003195795647645968,236918,42,[]],
+          ["harian",3,"base",832,215,0.003195795647645968,236918,42,[]],
+          ["harian",3,"candidate",728,186,0.003195795647645968,237085,42,[]],
+          ["harian",4,"candidate",772,216,0.003195795647645968,237085,42,[]],
+          ["harian",4,"base",780,252,0.003195795647645968,236918,42,[]],
+          ["harian",5,"base",808,250,0.003195795647645968,236918,42,[]],
+          ["harian",5,"candidate",760,209,0.003195795647645968,237085,42,[]],
+          ["chatbot",1,"base",92,82,0.0008839626736111111,252804,51,[]],
+          ["chatbot",1,"candidate",104,8,0.0008839626736111111,252973,51,[]],
+          ["chatbot",2,"candidate",104,15,0.0008839626736111111,252973,51,[]],
+          ["chatbot",2,"base",116,3,0.0008839626736111111,252804,52,[]],
+          ["chatbot",3,"base",104,10,0.0008839626736111111,252804,51,[]],
+          ["chatbot",3,"candidate",100,4,0.0008839626736111111,252973,50,[]],
+          ["chatbot",4,"candidate",100,7,0.0008839626736111111,252973,51,[]],
+          ["chatbot",4,"base",104,18,0.0008839626736111111,252804,54,[]],
+          ["chatbot",5,"base",108,16,0.0008839626736111111,252804,52,[]],
+          ["chatbot",5,"candidate",96,40,0.0008839626736111111,252973,53,[]]
+        ]
+      }
+    ],
+    "nativeRequestGraph": {
+      "baselineHomeCatalogRequests": "5/5 cold samples",
+      "combinedHomeCatalogRequests": "0/5 cold samples",
+      "combinedHomeHelperRequests": "5/5 cold samples",
+      "nativeOrbitLoads": "2/2 at 390 and 1440; Explore search worked before full catalog on demand",
+      "persistedNativeFixture": "home-hero-visibility.fixture.mjs baseline 0/8 vs candidate 8/8; original atlas initial/retention/request checks 8/8 both; Explore deferral 0/2 vs 2/2 and full orbit positive 2/2 both"
+    },
+    "limitations": [
+      "v43-only timing mixed, Harian median rose 232→257; do not claim broad gain.",
+      "Combined median Home 330→236, Harian 250→216 still exceed 200; Home worst 373→436. Landing median unchanged. No claim of stable target, causal isolation or clinical/production readiness.",
+      "Exact CI remains mandatory; no test budget, sample count, timing gate or acceptance threshold changed."
+    ]
   }
 }
