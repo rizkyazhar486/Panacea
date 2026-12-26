@@ -222,7 +222,7 @@ try {
   type Who = 'alice' | 'doctor' | 'owner'
   const groupRoutes = new Set<string>()
   for (const file of sources(join(serverRoot, 'src'))) {
-    for (const m of readFileSync(file, 'utf8').matchAll(/app\.(get|post|put|patch|delete)\('(\/api\/(?:clinical|referrals|care|reminders|applications|genomics|health-series|lab-results|lab-log|clinician|keadaan-longitudinal|health-alerts|health-profile|health-sync|health-webhook|settings|second-opinion|owner\/staff[a-z-]*|audit|doctors|orchestration|visits|scientific-models)(?:\/[^']*)?)'/g)) groupRoutes.add(`${m[1]!.toUpperCase()} ${m[2]}`)
+    for (const m of readFileSync(file, 'utf8').matchAll(/app\.(get|post|put|patch|delete)\('(\/api\/(?:clinical|safety-events|safety-obligations|referrals|care|reminders|applications|genomics|health-series|lab-results|lab-log|clinician|keadaan-longitudinal|health-alerts|health-profile|health-sync|health-webhook|settings|second-opinion|owner\/staff[a-z-]*|audit|doctors|orchestration|visits|scientific-models)(?:\/[^']*)?)'/g)) groupRoutes.add(`${m[1]!.toUpperCase()} ${m[2]}`)
   }
   assert.ok(groupRoutes.size >= 100, `the route scanner must see the real route groups (saw ${groupRoutes.size})`)
   const mk = (tag: string) => `rg-${tag}-marker`
@@ -239,6 +239,8 @@ try {
     ['doctor', 'GET /api/clinical/spatial-findings/item/:id'], ['doctor', 'GET /api/clinical/spatial-findings/:patientId'], ['doctor', 'PATCH /api/clinical/spatial-findings/:id', (t) => ({ anatomicalEntity: mk(`${t}e`), slicePlaneSummary: mk(`${t}s`) })], ['doctor', 'POST /api/clinical/spatial-findings', (t) => ({ patientId: mk(t), modality: 'CT', coordinateFrame: 'dicom_lps', voxelCoord: [1, 1, 1], patientCoordMm: [1, 2, 3], slicePlaneSummary: mk(`${t}s`), labelNama: mk(`${t}l`), voxelCount: 8, meanIntensity: 50 })], ['doctor', 'PATCH /api/clinical/spatial-findings/:id/review', (t) => ({ verdict: 'verified', clinicianNote: mk(`${t}n`) })],
     ['doctor', 'POST /api/referrals', (t) => ({ patientId: patientId, kind: 'lab', reason: mk(t), toFacility: mk(`${t}f`) })], ['doctor', 'GET /api/referrals'], ['doctor', 'GET /api/referrals/:id'],
     ['doctor', 'POST /api/referrals/:id/advance', (t) => ({ to: 'accepted', returnNote: mk(t), closeReason: mk(`${t}c`) })],
+    ['doctor', 'POST /api/safety-events', (t) => ({ patientId, findings: mk(t), rationale: mk(`${t}r`), requiredResponse: mk(`${t}q`) })], ['doctor', 'GET /api/safety-events'], ['doctor', 'GET /api/safety-events/:id'], ['doctor', 'GET /api/safety-obligations'],
+    ['doctor', 'POST /api/safety-events/:id/advance', (t) => ({ to: 'dismissed', dismissal: { rationale: mk(t) } })], ['doctor', 'POST /api/safety-events/:id/entries', (t) => ({ kind: 'note', text: mk(t) })], ['doctor', 'POST /api/safety-events/:id/assign', (t) => ({ ownerId: mk(t), reason: mk(`${t}r`) })],
     ['alice', 'GET /api/care/plans'], ['alice', 'POST /api/care/reports', (t) => ({ planId: mk(t), answers: [{ question: 'q', answer: mk(`${t}a`) }], note: mk(`${t}n`) })],
     ['alice', 'GET /api/reminders'], ['alice', 'POST /api/reminders', (t) => ({ medName: mk(t), dose: mk(`${t}d`), timeOfDay: '08:00' })], ['alice', 'PATCH /api/reminders/:id', (t) => ({ medName: mk(t), dose: mk(`${t}d`) })],
     ['alice', 'DELETE /api/reminders/:id'],
@@ -253,7 +255,7 @@ try {
     ['alice', 'DELETE /api/health-series'],
     ['alice', 'GET /api/lab-results'], ['alice', 'GET /api/lab-results/:id'], ['alice', 'GET /api/lab-results/metrics'],
     ['alice', 'POST /api/lab-results', (t) => ({ patientId: mk(t), item: { name: mk(`${t}n`), valueText: mk(`${t}v`), collectedAt: '2026-01-01' }, source: 'lab-intake' })],
-    ['alice', 'POST /api/lab-results/:id/advance', (t) => ({ to: 'pending_review', communication: mk(t) })],
+    ['alice', 'POST /api/lab-results/:id/critical', (t) => ({ basis: mk(t) })], ['alice', 'POST /api/lab-results/:id/advance', (t) => ({ to: 'pending_review', communication: mk(t) })],
     ['alice', 'GET /api/lab-log'], ['alice', 'GET /api/lab-log/fhir'], ['alice', 'GET /api/lab-log/shares'],
     ['alice', 'POST /api/lab-log/shares', (t) => ({ dokterEmail: `${mk(t)}@localhost.test`, hari: 7 })], ['alice', 'DELETE /api/lab-log/shares/:id'],
     ['alice', 'PUT /api/lab-log', (t) => ({ log: { gdp: [{ id: mk(t), tanggal: '2026-01-03', nilai: 111.11 }] }, diperbaruiPada: '2000-01-01T00:00:00.000Z' })],

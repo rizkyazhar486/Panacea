@@ -46,6 +46,7 @@ export const KOLEKSI_IRISAN = {
   tautan: 'tautan_pasien',
   hasilLab: 'hasil_lab',
   rujukanKlinis: 'rujukan_klinis',
+  kejadianKeselamatan: 'kejadian_keselamatan',
   posts: 'pos',
   settings: 'pengaturan',
   connectAkun: 'connect_akun',
@@ -113,6 +114,7 @@ export interface KlinisTersimpan {
   /** Hasil lab dan rujukan (modul labResults): satu dokumen per rekam; hanya ada bila ada isinya. */
   hasilLab?: Record<string, unknown>
   rujukanKlinis?: Record<string, unknown>
+  kejadianKeselamatan?: Record<string, unknown>
 }
 
 export interface IrisanData {
@@ -189,6 +191,7 @@ const INDEKS: Record<string, Record<string, number>[]> = {
   [KOLEKSI_IRISAN.tautan]: [{ userId: 1 }],
   [KOLEKSI_IRISAN.hasilLab]: [{ patientId: 1 }, { status: 1 }],
   [KOLEKSI_IRISAN.rujukanKlinis]: [{ patientId: 1 }, { status: 1 }],
+  [KOLEKSI_IRISAN.kejadianKeselamatan]: [{ patientId: 1 }, { status: 1 }],
   [KOLEKSI_IRISAN.posts]: [{ authorEmail: 1 }],
   [KOLEKSI_IRISAN.connectAkun]: [{ status: 1 }],
   [KOLEKSI_IRISAN.connectLaporan]: [{ pelaporEmail: 1 }, { terlaporEmail: 1 }],
@@ -384,6 +387,7 @@ export function susunDokumen(keadaan: Record<string, unknown>): Record<string, D
     })),
     [KOLEKSI_IRISAN.hasilLab]: dokumenRekamPerId(clinical.hasilLab),
     [KOLEKSI_IRISAN.rujukanKlinis]: dokumenRekamPerId(clinical.rujukanKlinis),
+    [KOLEKSI_IRISAN.kejadianKeselamatan]: dokumenRekamPerId(clinical.kejadianKeselamatan),
     [KOLEKSI_IRISAN.posts]: dokumenDaftar(keadaan.posts as unknown[] | undefined, (i) => String(i.id ?? '')),
     [KOLEKSI_IRISAN.settings]: Object.entries(settings).map(([id, nilai]) => ({ _id: id, nilai: salinData(nilai) })),
     [KOLEKSI_IRISAN.connectAkun]: Object.entries(peta(connect.akun)).map(([email, isi]) => ({
@@ -562,6 +566,8 @@ function gabungKlinis(koleksi: Record<string, Record<string, unknown>[]>): Klini
   if (Object.keys(hasilLab).length) klinis.hasilLab = hasilLab
   const rujukanKlinis = rekamPerId(koleksi[KOLEKSI_IRISAN.rujukanKlinis] ?? [])
   if (Object.keys(rujukanKlinis).length) klinis.rujukanKlinis = rujukanKlinis
+  const kejadianKeselamatan = rekamPerId(koleksi[KOLEKSI_IRISAN.kejadianKeselamatan] ?? [])
+  if (Object.keys(kejadianKeselamatan).length) klinis.kejadianKeselamatan = kejadianKeselamatan
   return klinis
 }
 
@@ -958,7 +964,7 @@ export async function muatIrisan(db: DbIrisan): Promise<HasilMuatIrisan | null> 
   }
   const profil = { ...seri, ...gabungProfil(koleksi) }
   if (versi === VERSI_IRISAN_PROFIL) return { data: profil, lengkap: false }
-  for (const nama of [KOLEKSI_IRISAN.creatorSubs, KOLEKSI_IRISAN.manualTopups, KOLEKSI_IRISAN.visualConsults, KOLEKSI_IRISAN.applications, KOLEKSI_IRISAN.validasiLedger, KOLEKSI_IRISAN.feedback, KOLEKSI_IRISAN.meets, KOLEKSI_IRISAN.clubs, KOLEKSI_IRISAN.secondOpinions, KOLEKSI_IRISAN.facilityPrices, KOLEKSI_IRISAN.visitMemberships, KOLEKSI_IRISAN.butirRekam, KOLEKSI_IRISAN.rekamObjek, KOLEKSI_IRISAN.hrSamples, KOLEKSI_IRISAN.hasilLab, KOLEKSI_IRISAN.rujukanKlinis]) {
+  for (const nama of [KOLEKSI_IRISAN.creatorSubs, KOLEKSI_IRISAN.manualTopups, KOLEKSI_IRISAN.visualConsults, KOLEKSI_IRISAN.applications, KOLEKSI_IRISAN.validasiLedger, KOLEKSI_IRISAN.feedback, KOLEKSI_IRISAN.meets, KOLEKSI_IRISAN.clubs, KOLEKSI_IRISAN.secondOpinions, KOLEKSI_IRISAN.facilityPrices, KOLEKSI_IRISAN.visitMemberships, KOLEKSI_IRISAN.butirRekam, KOLEKSI_IRISAN.rekamObjek, KOLEKSI_IRISAN.hrSamples, KOLEKSI_IRISAN.hasilLab, KOLEKSI_IRISAN.rujukanKlinis, KOLEKSI_IRISAN.kejadianKeselamatan]) {
     koleksi[nama] = await bacaKoleksi(db, nama)
   }
   const sisa = { ...profil, ...gabungSisa(koleksi) }
