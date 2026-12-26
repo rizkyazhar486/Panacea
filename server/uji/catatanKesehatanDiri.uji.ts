@@ -35,6 +35,26 @@ assert.deepEqual(bacaVo2maxLog({ vo2maxEntries: [{ id: 'bad' }] }), [])
   assert.deepEqual(gabungVo2maxLog({ vo2maxEntries: [{ id: 'v1', at: '2026-09-28T10:00:00.000Z', value: 42, method: 'Cooper' }] }, [{ id: 'v2', at: '2026-09-29T10:00:00.000Z', value: 43, method: 'GPS' }]).map((r) => r.id), ['v2', 'v1'])
 }
 
+// A write must not replace an existing ambiguous/corrupted history with a partial list.
+{
+  const vital = { id: 'fixture-a', at: '2026-09-28T10:00:00.000Z', systolic: 120, diastolic: 80, heartRate: 72, spo2: 98, tempC: 36.8 }
+  const vo2 = { id: 'fixture-b', at: '2026-09-28T10:00:00.000Z', value: 42, method: 'Manual' }
+  for (const raw of [[vital, { id: 'fixture-malformed' }], [vital, vital], null, 'unknown']) {
+    const profile = { selfVitalsLog: raw }
+    const original = JSON.stringify(profile)
+    assert.throws(() => gabungSelfVitalsLog(profile, [{ ...vital, id: 'fixture-new' }]), /stored self vitals require review/)
+    assert.equal(JSON.stringify(profile), original)
+  }
+  for (const raw of [[vo2, { id: 'fixture-malformed' }], [vo2, vo2], null, 'unknown']) {
+    const profile = { vo2maxEntries: raw }
+    const original = JSON.stringify(profile)
+    assert.throws(() => gabungVo2maxLog(profile, [{ ...vo2, id: 'fixture-new' }]), /stored VO2max requires review/)
+    assert.equal(JSON.stringify(profile), original)
+  }
+  assert.equal(gabungSelfVitalsLog({}, [vital]).length, 1, 'missing history allows a first save')
+  assert.equal(gabungVo2maxLog({}, [vo2]).length, 1)
+}
+
 const { validasiDiarySleep, validasiDiaryFoods, validasiDiaryWellness, validasiDiaryTraining, validasiDiaryGps, bacaDiarySleep } = await import('../src/domains/clinical-records/catatanKesehatanDiri.ts')
 const tidur = validasiDiarySleep([
   { id: 's1', date: '2026-09-28', hours: 7.5, bedtimeConsistent: true },
