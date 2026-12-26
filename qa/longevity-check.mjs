@@ -121,10 +121,11 @@ try {
   {
     const { ctx, page } = await open(1440, legacy, { snapshot: legacySnapshot, attributed: false })
     assert.equal(await field(page, 'Age').inputValue(), '', 'an unattributed age is not shown as typed')
-    assert.equal(await bioAge(page), '—', 'unattributed legacy inputs do not produce a score')
+    assert.equal(await bioAge(page), '—', 'unattributed legacy inputs do not produce a biological-age estimate')
     await fold(page, 'Pillars')
     assert.equal(await field(page, 'VO₂max (ml/kg/min)').inputValue(), '0', 'unattributed measurement is not adopted')
     assert.equal(await store(page, 'panacea.vault.v1:_unattributed:pmd_longevity_v1'), legacySnapshot, 'original unattributed bytes are preserved')
+    assert.notEqual(await store(page, 'pmd_longevity_v1'), legacySnapshot, 'the original unattributed bytes are not active data')
     await ctx.close()
   }
   assert.deepEqual(errors, [], `no page errors: ${errors.join(' | ')}`)
