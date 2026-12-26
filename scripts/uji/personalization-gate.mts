@@ -96,7 +96,9 @@ assert.equal(JSON.stringify([decl, good]), beku)
 // ── Batas arsitektur dan kejujuran: tidak ada deklarasi parameter fisiologis nyata, tidak ada I/O atau waktu ──
 assert.deepEqual(Object.keys(publicApi).sort(), [
   'ALVEOLAR_GAS_BOUNDARY', 'ALVEOLAR_GAS_CONTROLS', 'ALVEOLAR_GAS_DEFAULTS', 'ALVEOLAR_GAS_MODELS',
+  'TRANSPULMONARY_BOUNDARY', 'TRANSPULMONARY_SOURCE',
   'alveolarFrequencySweep', 'deadSpaceFraction', 'evaluateAlveolarGasBudget', 'evaluatePersonalization', 'shuntFraction',
+  'transpulmonaryPressure',
 ], 'domain exports reviewed teaching gas models and the gate, never personalization parameter declarations or UI')
 const sumber = ['model/personalization.ts', 'engine/personalizationGate.ts'].map((f) => readFileSync(new URL(`../../src/domains/physiology/${f}`, import.meta.url), 'utf8')).join('\n')
 for (const terlarang of ['Date.now(', 'Math.random(', 'fetch(', 'document.', 'window.', 'localStorage']) assert.ok(!sumber.includes(terlarang), `modul murni tidak boleh memuat ${terlarang}`)
