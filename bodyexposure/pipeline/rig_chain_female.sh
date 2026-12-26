@@ -10,7 +10,8 @@ R=$ROOT/bodies; P=bodyexposure/pipeline; MAN=bodyexposure/manifest; QA=bodyexpos
 BODY=VHF_DENVER_CT.ADULT.FEMALE; ARM=RIG.VHF_LOWER_LIMB
 COV="pelvis, legs and feet only"  # kunci "coverage" laporan gait
 COVL="$COV; the skeleton above the pelvis, muscles and ligaments do not move"  # label klip di glTF
-run() { "$B" -b "$@" 2>&1 | grep -E "^(RIG|HINGE|RIGPOSE|ROMANIM|CONTACT|PREVIEW|RIGGLB)|Error|Traceback" || true; }
+# Preserve process and Python-script failure status; stale outputs must not be reused.
+run() { "$B" -b --python-exit-code 1 "$@"; }
 run $R/PANACEA_BODY_VHF_DENVER_CT_ADULT_FEMALE.blend -P $P/build_rig_lower_limb.py -- --out $R/PANACEA_RIG_VHF_DENVER_CT.blend --report $MAN/rig_vhf_denver_ct.json --body $BODY --hinges $MAN/rig_vhf_lower_limb_hinge.json
 run $R/PANACEA_RIG_VHF_DENVER_CT.blend -P $P/animate_rom_lower_limb.py -- --rom $MAN/rig_vhf_denver_ct.json --out $R/PANACEA_RIG_VHF_DENVER_CT_ROM.blend --report $QA/rig_vhf_denver_ct_rom.json --body $BODY --coverage "$COVL"
 run $R/PANACEA_RIG_VHF_DENVER_CT_ROM.blend -P $P/retarget_cmu_gait.py -- --rom $MAN/rig_vhf_denver_ct.json --src $ROOT/sources/cmu_mocap --clips WALK:07:07_01,RUN:09:09_02 --out $R/PANACEA_RIG_VHF_DENVER_CT_GAIT.blend --report $QA/rig_vhf_denver_ct_gait.json --arm $ARM --body $BODY --coverage "$COV"
