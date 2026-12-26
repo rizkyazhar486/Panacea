@@ -54,7 +54,7 @@ Code: `server/src/modules/clinicalSafety/`. Tests: `server/uji/clinicalSafety*.u
 - **Event lifecycle**: `open → acknowledged → acting → resolved`. Acknowledging is not acting. `resolved` needs a recorded action, a note that the patient was informed or could not be reached, and an outcome; "referred" and "transferred" need a referral with a recorded handover. `dismissed` needs rationale, evidence and a plan; from level 3 a different clinician confirms it.
 - **No invented deadlines**: `due` exists only if a person sets it with its `basis`. Missing owner, due time and patient information are listed in `missing`.
 - **Closing** (`POST /api/clinical/encounter/close`): 409 `unresolved_safety_obligations` while a level 3-4 event, an urgent referral not handed over, a critical result without action or a pending capacity review is open. 409 `carry_forward_required` for other open items until `carryForward {ids, responsibleId, followUp}` names them. An `override {ids, rationale, evidence, alternativePlan}` is always possible, never clears the items, and opens a review that only a different clinician can finish.
-- Writing notes, vitals, referrals, refusals and offline sync are never blocked. The lock is active only with `CLINICAL_SAFETY_INTERLOCK=on`; otherwise open items are reported in the response as `openObligations`.
+- Writing notes, vitals, referrals, refusals and offline sync are never blocked. `CLINICAL_SAFETY_INTERLOCK=off` turns the lock into a report.
 
 | Method & path | Body |
 |---|---|

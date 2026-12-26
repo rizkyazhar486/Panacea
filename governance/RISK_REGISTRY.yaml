@@ -763,7 +763,7 @@ risks:
       referrals stay open until redirected or closed with a plan; urgent referrals need a named
       acceptance and an SBAR handover; critical results need a recorded clinical action; closing
       an encounter is refused with the list of open items, and an override is reviewed by a
-      different clinician (this lock is off by default until its screen ships). clinically_reviewed is false: the level mapping and the blocking rules
+      different clinician. clinically_reviewed is false: the level mapping and the blocking rules
       await review by an independent clinician. Deterioration surveillance (monitoring plans, early
       warning score, missed observations and passed due times) runs only for patients with a plan set
       by a clinician; CLINICAL_SURVEILLANCE=off stops it and the screen says so. Residual: a patient
