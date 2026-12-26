@@ -59,6 +59,31 @@ export const SPECIMENS: Readonly<Record<string, ScaleSpecimen>> = {
     organism: 'Mouse', evidence: FIB_SEM, source: `${OPEN_ORGANELLE}, dataset jrc_mus-liver`, licence: 'CC BY 4.0',
     extent: '≈100 × 100 × 70 µm', relation: NOT_THIS_BODY, classes: ['nucleus_seg', 'mito_seg'],
   },
+  'tissue-heart': {
+    id: 'tissue-heart', name: 'Heart tissue', label: 'Heart tissue: segmented nuclei', kind: 'mesh', url: '/scale/tissue-heart.glb',
+    organism: 'Mouse', evidence: FIB_SEM, source: `${OPEN_ORGANELLE}, dataset jrc_mus-heart-1`, licence: 'CC BY 4.0',
+    extent: '136.5 × 138.0 × 130.2 µm', relation: NOT_THIS_BODY, classes: ['nucleus_seg'],
+  },
+  'tissue-hippocampus': {
+    id: 'tissue-hippocampus', name: 'Hippocampus tissue', label: 'Hippocampus tissue: segmented nuclei', kind: 'mesh', url: '/scale/tissue-hippocampus.glb',
+    organism: 'Mouse', evidence: FIB_SEM, source: `${OPEN_ORGANELLE}, dataset jrc_mus-hippocampus-1`, licence: 'CC BY 4.0',
+    extent: '132.6 × 122.7 × 146.2 µm', relation: NOT_THIS_BODY, classes: ['nucleus_seg'],
+  },
+  'tissue-skin': {
+    id: 'tissue-skin', name: 'Skin tissue', label: 'Skin tissue: segmented nuclei', kind: 'mesh', url: '/scale/tissue-skin.glb',
+    organism: 'Mouse', evidence: FIB_SEM, source: `${OPEN_ORGANELLE}, dataset jrc_mus-skin-1`, licence: 'CC BY 4.0',
+    extent: '121.8 × 92.6 × 117.6 µm', relation: NOT_THIS_BODY, classes: ['nucleus_seg'],
+  },
+  'tissue-epididymis': {
+    id: 'tissue-epididymis', name: 'Epididymis tissue', label: 'Epididymis tissue: segmented nuclei', kind: 'mesh', url: '/scale/tissue-epididymis.glb',
+    organism: 'Mouse', evidence: FIB_SEM, source: `${OPEN_ORGANELLE}, dataset jrc_mus-epididymis-1`, licence: 'CC BY 4.0',
+    extent: '7.0 × 20.1 × 20.0 µm', relation: NOT_THIS_BODY, classes: ['nucleus_seg'],
+  },
+  'tissue-thymus': {
+    id: 'tissue-thymus', name: 'Thymus tissue', label: 'Thymus tissue: segmented nuclei', kind: 'mesh', url: '/scale/tissue-thymus.glb',
+    organism: 'Mouse', evidence: FIB_SEM, source: `${OPEN_ORGANELLE}, dataset jrc_mus-thymus-1`, licence: 'CC BY 4.0',
+    extent: '113.6 × 106.6 × 111.0 µm', relation: NOT_THIS_BODY, classes: ['nucleus_seg'],
+  },
   'cell-macrophage': {
     id: 'cell-macrophage', name: 'Macrophage', label: 'Macrophage: membrane, nucleus, mitochondria, ER, Golgi', kind: 'mesh', url: '/scale/cell-macrophage.glb',
     organism: 'Cultured macrophage', evidence: `${FIB_SEM}; the dataset files do not state the species`,
@@ -116,6 +141,14 @@ const MOLECULE_BY_STRUCTURE: readonly (readonly [RegExp, (typeof MOLECULE_CHOICE
   [/arter|vein|vena|aorta|blood|vessel|spleen|marrow/i, 'hemoglobin'],
 ]
 
+const TISSUE_BY_STRUCTURE: readonly (readonly [RegExp, string])[] = [
+  [/heart|cardi|myocard|atrium|ventric|coronar/i, 'tissue-heart'],
+  [/hippocamp|brain|cerebr|cortex|gyrus|amygdal/i, 'tissue-hippocampus'],
+  [/skin|epiderm|derm|cutane|integument/i, 'tissue-skin'],
+  [/epididym|testis|testic|scrot|reproduct/i, 'tissue-epididymis'],
+  [/thymus|lymph|spleen|immune/i, 'tissue-thymus'],
+]
+
 /** The specimen shown at a level, given what the person last tapped on the body (if anything). */
 export function specimenFor(level: ScaleLevelId, structureName: string | null, moleculeChoice: string | null = null): ScaleSpecimen | null {
   // Ginjal tidak meminjam hati atau makrofag: tingkat tanpa spesimen ginjal dibiarkan kosong (lihat renalPath.ts).
@@ -126,8 +159,10 @@ export function specimenFor(level: ScaleLevelId, structureName: string | null, m
   switch (level) {
     case 'body':
       return null
-    case 'tissue':
-      return SPECIMENS['tissue-liver']
+    case 'tissue': {
+      const hit = structureName ? TISSUE_BY_STRUCTURE.find(([pattern]) => pattern.test(structureName)) : undefined
+      return SPECIMENS[hit ? hit[1] : 'tissue-liver']
+    }
     case 'cell':
       return SPECIMENS['cell-macrophage']
     case 'organelle':
