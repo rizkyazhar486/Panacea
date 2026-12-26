@@ -1,3 +1,4 @@
+import './app/pasangPenjagaRs'
 import { StrictMode, Suspense, lazy } from 'react'
 import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'

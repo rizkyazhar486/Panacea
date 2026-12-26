@@ -19,7 +19,7 @@ import {
 // it (the MD gate), and only then gets a 30-day link and QR for the patient.
 // Nothing is shared while a session is a draft.
 
-const FIELD = 'mt-1 w-full rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-sm text-white outline-none focus:border-emerald-400'
+const FIELD = 'mt-1 min-h-[44px] w-full rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-sm text-white outline-none focus:border-emerald-400'
 const BUTTON = 'min-h-[44px] rounded-full px-4 text-xs font-extrabold transition disabled:opacity-50'
 
 function ShareQr({ url }: { url: string }) {

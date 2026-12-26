@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ComponentType } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { HomeCommandDeck } from '../components/HomeCommandDeck'
 import { HomeHealthBrief } from '../components/HomeHealthBrief'
@@ -60,6 +60,29 @@ function isHomeTab(v: string | null): v is HomeTab {
   return v === 'overview' || v === 'tools' || v === 'explore'
 }
 
+// Matches the existing lg:grid/visibility boundary. A hidden mobile atlas should
+// not mount its SVG/table/geometry observers or fetch reference geometry until
+// the user opens it, but an already viewed atlas must retain its selected system
+// and decoded image when switching Home tabs (including offline reopening).
+const desktopHomeQuery = '(min-width: 1024px)'
+function desktopHomeSnapshot() {
+  return typeof window !== 'undefined' &&
+    (typeof window.matchMedia === 'function' ? window.matchMedia(desktopHomeQuery).matches : window.innerWidth >= 1024)
+}
+function subscribeDesktopHome(listener: () => void) {
+  if (typeof window.matchMedia !== 'function') {
+    window.addEventListener('resize', listener)
+    return () => window.removeEventListener('resize', listener)
+  }
+  const query = window.matchMedia(desktopHomeQuery)
+  if (typeof query.addEventListener === 'function') {
+    query.addEventListener('change', listener)
+    return () => query.removeEventListener('change', listener)
+  }
+  query.addListener(listener)
+  return () => query.removeListener(listener)
+}
+
 function Loader() {
   return (
     <div className="grid min-h-[24vh] place-items-center border-y border-white/10 text-xs font-black text-white/50">
@@ -78,6 +101,13 @@ export function HomeSocialWorkspace() {
   const rawTab = params.get('tab')
   const activeTab: HomeTab = isHomeTab(rawTab) ? rawTab : 'overview'
   const [mobileOverviewMode, setMobileOverviewMode] = useState<'summary' | 'body3d'>('summary')
+  const desktopHome = useSyncExternalStore(subscribeDesktopHome, desktopHomeSnapshot, () => false)
+  const atlasVisible = activeKey === 'home' && activeTab === 'overview' && (desktopHome || mobileOverviewMode === 'body3d')
+  const [atlasVisited, setAtlasVisited] = useState(atlasVisible)
+  useEffect(() => {
+    if (activeKey !== 'home') setAtlasVisited(false)
+    else if (atlasVisible) setAtlasVisited(true)
+  }, [activeKey, atlasVisible])
   const [quickToolsOpen, setQuickToolsOpen] = useState(false)
   const secondaryHostRef = useRef<HTMLDivElement>(null)
 
@@ -138,7 +168,7 @@ export function HomeSocialWorkspace() {
                     data-pmd-native="true"
                     aria-current={active ? 'page' : undefined}
                     onClick={() => selectTab(id)}
-                    className="min-h-[44px] cursor-pointer rounded-full px-3.5 text-xs font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 sm:min-h-[40px] sm:px-4"
+                    className="min-h-[44px] cursor-pointer rounded-full px-3.5 text-xs font-semibold transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 sm:px-4"
                     style={
                       active
                         ? {
@@ -234,7 +264,7 @@ export function HomeSocialWorkspace() {
                   </button>
                   <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Body overview</span>
                 </div>
-                <LivingBodyHero />
+                {(atlasVisible || atlasVisited) && <LivingBodyHero />}
               </div>
 
               <div className={`min-w-0 flex-col justify-between gap-2.5 lg:col-span-6 ${mobileOverviewMode === 'summary' ? 'flex' : 'hidden lg:flex'}`}>
@@ -278,10 +308,10 @@ export function HomeSocialWorkspace() {
               <div className="pmd-fold-dock">
                 <div className={activeTab === 'tools' ? 'contents' : 'hidden'}>
                   <Fold label="Widgets" subtitle="Tools">
-                    <RelWidgetRumah />
+                    <WhenOpened><RelWidgetRumah /></WhenOpened>
                   </Fold>
                   <Fold label="Live" subtitle="Vitals">
-                    <HomeLiveWidgetRail />
+                    <WhenOpened><HomeLiveWidgetRail /></WhenOpened>
                   </Fold>
                   <Fold label="Stories" subtitle="Insights">
                     {/* Six organ photos: fetched when the fold is opened, not on every Home visit. */}
@@ -292,7 +322,7 @@ export function HomeSocialWorkspace() {
                 </div>
                 <div className={activeTab === 'explore' ? 'w-full pmd-explore-stage' : 'hidden'}>
                   <Fold label="Deck" subtitle="Commands">
-                    <HomeCommandDeck />
+                    <WhenOpened><HomeCommandDeck /></WhenOpened>
                   </Fold>
                 </div>
               </div>

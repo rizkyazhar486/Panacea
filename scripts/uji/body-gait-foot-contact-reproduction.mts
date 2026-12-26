@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fitFootContact } from '../qa/foot-contact-math.mjs'
-import { evaluateFootSlide, RESEARCH_FOOT_SLIDE_CRITERIA as C } from '../../src/domains/body-exposure/engine/gaitFootMetrics.ts'
+import { evaluateFootSlide, evaluateBilateralStanceDuration, RESEARCH_FOOT_SLIDE_CRITERIA as C } from '../../src/domains/body-exposure/engine/gaitFootMetrics.ts'
 
 // D7 (ENG-D7-01): data tidak terukur wajib berstatus 'unmeasurable' — memeriksa alasan saja tidak cukup, status 'within' dengan alasan tetap lolos.
 const unmeasurable = (result: any, reason: string, msg?: string) => {
@@ -133,3 +133,54 @@ assert.equal(near.display?.slide_max_mm, 30)
 assert.deepEqual(evaluateFootSlide(near, roundingCriteria), { status: 'exceeds', criteria: roundingCriteria, failed: ['peak'] })
 
 console.log('D7 source identity, full replay, GLB mutations and raw acceptance regression: all passed')
+
+
+// D7: prepared owner teaching-animation duration criterion (EXT-D7-A) is
+// separate from the existing placeholder RMS/peak criterion and still awaits
+// external review. Report ambiguity rather than silently choosing a frame count
+// interpretation that passes. Actual reports above are independently regenerated.
+const durationCriterion = { minDurationPercent: 15, minSamplesPerPhase: 3, provenance: 'EXT-D7-A prepared teaching-animation decision record; external review deferred; not clinical validation' }
+const durations = []
+for (const [body, rep] of [['adult_male',m],['vhf_denver_ct_adult_female',f]] as const) {
+  for (const [clip, key] of [['WALK','heelCalcaneus'],['WALK','ballMT1'],['RUN','ballMT1']] as const) {
+    const data = rep.clips[clip]
+    const result = evaluateBilateralStanceDuration({ frames: data.frames, fps: rep.coordinate_contract.fps, phases: data[key].samples }, durationCriterion)
+    assert.equal(result.status, clip === 'WALK' && key === 'ballMT1' ? 'observed-threshold-met' : 'sampling-dependent', `${body} ${clip} ${key}: preserve exact discrete measurement boundary`)
+    assert.ok('sides' in result)
+    durations.push({body,clip,landmark:key,status:result.status,sides:result.sides})
+  }
+}
+assert.equal(durations.filter(r=>r.status==='observed-threshold-met').length,2)
+assert.equal(durations.filter(r=>r.status==='sampling-dependent').length,4)
+console.log('D7 source-bound duration diagnostic (not criterion closure): ' + JSON.stringify(durations))
+
+// Predeclared 96fps refinement of the identical animation. This does not add
+// observations or replace the canonical 24fps reports. Preserve 15mm contact
+// band and the same minimum observed stance span; report contrary evidence.
+const refinedDurations = []
+for (const [body, canonical] of [['adult_male',m],['vhf_denver_ct_adult_female',f]] as const) {
+  const refine = () => JSON.parse(execFileSync(process.execPath, ['scripts/qa/glb-foot-contact-reproduce.mjs', `public/bodyexposure/${body}.rig_rom.glb`, '--fps', '96'], { encoding: 'utf8' }))
+  const refined = refine()
+  assert.deepEqual(refined, refine(), 'refinement must be deterministic')
+  assert.equal(refined.source_sha256, canonical.source_sha256)
+  assert.equal(refined.contact_threshold_mm, canonical.contact_threshold_mm)
+  assert.equal(refined.coordinate_contract.fps, 96)
+  assert.equal((refined.coordinate_contract.minimum_stance_frames-1)/96, (canonical.coordinate_contract.minimum_stance_frames-1)/24)
+  for (const [clip,key] of [['WALK','heelCalcaneus'],['WALK','ballMT1'],['RUN','ballMT1']] as const) {
+    const data = refined.clips[clip]
+    assert.equal(data.frames, 4*canonical.clips[clip].frames)
+    const stance = evaluateBilateralStanceDuration({ frames: data.frames, fps: 96, phases: data[key].samples }, { ...durationCriterion, minSamplesPerPhase: refined.coordinate_contract.minimum_stance_frames })
+    // The clip-wide sampled floor is itself resolution-dependent; retain both
+    // values, don't select a floor after seeing the outcome to obtain a pass.
+    assert.ok(data.floor_m < canonical.clips[clip].floor_m)
+    refinedDurations.push({body,clip,landmark:key,canonicalFloorM:canonical.clips[clip].floor_m,refinedFloorM:data.floor_m,status:stance.status,...('sides' in stance ? {sides:stance.sides} : {reason:stance.reason})})
+  }
+}
+assert.equal(refinedDurations.filter(r=>r.status==='observed-threshold-met').length,0)
+assert.equal(refinedDurations.filter(r=>r.status==='below-sampled-threshold').length,4)
+assert.equal(refinedDurations.filter(r=>r.status==='sampling-dependent').length,1)
+assert.equal(refinedDurations.filter(r=>r.status==='unmeasurable').length,1)
+assert.equal(refinedDurations.filter(r=>r.status==='unmeasurable' && r.reason==='missing_bilateral_contact').length,1)
+const badFps = spawnSync(process.execPath,['scripts/qa/glb-foot-contact-reproduce.mjs','public/bodyexposure/adult_male.rig_rom.glb','--fps','60'],{encoding:'utf8'})
+assert.notEqual(badFps.status,0); assert.match(badFps.stderr,/sampling fps must be 24.*96/); assert.equal(badFps.stdout,'')
+console.log('D7 96fps interpolation diagnostic (not independent patient measurement or acceptance): ' + JSON.stringify(refinedDurations))

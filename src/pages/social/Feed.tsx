@@ -10,6 +10,7 @@ import { useAdaptive } from '../../shared/adaptive/useAdaptive'
 // when the GPS tracker is opened.
 const RouteMap = lazy(() => import('../../components/RouteMap'))
 import { useStore, uid } from '../../lib/store'
+import { POST_SYNC_TEXT } from '../../domains/social'
 import { Card, Field, inputClass, SearchableSelect } from '../../components/ui'
 import {
   IconHome, IconUsers, IconSearch, IconUser, IconPlus, IconRun, IconDrop, IconFlame, IconLeaf,
@@ -1128,7 +1129,7 @@ function PostOptionsSheet({ post, isOwnPost, onClose, onCopyUrl, onToggleBookmar
 }
 
 export function PostCard({ post, viewerEmail, viewerName }: { post: SocialPost; viewerEmail: string; viewerName: string }) {
-  const { state, toggleLike, updatePost, deletePost, toggleBookmark, toggleFollow, subscribeAuthor, toggleReaction } = useStore()
+  const { state, addPost, toggleLike, updatePost, deletePost, toggleBookmark, toggleFollow, subscribeAuthor, toggleReaction } = useStore()
   const [showComments, setShowComments] = useState(false)
   const [showReactions, setShowReactions] = useState(false)
   const [showMenu, setShowMenu] = useState(false)
@@ -1275,6 +1276,13 @@ export function PostCard({ post, viewerEmail, viewerName }: { post: SocialPost; 
           onUpdate={(patch) => updatePost(post.id, patch)}
           onDelete={() => deletePost(post.id)}
         />
+      )}
+
+      {isOwnPost && post.syncProblem && (
+        <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-900">
+          <span className="min-w-0 flex-1">{POST_SYNC_TEXT[post.syncProblem]}</span>
+          {post.syncProblem === 'not-shared' && <button type="button" onClick={() => addPost(post)} className="min-h-[44px] shrink-0 font-bold underline">Share again</button>}
+        </div>
       )}
 
       <div className="border-l-2 pl-3 py-0.5 text-xs text-neutral-700 font-medium" style={{ borderColor: post.mediaColor }}>{post.activity}</div>

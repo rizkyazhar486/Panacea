@@ -1,8 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { simpanTeks } from '../../lib/unduh'
 import { hariIni } from '../../lib/tanggal'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useStore, uid } from '../../lib/store'
+import { ASK_SESSION_KEY, askDraftBuffer, askDraftScope, currentAskDraftSession, removeLegacyAskDraft } from '../../shared/hooks/askPanaceaDraft'
 import { Card, Button, Badge } from '../../components/ui'
 import { IconSend, IconSparkle, IconChat } from '../../components/icons'
 import { LogoMark } from '../../components/Logo'
@@ -14,7 +15,7 @@ import { Portal } from '../../components/Portal'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 import { clinicalClaimDisclosure, clinicalClaimLabel, clinicalClaimMaturity } from '../../lib/clinicalClaimMaturity'
 import type { ChatMessage, EMRRecord, PlanItem } from '../../lib/types'
-import { uploadChatLine, uploadVisionPrompt } from '../../lib/governance/aiUploadLabel'
+import { AI_EDUCATION_LABEL, fileAnalysisMessage, uploadChatLine, uploadVisionPrompt } from '../../lib/governance/aiUploadLabel'
 import { bacaRiwayatTranskrip, hitungSalinanLama, modeRumahSakit, pastikanEksporLokalDiizinkan, simpanRiwayatTranskrip, type SesiTranskrip } from '../../lib/governance/transkripKlinisBrowser'
 
 type ChatSession = SesiTranskrip
@@ -175,6 +176,8 @@ function autoObjective(messages: ChatMessage[], latest?: PatientContext['latestV
   return lines.join('\n')
 }
 
+const EMPTY_CHAT: ChatMessage[] = []
+
 const QUICK_REPLIES = ['Explain in more detail', 'Provide alternative management options', 'What supporting tests are recommended?', 'What red flags should I watch for?']
 
 /** `embedded`: rendered inside the floating Eden panel, so it fills the panel instead of the page. */
@@ -182,8 +185,35 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
   const store = useStore()
   const { state, activePatient, setChat, saveRecord } = store
   const nav = useNavigate()
-  const messages = state.chats[activePatient.id] ?? []
+  const messages = state.chats[activePatient.id] ?? EMPTY_CHAT
   const [input, setInput] = useState('')
+  const location = useLocation()
+  const askScope = askDraftScope(store.account, activePatient.id)
+  const priorAskScope = useRef(askScope)
+  useLayoutEffect(() => {
+    if (priorAskScope.current !== askScope) {
+      priorAskScope.current = askScope
+      setInput('')
+    }
+    removeLegacyAskDraft()
+    // The embedded Eden panel is not the routed destination.
+    if (embedded || location.pathname !== '/chatbot') return
+    if (!currentAskDraftSession(askScope)) { askDraftBuffer.clear(); setInput(''); return }
+    askDraftBuffer.discardForScope(askScope)
+    const nonce = location.state?.askDraftId
+    if (typeof nonce !== 'string') return
+    const pending = askDraftBuffer.take(askScope, nonce)
+    // StrictMode may run this effect again; an empty buffer never erases the draft.
+    if (pending !== null) setInput(pending)
+  }, [askScope, embedded, location.key, location.pathname, location.state])
+  useLayoutEffect(() => {
+    const onSessionChange = (event: StorageEvent) => {
+      if (event.key !== ASK_SESSION_KEY && event.key !== null) return
+      if (!currentAskDraftSession(askScope)) { askDraftBuffer.clear(); setInput('') }
+    }
+    window.addEventListener('storage', onSessionChange)
+    return () => window.removeEventListener('storage', onSessionChange)
+  }, [askScope])
   const [busy, setBusy] = useState(false)
   const [drafting, setDrafting] = useState(false)
   const [error, setError] = useState('')
@@ -208,7 +238,17 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
   const [salinanLama] = useState(() => (rs ? hitungSalinanLama() : 0))
 
   useEffect(() => { setHistory(getHistory(activePatient.id)) }, [activePatient.id])
-  useEffect(() => { scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' }) }, [messages, busy, consulting])
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    // An empty or newly reset chat introduces the user at the top. Only
+    // ongoing work or a conversation should follow the latest content.
+    if (messages.length === 0 && !busy && !consulting) {
+      el.scrollTo({ top: 0, behavior: 'instant' })
+      return
+    }
+    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
+  }, [activePatient.id, messages, busy, consulting])
   useEffect(() => { if (backendEnabled) api.health().then((h) => h.aiConsultPnc && setPrice(h.aiConsultPnc)).catch(() => {}) }, [])
   useEffect(() => { return () => { window.speechSynthesis?.cancel() } }, [])
   useEffect(() => {
@@ -266,7 +306,7 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
       const dataUrl = await readAsDataUrl(file)
       setChat(activePatient.id, [...messages, { id: uid(), role: 'user', content: uploadChatLine('file', file.type), at: new Date().toISOString() }])
       const r = await api.aiVision(dataUrl, uploadVisionPrompt(file.type))
-      setChat(activePatient.id, (state.chats[activePatient.id] ?? messages).concat({ id: uid(), role: 'assistant', content: `📎 **File Analysis**\n\n${r.text}`, at: new Date().toISOString() }))
+      setChat(activePatient.id, (state.chats[activePatient.id] ?? messages).concat({ id: uid(), role: 'assistant', content: fileAnalysisMessage(r.text), at: new Date().toISOString() }))
     } catch { setError('Failed to analyze the file.') } finally { setAnalyzing(false) }
   }
 
@@ -657,6 +697,7 @@ function Bubble({ msg, isLastAi, copiedId, feedback, onCopy, onFeedback, onRegen
         <div className="rounded-2xl rounded-tl-sm bg-neutral-50 px-4 py-3 text-sm leading-relaxed text-ink">
           <RenderContent text={msg.content} />
         </div>
+        <p className="mt-1.5 pl-1 text-xs font-semibold text-neutral-600" data-ai-education-label="v1">{AI_EDUCATION_LABEL}</p>
         <p className="mt-1 pl-1 text-[10px] text-neutral-500" data-clinical-claim-maturity={maturity}>
           {clinicalClaimLabel(maturity)} · {clinicalClaimDisclosure(maturity)}
         </p>

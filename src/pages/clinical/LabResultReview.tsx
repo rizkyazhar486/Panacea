@@ -1,9 +1,10 @@
+import './LabResultReview.css'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Prosa } from '../../components/Prosa'
 import { Link } from 'react-router-dom'
 import { useStore } from '../../lib/store'
 import { api, backendEnabled, GalatApi } from '../../lib/api'
-import { COMMUNICATION_CHANNELS, MAX_NOTE, bolehLangkah, buildAdvance, buildQueue, formatValue, parseLabResults, peranMeja, type LabResultRecord, type QueueRow } from '../../domains/lab-results'
+import { COMMUNICATION_CHANNELS, MAX_NOTE, bolehLangkah, buildAdvance, buildQueue, clearDraft, draftOf, editDraft, formatValue, parseLabResults, peranMeja, type CommunicationDrafts, type LabResultRecord, type QueueRow } from '../../domains/lab-results'
 import { StaffIntakeForm } from '../../components/clinical/StaffIntakeForm'
 import { OwnerStaffPanel } from '../../components/clinical/OwnerStaffPanel'
 import { AdaptiveTabs, useAdaptive, type TabItem, SearchableSelect } from '../../shared/adaptive'
@@ -36,7 +37,7 @@ type Load = { state: 'loading' } | { state: 'error'; message: string } | { state
 
 function statusBadgeTone(status: string, needsReview: boolean): { bg: string; fg: string } {
   if (needsReview || status === 'pending_review') {
-    return { bg: 'rgba(245, 158, 11, 0.14)', fg: '#b45309' }
+    return { bg: 'var(--lab-pending-surface)', fg: 'var(--lab-pending-ink)' }
   }
   if (status === 'reviewed' || status === 'communicated') {
     return { bg: 'var(--accent-brand-soft)', fg: 'var(--accent-brand)' }
@@ -59,7 +60,8 @@ export function LabResultReview() {
   const cooldownTimers = useRef<number[]>([])
   useEffect(() => () => { for (const timer of cooldownTimers.current) window.clearTimeout(timer) }, [])
   const [notice, setNotice] = useState<string | null>(null)
-  const [comm, setComm] = useState<{ channel: string; note: string }>({ channel: COMMUNICATION_CHANNELS[0], note: '' })
+  // One draft per result: a note typed for one patient must never show, or be saved, on another patient's row.
+  const [drafts, setDrafts] = useState<CommunicationDrafts>(() => new Map())
 
   const refresh = useCallback(async () => {
     try {
@@ -100,7 +102,7 @@ export function LabResultReview() {
 
   const advance = async (row: QueueRow) => {
     if (busy || actionInFlight.current || cooldownRows[row.id]) return
-    const built = buildAdvance(row, comm)
+    const built = buildAdvance(row, draftOf(drafts, row.id))
     if (!built.ok) {
       setNotice(built.reason === 'note-too-long' ? `Note is limited to ${MAX_NOTE} characters.` : ERROR_TEXT['evidence-required'])
       return
@@ -116,7 +118,7 @@ export function LabResultReview() {
       cooldownTimers.current.push(window.setTimeout(() => {
         setCooldownRows((prev) => { const next = { ...prev }; delete next[row.id]; return next })
       }, 1500))
-      if (built.request.communication) setComm((c) => ({ ...c, note: '' }))
+      if (built.request.communication) setDrafts((d) => clearDraft(d, row.id))
     } catch (e) {
       setNotice(e instanceof GalatApi ? (ERROR_TEXT[e.message] ?? 'The server rejected this step.') : 'Could not reach the server.')
     } finally {
@@ -259,6 +261,8 @@ export function LabResultReview() {
           activeTab={statusFilter}
           onChange={setStatusFilter}
           ariaLabel="Filter status hasil lab"
+          idPrefix="lab-results-filter-tab"
+          panelId="lab-results-filter-panel"
         />
       )}
 
@@ -268,7 +272,9 @@ export function LabResultReview() {
         </div>
       )}
 
-      {load.state === 'ready' && rows.length > 0 && visibleRows.length === 0 && (
+      {load.state === 'ready' && rows.length > 0 && (
+        <div id="lab-results-filter-panel" role="tabpanel" aria-labelledby={'lab-results-filter-tab-' + statusFilter} tabIndex={0}>
+      {visibleRows.length === 0 && (
         <div className="pmd-surface-card p-8 text-center text-sm" style={{ color: 'var(--text-secondary)' }}>
           No results in this status filter.
         </div>
@@ -302,7 +308,7 @@ export function LabResultReview() {
               return (
                 <li
                   key={r.id}
-                  className={isDesktop ? 'list-none px-5 py-4 transition-colors hover:bg-black/[0.015] dark:hover:bg-white/[0.02]' : 'pmd-surface-card list-none p-4'}
+                  className={isDesktop ? 'list-none px-5 py-4 transition-colors pmd-lab-row-hover' : 'pmd-surface-card list-none p-4'}
                   style={isDesktop && idx > 0 ? { borderTop: '1px solid var(--separator)' } : undefined}
                 >
                   <div className={isDesktop ? 'grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] items-start gap-4' : 'space-y-3'}>
@@ -367,12 +373,12 @@ export function LabResultReview() {
                       className="mt-4 space-y-3 pt-4"
                       style={{ borderTop: '1px solid var(--separator)' }}
                     >
-                      <div className="grid gap-3 sm:grid-cols-[11rem_1fr]">
+                      <div className="grid gap-3 pmd-lab-communication-grid">
                         <label className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
                           Channel
                           <SearchableSelect
-                            value={comm.channel}
-                            onChange={(e) => setComm({ ...comm, channel: e.target.value })}
+                            value={draftOf(drafts, r.id).channel}
+                            onChange={(e) => setDrafts((d) => editDraft(d, r.id, { channel: e.target.value }))}
                             className="pmd-surface-grouped mt-1.5 block min-h-[44px] w-full px-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
                           >
                             {COMMUNICATION_CHANNELS.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -381,9 +387,9 @@ export function LabResultReview() {
                         <label className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
                           What was communicated
                           <input
-                            value={comm.note}
+                            value={draftOf(drafts, r.id).note}
                             maxLength={MAX_NOTE}
-                            onChange={(e) => setComm({ ...comm, note: e.target.value })}
+                            onChange={(e) => setDrafts((d) => editDraft(d, r.id, { note: e.target.value }))}
                             className="pmd-surface-grouped mt-1.5 block min-h-[44px] w-full px-3 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500/40"
                           />
                         </label>
@@ -391,7 +397,7 @@ export function LabResultReview() {
                       <button
                         type="button"
                         data-pmd-native="true"
-                        disabled={busy !== null || Boolean(cooldownRows[r.id]) || !comm.note.trim()}
+                        disabled={busy !== null || Boolean(cooldownRows[r.id]) || !draftOf(drafts, r.id).note.trim()}
                         onClick={() => void advance(r)}
                         className={`pmd-btn-primary inline-flex min-h-[44px] cursor-pointer items-center justify-center rounded-full px-5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45 ${
                           isDesktop ? '' : 'w-full'
@@ -405,6 +411,8 @@ export function LabResultReview() {
               )
             })}
           </ul>
+        </div>
+      )}
         </div>
       )}
     </section>

@@ -5,7 +5,7 @@
 
 @media (max-width: 1023px) {
   nav[aria-label="Home rooms"].home-rooms-mobile-nav {
-    top: calc(var(--tinggi-bilah-atas, 64px) + 8px) !important;
+    top: calc(64px + 8px) !important;
     z-index: 8 !important;
     border-color: rgba(71, 235, 172, .18) !important;
     background:

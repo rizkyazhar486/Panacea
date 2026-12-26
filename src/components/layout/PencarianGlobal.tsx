@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Portal } from '../Portal'
+import { useModalFocus } from '../../shared/hooks/useModalFocus'
 import { NAV_UNTUK_PENGATURAN } from '../../data/navPengaturan'
 import { ambilTersembunyi } from '../../lib/fiturTersembunyi'
 import { buildFeatureIndex } from '../../lib/navigation/searchIndex'
@@ -77,6 +78,8 @@ export function PencarianGlobal({ buka, tutup }: { buka: boolean; tutup: () => v
   const [q, setQ] = useState('')
   const [katalog, setKatalog] = useState<HasilFeatures[] | null>(null)
   const [orang, setOrang] = useState<HasilOrang[]>([])
+  const [orangGagal, setOrangGagal] = useState(false)
+  const [tagarGagal, setTagarGagal] = useState(false)
   const [tagar, setHashtags] = useState<{ tag: string; jumlah: number }[]>([])
   const [sorot, setSorot] = useState(0)
   const [filterKategori, setFilterKategori] = useState<FilterKategori>('all')
@@ -127,25 +130,31 @@ export function PencarianGlobal({ buka, tutup }: { buka: boolean; tutup: () => v
     return () => { batal = true }
   }, [buka, katalog])
 
+  const dialogRef = useModalFocus<HTMLDivElement>(buka, tutup)
   useEffect(() => { if (buka) setTimeout(() => kotak.current?.focus(), 50) }, [buka])
   useEffect(() => { setSorot(0); setFilterKategori('all') }, [q, buka])
 
   // People: dari server, ditunda agar tiap ketukan tidak jadi satu permintaan.
   useEffect(() => {
     const t = q.trim()
+    setOrangGagal(false)
     if (!buka || !backendEnabled || t.length < 2) { setOrang([]); return }
+    let batal = false
     const id = setTimeout(() => {
-      void api.cariOrang(t).then((r) => setOrang(r)).catch(() => setOrang([]))
+      void api.cariOrang(t).then((r) => { if (!batal) setOrang(r) }).catch(() => { if (!batal) { setOrang([]); setOrangGagal(true) } })
     }, 250)
-    return () => clearTimeout(id)
+    return () => { batal = true; clearTimeout(id) }
   }, [q, buka])
 
   // Hashtags: dihitung dari kiriman yang memang sudah boleh dilihat pengguna ini.
   useEffect(() => {
     const t = q.trim().replace(/^#/, '')
+    setTagarGagal(false)
     if (!buka || !backendEnabled || t.length < 1) { setHashtags([]); return }
+    let batal = false
     const id = setTimeout(() => {
       void api.posts().then((posts) => {
+        if (batal) return
         const hitung = new Map<string, number>()
         for (const p of posts) {
           const teks = `${(p as { caption?: string }).caption ?? ''} ${(p as { activity?: string }).activity ?? ''}`
@@ -158,9 +167,9 @@ export function PencarianGlobal({ buka, tutup }: { buka: boolean; tutup: () => v
           .filter(([tag]) => tag.includes(t.toLowerCase()))
           .sort((a, b) => b[1] - a[1]).slice(0, 6)
           .map(([tag, jumlah]) => ({ tag, jumlah })))
-      }).catch(() => setHashtags([]))
+      }).catch(() => { if (!batal) { setHashtags([]); setTagarGagal(true) } })
     }, 300)
-    return () => clearTimeout(id)
+    return () => { batal = true; clearTimeout(id) }
   }, [q, buka])
 
   const fitur = useMemo(() => {
@@ -285,7 +294,6 @@ export function PencarianGlobal({ buka, tutup }: { buka: boolean; tutup: () => v
   const pergi = useCallback((ke: string) => { tutup(); setQ(''); nav(ke) }, [nav, tutup])
 
   const padaTombol = (e: React.KeyboardEvent) => {
-    if (e.key === 'Escape') { tutup(); return }
     if (e.key === 'ArrowDown') { e.preventDefault(); setSorot((i) => Math.min(i + 1, semua.length - 1)) }
     if (e.key === 'ArrowUp') { e.preventDefault(); setSorot((i) => Math.max(i - 1, 0)) }
     if (e.key === 'Enter' && semua[sorot]) {
@@ -303,7 +311,7 @@ export function PencarianGlobal({ buka, tutup }: { buka: boolean; tutup: () => v
 
   return (
     <Portal>
-      <div className="fixed inset-0 z-[90] flex items-start justify-center bg-black/50 p-3 pt-12 backdrop-blur-md sm:pt-20"
+      <div ref={dialogRef} className="fixed inset-0 z-[90] flex items-start justify-center bg-black/50 p-3 pt-12 backdrop-blur-md sm:pt-20"
         onClick={tutup} role="dialog" aria-modal="true" aria-label="Search">
         <div
           data-pmd-unclamped="true"
@@ -457,6 +465,12 @@ export function PencarianGlobal({ buka, tutup }: { buka: boolean; tutup: () => v
                   </div>
                 </div>
               </div>
+            )}
+
+            {q.trim() && (orangGagal || tagarGagal) && (
+              <p role="status" className="px-3 py-2 text-[13px] text-slate-600 dark:text-slate-300">
+                {orangGagal && tagarGagal ? 'People and hashtags' : orangGagal ? 'People' : 'Hashtags'} could not be loaded, so they are missing from these results. Try again in a moment.
+              </p>
             )}
 
             {q.trim() && semua.length === 0 && (
