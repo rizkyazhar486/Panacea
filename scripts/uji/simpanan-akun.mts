@@ -1,7 +1,7 @@
 // Data pribadi di peramban tidak boleh terbaca akun berikutnya, dan tidak boleh hilang bagi pemiliknya.
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { claimUnattributed, isPersonalKey, switchVaultOwner, unattributedCount, VAULT_OWNER_KEY, type VaultStorage } from '../../src/domains/identity/accountVault.ts'
+import { readdirSync, readFileSync } from 'node:fs'
+import { claimUnattributed, isPersonalKey, LEGACY_RETAINED, switchVaultOwner, unattributedCount, VAULT_OWNER_KEY, type VaultStorage } from '../../src/domains/identity/accountVault.ts'
 
 const A = 'ayu@example.test', B = 'budi@example.test'
 function toko(isi: Record<string, string> = {}, batas = Infinity): VaultStorage & { isi: Map<string, string>; matiSetelah: (n: number) => void } {
@@ -65,11 +65,16 @@ for (let n = 0; n < 12; n++) {
 
 // Tolak secara bawaan: kunci baru dianggap pribadi. Kunci yang namanya memuat pemilik tetap di tempat, kecuali "anonymous".
 for (const k of ['pmd_fitur_baru_v9', 'apa_saja', 'pmd_lab_scope_v1:anonymous', 'pmd_vitals_v1', 'pm_athlete_profile', 'panacea:mental-safety-plan:v1', 'pmd_owner_customers_v1']) assert.equal(isPersonalKey(k), true, k)
-for (const k of ['pmd-token', 'pmd-lang', 'panaceamed.state.v3', 'pmd_lab_scope_v1:%5B%22u%22%5D', 'pmd_workouts_v1:scope_v1:x', VAULT_OWNER_KEY]) assert.equal(isPersonalKey(k), false, k)
+for (const k of [...LEGACY_RETAINED, 'pmd-home-widgets', 'pmd-token', 'pmd-lang', 'panaceamed.state.v3', 'pmd_lab_scope_v1:%5B%22u%22%5D', 'pmd_workouts_v1:scope_v1:x', VAULT_OWNER_KEY]) assert.equal(isPersonalKey(k), false, k)
 
 // Terpasang di semua pintu pergantian akun.
 const store = readFileSync('src/lib/store.tsx', 'utf8')
 assert.equal([...store.matchAll(/pindahPemilikData\(/g)].length, 4, 'load, login dan logout harus memindahkan pemilik data')
 assert.match(store, /if \(!pindahPemilikData\(account\)\) \{\n\s+setAuthToken\(null\)[\s\S]{0,120}return\n/, 'akun baru tetap masuk walau data pemilik lama tidak bisa dipisahkan')
+// Kunci lama yang dibiarkan di tempat hanya aman bila tidak ada yang membacanya sebagai data akun yang sedang masuk.
+for (const f of readdirSync(new URL('../../src/', import.meta.url), { recursive: true, encoding: 'utf8' }).filter((x) => /\.tsx?$/.test(x))) {
+  const isi = readFileSync(new URL(`../../src/${f}`, import.meta.url), 'utf8')
+  for (const k of LEGACY_RETAINED) assert.ok(!new RegExp(`localStorage\\.\\w+\\(\\s*['"\`]${k}['"\`]`).test(isi), `${f} mengakses ${k} langsung`)
+}
 console.log('simpanan-akun: data pribadi peramban ikut pemiliknya; A tidak terbaca B, dan tidak hilang bagi A')
 process.exit(0)

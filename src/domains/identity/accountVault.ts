@@ -21,15 +21,23 @@ const UNATTRIBUTED = '_unattributed'
 /** Salinan data publik; bisa diunduh lagi, jadi dilepas lebih dulu bila penyimpanan penuh. */
 const PUBLIC_CACHES = ['pmd_medical_news_last_good_v1', 'pmd-kitab-v1', 'pmd-hadis-v1', 'pmd-adzan-v1']
 
+/**
+ * Kunci dasar yang datanya sudah dipisah per akun di `<kunci>:scope_v1:<akun>`. Isinya hanya catatan lama tanpa pemilik, yang
+ * sengaja dibiarkan di tempat; memindahkannya ke simpanan akun sama dengan menetapkan pemiliknya. Syarat masuk daftar ini:
+ * tidak ada kode yang membaca kunci dasarnya langsung (dijaga di scripts/uji/simpanan-akun.mts).
+ */
+export const LEGACY_RETAINED = ['pmd_beban_v1', 'pmd_jetlag_v1'] as const
+
 const DEVICE_KEYS: ReadonlySet<string> = new Set([
   // Identitas dan sesi (punya aturan sendiri).
   'panaceamed.session.v1', 'pmd-token', 'panacea.explicit_logout.v1', 'panacea.remembered_accounts.v1', 'panacea.passkeys.v1',
   'panacea.totp.v1', 'pmd_google_client_id_v1', 'pmd_device_guest_v1', 'panacea.deployment_profile.v1', VAULT_OWNER_KEY,
   // Basis data lokal bersama dan antrean yang tiap butirnya sudah mencatat penulisnya.
   'panaceamed.state.v3', 'pmd_antrean_klinis_v1', 'pmd_galat_klinis_v1', 'pmd_cek_harian_antre_v1',
+  ...LEGACY_RETAINED,
   // Tampilan perangkat.
   'pmd-lang', 'pmd-theme', 'pmd-text-scale', 'pmd-reduced-motion', 'pmd-simple-mode', 'panacea.simpleStart.v1', 'pmd-assistive-v2',
-  'pmd_fab_posisi_v1', 'pmd-aksi-fab-v1', 'pmd_baca_laju_v1', 'panacea_contact_btn_pos_v2', 'panacea_contact_btn_minimized_v1',
+  'pmd_fab_posisi_v1', 'pmd-aksi-fab-v1', 'pmd-home-widgets', 'pmd_baca_laju_v1', 'panacea_contact_btn_pos_v2', 'panacea_contact_btn_minimized_v1',
   'pmd-install-dismissed', 'panacea_onboarded_v1', 'panacea_assessment_prompt_v1', 'pmd.folds', 'pmd_offline_ready_v1',
   'pmd_peringatan_penyimpanan_v1', 'panacea.render.backend', 'panacea:lightweight-mode', 'pmd-quote-seen-date',
   ...PUBLIC_CACHES,
