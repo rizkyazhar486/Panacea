@@ -6,10 +6,10 @@ import { isPersonalKey, switchVaultOwner, VAULT_FULL_EVENT } from '../domains/id
 import { normalisasiDaftarPasien } from './normalisasiPasien'
 import { hariIni } from './tanggal'
 import { afterFailedDelete, afterFailedShare, afterFailedUpdate, afterShare, afterUpdate } from '../domains/social'
-import { api, backendEnabled, penandaLogin, setAuthToken, type BackendPost } from './api'
+import { api, backendEnabled, kirimDalamSesi, setAuthToken, type BackendPost } from './api'
 import { bacaAntrean, kirimAtauAntre, kurasAntrean, PERISTIWA_SINKRON, type JenisOperasi, type OperasiKlinis, type TerimaBalasan } from './antreanKlinis'
 import { buildPersistedSnapshot } from './state/storePersistScope'
-import { akhiriSesiRs, kirimSelamaLogin, penandaSesiRs, penyimpanSesiIni } from './governance/penjagaPenyimpananRs'
+import { akhiriSesiRs, penandaSesiRs, penyimpanSesiIni } from './governance/penjagaPenyimpananRs'
 import { catatProfilServer, modeRumahSakit, snapshotTanpaTranskripBaru, stateSaatDimuat, stateSaatGantiPasien, stateSaatSesiBerakhir } from './governance/transkripKlinisBrowser'
 import { createListenerSet } from './state/storeSnapshotScope'
 import type {
@@ -70,8 +70,8 @@ export const PLATFORM_FEE = 0.2 // (legacy) 20% — retained for compatibility
 export const MARKETPLACE_FEE_PNC = 5
 
 // ── Sinkron tulisan klinis (lihat antreanKlinis.ts) ─────────────────────────
-// Tidak ada lagi `.catch(() => {})`: galat jaringan diantre dan dikirim ulang,
-// penolakan server dicatat dan ditampilkan (StatusSinkronKlinis).
+// Tidak ada lagi `.catch(() => {})`: gangguan jaringan, sesi, atau server diantre dan dikirim ulang
+// oleh akun penulisnya; penolakan server dicatat dan ditampilkan (StatusSinkronKlinis).
 const kirimOperasiKlinis = (op: OperasiKlinis): Promise<unknown> => {
   switch (op.jenis) {
     case 'patient': return api.addPatientRemote(op.payload as Patient)
@@ -82,19 +82,20 @@ const kirimOperasiKlinis = (op: OperasiKlinis): Promise<unknown> => {
   }
 }
 const kabarSinkron = () => { try { window.dispatchEvent(new Event(PERISTIWA_SINKRON)) } catch { /* SSR/uji */ } }
-function sinkronKlinis(jenis: JenisOperasi, patientId: string, payload: unknown, terima?: TerimaBalasan) {
+function sinkronKlinis(jenis: JenisOperasi, patientId: string, payload: unknown, akun: string | undefined, terima?: TerimaBalasan) {
   if (!backendEnabled) return
-  const op: OperasiKlinis = { opId: `${jenis}-${patientId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, jenis, patientId, payload, dibuat: new Date().toISOString() }
-  void kirimAtauAntre(penyimpanSesiIni(localStorage), op, kirimSelamaLogin(kirimOperasiKlinis, penandaLogin), terimaSesiIni(terima)).then(kabarSinkron)
+  const op: OperasiKlinis = { opId: `${jenis}-${patientId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, jenis, patientId, payload, dibuat: new Date().toISOString(), akun }
+  // Diikat saat tulisan dibuat atau antrean dikuras, bukan saat gilirannya tiba: di antaranya dokter lain bisa sudah masuk.
+  void kirimAtauAntre(penyimpanSesiIni(localStorage), op, kirimDalamSesi(akun, kirimOperasiKlinis), terimaSesiIni(terima)).then(kabarSinkron)
 }
 // Mode RS: balasan yang tiba setelah pengguna berganti tidak masuk ke state pengguna baru.
 function terimaSesiIni(terima?: TerimaBalasan): TerimaBalasan | undefined {
   const sesi = penandaSesiRs()
   return terima && ((op, hasil) => { if (sesi === penandaSesiRs()) terima(op, hasil) })
 }
-export function kurasSinkronKlinis(terima?: TerimaBalasan): Promise<unknown> {
-  if (!backendEnabled) return Promise.resolve()
-  return kurasAntrean(penyimpanSesiIni(localStorage), kirimSelamaLogin(kirimOperasiKlinis, penandaLogin), terimaSesiIni(terima)).then(kabarSinkron)
+export function kurasSinkronKlinis(akun: string | undefined, terima?: TerimaBalasan): Promise<unknown> {
+  if (!backendEnabled || !akun) return Promise.resolve()
+  return kurasAntrean(penyimpanSesiIni(localStorage), kirimDalamSesi(akun, kirimOperasiKlinis), terimaSesiIni(terima), akun).then(kabarSinkron)
 }
 
 export function uid(): string {
@@ -590,14 +591,16 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
     setState((st) => ({ ...st, records: { ...st.records, [op.patientId]: record } }))
   }
 
-  // Kirim ulang tulisan klinis yang tertunda saat aplikasi dimuat dan saat kembali online.
-  // Jika antrean memuat rekam, balasan canonical server langsung mengganti state lokal.
+  // Kirim ulang tulisan klinis milik akun ini saat aplikasi dimuat, akun masuk, kembali online, dan tiap menit selama
+  // masih ada yang tertunda. Jika antrean memuat rekam, balasan canonical server langsung mengganti state lokal.
   useEffect(() => {
-    void kurasSinkronKlinis(terimaBalasanKlinis)
-    const on = () => void kurasSinkronKlinis(terimaBalasanKlinis)
+    const akun = state.account?.id
+    void kurasSinkronKlinis(akun, terimaBalasanKlinis)
+    const on = () => void kurasSinkronKlinis(akun, terimaBalasanKlinis)
     window.addEventListener('online', on)
-    return () => window.removeEventListener('online', on)
-  }, [])
+    const ulang = window.setInterval(() => { if (bacaAntrean(localStorage).some((op) => op.akun === akun)) on() }, 60_000)
+    return () => { window.removeEventListener('online', on); window.clearInterval(ulang) }
+  }, [state.account?.id])
 
   // Profil deployment dari server (pertahanan berlapis untuk VITE_PANACEA_DEPLOYMENT_PROFILE):
   // bila server melapor 'hospital', transkrip klinis berhenti disimpan di peramban ini.
@@ -775,7 +778,7 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
       account: state.account,
       setActivePatient: (id) => setState((st) => stateSaatGantiPasien(st, id)),
       addPatient: (p) => {
-        sinkronKlinis('patient', p.id, p)
+        sinkronKlinis('patient', p.id, p, state.account?.id)
         setState((st) => stateSaatGantiPasien({
           ...st,
           patients: [...st.patients, p],
@@ -785,14 +788,14 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
         }, p.id))
       },
       addVital: (patientId, vital) => {
-        sinkronKlinis('vital', patientId, vital)
+        sinkronKlinis('vital', patientId, vital, state.account?.id)
         setState((st) => ({
           ...st,
           vitals: { ...st.vitals, [patientId]: [...(st.vitals[patientId] ?? []), vital] },
         }))
       },
       addSupportive: (patientId, r) => {
-        sinkronKlinis('supportive', patientId, r)
+        sinkronKlinis('supportive', patientId, r, state.account?.id)
         setState((st) => ({
           ...st,
           supportive: {
@@ -804,13 +807,13 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
       setChat: (patientId, messages) =>
         setState((st) => ({ ...st, chats: { ...st.chats, [patientId]: messages } })),
       saveRecord: (record) => {
-        sinkronKlinis('record', record.patientId, record, terimaBalasanKlinis)
+        sinkronKlinis('record', record.patientId, record, state.account?.id, terimaBalasanKlinis)
         setState((st) => ({ ...st, records: { ...st.records, [record.patientId]: record } }))
       },
       terapkanRekamServer: (record) =>
         setState((st) => ({ ...st, records: { ...st.records, [record.patientId]: record } })),
       saveEducation: (patientId, sheet) => {
-        sinkronKlinis('education', patientId, sheet)
+        sinkronKlinis('education', patientId, sheet, state.account?.id)
         setState((st) => ({ ...st, education: { ...st.education, [patientId]: sheet } }))
       },
       updateSettings: (partial) => {

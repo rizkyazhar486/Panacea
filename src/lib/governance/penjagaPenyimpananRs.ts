@@ -191,16 +191,6 @@ export function penyimpanSesiIni(s: Pick<Storage, 'getItem' | 'setItem'>): Pick<
   }
 }
 
-/**
- * Pengirim yang berhenti begitu login berganti. Kuras antrean mengirim satu per satu; bila dokter A keluar dan dokter B masuk
- * di tengahnya, sisa catatan A akan dikirim dengan sesi B dan ditandatangani server atas nama B. Galatnya TypeError, sama
- * seperti jaringan putus: kuras berhenti dan sisanya tidak dibuang.
- */
-export function kirimSelamaLogin<O, R>(kirim: (op: O) => Promise<R>, penanda: () => number): (op: O) => Promise<R> {
-  const awal = penanda()
-  return (op) => (awal === penanda() ? kirim(op) : Promise.reject(new TypeError('Signed-in account changed before this was sent.')))
-}
-
 /** Untuk uji saja: kembalikan prototipe asli dan lupakan memori proses ini. */
 export function _lepasPenjagaUntukUji(): void {
   if (asliProto) {

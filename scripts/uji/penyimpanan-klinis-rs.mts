@@ -97,14 +97,31 @@ T.catatProfilServer('hospital')
 // 6. Antrean: bekerja di memori, hilang saat sesi berakhir, tidak pindah ke pengguna berikutnya.
 {
   localStorage.setItem('pmd_antrean_klinis_v1', '[]')
-  await A.kirimAtauAntre(P.penyimpanSesiIni(localStorage), op('baru-1', 'record', SOAP), putus)
+  const author = 'synthetic-doctor'
+  const authored = (id: string, jenis: 'record' | 'vital', payload: unknown) => ({ ...op(id, jenis, payload), akun: author })
+  await A.kirimAtauAntre(P.penyimpanSesiIni(localStorage), authored('baru-1', 'record', SOAP), putus)
   chk('RS: gagal jaringan mengantre di memori', A.bacaAntrean(localStorage).length === 1 && !isiDisk().includes(SOAP))
   const terkirim: string[] = []
-  await A.kurasAntrean(P.penyimpanSesiIni(localStorage), async (o) => { terkirim.push(o.opId) })
+  await A.kurasAntrean(P.penyimpanSesiIni(localStorage), async (o) => { terkirim.push(o.opId) }, undefined, author)
   chk('RS: antrean memori terkirim, salinan lama tidak ikut', terkirim.join() === 'baru-1' && A.bacaAntrean(localStorage).length === 0)
 
+  // An unowned synthetic operation must stay quarantined, even in RS memory.
+  let unownedCalls = 0
+  await A.kirimAtauAntre(P.penyimpanSesiIni(localStorage), op('tanpa-penulis', 'record', SOAP), async () => { unownedCalls++ })
+  await A.kurasAntrean(P.penyimpanSesiIni(localStorage), async () => { unownedCalls++ }, undefined, author)
+  chk('RS: antrean tanpa penulis tidak terkirim', unownedCalls === 0 && A.bacaAntrean(localStorage).map(o => o.opId).join() === 'tanpa-penulis')
+  chk('RS: karantina tetap hanya di memori', !isiDisk().includes(SOAP))
+  // Reset this synthetic fixture only, before testing an independent in-flight write.
+  localStorage.setItem('pmd_antrean_klinis_v1', '[]')
+
   let gagalkan: (e: unknown) => void = () => {}
-  const menggantung = A.kirimAtauAntre(P.penyimpanSesiIni(localStorage), op('dokter-1', 'vital', VITAL), () => new Promise((_, tolak) => { gagalkan = tolak }))
+  let began: () => void = () => {}
+  const started = new Promise<void>(resolve => { began = resolve })
+  const menggantung = A.kirimAtauAntre(P.penyimpanSesiIni(localStorage), authored('dokter-1', 'vital', VITAL), () => new Promise((_, tolak) => { gagalkan = tolak; began() }))
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const inFlight = await Promise.race([started.then(() => true), new Promise<false>(resolve => { timer = setTimeout(() => resolve(false), 1000) })])
+  clearTimeout(timer)
+  chk('RS: pengiriman penulis benar-benar berjalan sebelum sesi berakhir', inFlight)
   const sebelum = P.penandaSesiRs()
   P.akhiriSesiRs()
   gagalkan(new TypeError('Failed to fetch')); await menggantung
@@ -115,23 +132,13 @@ T.catatProfilServer('hospital')
   chk('RS: keluar membuang rekam di state', JSON.stringify(T.stateSaatSesiBerakhir(st, () => ({ chats: {}, activePatientId: 'none', records: {} as typeof st.records }))).includes(SOAP) === false)
 }
 
-// 6b. Login berganti di tengah kuras: sisa catatan dokter A tidak boleh terkirim dengan sesi dokter B.
+// 6b. Kedua jalur kirim terikat pada sesi penulisnya dan pada penyimpan sesi ini. Perilakunya (login berganti di tengah kuras,
+// dengan dan tanpa sesi RS berakhir) diuji lewat toko dan api.ts yang asli di antrean-klinis-ganti-dokter.mts.
 {
-  const mem = new Map<string, string>()
-  const s = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) }
-  A.antrekan(s, op('a-1', 'vital', VITAL)); A.antrekan(s, op('a-2', 'vital', VITAL))
-  const kuras = async (bungkus: boolean) => {
-    let login = 1
-    const oleh: string[] = []
-    const kirim = async (o: { opId: string }) => { oleh.push(`${o.opId}@${login}`); login = 2 }
-    await A.kurasAntrean({ ...s, setItem: () => {} }, bungkus ? P.kirimSelamaLogin(kirim, () => login) : kirim)
-    return oleh.join()
-  }
-  chk('kontrol: tanpa ikatan login, catatan kedua terkirim atas nama dokter B', (await kuras(false)) === 'a-1@1,a-2@2')
-  chk('login berganti: kuras berhenti, catatan kedua tidak terkirim atas nama dokter B', (await kuras(true)) === 'a-1@1')
-  chk('login berganti: catatan yang belum terkirim tidak dicatat sebagai ditolak', A.bacaGalat(s) === null && A.bacaAntrean(s).length === 2)
   const toko = readFileSync(new URL('../../src/lib/store.tsx', import.meta.url), 'utf8')
-  chk('kedua jalur kirim terikat pada login', (toko.match(/kirimSelamaLogin\(kirimOperasiKlinis, penandaLogin\)/g) ?? []).length === 2)
+  const jumlah = (pola: RegExp) => (toko.match(pola) ?? []).length
+  chk('kedua jalur kirim terikat pada sesi penulis', jumlah(/kirimDalamSesi\(akun, kirimOperasiKlinis\)/g) === 2 && jumlah(/kirimOperasiKlinis/g) === 3)
+  chk('RS: kedua jalur kirim memakai penyimpan dan penerima sesi ini', jumlah(/penyimpanSesiIni\(localStorage\)/g) === 2 && jumlah(/terimaSesiIni\(terima\)/g) === 2)
 }
 
 // 7. Gagal tertutup bila peramban menolak penambalan.
