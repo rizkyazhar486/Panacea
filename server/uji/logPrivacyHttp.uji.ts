@@ -255,7 +255,7 @@ try {
     ['alice', 'DELETE /api/health-series'],
     ['alice', 'GET /api/lab-results'], ['alice', 'GET /api/lab-results/:id'], ['alice', 'GET /api/lab-results/metrics'],
     ['alice', 'POST /api/lab-results', (t) => ({ patientId: mk(t), item: { name: mk(`${t}n`), valueText: mk(`${t}v`), collectedAt: '2026-01-01' }, source: 'lab-intake' })],
-    ['alice', 'POST /api/lab-results/:id/critical', (t) => ({ basis: mk(t) })], ['alice', 'POST /api/lab-results/:id/advance', (t) => ({ to: 'pending_review', communication: mk(t) })],
+    ['alice', 'POST /api/lab-results/:id/critical', (t) => ({ basis: mk(t) })], ['alice', 'POST /api/lab-results/:id/critical-action', (t) => ({ note: mk(t) })], ['alice', 'POST /api/lab-results/:id/advance', (t) => ({ to: 'pending_review', communication: mk(t) })],
     ['alice', 'GET /api/lab-log'], ['alice', 'GET /api/lab-log/fhir'], ['alice', 'GET /api/lab-log/shares'],
     ['alice', 'POST /api/lab-log/shares', (t) => ({ dokterEmail: `${mk(t)}@localhost.test`, hari: 7 })], ['alice', 'DELETE /api/lab-log/shares/:id'],
     ['alice', 'PUT /api/lab-log', (t) => ({ log: { gdp: [{ id: mk(t), tanggal: '2026-01-03', nilai: 111.11 }] }, diperbaruiPada: '2000-01-01T00:00:00.000Z' })],

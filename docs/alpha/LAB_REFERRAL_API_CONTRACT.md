@@ -20,7 +20,7 @@ This is a **workflow control**, not a clinical judgement. Values are stored exac
 - Screens: `src/pages/clinical/LabResultReview.tsx` (results) and `src/domains/referrals/` (referrals, on the Patients page for clinicians and the Lab desk for nurses). `scripts/uji/clinical-referrals.mts` sends every step the referral screen offers through these server rules.
 - Every transition appends a hash-chained audit entry `{seq, actorId, role, at, from, to, prevHash, hash}`; a tampered trail makes the record fail closed (`trail-corrupt`).
 
-- A person (lab, nurse, clinician) may flag a result critical with a stated `basis`; the server never infers it from the value and the flag cannot be removed. A critical result closes only when an authorized clinician records `criticalAction`.
+- A person (lab, nurse, clinician) may flag a result critical with a stated `basis`; the server never infers it from the value and the flag cannot be removed. An authorized clinician records what was done with `critical-action`, in any open status, at the moment it is done. It is stored once with the server time and never overwritten. The status does not change: the result stops blocking the close of a visit but stays open until it is reviewed, communicated and closed. Only an authorized clinician closes a critical result, and it needs an action, recorded before or sent as `criticalAction` with the close; sending a second one is refused (`not-allowed-step`).
 
 ## Referral lifecycle (separate)
 `requested → accepted → scheduled → completed → result_returned → closed`, with a terminal `cancelled` exit.
@@ -40,6 +40,7 @@ This is a **workflow control**, not a clinical judgement. Values are stored exac
 | `POST /api/lab-results/:id/advance` | `{to, expectedStatus?, communication?, criticalAction?}` | record |
 | `GET /api/lab-results/metrics?dueHours=` | | `{total, byStatus, closed, closureRate\|null, oldestOpenHours\|null, overdue\|null, corrupt}` (staff only) |
 | `POST /api/lab-results/:id/critical` | `{basis}` | record |
+| `POST /api/lab-results/:id/critical-action` | `{note}` | record |
 | `POST /api/referrals` | `{patientId, kind: 'lab'\|'specialist'\|'imaging'\|'other', reason, toFacility, urgency?, transfer?, consent?}` | 201 record |
 | `GET /api/referrals?patientId=`, `GET /api/referrals/:id` | | |
 | `POST /api/referrals/:id/advance` | `{to, expectedStatus?, resultId?, returnNote?, closeReason?, consent?, acceptance?, handover?, refusal?, toFacility?, alternativePlan?, followUp?}` | record |
@@ -82,7 +83,7 @@ Code: `domain/surveillance.ts`, `service/surveillanceService.ts`, `http/surveill
 
 ## Not done / open
 - Only patients with a monitoring plan are watched. Alerts are in-app only; nothing phones or messages anyone outside the app.
-- Referral refusal, handover and the critical-result flag have an API but no screen yet.
+- One action per critical result. The system does not judge whether the action was enough, and later treatment belongs in the visit notes.
 - Competency and facility answers are the clinician's own statement; no verified registry exists yet.
 - Patient-facing delivery of the result message (B8) is recorded as evidence only (`communication`); sending is not implemented.
 - Storage is the existing file/Mongo persistence of the clinical store; no new database. Clinical sign-off of the workflow rules is pending (`clinically_reviewed = false`).

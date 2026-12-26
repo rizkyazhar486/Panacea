@@ -57,17 +57,21 @@ try {
   await kritis.getByLabel('Why this result is critical').fill('Called by the laboratory')
   await kritis.getByRole('button', { name: 'Save critical flag' }).click()
   await kritis.getByText('No action is recorded yet').waitFor({ timeout: 20000 })
+  // Tindakan dicatat saat dilakukan, sebelum hasil ditinjau; hasilnya tetap terbuka.
+  const catat = kritis.getByRole('button', { name: 'Record action' })
+  assert.equal(await catat.isDisabled(), true, 'tindakan kosong tidak boleh tersimpan')
+  await kritis.getByLabel('What was done about this critical result').fill('Sent to the emergency department')
+  await catat.click()
+  await kritis.getByText('Sent to the emergency department').waitFor({ timeout: 20000 })
+  const ditindak = (await call('GET', `/api/lab-results/${seed2.json.id}`, dokter2.token)).json
+  assert.equal(ditindak.status, 'received', 'mencatat tindakan tidak memajukan status'); assert.equal(ditindak.criticalAction?.note, 'Sent to the emergency department')
   await step('Mark awaiting review', 'Awaiting review', kritis)
   await step('Mark reviewed', 'Reviewed', kritis)
   await kritis.getByLabel('How the patient was told').selectOption('phone')
   await kritis.getByLabel('What was communicated').fill('Asked to come back now')
   await step('Record communication', 'Communicated', kritis)
-  const tutup = kritis.getByRole('button', { name: 'Close result' })
-  await tutup.waitFor({ timeout: 20000 })
-  assert.equal(await tutup.isDisabled(), true, 'hasil kritis tidak boleh ditutup tanpa tindakan')
-  await kritis.getByLabel('What was done about this critical result').fill('Sent to the emergency department')
   await step('Close result', 'Closed', kritis)
-  assert.equal((await call('GET', `/api/lab-results/${seed2.json.id}`, dokter2.token)).json.criticalAction?.note, 'Sent to the emergency department')
+  assert.deepEqual((await call('GET', `/api/lab-results/${seed2.json.id}`, dokter2.token)).json.criticalAction, ditindak.criticalAction, 'waktu tindakan tetap yang asli setelah hasil ditutup')
   // server adalah otoritas: status akhir dan jejak audit utuh
   const final = (await call('GET', `/api/lab-results/${id}`, dokter2.token)).json
   assert.equal(final.status, 'closed')

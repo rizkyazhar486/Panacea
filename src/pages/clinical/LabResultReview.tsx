@@ -3,7 +3,7 @@ import { Prosa } from '../../components/Prosa'
 import { Link } from 'react-router-dom'
 import { useStore } from '../../lib/store'
 import { api, backendEnabled, GalatApi } from '../../lib/api'
-import { MAX_NOTE, bolehLangkah, buildAdvance, buildQueue, formatValue, parseLabResults, peranMeja, type LabResultRecord, type QueueRow } from '../../domains/lab-results'
+import { MAX_NOTE, bolehLangkah, buildAdvance, buildQueue, formatValue, isOpenCritical, parseLabResults, peranMeja, type LabResultRecord, type QueueRow } from '../../domains/lab-results'
 import { MonitoringPanel } from '../../domains/clinical-monitoring'
 import { ReferralPanel } from '../../domains/referrals'
 import { CommunicationForm, CriticalActionForm, FlagCriticalForm } from '../../components/clinical/ResultForms'
@@ -28,7 +28,7 @@ const ERROR_TEXT: Record<string, string> = {
   'stale-status': 'This result changed since you opened it. The list was refreshed.',
   forbidden: 'Your role is not allowed to do this.',
   'role-not-permitted': 'Your role is not allowed to do this step.',
-  'clinician-not-authorized': 'Only an authorized clinician can mark a result reviewed.',
+  'clinician-not-authorized': 'Only an authorized clinician can do this step.',
   'evidence-required': 'Add how the result was communicated, or what was done about a critical result.',
   'not-allowed-step': 'This result changed since you opened it. The list was refreshed.',
   'not-found': 'Result not found.',
@@ -101,8 +101,8 @@ export function LabResultReview() {
     return rows.filter((r) => r.status === statusFilter)
   }, [rows, statusFilter])
 
-  const advance = async (row: QueueRow, isi: { comm?: { channel: string; note: string }; criticalAction?: string } = {}) => {
-    const built = buildAdvance(row, isi.comm, isi.criticalAction)
+  const advance = async (row: QueueRow, comm?: { channel: string; note: string }) => {
+    const built = buildAdvance(row, comm)
     if (!built.ok) {
       setNotice(built.reason === 'note-too-long' ? `Note is limited to ${MAX_NOTE} characters.` : ERROR_TEXT['evidence-required'])
       return
@@ -110,6 +110,7 @@ export function LabResultReview() {
     await kirim(row, () => api.labResultAdvance(row.id, built.request))
   }
   const flagCritical = (row: QueueRow, basis: string) => kirim(row, () => api.labResultCritical(row.id, basis.trim()))
+  const recordAction = (row: QueueRow, note: string) => kirim(row, () => api.labResultCriticalAction(row.id, note.trim()))
 
   async function kirim(row: QueueRow, kerja: () => Promise<unknown>) {
     if (busy || actionInFlight.current || cooldownRows[row.id]) return
@@ -310,7 +311,7 @@ export function LabResultReview() {
               const badge = statusBadgeTone(r.status, r.needsReview)
               const canAct = Boolean(r.nextStatus && bolehLangkah(peran, r.nextStatus, Boolean(r.critical)))
               const needsComm = r.nextStatus === 'communicated'
-              const needsAction = r.nextStatus === 'closed' && Boolean(r.critical)
+              const needsAction = isOpenCritical(r)
 
               return (
                 <li
@@ -357,7 +358,7 @@ export function LabResultReview() {
                     )}
 
                     {/* Action column (for direct steps on desktop) */}
-                    {canAct && !needsComm && !needsAction && r.nextStatus && (
+                    {canAct && !needsComm && !(needsAction && r.nextStatus === 'closed') && r.nextStatus && (
                       <div className={isDesktop ? 'flex justify-end' : ''}>
                         <button
                           type="button"
@@ -374,9 +375,9 @@ export function LabResultReview() {
                     )}
                   </div>
 
-                  {r.critical && <p className="mt-2 text-xs text-rose-600 dark:text-rose-300"><span className="font-bold">{r.status === 'closed' ? 'Was critical' : 'Critical'}</span>: {r.critical.basis}{r.criticalAction ? `. Done: ${r.criticalAction}` : r.status === 'closed' ? '' : '. No action is recorded yet.'}</p>}
-                  {canAct && needsComm && r.nextStatus && <CommunicationForm disabled={mati(r)} label={labelLangkah(r)} onSubmit={(c) => void advance(r, { comm: c })} />}
-                  {canAct && needsAction && r.nextStatus && <CriticalActionForm disabled={mati(r)} label={labelLangkah(r)} onSubmit={(a) => void advance(r, { criticalAction: a })} />}
+                  {r.critical && <p className="mt-2 text-xs text-rose-600 dark:text-rose-300"><span className="font-bold">{r.status === 'closed' ? 'Was critical' : 'Critical'}</span>: {r.critical.basis}{r.criticalAction ? `. Done ${new Date(r.criticalAction.at).toLocaleString()}: ${r.criticalAction.note}` : r.status === 'closed' ? '' : '. No action is recorded yet.'}</p>}
+                  {canAct && needsComm && r.nextStatus && <CommunicationForm disabled={mati(r)} label={labelLangkah(r)} onSubmit={(c) => void advance(r, c)} />}
+                  {needsAction && peran === 'dokter' && <CriticalActionForm disabled={mati(r)} onSubmit={(a) => void recordAction(r, a)} />}
                   {!r.critical && r.status !== 'closed' && <FlagCriticalForm disabled={mati(r)} onSubmit={(basis) => void flagCritical(r, basis)} />}
                 </li>
               )

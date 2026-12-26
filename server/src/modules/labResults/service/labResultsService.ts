@@ -35,7 +35,7 @@ export interface HasilLabRekam {
   communication?: Komunikasi
   /** Dinyatakan kritis oleh orang (lab/perawat/klinisi) beserta dasarnya; server tidak pernah menyimpulkannya dari angka. */
   critical?: { basis: string; at: string; by: string }
-  /** Tindakan klinis atas hasil kritis; wajib sebelum hasil kritis boleh ditutup. */
+  /** Tindakan klinis atas hasil kritis, dicatat saat dilakukan (atau paling lambat saat ditutup). Ditulis sekali, tidak ditimpa. */
   criticalAction?: { note: string; at: string; by: string }
 }
 /** Tujuan yang gagal, disimpan saat rujukan dialihkan agar riwayatnya tidak hilang. */
@@ -155,6 +155,28 @@ export function tandaiKritis(k: Konteks, a: Actor, id: string, m: { basis?: unkn
   return { ok: true, value: baru }
 }
 
+/** Hanya klinisi berwenang yang boleh menyatakan apa yang dilakukan atas hasil kritis. */
+const tolakTindakan = (a: Actor): Galat | null => (a.role !== 'clinician' ? 'role-not-permitted' : a.authorizedClinician !== true ? 'clinician-not-authorized' : null)
+
+/**
+ * Catat tindakan atas hasil kritis pada saat dilakukan, di status mana pun: pertolongan tidak menunggu hasil "ditinjau" atau
+ * "diberitahukan" lebih dulu. Status tidak berubah, jadi hasilnya tetap terbuka sampai pasien diberi tahu dan klinisi menutupnya.
+ */
+export function catatTindakanKritis(k: Konteks, a: Actor, id: string, m: { note?: unknown }): Hasil<HasilLabRekam> {
+  const rec = k.hasil.get(id)
+  if (!rec || !bolehBaca(a, rec)) return gagal('not-found')
+  const tolak = tolakTindakan(a)
+  if (tolak) return gagal(tolak)
+  const note = str(m.note, MAKS_CATATAN)
+  if (!note) return gagal('evidence-required', 'criticalAction')
+  const utuh = verifyTrail(resultLifecycle, rec.id, rec.trail)
+  if (!utuh.ok || utuh.status !== rec.status) return gagal('trail-corrupt')
+  if (!rec.critical || rec.criticalAction || rec.status === 'closed') return gagal('not-allowed-step')
+  const baru: HasilLabRekam = { ...rec, criticalAction: { note, at: k.now().toISOString(), by: a.actorId } }
+  k.hasil.put(baru)
+  return { ok: true, value: baru }
+}
+
 export interface MajuHasil { to: unknown; expectedStatus?: unknown; communication?: { channel?: unknown; note?: unknown }; criticalAction?: unknown }
 
 /** B3+B4: satu langkah maju, teraudit; `communicated` mewajibkan bukti komunikasi dari orang. */
@@ -178,10 +200,13 @@ export function majukanHasil(k: Konteks, a: Actor, id: string, m: MajuHasil): Ha
   // Hasil kritis: mengakui dan memberi tahu pasien belum berarti menangani. Penutupan menuntut tindakan klinisi.
   let tindakan: HasilLabRekam['criticalAction']
   if (to === 'closed' && rec.critical) {
-    if (a.role !== 'clinician' || a.authorizedClinician !== true) return gagal(a.role === 'clinician' ? 'clinician-not-authorized' : 'role-not-permitted')
+    const tolak = tolakTindakan(a)
+    if (tolak) return gagal(tolak)
+    // Tindakan yang sudah tercatat dipakai apa adanya; catatan kedua ditolak, bukan dibuang diam-diam.
+    if (rec.criticalAction && m.criticalAction !== undefined) return gagal('not-allowed-step')
     const note = str(m.criticalAction, MAKS_CATATAN)
-    if (!note) return gagal('evidence-required', 'criticalAction')
-    tindakan = { note, at: k.now().toISOString(), by: a.actorId }
+    if (!rec.criticalAction && !note) return gagal('evidence-required', 'criticalAction')
+    if (note) tindakan = { note, at: k.now().toISOString(), by: a.actorId }
   }
   const baru: HasilLabRekam = { ...rec, status: r.status, trail: [...rec.trail, r.entry], ...(komunikasi ? { communication: komunikasi } : {}), ...(tindakan ? { criticalAction: tindakan } : {}) }
   k.hasil.put(baru)

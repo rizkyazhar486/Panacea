@@ -65,6 +65,10 @@ export function pasangRuteHasilLab(app: Express, d: DepRute): void {
     const c = ambil(req, res); if (!c) return
     balas(res, svc.tandaiKritis(d.konteks(), c.a, idParam(req), { basis: body(req).basis }), 'labresult.critical_flagged', c.u, (v) => v.id)
   })
+  app.post('/api/lab-results/:id/critical-action', d.requireAuth, (req, res) => {
+    const c = ambil(req, res); if (!c) return
+    balas(res, svc.catatTindakanKritis(d.konteks(), c.a, idParam(req), { note: body(req).note }), 'labresult.critical_action', c.u, (v) => v.id)
+  })
 
   app.post('/api/referrals', d.requireAuth, (req, res) => {
     const c = ambil(req, res); if (!c) return

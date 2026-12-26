@@ -3,10 +3,10 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { ABILITIES, CONSENTS, KINDS, NEW_FIELDS, REFERRAL_STATUSES, STEPS, URGENCIES, buildReferral, buildStep, fieldsFor, isFinished, isHighRisk, lacksCapacity, parseReferrals, referralErrorText, statusText, stepsFor, type Draft, type Referral, type ReferralStatus } from '../../src/domains/referrals/model/referral.ts'
-import { bolehLangkah, buildAdvance, buildQueue, parseLabResults } from '../../src/domains/lab-results/index.ts'
+import { isOpenCritical, bolehLangkah, buildAdvance, buildQueue, parseLabResults } from '../../src/domains/lab-results/index.ts'
 import { REFERRAL_FINISHED, REFERRAL_STATUSES as SERVER_STATUSES, referralLifecycle } from '../../server/src/modules/labResults/domain/definitions.ts'
 import { CAPACITY_ABILITIES, CONSENT_STATUSES, URGENCIES as SERVER_URGENCIES } from '../../server/src/modules/labResults/domain/referralEvidence.ts'
-import { JENIS_RUJUKAN, buatRujukan, daftarHasil, daftarRujukan, majukanHasil, majukanRujukan, rujukanBerisiko, tandaiKritis, terimaHasil } from '../../server/src/modules/labResults/service/labResultsService.ts'
+import { catatTindakanKritis, JENIS_RUJUKAN, buatRujukan, daftarHasil, daftarRujukan, majukanHasil, majukanRujukan, rujukanBerisiko, tandaiKritis, terimaHasil } from '../../server/src/modules/labResults/service/labResultsService.ts'
 import type { Konteks } from '../../server/src/modules/labResults/service/labResultsService.ts'
 
 // 1. Selaras dengan server: status, pilihan, tepi, dan peran.
@@ -64,17 +64,20 @@ assert.equal(buildStep(satu(biasa), 'result_returned', { resultId: 'lab-x' }, []
 const lab = terimaHasil(k, dokter, { patientId: 'p', item: { name: 'Potassium', value: 6.9, unit: 'mmol/L', collectedAt: '2026-12-25' }, source: 'lab-intake' }); assert.ok(lab.ok)
 maju(biasa, 'result_returned', {}, dokter, [{ id: lab.value.id, label: 'Potassium' }])
 
-// 7. Hasil kritis: tampil paling atas, perawat tidak bisa menutupnya, dan penutupan menuntut tindakan.
+// 7. Hasil kritis: tampil paling atas, perawat tidak bisa menutupnya, dan tindakan dicatat terpisah dari penutupan.
 terimaHasil(k, dokter, { patientId: 'p', item: { name: 'Sodium', value: 140, collectedAt: '2026-12-25' }, source: 'lab-intake' })
 assert.ok(tandaiKritis(k, perawat, lab.value.id, { basis: 'Called by the laboratory' }).ok)
 const antre = () => { const r = parseLabResults(JSON.parse(JSON.stringify({ results: daftarHasil(k, dokter) }))); assert.ok(r.ok); return buildQueue(r.records, k.now()) }
 for (const to of ['pending_review', 'reviewed', 'communicated'] as const) { const b = buildAdvance(antre()[0]!, { channel: 'phone', note: 'Told the patient' }); assert.ok(b.ok); assert.equal(b.request.to, to); assert.equal(antre()[0]!.id, lab.value.id, 'kritis tetap di atas'); assert.ok(majukanHasil(k, dokter, lab.value.id, b.request).ok) }
 const baris = antre()[0]!; assert.equal(baris.critical!.basis, 'Called by the laboratory')
 assert.equal(bolehLangkah('perawat', 'closed', true), false); assert.equal(bolehLangkah('perawat', 'closed'), true); assert.equal(bolehLangkah('dokter', 'closed', true), true)
-assert.deepEqual(buildAdvance(baris), { ok: false, reason: 'critical-action-required' }); assert.deepEqual(buildAdvance(baris, undefined, 'x'.repeat(501)), { ok: false, reason: 'note-too-long' })
-const tutup = buildAdvance(baris, undefined, ' Calcium given, sent to the emergency department '); assert.ok(tutup.ok); assert.ok(majukanHasil(k, dokter, baris.id, tutup.request).ok)
-assert.equal(antre().find((x) => x.id === baris.id)!.criticalAction, 'Calcium given, sent to the emergency department'); assert.notEqual(antre()[0]!.id, baris.id)
+assert.deepEqual(buildAdvance(baris), { ok: false, reason: 'critical-action-required' }); assert.equal(isOpenCritical(baris), true)
+assert.ok(catatTindakanKritis(k, dokter, baris.id, { note: 'Calcium given, sent to the emergency department' }).ok)
+const ditindak = antre().find((x) => x.id === baris.id)!; assert.equal(ditindak.criticalAction!.note, 'Calcium given, sent to the emergency department'); assert.equal(ditindak.status, 'communicated', 'mencatat tindakan tidak menutup hasil')
+assert.equal(isOpenCritical(ditindak), false); assert.notEqual(antre()[0]!.id, baris.id, 'kritis yang sudah ditindak tidak lagi mendahului yang menunggu')
+const tutup = buildAdvance(ditindak); assert.ok(tutup.ok); assert.ok(majukanHasil(k, dokter, baris.id, tutup.request).ok)
 const mentah = JSON.parse(JSON.stringify(daftarHasil(k, dokter)[0])); for (const rusak of [{}, 'x', { basis: '' }, null]) assert.equal(parseLabResults({ results: [{ ...mentah, critical: rusak }] }).ok, false, 'tanda kritis rusak tidak boleh hilang')
+for (const rusak of [{}, 'x', { note: '' }, { note: 'x', at: 'kapan' }, null]) assert.equal(parseLabResults({ results: [{ ...mentah, criticalAction: rusak }] }).ok, false, 'tindakan rusak tidak boleh tampil sebagai belum ditindak')
 maju(biasa, 'closed')
 
 // 8. Yang tidak terbaca bukan "tidak ada".

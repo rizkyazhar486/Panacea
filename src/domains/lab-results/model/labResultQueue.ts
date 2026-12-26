@@ -25,7 +25,7 @@ export interface LabResultRecord {
   recordedAt: string
   /** Dinyatakan kritis oleh orang, beserta dasarnya. Layar tidak pernah menyimpulkannya dari angka. */
   critical?: { basis: string; at: string }
-  criticalAction?: string
+  criticalAction?: { note: string; at: string }
 }
 
 const NEXT: Record<ResultStatus, ResultStatus | null> = {
@@ -58,9 +58,10 @@ export function parseLabResults(raw: unknown): ParseOutcome {
     // Tanda kritis yang rusak tidak boleh hilang diam-diam dan tampil sebagai hasil biasa.
     const kritis = r.critical, tindakan = r.criticalAction
     if (kritis !== undefined && !(isObj(kritis) && isStr(kritis.basis) && isIso(kritis.at))) return { ok: false, reason: 'invalid-record', index: i }
+    if (tindakan !== undefined && !(isObj(tindakan) && isStr(tindakan.note) && isIso(tindakan.at))) return { ok: false, reason: 'invalid-record', index: i }
     records.push({
       id: r.id, patientId: r.patientId, status, source: p.source, recordedAt: p.recordedAt,
-      ...(isObj(kritis) ? { critical: { basis: String(kritis.basis), at: String(kritis.at) } } : {}), ...(isObj(tindakan) && isStr(tindakan.note) ? { criticalAction: tindakan.note } : {}),
+      ...(isObj(kritis) ? { critical: { basis: String(kritis.basis), at: String(kritis.at) } } : {}), ...(isObj(tindakan) ? { criticalAction: { note: String(tindakan.note), at: String(tindakan.at) } } : {}),
       item: {
         name: item.name, collectedAt: item.collectedAt,
         ...(typeof item.value === 'number' && Number.isFinite(item.value) ? { value: item.value } : {}),
@@ -80,9 +81,10 @@ export interface QueueRow extends LabResultRecord {
   needsReview: boolean
 }
 
-export const isOpenCritical = (r: Pick<LabResultRecord, 'critical' | 'status'>): boolean => r.critical !== undefined && r.status !== 'closed'
+/** Kritis dan belum ada tindakan yang tercatat. */
+export const isOpenCritical = (r: Pick<LabResultRecord, 'critical' | 'criticalAction' | 'status'>): boolean => r.critical !== undefined && r.criticalAction === undefined && r.status !== 'closed'
 
-// Urutan kerja klinisi: hasil kritis yang belum ditutup paling atas, lalu yang menunggu tinjauan, lalu tindak lanjut; selesai paling akhir.
+// Urutan kerja klinisi: hasil kritis yang belum ditindak paling atas, lalu yang menunggu tinjauan, lalu tindak lanjut; selesai paling akhir.
 const ORDER: Record<ResultStatus, number> = { pending_review: 0, received: 1, reviewed: 2, communicated: 3, closed: 4 }
 
 export function buildQueue(records: readonly LabResultRecord[], now: Date): QueueRow[] {
@@ -100,19 +102,14 @@ export function formatValue(i: LabResultItem): string {
   return i.unit && typeof i.value === 'number' ? `${v} ${i.unit}` : v
 }
 
-export interface AdvanceRequest { to: ResultStatus; expectedStatus: ResultStatus; communication?: { channel: CommunicationChannel; note: string }; criticalAction?: string }
+export interface AdvanceRequest { to: ResultStatus; expectedStatus: ResultStatus; communication?: { channel: CommunicationChannel; note: string } }
 export type AdvanceBuild = { ok: true; request: AdvanceRequest } | { ok: false; reason: 'no-next-step' | 'communication-required' | 'invalid-channel' | 'note-required' | 'note-too-long' | 'critical-action-required' }
 
 /** Bangun body advance. `expectedStatus` selalu dikirim agar server menolak (409) bila rekam sudah berubah. */
-export function buildAdvance(row: Pick<LabResultRecord, 'status' | 'critical'>, comm?: { channel: string; note: string }, criticalAction?: string): AdvanceBuild {
+export function buildAdvance(row: Pick<LabResultRecord, 'status' | 'critical' | 'criticalAction'>, comm?: { channel: string; note: string }): AdvanceBuild {
   const to = nextStatus(row.status)
   if (!to) return { ok: false, reason: 'no-next-step' }
-  if (to === 'closed' && row.critical) {
-    const tindakan = (criticalAction ?? '').trim()
-    if (!tindakan) return { ok: false, reason: 'critical-action-required' }
-    if (tindakan.length > MAX_NOTE) return { ok: false, reason: 'note-too-long' }
-    return { ok: true, request: { to, expectedStatus: row.status, criticalAction: tindakan } }
-  }
+  if (to === 'closed' && isOpenCritical(row)) return { ok: false, reason: 'critical-action-required' }
   if (to !== 'communicated') return { ok: true, request: { to, expectedStatus: row.status } }
   if (!comm) return { ok: false, reason: 'communication-required' }
   const channel = COMMUNICATION_CHANNELS.find((c) => c === comm.channel)

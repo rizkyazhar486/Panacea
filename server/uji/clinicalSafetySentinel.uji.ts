@@ -3,7 +3,7 @@
 // Jangan dilonggarkan atau dihapus tanpa tinjauan klinisi independen.
 import assert from 'node:assert/strict'
 import type { Actor } from '../src/modules/labResults/domain/lifecycle.js'
-import { TENANT_PRAKTIK, buatRujukan, majukanHasil, majukanRujukan, terimaHasil } from '../src/modules/labResults/service/labResultsService.js'
+import { catatTindakanKritis, TENANT_PRAKTIK, buatRujukan, majukanHasil, majukanRujukan, terimaHasil } from '../src/modules/labResults/service/labResultsService.js'
 import type { HasilLabRekam, Konteks, RujukanRekam } from '../src/modules/labResults/service/labResultsService.js'
 import type { SafetyEvent } from '../src/modules/clinicalSafety/domain/safetyEvent.js'
 import * as s from '../src/modules/clinicalSafety/service/clinicalSafetyService.js'
@@ -81,6 +81,8 @@ const TOLAK_LENGKAP = {
   assert.ok(s.patientObligations(k, P).some((o) => o.id === h.id && o.blocking), 'hasil kritis tetap terbuka setelah kunjungan ditutup')
   ok(majukanHasil(lab, bedah, h.id, { to: 'pending_review' })); ok(majukanHasil(lab, bedah, h.id, { to: 'reviewed' }))
   assert.ok(tertahan(k), 'dibaca belum ditangani')
+  ok(catatTindakanKritis(lab, bedah, h.id, { note: 'Synthetic: patient called back, repeat sample and ECG' }))
+  assert.ok(!tertahan(k), 'ditindak: tidak lagi menahan'); assert.ok(s.patientObligations(k, P).some((o) => o.id === h.id), 'tetap terlihat sampai pasien diberi tahu dan hasil ditutup')
 }
 
 // F. Kapasitas terganggu: penolakan tidak sah, dan kegawatdaruratan tidak terhalang.

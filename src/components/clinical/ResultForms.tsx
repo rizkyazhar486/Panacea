@@ -32,9 +32,16 @@ export function CommunicationForm({ disabled, label, onSubmit }: { disabled: boo
   )
 }
 
-export function CriticalActionForm({ disabled, label, onSubmit }: { disabled: boolean; label: string; onSubmit: (action: string) => void }) {
+/** Diisi saat tindakan dilakukan, di status mana pun; sekali tersimpan tidak bisa diubah. */
+export function CriticalActionForm({ disabled, onSubmit }: { disabled: boolean; onSubmit: (action: string) => void }) {
   const [action, setAction] = useState('')
-  return <Bingkai><Catatan label="What was done about this critical result" value={action} onChange={setAction} /><Tombol disabled={disabled || !action.trim()} onClick={() => onSubmit(action)}>{label}</Tombol></Bingkai>
+  return (
+    <Bingkai>
+      <Catatan label="What was done about this critical result" value={action} onChange={setAction} />
+      <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>Record it as soon as it is done, because it is saved with the current time and cannot be edited.</p>
+      <Tombol disabled={disabled || !action.trim()} onClick={() => onSubmit(action)}>Record action</Tombol>
+    </Bingkai>
+  )
 }
 
 /** Tanda kritis tidak bisa dihapus, jadi alasannya wajib dan akibatnya disebut sebelum disimpan. */
