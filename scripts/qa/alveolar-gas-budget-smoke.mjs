@@ -26,6 +26,14 @@ export async function verifyAlveolarGasBudget(page, url) {
   assert.match(await metric('Alveolar ventilation'), /^4\.20 L\/min BTPS/)
   assert.match(await metric('Alveolar CO₂'), /^41\.10 mmHg/)
   assert.match(await metric('Alveolar O₂'), /^100\.52 mmHg/)
+  // The independent startup cache-maintenance task can finish after route readiness.
+  // Establish that the actual loaded build's maintenance stamp is present BEFORE
+  // comparing all storage keys; do not filter any key out of the assertion.
+  await page.waitForFunction(() => {
+    const moduleSrc = document.querySelector('script[type="module"][src]')?.getAttribute('src')
+    const stamp = localStorage.getItem('pmd-cache-maintenance-version')
+    return !!moduleSrc && !!stamp && stamp.endsWith('|' + moduleSrc)
+  }, null, { timeout: 45000 })
   const before = await page.evaluate(() => Object.fromEntries(Object.keys(localStorage).map(key => [key, localStorage.getItem(key)])))
   const frequency = lab.getByRole('slider', { name: 'Gas budget: Breathing frequency', exact: true })
   await frequency.focus()

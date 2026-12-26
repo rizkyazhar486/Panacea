@@ -4,6 +4,7 @@ import { ambilLab } from './lab'
 import { ambilSuplemen, sudahDiminum, hariSejak } from './kebiasaanHarian'
 import { jumlahLewat, umurUkur } from './ukurBerkala'
 import { ambilSesi } from './angkatBeban'
+import { syaratTungguTerbang } from './menyelam'
 import { sanitizeJetLagPlan } from '../domains/personal-health/engine/jetLagInputs'
 import { readPersonalHealthStorageScope } from '../domains/personal-health/adapters/storageScope'
 import { readToolkitStorage } from '../domains/personal-health/adapters/toolkitStorage'
@@ -173,10 +174,8 @@ export function susunRingkasan(): Ringkasan {
         // Hanya dikirim selama masih ada kemungkinan berarti — sesudah dua hari
         // tidak ada aturan yang memakainya lagi.
         if (jamLalu >= 0 && jamLalu <= 48) {
-          const dalam24 = waktu.filter((x) => x <= t && x > t - 24 * 3600_000).length
-          const dalam72 = waktu.filter((x) => x <= t && x > t - 72 * 3600_000).length
           r.selamJamLalu = Math.round(jamLalu * 10) / 10
-          r.selamSyaratJam = dalam24 > 1 || dalam72 > 2 ? 18 : 12
+          r.selamSyaratJam = syaratTungguTerbang(waktu).syaratJam
         }
       }
     }

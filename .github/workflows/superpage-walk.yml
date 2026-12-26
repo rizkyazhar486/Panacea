@@ -1,6 +1,7 @@
 name: Superpage walk
 # P1 shell: real browser + real app + real API, synthetic accounts. Opens Home, For You and Clinical, follows every link,
-# presses every button and checks that a question asked there reaches the chat.
+# presses every button and checks that a question asked there reaches the chat. The outage part opens every linked page again
+# while the API fails, cannot be reached or is slow.
 on:
   pull_request:
     paths:
@@ -22,6 +23,11 @@ permissions:
   contents: read
 jobs:
   superpage-walk:
+    name: superpage-${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [walk, outage]
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -44,6 +50,7 @@ jobs:
         run: VITE_API_URL=http://127.0.0.1:18790 npx vite build
       - name: Walk Home, For You and Clinical
         env:
+          QA_PART: ${{ matrix.part }}
           QA_OUT: ${{ runner.temp }}/walk/superpage-walk.json
           QA_SHOTS: ${{ runner.temp }}/walk/shots
         run: |
@@ -59,6 +66,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: superpage-walk
+          name: superpage-${{ matrix.part }}
           path: ${{ runner.temp }}/walk
           retention-days: 7
