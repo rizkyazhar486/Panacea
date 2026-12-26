@@ -25,6 +25,17 @@ const sliceEvidence = (slicing) => {
   }
   return { ...modes, offRestoresBaseByteExact: slicing.offRestoresBaseByteExact === true }
 }
+// Who answered the final hop, as two booleans only (no Ray ID, no header text): served by the
+// Cloudflare edge, and marked as a Cloudflare Challenge Page (`cf-mitigated: challenge`).
+// Separates "Cloudflare challenged this runner" from "the app itself returned the status".
+const edge = (hops) => {
+  const hop = Array.isArray(hops) ? hops.at(-1) : null
+  if (!hop || typeof hop !== 'object' || Array.isArray(hop)) return null
+  return {
+    cloudflare: typeof hop.server === 'string' && hop.server.trim().toLowerCase() === 'cloudflare',
+    challenge: hop.cfMitigated === 'challenge',
+  }
+}
 const origin = (value) => {
   try {
     const parsed = new URL(value)
@@ -61,6 +72,7 @@ export function sanitizeProductionReport(raw = {}) {
       tls: network.tls ? { authorized: bool(tls.authorized) } : null,
       httpStatuses: Array.isArray(network.http) ? network.http.map((r) => status(r?.status)) : [],
       failed: failed ? { stage: ['dns', 'tls', 'http'].includes(failed.stage) ? failed.stage : 'unknown' } : null,
+      edge: edge(network.http),
     },
     server: server ? {
       commit: typeof server.commit === 'string' && /^[0-9a-f]{40}$/i.test(server.commit) ? server.commit : null,

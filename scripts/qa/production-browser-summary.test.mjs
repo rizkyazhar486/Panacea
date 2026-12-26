@@ -115,7 +115,8 @@ test('summary CLI preserves known counts and legitimate nulls from the real sani
   assert.equal(result.status, 0)
   assert.equal(result.stderr, '')
   assert.deepEqual(JSON.parse(result.stdout), {
-    network: { dnsAddressCount: 1, tls: { authorized: true }, httpStatuses: [200], failed: null },
+    network: { dnsAddressCount: 1, tls: { authorized: true }, httpStatuses: [200], failed: null,
+      edge: { cloudflare: false, challenge: false } },
     server: { commit: 'a'.repeat(40), matchesExpected: true },
     findings: [{ severity: 'warn', category: 'server_sha_mismatch' }],
     viewports: [{ width: 390, height: 844, status: 200, overflowX: false, webgl2: true,
@@ -125,7 +126,7 @@ test('summary CLI preserves known counts and legitimate nulls from the real sani
   assert.equal(nullable.status, 0)
   assert.equal(nullable.stderr, '')
   assert.deepEqual(JSON.parse(nullable.stdout), {
-    network: { dnsAddressCount: null, tls: null, httpStatuses: [], failed: null },
+    network: { dnsAddressCount: null, tls: null, httpStatuses: [], failed: null, edge: null },
     server: null, findings: [],
     viewports: [{ width: null, height: null, status: null, overflowX: false, webgl2: false,
       errorsCount: null, bodyCanvasPresent: false, bodyLoaded: false }],
@@ -136,7 +137,7 @@ test('summary CLI preserves known counts and legitimate nulls from the real sani
   assert.equal(unavailable.status, 0)
   assert.equal(unavailable.stderr, '')
   assert.deepEqual(JSON.parse(unavailable.stdout), {
-    network: { dnsAddressCount: null, tls: null, httpStatuses: [], failed: { stage: 'tls' } },
+    network: { dnsAddressCount: null, tls: null, httpStatuses: [], failed: { stage: 'tls' }, edge: null },
     server: { commit: null, matchesExpected: false }, findings: [], viewports: [],
   })
   noPrivateOutput(unavailable.stdout)
@@ -177,6 +178,8 @@ test('summary CLI refuses malformed sanitized fields instead of printing private
   for (const [group, field, bad] of [
     ['network', 'dnsAddressCount', privateValue], ['network', 'tls', { authorized: privateValue }],
     ['network', 'httpStatuses', [privateValue]], ['network', 'failed', { stage: privateValue }],
+    ['network', 'edge', { cloudflare: privateValue, challenge: false }], ['network', 'edge', { cloudflare: true, challenge: privateValue }],
+    ['network', 'edge', privateValue],
     ['server', 'commit', privateValue], ['server', 'matchesExpected', privateValue],
     ['viewport', 'status', 600], ['viewport', 'overflowX', privateValue], ['viewport', 'webgl2', privateValue],
     ['viewport', 'bodyCanvasPresent', privateValue], ['viewport', 'bodyLoaded', privateValue],
@@ -197,4 +200,36 @@ test('summary CLI refuses malformed sanitized fields instead of printing private
 
 test('workflow path filter includes the summary implementation and regression suite', () => {
   assert.ok(workflow.includes("'scripts/qa/production-browser-summary*'"))
+})
+
+test('sanitizer reports who answered the final hop as two booleans, never the Ray ID or header text', () => {
+  const edgeOf = (http) => sanitizeProductionReport({ network: { http } }).network.edge
+  // Cloudflare Challenge Page: final hop served by Cloudflare with cf-mitigated: challenge.
+  assert.deepEqual(edgeOf([{ status: 403, url: privateUrl, server: 'cloudflare', cfMitigated: 'challenge', cfRay: privateValue }]),
+    { cloudflare: true, challenge: true })
+  // Paired: the same 403 from Cloudflare without the challenge header is a plain edge/app 403.
+  assert.deepEqual(edgeOf([{ status: 403, server: 'cloudflare', cfMitigated: null }]), { cloudflare: true, challenge: false })
+  // Only the final hop counts: a challenge on an earlier redirect hop is not reported for the final page.
+  assert.deepEqual(edgeOf([{ status: 308, server: 'cloudflare', cfMitigated: 'challenge' }, { status: 200, server: 'Vercel', cfMitigated: null }]),
+    { cloudflare: false, challenge: false })
+  // Header values other than the documented exact value are not a challenge.
+  for (const cfMitigated of ['Challenge', 'challenge ', 'block', '', undefined, 1]) {
+    assert.equal(edgeOf([{ status: 403, server: ' Cloudflare ', cfMitigated }]).challenge, false)
+  }
+  assert.equal(edgeOf([{ status: 403, server: ' Cloudflare ' }]).cloudflare, true)
+  for (const server of ['cloudflare-nginx', 'nginx', null, 7]) assert.equal(edgeOf([{ status: 403, server }]).cloudflare, false)
+  // No hops, malformed hops: unknown, not a guess.
+  for (const http of [undefined, [], [null], ['x'], [[]], privateValue]) assert.equal(edgeOf(http), null)
+  const text = JSON.stringify(sanitizeProductionReport({ network: { http: [{ status: 403, server: 'cloudflare', cfMitigated: 'challenge', cfRay: privateValue, url: privateUrl }] } }))
+  noPrivateOutput(text)
+})
+
+test('summary CLI prints the edge booleans for a challenged final hop', () => {
+  const value = sanitizeProductionReport({ network: { http: [{ status: 403, server: 'cloudflare', cfMitigated: 'challenge', cfRay: privateValue }] } })
+  const result = runCli(JSON.stringify(value))
+  assert.equal(result.status, 0)
+  assert.deepEqual(JSON.parse(result.stdout).network, {
+    dnsAddressCount: null, tls: null, httpStatuses: [403], failed: null, edge: { cloudflare: true, challenge: true },
+  })
+  noPrivateOutput(result.stdout)
 })

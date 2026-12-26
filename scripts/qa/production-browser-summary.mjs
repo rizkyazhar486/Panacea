@@ -27,6 +27,7 @@ export function formatProductionBrowserSummary(value) {
       tls: network.tls === null ? null : { authorized: bool(object(network.tls).authorized) },
       httpStatuses: array(network.httpStatuses).map(status),
       failed: network.failed === null ? null : { stage: accept(object(network.failed).stage, v => ['dns', 'tls', 'http', 'unknown'].includes(v)) },
+      edge: network.edge === null ? null : { cloudflare: bool(object(network.edge).cloudflare), challenge: bool(object(network.edge).challenge) },
     },
     server: server === null ? null : {
       commit: accept(server.commit, v => v === null || (typeof v === 'string' && /^[0-9a-f]{40}$/i.test(v))),
