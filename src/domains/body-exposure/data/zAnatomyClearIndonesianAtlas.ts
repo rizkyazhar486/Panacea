@@ -63,7 +63,7 @@ export const Z_ANATOMY_CLEAR_INDONESIAN_ATLAS: readonly ClearIndonesianAnatomica
     "organChipLabel": "External abdominal oblique",
     "chipLabel": "External abdominal oblique",
     "fmaId": "FMA:13335",
-    "uberonId": "UBERON:0001116",
+    "uberonId": "UBERON:0005442",
     "indonesianName": "Otot Obliquus Externus Abdominis (Kiri & Kanan)",
     "indonesianTitle": "Otot Obliquus Externus Abdominis (Kiri & Kanan)",
     "titleId": "Otot Obliquus Externus Abdominis (Kiri & Kanan)",

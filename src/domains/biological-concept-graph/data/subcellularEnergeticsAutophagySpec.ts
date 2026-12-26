@@ -14,18 +14,20 @@ import {
 } from '../model/types.ts'
 
 const REFS: ScientificReference[] = [
-  { id: 'ref:mitchell-1961', kind: 'peer_reviewed', citation: 'Mitchell P. Coupling of phosphorylation to electron and hydrogen transfer by a chemi-osmotic type of mechanism. Nature 1961;191:144-148.', doi: '10.1038/191144a0', license: 'publisher copyright; cited only, no text reproduced', verification: 'cited_not_retrieved' },
-  { id: 'ref:murphy-ros-2009', kind: 'peer_reviewed', citation: 'Murphy MP. How mitochondria produce reactive oxygen species. Biochem J 2009;417(1):1-13.', doi: '10.1042/BJ20081386', license: 'publisher copyright; cited only, no text reproduced', verification: 'cited_not_retrieved' },
-  { id: 'ref:hardie-ampk-2012', kind: 'peer_reviewed', citation: 'Hardie DG, Ross FA, Hawley SA. AMPK: a nutrient and energy sensor that maintains energy homeostasis. Nat Rev Mol Cell Biol 2012;13(4):251-262.', doi: '10.1038/nrm3311', license: 'publisher copyright; cited only, no text reproduced', verification: 'cited_not_retrieved' },
-  { id: 'ref:mizushima-autophagy-2011', kind: 'peer_reviewed', citation: 'Mizushima N, Komatsu M. Autophagy: renovation of cells and tissues. Cell 2011;147(4):728-741.', doi: '10.1016/j.cell.2011.10.026', license: 'publisher copyright; cited only, no text reproduced', verification: 'cited_not_retrieved' },
-  { id: 'ref:hgnc-mt-nd1', kind: 'peer_reviewed', citation: 'HUGO Gene Nomenclature Committee (HGNC). Approved gene symbol MT-ND1.', url: 'https://www.genenames.org/data/gene-symbol-report/#!/hgnc_id/HGNC:7455', license: 'CC0', verification: 'cited_not_retrieved' },
-  { id: 'ref:hgnc-prkaa1', kind: 'peer_reviewed', citation: 'HUGO Gene Nomenclature Committee (HGNC). Approved gene symbol PRKAA1.', url: 'https://www.genenames.org/data/gene-symbol-report/#!/hgnc_id/HGNC:9376', license: 'CC0', verification: 'cited_not_retrieved' },
+  { id: 'ref:openstax-ap2e-muscle', kind: 'open_textbook', citation: 'OpenStax. Anatomy and Physiology 2e (ch. 6 Bone Tissue and the Skeletal System; ch. 10 Muscle Tissue; ch. 11 The Muscular System). Rice University.', url: 'https://openstax.org/books/anatomy-and-physiology-2e', license: 'CC BY-NC-SA 4.0; cited only, no text reproduced', verification: 'verified_in_repo' },
+  { id: 'ref:mitchell-1961', kind: 'peer_reviewed', citation: 'Mitchell P. Coupling of phosphorylation to electron and hydrogen transfer by a chemi-osmotic type of mechanism. Nature 1961;191:144-148.', doi: '10.1038/191144a0', pmid: '13771349', license: 'publisher copyright; cited only, no text reproduced', verification: 'verified_in_repo' },
+  { id: 'ref:murphy-ros-2009', kind: 'peer_reviewed', citation: 'Murphy MP. How mitochondria produce reactive oxygen species. Biochem J 2009;417(1):1-13.', doi: '10.1042/BJ20081386', pmid: '19061483', license: 'publisher copyright; cited only, no text reproduced', verification: 'verified_in_repo' },
+  { id: 'ref:hardie-ampk-2012', kind: 'peer_reviewed', citation: 'Hardie DG, Ross FA, Hawley SA. AMPK: a nutrient and energy sensor that maintains energy homeostasis. Nat Rev Mol Cell Biol 2012;13(4):251-262.', doi: '10.1038/nrm3311', pmid: '22436748', license: 'publisher copyright; cited only, no text reproduced', verification: 'verified_in_repo' },
+  { id: 'ref:mizushima-autophagy-2011', kind: 'peer_reviewed', citation: 'Mizushima N, Komatsu M. Autophagy: renovation of cells and tissues. Cell 2011;147(4):728-741.', doi: '10.1016/j.cell.2011.10.026', pmid: '22078875', license: 'publisher copyright; cited only, no text reproduced', verification: 'verified_in_repo' },
+  { id: 'ref:hgnc-mt-nd1', kind: 'curated_database', citation: 'HUGO Gene Nomenclature Committee (HGNC). Approved gene symbol MT-ND1.', url: 'https://www.genenames.org/data/gene-symbol-report/#!/hgnc_id/HGNC:7455', license: 'CC0', verification: 'verified_in_repo' },
+  { id: 'ref:hgnc-prkaa1', kind: 'curated_database', citation: 'HUGO Gene Nomenclature Committee (HGNC). Approved gene symbol PRKAA1.', url: 'https://www.genenames.org/data/gene-symbol-report/#!/hgnc_id/HGNC:9376', license: 'CC0', verification: 'verified_in_repo' },
 ]
 
 const SCHEMATIC: VisualizationBinding = { representation: 'schematic', spatialPrecision: 'none', note: 'Subcellular organellar schematic.' }
 const CONCEPTUAL: VisualizationBinding = { representation: 'conceptual', spatialPrecision: 'none', note: 'Molecular enzyme / pathway concept.' }
 const MUSCLE3D: VisualizationBinding = { representation: 'anatomical_3d', assetKey: 'adult_male.muscular', spatialPrecision: 'organ_level', note: 'Gross muscular system mesh.' }
 
+const REF_OPENSTAX = ['ref:openstax-ap2e-muscle']
 const REF_MITCHELL = ['ref:mitchell-1961']
 const REF_MURPHY = ['ref:murphy-ros-2009']
 const REF_HARDIE = ['ref:hardie-ampk-2012']
@@ -42,7 +44,7 @@ const NODES: ConceptNode[] = [
     scale: 'whole_body',
     parentId: null,
     definition: 'The whole organism, root of the anatomical and metabolic hierarchy.',
-    referenceIds: REF_MITCHELL,
+    referenceIds: REF_OPENSTAX,
     visualization: { representation: 'anatomical_3d', assetKey: 'adult_male.surface', spatialPrecision: 'organ_level' },
   }),
   n({
@@ -52,7 +54,7 @@ const NODES: ConceptNode[] = [
     parentId: 'pcg:human_body',
     ontologyId: 'UBERON:0002204',
     definition: 'Organ system comprising skeletal muscles, bones, tendons, and ligaments enabling locomotion and high metabolic energy flux.',
-    referenceIds: REF_MITCHELL,
+    referenceIds: REF_OPENSTAX,
     visualization: MUSCLE3D,
   }),
   n({
@@ -60,10 +62,10 @@ const NODES: ConceptNode[] = [
     label: 'Skeletal muscle organ',
     scale: 'organ',
     parentId: 'pcg:musculoskeletal_system',
-    ontologyId: 'UBERON:0001134',
+    ontologyId: 'UBERON:0014892',
     definition: 'Voluntary striated muscle contracting to perform biomechanical work, acting as the primary consumer of oxidative ATP.',
     function: 'Converts chemical energy (ATP) into mechanical force and thermogenic heat.',
-    referenceIds: REF_MITCHELL,
+    referenceIds: REF_OPENSTAX,
     visualization: MUSCLE3D,
     learningObjectives: ['Explain how muscle bioenergetics shifts from glycolysis to oxidative phosphorylation during sustained exercise.'],
   }),
@@ -74,7 +76,7 @@ const NODES: ConceptNode[] = [
     parentId: 'pcg:skeletal_muscle_organ',
     ontologyId: 'UBERON:0001134',
     definition: 'Bundled fascicles of multinucleated myofibers richly populated with subsarcolemmal and intermyofibrillar mitochondria.',
-    referenceIds: REF_MITCHELL,
+    referenceIds: REF_OPENSTAX,
     visualization: SCHEMATIC,
   }),
   n({
@@ -82,7 +84,7 @@ const NODES: ConceptNode[] = [
     label: 'Skeletal myocyte (myofiber)',
     scale: 'cell',
     parentId: 'pcg:skeletal_muscle_tissue',
-    ontologyId: 'CL:0000187',
+    ontologyId: 'CL:0008002',
     definition: 'Long, multinucleated cylindrical contractile muscle cell with high metabolic plasticity responding dynamically to energy stress.',
     function: 'Maintains excitation-contraction coupling and energy homeostasis via AMPK-mTORC1 coordination.',
     referenceIds: REF_HARDIE,
@@ -208,9 +210,9 @@ const CHEMIOSMOSIS = 'pcg:mitochondrial_chemiosmotic_pathway'
 const AUTOPHAGY = 'pcg:macroautophagy_cargo_clearance_pathway'
 
 const EDGES: ConceptEdge[] = [
-  e('pcg:skeletal_muscle_organ', 'composed_of_tissue', 'pcg:skeletal_muscle_tissue', REF_MITCHELL),
-  e('pcg:skeletal_muscle_tissue', 'contains_cell_type', 'pcg:skeletal_myocyte', REF_MITCHELL),
-  e('pcg:skeletal_myocyte', 'contains_organelle', 'pcg:myocyte_mitochondrion', REF_MITCHELL),
+  e('pcg:skeletal_muscle_organ', 'composed_of_tissue', 'pcg:skeletal_muscle_tissue', REF_OPENSTAX),
+  e('pcg:skeletal_muscle_tissue', 'contains_cell_type', 'pcg:skeletal_myocyte', REF_OPENSTAX),
+  e('pcg:skeletal_myocyte', 'contains_organelle', 'pcg:myocyte_mitochondrion', REF_OPENSTAX),
   e('pcg:skeletal_myocyte', 'contains_organelle', 'pcg:autophagosome', REF_MIZUSHIMA),
   e('pcg:myocyte_mitochondrion', 'participates_in', CHEMIOSMOSIS, REF_MITCHELL),
   e('pcg:autophagosome', 'participates_in', AUTOPHAGY, REF_MIZUSHIMA),
@@ -224,7 +226,7 @@ const EDGES: ConceptEdge[] = [
 
 export const SUBCELLULAR_ENERGETICS_AUTOPHAGY_SPEC: ConceptGraphSpec = {
   schemaVersion: CONCEPT_GRAPH_SCHEMA_VERSION,
-  datasetVersion: '2026.11.03-subcellular-energetics-v1',
+  datasetVersion: '2026.12.25-subcellular-energetics-v3',
   references: REFS,
   nodes: NODES,
   edges: EDGES,

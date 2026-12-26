@@ -1,7 +1,7 @@
 // Shared biological concept contract (owner: body-exposure × Prometheus). Pure types: no DOM, network, clock or RNG.
 // Version bump rule: additive fields = minor; any change to id format, scale order or relation semantics = major.
 
-export const CONCEPT_GRAPH_SCHEMA_VERSION = '1.0.0' as const
+export const CONCEPT_GRAPH_SCHEMA_VERSION = '1.1.0' as const
 
 /** Strict coarse→fine order. A part_of child must sit at a deeper scale than its parent (substructure may nest in substructure). */
 export const SCALES = ['whole_body', 'organ_system', 'organ', 'substructure', 'tissue', 'cell', 'organelle', 'molecular_structure', 'pathway', 'gene'] as const
@@ -27,13 +27,19 @@ export const RELATION_SCALE_RULES: Readonly<Record<RelationType, { from: readonl
 export const EVIDENCE_GRADES = ['established', 'observational', 'hypothesis', 'unknown'] as const
 export type EvidenceGrade = (typeof EVIDENCE_GRADES)[number]
 
-/** `cited_not_retrieved`: the citation is recorded but its text was not machine-verified against the source in this repo. */
+/**
+ * `cited_not_retrieved`: nobody has looked the work up yet.
+ * `verified_in_repo`: the work exists as cited, and data/verified-citations/concept-graph.json records where and when that was checked.
+ * Neither value says that a clinician reviewed the statement that cites the work.
+ */
 export type ReferenceVerification = 'cited_not_retrieved' | 'verified_in_repo'
 export interface ScientificReference {
   id: string
   citation: string
-  kind: 'peer_reviewed' | 'open_textbook'
+  kind: 'peer_reviewed' | 'open_textbook' | 'textbook' | 'curated_database'
   doi?: string
+  /** PubMed id. Must also be listed in governance/LITERATURE_CITATION_LEDGER.json. */
+  pmid?: string
   url?: string
   license: string
   verification: ReferenceVerification
@@ -55,7 +61,7 @@ export interface ConceptNode {
   scale: Scale
   parentId: string | null
   definition: string
-  /** Optional external ontology id (UBERON/CL/GO). Format-checked only; not live-resolved. */
+  /** Optional external ontology id (UBERON/CL/GO). The name behind every id is checked by scripts/qa/ontology-ledger.mjs. */
   ontologyId?: string
   function?: string
   pathophysiology?: string
