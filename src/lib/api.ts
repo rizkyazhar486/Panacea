@@ -230,7 +230,11 @@ let authToken: string | null = (() => {
   }
 })()
 let authGeneration = 0
-export const AUTH_SESSION_CHANGED = 'panacea:auth-session-changed'
+const authSessionListeners = new Set<() => void>()
+export function subscribeAuthSessionChanges(listener: () => void): () => void {
+  authSessionListeners.add(listener)
+  return () => { authSessionListeners.delete(listener) }
+}
 export function setAuthToken(token: string | null) {
   authGeneration += 1
   authToken = token
@@ -240,7 +244,7 @@ export function setAuthToken(token: string | null) {
   } catch {
     /* ignore */
   }
-  try { window.dispatchEvent(new Event(AUTH_SESSION_CHANGED)) } catch { /* SSR or test */ }
+  for (const listener of authSessionListeners) { try { listener() } catch { /* independent UI observer */ } }
 }
 
 // A tab must never send its old bearer under a replacement remembered login.

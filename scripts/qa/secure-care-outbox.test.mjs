@@ -273,7 +273,7 @@ test('check-in UI is remounted on account change and shown only after server pri
   assert.match(ui, /verification === 'verified'\) return <CekHarianAccount key=\{accountId\}/)
   assert.match(ui, /window.addEventListener\('online', onOnline\)/)
   assert.match(ui, /if \(!verifiedNow\) verify\(\)/)
-  assert.match(ui, /window.addEventListener\(AUTH_SESSION_CHANGED, onAuth\)/)
+  assert.match(ui, /subscribeAuthSessionChanges\(onAuth\)/)
   assert.doesNotMatch(ui, /idAkunLokal|!b\.akun/)
   assert.match(ui, /if \(!stillCurrent\(\)\) return/)
 })

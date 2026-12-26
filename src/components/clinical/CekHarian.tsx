@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { api, AUTH_SESSION_CHANGED, backendEnabled, ikatSesi, kirimDalamSesi } from '../../lib/api'
+import { api, backendEnabled, ikatSesi, kirimDalamSesi, subscribeAuthSessionChanges } from '../../lib/api'
 import { buatClientId, isServerCareAccountId, type ButirAntrean } from '../../lib/antreanCekHarian'
 import {
   drainEncryptedCareOutbox,
@@ -55,8 +55,8 @@ function CekHarianVerified({ accountId }: { accountId: string }) {
     const onOnline = () => { if (!verifiedNow) verify() }
     verify()
     window.addEventListener('online', onOnline)
-    window.addEventListener(AUTH_SESSION_CHANGED, onAuth)
-    return () => { current = false; sequence++; clearTimeout(timer); window.removeEventListener('online', onOnline); window.removeEventListener(AUTH_SESSION_CHANGED, onAuth) }
+    const unsubscribeAuth = subscribeAuthSessionChanges(onAuth)
+    return () => { current = false; sequence++; clearTimeout(timer); window.removeEventListener('online', onOnline); unsubscribeAuth() }
   }, [accountId, attempt])
   // No clinical data appears until the server principal matches. A transient
   // failure is recoverable on reconnect or a deliberate retry, with no polling.
