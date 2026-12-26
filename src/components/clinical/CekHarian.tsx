@@ -155,7 +155,9 @@ function CekHarianAccount({ accountId }: { accountId: string }) {
   // tidak mencegah dua laporan. Ref (bukan state) menutup celah render berikutnya.
   // Hook WAJIB di atas return awal: setelahnya React crash ("Rendered more hooks").
   const sedangKirim = useRef(false)
-  const [mengirim, setMengirim] = useState(false)
+  const [mengirim, setMengirimInternal] = useState(false)
+  // Clearing the in-flight lock never commits state into a discarded account scope.
+  const setMengirim = (value: boolean) => { if (stillCurrent()) setMengirimInternal(value) }
   if (!backendEnabled || rencana.length === 0) return null
 
   const { plan, dokterEmail, sudah } = rencana[0]
@@ -164,14 +166,15 @@ function CekHarianAccount({ accountId }: { accountId: string }) {
   try { pertanyaan = buildDailyInterview(plan, new Date(`${hariIni()}T12:00:00Z`).toISOString(), jawaban).questions } catch { /* di luar jendela rencana: tampilkan semua */ }
 
   const kirim = async () => {
-    if (!stillCurrent() || sedangKirim.current) return
+    if (sedangKirim.current) return
+    if (!stillCurrent()) return
     const hilang = pertanyaan.filter((q) => q.required && jawab[q.id] === undefined)
     if (hilang.length) { setPesan(`Please answer: ${hilang.map((q) => q.prompt).join(' · ')}`); return }
     const b: ButirAntrean = { clientId: buatClientId(), planId: plan.id, scheduledFor: hariIni(), authoredAt: new Date().toISOString(), akun: accountId,
       answers: jawaban.filter((a) => pertanyaan.some((q) => q.id === a.questionId)) }
     sedangKirim.current = true; setMengirim(true)
     let r: Awaited<ReturnType<typeof sendOrQueueEncryptedCareReport>>
-    try { r = await sendOrQueueEncryptedCareReport(b, kirimDalamSesi(accountId, kirimSatu), accountId) } finally { sedangKirim.current = false; if (stillCurrent()) setMengirim(false) }
+    try { r = await sendOrQueueEncryptedCareReport(b, kirimDalamSesi(accountId, kirimSatu), accountId) } finally { sedangKirim.current = false; setMengirim(false) }
     if (!stillCurrent()) return
     if (r.status === 'terkirim') { setPesan('Sent to your doctor for review.'); setJawab({}); void muat() }
     else if (r.status === 'diantre') {

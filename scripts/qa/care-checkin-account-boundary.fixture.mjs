@@ -61,7 +61,7 @@ try {
   await bInput.waitFor()
   assert.equal(await bInput.inputValue(),'')
   assert.equal(await page.getByRole('textbox',{name:'Synthetic A question'}).count(),0)
-  await bInput.fill('synthetic B answer'); await page.getByRole('button',{name:'Send to my doctor'}).click()
+  await bInput.fill('synthetic B answer'); await page.getByRole('button',{name:'Send to my doctor'}).evaluate(button => { button.click(); button.click() })
   await page.getByText('Sent to your doctor for review.').waitFor()
   assert.deepEqual(sent.map(x=>[x.account,x.body.answers[0]?.value]), [['scope-b','synthetic B answer']])
   delayA = true
@@ -77,7 +77,7 @@ try {
   assert.equal(plans.includes('scope-c'),false)
   assert.equal(sent.length,1)
   await context.close()
-  console.log('care check-in boundary: 5/5 synthetic browser scenarios pass (reconnect, same-account renewal, draft, delayed response, mismatch); one owned send only')
+  console.log('care check-in boundary: 6/6 synthetic browser scenarios pass (reconnect, same-account renewal, draft, double-submit, delayed response, mismatch); one owned send only')
 } finally {
   releaseA?.(); if(browser) await browser.close(); await new Promise(resolve=>server.close(resolve))
 }
