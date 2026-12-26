@@ -1,13 +1,25 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { verifyStagingRevision } from './staging-revision.mjs'
+import { stagingTree, verifyStagingRevision } from './staging-revision.mjs'
 
 const SHA = 'a'.repeat(40)
-const env = { STAGING_URL: 'https://stage.example.test', STAGING_API_URL: 'https://api-stage.example.test', EXPECT_SHA: SHA }
+const tree = 'c'.repeat(40)
+const env = { EXPECT_TREE: tree, STAGING_URL: 'https://stage.example.test', STAGING_API_URL: 'https://api-stage.example.test', EXPECT_SHA: SHA }
 const frontend = env.STAGING_URL + '/build.json'
 const backend = env.STAGING_API_URL + '/api/health'
-const goodResponse = url => Response.json(url === frontend ? { commit: SHA } : { ok: true, build: { commit: SHA } })
+const source = env.STAGING_URL + '/build-info.json'
+const info = { schema: 'panacea-frontend-build/v1', commitSha: SHA, treeSha: tree, dirty: false }
+const health = { ok: true, build: { commit: SHA }, penyimpanan: 'mongo', penyimpananSehat: true, http: { s5xx: 0 } }
+const goodResponse = url => Response.json(url === frontend ? { commit: SHA } : url === source ? info : health)
+
+test('stale checkout, moving main and unavailable Git cannot establish a staging baseline', () => {
+  const git = (head, upstream) => (...args) => args[0] === 'ls-remote' ? upstream + '\trefs/heads/main' : args[1] === 'HEAD' ? head : tree
+  assert.equal(stagingTree(SHA, git(SHA, SHA)), tree)
+  assert.equal(stagingTree(SHA, git(tree, SHA)), null)
+  assert.equal(stagingTree(SHA, git(SHA, tree)), null)
+  assert.equal(stagingTree(SHA, () => { throw new Error('private transport detail') }), null)
+})
 
 test('exact staging markers from both configured origins are required', async () => {
   const requests = []
@@ -18,7 +30,7 @@ test('exact staging markers from both configured origins are required', async ()
     assert.equal(options.cache, 'no-store')
     return goodResponse(url)
   })
-  assert.deepEqual(requests.sort(), [frontend, backend].sort())
+  assert.deepEqual(requests.sort(), [frontend, source, backend].sort())
   assert.deepEqual(result, { ok: true, problems: [], expected: SHA, frontend: SHA, backend: SHA })
 })
 
@@ -26,9 +38,16 @@ test('unknown, differing, or unavailable revisions do not pass; health must be p
   for (const [target, response, reason] of [
     [frontend, () => Response.json({ commit: 'b'.repeat(40) }), 'frontend: revision mismatch'],
     [frontend, () => Response.json({}), 'frontend: revision unknown'],
-    [backend, () => Response.json({ ok: true, build: { commit: 'b'.repeat(40) } }), 'backend: revision mismatch'],
+    [backend, () => Response.json({ ...health, build: { commit: 'b'.repeat(40) } }), 'backend: revision mismatch'],
     [backend, () => Response.json({ ok: false, build: { commit: SHA } }), 'backend: health unconfirmed'],
     [backend, () => Response.json({ build: { commit: SHA } }), 'backend: health unconfirmed'],
+    [backend, () => Response.json({ ok: true, build: { commit: SHA } }), 'backend: health unconfirmed'],
+    [backend, () => Response.json({ ...health, penyimpananSehat: false }), 'backend: health unconfirmed'],
+    [backend, () => Response.json({ ...health, http: { s5xx: 1 } }), 'backend: health unconfirmed'],
+    [source, () => Response.json({ ...info, dirty: true }), 'source: clean source tree unconfirmed'],
+    [source, () => Response.json({ ...info, dirty: null }), 'source: clean source tree unconfirmed'],
+    [source, () => Response.json({ ...info, treeSha: SHA }), 'source: clean source tree unconfirmed'],
+    [source, () => Response.json({ ...info, commitSha: tree }), 'source: revision mismatch'],
     [backend, () => new Response('synthetic confidential', { status: 503 }), 'backend: HTTP 503'],
     [frontend, () => Response.redirect('https://example.invalid/build.json'), 'frontend: HTTP 302'],
     [frontend, () => new Response('synthetic confidential'), 'frontend: response unavailable'],
@@ -42,7 +61,7 @@ test('unknown, differing, or unavailable revisions do not pass; health must be p
 })
 
 test('invalid configuration fails without making any network request', async () => {
-  for (const bad of [{ ...env, EXPECT_SHA: 'main' }, { ...env, STAGING_URL: '' }, { ...env, STAGING_API_URL: 'https://panaceamed-backend.onrender.com' }]) {
+  for (const bad of [{ ...env, EXPECT_TREE: null }, { ...env, EXPECT_SHA: 'main' }, { ...env, STAGING_URL: '' }, { ...env, STAGING_API_URL: 'https://panaceamed-backend.onrender.com' }]) {
     let requests = 0
     const result = await verifyStagingRevision(bad, async () => { requests++; throw new Error('unexpected') })
     assert.equal(result.ok, false)
@@ -52,7 +71,7 @@ test('invalid configuration fails without making any network request', async () 
 
 test('network failure returns a bounded reason without raw errors or credentials', async () => {
   const result = await verifyStagingRevision(env, async () => { throw new Error('synthetic confidential') })
-  assert.deepEqual(result.problems, ['frontend: response unavailable', 'backend: response unavailable'])
+  assert.deepEqual(result.problems, ['frontend: response unavailable', 'source: response unavailable', 'backend: response unavailable'])
   assert.doesNotMatch(JSON.stringify(result), /synthetic confidential/)
 })
 
