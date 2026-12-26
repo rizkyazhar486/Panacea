@@ -6,11 +6,13 @@ import {
   type DiscoveryMode,
 } from '../../lib/discoveryWorkbench'
 import { FrontierBiomedicalResearchPanel } from './FrontierBiomedicalResearchPanel'
+import { WhenOpened } from '../../shared/ui/WhenOpened'
 
 const SynapseMicro3DLab = lazy(() => import('../../pages/discovery/SynapseMicro3DLab'))
 const MentalStateCircuit3DLab = lazy(() => import('./MentalStateCircuit3DLab'))
 const Neuropsychiatry3DLab = lazy(() => import('./Neuropsychiatry3DLab'))
 const NeuropsychiatryCircuitStudio3D = lazy(() => import('./NeuropsychiatryCircuitStudio3D'))
+const ReefResearchPanel = lazy(() => import('../../domains/multispecies-research/ui/ReefResearchPanel'))
 
 const MODE_COPY: Record<DiscoveryMode, { label: string; subtitle: string }> = {
   discovery: { label: 'Discovery', subtitle: 'Competing hypotheses, causal structure, falsification and missing evidence.' },
@@ -205,6 +207,17 @@ export function DiscoveryWorkbench() {
         </summary>
         <div className="mt-3">
           <FrontierBiomedicalResearchPanel />
+        </div>
+      </details>
+
+      <details data-reef-fold className="rounded-2xl border border-neutral-200 p-3 dark:border-white/10">
+        <summary className="min-h-11 cursor-pointer text-sm font-bold text-neutral-900 dark:text-white">Other species: coral reef</summary>
+        <div className="mt-3">
+          <WhenOpened>
+            <Suspense fallback={<p className="text-sm text-neutral-500" role="status">Loading reef surveys…</p>}>
+              <ReefResearchPanel />
+            </Suspense>
+          </WhenOpened>
         </div>
       </details>
     </section>
