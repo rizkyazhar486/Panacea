@@ -1,7 +1,32 @@
-// Approximate WHO/CDC growth reference curves for ages 2–19 years.
-// Each entry: [age (years), P3, P50, P97]. These are smoothed reference values
-// for in-app charting & interpretation; the AI computes exact LMS z-scores in a
-// full workup. Curves are clearly labelled as references in the UI.
+// Kurva pertumbuhan anak 2-19 tahun yang BELUM TERVERIFIKASI terhadap tabel terbit.
+// Tiap baris: [umur (tahun), P3, P50, P97]. Angka-angka ini ditulis tangan dan
+// dihaluskan; tidak satu pun ditelusuri ke tabel LMS resmi WHO 2007 (5-19 tahun),
+// Standar WHO 2006 (0-5 tahun), atau bagan CDC. Jangan sebut "sesuai WHO/CDC".
+//
+// Dua hal yang harus dipahami sebelum memakai angka ini secara klinis:
+//
+// 1. Hanya tiga titik per umur yang ditabelkan (P3, P50, P97). L, M, S dipasang
+//    balik dari ketiganya, jadi kurva -2 SD dan -3 SD adalah EKSTRAPOLASI di luar
+//    titik terendah yang ditabelkan (P3 = -1,8808 SD). Justru di situlah vonis
+//    "Stunted", "Severely stunted", "Wasted" dan "Underweight" diputuskan.
+// 2. WHO menerbitkan L, M, S langsung. Memasang L, M, S balik dari tiga titik
+//    tidak menghasilkan garis -3 SD milik WHO, bahkan seandainya P3/P50/P97 di
+//    sini sama persis dengan WHO.
+//
+// Yang sudah dan belum dicocokkan (25 Des 2026):
+// - COCOK pada satu jangkar: IMT/U umur 19 tahun. Makalah WHO 2007 sendiri
+//   (de Onis dkk., Bull World Health Organ 2007;85:660-7, PMID 18026621)
+//   menyebut +1 SD = 25,4 (laki-laki) dan 25,0 (perempuan), +2 SD = 29,7
+//   (keduanya). Kurva di sini memberi +1 SD 25,15 dan 24,87, +2 SD 29,63 dan
+//   30,07: selisih 0,07 sampai 0,37 kg/m2.
+// - BELUM DICOCOKKAN: seluruh TB/U dan BB/U, dan seluruh garis -2 SD dan -3 SD.
+//   Tabel WHO dan CDC tidak terbaca dari lingkungan kerja ini (who.int dan
+//   cdc.gov ditolak jaringan), dan entri PMC makalah WHO 2007 hanya memuat
+//   abstrak, tanpa tabel.
+//
+// Perbaikan yang benar: muat tabel L, M, S terbit WHO (dan CDC bila bagan CDC
+// memang diklaim) sebagai berkas acuan, seperti public/bodyexposure/
+// fetal_reference_tables.json, lalu baca L, M, S dari situ, bukan dipasang balik.
 
 export type Tri = [number, number, number, number] // age, p3, p50, p97
 
@@ -149,6 +174,42 @@ export const METRIC_LABEL: Record<GrowthMetric, { title: string; unit: string; s
   bmiForAge: { title: 'BMI-for-Age', unit: 'kg/m²', short: 'BMI/A' },
 }
 
+// Asal-usul kurva, dibaca oleh layar supaya tidak ada klaim yang tidak didukung.
+// tableVerified false artinya angkanya belum ditelusuri ke tabel terbit mana pun.
+export const GROWTH_REFERENCE_SOURCE = {
+  tableVerified: false,
+  verifiedFrom: 'none' as const,
+  anchorChecked: 'IMT/U 19 tahun, +1 SD dan +2 SD, terhadap abstrak WHO 2007',
+  anchorMaxDeviation: 0.37,
+  anchorUnit: 'kg/m²',
+  extrapolatedSdLines: [-3, -2, 2, 3] as const,
+  lowestTabulatedSd: -1.8807936,
+  pmids: ['18026621'] as const,
+  catatan:
+    'Titik P3/P50/P97 ditulis tangan dan dihaluskan, bukan tabel LMS terbit WHO atau CDC.',
+  // Hasil pembandingan terhadap tabel L, M, S terbit WHO 2007 (5-19 tahun), dibaca
+  // dari data-raw/growthstandards/{hfa,wfa,bfa}who2007.txt di repositori
+  // WorldHealthOrganization/anthroplus pada 7cfcdb3; hak cipta WHO, lisensi
+  // GPL (>= 3). Tabelnya TIDAK disalin ke sini: lisensinya copyleft dan itu
+  // keputusan pemilik produk. Angka di bawah adalah selisih terburuk pada umur
+  // bulat 5-19 tahun, kedua jenis kelamin.
+  whoComparison: {
+    source: 'WorldHealthOrganization/anthroplus@7cfcdb3, data-raw/growthstandards/*.txt',
+    sourceLicense: 'GPL (>= 3), pemegang hak cipta World Health Organization',
+    copiedIntoRepo: false,
+    // Garis tengah masih dekat; justru garis vonisnya yang jauh.
+    medianWorstCm: 0.66,
+    heightMinusTwoSdWorstCm: 2.91,
+    heightMinusThreeSdWorstCm: 7.03,
+    weightMinusTwoSdWorstKg: 0.38,
+    bmiMinusThreeSdWorstKgM2: 1.17,
+    // Anak yang tepat di garis -2 SD WHO, dibaca oleh kurva aplikasi ini.
+    zReadForChildAtWhoMinusTwoSd: { heightBoys13y: -1.71, weightBoys5y: -1.81, bmiGirls5y: -3.05 },
+    verdictDisagreesAtAges: { heightBoys: '12/15', heightGirls: '15/15', weightBothSexes: '6/6' },
+    arahSalah: 'meremehkan stunting dan berat kurang',
+  },
+} as const
+
 // ---------------------------------------------------------------------------
 // LMS z-score engine (Cole's method, used by WHO/CDC growth standards).
 //   value(z) = M · (1 + L·S·z)^(1/L)   (L≠0)
@@ -245,27 +306,29 @@ export function percentile(z: number): number {
   return Math.round(p * 1000) / 10
 }
 
-export function classifyZ(
-  metric: GrowthMetric,
-  z: number,
-): { kesan: string; tone: 'low' | 'normal' | 'high' | 'critical' } {
-  if (metric === 'heightForAge') {
-    if (z < -3) return { kesan: 'Severely stunted', tone: 'critical' }
-    if (z < -2) return { kesan: 'Stunted', tone: 'high' }
-    if (z > 3) return { kesan: 'Tall', tone: 'normal' }
-    return { kesan: 'Normal', tone: 'normal' }
+// Vonis gizi DITAHAN. Dulu fungsi ini mengembalikan "Stunted", "Severely stunted",
+// "Wasted", "Underweight" dan seterusnya dari ambang -2 dan -3 SD. Setelah kurva di
+// berkas ini dibandingkan dengan tabel L, M, S terbit WHO 2007, ambang itu terbukti
+// jatuh di tempat yang salah: anak yang tepat di garis -2 SD WHO terbaca z -1,71
+// pada TB/U laki-laki umur 13 tahun, yaitu "Normal", bukan "Stunted". Lihat
+// GROWTH_REFERENCE_SOURCE.whoComparison untuk angka selengkapnya.
+//
+// Arah salahnya berbahaya: aplikasi ini MEREMEHKAN stunting dan berat kurang.
+// Karena itu vonisnya ditahan sampai tabel L, M, S terbit benar-benar dimuat, bukan
+// sekadar diberi peringatan di layar.
+export interface GrowthAssessment {
+  readonly assessed: false
+  readonly kesan: string
+  readonly tone: 'neutral'
+  readonly alasan: string
+}
+
+export function classifyZ(): GrowthAssessment {
+  return {
+    assessed: false,
+    kesan: 'Belum dinilai',
+    tone: 'neutral',
+    alasan:
+      'Kurva acuan di aplikasi ini belum cocok dengan tabel terbit WHO, jadi status gizi belum dapat dinilai di sini.',
   }
-  if (metric === 'bmiForAge') {
-    if (z < -3) return { kesan: 'Severely wasted', tone: 'critical' }
-    if (z < -2) return { kesan: 'Wasted', tone: 'high' }
-    if (z <= 1) return { kesan: 'Normal nutrition', tone: 'normal' }
-    if (z <= 2) return { kesan: 'At risk of overweight', tone: 'low' }
-    if (z <= 3) return { kesan: 'Overweight', tone: 'high' }
-    return { kesan: 'Obese', tone: 'critical' }
-  }
-  // weightForAge
-  if (z < -3) return { kesan: 'Severely underweight', tone: 'critical' }
-  if (z < -2) return { kesan: 'Underweight', tone: 'high' }
-  if (z > 1) return { kesan: 'At risk of overweight', tone: 'low' }
-  return { kesan: 'Normal', tone: 'normal' }
 }
