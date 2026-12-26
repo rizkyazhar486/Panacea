@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { cariPangan, lingkunganKota, resolveOpenMeteoAccess } from '../src/domains/lifestyle/lingkungan'
+import { cariPangan, cariPanganDariSumber, lingkunganKota, resolveOpenMeteoAccess } from '../src/domains/lifestyle/lingkungan'
 
 const TEST_ENV = { NODE_ENV: 'test' }
 
@@ -238,6 +238,12 @@ function jsonResponse(payload: unknown, status = 200): Response {
 {
   const fakeFetch: typeof fetch = async () => new Response('upstream failure', { status: 503 })
   assert.deepEqual(await cariPangan('tempe', undefined, fakeFetch), [])
+  // Sumber yang mati tidak boleh terbaca sebagai "produk tidak ada".
+  assert.deepEqual(await cariPanganDariSumber('tempe', undefined, fakeFetch), { pangan: [], gagal: true })
+  assert.deepEqual(await cariPanganDariSumber('tempe', undefined, async () => { throw new TypeError('offline') }), { pangan: [], gagal: true })
+  assert.deepEqual(await cariPanganDariSumber('tempe', undefined, async () => jsonResponse({}, 404)), { pangan: [], gagal: true })
+  assert.deepEqual(await cariPanganDariSumber('', '8991234567890', async () => jsonResponse({ status: 0 }, 404)), { pangan: [], gagal: false })
+  assert.deepEqual(await cariPanganDariSumber('tempe', undefined, async () => jsonResponse({ products: [] })), { pangan: [], gagal: false })
 }
 
 console.log('Environment and food upstream adapters verified.')
