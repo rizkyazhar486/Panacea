@@ -77,6 +77,19 @@ export function bacaVo2maxLog(profil: Record<string, unknown> | undefined | null
   }
 }
 
+/**
+ * The browser sends the readings it holds, and a second device holds only its own. So a save adds to the account's list and
+ * never stands in for it. A row sent again replaces the row with its id. The newest rows are kept.
+ */
+function gabungDeret<T extends { id: string; at: string }>(tersimpan: T[], masuk: T[], maks: number): T[] {
+  const baris = new Map([...tersimpan, ...masuk].map((b) => [b.id, b]))
+  return [...baris.values()].sort((a, b) => b.at.localeCompare(a.at)).slice(0, maks)
+}
+export const gabungSelfVitalsLog = (profil: Record<string, unknown> | undefined | null, masukan: unknown): CatatanSelfVitalServer[] =>
+  gabungDeret(bacaSelfVitalsLog(profil), validasiSelfVitalsLog(masukan), MAKS_SELF_VITAL)
+export const gabungVo2maxLog = (profil: Record<string, unknown> | undefined | null, masukan: unknown): CatatanVo2Server[] =>
+  gabungDeret(bacaVo2maxLog(profil), validasiVo2maxLog(masukan), MAKS_VO2)
+
 export const MAKS_TIDUR = 60
 export const MAKS_MAKANAN = 200
 export const MAKS_WELLNESS = 60

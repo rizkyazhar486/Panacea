@@ -70,6 +70,8 @@ try {
     assert.equal((await call('PUT', '/api/health-series/self-vitals', alice.token, { selfVitals: bad })).status, 400)
   }
   assert.deepEqual((await call('GET', '/api/health-profile', alice.token)).body.profile.selfVitalsLog, vitalsBefore, 'a rejected series write changes nothing')
+  const second = await call('PUT', '/api/health-series/self-vitals', alice.token, { selfVitals: [{ ...goodVitals[0], id: 'b1', at: '2026-09-29T10:00:00.000Z' }] })
+  assert.deepEqual(second.body.selfVitals.map((r: { id: string }) => r.id), ['b1', 'a1'], "a reading from a second device does not erase the account's earlier readings")
   assert.equal((await call('GET', '/api/health-profile', bob.token)).body.profile.selfVitalsLog, undefined, "bob has none of alice's vitals")
   const webhook = (token: string) => call('POST', `/api/health-webhook/${token}`, undefined, { data: { metrics: [{ name: 'heart_rate', units: 'count/min', data: [{ Avg: 61, Min: 60, Max: 62, date: '2026-10-11 08:00:00 +0000' }] }] } })
   for (const user of [alice, bob]) {
