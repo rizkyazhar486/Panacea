@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import { API_BASE } from '../../lib/api'
 import { Prosa } from '../../components/ui/Prosa'
 import { useStore } from '../../lib/store'
+import { OrderAllergyPanel } from '../../components/clinical/OrderAllergyPanel'
+import { EMPTY_ORDER_ALLERGY, orderAllergyFields, orderRefusalText, withRefusal } from '../../domains/clinical/orderAllergy'
 import {
   buildIcePreConsultationSummary,
   CANONICAL_CONDITION_EXPLANATIONS,
@@ -97,6 +99,7 @@ interface InterdepartmentalTask {
   readonly proposedByAi: boolean
   readonly resultSummary?: string
   readonly criticalValue?: boolean
+  readonly allergyCheck?: { readonly known: readonly string[]; readonly statement: string; readonly note?: string }
 }
 
 interface DepartmentHandover {
@@ -200,7 +203,7 @@ async function orchestrationFetch<T>(path: string, init?: RequestInit): Promise<
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {
     const code = typeof (data as { error?: unknown }).error === 'string' ? (data as { error: string }).error : `http_${res.status}`
-    throw new Error(code)
+    throw Object.assign(new Error(code), { body: data as Record<string, unknown> })
   }
   return data as T
 }
@@ -289,6 +292,7 @@ export function ServiceOrchestrationHub() {
   const [orderDestination, setOrderDestination] = useState('laboratory')
   const [orderDescription, setOrderDescription] = useState('')
   const [orderAiProposed, setOrderAiProposed] = useState(false)
+  const [orderAllergy, setOrderAllergy] = useState(EMPTY_ORDER_ALLERGY)
   const [sbarSummary, setSbarSummary] = useState('')
   const [orderNotice, setOrderNotice] = useState<string | null>(null)
 
@@ -615,12 +619,17 @@ export function ServiceOrchestrationHub() {
           destinationDepartment: orderDestination,
           description: orderDescription.trim(),
           proposedByAi: orderAiProposed,
+          ...(orderType === 'pharmacy' ? orderAllergyFields(orderAllergy) : {}),
         }),
       })
       setOrderNotice(`Clinician-authorized care task created (${res.task.taskId}) · state: ${res.task.state}.`)
+      setOrderAllergy(EMPTY_ORDER_ALLERGY)
       await loadOrdersAndHandovers()
     } catch (err) {
-      setOrderNotice(`Order blocked: ${err instanceof Error ? err.message : 'clinician_authorization_required'}`)
+      const code = err instanceof Error ? err.message : 'clinician_authorization_required'
+      const known = (err as { body?: { knownAllergies?: unknown } } | null)?.body?.knownAllergies
+      setOrderNotice(orderRefusalText(code))
+      setOrderAllergy((cur) => withRefusal(cur, code, Array.isArray(known) ? known.map(String) : cur.refusal?.known ?? []))
     }
   }
 
@@ -1451,7 +1460,7 @@ export function ServiceOrchestrationHub() {
           <div>
             <h2 className="text-lg font-extrabold">Clinician-Authorized Interdepartmental Orders &amp; Closed-Loop SBAR</h2>
             <p className="mt-1 text-xs text-slate-700 dark:text-slate-300">
-              AI suggestions remain non-executable drafts until signed by an authorized physician (<code className="font-mono">dokter</code> role). Duplicate orders and allergen conflicts are rejected server-side.
+              AI suggestions remain non-executable drafts until signed by an authorized physician (<code className="font-mono">dokter</code> role). For medicines, the server checks the name against the patient’s recorded allergies and asks you when nothing is recorded.
             </p>
           </div>
           {!isDoctor && (
@@ -1465,7 +1474,7 @@ export function ServiceOrchestrationHub() {
               <input
                 type="text"
                 value={orderPatientId}
-                onChange={(e) => setOrderPatientId(e.target.value)}
+                onChange={(e) => { setOrderPatientId(e.target.value); setOrderAllergy(EMPTY_ORDER_ALLERGY) }}
                 className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal text-slate-900 dark:border-white/15 dark:bg-slate-950 dark:text-white"
               />
             </label>
@@ -1482,7 +1491,13 @@ export function ServiceOrchestrationHub() {
               Order Category
               <select
                 value={orderType}
-                onChange={(e) => setOrderType(e.target.value as typeof orderType)}
+                onChange={(e) => {
+                  const next = e.target.value as typeof orderType
+                  setOrderType(next)
+                  setOrderAllergy(EMPTY_ORDER_ALLERGY)
+                  // A prescription that stays on the default would land on the laboratory's list.
+                  if (next === 'pharmacy') setOrderDestination('pharmacy')
+                }}
                 className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-900 dark:border-white/15 dark:bg-slate-950 dark:text-white"
               >
                 <option value="lab">Laboratory Order</option>
@@ -1503,6 +1518,7 @@ export function ServiceOrchestrationHub() {
               />
             </label>
           </div>
+          {orderType === 'pharmacy' && <OrderAllergyPanel state={orderAllergy} onChange={setOrderAllergy} />}
           <label className="block text-xs font-bold">
             Clinical Order Description
             <input
@@ -1558,6 +1574,15 @@ export function ServiceOrchestrationHub() {
                   {orders.map((o) => (
                     <li key={o.taskId} className="rounded-lg bg-white p-2 dark:bg-slate-950">
                       <span className="font-bold">{o.orderType}</span>: {o.description} · <span className="font-mono">{o.state}</span>
+                      {o.allergyCheck && (
+                        <span className="block font-semibold">
+                          {o.allergyCheck.known.length > 0
+                            ? `Allergies: ${o.allergyCheck.known.join(', ')}`
+                            : o.allergyCheck.statement === 'asked-none-known'
+                              ? 'Allergies: the doctor asked, none known'
+                              : `Allergies not asked (emergency): ${o.allergyCheck.note ?? ''}`}
+                        </span>
+                      )}
                     </li>
                   ))}
                 </ul>
