@@ -53,6 +53,60 @@ export async function formLabelAudit(browser) {
       }
       await hit('prose')
       if (!(await page.getByRole('dialog', { name: 'Interpretation' }).isVisible())) problems.push('standalone interpretation no longer works')
+      await page.locator('#pmd-context-dialog').evaluate(el => el.close())
+
+      // Instrument native DOM reads only for this controlled subtree. Container
+      // div/span nodes and excluded branches cannot be interpretation targets;
+      // repeatedly reading their descendant text or walking the entire excluded
+      // branch is wasted main-thread work. Keep a positive native action so a
+      // disabled enhancer cannot pass the work-count assertions.
+      await page.evaluate(() => {
+        const counts = window.__visualFirstWork = { containerTextReads: 0, excludedScans: 0 }
+        const text = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent')
+        Object.defineProperty(Node.prototype, 'textContent', {
+          ...text,
+          get() {
+            if (this instanceof HTMLElement && this.hasAttribute('data-count-vf-container')) counts.containerTextReads++
+            return text.get.call(this)
+          },
+        })
+        const query = Element.prototype.querySelectorAll
+        Element.prototype.querySelectorAll = function(selector, ...args) {
+          if (this.hasAttribute('data-count-vf-excluded') && selector === 'p,li,dd,figcaption,span,div') counts.excludedScans++
+          return query.call(this, selector, ...args)
+        }
+        const main = document.querySelector('main')
+        const section = document.createElement('section')
+        section.innerHTML = '<div data-count-vf-container><span data-count-vf-container><span id="vf-new-prose">A newly rendered explanatory sentence remains a contextual action after the widget updates.</span></span></div>'
+        main.append(section)
+        const exclusion = document.createElement('section')
+        exclusion.setAttribute('data-pmd-unclamped', 'true')
+        exclusion.setAttribute('data-count-vf-excluded', '')
+        exclusion.innerHTML = '<div><p id="vf-excluded-prose">This lengthy paragraph deliberately opts out of the interpretation enhancement.</p></div>'
+        main.append(exclusion)
+      })
+      await page.locator('#vf-new-prose[data-pmd-has-context="true"]').waitFor({ state: 'attached' })
+      const work = await page.evaluate(() => ({ ...window.__visualFirstWork }))
+      if (work.containerTextReads !== 0) problems.push('ineligible container text reads: ' + work.containerTextReads)
+      if (work.excludedScans !== 0) problems.push('excluded subtree scans: ' + work.excludedScans)
+      if (await page.locator('#vf-excluded-prose[data-pmd-has-context]').count()) problems.push('opt-out prose acquired a context action')
+      // Reparenting from an excluded control branch into ordinary prose
+      // must trigger the existing mutation-based enhancement, exactly once.
+      await page.evaluate(() => {
+        const control = document.createElement('div')
+        control.setAttribute('role', 'button')
+        control.innerHTML = '<span id="vf-moved">This explanatory text starts inside an excluded control.</span>'
+        document.querySelector('main').append(control)
+      })
+      if (await page.locator('#vf-moved[data-pmd-has-context]').count()) problems.push('excluded control acquired a nested action')
+      await page.locator('#vf-moved').evaluate(el => document.querySelector('main').append(el))
+      await page.locator('#vf-moved[data-pmd-has-context="true"]').waitFor({ state: 'attached' })
+      if (await page.locator('#vf-moved').getAttribute('tabindex') !== '0') problems.push('reparented context action missing keyboard target')
+
+      await page.locator('#vf-new-prose').evaluate(el => { el.textContent = 'Fresh, current explanatory text remains the source of the context dialog.' })
+      await page.locator('#vf-new-prose').focus()
+      await page.keyboard.press('Enter')
+      if (await page.locator('#pmd-context-dialog .pmd-context-copy').textContent() !== 'Fresh, current explanatory text remains the source of the context dialog.') problems.push('context did not use updated text')
     } catch (error) {
       problems.push(`not measured: ${String(error?.message ?? error).split('\n')[0]}`)
     } finally { await page.close() }
