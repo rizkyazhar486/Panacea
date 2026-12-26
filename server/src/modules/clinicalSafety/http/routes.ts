@@ -40,21 +40,25 @@ export function mountClinicalSafetyRoutes(app: Express, d: SafetyRouteDeps): voi
     d.audit(u, `${aksi}.rejected:${r.reason}`)
     res.status(SAFETY_STATUS_HTTP[r.reason]).json({ error: r.reason, ...(r.missing ? { missing: r.missing } : {}) })
   }
-  const balas = (res: Response, c: { u: SafetyUser; k: SafetyContext }, aksi: string, r: svc.SafetyResult<SafetyEvent>, sukses = 200) => {
+  const balas = (res: Response, c: { u: SafetyUser; k: SafetyContext }, aksi: string, r: svc.SafetyResult<SafetyEvent>) => {
     if (!r.ok) { tolak(res, c.u, aksi, r); return false }
     d.audit(c.u, aksi, `${r.value.patientId}:${r.value.id}->${r.value.status}`)
-    res.status(sukses).json(svc.view(c.k, r.value))
+    res.status(200).json(svc.view(c.k, r.value))
     return true
   }
 
   app.post('/api/safety-events', d.requireAuth, (req, res) => {
     const c = ambil(req, res); if (!c) return
     const r = svc.raiseEvent(c.k, c.a, body(req))
-    if (!balas(res, c, 'safety_event.raised', r, 201) || !r.ok) return
+    if (!r.ok) return tolak(res, c.u, 'safety_event.raised', r)
     const e = r.value
     // Pemilik selalu diberi tahu; tingkat 3-4 atau kejadian tanpa pemilik memanggil seluruh klinisi tim.
     const tim = svc.needsTeamAlert(e) || !e.owner ? c.k.careTeamClinicians(e.patientId) : []
-    d.alert([...new Set([...(e.owner ? [e.owner.id] : []), ...tim])].filter((x) => x !== c.u.id), e)
+    const penerima = [...new Set([...(e.owner ? [e.owner.id] : []), ...tim])].filter((x) => x !== c.u.id)
+    // Pelapor harus tahu bila tidak ada klinisi yang bisa dipanggil. `alerted` = jumlah yang dikirimi, bukan yang sudah membaca.
+    d.audit(c.u, `safety_event.raised${penerima.length || e.owner ? '' : ':no_clinician_to_alert'}`, `${e.patientId}:${e.id}->${e.status}`)
+    d.alert(penerima, e)
+    res.status(201).json({ ...svc.view(c.k, e), alerted: penerima.length })
   })
   app.get('/api/safety-events', d.requireAuth, (req, res) => {
     const c = ambil(req, res); if (!c) return

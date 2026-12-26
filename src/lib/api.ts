@@ -838,7 +838,7 @@ export const api = {
   unlink: (patientId: string) => req<{ ok: boolean }>(`/api/clinical/link/${encodeURIComponent(patientId)}`, { method: 'DELETE' }),
   // Kewajiban keselamatan (domains/clinical-safety): server menegakkan peran, tim perawatan dan kelengkapan bukti.
   safetyObligations: (patientId: string) => req<unknown>(`/api/safety-obligations?patientId=${encodeURIComponent(patientId)}`),
-  safetyEvents: (patientId: string) => req<unknown>(`/api/safety-events?open=1&patientId=${encodeURIComponent(patientId)}`),
+  safetyEvents: (patientId?: string) => req<unknown>(`/api/safety-events?open=1${patientId ? `&patientId=${encodeURIComponent(patientId)}` : ''}`),
   safetyEventRaise: (body: Record<string, unknown>) => req<unknown>('/api/safety-events', { method: 'POST', body: JSON.stringify(body) }),
   safetyEventAdvance: (id: string, body: Record<string, unknown>) => req<unknown>(`/api/safety-events/${encodeURIComponent(id)}/advance`, { method: 'POST', body: JSON.stringify(body) }),
   safetyEventEntry: (id: string, body: { kind: string; text: string }) => req<unknown>(`/api/safety-events/${encodeURIComponent(id)}/entries`, { method: 'POST', body: JSON.stringify(body) }),

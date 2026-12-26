@@ -43,7 +43,7 @@ const REASON_LABEL: Record<string, string> = {
 export const reasonLabel = (r: string): string => (punya(REASON_LABEL, r) ? REASON_LABEL[r] : 'Unresolved item')
 
 export interface Duty { kind: string; id: string; reason: string; blocking: boolean; label: string; status: string; ownerId: string | null; dueAt: string | null; overdue: boolean }
-export interface SafetyEventRow { id: string; status: string; level: number; findings: string; requiredResponse: string; ownerId: string | null; dueAt: string | null; overdue: boolean; missing: string[]; dismissedBy: string | null; raisedBy: string; source: string }
+export interface SafetyEventRow { id: string; patientId: string; status: string; level: number; findings: string; requiredResponse: string; ownerId: string | null; dueAt: string | null; overdue: boolean; missing: string[]; dismissedBy: string | null; raisedBy: string; source: string }
 export interface Clinician { id: string; name: string }
 
 const obj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
@@ -66,14 +66,43 @@ export function parseSafetyEvents(raw: unknown): SafetyEventRow[] | null {
   if (!obj(raw) || !Array.isArray(raw.events)) return null
   const out: SafetyEventRow[] = []
   for (const e of raw.events) {
-    if (!obj(e) || !str(e.id) || !str(e.status) || typeof e.level !== 'number' || !LEVEL_LABEL[e.level] || !str(e.findings) || !str(e.requiredResponse) || !str(e.raisedBy) || !str(e.source)) return null
+    if (!obj(e) || !str(e.id) || !str(e.patientId) || !str(e.status) || typeof e.level !== 'number' || !LEVEL_LABEL[e.level] || !str(e.findings) || !str(e.requiredResponse) || !str(e.raisedBy) || !str(e.source)) return null
     out.push({
-      id: e.id, status: e.status, level: e.level, findings: e.findings, requiredResponse: e.requiredResponse, raisedBy: e.raisedBy, source: e.source,
+      id: e.id, patientId: e.patientId, status: e.status, level: e.level, findings: e.findings, requiredResponse: e.requiredResponse, raisedBy: e.raisedBy, source: e.source,
       ownerId: obj(e.owner) ? optStr(e.owner.id) : null, dueAt: obj(e.due) ? optStr(e.due.at) : null, overdue: e.overdue === true,
       missing: Array.isArray(e.missing) ? e.missing.filter(str) : [], dismissedBy: obj(e.dismissal) ? optStr(e.dismissal.by) : null,
     })
   }
   return out
+}
+
+export interface ConcernDraft { patientId: string; findings: string; rationale: string; requiredResponse: string; answers: Record<DispositionQuestionId, Answer> }
+const NOT_SURE = Object.fromEntries(DISPOSITION_QUESTIONS.map((q) => [q.id, 'unknown'])) as Record<DispositionQuestionId, Answer>
+export const EMPTY_CONCERN: ConcernDraft = { patientId: '', findings: '', rationale: '', requiredResponse: '', answers: NOT_SURE }
+
+/** Laporan staf; null = masih ada yang kosong. Tingkatnya dihitung server dari jawaban, bukan dipilih di sini. */
+export function buildConcern(d: ConcernDraft): Record<string, unknown> | null {
+  const [findings, rationale, requiredResponse] = [d.findings, d.rationale, d.requiredResponse].map((x) => x.trim())
+  return d.patientId && findings && rationale && requiredResponse ? { patientId: d.patientId, findings, rationale, requiredResponse, disposition: d.answers } : null
+}
+
+/** "Dikirim" bukan "dibaca". Bila tidak ada yang bisa dipanggil, atau jawabannya tidak terbaca, pelapor harus menghubungi sendiri. */
+export function concernSavedText(raw: unknown): { alert: boolean; text: string } {
+  const n = obj(raw) ? raw.alerted : undefined
+  if (typeof n !== 'number' || !Number.isInteger(n) || n < 0) return { alert: true, text: 'Saved, but it is not known whether anyone was called. Call a clinician yourself.' }
+  if (n === 0) return { alert: true, text: 'Saved, but no clinician is on this patient’s care team, so nobody was called. Call a clinician yourself.' }
+  return { alert: false, text: `Saved. An in-app alert went to ${n} clinician${n === 1 ? '' : 's'}. They may not have seen it yet, so call if it cannot wait.` }
+}
+
+/** Keadaan laporan bagi pelapor. "Dilihat" tidak pernah ditulis sebagai "ditangani". */
+export function concernStatusText(e: Pick<SafetyEventRow, 'status' | 'ownerId'>): string {
+  switch (e.status) {
+    case 'open': return e.ownerId ? 'Given to a clinician, not confirmed yet.' : 'Nobody has taken this on yet.'
+    case 'acknowledged': return e.ownerId ? 'A clinician has seen it. No action is recorded yet.' : 'Seen, but no clinician has taken it on.'
+    case 'acting': return 'A clinician is acting on it.'
+    case 'dismissed': return 'A clinician set it aside. If you are still worried, report it again.'
+    default: return 'Status not known. Ask a clinician.'
+  }
 }
 
 export interface CloseForm { followUp: string; responsibleId: string; rationale: string; evidence: string; alternativePlan: string }
