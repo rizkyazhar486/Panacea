@@ -49,6 +49,8 @@ interface Butir {
 
 let indeks: Butir[] | null = null
 let sedangMembangun: Promise<Butir[]> | null = null
+/** English and everyday disease names; loaded together with the index, never with the first screen. */
+let namaLain: (ketikan: string) => string[] = () => []
 
 /** Kata kunci yang menandai sebuah halaman sebagai kalkulator/skor. */
 const PENANDA_HITUNG = /skor|score|kalkulator|calculator|kriteria|rule|index|indeks|gradient|clearance|osmolality|calcium/i
@@ -81,12 +83,14 @@ const PADANAN: Record<string, string> = {
 }
 
 async function bangun(): Promise<Butir[]> {
-  const [penjelasan, penyakit, obat, osce] = await Promise.all([
+  const [penjelasan, penyakit, obat, osce, sinonim] = await Promise.all([
     import('./penjelasanFitur'),
     import('./skdiDiseaseNotes'),
     import('./skdiTherapyReference'),
     import('./osceUkmppdRiwayat'),
+    import('./sinonimPenyakit'),
   ])
+  namaLain = sinonim.sinonimUntuk
   const { KALKULATOR_KLINIS } = await import('./daftarKalkulatorKlinis')
 
   const out: Butir[] = []
@@ -184,9 +188,16 @@ export async function siapkanIndeks(): Promise<number> {
   return indeks.length
 }
 
+/** Another name counts as whole words only: "oma" is not in "lipoma", nor "depresi" in "skizoafektif depresif". */
+function polaNama(nama: string): RegExp {
+  const aman = nama.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`(^|[^a-z0-9])${aman}($|[^a-z0-9])`)
+}
+
 export function cari(kata: string, batas = 40): Hasil[] {
   const q = kata.toLowerCase().trim()
   if (!indeks || q.length < 2) return []
+  const lain = namaLain(q).map((n) => polaNama(n.toLowerCase()))
 
   const hasil: Hasil[] = []
   for (const b of indeks) {
@@ -195,6 +206,7 @@ export function cari(kata: string, batas = 40): Hasil[] {
     if (judul === q) skor = 100
     else if (judul.startsWith(q)) skor = 80
     else if (judul.includes(q)) skor = 60
+    else if (b.jenis !== 'fitur' && lain.some((p) => p.test(judul))) skor = 50
     else if (b.cari.includes(q)) skor = 30
     if (!skor) continue
     // Judul yang lebih pendek didahulukan pada skor yang sama: "Asma" sebelum
