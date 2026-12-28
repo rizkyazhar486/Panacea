@@ -107,7 +107,7 @@ export function executeSourceBackedMultiscaleGapHandoff(
   const relativeResistance = Number((1 / Math.pow(arteriolarRadiusUm / 20, 4)).toFixed(3));
   return {
     domain,
-    uberonId: "UBERON:0001981",
+    uberonId: "UBERON:0016630",
     fmaId: "FMA:63812",
     cellOntologyIds: ["CL:0002144 (Capillary Endothelial Cell)", "CL:0000669 (Pericyte)", "CL:0000198 (Nociceptive C-Fiber)"],
     proteinMarkersHpa: ["PECAM1 (CD31)", "NOS3 (eNOS)", "SCN9A (Nav1.7 Nociceptor)"],
