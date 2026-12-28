@@ -13,14 +13,20 @@ Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
   getItem: (k: string) => simpan.get(k) ?? null, setItem: (k: string, v: string) => void simpan.set(k, String(v)),
   removeItem: (k: string) => void simpan.delete(k), key: (i: number) => [...simpan.keys()][i] ?? null, get length() { return simpan.size },
 } })
+// Browser sungguhan selalu punya sessionStorage; tanpa itu brankas data per akun (#3559) menolak pergantian akun.
+const sementara = new Map<string, string>()
+Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: {
+  getItem: (k: string) => sementara.get(k) ?? null, setItem: (k: string, v: string) => void sementara.set(k, String(v)),
+  removeItem: (k: string) => void sementara.delete(k), key: (i: number) => [...sementara.keys()][i] ?? null, get length() { return sementara.size },
+} })
 const out = await build({
-  stdin: { contents: "export { StoreProvider, useStore, kurasSinkronKlinis } from './src/lib/store.tsx'; export { setAuthToken } from './src/lib/api.ts'; export { akhiriSesiRs } from './src/lib/governance/penjagaPenyimpananRs.ts'", resolveDir: process.cwd(), loader: 'ts' },
+  stdin: { contents: "export { StoreProvider, useStore, kurasSinkronKlinis, kirimCatatanTertahan, dataServerPenulis } from './src/lib/store.tsx'; export { setAuthToken } from './src/lib/api.ts'; export { akhiriSesiRs } from './src/lib/governance/penjagaPenyimpananRs.ts'", resolveDir: process.cwd(), loader: 'ts' },
   bundle: true, write: false, format: 'esm', platform: 'node', jsx: 'automatic', external: ['react', 'react/jsx-runtime', 'react-dom'],
   define: { 'import.meta.env': '{"VITE_API_URL":"http://127.0.0.1:1"}' }, loader: { '.css': 'empty', '.png': 'empty', '.svg': 'empty' }, logLevel: 'silent',
 })
 mkdirSync('node_modules/.cache', { recursive: true })
 writeFileSync('node_modules/.cache/antrean-klinis-ganti-dokter.uji.mjs', out.outputFiles[0].text)
-const { StoreProvider, useStore, kurasSinkronKlinis, setAuthToken, akhiriSesiRs } = await import(pathToFileURL(resolve('node_modules/.cache/antrean-klinis-ganti-dokter.uji.mjs')).href)
+const { StoreProvider, useStore, kurasSinkronKlinis, kirimCatatanTertahan, dataServerPenulis, setAuthToken, akhiriSesiRs } = await import(pathToFileURL(resolve('node_modules/.cache/antrean-klinis-ganti-dokter.uji.mjs')).href)
 
 const SESI = 'panaceamed.session.v1'
 const jeda = () => new Promise((r) => setTimeout(r, 10))
@@ -43,6 +49,7 @@ globalThis.fetch = (async (_url: string, init: { body: string; headers: { author
     const id = principalOverride ?? init.headers.authorization?.match(/^Bearer token-(.+)-\d+$/)?.[1]
     return new Response(JSON.stringify({ user: { id, email: `${id}@example.test`, name: 'Synthetic', role: 'dokter' } }), { status: 200, headers: { 'content-type': 'application/json' } })
   }
+  if (_url.endsWith('/api/clinical')) return new Response(JSON.stringify({ patients: [], records: {} }), { status: 200, headers: { 'content-type': 'application/json' } })
   const isi = JSON.parse(init.body)
   const catat = () => void tiba.push(`${isi.vital?.id ?? isi.record?.assessment} <= ${init.headers.authorization}`)
   if (lambat) { lambat = false; await new Promise<void>((r) => { tahan = r }) }
@@ -104,6 +111,20 @@ for (const siapa of ['sudah masuk', 'sedang masuk']) {
 { mulai(); const a = masuk('dokter-a'); principalOverride = 'other-synthetic'; a.saveRecord(rekam('p2','pending')); await jeda()
   assert.deepEqual(tiba, []); assert.deepEqual(antre(), ['record:p2:dokter-a'])
   principalOverride = null; await kurasSinkronKlinis('dokter-a'); assert.equal(tiba.length, 1); assert.deepEqual(antre(), []) }
+
+// Catatan dokter A dari sebelum aplikasi dibuka ulang: dokter B (sesi sendiri, atau server melihat akun lain) tidak bisa membukanya
+// atau mengirimnya dari perangkat yang sama; dokter A mengirimnya dengan sesinya sendiri.
+{ mulai(); const tertahan = JSON.stringify([{ opId: 'lama-a', jenis: 'record', patientId: 'p2', payload: rekam('p2', 'tertahan-a'), dibuat: 'x', akun: 'dokter-a', runtime: 'halaman-lama' }])
+  simpan.set('pmd_antrean_klinis_v1', tertahan)
+  masuk('dokter-b'); assert.equal(await kirimCatatanTertahan('dokter-b', 'lama-a'), 'tidak-ada')
+  // Layar dokter A yang masih terbuka saat dokter B sudah masuk.
+  assert.equal(await kirimCatatanTertahan('dokter-a', 'lama-a'), 'diantre'); await assert.rejects(dataServerPenulis('dokter-a'), 'isi terbuka tanpa sesi penulisnya')
+  keluar(); masuk('dokter-a', 2); principalOverride = 'dokter-b'
+  await assert.rejects(dataServerPenulis('dokter-a'), 'isi terbuka padahal server melihat akun lain'); assert.equal(await kirimCatatanTertahan('dokter-a', 'lama-a'), 'diantre')
+  assert.deepEqual(tiba, []); assert.equal(simpan.get('pmd_antrean_klinis_v1'), tertahan, 'catatan tertahan berubah')
+  principalOverride = null; await kurasSinkronKlinis('dokter-a'); assert.deepEqual(tiba, [], 'catatan lama berangkat tanpa dibaca penulisnya')
+  await dataServerPenulis('dokter-a'); assert.equal(await kirimCatatanTertahan('dokter-a', 'lama-a'), 'terkirim')
+  assert.deepEqual(tiba, ['tertahan-a <= Bearer token-dokter-a-2']); assert.deepEqual(antre(), []) }
 
 console.log('antrean-klinis-ganti-dokter: tulisan yang menunggu giliran tidak pernah berangkat dengan sesi dokter lain')
 process.exit(0)

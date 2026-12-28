@@ -6,8 +6,8 @@ import { isPersonalKey, switchVaultOwner, VAULT_FULL_EVENT } from '../domains/id
 import { normalisasiDaftarPasien } from './normalisasiPasien'
 import { hariIni } from './tanggal'
 import { afterFailedDelete, afterFailedShare, afterFailedUpdate, afterShare, afterUpdate } from '../domains/social'
-import { api, backendEnabled, kirimDalamSesi, setAuthToken, type BackendPost } from './api'
-import { bacaAntrean, kirimAtauAntre, kurasAntrean, PERISTIWA_SINKRON, type JenisOperasi, type OperasiKlinis, type TerimaBalasan } from './antreanKlinis'
+import { api, backendEnabled, kirimDalamSesi, setAuthToken, type BackendPost, type ClinicalData } from './api'
+import { bacaAntrean, kirimAtauAntre, kirimTertahan, kurasAntrean, PERISTIWA_SINKRON, type JenisOperasi, type OperasiKlinis, type TerimaBalasan } from './antreanKlinis'
 import { buildPersistedSnapshot } from './state/storePersistScope'
 import { akhiriSesiRs, penandaSesiRs, penyimpanSesiIni } from './governance/penjagaPenyimpananRs'
 import { catatProfilServer, modeRumahSakit, snapshotTanpaTranskripBaru, stateSaatDimuat, stateSaatGantiPasien, stateSaatSesiBerakhir } from './governance/transkripKlinisBrowser'
@@ -96,6 +96,22 @@ function terimaSesiIni(terima?: TerimaBalasan): TerimaBalasan | undefined {
 export function kurasSinkronKlinis(akun: string | undefined, terima?: TerimaBalasan): Promise<unknown> {
   if (!backendEnabled || !akun) return Promise.resolve()
   return kurasAntrean(penyimpanSesiIni(localStorage), kirimDalamSesi(akun, kirimOperasiKlinis), terimaSesiIni(terima), akun).then(kabarSinkron)
+}
+/** Penulis mengirim sendiri satu tulisannya yang tertahan, setelah membacanya lagi (CatatanTertahan). Yang menunggunya lalu ikut dikuras. */
+export async function kirimCatatanTertahan(akun: string, opId: string, terima?: TerimaBalasan) {
+  const hasil = await kirimTertahan(penyimpanSesiIni(localStorage), opId, kirimDalamSesi(akun, kirimOperasiKlinis), terimaSesiIni(terima), akun)
+  if (hasil === 'terkirim') await kurasSinkronKlinis(akun, terima)
+  kabarSinkron()
+  return hasil
+}
+/** Data klinis terbaru di server, hanya setelah server memastikan sesi ini milik `akun`. */
+export const dataServerPenulis = (akun: string): Promise<ClinicalData> => kirimDalamSesi(akun, () => api.clinical())(undefined)
+/** Rekam canonical dari balasan simpan; undefined bila balasan bukan rekam pasien operasi itu. */
+export function rekamBalasan(op: OperasiKlinis, hasil: unknown): EMRRecord | undefined {
+  if (op.jenis !== 'record' || !hasil || typeof hasil !== 'object') return undefined
+  const record = (hasil as { record?: EMRRecord }).record
+  if (!record || record.patientId !== op.patientId) return undefined
+  return record
 }
 
 export function uid(): string {
@@ -585,10 +601,8 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
   // Rekam yang dikembalikan server adalah canonical: identitas penandatangan,
   // waktu tanda tangan, dan verifikasi fisik dicap server, bukan dipercaya dari klien.
   const terimaBalasanKlinis: TerimaBalasan = (op, hasil) => {
-    if (op.jenis !== 'record' || !hasil || typeof hasil !== 'object') return
-    const record = (hasil as { record?: EMRRecord }).record
-    if (!record || record.patientId !== op.patientId) return
-    setState((st) => ({ ...st, records: { ...st.records, [op.patientId]: record } }))
+    const record = rekamBalasan(op, hasil)
+    if (record) setState((st) => ({ ...st, records: { ...st.records, [op.patientId]: record } }))
   }
 
   // Kirim ulang tulisan klinis milik akun ini saat aplikasi dimuat, akun masuk, kembali online, dan tiap menit selama

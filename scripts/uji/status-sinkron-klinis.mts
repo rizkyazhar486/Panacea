@@ -49,10 +49,16 @@ const galatMilikku = tampil('dokter-a', [], { pesan: 'record for pasien-rahasia-
 assert.match(galatMilikku, /A previous clinical change requires review/)
 assert.doesNotMatch(galatMilikku, /pasien-rahasia-7|record for/, 'legacy error details must not render')
 const review = tampil('dokter-a', [{ ...op('1', 'dokter-a'), reviewRequired: true }])
-assert.match(review, /require supervised reconciliation/)
+assert.match(review, /1 clinical change you wrote has not reached the server and will not be sent automatically/)
 assert.doesNotMatch(review, /Retry now/, 'review-only record must not be sent automatically')
 const prior = tampil('dokter-a', [op('older', 'dokter-a')], undefined, true)
-assert.match(prior, /require supervised reconciliation/); assert.doesNotMatch(prior, /Retry now/)
+assert.match(prior, /you wrote has not reached the server/); assert.doesNotMatch(prior, /Retry now/)
+// Penulisnya mendapat jalan untuk membaca; isinya baru tampil setelah server memastikan sesinya, dan belum ada tombol kirim.
+assert.match(prior, />Read held notes</); assert.doesNotMatch(prior, /isi klinis|pasien-rahasia-7|send it</, 'isi tampil atau dapat dikirim sebelum penulisnya diverifikasi server')
+const priorLain = tampil('dokter-b', [op('older', 'dokter-a')], undefined, true)
+assert.match(priorLain, /1 clinical change from another account/); assert.doesNotMatch(priorLain, /Read held notes|send it|isi klinis|pasien-rahasia-7/, 'dokter B mendapat jalan ke catatan dokter A')
+const priorTanpa = tampil('dokter-a', [op('older')], undefined, true)
+assert.match(priorTanpa, /no verified author/); assert.doesNotMatch(priorTanpa, /Read held notes|send it/, 'catatan tanpa penulis dapat dikirim')
 
 assert.equal(tampil('dokter-b', [], { pesan: 'record for pasien-rahasia-7: HTTP 403', waktu: 'x', akun: 'dokter-a' }), '', 'penolakan milik dokter A tampil pada dokter B')
 assert.equal(tampil('dokter-a', []), '', 'banner memakan tempat saat tidak ada yang tertunda')
