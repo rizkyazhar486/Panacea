@@ -41,6 +41,7 @@ import {
   type HandoverState,
   type InterdepartmentalWorkflowSnapshot,
   type ManuscriptRecord,
+  type OrderStep,
   type OrderType,
   type PublishingVerifierSnapshot,
   type SurgerySchedulerSnapshot,
@@ -394,7 +395,7 @@ export function mountOrchestrationRoutes(app: Express) {
     const u = (req as AuthedReq).user
     if (!CLINICAL_STAFF_ROLES.has(u.role)) return res.status(403).json({ error: 'clinical_staff_required' })
     const b = (req.body ?? {}) as Record<string, unknown>
-    const nextState = String(b.nextState ?? '') as 'RESULT_VERIFIED' | 'PHYSICIAN_ACKNOWLEDGED' | 'DISPENSED' | 'COMPLETED'
+    const nextState = String(b.nextState ?? '') as OrderStep
     if (nextState === 'PHYSICIAN_ACKNOWLEDGED' && u.role !== 'dokter') {
       return res.status(403).json({ error: 'physician_acknowledgment_required' })
     }

@@ -2280,7 +2280,7 @@ app.post('/api/ai/codemax/doctor-emr', requireAuth, async (req, res) => {
   const result = await evaluateServerCodeMaxEncounter({
     request: parsed.value,
     clinicianId: u.id,
-    clinicianStrVerified: u.role === 'dokter' || isOwner(u),
+    clinicianStrVerified: u.role === 'dokter',
     envStatus,
     invokeModel: aiConfigured() ? panggilModel : undefined,
   })
@@ -2965,8 +2965,18 @@ app.post('/api/satusehat/encounter', requireAuth, async (req, res) => {
   // Kirim ke SATUSEHAT hanya untuk pasien dalam tim perawatan pengirim (id pasien wajib, tidak boleh pasien lain).
   const pidSatusehat = String((patient as { id?: unknown })?.id ?? '')
   if (!pidSatusehat || !bolehPasien(u, pidSatusehat)) return res.status(403).json({ error: 'no access to this patient record' })
+  // Yang dikirim adalah catatan bertanda tangan di server, bukan isi kiriman klien: draf atau usulan AI yang belum
+  // ditandatangani tidak boleh menjadi kunjungan "finished" di rekam nasional.
+  const pasienTersimpan = getClinical().patients.find((p) => p?.id === pidSatusehat)
+  const idRekam = String((record as { id?: unknown })?.id ?? '')
+  const rekamTersimpan = idRekam ? getRecord(pidSatusehat, idRekam) : undefined
+  if (!pasienTersimpan) return res.status(404).json({ error: 'no-patient' })
+  if (!rekamBertandaTangan(rekamTersimpan)) {
+    addAudit(u, 'satusehat.submit_refused:unsigned', pidSatusehat)
+    return res.status(409).json({ error: 'signed_record_required' })
+  }
   try {
-    const out = await submitEmr(patient, record, u.name)
+    const out = await submitEmr(pasienTersimpan, { ...rekamTersimpan, vitals: getClinical().vitals[pidSatusehat] ?? [] }, String(rekamTersimpan.signedBy ?? ''))
     addAudit(u, 'satusehat.submit', (patient as { id?: string })?.id)
     res.json({ ok: true, ...out })
   } catch {
