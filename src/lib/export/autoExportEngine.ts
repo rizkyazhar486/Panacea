@@ -318,14 +318,15 @@ export function buildLongitudinalCsvExport(input: CanonicalExportBundleInput): E
 }
 
 export function buildFhirR4BundleExport(input: CanonicalExportBundleInput): ExportArtifact {
-  const patientId = input.owner.mrn.replace(/[^a-zA-Z0-9-]/g, '') || 'PMD-000486'
+  const patientId = input.owner.mrn.replace(/[^a-zA-Z0-9-]/g, '') || 'UNASSIGNED'
   const entries: Array<Record<string, unknown>> = [
     {
       fullUrl: `urn:panaceamed:Patient/${patientId}`,
       resource: {
         resourceType: 'Patient',
         id: patientId,
-        identifier: [{ system: 'https://panaceamed.id/mrn', value: input.owner.mrn }],
+        // Nomor rekam medis yang tidak ada tidak pernah ditulis sebagai pengenal pasien.
+        ...(patientId === 'UNASSIGNED' ? {} : { identifier: [{ system: 'https://panaceamed.id/mrn', value: input.owner.mrn }] }),
         name: [{ text: input.owner.fullName }],
       },
     },

@@ -16,12 +16,17 @@ export interface RetentionPolicy {
   rules: Record<string, RetentionRule>
   /** Masa simpan jejak audit penghapusan itu sendiri; null = tidak pernah dipangkas. */
   audit: RetentionRule
+  /** Masa tunggu sebelum data non-klinis dihapus setelah akun dihapus atau persetujuan ditarik. Disetujui terpisah dari `rules`. */
+  accountDeletion?: AccountDeletionRule
 }
+/** `active: false` = permintaan dicatat, tetapi tidak ada yang dihapus sampai pemilik mengaktifkannya setelah nasihat hukum. */
+export interface AccountDeletionRule { active: boolean; waitDays: number; approvedBy: string; approvedAt: string; decisionRef: string }
 
 export const DAY_MS = 86_400_000
 export const MAX_DAYS = 36_500
 const COLLECTION = /^[a-z][a-z0-9-]{0,40}$/
-const FIELDS = new Set(['schemaVersion', 'status', 'approvedBy', 'approvedAt', 'decisionRef', 'rules', 'audit'])
+const FIELDS = new Set(['schemaVersion', 'status', 'approvedBy', 'approvedAt', 'decisionRef', 'rules', 'audit', 'accountDeletion'])
+const WAIT_FIELDS = new Set(['active', 'waitDays', 'approvedBy', 'approvedAt', 'decisionRef'])
 const filled = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0
 const validDays = (v: unknown) => v === null || (typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= MAX_DAYS)
 
@@ -48,6 +53,16 @@ export function validatePolicy(raw: unknown): PolicyCheck {
   const audit = p.audit as { maxAgeDays?: unknown } | undefined
   if (!audit || typeof audit !== 'object' || Array.isArray(audit) || Object.keys(audit).some((k) => k !== 'maxAgeDays') || !validDays(audit.maxAgeDays)) errors.push('audit-days-invalid')
   else values.push(audit.maxAgeDays)
+  if ('accountDeletion' in p) {
+    const w = p.accountDeletion as Record<string, unknown> | null
+    if (!w || typeof w !== 'object' || Array.isArray(w) || Object.keys(w).some((k) => !WAIT_FIELDS.has(k))) errors.push('account-deletion-invalid')
+    else {
+      // Beda dari aturan umur: null tidak sah di sini, karena angka ini memulai penghapusan nyata.
+      if (typeof w.active !== 'boolean') errors.push('account-deletion-active-invalid')
+      if (w.waitDays === null || !validDays(w.waitDays)) errors.push('account-deletion-days-invalid')
+      if (!filled(w.approvedBy) || !filled(w.decisionRef) || !filled(w.approvedAt) || Number.isNaN(Date.parse(w.approvedAt))) errors.push('account-deletion-without-approval')
+    }
+  }
   if (p.status === 'unset' && values.some((v) => v !== null)) errors.push('unset-with-values')
   if (p.status === 'approved') {
     if (!filled(p.approvedBy)) errors.push('approved-without-approver')

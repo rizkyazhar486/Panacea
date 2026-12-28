@@ -42,6 +42,7 @@ import { enablePush, disablePush, pushStatus, resyncPush, type PushStatus } from
 import { InstallApp } from '../../components/InstallApp'
 import { OfflineReady, type OfflinePage } from '../../components/OfflineReady'
 import { api, backendEnabled } from '../../lib/api'
+import { AccountDataCard } from '../../components/settings/AccountDataCard'
 import { SearchableSelect } from '../../components/ui/SearchableSelect'
 
 const OFFLINE_PAGES: OfflinePage[] = [
@@ -181,18 +182,16 @@ export function Settings() {
   function exportData(format: ExportFormat = 'json') {
     const vitals = readUnifiedLocalVitals(state.account, { patient: store.activePatient })
     const nowIso = new Date().toISOString()
-    const profileKey = state.account?.email ? state.account.email.split('@')[0] : 'rizkyazhar486'
-    const fullName =
-      state.account?.isOwner || profileKey.toLowerCase().includes('rizky')
-        ? 'dr. Rizky Muhammad Azrissal'
-        : state.account?.name || 'dr. Rizky Muhammad Azrissal'
+    // Identitas berkas hanya dari akun yang sedang masuk; tanpa nama atau nomor rekam medis, katakan apa adanya.
+    const profileKey = state.account?.email ? state.account.email.split('@')[0] : 'guest'
+    const fullName = state.account?.name?.trim() || 'Guest'
     const res = exportArtifactNow(format, {
       exportedAtIso: nowIso,
       owner: {
         profileKey,
         fullName,
-        username: `@${profileKey.replace(/[^a-zA-Z0-9_]/g, '') || 'rizkyazhar486'}`,
-        mrn: store.activePatient?.mrn || 'PMD-000486',
+        username: `@${profileKey.replace(/[^a-zA-Z0-9_]/g, '') || 'guest'}`,
+        mrn: store.activePatient?.mrn || 'UNASSIGNED',
       },
       vitals: {
         heightCm: vitals.heightCm ?? null,
@@ -645,6 +644,7 @@ export function Settings() {
                   Reset
                 </button>
               </div>
+              <AccountDataCard lang={lang} />
             </div>
           </section>
 
