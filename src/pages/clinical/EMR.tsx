@@ -56,8 +56,8 @@ function SatusehatButton({ patient, record, vitals }: { patient: unknown; record
           ? `✅ Sent to SATUSEHAT (${r.summary.resources} FHIR resources).`
           : `📋 FHIR preview ready (${r.summary.resources} resources) — enable SATUSEHAT credentials on the server to send.`,
       )
-    } catch {
-      setMsg('Failed to prepare the SATUSEHAT bundle.')
+    } catch (e) {
+      setMsg((e as Error).message.includes('signed_record_required') ? 'Not sent. Sign and save this record first.' : 'Failed to prepare the SATUSEHAT bundle.')
     } finally {
       setBusy(false)
     }
