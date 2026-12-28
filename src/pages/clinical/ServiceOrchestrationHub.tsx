@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { API_BASE } from '../../lib/api'
 import { Prosa } from '../../components/ui/Prosa'
 import { useStore } from '../../lib/store'
+import { AuthorityPanel, AuthorizationNote, EMPTY_RESOURCES, READINESS_ITEMS, RESOURCE_ITEMS, TickForm, WHO_STAGES, parseAuthorization, reasonText, resourcePayload, surgeryErrorText, type WhoStage } from '../../domains/surgical-authority'
 import {
   buildIcePreConsultationSummary,
   CANONICAL_CONDITION_EXPLANATIONS,
@@ -123,6 +124,7 @@ interface SurgicalCase {
   readonly endMs: number
   readonly priority: 'elective' | 'urgent' | 'emergency'
   readonly status: string
+  readonly authorization?: unknown
   readonly readiness: {
     readonly preopWorkupComplete: boolean
     readonly anesthesiaCleared: boolean
@@ -200,9 +202,16 @@ async function orchestrationFetch<T>(path: string, init?: RequestInit): Promise<
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {
     const code = typeof (data as { error?: unknown }).error === 'string' ? (data as { error: string }).error : `http_${res.status}`
-    throw new Error(code)
+    throw Object.assign(new Error(code), { authorization: (data as { authorization?: unknown }).authorization })
   }
   return data as T
+}
+
+/** Alasan penolakan disebut satu per satu, supaya orang tahu apa yang harus diperbaiki. */
+function surgeryFailure(err: unknown): string {
+  const teks = surgeryErrorText(err instanceof Error ? err.message : 'unknown')
+  const sebab = parseAuthorization((err as { authorization?: unknown } | null)?.authorization)?.reasons.map(reasonText) ?? []
+  return sebab.length ? `${teks} ${sebab.join('. ')}.` : teks
 }
 
 interface PreConsultationIntakeRow {
@@ -303,6 +312,9 @@ export function ServiceOrchestrationHub() {
   const [surgSurgeonId, setSurgSurgeonId] = useState('')
   const [surgAnesthId, setSurgAnesthId] = useState('')
   const [surgPriority, setSurgPriority] = useState<'elective' | 'urgent' | 'emergency'>('elective')
+  const [surgResources, setSurgResources] = useState<readonly string[]>(EMPTY_RESOURCES)
+  const [surgReason, setSurgReason] = useState('')
+  const [surgeryForm, setSurgeryForm] = useState<string | null>(null)
 
   // Scientific Verifier & Publishing state
   const [manuscripts, setManuscripts] = useState<readonly ManuscriptRecord[]>([])
@@ -664,7 +676,7 @@ export function ServiceOrchestrationHub() {
 
   const scheduleSurgicalCase = async () => {
     if (!surgPatientId.trim() || !surgProcedure.trim() || !surgSurgeonId.trim() || !surgAnesthId.trim()) {
-      setSurgeryNotice('Enter Patient ID, Procedure Name, Privileged Surgeon ID, and Anesthesiologist ID.')
+      setSurgeryNotice('Enter the patient, procedure, surgeon and anaesthetist.')
       return
     }
     setSurgeryNotice(null)
@@ -683,79 +695,38 @@ export function ServiceOrchestrationHub() {
           startMs,
           endMs,
           priority: surgPriority,
-          surgeonPrivileged: true,
-          anesthesiologistPrivileged: true,
-          equipmentAvailable: true,
-          sterileInstrumentsReady: true,
-          postOpBedAvailable: true,
+          ...resourcePayload(surgResources),
+          ...(surgPriority === 'emergency' ? { emergencyReason: surgReason.trim() } : {}),
         }),
       })
-      setSurgeryNotice(`Surgical case ${res.surgicalCase.caseId} scheduled (${res.surgicalCase.status}). Complete WHO readiness before proceed.`)
+      setSurgeryNotice(`${res.surgicalCase.procedureName} scheduled. Record WHO Sign-In and the readiness check before proceeding.`)
+      setSurgResources(EMPTY_RESOURCES)
+      setSurgReason('')
       await loadSurgeries()
     } catch (err) {
-      setSurgeryNotice(`Surgery schedule rejected: ${err instanceof Error ? err.message : 'constraint_conflict'}`)
+      setSurgeryNotice(surgeryFailure(err))
     }
   }
 
-  const recordWhoStageAction = async (caseId: string, stage: 'sign_in' | 'time_out' | 'sign_out') => {
-    setSurgeryNotice(null)
-    const itemsByStage = {
-      sign_in: ['patient_identity_site_consent', 'anesthesia_safety_check', 'pulse_oximeter_functional', 'allergy_airway_bloodloss_assessed'],
-      time_out: ['team_introductions', 'patient_site_procedure_reconfirmed', 'antibiotic_prophylaxis_verified', 'critical_events_reviewed'],
-      sign_out: ['procedure_recorded', 'sponge_instrument_needle_count', 'specimen_labeled', 'recovery_plan_handed_over'],
-    } as const
-    try {
-      const res = await orchestrationFetch<{ surgicalCase: SurgicalCase }>(
-        `/api/orchestration/surgeries/${encodeURIComponent(caseId)}/who-checklist`,
-        {
-          method: 'POST',
-          body: JSON.stringify({ stage, verifiedItems: itemsByStage[stage] }),
-        },
-      )
-      setSurgeryNotice(
-        `WHO stage ${stage.replace('_', ' ')} recorded for ${res.surgicalCase.caseId} · compliance: ${res.surgicalCase.whoChecklist?.complianceStatus ?? 'updated'}.`,
-      )
-      await loadSurgeries()
-    } catch (err) {
-      setSurgeryNotice(`WHO checklist stage blocked: ${err instanceof Error ? err.message : 'stage_order_required'}`)
-    }
-  }
-
-  const verifyWhoReadiness = async (caseId: string) => {
+  /** Hanya butir yang benar-benar dicentang orangnya yang dikirim. */
+  const surgeryAction = async (path: string, body: unknown, done: (c: SurgicalCase) => string) => {
     setSurgeryNotice(null)
     try {
-      const res = await orchestrationFetch<{ surgicalCase: SurgicalCase }>(
-        `/api/orchestration/surgeries/${encodeURIComponent(caseId)}/readiness`,
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            preopWorkupComplete: true,
-            anesthesiaCleared: true,
-            informedConsentSigned: true,
-            whoSignInComplete: true,
-          }),
-        },
-      )
-      setSurgeryNotice(`WHO Sign-In & pre-op readiness verified for ${res.surgicalCase.caseId} (${res.surgicalCase.status}).`)
-      await loadSurgeries()
+      const res = await orchestrationFetch<{ surgicalCase: SurgicalCase }>(path, { method: 'POST', body: JSON.stringify(body) })
+      setSurgeryNotice(done(res.surgicalCase))
+      setSurgeryForm(null)
     } catch (err) {
-      setSurgeryNotice(`Readiness verification blocked: ${err instanceof Error ? err.message : 'clinical_staff_required'}`)
+      setSurgeryNotice(surgeryFailure(err))
     }
+    await loadSurgeries()
   }
-
-  const confirmEmergencyProposal = async (proposalId: string) => {
-    setSurgeryNotice(null)
-    try {
-      const res = await orchestrationFetch<{ surgicalCase: SurgicalCase }>(
-        `/api/orchestration/surgeries/emergency-proposals/${encodeURIComponent(proposalId)}/confirm`,
-        { method: 'POST', body: JSON.stringify({}) },
-      )
-      setSurgeryNotice(`Emergency displacement confirmed (${res.surgicalCase.caseId}). Affected cases flagged for rescheduling.`)
-      await loadSurgeries()
-    } catch (err) {
-      setSurgeryNotice(`Confirmation blocked: ${err instanceof Error ? err.message : 'clinician_authorization_required'}`)
-    }
-  }
+  const casePath = (caseId: string, step: string) => `/api/orchestration/surgeries/${encodeURIComponent(caseId)}/${step}`
+  const recordWhoStageAction = (caseId: string, stage: WhoStage, verifiedItems: string[]) =>
+    surgeryAction(casePath(caseId, 'who-checklist'), { stage, verifiedItems }, (c) => `${WHO_STAGES[stage].title}: recorded for ${c.procedureName}.`)
+  const verifyWhoReadiness = (caseId: string, ticked: string[]) =>
+    surgeryAction(casePath(caseId, 'readiness'), Object.fromEntries(READINESS_ITEMS.map((i) => [i.id, ticked.includes(i.id)])), (c) => `${c.procedureName} is ready to proceed.`)
+  const confirmEmergencyProposal = (proposalId: string, ticked: string[], reason: string) =>
+    surgeryAction(`/api/orchestration/surgeries/emergency-proposals/${encodeURIComponent(proposalId)}/confirm`, { ...resourcePayload(ticked), emergencyReason: reason }, () => 'Emergency case inserted. Affected cases are flagged for rescheduling.')
 
   const submitManuscript = async () => {
     if (!msTitle.trim()) {
@@ -1633,11 +1604,11 @@ export function ServiceOrchestrationHub() {
                 <input type="text" value={surgRoomId} onChange={(e) => setSurgRoomId(e.target.value)} className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal dark:border-white/15 dark:bg-slate-950" />
               </label>
               <label className="block text-xs font-bold">
-                Privileged Surgeon ID
+                Surgeon account ID
                 <input type="text" value={surgSurgeonId} onChange={(e) => setSurgSurgeonId(e.target.value)} className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal dark:border-white/15 dark:bg-slate-950" />
               </label>
               <label className="block text-xs font-bold">
-                Anesthesiologist ID
+                Anaesthetist account ID
                 <input type="text" value={surgAnesthId} onChange={(e) => setSurgAnesthId(e.target.value)} className="mt-1 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-normal dark:border-white/15 dark:bg-slate-950" />
               </label>
               <label className="block text-xs font-bold">
@@ -1648,6 +1619,21 @@ export function ServiceOrchestrationHub() {
                   <option value="emergency">Emergency</option>
                 </select>
               </label>
+              <fieldset className="sm:col-span-3">
+                <legend className="text-xs font-bold">Confirm before scheduling</legend>
+                {RESOURCE_ITEMS.map((i) => (
+                  <label key={i.id} className="flex min-h-[44px] items-center gap-2 text-xs">
+                    <input type="checkbox" className="h-5 w-5 shrink-0" checked={surgResources.includes(i.id)} onChange={(e) => setSurgResources((x) => (e.target.checked ? [...x, i.id] : x.filter((y) => y !== i.id)))} />
+                    {i.label}
+                  </label>
+                ))}
+              </fieldset>
+              {surgPriority === 'emergency' && (
+                <label className="block text-xs font-bold sm:col-span-3">
+                  Why this emergency cannot wait for anything not verified (another doctor reviews this)
+                  <textarea rows={2} maxLength={1000} value={surgReason} onChange={(e) => setSurgReason(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-normal dark:border-white/15 dark:bg-slate-950" />
+                </label>
+              )}
               <div className="sm:col-span-3">
                 <button type="button" onClick={() => void scheduleSurgicalCase()} className="min-h-[44px] rounded-xl bg-emerald-700 px-4 text-xs font-bold text-white hover:bg-emerald-800">
                   Schedule Constraint-Checked OR Case
@@ -1655,8 +1641,9 @@ export function ServiceOrchestrationHub() {
               </div>
             </div>
           )}
+          {(isDoctor || isOwner) && <AuthorityPanel request={orchestrationFetch} canRecord={isOwner} />}
           {surgeryNotice && (
-            <p className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs font-semibold dark:border-white/10 dark:bg-white/5">{surgeryNotice}</p>
+            <p role="status" className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs font-semibold dark:border-white/10 dark:bg-white/5">{surgeryNotice}</p>
           )}
           <div className="space-y-2">
             <p className="text-xs font-extrabold uppercase">Scheduled Surgical Cases ({surgicalCases.length})</p>
@@ -1676,30 +1663,32 @@ export function ServiceOrchestrationHub() {
                     <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-400">
                       Stage 1 Sign-In: {c.whoChecklist?.signIn.completed ? 'Done' : 'Pending'} · Stage 2 Time-Out: {c.whoChecklist?.timeOut.completed ? 'Done' : 'Pending'} · Stage 3 Sign-Out: {c.whoChecklist?.signOut.completed ? 'Done' : 'Pending'}
                     </p>
-                    {isClinicalStaff && (
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {c.status === 'provisional_scheduled' && (
-                          <button type="button" onClick={() => void verifyWhoReadiness(c.caseId)} className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold text-slate-900 dark:border-white/15 dark:bg-white/5 dark:text-white">
-                            Verify Pre-Op Readiness
-                          </button>
-                        )}
-                        {!c.whoChecklist?.signIn.completed && (
-                          <button type="button" onClick={() => void recordWhoStageAction(c.caseId, 'sign_in')} className="min-h-[44px] rounded-lg bg-emerald-700 px-3 text-xs font-bold text-white">
-                            1. WHO Sign-In
-                          </button>
-                        )}
-                        {c.whoChecklist?.signIn.completed && !c.whoChecklist?.timeOut.completed && (
-                          <button type="button" onClick={() => void recordWhoStageAction(c.caseId, 'time_out')} className="min-h-[44px] rounded-lg bg-emerald-700 px-3 text-xs font-bold text-white">
-                            2. WHO Time-Out
-                          </button>
-                        )}
-                        {c.whoChecklist?.timeOut.completed && !c.whoChecklist?.signOut.completed && (
-                          <button type="button" onClick={() => void recordWhoStageAction(c.caseId, 'sign_out')} className="min-h-[44px] rounded-lg bg-slate-900 px-3 text-xs font-bold text-white dark:bg-slate-100 dark:text-slate-900">
-                            3. WHO Sign-Out
-                          </button>
-                        )}
-                      </div>
-                    )}
+                    <AuthorizationNote value={c.authorization} />
+                    {isClinicalStaff && (() => {
+                      const w = c.whoChecklist
+                      const next: WhoStage | null = !w?.signIn.completed ? 'sign_in' : !w.timeOut.completed ? 'time_out' : !w.signOut.completed ? 'sign_out' : null
+                      const canReady = c.status === 'provisional_scheduled' && w?.signIn.completed === true
+                      return (
+                        <div className="mt-2 flex flex-wrap gap-1.5">
+                          {canReady && surgeryForm !== `${c.caseId}:ready` && (
+                            <button type="button" onClick={() => setSurgeryForm(`${c.caseId}:ready`)} className="min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 text-xs font-bold text-slate-900 dark:border-white/15 dark:bg-white/5 dark:text-white">
+                              Check pre-operative readiness
+                            </button>
+                          )}
+                          {canReady && surgeryForm === `${c.caseId}:ready` && (
+                            <TickForm key="ready" title="Pre-operative readiness" items={READINESS_ITEMS} submitLabel="Confirm readiness" onSubmit={(t) => verifyWhoReadiness(c.caseId, t)} />
+                          )}
+                          {next && surgeryForm !== `${c.caseId}:${next}` && (
+                            <button type="button" onClick={() => setSurgeryForm(`${c.caseId}:${next}`)} className="min-h-[44px] rounded-lg bg-emerald-700 px-3 text-xs font-bold text-white">
+                              {WHO_STAGES[next].title}
+                            </button>
+                          )}
+                          {next && surgeryForm === `${c.caseId}:${next}` && (
+                            <TickForm key={next} title={WHO_STAGES[next].title} items={WHO_STAGES[next].items} submitLabel="Record this step" onSubmit={(t) => recordWhoStageAction(c.caseId, next, t)} />
+                          )}
+                        </div>
+                      )
+                    })()}
                   </div>
                 ))}
               </div>
@@ -1716,9 +1705,7 @@ export function ServiceOrchestrationHub() {
                     <strong>{p.emergencyCaseInput.procedureName}</strong> ({p.emergencyCaseInput.operatingRoomId}) · affects {p.affectedConfirmedCaseIds.length} case(s) · {p.confirmed ? 'Confirmed' : 'Awaiting Coordinator'}
                   </span>
                   {!p.confirmed && (isDoctor || isOwner) && (
-                    <button type="button" onClick={() => void confirmEmergencyProposal(p.proposalId)} className="min-h-[44px] rounded-lg bg-red-700 px-3 text-xs font-bold text-white">
-                      Confirm Emergency Insertion
-                    </button>
+                    <TickForm title="Confirm emergency insertion" items={RESOURCE_ITEMS} requireAll={false} reasonLabel="Why this cannot wait for anything not verified (another doctor reviews this)" submitLabel="Confirm emergency insertion" onSubmit={(t, r) => confirmEmergencyProposal(p.proposalId, t, r)} />
                   )}
                 </div>
               ))}

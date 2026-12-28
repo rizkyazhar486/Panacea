@@ -133,8 +133,8 @@ export interface OrchestrationDeps {
   recordAuthorityOverride: (u: User, patientIds: string[], m: { procedure: string; reasons: readonly string[]; rationale: string }) => { eventId: string } | null
 }
 
-/** Baru aktif dengan CLINICAL_PRIVILEGE_ENFORCEMENT=on, sampai layarnya dirilis; tanpa itu hanya dilaporkan. */
-const enforceAuthority = () => process.env.CLINICAL_PRIVILEGE_ENFORCEMENT === 'on'
+/** CLINICAL_PRIVILEGE_ENFORCEMENT=off mengubah penolakan menjadi laporan; yang belum terverifikasi tetap tertulis. */
+const enforceAuthority = () => process.env.CLINICAL_PRIVILEGE_ENFORCEMENT !== 'off'
 
 export function mountOrchestrationRoutes(app: Express, deps: OrchestrationDeps) {
   const rt = createOrchestrationRuntime()

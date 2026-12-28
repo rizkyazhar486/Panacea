@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'
 import { startIsolatedServer } from './support/isolatedServer.ts'
 
-const srv = await startIsolatedServer('orch-persist', 'owner@example.test')
+const srv = await startIsolatedServer('orch-persist', 'owner@example.test', { env: { CLINICAL_PRIVILEGE_ENFORCEMENT: 'off' } })
 
 try {
   const login = async (email: string, role: string, name = email) => {
