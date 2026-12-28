@@ -39,6 +39,9 @@ const owner = await login(OWNER, 'owner', 'Owner')
 const doctor = await login('dokter-contoh@example.com', 'dokter', 'Dokter Contoh')
 assert.equal((await call('POST', `/api/doctors/${doctor.user.id}/verify`, owner.token, { status: 'verified' })).status, 200)
 const patient = await login('pengguna-contoh@example.com', 'pasien', 'Pengguna Contoh')
+const PID = 'p-video-contoh'
+assert.equal((await call('POST', '/api/owner/staff-assignments', owner.token, { userId: doctor.user.id, patientId: PID })).status, 200)
+assert.equal((await call('POST', '/api/clinical/patient', doctor.token, { patient: { id: PID, name: 'Pasien Contoh', sex: 'L', dob: '1980-01-01', mrn: 'CONTOH-1', heightCm: 170, weightKg: 70, allergies: [], chronicConditions: [], riskFlags: [], avatarColor: '#00BF63' } })).status, 200)
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, headless: true, args: ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
 const report = { chapters: [], hosts: {}, models: {}, problems: [] }
@@ -61,7 +64,7 @@ async function phone(who, role) {
     if (location.origin === 'null') return
     localStorage.setItem('panaceamed.session.v1', session); localStorage.setItem('pmd-token', token)
     localStorage.setItem('panacea_onboarded_v1', '1'); localStorage.setItem('panacea_assessment_prompt_v1', '1')
-  }, [JSON.stringify({ loginAt: Date.now(), account: { id: who.user.id, email: who.user.email, name: who.user.name, role, isOwner: false, isSubscriber: false, loggedAt: new Date().toISOString() } }), who.token])
+  }, [JSON.stringify({ loginAt: Date.now(), account: { id: who.user.id, patientId: `self-u-${who.user.id}`, email: who.user.email, name: who.user.name, role, isOwner: false, isSubscriber: false, loggedAt: new Date().toISOString() } }), who.token])
   const page = await ctx.newPage()
   page.on('pageerror', (e) => report.problems.push(`${current}: page error ${e.message.split('\n')[0]}`))
   return page
@@ -103,6 +106,8 @@ async function go(page, hash) {
 }
 
 const guest = await phone(); const p = await phone(patient, 'pasien'); const d = await phone(doctor, 'dokter')
+// A screen that contradicts its caption must not end up in the video.
+const CONTRADICTS = /No matching results|has not been sent|No medical record yet|could not be loaded|Something went wrong|Page not found/
 const PLAY = {
   async masuk() {
     await guest.goto(APP + '#/', { waitUntil: 'domcontentloaded', timeout: 90000 }); await settle(guest, 3000)
@@ -137,7 +142,15 @@ const PLAY = {
   },
   async clinical() { await go(p, '#/clinical-hub'); await frame(p, 1.2); await scroll(p, 620, 2); await frame(p, 1) },
   async hitung() { await go(p, '#/clinical-calculators'); await frame(p, 1.4); await scroll(p, 560, 1.8); await frame(p, 1.2) },
-  async emr() { await go(d, '#/emr'); await frame(d, 1.4); await scroll(d, 760, 2.2); await frame(d, 1.4) },
+  async emr() {
+    await go(d, '#/emr'); await d.getByRole('button', { name: /manual/i }).first().click({ timeout: 60000 }); await settle(d, 2500)
+    await frame(d, 1.2)
+    const complaint = d.locator('label', { hasText: /^\s*Chief Complaint/ }).locator('xpath=following-sibling::textarea')
+    await complaint.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' })); await d.waitForTimeout(500)
+    await type(d, complaint, 'Contoh: batuk 3 hari'); await frame(d, 0.8)
+    await d.getByText("Examining Doctor's Signature").evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    await d.waitForTimeout(700); await frame(d, 2.4)
+  },
   async atur() { await go(p, '#/settings'); await frame(p, 1.4); await scroll(p, 420, 1.4); await frame(p, 1.2) },
 }
 
@@ -180,6 +193,8 @@ for (const [i, c] of CHAPTERS.entries()) {
     report.problems.push(`${c.id}: ${String(e.message).split('\n').slice(0, 2).join(' ')}`)
     await frame(c.id === 'emr' ? d : c.id === 'masuk' ? guest : p, 1.5).catch(() => {})
   }
+  const shown = await (c.id === 'emr' ? d : c.id === 'masuk' ? guest : p).evaluate(() => document.body.innerText).catch(() => '')
+  const wrong = shown.match(CONTRADICTS); if (wrong) report.problems.push(`${c.id}: the screen says "${wrong[0]}"`)
   if (!frames.length) continue
   const seconds = frames.reduce((s, f) => s + f[1], 0); const name = `${String(i + 1).padStart(2, '0')}-${c.id}`
   writeFileSync(`${OUT}/${name}.txt`, 'ffconcat version 1.0\n' + frames.map(([f, s]) => `file '${f.slice(OUT.length + 1)}'\nduration ${s.toFixed(4)}\n`).join('') + `file '${frames.at(-1)[0].slice(OUT.length + 1)}'\n`)
