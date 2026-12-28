@@ -15,7 +15,12 @@ function run(mode = 'once', extra = {}) {
   const shims = {
     curl: 'printf "%s\\n" "$*" >> "$WAKE_CAPTURE"\nprintf "%s" "${WAKE_HTTP:-200}"\nexit "${WAKE_EXIT:-0}"\n',
     sleep: 'printf "sleep %s\\n" "$*" >> "$WAKE_CAPTURE"\n',
-    date: 'if [ "$2" = "+%H" ]; then printf "%s\\n" "${WAKE_HOUR:-17}"; elif [ -f "$WAKE_CAPTURE.tick" ]; then echo 21400; elif [ -f "$WAKE_CAPTURE.clock" ]; then touch "$WAKE_CAPTURE.tick"; printf "%s\\n" "${WAKE_NOW:-1000}"; else touch "$WAKE_CAPTURE.clock"; echo 1000; fi\n',
+    // Jam palsu memakai SATU pencacah dan GAGAL-TERTUTUP: kalau pencacahnya tidak dapat ditulis atau dibaca
+    // kembali, jam melompat ke 21400 sehingga loop keepalive BERHENTI. Versi lama memakai dua berkas penanda
+    // (.clock lalu .tick) dan gagal-TERBUKA: satu sentuhan berkas yang hilang membuat date +%s terus menjawab
+    // 1000, (1000-1000) < 20400 selamanya, dan skrip berputar ~130 kali per detik sampai pagar spawnSync
+    // membunuhnya (status null). Urutan jawabannya tidak berubah: 1000, lalu WAKE_NOW, lalu 21400.
+    date: 'if [ "$2" = "+%H" ]; then printf "%s\\n" "${WAKE_HOUR:-17}"; exit 0; fi\nn=$(cat "$WAKE_CAPTURE.n" 2>/dev/null)\ncase "$n" in ""|*[!0-9]*) n=0 ;; esac\nn=$((n+1))\nprintf "%s" "$n" > "$WAKE_CAPTURE.n" 2>/dev/null\nif [ "$(cat "$WAKE_CAPTURE.n" 2>/dev/null)" != "$n" ]; then echo 21400; exit 0; fi\ncase "$n" in 1) echo 1000 ;; 2) printf "%s\\n" "${WAKE_NOW:-1000}" ;; *) echo 21400 ;; esac\n',
   }
   try {
     for (const [name, body] of Object.entries(shims)) {
