@@ -180,6 +180,7 @@ async function searchTrials(query: string, signal?: AbortSignal): Promise<TrialR
 
   const data = await api.searchTrials(query, false, '')
   if (signal?.aborted) throw abortError()
+  if (data.error) throw new Error(data.error)
 
   return data.trials.slice(0, 5).map((study) => ({
     id: study.nctId,

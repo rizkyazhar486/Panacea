@@ -196,8 +196,9 @@ export function Harian() {
                 key={l}
                 onClick={() => { const n = i + 1; setTenaga(n); logWellness(tgl, { tenaga: n }) }}
                 aria-pressed={tenaga === i + 1}
-                className={`flex min-h-[40px] flex-1 items-center justify-center rounded-xl text-[11px] font-bold transition ${
-                  tenaga === i + 1 ? 'bg-brand text-white' : 'bg-neutral-100 text-neutral-600 dark:bg-white/10 dark:text-neutral-300'
+                data-pmd-native={tenaga === i + 1 ? 'true' : undefined}
+                className={`flex min-h-11 flex-1 items-center justify-center rounded-xl text-[11px] font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0b7a4b] dark:focus-visible:outline-[#66e793] ${
+                  tenaga === i + 1 ? 'bg-[#0b7a4b] text-white' : 'bg-neutral-100 text-neutral-600 dark:bg-white/10 dark:text-neutral-300'
                 }`}
               >
                 {l}

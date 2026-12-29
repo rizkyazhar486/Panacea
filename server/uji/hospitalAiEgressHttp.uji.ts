@@ -52,6 +52,48 @@ const freePort = () => new Promise<number>((res) => { const s = createServer().l
   periksaPenyimpananKeluar({}, uriCloud('u:p')) // profil publik tidak berubah
 }
 
+// ── Alihan: host yang diizinkan tidak boleh meneruskan data ke host yang tidak diizinkan ───────────
+{
+  const terima: { url: string; metode: string; badan: string; otorisasi: string }[] = []
+  const catat = (nama: string, jawab: (req: IncomingMessage, res: ServerResponse) => void) => new Promise<{ port: number; tutup: () => void }>((ok) => {
+    const s = createServer((req, res) => { let b = ''; req.on('data', (c) => { b += c }); req.on('end', () => { terima.push({ url: `${nama}${req.url}`, metode: req.method!, badan: b, otorisasi: String(req.headers.authorization ?? '') }); jawab(req, res) }) })
+    s.listen(0, '127.0.0.1', () => ok({ port: (s.address() as { port: number }).port, tutup: () => { s.close(); s.closeAllConnections() } }))
+  })
+  const luar = await catat('luar', (_q, res) => res.end('luar'))
+  const tetangga = await catat('tetangga', (_q, res) => res.end('tetangga'))
+  const dalam = await catat('dalam', (req, res) => {
+    const [, status, ke] = req.url!.split('/')
+    if (!status || status === 'akhir') return void res.end('akhir')
+    const tujuan = ke === 'luar' ? `http://127.0.0.1:${luar.port}/` : ke === 'tetangga' ? `http://127.0.0.1:${tetangga.port}/` : ke === 'putar' ? req.url! : '/akhir'
+    res.writeHead(Number(status), { location: tujuan }).end()
+  })
+  const diizinkan = new Set([`127.0.0.1:${dalam.port}`, `127.0.0.1:${tetangga.port}`])
+  const f = bungkusFetch(fetch, (h) => diizinkan.has(h))
+  const kirim = (jalur: string, init: RequestInit = {}) => { terima.length = 0; return f(`http://127.0.0.1:${dalam.port}${jalur}`, { method: 'POST', body: MARKER, headers: { authorization: 'Bearer sintetis' }, ...init }) }
+
+  // Kontrol kepekaan: tanpa kebijakan, alihan 307 MEMANG mengirim ulang badannya ke host luar.
+  terima.length = 0
+  await (await bungkusFetch(fetch)(`http://127.0.0.1:${dalam.port}/307/luar`, { method: 'POST', body: MARKER })).text()
+  assert.ok(terima.some((t) => t.url.startsWith('luar') && t.badan === MARKER), 'control: the runtime replays the body to the redirect target')
+
+  for (const status of [301, 302, 303, 307, 308]) {
+    await assert.rejects(kirim(`/${status}/luar`), /egress_blocked_by_deployment_profile/, `redirect ${status} to a host outside the allowlist`)
+    assert.ok(!terima.some((t) => t.url.startsWith('luar')), `redirect ${status}: the outside host is never contacted`)
+  }
+  assert.equal(await (await kirim('/307/akhir')).text(), 'akhir')
+  assert.deepEqual(terima.at(-1), { url: 'dalam/akhir', metode: 'POST', badan: MARKER, otorisasi: 'Bearer sintetis' }, '307 on the same allowed host keeps method and body')
+  await kirim('/302/akhir')
+  assert.deepEqual(terima.at(-1), { url: 'dalam/akhir', metode: 'GET', badan: '', otorisasi: 'Bearer sintetis' }, '302 after POST becomes GET without a body')
+  await kirim('/307/tetangga')
+  assert.deepEqual(terima.at(-1), { url: 'tetangga/', metode: 'POST', badan: MARKER, otorisasi: '' }, 'credentials are not forwarded to another allowed origin')
+  await assert.rejects(kirim('/307/putar'), /egress_too_many_redirects/)
+  assert.equal((await kirim('/307/luar', { redirect: 'manual' })).status, 307, 'an explicit manual redirect is returned, not followed')
+  await assert.rejects(kirim('/307/akhir', { body: new Blob([MARKER]).stream(), duplex: 'half' } as RequestInit), /egress_redirect_body_not_replayable/)
+  await assert.rejects(f(new Request(`http://127.0.0.1:${dalam.port}/307/luar`, { method: 'POST', body: MARKER })), /egress_/, 'a Request object cannot escape either')
+  assert.ok(!terima.some((t) => t.url.startsWith('luar')))
+  dalam.tutup(); luar.tutup(); tetangga.tutup()
+}
+
 // ── Model lokal sintetis (meniru vLLM, loopback) ───────────────────────────────────────────────────
 let panggilanModel = 0
 const model = createServer((req: IncomingMessage, res: ServerResponse) => {

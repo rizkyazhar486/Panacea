@@ -1,7 +1,7 @@
 {
  "schema": "panacea-foot-contact/v2",
  "source_sha256": "c91509620a4a777bc2b2e1d3b40349f7dd233939957dc2e6efc74a6aab9d1719",
- "reproducer_sha256": "ac8084fc33bef5b828967931cd9fd68fde0470a621d59d9820bcf8638bb4a4d6",
+ "reproducer_sha256": "82d4a998975d8526adef914ef0791c94c2c07a9347bdd98ab1abf2f8ac933731",
  "math_sha256": "5114a01e1c0ac99b96d12b7a511d34f8354e462893a3fbfea5cc26c968a32d7c",
  "coordinate_contract": {
   "gltf_length_unit": "metre",

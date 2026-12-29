@@ -45,14 +45,30 @@ jobs:
           npm install playwright@1.55.1 >/dev/null
           bash "$GITHUB_WORKSPACE/scripts/ops/disable-thirdparty-apt-sources.sh"
           npx playwright install --with-deps chromium
-      - name: Staging browser check (same script as production, staging URL)
+      - name: Paired isolated staging browser controls
+        env:
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
+        run: node scripts/qa/staging-browser-boundary.fixture.mjs
+      - name: Verify staging revision before smoke
+        env:
+          STAGING_URL: ${{ vars.STAGING_URL }}
+          STAGING_API_URL: ${{ vars.STAGING_API_URL }}
+          EXPECT_SHA: ${{ github.sha }}
+        run: node scripts/qa/staging-revision.mjs
+      - name: Staging browser check (anonymous isolated origin boundary)
         env:
           PROD_URL: ${{ vars.STAGING_URL }}
           PROD_API_URL: ${{ vars.STAGING_API_URL }}
           EXPECT_SHA: ${{ github.sha }}
           OUT: staging-check
           PLAYWRIGHT_MODULE: ${{ runner.temp }}/pw/node_modules/playwright/index.mjs
-        run: node scripts/qa/production-browser-check.mjs
+        run: node scripts/qa/staging-browser-check.mjs
+      - name: Verify staging revision after smoke
+        env:
+          STAGING_URL: ${{ vars.STAGING_URL }}
+          STAGING_API_URL: ${{ vars.STAGING_API_URL }}
+          EXPECT_SHA: ${{ github.sha }}
+        run: node scripts/qa/staging-revision.mjs
       - name: Upload evidence
         if: always()
         uses: actions/upload-artifact@v4

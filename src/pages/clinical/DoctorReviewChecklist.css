@@ -1,0 +1,13 @@
+/* Route-scoped palette. Keep the checklist's new utilities out of the
+   initial global stylesheet: they are needed only with this lazy route. */
+.pmd-review-ink { color: var(--text-primary); }
+.pmd-review-muted { color: var(--text-secondary); }
+.pmd-review-accent { color: var(--accent-brand); }
+@media (hover: hover) { .pmd-review-hover:hover { color: var(--text-primary); } }
+.pmd-review-border { border-color: var(--separator); }
+.pmd-review-border-strong { border-color: var(--separator-strong); }
+.pmd-review-divide > :not(:last-child) { border-color: var(--separator); }
+.pmd-review-focus:focus-visible { box-shadow: 0 0 0 2px var(--accent-brand); }
+.pmd-review-placeholder::placeholder { color: var(--text-tertiary); }
+.pmd-review-field-surface { background-color: var(--surface-secondary); }
+@media (min-width: 40rem) { .pmd-review-identity-grid { grid-template-columns: minmax(0, 1fr) 260px; } }

@@ -42,14 +42,14 @@ export function HealthAlertSettings() {
   const [prefs, setPrefs] = useState<Prefs>({})
   const [memuat, setMemuat] = useState(true)
   const [gagal, setGagal] = useState(false)
-  const [simpan, setSimpan] = useState<'idle' | 'saving' | 'saved'>('idle')
+  const [simpan, setSimpan] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle')
   const [saranJam, setSaranJam] = useState<string | null>(null)
   const [push, setPush] = useState<PushStatus>('disabled')
 
   const load = useCallback(() => {
     setMemuat(true)
     Promise.all([
-      api.getSettings().catch(() => ({} as Record<string, unknown>)),
+      api.getSettings(),
       api.healthAlertContext().catch(() => null),
     ])
       .then(([s, ctx]) => {
@@ -77,7 +77,8 @@ export function HealthAlertSettings() {
     setSimpan('saving')
     api.saveSettings(next as Record<string, unknown>)
       .then(() => { setSimpan('saved'); setTimeout(() => setSimpan('idle'), 1500) })
-      .catch(() => setSimpan('idle'))
+      // The switch goes back, so it never shows a reminder the server does not have.
+      .catch(() => { setPrefs(prefs); setSimpan('failed') })
   }, [prefs])
 
   if (!backendEnabled) {
@@ -103,7 +104,8 @@ export function HealthAlertSettings() {
         title="Device-linked reminders"
         subtitle="Switch on what you need — each has its own settings"
         right={simpan === 'saving' ? <span className="text-[11px] text-neutral-500">saving…</span>
-          : simpan === 'saved' ? <span className="text-[11px] font-bold text-brand-dark">saved ✓</span> : undefined}
+          : simpan === 'saved' ? <span className="text-[11px] font-bold text-brand-dark">saved ✓</span>
+            : simpan === 'failed' ? <span role="alert" className="text-[11px] font-bold text-rose-600">not saved, try again</span> : undefined}
       />
 
       {push !== 'enabled' && (
@@ -134,7 +136,7 @@ export function HealthAlertSettings() {
       )}
       {memuat && <p className="mt-3 text-sm text-neutral-500">Loading…</p>}
 
-      {!memuat && (
+      {!memuat && !gagal && (
         <div className="mt-3 space-y-3">
           {/* ── Zona detak jantung ── */}
           <div className="rounded-xl border border-neutral-100 p-3 dark:border-white/10">

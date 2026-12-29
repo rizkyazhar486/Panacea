@@ -4,6 +4,7 @@
 //   node scripts/qa/kontras-wcag.mjs   (env sama dengan ux-audit.mjs; KONTRAS_BASELINE=<json> opsional)
 import { writeFileSync, readFileSync, existsSync } from 'node:fs'
 import { ukur } from './kontras-ukur.mjs'
+import { openF2AuditRoute } from './f2-audit-route.mjs'
 const pw = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const chromium = pw.chromium ?? pw.default.chromium
 const API = process.env.QA_API || 'http://127.0.0.1:18790'
@@ -23,9 +24,7 @@ try {
     await ctx.addInitScript(([s, t, th]) => { localStorage.setItem('panaceamed.session.v1', s); localStorage.setItem('pmd-token', t); localStorage.setItem('panacea_onboarded_v1', '1'); localStorage.setItem('panacea_assessment_prompt_v1', '1'); localStorage.setItem('pmd-theme', th) }, [session, login.token, tema])
     const page = await ctx.newPage()
     for (const rute of PAGES) {
-      await page.goto(APP + rute, { waitUntil: 'domcontentloaded', timeout: 120000 })
-      await page.getByRole('button', { name: 'Notifications' }).first().waitFor({ timeout: 60000 }).catch(() => {})
-      await page.waitForTimeout(2500)
+      await openF2AuditRoute(page, APP, rute, 'kontras@example.com', login.token, 2500)
       hasil.push({ viewport: vp.name, tema, rute, ...(await page.evaluate(ukur)) })
     }
     await ctx.close()

@@ -11,6 +11,9 @@ export interface DepRuteSinkron {
   aturan: AturanRekam
   daftarPerangkat(userId?: string): Perangkat[]
   daftarRekam(patientId: string): Record<string, any>[]
+  /** Draf belum bertanda tangan ditahan dari pembaca pasien, dan tidak bisa terhapus oleh salinannya. */
+  rekamUntukPembaca(u: PenggunaSinkron, patientId: string, rekam: Record<string, any>): Record<string, any>
+  pulihkanYangDitahan(u: PenggunaSinkron, patientId: string, lama: Record<string, any> | undefined, rekam: Record<string, any>): Record<string, any>
   bolehPasien(u: PenggunaSinkron, patientId: string): boolean
   /** Klinisi pembuat pasien praktik baru (aturan sama dengan POST /api/clinical/patient). */
   bolehBuatPasienBaru(u: PenggunaSinkron, patientId: string): boolean
@@ -76,7 +79,7 @@ export function pasangRuteSinkronOffline(app: Express, d: DepRuteSinkron): void 
     const patientId = String(req.params.patientId)
     if (!d.bolehPasien(u, patientId)) return res.status(403).json({ error: 'no access to this patient record' })
     d.audit(u, 'offline_sync.snapshot', patientId)
-    const records = d.daftarRekam(patientId).slice(0, 20)
+    const records = d.daftarRekam(patientId).slice(0, 20).map((r) => d.rekamUntukPembaca(u, patientId, r))
     return res.json({ patientId, records: records.map((r) => ({ record: r, syncBase: dasarSinkronDari(r as { id: string }) })) })
   })
 
@@ -87,6 +90,8 @@ export function pasangRuteSinkronOffline(app: Express, d: DepRuteSinkron): void 
     const r = terapkanBatch({
       repo: d.repo,
       aturan: d.aturan,
+      rekamUntukPembaca: (pid, rekam) => d.rekamUntukPembaca(u, pid, rekam),
+      pulihkanYangDitahan: (pid, lama, rekam) => d.pulihkanYangDitahan(u, pid, lama, rekam),
       bolehPasien: (pid) => d.bolehPasien(u, pid),
       bolehBuatPasienBaru: (pid) => d.bolehBuatPasienBaru(u, pid),
       masukkanPembuatKeTim: (pid) => d.masukkanKeTim(pid, u.id),

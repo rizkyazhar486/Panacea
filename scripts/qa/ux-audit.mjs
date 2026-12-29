@@ -5,6 +5,7 @@
 // Gerbang (gagal bila dilanggar): overflow horizontal > 1px, kontrol interaktif tanpa nama, dan angka temuan melampaui BASELINE (ratchet).
 //   node scripts/qa/ux-audit.mjs   (butuh API + Vite seperti user-journey-e2e.mjs; env sama; UX_BASELINE=<json> opsional)
 import { writeFileSync, readFileSync, existsSync } from 'node:fs'
+import { openF2AuditRoute } from './f2-audit-route.mjs'
 const pw = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const chromium = pw.chromium ?? pw.default.chromium
 const API = process.env.QA_API || 'http://127.0.0.1:18790'
@@ -71,11 +72,7 @@ try {
     const page = await ctx.newPage(); const galat = []
     page.on('pageerror', (e) => galat.push(e.message))
     for (const rute of PAGES) {
-      const t0 = Date.now()
-      await page.goto(APP + rute, { waitUntil: 'domcontentloaded', timeout: 120000 })
-      await page.getByRole('button', { name: 'Notifications' }).first().waitFor({ timeout: 60000 }).catch(() => {})
-      const muatMs = Date.now() - t0
-      await page.waitForTimeout(1500)
+      const muatMs = await openF2AuditRoute(page, APP, rute, 'ux-audit@example.com', login.token, 1500)
       const m = await page.evaluate(medir)
       // fokus keyboard: Tab pertama harus mendarat pada elemen terlihat dengan indikator fokus (outline/box-shadow)
       await page.keyboard.press('Tab')

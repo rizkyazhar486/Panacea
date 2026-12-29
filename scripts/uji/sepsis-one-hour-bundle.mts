@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {
   evaluateSepsisOneHourBundle,
   type PatientSepsisAssessmentInput,
-} from '../../src/domains/clinical-operations/index.ts'
+} from '../../src/domains/clinical-operations/model/sepsisOneHourBundleCds.ts'
 
 // Case 1: Ideal on-time bundle execution
 const idealInput: PatientSepsisAssessmentInput = {

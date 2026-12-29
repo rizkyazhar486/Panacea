@@ -1,0 +1,17 @@
+/* Pending status tokens belong only to the lazily loaded lab queue. */
+[aria-label="Lab result review"] {
+  --lab-pending-ink: #92400e;
+  --lab-pending-surface: #fef3c7;
+}
+.dark [aria-label="Lab result review"] {
+  --lab-pending-ink: #fde68a;
+  --lab-pending-surface: #451a03;
+}
+
+@media (hover: hover) {
+  .pmd-lab-row-hover:hover { background-color: rgba(0, 0, 0, .015); }
+  .dark .pmd-lab-row-hover:hover { background-color: rgba(255, 255, 255, .02); }
+}
+@media (min-width: 40rem) {
+  .pmd-lab-communication-grid { grid-template-columns: 11rem 1fr; }
+}
