@@ -9,25 +9,40 @@ type El = { type: unknown; props: Record<string, unknown> }
 type Sent = { id: string; body: { to: string; expectedStatus: string; communication?: { channel: string; note: string } } }
 interface Uji { records: unknown[]; sent: Sent[]; fail: boolean }
 
+// Setiap komponen memegang state-nya sendiri menurut posisi dan key-nya, seperti React; yang tidak lagi dirender kehilangan state-nya.
 const REACT = `
-let slots = [], i = 0, pending = []
+const simpanan = new Map()
+let slots = [], i = 0, pending = [], hidup = new Set()
 const same = (a, b) => a && b && a.length === b.length && a.every((x, n) => Object.is(x, b[n]))
-export const useState = (init) => { const n = i++; if (!(n in slots)) slots[n] = typeof init === 'function' ? init() : init
-  return [slots[n], (v) => { slots[n] = typeof v === 'function' ? v(slots[n]) : v }] }
+export const useState = (init) => { const n = i++, s = slots; if (!(n in s)) s[n] = typeof init === 'function' ? init() : init
+  return [s[n], (v) => { s[n] = typeof v === 'function' ? v(s[n]) : v }] }
 export const useRef = (v) => { const n = i++; return (slots[n] ??= { current: v }) }
 export const useMemo = (f, d) => { const n = i++; if (!same(slots[n]?.d, d)) slots[n] = { d, v: f() }; return slots[n].v }
 export const useCallback = (f, d) => useMemo(() => f, d)
 export const useEffect = (f, d) => { const n = i++; if (!same(slots[n]?.d, d)) { slots[n] = { d }; pending.push(f) } }
 export const Fragment = 'fragment'
-export const jsx = (type, props) => ({ type, props })
+export const jsx = (type, props, key) => ({ type, props, key })
 export const jsxs = jsx
-export const render = (C) => { i = 0; const tree = C({}); const run = pending; pending = []; run.forEach((f) => f()); return tree }
+const uraikan = (n, jalur) => {
+  if (Array.isArray(n)) return n.map((x, k) => uraikan(x, jalur + '/' + (x?.key ?? k)))
+  if (!n || typeof n !== 'object' || !('props' in n)) return n
+  if (typeof n.type !== 'function') return { ...n, props: { ...n.props, children: uraikan(n.props.children, jalur + '/' + n.type) } }
+  const id = jalur + '/' + n.type.name
+  hidup.add(id); if (!simpanan.has(id)) simpanan.set(id, [])
+  slots = simpanan.get(id); i = 0
+  return uraikan(n.type(n.props), id)
+}
+export const render = (C) => { hidup = new Set(); const tree = uraikan(jsx(C, {}), ''); for (const id of simpanan.keys()) if (!hidup.has(id)) simpanan.delete(id)
+  const run = pending; pending = []; run.forEach((f) => f()); return tree }
 `
 const TIRUAN: Record<string, string> = {
   'react-router-dom': `export const Link = 'link'`,
   '../../components/Prosa': `export const Prosa = 'prosa'`,
   '../../components/clinical/StaffIntakeForm': `export const StaffIntakeForm = 'intake'`,
   '../../components/clinical/OwnerStaffPanel': `export const OwnerStaffPanel = 'owner'`,
+  '../../domains/clinical-monitoring': `export const MonitoringPanel = 'monitoring'`,
+  '../../domains/clinical-safety': `export const StaffConcernPanel = 'concern'`,
+  '../../domains/referrals': `export const ReferralPanel = 'referral'`,
   '../../shared/adaptive': `export const AdaptiveTabs = 'tabs', SearchableSelect = 'select', useAdaptive = () => ({ isDesktop: false })`,
   '../../lib/store': `export const useStore = () => ({ account: { role: 'dokter', isOwner: false } })`,
   '../../lib/api': `export const backendEnabled = true
@@ -82,7 +97,7 @@ ubah(baris('pasien-a').saluran, 'phone')
 assert.equal(baris('pasien-a').catatan?.value, 'Catatan milik pasien A')
 assert.equal(baris('pasien-a').tombol?.disabled, false)
 assert.equal(baris('pasien-b').catatan?.value, '', 'catatan A tidak boleh muncul di baris B')
-assert.equal(baris('pasien-b').saluran?.value, 'in-person', 'saluran A tidak boleh terbawa ke baris B')
+assert.equal(baris('pasien-b').saluran?.value, '', 'saluran A tidak boleh terbawa ke baris B')
 assert.equal(baris('pasien-b').tombol?.disabled, true, 'baris B belum punya catatan, jadi belum bisa dikirim')
 
 // Kalaupun handler B terpanggil, tidak ada catatan pasien A yang terkirim.
@@ -91,6 +106,8 @@ assert.deepEqual(uji.sent, [], 'tidak ada yang terkirim untuk pasien B')
 
 // Masing-masing baris mengirim catatannya sendiri; draf baris lain tetap utuh.
 ubah(baris('pasien-b').catatan, 'Catatan milik pasien B')
+assert.equal(baris('pasien-b').tombol?.disabled, true, 'cara menghubungi tidak diandaikan: harus dipilih dulu')
+ubah(baris('pasien-b').saluran, 'in-person')
 await tekan(baris('pasien-b').tombol)
 assert.deepEqual(uji.sent, [{ id: 'lr-b', body: { to: 'communicated', expectedStatus: 'reviewed', communication: { channel: 'in-person', note: 'Catatan milik pasien B' } } }])
 assert.equal(baris('pasien-a').catatan?.value, 'Catatan milik pasien A', 'menyimpan B tidak menghapus draf A')
