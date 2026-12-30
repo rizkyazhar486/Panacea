@@ -1,8 +1,8 @@
 // Penjaga berat: latihan mengingat (self-check) di panggung Fisiologi memakai domain belajar lewat
 // src/domains/prometheus-learning/index.ts. Barrel itu (lewat catalog.ts) mengimpor barrel biological-concept-graph, yang
-// mengekspor lima spesifikasi data konsep (~35 kB terminifikasi). Tiap spesifikasi membangun simpulnya dengan pembantu
+// mengekspor enam spesifikasi data konsep (~35 kB terminifikasi). Tiap spesifikasi membangun simpulnya dengan pembantu
 // `n(...)` yang menyebar argumennya; tanpa anotasi @__NO_SIDE_EFFECTS__ Rollup menganggap panggilan itu berefek samping
-// dan menaruh KELIMA spesifikasi di setiap bundel importir — terukur: chunk penjelajah fisiologi 110 → 151 kB.
+// dan menaruh SEMUA spesifikasi di setiap bundel importir — terukur: chunk penjelajah fisiologi 110 → 151 kB.
 // Uji ini memakai Rollup lewat API build Vite (pemecah chunk yang sama dengan produksi), bukan esbuild.
 import assert from 'node:assert/strict'
 import test from 'node:test'
@@ -11,7 +11,7 @@ import { build } from 'vite'
 
 const root = fileURLToPath(new URL('../..', import.meta.url))
 const EXTERNAL = /^(three|react|react-dom|react-router-dom)(\/|$)/
-const SPECS = ['cardiovascularSpec', 'neuromuscularSpec', 'pulmonarySpec', 'renalSpec', 'subcellularEnergeticsAutophagySpec']
+const SPECS = ['cardiovascularSpec', 'neuromuscularSpec', 'pulmonarySpec', 'renalSpec', 'subcellularEnergeticsAutophagySpec', 'organSystemsSpec']
   .map((name) => `src/domains/biological-concept-graph/data/${name}.ts`)
 const RECALL = 'src/domains/prometheus-learning/engine/recall.ts'
 const ARENA_UI = 'src/domains/prometheus-learning/ui/PrometheusArenaView.tsx'

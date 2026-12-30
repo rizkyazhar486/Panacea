@@ -7,7 +7,7 @@ import * as G from '../../src/domains/biological-concept-graph/index.ts'
 const read = (path) => JSON.parse(readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8'))
 const TABLE = read('data/verified-citations/concept-graph.json')
 const PUBMED = new Map(read('governance/LITERATURE_CITATION_LEDGER.json').entries.map((entry) => [entry.pmid, entry]))
-const SPECS = [G.CARDIOVASCULAR_SPEC, G.NEUROMUSCULAR_SPEC, G.PULMONARY_SPEC, G.RENAL_NEPHRON_SPEC, G.SUBCELLULAR_ENERGETICS_AUTOPHAGY_SPEC]
+const SPECS = [G.CARDIOVASCULAR_SPEC, G.NEUROMUSCULAR_SPEC, G.PULMONARY_SPEC, G.RENAL_NEPHRON_SPEC, G.SUBCELLULAR_ENERGETICS_AUTOPHAGY_SPEC, G.ORGAN_SYSTEMS_SPEC]
 
 function referenceProblems(references, table, pubmed) {
   const problems = []

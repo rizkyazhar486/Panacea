@@ -202,6 +202,20 @@
       "source": "https://storage.googleapis.com/public-download-files/hgnc/tsv/tsv/hgnc_complete_set.txt",
       "version": "sha256:fc4222387a3a348f28f535ceb61155ac4924812ce980af51b7a36c9db09a2165",
       "found": "HGNC lists NCBI Gene id 7134 for TNNC1."
+    },
+    "ref:uberon": {
+      "level": "record",
+      "checkedOn": "2026-12-30",
+      "source": "https://github.com/obophenotype/uberon/blob/ccb07bf73a994d451e0eea9ee6b08a3a9ad5ae03/uberon.obo",
+      "version": "sha256:d4751a15d7551a8414caee2628c62bf68301d567caf54ccfa3eef383ae7cbb61",
+      "found": "All 46 cited terms exist under their official names and none is withdrawn. Uberon places every one inside the parent used here, except the pancreas, which it does not place in the digestive system; that placement is the usual teaching convention."
+    },
+    "ref:cell-ontology": {
+      "level": "record",
+      "checkedOn": "2026-12-30",
+      "source": "https://github.com/obophenotype/cell-ontology/blob/afd122b65dc89cc2024885af6c93b146d3ea1ae6/cl.obo",
+      "version": "sha256:0c3600dd361a99fd35b9a139a282a5ce2d4c877e4f1aeda8b5c577e4aa5600b0",
+      "found": "All 7 cited cell types exist under their official names and none is withdrawn. The Cell Ontology does not say which organ each belongs to; the parent used here is a teaching context."
     }
   }
 }
