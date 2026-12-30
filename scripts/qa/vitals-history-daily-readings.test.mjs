@@ -15,7 +15,7 @@ const memory = new Map()
 globalThis.localStorage = { getItem: (k) => memory.get(k) ?? null, setItem: (k, v) => memory.set(k, String(v)), removeItem: (k) => memory.delete(k) }
 globalThis.BroadcastChannel = undefined
 
-const DAY_1 = Date.parse('2026-10-05T10:00:00Z')
+const DAY_1 = new Date(2026, 9, 5, 10).getTime() // 10:00 local: a day here is the device's own calendar day, in every time zone
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
 
