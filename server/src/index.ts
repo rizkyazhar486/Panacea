@@ -216,7 +216,7 @@ import { tzOffsetMenit } from './shared/userLocalTime.js'
 import { deliverThenCommitAlertState, checkHrZoneAlert, checkBedtimeReminder, checkWorkoutReminder, suggestedBedtime, ZONES } from './domains/push/healthAlerts.js'
 import { fetchLeagueScoreboard, fetchF1Info, fetchMotoGpInfo, LEAGUES, UNAVAILABLE } from './domains/lifestyle/sports.js'
 import { checkPrayerReminder } from './domains/lifestyle/salat.js'
-import { lingkunganKota, cariPangan } from './domains/lifestyle/lingkungan.js'
+import { lingkunganKota, cariPanganDariSumber } from './domains/lifestyle/lingkungan.js'
 import { jalankanAturanNotif, detakMesinAturan } from './domains/push/aturanNotif.js'
 import { searchPubmed } from './domains/medical-reference/pubmed.js'
 import { fetchQuote, fetchQuotes, searchSymbols, INSTRUMENTS, UNGGULAN, WATCHLIST_MAX, RANGES, isValidSymbol, type Range } from './domains/payments/markets.js'
@@ -2146,7 +2146,8 @@ app.get('/api/pangan', async (req, res) => {
   const q = String(req.query.q ?? '').slice(0, 60)
   const kode = String(req.query.kode ?? '').replace(/[^0-9]/g, '').slice(0, 20)
   if (!q && !kode) { res.json({ pangan: [] }); return }
-  res.json({ pangan: await cariPangan(q, kode || undefined) })
+  const { pangan, gagal } = await cariPanganDariSumber(q, kode || undefined)
+  res.json(gagal ? { pangan, error: 'food_source_unavailable' } : { pangan })
 })
 app.get('/api/lingkungan', async (req, res) => {
   res.json(await lingkunganKota(String(req.query.kota ?? 'Jakarta')))
