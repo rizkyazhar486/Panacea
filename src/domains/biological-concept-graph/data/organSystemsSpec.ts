@@ -1,8 +1,8 @@
-// Organ systems slice: the systems, organs and cells that the multisystem teaching map and the reality graph name and
-// no other slice covers.
+// Organ systems slice: the systems, organs and cells that the teaching map, the reality graph and the multiscale
+// verticals name and no other slice covers.
 // It holds no root of its own. Its nodes hang from pcg:human_body and from systems of the other slices, so it is only
 // valid merged with them (mergeConceptSpecs). Gross anatomy only: no pathways and no edges. One protein, HMG-CoA
-// reductase, is here because its organ is.
+// reductase, and three organelles are here because their organ or cell is.
 // Hierarchy note: `parentId` is one hierarchical context per concept. The hypothalamus sits in the brain and the islets
 // in the pancreas, although the endocrine map names both.
 import { CONCEPT_GRAPH_SCHEMA_VERSION, type ConceptGraphSpec, type ConceptNode, type Scale, type ScientificReference } from '../model/types.ts'
@@ -10,6 +10,7 @@ import { CONCEPT_GRAPH_SCHEMA_VERSION, type ConceptGraphSpec, type ConceptNode, 
 const REFS: ScientificReference[] = [
   { id: 'ref:uberon', kind: 'curated_database', citation: 'Uberon multi-species anatomy ontology, release 2026-10-01.', url: 'https://github.com/obophenotype/uberon', license: 'CC BY 3.0; definitions here are in our own words', verification: 'verified_in_repo' },
   { id: 'ref:cell-ontology', kind: 'curated_database', citation: 'Cell Ontology (CL), release 2026-12-22.', url: 'https://github.com/obophenotype/cell-ontology', license: 'CC BY 4.0; definitions here are in our own words', verification: 'verified_in_repo' },
+  { id: 'ref:gene-ontology', kind: 'curated_database', citation: 'Gene Ontology (GO), edit file of commit 9d4a3804.', url: 'https://github.com/geneontology/go-ontology', license: 'CC BY 4.0; definitions here are in our own words', verification: 'verified_in_repo' },
   { id: 'ref:angelin-1984', kind: 'peer_reviewed', citation: 'Angelin B, Einarsson K, Liljeqvist L, et al. 3-hydroxy-3-methylglutaryl coenzyme A reductase in human liver microsomes: active and inactive forms and cross-reactivity with antibody against rat liver enzyme. J Lipid Res 1984;25(11):1159-1166.', pmid: '6084040', license: 'publisher copyright; cited only, no text reproduced', verification: 'verified_in_repo' },
   { id: 'ref:istvan-2001', kind: 'peer_reviewed', citation: 'Istvan ES, Deisenhofer J. Structural mechanism for statin inhibition of HMG-CoA reductase. Science 2001;292(5519):1160-1164.', doi: '10.1126/science.1059344', pmid: '11349148', license: 'publisher copyright; cited only, no text reproduced', verification: 'verified_in_repo' },
 ]
@@ -17,7 +18,7 @@ const REFS: ScientificReference[] = [
 // Pure: see the note at the same helper in the other slices. Without the annotation the data reaches every bundle.
 const n = /* @__NO_SIDE_EFFECTS__ */ (id: string, label: string, scale: Scale, parent: string, ontologyId: string, definition: string): ConceptNode => ({
   id: `pcg:${id}`, label, scale, parentId: `pcg:${parent}`, ontologyId, definition, learningObjectives: [],
-  referenceIds: [ontologyId.startsWith('CL:') ? 'ref:cell-ontology' : 'ref:uberon'],
+  referenceIds: [ontologyId.startsWith('CL:') ? 'ref:cell-ontology' : ontologyId.startsWith('GO:') ? 'ref:gene-ontology' : 'ref:uberon'],
   visualization: { representation: 'conceptual', spatialPrecision: 'none', note: 'Named concept; this slice binds no mesh.' },
 })
 
@@ -34,20 +35,33 @@ const NODES: ConceptNode[] = [
   n('nail', 'Nail', 'substructure', 'integumentary_system', 'UBERON:0001705', 'Keratin plate on the dorsal side of the end of a finger or toe.'),
   n('keratinocyte', 'Keratinocyte', 'cell', 'skin', 'CL:0000312', 'Epithelial cell of the skin and other stratified squamous tissues that produces keratin.'),
   n('melanocyte', 'Melanocyte', 'cell', 'skin', 'CL:0000148', 'Pigment cell that makes melanin.'),
+  n('melanosome', 'Melanosome', 'organelle', 'melanocyte', 'GO:0042470', 'Membrane-bounded organelle in which melanin is made and stored.'),
+  n('epidermis', 'Epidermis', 'tissue', 'skin', 'UBERON:0001003', 'Outer epithelial layer of the skin, superficial to the dermis.'),
+  n('dermis', 'Dermis', 'tissue', 'skin', 'UBERON:0002067', 'Layer of the skin below the epidermis, with a papillary and a reticular part.'),
+  n('langerhans_cell', 'Langerhans cell', 'cell', 'epidermis', 'CL:0000453', 'Dendritic cell of the epidermis that carries characteristic Birbeck granules.'),
   n('bone', 'Bone', 'organ', 'musculoskeletal_system', 'UBERON:0001474', 'Element of the skeleton built from bone tissue.'),
   n('skeletal_joint', 'Joint', 'substructure', 'musculoskeletal_system', 'UBERON:0000982', 'Junction of two or more neighbouring skeletal elements with the tissue that connects them.'),
   n('tendon', 'Tendon', 'tissue', 'musculoskeletal_system', 'UBERON:0000043', 'Dense regular connective tissue that joins muscle to bone.'),
   n('skeletal_ligament', 'Skeletal ligament', 'tissue', 'musculoskeletal_system', 'UBERON:0008846', 'Dense regular connective tissue that joins neighbouring skeletal elements.'),
   n('osteocyte', 'Osteocyte', 'cell', 'bone', 'CL:0000137', 'Mature bone cell embedded in the mineralized matrix.'),
+  n('bone_tissue', 'Bone tissue', 'tissue', 'bone', 'UBERON:0002481', 'Skeletal tissue with a collagen-rich matrix mineralized with hydroxyapatite, which houses the osteocytes.'),
+  n('osteoblast', 'Osteoblast', 'cell', 'bone', 'CL:0000062', 'Cell that secretes osteoid and can produce mineralized bone matrix.'),
+  n('osteoclast', 'Osteoclast', 'cell', 'bone', 'CL:0000092', 'Specialized phagocytic cell that absorbs and removes mineralized bone matrix.'),
   n('artery', 'Artery', 'organ', 'cardiovascular_system', 'UBERON:0001637', 'Blood vessel that carries blood away from the heart.'),
+  n('left_anterior_descending_artery', 'Left anterior descending artery', 'substructure', 'heart', 'UBERON:8600102', 'Branch of the left coronary artery that supplies the anterior wall of the left ventricle, the interventricular septum and the apex.'),
+  n('sinoatrial_node_myocyte', 'Sinoatrial node myocyte', 'cell', 'cardiac_conduction_system', 'CL:1000409', 'Muscle cell of the sinoatrial node.'),
   n('vein', 'Vein', 'organ', 'cardiovascular_system', 'UBERON:0001638', 'Blood vessel that carries blood from the capillaries toward the heart.'),
   n('blood_microvessel', 'Blood microvessel', 'substructure', 'cardiovascular_system', 'UBERON:8410081', 'Smallest blood vessels within tissues: terminal arterioles, metarterioles, capillaries and venules.'),
   n('vascular_endothelium', 'Blood vessel endothelium', 'tissue', 'cardiovascular_system', 'UBERON:0004638', 'Cell layer that lines the inside of the blood vessels.'),
   n('pulmonary_vessels', 'Pulmonary vascular system', 'substructure', 'cardiovascular_system', 'UBERON:0008886', 'Pulmonary arteries and pulmonary veins together.'),
   n('respiratory_airway', 'Respiratory airway', 'substructure', 'respiratory_system', 'UBERON:0001005', 'Passage through which breathed air moves.'),
+  n('type_1_pneumocyte', 'Type I pneumocyte', 'cell', 'alveolar_epithelium', 'CL:0002062', 'Flattened alveolar cell that covers most of the alveolar surface and whose thin extensions form part of the air-blood barrier.'),
   n('respiratory_muscle', 'Respiratory muscle', 'organ', 'respiratory_system', 'UBERON:0014398', 'Muscle that belongs to the respiratory system.'),
   n('esophagus', 'Esophagus', 'organ', 'digestive_system', 'UBERON:0001043', 'Tube that connects the pharynx to the stomach.'),
   n('stomach', 'Stomach', 'organ', 'digestive_system', 'UBERON:0000945', 'Expanded part of the digestive tract that stores and digests food.'),
+  n('gastric_gland', 'Gastric gland', 'substructure', 'stomach', 'UBERON:0000325', 'Branched tubular gland in the mucosa of the fundus and body of the stomach that contains parietal cells and pepsin-producing cells.'),
+  n('parietal_cell', 'Parietal cell', 'cell', 'gastric_gland', 'CL:0000162', 'Gastric gland cell that secretes hydrochloric acid and produces intrinsic factor.'),
+  n('enterochromaffin_like_cell', 'Enterochromaffin-like cell', 'cell', 'gastric_gland', 'CL:0000504', 'Enteroendocrine cell of the gastric glands that releases histamine in response to gastrin, which stimulates acid release by parietal cells.'),
   n('intestine', 'Intestine', 'organ', 'digestive_system', 'UBERON:0000160', 'Part of the digestive tract from the stomach to the anus: the small and the large intestine.'),
   n('liver', 'Liver', 'organ', 'digestive_system', 'UBERON:0002107', 'Gland that secretes bile and processes protein, carbohydrate and fat.'),
   {
@@ -59,29 +73,39 @@ const NODES: ConceptNode[] = [
   n('gallbladder', 'Gallbladder', 'organ', 'digestive_system', 'UBERON:0002110', 'Organ that stores the bile made by the liver.'),
   n('pancreas', 'Pancreas', 'organ', 'digestive_system', 'UBERON:0001264', 'Gland that makes precursors of digestive enzymes and hormones that regulate blood glucose.'),
   n('pancreatic_islet', 'Pancreatic islet (islet of Langerhans)', 'substructure', 'pancreas', 'UBERON:0000006', 'Cluster of hormone-producing cells scattered through the pancreas.'),
+  n('pancreatic_beta_cell', 'Pancreatic beta cell', 'cell', 'pancreatic_islet', 'CL:0000169', 'Islet cell that secretes insulin.'),
+  n('pancreatic_alpha_cell', 'Pancreatic alpha cell', 'cell', 'pancreatic_islet', 'CL:0000171', 'Islet cell that secretes glucagon.'),
+  n('secretory_granule', 'Secretory granule', 'organelle', 'pancreatic_beta_cell', 'GO:0030141', 'Small membrane-bounded vesicle formed from the Golgi apparatus that holds concentrated protein for secretion.'),
   n('ureter', 'Ureter', 'organ', 'urinary_system', 'UBERON:0000056', 'Muscular duct that moves urine from a kidney to the urinary bladder.'),
   n('urinary_bladder', 'Urinary bladder', 'organ', 'urinary_system', 'UBERON:0001255', 'Distensible organ in the pelvis that collects urine before it is excreted.'),
   n('nephron_tubule', 'Nephron tubule', 'substructure', 'nephron', 'UBERON:0001231', 'Epithelial tube of the nephron through which the filtrate passes while it becomes urine.'),
+  n('juxtaglomerular_apparatus', 'Juxtaglomerular apparatus', 'substructure', 'renal_cortex', 'UBERON:0002303', 'Structure next to the glomerulus, made of juxtaglomerular cells, extraglomerular mesangial cells and the macula densa, that regulates renal blood flow and filtration rate.'),
   n('blood', 'Blood', 'tissue', 'hematopoietic_system', 'UBERON:0000178', 'Circulating fluid made of plasma and blood cells.'),
   n('bone_marrow', 'Bone marrow', 'tissue', 'hematopoietic_system', 'UBERON:0002371', 'Soft tissue that fills the cavities of bones.'),
   n('hematopoietic_stem_cell', 'Hematopoietic stem cell', 'cell', 'bone_marrow', 'CL:0000037', 'Stem cell from which the cells of the blood descend.'),
   n('spleen', 'Spleen', 'organ', 'immune_system', 'UBERON:0002106', 'Organ that filters blood and stores red cells and platelets.'),
   n('lymph_node', 'Lymph node', 'organ', 'immune_system', 'UBERON:0000029', 'Encapsulated mass of lymphoid tissue along the lymphatic vessels that filters lymph.'),
+  n('germinal_center', 'Germinal center', 'tissue', 'lymph_node', 'UBERON:0010754', 'Collection of activated B cells at the center of a secondary lymphoid follicle.'),
+  n('memory_b_cell', 'Memory B cell', 'cell', 'immune_system', 'CL:0000787', 'Long-lived mature B cell that is readily activated when it meets its antigen again.'),
   n('thymus', 'Thymus', 'organ', 'immune_system', 'UBERON:0002370', 'Mainly lymphoid organ in which T cells develop.'),
   n('dendritic_cell', 'Dendritic cell', 'cell', 'immune_system', 'CL:0000451', 'Cell of hematopoietic origin that takes up antigens and carries them to the lymph nodes to activate T cells.'),
   n('pituitary_gland', 'Pituitary gland', 'organ', 'endocrine_system', 'UBERON:0000007', 'Gland below the hypothalamus whose hormones regulate many other glands.'),
   n('thyroid_gland', 'Thyroid gland', 'organ', 'endocrine_system', 'UBERON:0002046', 'Two-lobed gland in front of and beside the trachea that makes hormones such as triiodothyronine and calcitonin.'),
   n('adrenal_gland', 'Adrenal gland', 'organ', 'endocrine_system', 'UBERON:0002369', 'Paired gland near the kidney with a steroid-producing cortex and a medulla.'),
   n('brain', 'Brain', 'organ', 'nervous_system', 'UBERON:0000955', 'Part of the central nervous system inside the skull.'),
+  n('primary_motor_cortex', 'Primary motor cortex', 'substructure', 'brain', 'UBERON:0001384', 'Part of the cerebral cortex on the precentral gyrus that projects to motor neurons of the brainstem and spinal cord.'),
   n('hypothalamus', 'Hypothalamus', 'substructure', 'brain', 'UBERON:0001898', 'Region of the ventral diencephalon, above the pituitary gland.'),
   n('cranial_nerve', 'Cranial nerve', 'substructure', 'nervous_system', 'UBERON:0001785', 'Nerve that emerges directly from the brain.'),
+  n('vagus_nerve', 'Vagus nerve', 'substructure', 'cranial_nerve', 'UBERON:0001759', 'Cranial nerve with branches to the larynx, lungs, heart and gut.'),
   n('autonomic_nervous_system', 'Autonomic nervous system', 'substructure', 'nervous_system', 'UBERON:0002410', 'Part of the nervous system that is not under conscious control, with sympathetic and parasympathetic divisions.'),
   n('enteric_nervous_system', 'Enteric nervous system', 'substructure', 'nervous_system', 'UBERON:0002005', 'Two ganglionated nerve plexuses in the wall of the gut.'),
+  n('myenteric_plexus', 'Myenteric nerve plexus', 'substructure', 'enteric_nervous_system', 'UBERON:0002439', 'Ganglionated nerve network of the gut, also called the Auerbach plexus, between its longitudinal and circular muscle layers.'),
   n('neuron', 'Neuron', 'cell', 'nervous_system', 'CL:0000540', 'Cell of the nervous system that receives, conducts and transmits impulses.'),
+  n('synaptic_vesicle', 'Synaptic vesicle', 'organelle', 'neuron', 'GO:0008021', 'Vesicle of the presynaptic nerve terminal that stores neurotransmitter and releases it into the synaptic cleft.'),
   n('glial_cell', 'Glial cell', 'cell', 'nervous_system', 'CL:0000125', 'Non-neuronal cell of the nervous system.'),
   n('gonad', 'Gonad', 'organ', 'reproductive_system', 'UBERON:0000991', 'Organ that produces eggs (ovary) or sperm (testis).'),
   n('germ_cell', 'Germ cell', 'cell', 'gonad', 'CL:0000586', 'Reproductive cell, of the lineage that gives rise to eggs and sperm.'),
   n('placenta', 'Placenta', 'organ', 'reproductive_system', 'UBERON:0001987', 'Organ of exchange between mother and fetus, with a fetal and a maternal part.'),
 ]
 
-export const ORGAN_SYSTEMS_SPEC: ConceptGraphSpec = { schemaVersion: CONCEPT_GRAPH_SCHEMA_VERSION, datasetVersion: '2027.01.01-systems2', references: REFS, nodes: NODES, edges: [] }
+export const ORGAN_SYSTEMS_SPEC: ConceptGraphSpec = { schemaVersion: CONCEPT_GRAPH_SCHEMA_VERSION, datasetVersion: '2027.01.01-systems3', references: REFS, nodes: NODES, edges: [] }

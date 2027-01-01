@@ -5,7 +5,7 @@
     "abstract": "The record matches and the abstract was read.",
     "text": "The cited chapters were read."
   },
-  "limit": "An AI agent did these checks. PanaceaMed's founder, a medical doctor, read two lists of definitions and answered \"Sudah benar\" (they are correct): on 2026-12-31 the 53 that the organ systems slice then held, and on 2027-01-01 the five added that day (beta-1 adrenergic receptor, MYH7, CFTR, HMG-CoA reductase, dendritic cell). He did not check the references. No clinician has reviewed the other concept texts.",
+  "limit": "An AI agent did these checks. PanaceaMed's founder, a medical doctor, read two lists of definitions and answered \"Sudah benar\" (they are correct): on 2026-12-31 the 53 that the organ systems slice then held, and on 2027-01-01 the five added that day (beta-1 adrenergic receptor, MYH7, CFTR, HMG-CoA reductase, dendritic cell). He did not check the references. No clinician has reviewed the other concept texts, including the 23 added later on 2027-01-01 for the multiscale verticals.",
   "references": {
     "ref:openstax-ap2e": {
       "level": "text",
@@ -205,17 +205,17 @@
     },
     "ref:uberon": {
       "level": "record",
-      "checkedOn": "2026-12-30",
+      "checkedOn": "2027-01-01",
       "source": "https://github.com/obophenotype/uberon/blob/ccb07bf73a994d451e0eea9ee6b08a3a9ad5ae03/uberon.obo",
       "version": "sha256:d4751a15d7551a8414caee2628c62bf68301d567caf54ccfa3eef383ae7cbb61",
-      "found": "All 46 cited terms exist under their official names and none is withdrawn. Uberon places every one inside the parent used here, except the pancreas, which it does not place in the digestive system; that placement is the usual teaching convention."
+      "found": "All 56 cited terms exist under their official names and none is withdrawn. Uberon places every one inside the parent used here, except the pancreas, which it does not place in the digestive system, and the germinal center, which it places in lymphoid follicles in general; both placements are the usual teaching convention."
     },
     "ref:cell-ontology": {
       "level": "record",
-      "checkedOn": "2026-12-30",
+      "checkedOn": "2027-01-01",
       "source": "https://github.com/obophenotype/cell-ontology/blob/afd122b65dc89cc2024885af6c93b146d3ea1ae6/cl.obo",
       "version": "sha256:0c3600dd361a99fd35b9a139a282a5ce2d4c877e4f1aeda8b5c577e4aa5600b0",
-      "found": "All 7 cited cell types exist under their official names and none is withdrawn. The Cell Ontology does not say which organ each belongs to; the parent used here is a teaching context."
+      "found": "All 18 cited cell types exist under their official names and none is withdrawn. The Cell Ontology names an organ or gland for some of them only; the parent used here is a teaching context."
     },
     "ref:hgnc-myh7": {
       "level": "record",
@@ -272,6 +272,13 @@
       "source": "https://pubmed.ncbi.nlm.nih.gov/11349148/",
       "version": "PMID 11349148",
       "found": "Title, authors, journal, year, pages and DOI match. The abstract covers the committed step of cholesterol synthesis and inhibition by statins."
+    },
+    "ref:gene-ontology": {
+      "level": "record",
+      "checkedOn": "2027-01-01",
+      "source": "https://github.com/geneontology/go-ontology/blob/9d4a3804399d78c3f32e35e1753158f2453f2089/src/ontology/go-edit.obo",
+      "version": "sha256:6707995998c64b44faf995ce7130eb8dca4bdc292b5c61573370e500360b4579",
+      "found": "All 3 cited terms exist under their official names and none is withdrawn. GO places the melanosome in the melanocyte; the other two parents are a teaching context."
     }
   }
 }

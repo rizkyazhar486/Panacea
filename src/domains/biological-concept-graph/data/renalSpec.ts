@@ -27,7 +27,7 @@ const NODES: ConceptNode[] = [
   n({ id: 'pcg:kidney', label: 'Kidney', scale: 'organ', parentId: 'pcg:urinary_system', ontologyId: 'UBERON:0002113', definition: 'Paired retroperitoneal bean-shaped organ filtering blood plasma to generate urine and regulating arterial blood pressure via renin secretion.', function: 'Glomerular filtration, tubular reabsorption/secretion, and endocrine secretion of erythropoietin and calcitriol.', referenceIds: OS, visualization: KIDNEY3D, learningObjectives: ['State the normal glomerular filtration rate (~125 mL/min or 180 L/day) in a healthy adult.'] }),
   n({ id: 'pcg:renal_cortex', label: 'Renal cortex', scale: 'substructure', parentId: 'pcg:kidney', ontologyId: 'UBERON:0001225', definition: 'Outer region of the kidney containing renal corpuscles, proximal and distal convoluted tubules, and cortical collecting ducts.', referenceIds: OS, visualization: NO3D }),
   n({ id: 'pcg:nephron', label: 'Nephron', scale: 'substructure', parentId: 'pcg:renal_cortex', ontologyId: 'UBERON:0001285', definition: 'Microscopic functional filtration unit of the kidney, comprising approximately 1 million units per human kidney.', function: 'Generates primary ultrafiltrate and selectively processes electrolytes, solutes, and water.', referenceIds: BOTH, visualization: NO3D, learningObjectives: ['Trace fluid flow through the nephron segments from Bowman’s capsule to the collecting duct.'] }),
-  n({ id: 'pcg:renal_glomerular_capillaries', label: 'Glomerular capillary tuft', scale: 'substructure', parentId: 'pcg:nephron', definition: 'High-pressure capillary network interposed between afferent and efferent arterioles.', referenceIds: BOTH, visualization: NO3D }),
+  n({ id: 'pcg:renal_glomerular_capillaries', label: 'Glomerular capillary tuft', scale: 'substructure', parentId: 'pcg:nephron', ontologyId: 'UBERON:0000074', definition: 'High-pressure capillary network interposed between afferent and efferent arterioles.', referenceIds: BOTH, visualization: NO3D }),
   // No ontologyId: Uberon and GO have no term for the whole three-layer barrier, only for its parts.
   n({ id: 'pcg:glomerular_filtration_barrier', label: 'Glomerular filtration barrier', scale: 'tissue', parentId: 'pcg:nephron', definition: 'Three-layer trilaminar sieve: fenestrated capillary endothelium, anionic glomerular basement membrane, and podocyte foot processes.', referenceIds: BOTH, visualization: NO3D }),
   n({ id: 'pcg:podocyte', label: 'Podocyte (visceral epithelial cell)', scale: 'cell', parentId: 'pcg:glomerular_filtration_barrier', ontologyId: 'CL:0000653', definition: 'Terminally differentiated visceral epithelial cell with interdigitating pedicels bridging the urinary space.', function: 'Forms the final size- and charge-selective barrier restricting passage of albumin and high-molecular-weight proteins.', referenceIds: BOTH, visualization: NO3D, learningObjectives: ['Explain how podocyte effacement leads to nephrotic-range proteinuria.'] }),
@@ -62,7 +62,7 @@ const EDGES: ConceptEdge[] = [
 
 export const RENAL_NEPHRON_SPEC: ConceptGraphSpec = {
   schemaVersion: CONCEPT_GRAPH_SCHEMA_VERSION,
-  datasetVersion: '2026.12.25-renal3',
+  datasetVersion: '2027.01.01-renal4',
   references: REFS,
   nodes: NODES,
   edges: EDGES,

@@ -61,7 +61,9 @@
     {"id":"CL:0000134","path":"src/lib/discovery/eurasianCellAtlasFederation.ts","usedFor":"Mesenchymal progenitor cell","match":"close","reason":"An engineered progenitor of this lineage; the ontology has no term for the engineered cell."},
     {"id":"CL:0000900","path":"src/lib/discovery/eurasianCellAtlasFederation.ts","usedFor":"Naive CD8+ T cell","match":"exact","reason":"The official name is the long form of the same cell."},
     {"id":"CL:0000746","path":"src/lib/discovery/frontierBiomedicalTypes.ts","usedFor":"format example in a comment","match":"exact","reason":"Shows the shape of an id; it labels nothing."},
-    {"id":"UBERON:0000468","path":"src/lib/discovery/humanEnsembleCellAtlasAdapter.ts","usedFor":"Whole human body","match":"broad","reason":"The official term covers any multicellular organism."}
+    {"id":"UBERON:0000468","path":"src/lib/discovery/humanEnsembleCellAtlasAdapter.ts","usedFor":"Whole human body","match":"broad","reason":"The official term covers any multicellular organism."},
+    {"id":"UBERON:0001621","path":"src/domains/biological-concept-graph/data/cardiovascularSpec.ts","usedFor":"Coronary arteries","match":"exact","reason":"The plural of the same term."},
+    {"id":"UBERON:0000074","path":"src/domains/biological-concept-graph/data/renalSpec.ts","usedFor":"Glomerular capillary tuft","match":"exact","reason":"Uberon defines the renal glomerulus as this capillary tuft."}
   ],
   "terms": [
     {"id":"CL:0000000","name":"cell","synonyms":[]},
@@ -72,7 +74,6 @@
     {"id":"CL:0000062","name":"osteoblast","synonyms":[]},
     {"id":"CL:0000084","name":"T cell","synonyms":["T lymphocyte","T-cell","T-lymphocyte"]},
     {"id":"CL:0000092","name":"osteoclast","synonyms":[]},
-    {"id":"CL:0000100","name":"motor neuron","synonyms":["motoneuron"]},
     {"id":"CL:0000125","name":"glial cell","synonyms":["neuroglial cell"]},
     {"id":"CL:0000128","name":"oligodendrocyte","synonyms":["OLs"]},
     {"id":"CL:0000134","name":"mesenchymal stem cell","synonyms":[]},
@@ -87,7 +88,6 @@
     {"id":"CL:0000178","name":"Leydig cell","synonyms":["interstitial cell of Leydig"]},
     {"id":"CL:0000182","name":"hepatocyte","synonyms":[]},
     {"id":"CL:0000186","name":"myofibroblast cell","synonyms":["MFB"]},
-    {"id":"CL:0000188","name":"cell of skeletal muscle","synonyms":["skeletal muscle cell"]},
     {"id":"CL:0000198","name":"pain receptor cell","synonyms":["nociceptor","nocireceptor"]},
     {"id":"CL:0000216","name":"Sertoli cell","synonyms":[]},
     {"id":"CL:0000221","name":"ectodermal cell","synonyms":["ectoderm cell"]},
@@ -197,6 +197,7 @@
     {"id":"UBERON:0001638","name":"vein","synonyms":["venous tree organ part"]},
     {"id":"UBERON:0001690","name":"ear","synonyms":[]},
     {"id":"UBERON:0001705","name":"nail","synonyms":["nail/claw"]},
+    {"id":"UBERON:0001759","name":"vagus nerve","synonyms":["nervus vagus [x]","tenth cranial nerve","vagus","vagus X nerve","vagus nerve [X]","vagus nerve tree"]},
     {"id":"UBERON:0001766","name":"anterior chamber of eyeball","synonyms":["anterior chamber","anterior chamber of eye","camera anterior","eye anterior chamber"]},
     {"id":"UBERON:0001767","name":"posterior chamber of eyeball","synonyms":["camera posterior","eye posterior chamber","posterior chamber of eye"]},
     {"id":"UBERON:0001785","name":"cranial nerve","synonyms":["cranial neural tree organ"]},
@@ -248,6 +249,7 @@
     {"id":"UBERON:0014398","name":"respiratory muscle","synonyms":[]},
     {"id":"UBERON:0014892","name":"skeletal muscle organ, vertebrate","synonyms":[]},
     {"id":"UBERON:0016630","name":"neurovascular bundle","synonyms":[]},
-    {"id":"UBERON:8410081","name":"blood microvessel","synonyms":[]}
+    {"id":"UBERON:8410081","name":"blood microvessel","synonyms":[]},
+    {"id":"UBERON:8600102","name":"left anterior descending artery","synonyms":["anterior interventricular branch of left coronary artery"]}
   ]
 }
