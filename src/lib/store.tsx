@@ -365,6 +365,15 @@ function pindahPemilikData(account: Account | null, dikenal: readonly string[] =
   }
 }
 
+/** False when storage is unreadable too: there is then nothing newer to protect from a first write. */
+function hasStoredState(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_KEY) !== null
+  } catch {
+    return false
+  }
+}
+
 function load(): AppState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
@@ -622,17 +631,24 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
   // only on quota-exceeded retry: it's server-backed when a backend is configured
   // (re-pulled by the posts poll below) and was never safe to treat as the local
   // source of truth for that data — see AUDIT_STATUS_REVAMP_UI.md.
+  // Flush ONLY when in-memory state has actually changed since the last write so
+  // hiding or reloading a tab never overwrites newer data saved by another tab.
+  // With nothing stored yet (first visit) the starting state still has to be written once.
+  const [stateStoredAtLoad] = useState(() => (hasStoredState() ? state : null))
+  const lastPersistedStateRef = useRef(stateStoredAtLoad)
   useEffect(() => {
     const flush = () => {
+      if (stateRef.current === lastPersistedStateRef.current) return
       const { account: _account, ...rest } = stateRef.current
       const persist = buildPersistedSnapshot(snapshotTanpaTranskripBaru(rest))
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(persist))
+        lastPersistedStateRef.current = stateRef.current
       } catch {
         /* quota exceeded even without media — give up persisting this update */
       }
     }
-    const t = setTimeout(flush, 400)
+    const t = state !== lastPersistedStateRef.current ? setTimeout(flush, 400) : null
     const onHidden = () => {
       if (!visibilityDocument || visibilityDocument.visibilityState === 'hidden') flush()
     }
@@ -642,7 +658,7 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
     }
     visibilityDocument?.addEventListener('visibilitychange', onHidden)
     return () => {
-      clearTimeout(t)
+      if (t !== null) clearTimeout(t)
       if (typeof window !== 'undefined') {
         window.removeEventListener('pagehide', flush)
         window.removeEventListener('beforeunload', flush)

@@ -101,9 +101,9 @@ export function HomeLiveWidgetRail() {
       <BatasKlaimKesehatan permukaan="wellness.home-live-rail" />
       <div className="mb-2 flex items-center justify-between gap-3 px-0.5">
         <div>
-          <div className="text-[9px] font-black uppercase tracking-[.18em] text-brand-dark dark:text-[#00BF63]">33 live instruments</div>
+          <div className="text-[9px] font-black uppercase tracking-[.18em] text-brand-dark dark:text-[#00BF63]">{SIGNALS.length} health signals</div>
           <h3 id="home-live-widget-rail-title" className="mt-0.5 text-[15px] font-black tracking-[-.02em] text-slate-900 dark:text-white">
-            Swipe your health signals
+            Your recorded signals
           </h3>
         </div>
         <Link to="/health-data" className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center text-[10px] font-black text-brand-dark dark:text-[#00BF63]">Data ↗</Link>
@@ -122,7 +122,7 @@ export function HomeLiveWidgetRail() {
           ‹
         </button>
 
-        <div ref={railRef} className="no-scrollbar flex min-w-0 flex-1 snap-x snap-mandatory gap-2 overflow-x-auto pb-1 sm:gap-2.5 sm:pb-2" aria-label="Scrollable live health widgets">
+        <div ref={railRef} className="no-scrollbar flex min-w-0 flex-1 snap-x snap-mandatory gap-2 overflow-x-auto pb-1 sm:gap-2.5 sm:pb-2" aria-label="Scrollable health signals">
           {SIGNALS.map((signal) => {
             const value = number(vitals[signal.key])
             const history = trend(signal.field)
@@ -135,7 +135,7 @@ export function HomeLiveWidgetRail() {
                 <div className="flex items-start justify-between gap-1">
                   <span className="truncate text-[8.5px] font-black uppercase tracking-[.1em] text-emerald-600 dark:text-[#00BF63] sm:text-[9px] sm:tracking-[.13em]">{signal.label}</span>
                   <span className="shrink-0 text-[9px] font-black text-slate-400 dark:text-white/55 sm:text-[10px]" aria-label={history.delta ? `14-day change ${history.delta}` : 'Not enough history'}>
-                    {history.delta || 'LIVE'}
+                    {history.delta || '—'}
                   </span>
                 </div>
 
@@ -166,7 +166,7 @@ export function HomeLiveWidgetRail() {
                 </div>
 
                 <div className="mt-2.5 flex items-center justify-between gap-1 border-t border-black/5 pt-1.5 text-[7.5px] font-black uppercase tracking-[.05em] whitespace-nowrap text-slate-400 dark:border-white/10 dark:text-white/50 sm:text-[8px] sm:tracking-[.1em]">
-                  <span className="shrink-0">Recorded</span>
+                  <span className="shrink-0">{value == null ? 'No data yet' : 'Recorded'}</span>
                   <span className="shrink-0 text-emerald-600 transition group-active:translate-x-0.5 dark:text-[#00BF63]">Open →</span>
                 </div>
               </Link>
