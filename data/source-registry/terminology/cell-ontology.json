@@ -1,0 +1,52 @@
+{
+  "id": "cell-ontology",
+  "name": "Cell Ontology",
+  "category": "terminology",
+  "kind": [
+    "ontology"
+  ],
+  "homepage": "https://obophenotype.github.io/cell-ontology/",
+  "repository": "https://github.com/obophenotype/cell-ontology",
+  "features": [
+    "body-explorer",
+    "cell-ontology",
+    "concept-graph"
+  ],
+  "formats": [
+    "obo"
+  ],
+  "usage": {
+    "runtime": false,
+    "buildTime": true,
+    "networkRequired": false,
+    "notes": "Names and exact synonyms of the terms the code uses are extracted into governance/ONTOLOGY_TERM_LEDGER.json. The ontology file itself is not shipped."
+  },
+  "license": {
+    "status": "VERIFIED",
+    "identifier": "CC-BY-4.0",
+    "commercialUse": "ALLOWED",
+    "attributionRequired": true,
+    "shareAlike": false,
+    "scope": "Ontology content of the Cell Ontology.",
+    "verificationUrl": "https://github.com/obophenotype/cell-ontology/blob/master/LICENSE",
+    "verifiedAt": "2026-12-25",
+    "notes": "Read from the LICENSE file and the license property of the pinned release file."
+  },
+  "validation": {
+    "level": "REFERENCE",
+    "clinicalDecisionUse": "NO",
+    "notes": "A term identifies a structure, cell or process. It does not prove a relation, a diagnosis or any statement about a patient."
+  },
+  "provenance": {
+    "authority": "Cell Ontology project",
+    "sourceIdentityRequired": true,
+    "versionPinRequired": true,
+    "notes": "Commit, data version and sha256 of the file read are recorded in the ledger and compared again in CI."
+  },
+  "adapter": {
+    "status": "ACTIVE",
+    "normalizedTarget": "governance/ONTOLOGY_TERM_LEDGER.json",
+    "module": "scripts/bangun/ambil-istilah-ontologi.mjs",
+    "notes": "Build-time generator; the gate is scripts/qa/ontology-ledger.mjs."
+  }
+}

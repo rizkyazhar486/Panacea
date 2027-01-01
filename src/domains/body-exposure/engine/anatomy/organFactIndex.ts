@@ -33,7 +33,7 @@ export const ORGAN_FACT_REGISTRY: readonly OrganFactCandidate[] = [
     sourceFile: "/anatomy/muscular.glb",
     referenceSpaceId: "Z_ANATOMY_METRIC_RIGHT_HANDED_V1",
     fmaId: "FMA:13335",
-    uberonId: "UBERON:0001116",
+    uberonId: "UBERON:0005442",
     regionId: "abdomen",
     layerId: "muscular",
     supportsStage2Physiology: true,

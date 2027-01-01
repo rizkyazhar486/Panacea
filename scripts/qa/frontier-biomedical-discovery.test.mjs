@@ -305,7 +305,7 @@ test('Track I (T-CLIN-73): Eurasian & International Cell Atlas Lineage Federatio
   assert.ok(hescNode)
   assert.equal(hescNode.empiricalLineageTracingEvidence, true)
 
-  const cimaNode = lineage.nodes.find((n) => n.id === 'CL:0000909')
+  const cimaNode = lineage.nodes.find((n) => n.id === 'CL:0001062')
   assert.ok(cimaNode)
   assert.equal(cimaNode.isHypotheticalClusterSimilarityOnly, true)
 })

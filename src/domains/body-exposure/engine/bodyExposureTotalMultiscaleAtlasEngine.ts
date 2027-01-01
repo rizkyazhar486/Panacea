@@ -150,7 +150,7 @@ export const DEEP_11_SYSTEM_MULTISCALE_ATLAS: readonly DeepSystemAnatomicalPhysi
     displayName: "Renal / Urinary",
     fmaId: "FMA:7203",
     uberonId: "UBERON:0002113",
-    cellOntologyId: "CL:0000653 (Glomerular Visceral Podocyte) · CL:1000692 (Macula Densa)",
+    cellOntologyId: "CL:0000653 (Glomerular Visceral Podocyte) · CL:1000850 (Macula Densa Epithelial Cell)",
     rcsbPdbId: "PDB:4K5Y (NKCC2 Cotransporter) · PDB:4NEF (Aquaporin-2)",
     reactomePathwayId: "R-HSA-2855086 (Nephron Solute & Countercurrent Transport)",
     grossAnatomyAndNeurovascular: {
@@ -270,7 +270,7 @@ export const DEEP_11_SYSTEM_MULTISCALE_ATLAS: readonly DeepSystemAnatomicalPhysi
     displayName: "Musculoskeletal / Articular",
     fmaId: "FMA:7161",
     uberonId: "UBERON:0002204",
-    cellOntologyId: "CL:0000188 (Skeletal Myofiber) · CL:0000062 (Osteoblast) · CL:0000138 (Chondrocyte)",
+    cellOntologyId: "CL:0008002 (Skeletal Muscle Fiber) · CL:0000062 (Osteoblast) · CL:0000138 (Chondrocyte)",
     rcsbPdbId: "PDB:5H53 (Actomyosin Cross-Bridge Complex) · PDB:1CAG (Collagen Triple Helix)",
     reactomePathwayId: "R-HSA-390522 (Striated Muscle Contraction & Hill Force-Velocity)",
     grossAnatomyAndNeurovascular: {
@@ -286,7 +286,7 @@ export const DEEP_11_SYSTEM_MULTISCALE_ATLAS: readonly DeepSystemAnatomicalPhysi
       level3GrossOrgan: "Femoro-Tibial Knee & Metatarsophalangeal Articular Chain (FMA:9611)",
       level4Substructure: "ACL/PCL Cruciate Complex, Menisci & Achilles-Plantar Windlass Mechanism",
       level5TissueHistology: "Hyaline Articular Cartilage (Type II Collagen/Aggrecan) & Type I/IIa/IIx Pennate Skeletal Muscle",
-      level6FunctionalCell: "Multinucleated Skeletal Myofiber (CL:0000188)",
+      level6FunctionalCell: "Multinucleated Skeletal Muscle Fiber (CL:0008002)",
       level7Organelle: "Sarcomere Z-Disc to Z-Disc Array (Actin, Myosin II, Titin Spring) & Terminal Cisternae",
       level8ProteinPathway: "Hill Force-Velocity Contraction & Mechanotransduction (Wnt/Sclerostin Wolff Law Remodeling)",
       level9GenomicLocus: "ACTN3 (11q13.2), COL1A1 (17q21.33), DMD (Xp21.2)"
@@ -310,7 +310,7 @@ export const DEEP_11_SYSTEM_MULTISCALE_ATLAS: readonly DeepSystemAnatomicalPhysi
     displayName: "Endocrine / Metabolic",
     fmaId: "FMA:9668",
     uberonId: "UBERON:0000949",
-    cellOntologyId: "CL:0000439 (Pituitary Somatotroph/Corticotroph) · CL:0002258 (Thyroid Follicular Cell)",
+    cellOntologyId: "CL:0002312 (Pituitary Somatotroph) · CL:0002309 (Pituitary Corticotroph) · CL:0002258 (Thyroid Follicular Cell)",
     rcsbPdbId: "PDB:1IR3 (Insulin Receptor Tyrosine Kinase) · PDB:3GWS (Thyroid Hormone Receptor Beta)",
     reactomePathwayId: "R-HSA-74752 (Insulin Receptor Signaling & AMPK/mTOR Longevity Switch)",
     grossAnatomyAndNeurovascular: {
@@ -430,7 +430,7 @@ export const DEEP_11_SYSTEM_MULTISCALE_ATLAS: readonly DeepSystemAnatomicalPhysi
     displayName: "Reproductive / Obstetric",
     fmaId: "FMA:7160",
     uberonId: "UBERON:0000990",
-    cellOntologyId: "CL:0000417 (Oocyte / Granulosa) · CL:0000216 (Leydig / Sertoli Cell) · CL:0002371 (Trophoblast)",
+    cellOntologyId: "CL:0000023 (Oocyte) · CL:0000501 (Granulosa Cell) · CL:0000178 (Leydig Cell) · CL:0000216 (Sertoli Cell) · CL:0000351 (Trophoblast)",
     rcsbPdbId: "PDB:1A52 (Estrogen Receptor Alpha) · PDB:1E3G (Androgen Receptor) · PDB:1X76 (FSH-FSHR Complex)",
     reactomePathwayId: "R-HSA-2980736 (Peptide Hormone & Gonadal Steroidogenesis)",
     grossAnatomyAndNeurovascular: {
@@ -446,7 +446,7 @@ export const DEEP_11_SYSTEM_MULTISCALE_ATLAS: readonly DeepSystemAnatomicalPhysi
       level3GrossOrgan: "Pelvic Reproductive Viscera & Uteroplacental Vascular Bed (FMA:17558)",
       level4Substructure: "Spiral Uterine Arteries & Ovarian Follicular / Seminiferous Tubule Niche",
       level5TissueHistology: "Myometrial Smooth Muscle Syncytium, Endometrial Decidua & Chorionic Villi",
-      level6FunctionalCell: "Syncytiotrophoblast / Granulosa / Leydig Cell (CL:0000417)",
+      level6FunctionalCell: "Syncytiotrophoblast (CL:0000525), Granulosa Cell (CL:0000501) & Leydig Cell (CL:0000178)",
       level7Organelle: "Mitochondrial StAR Cholesterol Transport & Gap Junction Connexin-43 Networks",
       level8ProteinPathway: "Kisspeptin-GnRH Pulsatile Frequency Decoding -> LH/FSH -> Aromatase CYP19A1 Steroidogenesis",
       level9GenomicLocus: "ESR1 (6q25.1), AR (Xq12), CYP19A1 (15q21.2)"

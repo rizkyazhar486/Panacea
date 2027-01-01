@@ -64,9 +64,9 @@ export function executeSourceBackedMultiscaleGapHandoff(
     const viscoelasticModulusMpa = Number((180 * (1 + 0.15 * strainPct)).toFixed(1));
     return {
       domain,
-      uberonId: "UBERON:0002294",
+      uberonId: "UBERON:0008982",
       fmaId: "FMA:7162",
-      cellOntologyIds: ["CL:0002620 (Fascial Fibroblast)", "CL:0000186 (Myofibroblast)"],
+      cellOntologyIds: ["CL:0000057 (Fascial Fibroblast)", "CL:0000186 (Myofibroblast)"],
       proteinMarkersHpa: ["COL1A1", "COL3A1", "HAS2 (Hyaluronan Synthase 2)"],
       handoffStage: "STAGE_2_LIVING_PHYSIOLOGY",
       targetDepthPanel: "SoftTissueBiomechanicsDeck",

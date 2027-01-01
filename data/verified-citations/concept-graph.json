@@ -1,0 +1,165 @@
+{
+  "purpose": "What was checked for each reference of the biological concept graph. A reference may say verified_in_repo only when it is listed here.",
+  "levels": {
+    "record": "The work or database entry exists as cited. Its text was not read.",
+    "abstract": "The record matches and the abstract was read.",
+    "text": "The cited chapters were read."
+  },
+  "limit": "An AI agent did these checks. No clinician has reviewed the concept texts.",
+  "references": {
+    "ref:openstax-ap2e": {
+      "level": "text",
+      "checkedOn": "2026-12-25",
+      "source": "https://github.com/openstax/osbooks-anatomy-physiology",
+      "version": "f273762340768a5f50e833c876e40b5a9c565da1",
+      "found": "The cited chapters (10 and 19) were read in the official book source. The book licence there is CC BY-NC-SA 4.0."
+    },
+    "ref:openstax-ap2e-muscle": {
+      "level": "text",
+      "checkedOn": "2026-12-25",
+      "source": "https://github.com/openstax/osbooks-anatomy-physiology",
+      "version": "f273762340768a5f50e833c876e40b5a9c565da1",
+      "found": "The cited chapters (6, 10 and 11) were read in the official book source. The book licence there is CC BY-NC-SA 4.0."
+    },
+    "ref:openstax-ap2e-nmj": {
+      "level": "text",
+      "checkedOn": "2026-12-25",
+      "source": "https://github.com/openstax/osbooks-anatomy-physiology",
+      "version": "f273762340768a5f50e833c876e40b5a9c565da1",
+      "found": "The cited chapters (10, 12 and 13) were read in the official book source. The book licence there is CC BY-NC-SA 4.0."
+    },
+    "ref:openstax-ap2e-renal": {
+      "level": "text",
+      "checkedOn": "2026-12-25",
+      "source": "https://github.com/openstax/osbooks-anatomy-physiology",
+      "version": "f273762340768a5f50e833c876e40b5a9c565da1",
+      "found": "The cited chapters (25) were read in the official book source. The book licence there is CC BY-NC-SA 4.0."
+    },
+    "ref:openstax-ap2e-resp": {
+      "level": "text",
+      "checkedOn": "2026-12-25",
+      "source": "https://github.com/openstax/osbooks-anatomy-physiology",
+      "version": "f273762340768a5f50e833c876e40b5a9c565da1",
+      "found": "The cited chapters (22) were read in the official book source. The book licence there is CC BY-NC-SA 4.0."
+    },
+    "ref:bers-2002": {
+      "level": "abstract",
+      "checkedOn": "2026-12-25",
+      "source": "https://pubmed.ncbi.nlm.nih.gov/11805843/",
+      "version": "PMID 11805843",
+      "found": "Title, author, journal, year, pages and DOI match. The abstract covers calcium movement in excitation-contraction coupling."
+    },
+    "ref:esc-hf-2021": {
+      "level": "record",
+      "checkedOn": "2026-12-25",
+      "source": "https://pubmed.ncbi.nlm.nih.gov/34447992/",
+      "version": "PMID 34447992",
+      "found": "Title, first author, journal, year, pages and DOI match. PubMed has no abstract and lists a published correction, PMID 34649282."
+    },
+    "ref:kestila-1998": {
+      "level": "abstract",
+      "checkedOn": "2026-12-25",
+      "source": "https://pubmed.ncbi.nlm.nih.gov/9660941/",
+      "version": "PMID 9660941",
+      "found": "Title, first author, journal, year, pages and DOI match. The abstract describes nephrin as an immunoglobulin-family adhesion protein; it gives no pore size."
+    },
+    "ref:mitchell-1961": {
+      "level": "record",
+      "checkedOn": "2026-12-25",
+      "source": "https://pubmed.ncbi.nlm.nih.gov/13771349/",
+      "version": "PMID 13771349",
+      "found": "Title, author, journal, year, pages and DOI match. PubMed has no abstract."
+    },
+    "ref:murphy-ros-2009": {
+      "level": "abstract",
+      "checkedOn": "2026-12-25",
+      "source": "https://pubmed.ncbi.nlm.nih.gov/19061483/",
+      "version": "PMID 19061483",
+      "found": "Title, author, journal, year, pages and DOI match. The abstract covers superoxide production, mainly from complex I."
+    },
+    "ref:hardie-ampk-2012": {
+      "level": "abstract",
+      "checkedOn": "2026-12-25",
+      "source": "https://pubmed.ncbi.nlm.nih.gov/22436748/",
+      "version": "PMID 22436748",
+      "found": "Title, authors, journal, year, pages and DOI match. The abstract covers AMPK as a cellular energy sensor."
+    },
+    "ref:mizushima-autophagy-2011": {
+      "level": "abstract",
+      "checkedOn": "2026-12-25",
+      "source": "https://pubmed.ncbi.nlm.nih.gov/22078875/",
+      "version": "PMID 22078875",
+      "found": "Title, authors, journal, year, pages and DOI match. The abstract covers autophagy as a lysosomal degradation and recycling system."
+    },
+    "ref:hgnc-symbols": {
+      "level": "record",
+      "checkedOn": "2026-12-25",
+      "source": "https://storage.googleapis.com/public-download-files/hgnc/tsv/tsv/hgnc_complete_set.txt",
+      "version": "sha256:fc4222387a3a348f28f535ceb61155ac4924812ce980af51b7a36c9db09a2165",
+      "found": "RYR2 HGNC:10484, CACNA1C HGNC:1390 and ATP2A2 HGNC:812 are approved symbols."
+    },
+    "ref:hgnc-chrna1": {
+      "level": "record",
+      "checkedOn": "2026-12-25",
+      "source": "https://storage.googleapis.com/public-download-files/hgnc/tsv/tsv/hgnc_complete_set.txt",
+      "version": "sha256:fc4222387a3a348f28f535ceb61155ac4924812ce980af51b7a36c9db09a2165",
+      "found": "CHRNA1 is the approved symbol of HGNC:1955, cholinergic receptor nicotinic alpha 1 subunit."
+    },
+    "ref:hgnc-sftpb": {
+      "level": "record",
+      "checkedOn": "2026-12-25",
+      "source": "https://storage.googleapis.com/public-download-files/hgnc/tsv/tsv/hgnc_complete_set.txt",
+      "version": "sha256:fc4222387a3a348f28f535ceb61155ac4924812ce980af51b7a36c9db09a2165",
+      "found": "SFTPB is the approved symbol of HGNC:10801, surfactant protein B."
+    },
+    "ref:hgnc-nphs1": {
+      "level": "record",
+      "checkedOn": "2026-12-25",
+      "source": "https://storage.googleapis.com/public-download-files/hgnc/tsv/tsv/hgnc_complete_set.txt",
+      "version": "sha256:fc4222387a3a348f28f535ceb61155ac4924812ce980af51b7a36c9db09a2165",
+      "found": "NPHS1 is the approved symbol of HGNC:7908, NPHS1 adhesion molecule, nephrin."
+    },
+    "ref:hgnc-slc5a2": {
+      "level": "record",
+      "checkedOn": "2026-12-25",
+      "source": "https://storage.googleapis.com/public-download-files/hgnc/tsv/tsv/hgnc_complete_set.txt",
+      "version": "sha256:fc4222387a3a348f28f535ceb61155ac4924812ce980af51b7a36c9db09a2165",
+      "found": "SLC5A2 is the approved symbol of HGNC:11037, solute carrier family 5 member 2. The link used HGNC:11006 before."
+    },
+    "ref:hgnc-mt-nd1": {
+      "level": "record",
+      "checkedOn": "2026-12-25",
+      "source": "https://storage.googleapis.com/public-download-files/hgnc/tsv/tsv/hgnc_complete_set.txt",
+      "version": "sha256:fc4222387a3a348f28f535ceb61155ac4924812ce980af51b7a36c9db09a2165",
+      "found": "MT-ND1 is the approved symbol of HGNC:7455."
+    },
+    "ref:hgnc-prkaa1": {
+      "level": "record",
+      "checkedOn": "2026-12-25",
+      "source": "https://storage.googleapis.com/public-download-files/hgnc/tsv/tsv/hgnc_complete_set.txt",
+      "version": "sha256:fc4222387a3a348f28f535ceb61155ac4924812ce980af51b7a36c9db09a2165",
+      "found": "PRKAA1 is the approved symbol of HGNC:9376."
+    },
+    "ref:kandel-principles-5e": {
+      "level": "record",
+      "checkedOn": "2026-12-25",
+      "source": "https://catalog.lib.uchicago.edu/vufind/Record/9143674/TOC",
+      "version": "5th edition, 2013",
+      "found": "The library catalogue lists the chapter after Overview of synaptic transmission as Signaling at the nerve-muscle synapse: directly gated transmission. The graph named this chapter differently before."
+    },
+    "ref:west-pulmonary-10e": {
+      "level": "record",
+      "checkedOn": "2026-12-25",
+      "source": "https://libcat.library.tamu.edu/Record/in00004522650/TOC",
+      "version": "10th edition, 2016",
+      "found": "The library catalogue lists Ventilation second and Ventilation-perfusion relationships fifth."
+    },
+    "ref:guyton-renal-14e": {
+      "level": "record",
+      "checkedOn": "2026-12-25",
+      "source": "https://shop.elsevier.com/books/guyton-and-hall-text-book-of-medical-physiology/hall/978-0-323-59712-8",
+      "version": "14th edition, ISBN 9780323597128",
+      "found": "The publisher's contents list chapters 26, 27 and 28 as now cited. The graph named chapter 26 differently before."
+    }
+  }
+}
