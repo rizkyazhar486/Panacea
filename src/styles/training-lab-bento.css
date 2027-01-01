@@ -307,6 +307,26 @@
   background: rgba(255, 255, 255, .035);
 }
 
+@media (min-width: 1024px) {
+  .training-lab-bento {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .training-lab-bento-card,
+  .training-lab-bento-card--lead {
+    grid-column: span 1;
+    min-height: 78px;
+    padding: 11px 14px;
+    border-radius: 16px;
+    gap: 6px;
+  }
+
+  .training-bento-value {
+    font-size: clamp(20px, 1.8vw, 24px);
+  }
+}
+
 @media (max-width: 390px) {
   .training-lab-bento {
     gap: 8px;

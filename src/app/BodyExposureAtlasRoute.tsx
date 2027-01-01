@@ -4,7 +4,7 @@
 // reach into src/components. This file is the one place that knows both sides. It contains no decisions:
 // only the mapping from the stage's contract to the viewer's props and camera channel.
 
-import { lazy, Suspense, useCallback, useMemo } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef } from 'react'
 import { metricSnapshot } from '../lib/panaceaLongitudinalState'
 import { useOptionalLongitudinalState } from '../lib/useLongitudinalState'
 import { Body3D, CT_WINDOWS, MOTION_OFF, type AnatomyLayer } from '../components/bodyhub/Body3D'
@@ -68,12 +68,48 @@ export function BodyAtlasStage() {
 }
 
 export default function BodyExposureAtlasRoute() {
+  const foldRef = useRef<HTMLDetailsElement>(null)
+
+  useEffect(() => {
+    let wasOpen = false
+    const onBeforePrint = () => {
+      const el = foldRef.current
+      if (!el) return
+      wasOpen = el.open
+      el.open = true
+    }
+    const onAfterPrint = () => {
+      const el = foldRef.current
+      if (el) el.open = wasOpen
+    }
+    window.addEventListener('beforeprint', onBeforePrint)
+    window.addEventListener('afterprint', onAfterPrint)
+    return () => {
+      window.removeEventListener('beforeprint', onBeforePrint)
+      window.removeEventListener('afterprint', onAfterPrint)
+    }
+  }, [])
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <BodyAtlasStage />
-      <Suspense fallback={null}>
-        <BodyExposureLocalHub />
-      </Suspense>
+      <details
+        ref={foldRef}
+        id="body-exposure-local-hub-fold"
+        className="dark group rounded-2xl border border-[#94c5ff]/20 bg-[#060a12] px-4 py-2 text-[#eef4ff]"
+      >
+        <summary className="flex min-h-[40px] cursor-pointer list-none items-center justify-between gap-3 text-xs font-bold text-[#eef4ff]">
+          <span>
+            Body Exposure Hub <span className="ml-2 font-normal text-[#a9b9cf]">· Vitals, Wearables, ID Pass &amp; 3D Face</span>
+          </span>
+          <span className="text-[11px] font-semibold text-[#5ff2a7]">Show / Hide ▾</span>
+        </summary>
+        <div className="pt-2">
+          <Suspense fallback={null}>
+            <BodyExposureLocalHub compact />
+          </Suspense>
+        </div>
+      </details>
     </div>
   )
 }

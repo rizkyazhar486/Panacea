@@ -59,6 +59,7 @@ const SliderControl: React.FC<{
     </div>
     <input
       type="range"
+      data-pmd-native="true"
       min={min}
       max={max}
       step={step}
@@ -66,7 +67,7 @@ const SliderControl: React.FC<{
       aria-label={label}
       aria-valuetext={sliderValueText(value, unit, 1)}
       onChange={(e) => onChange(parseFloat(e.target.value))}
-      style={{ width: '100%', accentColor: color }}
+      style={{ width: '100%', height: '16px', accentColor: color, colorScheme: 'dark', cursor: 'pointer' }}
     />
   </div>
 );
@@ -117,52 +118,71 @@ export const SoftTissueBiomechanicsDeck: React.FC<SoftTissueBiomechanicsDeckProp
 
   return (
     <div
+      data-pmd-unclamped="true"
       style={{
-        backgroundColor: colors.bgCard,
-        border: `1px solid ${colors.border}`,
-        borderRadius: '12px',
-        padding: '16px',
+        backgroundColor: '#0c1118',
+        border: '1px solid rgba(255, 255, 255, 0.1)',
+        borderRadius: '14px',
+        padding: '14px',
         color: colors.textMain,
         fontFamily: 'system-ui, -apple-system, sans-serif',
         maxWidth: '100%',
         boxSizing: 'border-box',
-        boxShadow: '0 4px 20px rgba(0, 0, 0, 0.4)',
+        colorScheme: 'dark',
       }}
     >
       {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '8px', borderBottom: `1px solid ${colors.border}`, paddingBottom: '12px', marginBottom: '16px' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', borderBottom: '1px solid rgba(255, 255, 255, 0.08)', paddingBottom: '10px', marginBottom: '12px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+          <span style={{ fontSize: '11px', fontWeight: 600, color: '#94a3b8', letterSpacing: '0.03em' }}>
+            <span aria-hidden="true">🔬 </span>Viscoelastic Continuum
+          </span>
+          <span
+            style={{
+              fontSize: '10px',
+              backgroundColor: 'rgba(6, 182, 212, 0.14)',
+              color: '#67e8f9',
+              padding: '2px 7px',
+              borderRadius: '6px',
+              border: '1px solid rgba(6, 182, 212, 0.28)',
+              fontWeight: 700,
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
+              letterSpacing: '0.05em',
+            }}
+          >
+            PILLAR VI
+          </span>
+        </div>
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '1.25rem' }}>🔬</span>
-            <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 700, color: colors.cyan }}>
-              4D Soft-Tissue Biomechanics & Viscoelastic Continuum
-            </h3>
-            <span style={{ fontSize: '0.65rem', backgroundColor: 'rgba(6, 182, 212, 0.15)', color: colors.cyan, padding: '2px 6px', borderRadius: '4px', border: '1px solid rgba(6, 182, 212, 0.3)', fontWeight: 600 }}>
-              PILLAR VI
-            </span>
-          </div>
-          <div style={{ fontSize: '0.75rem', color: colors.textMuted, marginTop: '4px' }}>
-            Non-linear Neo-Hookean continuum, diaphragmatic visceral displacement, and GI slow-wave pacing
+          <h3 style={{ margin: 0, fontSize: '15px', lineHeight: 1.3, fontWeight: 700, color: '#f8fafc' }}>
+            4D Soft-Tissue Biomechanics &amp; Viscoelastic Continuum
+          </h3>
+          <div style={{ fontSize: '11.5px', lineHeight: 1.4, color: colors.textMuted, marginTop: '3px' }}>
+            Non-linear Neo-Hookean continuum, diaphragmatic visceral displacement, and GI slow-wave pacing.
           </div>
         </div>
 
         {/* Tab Buttons */}
-        <div role="group" aria-label="Biomechanics view" style={{ display: 'flex', flexWrap: 'wrap', maxWidth: '100%', gap: '4px', backgroundColor: colors.bgHeader, padding: '3px', borderRadius: '8px' }}>
+        <div role="group" aria-label="Biomechanics view" style={{ display: 'flex', flexWrap: 'wrap', maxWidth: '100%', gap: '4px', backgroundColor: 'rgba(255, 255, 255, 0.04)', padding: '3px', borderRadius: '9px', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
           {DECK_TABS.map((tab) => (
             <button
               key={tab}
               type="button"
+              data-pmd-native="true"
               aria-pressed={activeTab === tab}
               onClick={() => setActiveTab(tab)}
               style={{
-                backgroundColor: activeTab === tab ? colors.cyan : 'transparent',
-                color: activeTab === tab ? '#0f172a' : colors.textMuted,
-                border: 'none',
-                padding: '6px 12px',
+                flex: '1 1 auto',
+                backgroundColor: activeTab === tab ? 'rgba(6, 182, 212, 0.22)' : 'transparent',
+                color: activeTab === tab ? '#a5f3fc' : '#94a3b8',
+                border: activeTab === tab ? '1px solid rgba(34, 211, 238, 0.45)' : '1px solid transparent',
+                padding: '5px 8px',
                 borderRadius: '6px',
-                fontSize: '0.75rem',
+                fontSize: '11px',
                 fontWeight: 600,
                 cursor: 'pointer',
+                whiteSpace: 'nowrap',
               }}
             >
               <span aria-hidden="true">{TAB_LABEL[tab].icon} </span>{TAB_LABEL[tab].text}
@@ -174,36 +194,49 @@ export const SoftTissueBiomechanicsDeck: React.FC<SoftTissueBiomechanicsDeckProp
       {/* TAB 1: Palpation Contact */}
       {activeTab === 'palpation' && (
         <div>
-          {/* Organ Selector Chips */}
-          <div role="group" aria-label="Tissue" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '16px' }}>
+          {/* Organ Selector Compact 2-Column Grid */}
+          <div role="group" aria-label="Tissue" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '5px', marginBottom: '12px' }}>
             {Object.values(ORGAN_BIOMECHANICS_CATALOG).map((org) => {
               const sel = org.id === selectedOrganId;
               return (
                 <button
                   key={org.id}
                   type="button"
+                  data-pmd-native="true"
                   aria-pressed={sel}
                   onClick={() => handleOrganChange(org.id)}
+                  title={`${org.label} (${org.youngsModulusKPa} kPa)`}
                   style={{
-                    backgroundColor: sel ? 'rgba(6, 182, 212, 0.2)' : 'rgba(30, 41, 59, 0.6)',
-                    border: sel ? `1px solid ${colors.cyan}` : `1px solid ${colors.border}`,
-                    color: sel ? colors.cyan : colors.textMuted,
-                    borderRadius: '6px',
-                    padding: '4px 10px',
-                    fontSize: '0.7rem',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'flex-start',
+                    gap: '2px',
+                    textAlign: 'left',
+                    backgroundColor: sel ? 'rgba(6, 182, 212, 0.16)' : 'rgba(255, 255, 255, 0.03)',
+                    border: sel ? '1px solid rgba(34, 211, 238, 0.5)' : '1px solid rgba(255, 255, 255, 0.08)',
+                    color: sel ? '#ecfeff' : '#cbd5e1',
+                    borderRadius: '8px',
+                    padding: '6px 8px',
+                    fontSize: '11px',
+                    lineHeight: 1.25,
                     cursor: 'pointer',
-                    fontWeight: sel ? 600 : 400,
+                    fontWeight: sel ? 600 : 500,
                   }}
                 >
-                  {org.label} <span style={{ fontSize: '0.6rem' }}>({org.youngsModulusKPa} kPa)</span>
+                  <span style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                    {org.label}
+                  </span>
+                  <span style={{ fontSize: '10px', fontFamily: 'monospace', color: sel ? '#67e8f9' : '#94a3b8' }}>
+                    ({org.youngsModulusKPa} kPa)
+                  </span>
                 </button>
               );
             })}
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px', marginBottom: '16px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '10px', marginBottom: '10px' }}>
             {/* SVG Stress-Strain Curve */}
-            <div style={{ backgroundColor: 'rgba(15, 23, 42, 0.8)', borderRadius: '8px', border: `1px solid ${colors.border}`, padding: '12px' }}>
+            <div style={{ backgroundColor: '#060a10', borderRadius: '10px', border: '1px solid rgba(255, 255, 255, 0.08)', padding: '10px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                 <span style={{ fontSize: '0.75rem', fontWeight: 600 }}>Neo-Hookean Stress-Strain</span>
                 <span style={{ fontSize: '0.65rem', fontWeight: 600, color: palpationResult.safetyStatus === 'safe' ? colors.emerald : palpationResult.safetyStatus === 'high_tension' ? colors.amber : colors.rose }}>
@@ -263,12 +296,12 @@ export const SoftTissueBiomechanicsDeck: React.FC<SoftTissueBiomechanicsDeckProp
             </div>
 
             {/* Controls & Telemetry */}
-            <div style={{ backgroundColor: 'rgba(15, 23, 42, 0.8)', borderRadius: '8px', border: `1px solid ${colors.border}`, padding: '12px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+            <div style={{ backgroundColor: 'rgba(255, 255, 255, 0.025)', borderRadius: '10px', border: '1px solid rgba(255, 255, 255, 0.08)', padding: '10px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
               <SliderControl label="Indentation Depth (d)" value={indentationDepthMm} unit="mm" min={0} max={15} step={0.5} color={colors.cyan} onChange={setIndentationDepthMm} />
               <SliderControl label="Probe Velocity (v)" value={indentationVelocityMmS} unit="mm/s" min={0} max={40} step={2} color={colors.violet} onChange={setIndentationVelocityMmS} />
               <SliderControl label="Tool Tip Radius (R)" value={toolTipRadiusMm} unit="mm" min={1} max={5} step={0.5} color={colors.emerald} onChange={setToolTipRadiusMm} />
 
-              <div style={{ backgroundColor: 'rgba(30, 41, 59, 0.5)', borderRadius: '6px', padding: '8px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', border: `1px solid ${colors.border}` }}>
+              <div style={{ backgroundColor: 'rgba(255, 255, 255, 0.025)', borderRadius: '8px', padding: '8px', display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px', border: '1px solid rgba(255, 255, 255, 0.07)' }}>
                 <div>
                   <div style={{ fontSize: '0.65rem', color: colors.textMuted }}>Contact Force:</div>
                   <div style={{ fontSize: '0.95rem', fontWeight: 700, color: colors.cyan, fontFamily: 'monospace' }}>{palpationResult.totalContactForceN} N</div>
@@ -307,17 +340,18 @@ export const SoftTissueBiomechanicsDeck: React.FC<SoftTissueBiomechanicsDeckProp
               <button
                 key={mode}
                 type="button"
+                data-pmd-native="true"
                 aria-pressed={respirationMode === mode}
                 onClick={() => setRespirationMode(mode)}
                 style={{
-                  backgroundColor: respirationMode === mode ? 'rgba(6, 182, 212, 0.2)' : 'rgba(30, 41, 59, 0.6)',
-                  border: respirationMode === mode ? `1px solid ${colors.cyan}` : `1px solid ${colors.border}`,
-                  color: respirationMode === mode ? colors.cyan : colors.textMuted,
-                  borderRadius: '6px',
-                  padding: '5px 10px',
-                  fontSize: '0.75rem',
+                  backgroundColor: respirationMode === mode ? 'rgba(6, 182, 212, 0.18)' : 'rgba(255, 255, 255, 0.04)',
+                  border: respirationMode === mode ? '1px solid rgba(34, 211, 238, 0.5)' : '1px solid rgba(255, 255, 255, 0.09)',
+                  color: respirationMode === mode ? '#a5f3fc' : '#94a3b8',
+                  borderRadius: '8px',
+                  padding: '4px 9px',
+                  fontSize: '11.5px',
                   cursor: 'pointer',
-                  fontWeight: respirationMode === mode ? 600 : 400,
+                  fontWeight: respirationMode === mode ? 600 : 500,
                   textTransform: 'capitalize',
                 }}
               >
@@ -411,17 +445,18 @@ export const SoftTissueBiomechanicsDeck: React.FC<SoftTissueBiomechanicsDeckProp
                 <button
                   key={segKey}
                   type="button"
+                  data-pmd-native="true"
                   aria-pressed={sel}
                   onClick={() => setSelectedSegment(segKey)}
                   style={{
-                    backgroundColor: sel ? 'rgba(6, 182, 212, 0.2)' : 'rgba(30, 41, 59, 0.6)',
-                    border: sel ? `1px solid ${colors.cyan}` : `1px solid ${colors.border}`,
-                    color: sel ? colors.cyan : colors.textMuted,
-                    borderRadius: '6px',
-                    padding: '5px 10px',
-                    fontSize: '0.75rem',
+                    backgroundColor: sel ? 'rgba(6, 182, 212, 0.18)' : 'rgba(255, 255, 255, 0.04)',
+                    border: sel ? '1px solid rgba(34, 211, 238, 0.5)' : '1px solid rgba(255, 255, 255, 0.09)',
+                    color: sel ? '#a5f3fc' : '#94a3b8',
+                    borderRadius: '8px',
+                    padding: '4px 9px',
+                    fontSize: '11.5px',
                     cursor: 'pointer',
-                    fontWeight: sel ? 600 : 400,
+                    fontWeight: sel ? 600 : 500,
                   }}
                 >
                   {seg.label} <span style={{ fontSize: '0.65rem' }}>({seg.pacingFrequencyCpm} cpm)</span>
@@ -495,16 +530,16 @@ export const SoftTissueBiomechanicsDeck: React.FC<SoftTissueBiomechanicsDeckProp
       )}
 
       {/* Truth Class Footer */}
-      <div style={{ borderTop: `1px solid ${colors.border}`, paddingTop: '8px', marginTop: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', fontSize: '0.65rem', color: colors.textMuted }}>
-        <div>
-          <span>Truth Class: </span>
-          <code style={{ color: colors.cyan, backgroundColor: 'rgba(6, 182, 212, 0.1)', padding: '1px 4px', borderRadius: '3px' }}>
+      <div style={{ borderTop: '1px solid rgba(255, 255, 255, 0.08)', paddingTop: '8px', marginTop: '10px', display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11px', color: colors.textMuted }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
+          <span>Truth Class:</span>
+          <code style={{ color: '#67e8f9', backgroundColor: 'rgba(6, 182, 212, 0.12)', padding: '1px 5px', borderRadius: '4px', fontSize: '10.5px' }}>
             mechanistic_simulation_proxy
           </code>
-          <span style={{ marginLeft: '8px' }}>• Clinically Reviewed: </span>
-          <span style={{ color: colors.amber }}>false (Educational Simulation)</span>
+          <span>· Clinically Reviewed:</span>
+          <span style={{ color: colors.amber, fontWeight: 600 }}>false (Educational Simulation)</span>
         </div>
-        <div style={{ fontStyle: 'italic', maxWidth: '380px', textAlign: 'right' }}>
+        <div style={{ fontSize: '10.5px', lineHeight: 1.4, color: '#94a3b8' }}>
           {SOFT_TISSUE_BIOMECHANICS_DISCLAIMER}
         </div>
       </div>

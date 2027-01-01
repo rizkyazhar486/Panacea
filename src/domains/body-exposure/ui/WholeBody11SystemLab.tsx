@@ -169,11 +169,11 @@ export function WholeBody11SystemLab({ initialSystem = null, onSelectSystem }: W
     onSelectSystem?.(id)
   }
 
-  // 11-Axis Whole-Body Radar polygon [viewBox 0 0 180 180]
+  // 11-Axis Whole-Body Radar polygon [viewBox 0 0 228 206] with generous label margins
   const radar = useMemo(() => {
-    const cx = 90
-    const cy = 90
-    const maxR = 64
+    const cx = 114
+    const cy = 103
+    const maxR = 60
     const n = WHOLE_BODY_11_SPECS.length
     const nodes = WHOLE_BODY_11_SPECS.map((item, idx) => {
       const angle = -Math.PI / 2 + (idx * 2 * Math.PI) / n
@@ -186,8 +186,8 @@ export function WholeBody11SystemLab({ initialSystem = null, onSelectSystem }: W
         band,
         ax: cx + maxR * Math.cos(angle),
         ay: cy + maxR * Math.sin(angle),
-        lx: cx + (maxR + 17) * Math.cos(angle),
-        ly: cy + (maxR + 17) * Math.sin(angle),
+        lx: cx + (maxR + 18) * Math.cos(angle),
+        ly: cy + (maxR + 18) * Math.sin(angle),
         px: cx + maxR * score * Math.cos(angle),
         py: cy + maxR * score * Math.sin(angle),
       }
@@ -219,30 +219,36 @@ export function WholeBody11SystemLab({ initialSystem = null, onSelectSystem }: W
   return (
     <article
       data-testid="whole-body-11-system-lab"
+      data-pmd-unclamped="true"
       style={{
         display: 'flex',
         flexDirection: 'column',
         gap: 10,
-        padding: 12,
-        borderRadius: 18,
-        border: `1px solid ${TONE.lineStrong}`,
-        background: 'linear-gradient(180deg, #070d18, #04070e)',
+        padding: 14,
+        borderRadius: 14,
+        border: '1px solid rgba(255, 255, 255, 0.1)',
+        backgroundColor: '#0c1118',
         color: TONE.text,
+        colorScheme: 'dark',
       }}
     >
       {/* Compact Visual Bar: Organ Logo + Short Title + Simulated Badge */}
       <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
           <OrganLogo id={spec.systemId} color={spec.accent} />
-          <h4 style={{ margin: 0, fontSize: 16, fontWeight: 900, color: TONE.text }}>{spec.label}</h4>
+          <h4 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: TONE.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{spec.label}</h4>
         </div>
-        <span style={{ padding: '3px 9px', borderRadius: 999, border: `1px solid ${TONE.sim}`, color: TONE.sim, fontSize: 10.5, fontWeight: 800 }}>
+        <span style={{ padding: '2px 7px', borderRadius: 6, background: 'rgba(245, 158, 11, 0.12)', border: '1px solid rgba(245, 158, 11, 0.28)', color: '#fbbf24', fontSize: 10, fontWeight: 700, whiteSpace: 'nowrap', flexShrink: 0 }}>
           truthClass: simulated
         </span>
       </header>
 
-      {/* 11-System Organ Logo Dock */}
-      <div role="group" aria-label="Select body system simulation" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(74px, 1fr))', gap: 6 }}>
+      {/* 11-System Single-Row Scrollable Organ Strip (no orphan 11th row) */}
+      <div
+        role="group"
+        aria-label="Select body system simulation"
+        style={{ display: 'flex', overflowX: 'auto', gap: 6, paddingBottom: 4, scrollbarWidth: 'thin' }}
+      >
         {WHOLE_BODY_11_SPECS.map((item) => {
           const selected = item.systemId === spec.systemId
           const band = allStatus.get(item.systemId) ?? 'homeostatic'
@@ -250,58 +256,63 @@ export function WholeBody11SystemLab({ initialSystem = null, onSelectSystem }: W
             <button
               key={item.systemId}
               type="button"
+              data-pmd-native="true"
               aria-pressed={selected}
               aria-label={item.label}
               data-whole-body-system={item.systemId}
               onClick={() => pickSystem(item.systemId)}
               className="as-focus as-hover as-fade"
               style={{
-                minHeight: TOUCH,
-                padding: '6px 4px',
+                flex: '0 0 auto',
+                minWidth: 60,
+                minHeight: 48,
+                padding: '6px 8px',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: 3,
-                borderRadius: 12,
-                border: `1px solid ${selected ? item.accent : TONE.line}`,
-                background: selected ? 'rgba(92, 214, 255, 0.16)' : TONE.raised,
-                color: TONE.text,
+                borderRadius: 10,
+                border: `1px solid ${selected ? item.accent : 'rgba(255, 255, 255, 0.08)'}`,
+                background: selected ? 'rgba(6, 182, 212, 0.16)' : 'rgba(255, 255, 255, 0.03)',
+                color: selected ? '#f8fafc' : '#cbd5e1',
                 fontSize: 10.5,
-                fontWeight: 800,
+                fontWeight: selected ? 700 : 500,
                 cursor: 'pointer',
                 position: 'relative',
               }}
             >
-              <OrganLogo id={item.systemId} color={selected ? item.accent : '#a9b9cf'} />
-              <span style={{ maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.shortLabel}</span>
-              <span aria-hidden="true" style={{ position: 'absolute', top: 5, right: 5, width: 7, height: 7, borderRadius: 999, background: BAND_COLOR[band] }} />
+              <OrganLogo id={item.systemId} color={selected ? item.accent : '#94a3b8'} />
+              <span style={{ whiteSpace: 'nowrap' }}>{item.shortLabel}</span>
+              <span aria-hidden="true" style={{ position: 'absolute', top: 4, right: 4, width: 5, height: 5, borderRadius: 999, background: BAND_COLOR[band], opacity: 0.9 }} />
             </button>
           )
         })}
       </div>
 
       {/* 6 One-Tap Physiological State Presets */}
-      <div role="group" aria-label="Whole-body physiological stress presets" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
+      <div role="group" aria-label="Whole-body physiological stress presets" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 5 }}>
         {WHOLE_BODY_PRESETS.map((preset) => {
           const pressed = activePreset === preset.id
           return (
             <button
               key={preset.id}
               type="button"
+              data-pmd-native="true"
               aria-pressed={pressed}
               data-whole-body-preset={preset.id}
               onClick={() => applyPreset(preset.id)}
               className="as-focus as-hover as-fade"
               style={{
                 ...subtleButton,
-                minHeight: TOUCH,
-                padding: '0 8px',
-                borderColor: pressed ? TONE.live : TONE.line,
-                background: pressed ? TONE.active : TONE.raised,
-                color: pressed ? TONE.onActive : TONE.text,
+                minHeight: 34,
+                padding: '0 6px',
+                borderRadius: 8,
+                borderColor: pressed ? 'rgba(34, 211, 238, 0.55)' : 'rgba(255, 255, 255, 0.08)',
+                background: pressed ? 'rgba(6, 182, 212, 0.2)' : 'rgba(255, 255, 255, 0.03)',
+                color: pressed ? '#a5f3fc' : '#cbd5e1',
                 fontSize: 11.5,
-                fontWeight: 800,
+                fontWeight: pressed ? 700 : 500,
               }}
             >
               {preset.short}
@@ -312,16 +323,16 @@ export function WholeBody11SystemLab({ initialSystem = null, onSelectSystem }: W
 
       {/* Dual Visual Canvas: 11-Axis Whole-Body Radar + Live Organ Oscilloscope */}
       {sim.ok && plot && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 8 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 8 }}>
           {/* Chart 1: 11-System Whole-Body Polar Radar */}
-          <div style={{ borderRadius: 14, border: `1px solid ${TONE.line}`, background: '#03060c', padding: 8, display: 'grid', placeItems: 'center' }}>
+          <div style={{ borderRadius: 10, border: '1px solid rgba(255, 255, 255, 0.08)', background: '#060a10', padding: 8, display: 'grid', placeItems: 'center' }}>
             <svg
-              viewBox="0 0 180 180"
+              viewBox="0 0 228 206"
               role="img"
               aria-label="Whole-body 11-system homeostasis radar chart"
-              style={{ width: '100%', maxWidth: 190, height: 'auto', display: 'block' }}
+              style={{ width: '100%', maxWidth: 230, height: 'auto', display: 'block' }}
             >
-              {[22, 43, 64].map((r) => (
+              {[20, 40, 60].map((r) => (
                 <circle key={r} cx={radar.cx} cy={radar.cy} r={r} fill="none" stroke="rgba(148,197,255,0.14)" strokeWidth="0.8" />
               ))}
               {radar.nodes.map((n) => (
@@ -335,10 +346,10 @@ export function WholeBody11SystemLab({ initialSystem = null, onSelectSystem }: W
                     cy={n.py}
                     r={n.id === spec.systemId ? 4.2 : 2.8}
                     fill={BAND_COLOR[n.band]}
-                    stroke="#03060c"
+                    stroke="#060a10"
                     strokeWidth="1"
                   />
-                  <text x={n.lx} y={n.ly + 3} textAnchor="middle" fill={n.id === spec.systemId ? '#fde68a' : '#a9b9cf'} fontSize="7.5" fontWeight="800">
+                  <text x={n.lx} y={n.ly + 3} textAnchor="middle" fill={n.id === spec.systemId ? '#fde68a' : '#a9b9cf'} fontSize="8" fontWeight="700">
                     {n.short}
                   </text>
                 </g>
@@ -347,7 +358,7 @@ export function WholeBody11SystemLab({ initialSystem = null, onSelectSystem }: W
           </div>
 
           {/* Chart 2: Live Organ Phase-Loop / Oscilloscope */}
-          <div style={{ borderRadius: 14, border: `1px solid ${TONE.line}`, background: '#03060c', padding: 8 }}>
+          <div style={{ borderRadius: 10, border: '1px solid rgba(255, 255, 255, 0.08)', background: '#060a10', padding: 8 }}>
             <svg
               viewBox="0 0 340 176"
               role="img"
@@ -391,19 +402,20 @@ export function WholeBody11SystemLab({ initialSystem = null, onSelectSystem }: W
       )}
 
       {/* Tactile Parameter Sliders */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '8px 12px', padding: '10px', borderRadius: 10, border: '1px solid rgba(255, 255, 255, 0.08)', background: 'rgba(255, 255, 255, 0.025)' }}>
         {spec.params.map((p) => {
           const val = currentInputs[p.key] ?? p.defaultValue
           const inputId = `wb-sim-${spec.systemId}-${p.key}`
           return (
-            <div key={p.key} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <label htmlFor={inputId} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, fontWeight: 800, color: TONE.text }}>
+            <div key={p.key} style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+              <label htmlFor={inputId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, fontSize: 11.5, fontWeight: 600, color: '#e2e8f0' }}>
                 <span>{p.label}</span>
-                <span style={{ color: spec.accent }}>{val} {p.unit}</span>
+                <span style={{ color: spec.accent, fontFamily: 'monospace', whiteSpace: 'nowrap', flexShrink: 0 }}>{val} {p.unit}</span>
               </label>
               <input
                 id={inputId}
                 type="range"
+                data-pmd-native="true"
                 min={p.min}
                 max={p.max}
                 step={p.step}
@@ -411,7 +423,7 @@ export function WholeBody11SystemLab({ initialSystem = null, onSelectSystem }: W
                 aria-label={p.label}
                 aria-valuetext={sliderValueText(val, p.unit)}
                 onChange={(e) => updateParam(p.key, Number(e.target.value))}
-                style={{ width: '100%', minHeight: TOUCH, accentColor: spec.accent, cursor: 'pointer' }}
+                style={{ width: '100%', height: 18, accentColor: spec.accent, colorScheme: 'dark', cursor: 'pointer' }}
               />
             </div>
           )
@@ -425,21 +437,22 @@ export function WholeBody11SystemLab({ initialSystem = null, onSelectSystem }: W
             <button
               key={c.targetSystemId}
               type="button"
+              data-pmd-native="true"
               onClick={() => pickSystem(c.targetSystemId)}
               aria-label={`${c.targetLabel}: ${c.mechanism}`}
               className="as-focus as-hover as-fade"
               style={{
-                minHeight: TOUCH,
-                padding: '0 12px',
+                minHeight: 34,
+                padding: '0 10px',
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: 6,
                 borderRadius: 999,
-                border: `1px solid ${TONE.line}`,
-                background: TONE.raised,
+                border: '1px solid rgba(255, 255, 255, 0.1)',
+                background: 'rgba(255, 255, 255, 0.03)',
                 color: TONE.text,
-                fontSize: 12,
-                fontWeight: 800,
+                fontSize: 11.5,
+                fontWeight: 600,
                 cursor: 'pointer',
               }}
             >
@@ -454,10 +467,10 @@ export function WholeBody11SystemLab({ initialSystem = null, onSelectSystem }: W
 
       {/* Compact ⓘ Disclosure hides all text formulas, citations, and vertical-gap prose */}
       {sim.ok && (
-        <details style={{ borderRadius: 12, border: `1px dashed ${TONE.line}`, background: 'rgba(2, 6, 12, 0.7)' }}>
-          <summary className="as-focus" style={{ minHeight: TOUCH, padding: '8px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer', fontSize: 11.5, fontWeight: 800, color: TONE.ref }}>
+        <details style={{ borderRadius: 10, border: '1px dashed rgba(255, 255, 255, 0.14)', background: 'rgba(255, 255, 255, 0.02)' }}>
+          <summary className="as-focus" style={{ minHeight: TOUCH, padding: '8px 10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, cursor: 'pointer', fontSize: 11, fontWeight: 600, color: TONE.ref }}>
             <span>ⓘ {sim.equationName} · PubMed {sim.pmid}</span>
-            <span style={{ color: TONE.dim, fontSize: 10.5 }}>clinicallyReviewed: false</span>
+            <span style={{ color: TONE.dim, fontSize: 10.5, whiteSpace: 'nowrap', flexShrink: 0 }}>clinicallyReviewed: false</span>
           </summary>
           <div style={{ padding: '0 12px 10px', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 11.5, color: TONE.dim }}>
             <div style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>{sim.equationFormula}</div>

@@ -49,7 +49,7 @@ export function WideStage({ plate, depth, viewer, search, rail, regionChips, ref
     <section data-atlas-stage="v2" ref={sectionRef} data-atlas-projection="wide" data-atlas-plate={plate} data-atlas-depth={depth} data-pmd-body-exposure="true" data-pmd-unclamped="true" data-pmd-liquid="off" aria-label="Body Exposure 3D atlas" style={{ color: TONE.text }}>
       <style>{STAGE_CSS}</style>
       <div className={STAGE_ROOT_CLASS}>
-        <div style={{ ...rootFrame, height: 'clamp(560px, calc(100dvh - 210px), 760px)', minHeight: 560, display: 'grid', gridTemplateRows: 'auto minmax(0, 1fr)' }}>
+        <div style={{ ...rootFrame, height: 'clamp(480px, calc(100dvh - 248px), 680px)', minHeight: 480, display: 'grid', gridTemplateRows: 'auto minmax(0, 1fr)' }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '10px 16px', borderBottom: `1px solid ${TONE.line}`, background: TONE.panelSolid }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flexWrap: 'wrap' }}>
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>

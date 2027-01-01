@@ -193,42 +193,121 @@ export default function SpatialHandControls({ onCommand, particles, onParticles,
     {/* Centred in the band between the stage toolbar and the bottom controls, so it never covers either; the band itself lets drags through.
         Below 1024px the pill would sit on the body itself; camera gestures are a large-screen aid, so it shows there only,
         except while the camera runs, when Stop must stay reachable. */}
-    <div className={`pointer-events-none absolute bottom-14 right-2 top-14 z-20 flex max-w-[min(14rem,70%)] flex-col items-end justify-center text-xs text-white${cameraActive ? '' : ' max-lg:hidden'}`} data-spatial-hand-controls="v1">
-      <div className="pointer-events-auto flex gap-1">
-        {cameraActive && <button type="button" className="min-h-11 rounded-lg border border-red-300/50 bg-black/85 px-3 font-semibold" onClick={stop}>Stop camera</button>}
-        <button type="button" aria-expanded={open} className="min-h-11 rounded-lg border border-cyan-300/40 bg-black/85 px-3 font-semibold" onClick={() => setOpen(!open)}>Spatial{status === 'live' ? ' · camera on' : ''}</button>
+    <div
+      data-pmd-unclamped="true"
+      className={`dark pointer-events-none absolute bottom-14 right-3 top-16 z-20 flex max-w-[min(17.5rem,78%)] flex-col items-end justify-start text-xs text-slate-100${cameraActive ? '' : ' max-lg:hidden'}`}
+      style={{ colorScheme: 'dark' }}
+      data-spatial-hand-controls="v1"
+    >
+      <div className="pointer-events-auto flex gap-1.5">
+        {cameraActive && <button type="button" data-pmd-native="true" className="min-h-10 cursor-pointer rounded-xl border border-rose-400/50 px-3 text-xs font-bold shadow-sm transition" style={{ backgroundColor: '#be123c', color: '#ffffff' }} onClick={stop}>Stop camera</button>}
+        <button
+          type="button"
+          data-pmd-native="true"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className="min-h-10 cursor-pointer rounded-xl border px-3.5 text-xs font-bold shadow-sm transition"
+          style={{
+            backgroundColor: open ? '#0b7a4b' : '#0a1019',
+            borderColor: open ? '#34d399' : 'rgba(148, 197, 255, 0.32)',
+            color: '#eef4ff',
+          }}
+        >
+          Spatial{status === 'live' ? ' · camera on' : ''}
+        </button>
       </div>
       {/* Collapsing keeps the camera and preview mounted so gestures run with the body unobstructed; Stop stays visible. */}
-      <div hidden={!open} className="pointer-events-auto mt-1 min-h-0 max-h-[26rem] space-y-2 overflow-auto rounded-lg border border-white/20 bg-black/95 p-2">
-        <p>Optional camera gestures. No headset. This is a visual reference, not a clinical measurement or surgical control.</p>
+      <div hidden={!open}
+        className="pointer-events-auto mt-2 min-h-0 max-h-[min(27rem,calc(100%-3.5rem))] w-full space-y-2.5 overflow-y-auto rounded-2xl border border-white/15 bg-[#090e16]/95 p-3 text-slate-100 shadow-2xl"
+        style={{ colorScheme: 'dark' }}
+      >
+        <p className="text-[11px] leading-relaxed text-slate-300">
+          Optional camera gestures. No headset. Visual reference only, never clinical measurement or control.
+        </p>
         {/* Start only: the band above owns the one Stop control. */}
-        {!cameraActive && <button type="button" className="min-h-11 w-full rounded border border-white/30 px-2" onClick={() => void start()}>Start camera</button>}
-        <video ref={videoRef} muted playsInline className={status === 'live' ? 'w-full rounded [transform:scaleX(-1)]' : 'hidden'} aria-label="Local mirrored camera preview" />
-        <p role="status" aria-live="polite">{message}</p>
-        <label className="block">Atlas appearance
-          <select value={representation} className="block min-h-11 w-full rounded bg-neutral-900 p-1" onChange={e => onRepresentation(e.target.value as AtlasRepresentation)}>
+        {!cameraActive && (
+          <button
+            type="button"
+            data-pmd-native="true"
+            onClick={() => void start()}
+            className="min-h-10 w-full cursor-pointer rounded-xl px-3 text-xs font-bold shadow-xs transition hover:opacity-95"
+            style={{ backgroundColor: '#00a857', color: '#ffffff' }}
+          >
+            Start camera
+          </button>
+        )}
+        <video ref={videoRef} muted playsInline className={status === 'live' ? 'w-full rounded-xl [transform:scaleX(-1)]' : 'hidden'} aria-label="Local mirrored camera preview" />
+        {message && <p role="status" aria-live="polite" className="text-[11px] font-medium text-cyan-200">{message}</p>}
+        <label className="block text-[11px] font-semibold text-slate-300">
+          Atlas appearance
+          <select
+            value={representation}
+            onChange={e => onRepresentation(e.target.value as AtlasRepresentation)}
+            className="mt-1 block min-h-10 w-full rounded-xl border border-white/15 bg-[#101826] px-2.5 text-xs font-semibold text-slate-100"
+          >
             <option value="surface">Anatomical surface</option>
             <option value="cyan">Transparent cyan surface</option>
             <option value="wireframe">Mesh wireframe</option>
           </select>
         </label>
-        <label className="block">Exploded view · {Math.round(unfold * 100)}%
-          <input aria-label="Exploded view" type="range" min={0} max={1} step={0.01}
-            value={unfold} onChange={e => onUnfold(Number(e.target.value))} className="block w-full" />
+        <label className="block text-[11px] font-semibold text-slate-300">
+          <span className="flex justify-between">
+            <span>Exploded view</span>
+            <span className="tabular-nums text-cyan-300">{Math.round(unfold * 100)}%</span>
+          </span>
+          <input
+            aria-label="Exploded view"
+            type="range"
+            min={0}
+            max={1}
+            step={0.01}
+            value={unfold}
+            onChange={e => onUnfold(Number(e.target.value))}
+            className="mt-1 block w-full cursor-pointer"
+            style={{ accentColor: '#22d3ee', colorScheme: 'dark' }}
+          />
         </label>
-        <label className="block">Gesture mode
-          <select value={mode} className="mt-1 min-h-11 w-full rounded bg-neutral-900 p-1" onChange={e => setMode(e.target.value as Mode)}>
+        <label className="block text-[11px] font-semibold text-slate-300">
+          Gesture mode
+          <select
+            value={mode}
+            onChange={e => setMode(e.target.value as Mode)}
+            className="mt-1 block min-h-10 w-full rounded-xl border border-white/15 bg-[#101826] px-2.5 text-xs font-semibold text-slate-100"
+          >
             <option value="orbit">Pinch and drag / two-hand zoom</option>
             <option value="select">Open then pinch to inspect</option>
             <option value="unfold">Two-hand exploded view</option>
             <option value="particles">Two-hand particle spread</option>
           </select>
         </label>
-        <label className="flex min-h-11 items-center gap-2"><input type="checkbox" checked={particles !== null} onChange={e => onParticles(e.target.checked ? 0 : null)} /> Atlas particle overlay</label>
-        {particles !== null && <label className="block">Particle spread
-          <input aria-label="Particle spread" type="range" min={0} max={1} step={0.01} value={particles} className="block w-full" onChange={e => onParticles(Number(e.target.value))} />
-        </label>}
-        <p className="text-neutral-300">Particles are sampled from visible reference geometry; spread is illustrative, not tissue deformation or CFD.</p>
+        <label className="flex min-h-10 cursor-pointer items-center gap-2 text-xs font-semibold text-slate-200">
+          <input
+            type="checkbox"
+            checked={particles !== null}
+            onChange={e => onParticles(e.target.checked ? 0 : null)}
+            style={{ accentColor: '#22d3ee', colorScheme: 'dark' }}
+          />
+          <span>Atlas particle overlay</span>
+        </label>
+        {particles !== null && (
+          <label className="block text-[11px] font-semibold text-slate-300">
+            Particle spread
+            <input
+              aria-label="Particle spread"
+              type="range"
+              min={0}
+              max={1}
+              step={0.01}
+              value={particles}
+              onChange={e => onParticles(Number(e.target.value))}
+              className="mt-1 block w-full cursor-pointer"
+              style={{ accentColor: '#22d3ee', colorScheme: 'dark' }}
+            />
+          </label>
+        )}
+        <p className="text-[10px] leading-relaxed text-slate-400">
+          Particles are sampled from visible reference geometry; spread is illustrative, not tissue deformation or CFD.
+        </p>
       </div>
     </div>
     </>

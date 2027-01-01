@@ -459,6 +459,7 @@ export function BodyExposureLocalHub({
                 <button
                   key={item.id}
                   type="button"
+                  data-pmd-native="true"
                   aria-pressed={active}
                   onClick={() => {
                     if (tab === 'emv_pass' && item.id !== tab) stopScanner()
@@ -469,15 +470,15 @@ export function BodyExposureLocalHub({
                     minHeight: TOUCH,
                     padding: '0 14px',
                     borderRadius: 12,
-                    border: `1px solid ${active ? TONE.live : TONE.line}`,
-                    background: active ? TONE.active : TONE.raised,
-                    color: active ? TONE.onActive : TONE.text,
+                    border: `1px solid ${active ? 'rgba(34, 211, 238, 0.55)' : TONE.line}`,
+                    background: active ? 'rgba(6, 182, 212, 0.2)' : TONE.raised,
+                    color: active ? '#a5f3fc' : TONE.text,
                     fontSize: 12,
-                    fontWeight: 800,
+                    fontWeight: 700,
                     cursor: 'pointer',
                   }}
                 >
-                  <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" style={{ verticalAlign: 'middle', marginRight: 6 }}>
+                  <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round" style={{ verticalAlign: 'middle', marginRight: 6 }}>
                     <path d={item.icon} />
                   </svg>
                   {item.label}
@@ -486,14 +487,16 @@ export function BodyExposureLocalHub({
             })}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <div className="pmd-print-hide" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
             <button
               type="button"
+              data-pmd-native="true"
               onClick={() => void triggerQuickWearableConnect(setBleQuick)}
               disabled={bleQuick?.status === 'connecting'}
               data-testid="hub-auto-connect-wearable"
               style={{
                 ...primaryButton,
+                width: 'auto',
                 minHeight: TOUCH,
                 padding: '0 14px',
                 borderRadius: 12,
@@ -524,20 +527,21 @@ export function BodyExposureLocalHub({
               ]}
             />
           </div>
-          {bleQuick && (
-            <div style={{ width: '100%', fontSize: 11, fontWeight: 700, color: bleQuick.status === 'connected' ? TONE.liveText : TONE.dim }}>
-              {bleQuick.message}
-            </div>
-          )}
         </div>
       </div>
+
+      {bleQuick && (
+        <div style={{ marginTop: 8, fontSize: 11.5, fontWeight: 600, color: bleQuick.status === 'connected' ? TONE.liveText : TONE.dim }}>
+          {bleQuick.message}
+        </div>
+      )}
 
       {tab === 'vitality' && (
         <div style={{ marginTop: 14 }}>
           <InstrumentPanel
             markers={{ 'data-testid': 'vitality-instrument-panel' }}
             ariaLabel="Recorded vitals beside this body view"
-            style={{ borderBlock: 'none', paddingBlock: 0 }}
+            style={{ border: 'none', padding: 0, background: 'transparent' }}
             eyebrow={
               <span style={{ ...eyebrow, color: toneBadgeColor(vitality.statusTone) }}>{vitality.badge}</span>
             }
@@ -555,20 +559,25 @@ export function BodyExposureLocalHub({
               </a>
             }
             footer={
-              <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <p style={{ margin: 0, fontSize: 12, lineHeight: 1.45, color: TONE.dim }}>{vitality.summary}</p>
+              <div style={{ marginTop: 12, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                <p style={{ margin: 0, fontSize: 12, lineHeight: 1.45, color: TONE.dim, flex: '1 1 280px' }}>{vitality.summary}</p>
                 <a
                   href={vitality.actionHref}
                   data-testid="vitality-primary-action"
+                  data-pmd-native="true"
+                  className="pmd-print-hide"
                   style={{
                     ...subtleButton,
-                    minHeight: TOUCH,
+                    width: 'auto',
+                    minHeight: 38,
+                    padding: '0 14px',
                     display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                     textDecoration: 'none',
                     borderColor: TONE.lineStrong,
                     color: TONE.liveText,
+                    whiteSpace: 'nowrap',
                   }}
                 >
                   {vitality.actionLabel} →
@@ -583,7 +592,7 @@ export function BodyExposureLocalHub({
         <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ ...glass, padding: 14 }} data-testid="connected-devices-vault">
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
-              <div>
+              <div style={{ minWidth: 0 }}>
                 <div style={{ ...eyebrow, color: TONE.liveText }}>Connected Wearables ({connectedDevices.length})</div>
                 <div style={{ marginTop: 3, fontSize: 12, color: TONE.dim }}>
                   Pair watches, rings, or import Apple Health/WHOOP/Garmin files in Device Sync Hub.
@@ -591,13 +600,19 @@ export function BodyExposureLocalHub({
               </div>
               <a
                 href="#/sync"
+                data-pmd-native="true"
+                className="pmd-print-hide"
                 style={{
                   ...primaryButton,
-                  minHeight: TOUCH,
+                  width: 'auto',
+                  flexShrink: 0,
+                  minHeight: 40,
                   display: 'inline-flex',
                   alignItems: 'center',
                   textDecoration: 'none',
-                  padding: '0 14px',
+                  padding: '0 16px',
+                  fontSize: 13,
+                  whiteSpace: 'nowrap',
                 }}
               >
                 Open Device Sync Hub →
@@ -790,7 +805,7 @@ export function BodyExposureLocalHub({
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }} role="group" aria-label="Token pass variant">
+                <div className="pmd-print-hide" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }} role="group" aria-label="Token pass variant">
                   {([
                     { id: 'universal', label: 'Universal preview' },
                     { id: 'emergency', label: 'Emergency preview' },
@@ -801,18 +816,19 @@ export function BodyExposureLocalHub({
                       <button
                         key={variant.id}
                         type="button"
+                        data-pmd-native="true"
                         aria-pressed={active}
                         onClick={() => setEmvMode(variant.id)}
                         className="as-focus as-fade"
                         style={{
-                          minHeight: TOUCH,
+                          minHeight: 38,
                           padding: '0 12px',
                           borderRadius: 10,
-                          border: `1px solid ${active ? TONE.live : TONE.line}`,
-                          background: active ? TONE.active : TONE.raised,
-                          color: active ? TONE.onActive : TONE.text,
+                          border: `1px solid ${active ? 'rgba(34, 211, 238, 0.55)' : TONE.line}`,
+                          background: active ? 'rgba(6, 182, 212, 0.2)' : TONE.raised,
+                          color: active ? '#a5f3fc' : TONE.text,
                           fontSize: 12,
-                          fontWeight: 700,
+                          fontWeight: 600,
                           cursor: 'pointer',
                         }}
                       >
@@ -831,7 +847,11 @@ export function BodyExposureLocalHub({
                   </figure>
                 )}
                 <div style={{ flex: '1 1 240px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  {emvMode === 'wristband' && <Code128Svg value={emvPass.payloads.wristbandCode128} />}
+                  {emvMode === 'wristband' && (
+                    <div style={{ display: 'inline-flex', alignSelf: 'flex-start', padding: '8px 10px', borderRadius: 10, background: '#ffffff', border: '1px solid rgba(255,255,255,0.2)' }}>
+                      <Code128Svg value={emvPass.payloads.wristbandCode128} />
+                    </div>
+                  )}
                   <div style={{ fontSize: 11, fontVariantNumeric: 'tabular-nums', color: TONE.dim }}>
                     Wristband Code-128: <strong style={{ color: TONE.text }}>{emvPass.payloads.wristbandCode128}</strong>
                   </div>
@@ -849,7 +869,7 @@ export function BodyExposureLocalHub({
               </div>
 
               {/* QR Scanner & Verifier UI with clear device permission states */}
-              <div style={{ marginTop: 12, paddingTop: 12, borderTop: `1px solid ${TONE.line}` }}>
+              <div className="pmd-print-hide" style={{ marginTop: 12, paddingTop: 12, borderTop: `1px solid ${TONE.line}` }}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
                   <div>
                     <span style={{ fontSize: 12, fontWeight: 700, color: TONE.text }}>{tr('Medical token scanning & verification')}</span>
@@ -859,17 +879,19 @@ export function BodyExposureLocalHub({
                     {!scannerActive ? (
                       <button
                         type="button"
+                        data-pmd-native="true"
                         onClick={startScanner}
                         disabled={scannerStatus === 'requesting'}
-                        style={{ ...primaryButton, minHeight: TOUCH, padding: '0 14px', fontSize: 11, width: 'auto' }}
+                        style={{ ...primaryButton, minHeight: 38, padding: '0 14px', fontSize: 11.5, width: 'auto', display: 'inline-flex', alignItems: 'center', gap: 6 }}
                       >
                         📷 {tr('Open scanner camera')}
                       </button>
                     ) : (
                       <button
                         type="button"
+                        data-pmd-native="true"
                         onClick={stopScanner}
-                        style={{ ...subtleButton, minHeight: TOUCH, padding: '0 14px', fontSize: 11, borderColor: '#ef4444', color: '#ef4444' }}
+                        style={{ ...subtleButton, minHeight: 38, padding: '0 14px', fontSize: 11.5, borderColor: '#ef4444', color: '#ef4444' }}
                       >
                         ✕ {tr('Close camera')}
                       </button>

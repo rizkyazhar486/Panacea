@@ -115,7 +115,7 @@ export function LayerList({ layers, depth, mode, plan, overrides, onMode, onTogg
                 <span style={{ display: 'block', fontSize: 13, fontWeight: 700, color: state === 'Hidden' ? TONE.dim : TONE.text }}>{layer.label}</span>
                 <span style={{ display: 'block', fontSize: 11, color: TONE.faint, fontVariantNumeric: 'tabular-nums' }}>{state} · {formatLayerSize(layer.sizeBytes)}</span>
               </span>
-              <input type="checkbox" checked={wanted} onChange={() => onToggle(layer.id)} aria-label={`Show ${layer.label}`} className="as-focus" style={{ width: 24, height: 24, accentColor: TONE.live, cursor: 'pointer', flex: 'none' }} />
+              <input type="checkbox" checked={wanted} onChange={() => onToggle(layer.id)} aria-label={`Show ${layer.label}`} className="as-focus" style={{ width: 22, height: 22, accentColor: TONE.live, colorScheme: 'dark', cursor: 'pointer', flex: 'none' }} />
             </label>
           )
         })}

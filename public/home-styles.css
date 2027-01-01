@@ -1831,6 +1831,45 @@ html:not(.dark) .panacea-instrument-checkin:hover {
   background: #f0fdf4;
 }
 
+/* Explicit dark stages rendered inside a light page (e.g. Body Exposure Atlas & Local Hub) keep crisp dark contrast. */
+html:not(.dark) .dark .panacea-instrument-strip {
+  border-color: rgba(148, 197, 255, 0.16);
+  background: rgba(9, 14, 24, 0.72);
+  box-shadow: none;
+}
+
+html:not(.dark) .dark .panacea-instrument-head .panacea-instrument-date,
+html:not(.dark) .dark .panacea-signal-ring-kicker,
+html:not(.dark) .dark .panacea-signal-ring-meta,
+html:not(.dark) .dark .panacea-instrument-mini-label,
+html:not(.dark) .dark .panacea-instrument-unit {
+  color: #a9b9cf;
+}
+
+html:not(.dark) .dark .panacea-signal-ring,
+html:not(.dark) .dark .panacea-instrument-mini,
+html:not(.dark) .dark .panacea-instrument-checkin {
+  border-color: rgba(148, 197, 255, 0.16);
+  background: #0a1019;
+  color: #eef4ff;
+  box-shadow: none;
+}
+
+html:not(.dark) .dark .panacea-signal-ring-track {
+  stroke: rgba(148, 197, 255, 0.16);
+}
+
+html:not(.dark) .dark .panacea-signal-ring-value,
+html:not(.dark) .dark .panacea-instrument-mini-value {
+  color: #eef4ff;
+}
+
+html:not(.dark) .dark .panacea-instrument-mini:hover,
+html:not(.dark) .dark .panacea-instrument-checkin:hover {
+  border-color: rgba(0, 191, 99, 0.45);
+  background: #0f1b2d;
+}
+
 html:not(.dark) .pmd-superpage-launcher {
   border-color: rgba(0, 0, 0, 0.08);
   background: rgba(255, 255, 255, 0.94);

@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Prosa } from '../../components/Prosa'
-import { Card, SectionTitle, Field, inputClass, Badge, SearchableSelect } from '../../components/ui'
+import { Field, inputClass, Badge, SearchableSelect } from '../../components/ui'
 import { IconActivity, IconRun, IconHeart, IconChartUp, IconTimer } from '../../components/icons'
 import { getDemo, setDemo, hasHealth, pushBiometrics } from '../../lib/profile'
 import { PrefillBadge } from '../../components/HealthSnapshot'
@@ -294,6 +293,17 @@ const RED_FLAGS = [
   { id: 'heart_history', label: '🩺 History of heart disease / high blood pressure' },
 ]
 
+const pillCls = (active: boolean, tone: 'emerald' | 'rose' = 'emerald') =>
+  `cursor-pointer rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+    active
+      ? tone === 'rose'
+        ? 'border-rose-600 bg-rose-600 text-white shadow-2xs'
+        : 'border-emerald-700 bg-emerald-700 text-white shadow-2xs dark:border-emerald-500 dark:bg-emerald-600'
+      : 'border-black/10 bg-slate-100/80 text-slate-700 hover:bg-slate-200/70 dark:border-white/12 dark:bg-white/[0.06] dark:text-slate-200 dark:hover:bg-white/[0.12]'
+  }`
+
+type CoachTab = 'plan' | 'cooper' | 'troubleshoot'
+
 function RunnerCoach() {
   const demo = getDemo()
   const [km, setKm] = useState(0)
@@ -307,21 +317,23 @@ function RunnerCoach() {
   // Cooper goal countdown (generic default — the standard "good" adult mark).
   const [targetM, setTargetM] = useState(2400)
   const [months, setMonths] = useState(6)
+  const [coachTab, setCoachTab] = useState<CoachTab>('plan')
   function updAge(v: number) { setAge(v); setDemo({ age: v }) }
   function updSex(v: 'M' | 'F') { setG(v); setDemo({ sex: v }) }
 
-  const speedMperMin = km > 0 && min > 0 ? (km * 1000) / min : 0
-  const runPaceSec = km > 0 ? (min * 60) / km : 0
-  const vo2atRun = vo2AtPace(speedMperMin)
-  const vo2max = effort ? vo2atRun / EFFORT_FRAC[effort] : 0
+  const hasRunInput = km > 0 && min > 0
+  const speedMperMin = hasRunInput ? (km * 1000) / min : 0
+  const runPaceSec = hasRunInput ? (min * 60) / km : 0
+  const vo2atRun = hasRunInput ? vo2AtPace(speedMperMin) : 0
+  const vo2max = hasRunInput && effort ? vo2atRun / EFFORT_FRAC[effort] : 0
   const cat = vo2max > 0 ? vo2Category(vo2max, age, g) : null
 
   // Velocity at VO₂max → 5K-equivalent pace → Daniels-style zones.
-  const vVo2 = (vo2max - 3.5) / 0.2 // m/min
+  const vVo2 = vo2max > 3.5 ? (vo2max - 3.5) / 0.2 : 0 // m/min
   // Kecepatan 5 km kira-kira 4% lebih lambat dari vVO2max (Daniels, Daniels'
   // Running Formula) — perkiraan kasar, bukan hasil uji lapangan.
-  const pace5kSec = vVo2 > 0 ? (1000 / vVo2) * 60 * 1.04 : 0
-  const zone = (deltaSec: number) => fmtPace(pace5kSec + deltaSec)
+  const pace5kSec = hasRunInput && vVo2 > 0 ? (1000 / vVo2) * 60 * 1.04 : 0
+  const zone = (deltaSec: number) => (hasRunInput && pace5kSec > 0 ? fmtPace(pace5kSec + deltaSec) : '—')
 
   // Level from honest continuous-run ability.
   const level: 0 | 1 | 2 = cont === 'u1' || cont === 'm1_5' ? 0 : cont === 'm5_15' ? 1 : 2
@@ -329,10 +341,12 @@ function RunnerCoach() {
 
   // Cooper goal realism.
   const targetVo2 = cooperVo2(targetM)
-  const gainNeeded = targetVo2 - vo2max
+  const gainNeeded = vo2max > 0 ? targetVo2 - vo2max : 0
   const monthsNeeded = gainNeeded > 0 ? gainNeeded / 1.2 : 0 // ~1.2 ml/kg/mo aggressive-beginner
-  const verdict = gainNeeded <= 0
-    ? { l: 'Already achieved 🎉', tone: 'brand' as const, d: 'Your estimate is already above the target — focus on maintaining it & sharpening your test pacing.' }
+  const verdict = vo2max <= 0
+    ? { l: 'Run needed for estimate', tone: 'neutral' as const, d: `Target 12-min Cooper ${targetM}m ≈ VO₂max ${targetVo2.toFixed(0)}. Enter your last run above to compare current vs. target capacity.` }
+    : gainNeeded <= 0
+    ? { l: 'Already achieved', tone: 'brand' as const, d: 'Your estimate is already above the target — focus on maintaining it & sharpening your test pacing.' }
     : monthsNeeded <= months
     ? { l: 'Realistic', tone: 'brand' as const, d: `Needs ~${monthsNeeded.toFixed(1)} months; you have ${months}. Consistency = very doable.` }
     : monthsNeeded <= months * 1.4
@@ -340,206 +354,266 @@ function RunnerCoach() {
     : { l: 'Very aggressive', tone: 'critical' as const, d: `Needs ~${monthsNeeded.toFixed(1)} months. Chasing ${targetM}m in ${months} months risks injury. A target of ~${Math.round((vo2max + months * 1.2) * 44.73 + 504.9)}m is safer.` }
 
   return (
-    <Card className="!p-5">
-      <SectionTitle icon={<IconRun size={20} />} title="Personal Running Coach" subtitle="Enter your last run — get a real VO₂max, personal pace zones and a plan that makes sense" />
-      <BatasKlaimKesehatan permukaan="performance.training-plan" />
-
-      {/* Safety red-flag screen — a duty-of-care gate before intense running. */}
-      <div className="mt-2 rounded-2xl border border-rose-200 bg-rose-50 p-3">
-        <div className="text-xs font-extrabold text-rose-700">🛡️ Safety Screening (answer honestly before intense running)</div>
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {RED_FLAGS.map((f) => (
-            <button key={f.id} onClick={() => setFlags((x) => x.includes(f.id) ? x.filter((y) => y !== f.id) : [...x, f.id])}
-              className={'rounded-full px-3 py-1.5 text-[11px] font-bold ' + (flags.includes(f.id) ? 'bg-rose-500 text-white' : 'bg-white text-neutral-500 border border-neutral-200')}>
-              {f.label}
-            </button>
-          ))}
-        </div>
-        {flags.length > 0 && (
-          <div className="mt-2 rounded-xl bg-white p-3 text-[11px] leading-relaxed text-rose-700">
-            <b>Hold off — see a doctor before high-intensity training or the Cooper Test.</b> The symptoms you flagged (especially dizziness/near-fainting or chest pain during exercise) should be evaluated (ECG + cardiac exam) to confirm it's safe. In the meantime, limit yourself to brisk walking and never train to the point of near-fainting.
-            <div className="mt-2"><a href="#/consult" className="font-bold underline">Consult a doctor</a> · <a href="#/hospitals" className="font-bold underline">Nearest facility</a></div>
-          </div>
-        )}
-      </div>
-
-      {/* Honest current ability */}
-      <div className="mt-3">
-        <div className="text-xs font-semibold uppercase tracking-wide text-neutral-500">How long can you run CONTINUOUSLY without stopping?</div>
-        <div className="mt-1.5 grid grid-cols-2 gap-1.5 sm:grid-cols-5">
-          {([['u1', '<1 min'], ['m1_5', '1-5 min'], ['m5_15', '5-15 min'], ['m15_30', '15-30 min'], ['m30p', '30+ min']] as const).map(([k, l]) => (
-            <button key={k} onClick={() => setCont(k)} className={'rounded-xl py-2 text-xs font-bold ' + (cont === k ? 'bg-brand text-white' : 'bg-neutral-100 text-neutral-500')}>{l}</button>
-          ))}
-        </div>
-        <p className="mt-1 text-[10px] text-neutral-500">Answer honestly based on a comfortable easy run, not a sprint. This is what shapes your plan.</p>
-      </div>
-
-      <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Field label="Distance (km)"><input className={inputClass} type="number" step={0.1} value={km || ''} placeholder="e.g. 3" onChange={(e) => setKm(+e.target.value)} /></Field>
-        <Field label="Time (minutes)"><input className={inputClass} type="number" value={min || ''} placeholder="e.g. 25" onChange={(e) => setMin(+e.target.value)} /></Field>
-        <Field label="How hard did it feel?">
-          <SearchableSelect className={inputClass} value={effort} onChange={(e) => setEffort(e.target.value as typeof effort)}>
-            <option value="easy">Easy (can still hold a conversation)</option>
-            <option value="moderate">Moderate (fairly hard)</option>
-            <option value="hard">All-out (maximal)</option>
-          </SearchableSelect>
-        </Field>
-        <Field label="Age / Sex">
-          <div className="flex gap-1">
-            <input className={inputClass + ' w-14'} type="number" value={age} onChange={(e) => updAge(+e.target.value)} />
-            <SearchableSelect className={inputClass} value={g} onChange={(e) => updSex(e.target.value as 'M' | 'F')}><option value="M">M</option><option value="F">F</option></SearchableSelect>
-          </div>
-        </Field>
-      </div>
-
-      {/* Honest VO2max */}
-      <div className="mt-3 rounded-2xl bg-ink p-4 text-white">
-        <div className="flex items-end justify-between">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
+      {/* Left: Inputs & Screening */}
+      <section className="pmd-surface-card space-y-4 p-5 lg:col-span-5">
+        <div className="flex items-center gap-2.5 border-b border-black/10 pb-3 dark:border-white/10">
+          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+            <IconRun size={17} />
+          </span>
           <div>
-            <div className="text-[10px] font-semibold uppercase tracking-wide text-ink/50">Your Estimated VO₂max</div>
-            <div className="text-3xl font-extrabold text-brand">{vo2max > 0 ? vo2max.toFixed(0) : '—'}<span className="ml-1 text-sm text-ink/50">ml/kg/min</span></div>
-            <div className="text-[10px] text-ink/50">this run's pace: {fmtPace(runPaceSec)}/km · O₂ at that pace {vo2atRun.toFixed(0)}</div>
+            <h3 className="text-base font-extrabold text-slate-900 dark:text-white">Personal Running Coach</h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">VO₂max estimate, pace zones &amp; safe run progression</p>
           </div>
-          {cat && <Badge tone={cat.tone}>{cat.label}</Badge>}
         </div>
-        <p className="mt-2 text-[11px] leading-relaxed text-ink/80">
-          {effort === 'easy'
-            ? '⚠️ Because this was an EASY run, your actual VO₂max is FAR higher than simply converting this pace to a Cooper Test. Easy runs are SUPPOSED to feel slow — that\'s the correct principle (80% of training should be easy).'
-            : effort === 'moderate'
-            ? 'Calculated from moderate effort, adjusted to an estimated VO₂max. For an exact number, do an all-out 12-minute test.'
-            : 'Great — this was maximal effort, so the estimate is most accurate. This is equivalent to a true Cooper Test.'}
-        </p>
-      </div>
 
-      {/* Encouraging reframe */}
-      {vo2max > 0 && (
-        <div className="mt-3 rounded-xl bg-brand-50 p-3 text-[12px] leading-relaxed text-brand-dark">
-          💚 <b>An honest perspective:</b> {km >= 1 ? `being able to run ${km} km continuously already puts you ahead of the majority of people who can't run 1 km. ` : ''}
-          VO₂max is the <b>most trainable</b> capacity — beginners commonly gain <b>15-30% in 8-12 weeks</b> of structured training.
-          Don't compare your <i>easy</i> run to someone else's <i>race</i> pace; that's apples to oranges.
-        </div>
-      )}
-
-      {/* Personal pace zones */}
-      {pace5kSec > 0 && (
-        <div className="mt-3">
-          <div className="text-xs font-bold uppercase tracking-wide text-neutral-500">Your Personal Pace Zones (min/km)</div>
-          <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {[
-              ['Recovery', zone(105), 'very easy'],
-              ['Easy / Zone 2', zone(85), '80% of training here'],
-              ['Long run', zone(70), 'endurance'],
-              ['Tempo / Threshold', zone(22), '"comfortably hard"'],
-              ['Interval / VO₂max', zone(0), 'raises the ceiling'],
-              ['Fast / Strides', zone(-12), '15-20 sec explosive'],
-            ].map(([l, p, d]) => (
-              <div key={l} className="rounded-xl border border-neutral-100 p-2.5">
-                <div className="text-[10px] font-bold text-neutral-500">{l}</div>
-                <div className="text-base font-extrabold text-brand-dark">{p}</div>
-                <div className="text-[10px] text-neutral-500">{d}</div>
-              </div>
+        {/* Honest continuous-run ability */}
+        <div>
+          <div className="text-xs font-bold text-slate-800 dark:text-slate-200">Continuous easy-run ability</div>
+          <div className="mt-2 grid grid-cols-3 gap-1.5 sm:grid-cols-5">
+            {([['u1', '<1 min'], ['m1_5', '1–5m'], ['m5_15', '5–15m'], ['m15_30', '15–30m'], ['m30p', '30+m']] as const).map(([k, l]) => (
+              <button
+                key={k}
+                type="button"
+                data-pmd-native="true"
+                aria-pressed={cont === k}
+                onClick={() => setCont(k)}
+                className={`${pillCls(cont === k)} min-h-[38px] text-center`}
+              >
+                {l}
+              </button>
             ))}
           </div>
-          <p className="mt-1.5 text-[10px] text-neutral-500">Derived from your VO₂max (Jack Daniels method). Run easy runs in the Easy zone — going faster damages your aerobic base.</p>
+          <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+            Comfortable pace, not a sprint — this sets your weekly volume.
+          </p>
         </div>
-      )}
 
-      {/* Progressive plan for their level */}
-      <div className="mt-3">
-        <div className="text-xs font-bold uppercase tracking-wide text-neutral-500">8-Week Plan — Tailored to Your Level</div>
-        <div className="mt-2 space-y-2">
-          {(level === 0
-            ? [
-                { w: 'Week 1-2', d: 'Run-walk: run 1 min / walk 2 min × 8. 3×/week. Goal: get used to moving without injury.' },
-                { w: 'Week 3-4', d: 'Run 2 min / walk 1 min × 8. Add 1 brisk 30-min walking session.' },
-                { w: 'Week 5-6', d: 'Run 5 min / walk 1 min × 5. Start being able to run 10-15 min continuously.' },
-                { w: 'Week 7-8', d: 'Run continuously for 20-25 min easy. You are officially a runner!' },
-              ]
-            : level === 1
-            ? [
-                { w: 'Week 1-2', d: `3× easy runs of 20-30 min at ${zone(85)} pace. Focus on consistency, not speed.` },
-                { w: 'Week 3-4', d: 'Extend 1 easy run to 35-40 min. Add 4×20 sec strides at the end of 1 session.' },
-                { w: 'Week 5-6', d: `Add 1 short tempo session: 2×6 min at ${zone(22)} pace (2 min walk rest).` },
-                { w: 'Week 7-8', d: 'Retest: an all-out 12-minute run (true Cooper) — see how much your number jumps.' },
-              ]
-            : [
-                { w: 'Week 1-2', d: `Base: 3× easy ${zone(85)} (30-40 min) + 1 long run ${zone(70)} (45 min). All of it MUST feel easy.` },
-                { w: 'Week 3-4', d: `Add quality: 1× tempo 3×8 min @ ${zone(22)}. Keep easy runs easy.` },
-                { w: 'Week 5-6', d: `Raise VO₂max: 1× Norwegian 4×4 (4 min hard @ ${zone(0)} + 3 min jog) + 1 tempo. Long run 60 min.` },
-                { w: 'Week 7-8', d: 'Deload week 7 (−40%), then Week 8 all-out 12-minute test. Target gain of 1-3 ml/kg/min.' },
-              ])
-            .map((p) => (
-              <div key={p.w} className="flex gap-3 rounded-xl border border-neutral-100 p-3">
-                <span className="shrink-0 rounded-lg bg-brand-50 px-2 py-1 text-[10px] font-extrabold text-brand-dark">{p.w}</span>
-                <p className="text-[12px] leading-relaxed text-neutral-600">{p.d}</p>
-              </div>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Distance (km)">
+            <input className={inputClass} type="number" min={0} step={0.1} value={km || ''} placeholder="e.g. 3" onChange={(e) => setKm(+e.target.value)} />
+          </Field>
+          <Field label="Time (minutes)">
+            <input className={inputClass} type="number" min={0} value={min || ''} placeholder="e.g. 25" onChange={(e) => setMin(+e.target.value)} />
+          </Field>
+          <Field label="Perceived effort">
+            <SearchableSelect className={inputClass} value={effort} onChange={(e) => setEffort(e.target.value as typeof effort)}>
+              <option value="easy">Easy (conversational)</option>
+              <option value="moderate">Moderate (steady)</option>
+              <option value="hard">All-out (maximal)</option>
+            </SearchableSelect>
+          </Field>
+          <Field label="Age / Sex">
+            <div className="flex gap-1.5">
+              <input className={`${inputClass} w-16`} type="number" min={10} max={100} value={age} onChange={(e) => updAge(+e.target.value)} />
+              <SearchableSelect className={inputClass} value={g} onChange={(e) => updSex(e.target.value as 'M' | 'F')}><option value="M">M</option><option value="F">F</option></SearchableSelect>
+            </div>
+          </Field>
+        </div>
+
+        <details className="rounded-xl border border-rose-500/25 bg-rose-50/75 px-3.5 py-2.5 dark:border-rose-400/25 dark:bg-rose-950/25" open={flags.length > 0}>
+          <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-bold text-rose-700 dark:text-rose-300">
+            <span>Safety Screening ({flags.length} flagged)</span>
+            <span aria-hidden className="text-[11px]">{flags.length ? 'Alert' : 'Optional ▾'}</span>
+          </summary>
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            {RED_FLAGS.map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                data-pmd-native="true"
+                aria-pressed={flags.includes(f.id)}
+                onClick={() => setFlags((x) => x.includes(f.id) ? x.filter((y) => y !== f.id) : [...x, f.id])}
+                className={pillCls(flags.includes(f.id), 'rose')}
+              >
+                {f.label}
+              </button>
             ))}
-        </div>
-        <p className="mt-2 text-[11px] leading-relaxed text-neutral-500">
-          {canRunCont
-            ? '🎯 The golden recipe for raising your VO₂max: 80% easy running + 20% hard (Norwegian 4×4 & tempo), strength 2×/week, sleep 7-9 hours. Patience beats intensity.'
-            : 'Start with run-walk — this is the PROVEN & safest approach for beginners. Don\'t rush; consistency 3×/week matters far more than speed.'}
-        </p>
-      </div>
-
-      {/* Symptom troubleshooting — the exact things that go wrong for beginners */}
-      <div className="mt-4">
-        <div className="text-xs font-bold uppercase tracking-wide text-neutral-500">Fixing Common Complaints While Running</div>
-        <div className="mt-2 grid gap-2 sm:grid-cols-2">
-          {[
-            { s: '🦵 Calves sore/tight from the start', d: 'You\'re landing on your toes / running too fast. Fix: 5-min walking warm-up + ankle circles; land MIDFOOT right under the hips; slow down. Strengthen calves: calf raise 3×15, 3×/week. Increase distance by at most +10%/week.' },
-            { s: '🫁 Quickly out of breath (300m)', d: 'You started too fast → straight into anaerobic. Fix: start VERY slow — talk test: if you can\'t say a full sentence, SLOW DOWN or walk. Rhythmic breathing (inhale 2-3 steps, exhale 2-3 steps).' },
-            { s: '😵 Dizzy/unsteady (500m)', d: '⚠️ Never push to this point. It can come from overbreathing, low blood sugar, dehydration — BUT must be checked by a doctor first (could be heart-related). Meanwhile: only brisk walking, stay hydrated, eat 1-2 hours before.' },
-            { s: '🎽 Get tired fast even at short distances', d: 'The aerobic base hasn\'t been built yet — that\'s NORMAL & improves quickly. Run-walk 3×/week for 3-4 weeks will dramatically change your endurance.' },
-          ].map((x) => (
-            <div key={x.s} className="rounded-xl border border-neutral-100 p-3">
-              <div className="text-xs font-extrabold">{x.s}</div>
-              <p className="mt-1 text-[11px] leading-relaxed text-neutral-500">{x.d}</p>
+          </div>
+          {flags.length > 0 && (
+            <div className="mt-2.5 rounded-xl bg-white p-3 text-xs leading-relaxed text-rose-700 dark:bg-black/40 dark:text-rose-200">
+              <b>Hold off — see a doctor before high-intensity training or the Cooper Test.</b>{' '}
+              Dizziness, chest pain, or palpitations need cardiac evaluation first. Limit yourself to brisk walking meantime.
+              <div className="mt-1.5"><a href="#/consult" className="font-bold underline">Consult a doctor</a> · <a href="#/hospitals" className="font-bold underline">Nearest facility</a></div>
             </div>
-          ))}
-        </div>
-      </div>
+          )}
+        </details>
+      </section>
 
-      {/* Cooper goal countdown */}
-      <div className="mt-4 rounded-2xl border border-brand/20 bg-brand-50 p-4">
-        <div className="text-xs font-extrabold text-brand-dark">🎯 Your Cooper Test Target</div>
-        <div className="mt-2 grid grid-cols-2 gap-3">
-          <Field label="Target distance (m)"><input className={inputClass} type="number" value={targetM} onChange={(e) => setTargetM(+e.target.value)} /></Field>
-          <Field label="Time available (months)"><input className={inputClass} type="number" value={months} onChange={(e) => setMonths(+e.target.value)} /></Field>
-        </div>
-        <div className="mt-2 flex items-center gap-2">
-          <Badge tone={verdict.tone}>{verdict.l}</Badge>
-          <span className="text-[11px] text-neutral-500">Target ≈ VO₂max {targetVo2.toFixed(0)} · You currently ≈ {vo2max.toFixed(0)}</span>
-        </div>
-        <p className="mt-1.5 text-[11px] leading-relaxed text-neutral-600">{verdict.d}</p>
-        <div className="mt-3 space-y-1.5">
-          {[
-            { m: 'Month 1', d: canRunCont ? 'Aerobic base: run-walk → continuous easy runs of 30 min. No hard sessions. Strengthen calves & core.' : 'Run-walk (run 1-2 min/walk 1-2 min). Goal: run 10 min continuously. See a doctor if there are symptoms.' },
-            { m: 'Month 2', d: 'Build volume: 3-4× easy runs, 1 long run gradually increasing. Add 4×20 sec strides. Easy MUST feel easy.' },
-            { m: 'Month 3', d: 'Start threshold work: 1× tempo/week. Trial 12-minute test #1 — measure progress without pressure.' },
-            { m: 'Month 4', d: 'Raise VO₂max: 1× Norwegian 4×4/week + 1 tempo + 2 easy + 1 long. Strength 2×.' },
-            { m: 'Month 5', d: 'Test-specific peak: intervals resembling Cooper pace (e.g. 6×3 min). Practice even pacing — don\'t sprint the start.' },
-            { m: 'Month 6 (January)', d: 'Weeks 1-2 taper (−40% volume, maintain intensity). Official Cooper Test. Strategy: 4 even laps, save energy for the final 2 minutes.' },
-          ].map((x) => (
-            <div key={x.m} className="flex gap-2 rounded-lg bg-white/70 p-2.5">
-              <span className="shrink-0 text-[10px] font-extrabold text-brand-dark">{x.m}</span>
-              <span className="text-[11px] leading-relaxed text-neutral-600">{x.d}</span>
+      {/* Right: Output Card & Focused Sub-tabs */}
+      <div className="space-y-4 lg:col-span-7">
+        <section className="rounded-2xl border border-black/10 bg-[#0b1016] p-5 text-white dark:border-white/12">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">Your Estimated VO₂max</div>
+              <div className="mt-1 text-3xl font-extrabold tabular-nums text-emerald-400">
+                {vo2max > 0 ? vo2max.toFixed(0) : '—'}
+                <span className="ml-1.5 text-sm font-semibold text-slate-400">ml/kg/min</span>
+              </div>
+              <div className="mt-1 text-xs text-slate-400">
+                {hasRunInput
+                  ? `Run pace ${fmtPace(runPaceSec)}/km · O₂ at pace ${vo2atRun.toFixed(0)}`
+                  : 'Enter distance & time from a recent run to calculate VO₂max and pace zones.'}
+              </div>
             </div>
-          ))}
-        </div>
-        <p className="mt-2 text-[10px] leading-relaxed text-neutral-500">
-          Cooper Test-day strategy: <b>don't sprint the start</b> (a fatal mistake). Split 4 even laps; if you still feel strong in the last 2 minutes, then empty the tank. Even pacing beats a fast start by 100-200m.
-        </p>
+            {cat && <Badge tone={cat.tone}>{cat.label}</Badge>}
+          </div>
+
+          {hasRunInput && (
+            <p className="mt-2.5 text-xs leading-relaxed text-slate-300">
+              {effort === 'easy'
+                ? 'Because this was an EASY run, true maximal VO₂max is higher than converting pace directly to a Cooper Test. Easy runs are meant to feel relaxed.'
+                : effort === 'moderate'
+                ? 'Adjusted from moderate effort to an estimated VO₂max. An all-out 12-minute Cooper test gives a direct maximal reading.'
+                : 'Calculated from maximal effort — closely reflects a true 12-minute Cooper Test.'}
+            </p>
+          )}
+
+          {hasRunInput && pace5kSec > 0 && (
+            <div className="mt-4 border-t border-white/10 pt-3.5">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Personal Pace Zones (min/km)</div>
+              <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {[
+                  ['Recovery', zone(105), 'very easy'],
+                  ['Easy / Zone 2', zone(85), '80% of volume'],
+                  ['Long run', zone(70), 'endurance'],
+                  ['Tempo / Threshold', zone(22), 'comfortably hard'],
+                  ['Interval / VO₂max', zone(0), 'raises ceiling'],
+                  ['Fast / Strides', zone(-12), '15–20 sec fast'],
+                ].map(([l, p, d]) => (
+                  <div key={l} className="rounded-xl border border-white/10 bg-white/[0.04] p-2.5">
+                    <div className="text-[10px] font-bold text-slate-400">{l}</div>
+                    <div className="mt-0.5 text-base font-extrabold tabular-nums text-emerald-300">{p}</div>
+                    <div className="text-[10px] text-slate-400">{d}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+
+        <section className="pmd-surface-card space-y-4 p-5">
+          <div className="pmd-surface-grouped inline-flex flex-wrap gap-1 p-1" role="tablist" aria-label="Running coach guidance">
+            {([
+              ['plan', '8-Week Plan'],
+              ['cooper', 'Cooper Target'],
+              ['troubleshoot', 'Common Complaints'],
+            ] as const).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={coachTab === id}
+                data-pmd-native="true"
+                onClick={() => setCoachTab(id)}
+                className={`min-h-[36px] cursor-pointer rounded-xl px-3.5 text-xs font-bold transition ${
+                  coachTab === id
+                    ? 'bg-white text-slate-900 shadow-xs dark:bg-neutral-800 dark:text-white'
+                    : 'bg-transparent text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {coachTab === 'plan' && (
+            <div className="space-y-2.5">
+              {(level === 0
+                ? [
+                    { w: 'Week 1–2', d: 'Run-walk: run 1 min / walk 2 min × 8 (3×/week). Focus on pain-free rhythm.' },
+                    { w: 'Week 3–4', d: 'Run 2 min / walk 1 min × 8, plus 1 brisk 30-min walking session.' },
+                    { w: 'Week 5–6', d: 'Run 5 min / walk 1 min × 5 toward 10–15 min continuous running.' },
+                    { w: 'Week 7–8', d: 'Run continuously for 20–25 min at an easy conversational pace.' },
+                  ]
+                : level === 1
+                ? [
+                    { w: 'Week 1–2', d: `3× easy runs of 20–30 min at ${zone(85)} pace. Focus on consistency.` },
+                    { w: 'Week 3–4', d: 'Extend 1 easy run to 35–40 min and add 4×20 sec strides once weekly.' },
+                    { w: 'Week 5–6', d: `Add 1 short tempo session: 2×6 min at ${zone(22)} pace (2 min walk rest).` },
+                    { w: 'Week 7–8', d: 'Retest with a paced 12-minute Cooper run to track improvement.' },
+                  ]
+                : [
+                    { w: 'Week 1–2', d: `Base: 3× easy ${zone(85)} (30–40 min) + 1 long run ${zone(70)} (45 min).` },
+                    { w: 'Week 3–4', d: `Add quality: 1× tempo 3×8 min @ ${zone(22)} while keeping easy days light.` },
+                    { w: 'Week 5–6', d: `VO₂max block: 1× Norwegian 4×4 (@ ${zone(0)} + 3 min jog) + 1 tempo. Long run 60 min.` },
+                    { w: 'Week 7–8', d: 'Deload Week 7 (−40%), then Week 8 all-out 12-minute Cooper test.' },
+                  ])
+                .map((p) => (
+                  <div key={p.w} className="pmd-surface-grouped flex items-start gap-3 rounded-xl p-3">
+                    <span className="shrink-0 rounded-lg bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">{p.w}</span>
+                    <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">{p.d}</p>
+                  </div>
+                ))}
+              <div className="text-xs text-slate-500 dark:text-slate-400">
+                {canRunCont
+                  ? 'Golden VO₂max ratio: 80% easy running + 20% hard (Norwegian 4×4 & tempo), 2× strength, 7–9h sleep.'
+                  : 'Start with run-walk 3×/week — consistency matters far more than speed.'}
+              </div>
+            </div>
+          )}
+
+          {coachTab === 'cooper' && (
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Target distance (m)"><input className={inputClass} type="number" value={targetM} onChange={(e) => setTargetM(+e.target.value)} /></Field>
+                <Field label="Time available (months)"><input className={inputClass} type="number" value={months} onChange={(e) => setMonths(+e.target.value)} /></Field>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone={verdict.tone}>{verdict.l}</Badge>
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  Target ≈ VO₂max {targetVo2.toFixed(0)}{vo2max > 0 ? ` · Current ≈ ${vo2max.toFixed(0)}` : ''}
+                </span>
+              </div>
+              <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">{verdict.d}</p>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {[
+                  { m: 'Month 1', d: canRunCont ? 'Build 30-min continuous easy base; strengthen calves & core.' : 'Run-walk 1–2 min intervals toward 10 min continuous.' },
+                  { m: 'Month 2', d: '3–4× easy runs + progressive long run + 4×20s strides.' },
+                  { m: 'Month 3', d: 'Add 1× weekly tempo + low-pressure 12-min trial #1.' },
+                  { m: 'Month 4', d: '1× Norwegian 4×4 + 1× tempo + 2× easy + 1× long + 2× strength.' },
+                  { m: 'Month 5', d: 'Cooper-pace intervals (e.g. 6×3 min) with even pacing.' },
+                  { m: 'Month 6', d: 'Taper (−40% volume), then official 4-even-lap Cooper test.' },
+                ].map((x) => (
+                  <div key={x.m} className="pmd-surface-grouped rounded-xl p-2.5 text-xs">
+                    <span className="font-bold text-emerald-700 dark:text-emerald-300">{x.m}: </span>
+                    <span className="text-slate-600 dark:text-slate-300">{x.d}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {coachTab === 'troubleshoot' && (
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {[
+                { s: 'Calves sore / tight early', d: 'Slow down, warm up 5 min, land midfoot under hips, add calf raises 3×15.' },
+                { s: 'Out of breath quickly (300m)', d: 'Started too fast — use the conversational talk test and rhythmic breathing.' },
+                { s: 'Dizzy / unsteady (500m)', d: 'Stop intense effort and get checked by a doctor first; limit to brisk walking meantime.' },
+                { s: 'Fatigue at short distance', d: 'Aerobic base builds rapidly over 3–4 weeks of consistent 3×/week run-walk.' },
+              ].map((x) => (
+                <div key={x.s} className="pmd-surface-grouped rounded-xl p-3">
+                  <div className="text-xs font-bold text-slate-900 dark:text-white">{x.s}</div>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">{x.d}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
       </div>
-    </Card>
+    </div>
   )
 }
 
+type PlanSectionTab = 'schedule' | 'coach' | 'technique' | 'longevity'
+
 export function TrainingPlan() {
+  const [section, setSection] = useState<PlanSectionTab>('schedule')
   const [goal, setGoal] = useState<Goal>('Longevity (VO₂max + Strength)')
   const [level, setLevel] = useState<Level>('pemula')
   const [days, setDays] = useState(4)
   const [view, setView] = useState<'minggu' | 'bulan' | 'tahun'>('minggu')
+  const [selectedDay, setSelectedDay] = useState(0)
   const [vo2Now, setVo2Now] = useState(getDemo().vo2max ?? 0)
   const [cooper, setCooper] = useState(0)
   const [weightKg, setWeightKg] = useState(getDemo().weightKg)
@@ -551,220 +625,367 @@ export function TrainingPlan() {
   // 1,6 g/kg/hari: titik jenuh penambahan massa otot pada meta-analisis Morton
   // dkk. (2018), Br J Sports Med 52(6):376-84.
   const protein = Math.round(weightKg * 1.6)
+  const activeDayPlan = week[selectedDay]
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5 pb-24">
-      {/* Generator */}
-      <Card className="!p-5">
-        <SectionTitle icon={<IconActivity size={20} />} title="AI Training Planner" subtitle="A neatly structured program: schedule, reps, duration, rest, pace & technique" />
-        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
-          <div className="col-span-2 sm:col-span-1">
-            <Field label="Goal">
-              <SearchableSelect className={inputClass} value={goal} onChange={(e) => setGoal(e.target.value as Goal)}>
-                {GOALS.map((g) => <option key={g} value={g}>{g}</option>)}
-              </SearchableSelect>
-            </Field>
+    <div data-pmd-unclamped="true" className="mx-auto w-full max-w-6xl space-y-4 pb-16 text-slate-900 dark:text-white">
+      {/* Unified Header + Segmented Navigation (Apple Style) */}
+      <header className="pmd-surface-card flex flex-wrap items-center justify-between gap-4 p-4 sm:p-5">
+        <div className="flex items-center gap-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl border border-black/10 bg-emerald-50 text-emerald-700 dark:border-white/12 dark:bg-emerald-500/15 dark:text-emerald-300">
+            <IconActivity size={20} />
+          </span>
+          <div>
+            <h2 className="text-base font-extrabold tracking-tight text-slate-900 dark:text-white">AI Training Planner</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {goal} · {level === 'pemula' ? 'Beginner' : level === 'menengah' ? 'Intermediate' : 'Advanced'} · {days} days/wk
+            </p>
           </div>
-          <Field label="Level">
-            <SearchableSelect className={inputClass} value={level} onChange={(e) => setLevel(e.target.value as Level)}>
-              <option value="pemula">Beginner</option><option value="menengah">Intermediate</option><option value="lanjut">Advanced</option>
-            </SearchableSelect>
-          </Field>
-          <Field label="Training days/week">
-            <SearchableSelect className={inputClass} value={days} onChange={(e) => setDays(+e.target.value)}>
-              {[2, 3, 4, 5, 6].map((d) => <option key={d} value={d}>{d} days</option>)}
-            </SearchableSelect>
-          </Field>
         </div>
-        <div className="mt-3 flex gap-1.5">
-          {(['minggu', 'bulan', 'tahun'] as const).map((v) => (
-            <button key={v} onClick={() => setView(v)}
-              className={'flex-1 rounded-xl py-2 text-xs font-bold capitalize transition ' + (view === v ? 'bg-brand text-white' : 'bg-neutral-100 text-neutral-500')}>
-              {v === 'minggu' ? '📅 Week' : v === 'bulan' ? '🗓️ Month' : '📆 Year'}
-            </button>
-          ))}
+
+        <div className="flex flex-wrap items-center gap-3">
+          <nav
+            role="tablist"
+            aria-label="Training planner sections"
+            className="pmd-surface-grouped inline-flex max-w-full flex-wrap gap-1 p-1"
+          >
+            {([
+              ['schedule', 'Schedule'],
+              ['coach', 'Running Coach'],
+              ['technique', 'Technique'],
+              ['longevity', 'Longevity'],
+            ] as const).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={section === id}
+                data-pmd-native="true"
+                onClick={() => setSection(id)}
+                className={`min-h-[38px] cursor-pointer whitespace-nowrap rounded-xl px-3.5 text-xs font-bold transition ${
+                  section === id
+                    ? 'bg-white text-slate-900 shadow-xs dark:bg-neutral-800 dark:text-white'
+                    : 'bg-transparent text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </nav>
+          <BatasKlaimKesehatan permukaan="performance.training-plan" />
         </div>
-      </Card>
+      </header>
 
-      {/* Personal Running Coach — accurate VO₂max + pace zones + plan */}
-      <RunnerCoach />
-
-      {/* Movement technique videos (Higgsfield) */}
-      <Card className="!p-5">
-        <SectionTitle icon={<IconRun size={20} />} title="Movement Technique Videos" subtitle="Examples of how to perform the movement with good form" />
-        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          {TECHNIQUE_VIDEOS.map((v) => (
-            <div key={v.label} className="overflow-hidden rounded-2xl border border-neutral-100">
-              <video src={v.url} autoPlay muted loop playsInline preload="metadata" className="aspect-square w-full object-cover" />
-              <div className="p-2.5">
-                <div className="text-xs font-extrabold">{v.label}</div>
-                <div className="mt-0.5 text-[10px] leading-relaxed text-neutral-500">{v.cue}</div>
+      {/* Tab 1: Schedule (Master-Detail 2 Columns) */}
+      {section === 'schedule' && (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
+          <aside className="pmd-surface-card space-y-4 p-5 lg:col-span-4">
+            <div className="space-y-3">
+              <Field label="Goal">
+                <SearchableSelect className={inputClass} value={goal} onChange={(e) => setGoal(e.target.value as Goal)}>
+                  {GOALS.map((g) => <option key={g} value={g}>{g}</option>)}
+                </SearchableSelect>
+              </Field>
+              <div className="grid grid-cols-2 gap-2.5">
+                <Field label="Level">
+                  <SearchableSelect className={inputClass} value={level} onChange={(e) => setLevel(e.target.value as Level)}>
+                    <option value="pemula">Beginner</option>
+                    <option value="menengah">Intermediate</option>
+                    <option value="lanjut">Advanced</option>
+                  </SearchableSelect>
+                </Field>
+                <Field label="Days / week">
+                  <SearchableSelect className={inputClass} value={days} onChange={(e) => setDays(+e.target.value)}>
+                    {[2, 3, 4, 5, 6].map((d) => <option key={d} value={d}>{d} days</option>)}
+                  </SearchableSelect>
+                </Field>
               </div>
             </div>
-          ))}
-        </div>
-      </Card>
 
-      {/* Weekly calendar */}
-      {view === 'minggu' && (
-        <div className="space-y-3">
-          {DOW.map((d, i) => {
-            const p = week[i]
-            return (
-              <Card key={d} className={'!p-4 ' + (p ? '' : 'opacity-60')}>
-                <div className="flex items-center justify-between">
-                  <div className="text-xs font-black uppercase tracking-wide text-neutral-500">{d}</div>
-                  {p ? <Badge tone="brand">{p.emoji} {p.title}</Badge> : <Badge tone="neutral">Rest</Badge>}
-                </div>
-                {p && (
-                  <>
-                    <div className="mt-1 text-[11px] font-semibold text-brand-dark">{p.focus}</div>
-                    <div className="mt-2 space-y-2">
-                      {p.items.map((ex) => {
-                        const img = techniqueImage(ex.name)
-                        return (
-                          <div key={ex.name} className="flex gap-2.5 rounded-xl bg-neutral-50 p-2.5">
-                            {img && (
-                              <img src={img} alt={`Technique: ${ex.name}`} loading="lazy"
-                                className="h-14 w-14 shrink-0 rounded-lg border border-neutral-200 bg-white object-cover" />
-                            )}
-                            <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center justify-between gap-1">
-                                <span className="text-xs font-bold">{ex.name}</span>
-                                <span className="text-[11px] font-extrabold text-brand-dark">
-                                  {[ex.sets, ex.dur, ex.dist].filter(Boolean).join(' · ')}
-                                </span>
-                              </div>
-                              <div className="mt-0.5 flex flex-wrap gap-x-3 text-[10px] text-neutral-500">
-                                {ex.rest && <span>⏸ Rest: {ex.rest}</span>}
-                                {ex.pace && <span>🎯 {ex.pace}</span>}
-                              </div>
-                              <div className="mt-0.5 text-[10px] italic text-neutral-500">💡 {ex.cue}</div>
-                            </div>
-                          </div>
-                        )
-                      })}
+            <div className="pmd-surface-grouped grid grid-cols-3 gap-1 p-1">
+              {(['minggu', 'bulan', 'tahun'] as const).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  data-pmd-native="true"
+                  aria-pressed={view === v}
+                  onClick={() => setView(v)}
+                  className={`min-h-[36px] cursor-pointer rounded-xl text-xs font-bold transition ${
+                    view === v
+                      ? 'bg-white text-slate-900 shadow-xs dark:bg-neutral-800 dark:text-white'
+                      : 'bg-transparent text-slate-600 hover:text-slate-950 dark:text-slate-300 dark:hover:text-white'
+                  }`}
+                >
+                  {v === 'minggu' ? 'Week' : v === 'bulan' ? 'Month' : 'Year'}
+                </button>
+              ))}
+            </div>
+
+            {view === 'minggu' && (
+              <div className="space-y-1.5 border-t border-black/10 pt-3 dark:border-white/10" role="listbox" aria-label="Days of week">
+                {DOW.map((d, i) => {
+                  const p = week[i]
+                  const active = selectedDay === i
+                  return (
+                    <button
+                      key={d}
+                      type="button"
+                      data-pmd-native="true"
+                      role="option"
+                      aria-selected={active}
+                      onClick={() => setSelectedDay(i)}
+                      className={`flex min-h-[42px] w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 text-left text-xs font-semibold transition ${
+                        active
+                          ? 'border-emerald-700 bg-emerald-700 text-white shadow-2xs dark:border-emerald-500 dark:bg-emerald-600'
+                          : 'border-black/8 bg-slate-50/75 text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200 dark:hover:bg-white/[0.08]'
+                      }`}
+                    >
+                      <span className="font-bold">{d.slice(0, 3)}</span>
+                      <span className={`truncate text-[11px] ${active ? 'text-emerald-50' : 'text-slate-500 dark:text-slate-400'}`}>
+                        {p ? p.title : 'Rest day'}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            )}
+          </aside>
+
+          <section className="pmd-surface-card p-5 lg:col-span-8">
+            {view === 'minggu' && (
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/10 pb-3 dark:border-white/10">
+                  <div>
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                      {DOW[selectedDay]}
                     </div>
-                  </>
+                    <h3 className="mt-0.5 text-lg font-extrabold text-slate-900 dark:text-white">
+                      {activeDayPlan ? `${activeDayPlan.emoji} ${activeDayPlan.title}` : 'Rest & Recovery'}
+                    </h3>
+                  </div>
+                  {activeDayPlan ? (
+                    <Badge tone="brand">{activeDayPlan.focus}</Badge>
+                  ) : (
+                    <Badge tone="neutral">Rest</Badge>
+                  )}
+                </div>
+
+                {activeDayPlan ? (
+                  <div className="mt-4 space-y-2.5">
+                    {activeDayPlan.items.map((ex) => {
+                      const img = techniqueImage(ex.name)
+                      return (
+                        <div key={ex.name} className="pmd-surface-grouped flex items-start gap-3 rounded-2xl p-3.5">
+                          {img && (
+                            <img
+                              src={img}
+                              alt={`Technique: ${ex.name}`}
+                              loading="lazy"
+                              className="h-14 w-14 shrink-0 rounded-xl border border-black/10 bg-white object-cover dark:border-white/15"
+                            />
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-sm font-bold text-slate-900 dark:text-white">{ex.name}</span>
+                              <span className="text-xs font-extrabold text-emerald-700 dark:text-emerald-300">
+                                {[ex.sets, ex.dur, ex.dist].filter(Boolean).join(' · ')}
+                              </span>
+                            </div>
+                            {(ex.rest || ex.pace) && (
+                              <div className="mt-1 flex flex-wrap gap-x-4 text-xs text-slate-600 dark:text-slate-300">
+                                {ex.rest && <span>Rest: {ex.rest}</span>}
+                                {ex.pace && <span>{ex.pace}</span>}
+                              </div>
+                            )}
+                            <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{ex.cue}</p>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                ) : (
+                  <div className="pmd-surface-grouped mt-4 rounded-2xl p-8 text-center">
+                    <div className="text-sm font-bold text-slate-900 dark:text-white">Scheduled Rest Day</div>
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                      Muscles and cardiovascular adaptations rebuild on rest days. Focus on 7–9 hours of sleep, hydration, and light walking.
+                    </p>
+                  </div>
                 )}
-              </Card>
-            )
-          })}
+              </div>
+            )}
+
+            {view === 'bulan' && (
+              <div>
+                <div className="flex items-center gap-2.5 border-b border-black/10 pb-3 dark:border-white/10">
+                  <IconTimer size={18} className="text-emerald-700 dark:text-emerald-400" />
+                  <div>
+                    <h3 className="text-base font-extrabold text-slate-900 dark:text-white">4-Week Mesocycle</h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">Progressive overload + deload — consistency beats intensity</p>
+                  </div>
+                </div>
+                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {[
+                    { w: 'Week 1', pct: '100%', desc: 'Base volume per the weekly schedule. Log all loads/pace (baseline).', tone: 'brand' as const },
+                    { w: 'Week 2', pct: '+5–10%', desc: 'Progression: add ONE variable — load, reps, OR duration.', tone: 'brand' as const },
+                    { w: 'Week 3', pct: '+10–15%', desc: 'Peak overload week. Prioritize 7–9 hours sleep and protein.', tone: 'low' as const },
+                    { w: 'Week 4', pct: '−40%', desc: 'Deload: cut volume and keep intensity comfortable for recovery.', tone: 'neutral' as const },
+                  ].map((m) => (
+                    <div key={m.w} className="pmd-surface-grouped rounded-2xl p-4">
+                      <div className="flex items-center justify-between gap-2">
+                        <Badge tone={m.tone}>{m.w}</Badge>
+                        <span className="text-sm font-extrabold text-slate-900 dark:text-white">{m.pct} volume</span>
+                      </div>
+                      <p className="mt-2 text-xs leading-relaxed text-slate-600 dark:text-slate-300">{m.desc}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {view === 'tahun' && (
+              <div>
+                <div className="flex items-center gap-2.5 border-b border-black/10 pb-3 dark:border-white/10">
+                  <IconChartUp size={18} className="text-emerald-700 dark:text-emerald-400" />
+                  <div>
+                    <h3 className="text-base font-extrabold text-slate-900 dark:text-white">12-Month Macrocycle</h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">Year-round periodization toward a sustainable peak</p>
+                  </div>
+                </div>
+                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {[
+                    { p: 'Month 1–3 · Base', desc: 'Aerobic foundation (Zone 2 dominant) + basic technique & strength. ACWR stable at 0.9–1.1.' },
+                    { p: 'Month 4–6 · Build', desc: 'Add intensity: Norwegian 4×4, tempo, progressive gym overload. VO₂max rises.' },
+                    { p: 'Month 7–9 · Peak', desc: 'Specific race/test sessions, then taper 2 weeks before testing.' },
+                    { p: 'Month 10 · Test / Race', desc: 'Compare Cooper Test or key benchmark against Month 1 baseline.' },
+                    { p: 'Month 11–12 · Transition', desc: 'Active recovery, cross-training sports, and next-year planning.' },
+                  ].map((m) => (
+                    <div key={m.p} className="pmd-surface-grouped rounded-2xl p-4">
+                      <div className="text-sm font-extrabold text-emerald-700 dark:text-emerald-300">{m.p}</div>
+                      <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">{m.desc}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </section>
         </div>
       )}
 
-      {/* Month mesocycle */}
-      {view === 'bulan' && (
-        <Card className="!p-5">
-          <SectionTitle icon={<IconTimer size={20} />} title="4-Week Mesocycle" subtitle="Progressive overload + deload — consistency beats intensity" />
-          <div className="mt-3 space-y-2">
-            {[
-              { w: 'Week 1', pct: '100%', desc: 'Base volume per the weekly schedule. Log all loads/pace (baseline).', tone: 'brand' as const },
-              { w: 'Week 2', pct: '+5-10%', desc: 'Progression: add ONE variable — load, reps, OR duration. Not everything at once.', tone: 'brand' as const },
-              { w: 'Week 3', pct: '+10-15%', desc: 'The hardest week (peak overload). 7-9 hours of sleep is mandatory; keep protein up.', tone: 'low' as const },
-              { w: 'Week 4', pct: '-40%', desc: 'DELOAD: volume cut, low intensity. Adaptation & supercompensation happen here.', tone: 'neutral' as const },
-            ].map((m) => (
-              <div key={m.w} className="flex items-start gap-3 rounded-xl border border-neutral-100 p-3">
-                <Badge tone={m.tone}>{m.w}</Badge>
-                <div>
-                  <div className="text-sm font-extrabold">{m.pct} volume</div>
-                  <p className="text-[11px] leading-relaxed text-neutral-500">{m.desc}</p>
+      {/* Tab 2: Personal Running Coach */}
+      {section === 'coach' && <RunnerCoach />}
+
+      {/* Tab 3: Movement Technique Videos (Compact 4-Column Gallery) */}
+      {section === 'technique' && (
+        <section className="pmd-surface-card space-y-4 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-black/10 pb-3 dark:border-white/10">
+            <div>
+              <h3 className="text-base font-extrabold text-slate-900 dark:text-white">Movement Technique Videos</h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Form cues before loading heavy sets or running sessions</p>
+            </div>
+            <div className="flex items-center gap-3 text-xs font-bold">
+              <a href="#/fitness-test" className="text-emerald-700 hover:underline dark:text-emerald-300">Physical Test →</a>
+              <a href="#/logs" className="text-emerald-700 hover:underline dark:text-emerald-300">Logs &amp; Stats →</a>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+            {TECHNIQUE_VIDEOS.map((v) => (
+              <div key={v.label} className="pmd-surface-grouped overflow-hidden rounded-2xl">
+                <video src={v.url} autoPlay muted loop playsInline preload="metadata" className="aspect-square w-full object-cover" />
+                <div className="p-3">
+                  <div className="text-xs font-extrabold text-slate-900 dark:text-white">{v.label}</div>
+                  <div className="mt-0.5 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">{v.cue}</div>
                 </div>
               </div>
             ))}
           </div>
-        </Card>
+        </section>
       )}
 
-      {/* Year macrocycle */}
-      {view === 'tahun' && (
-        <Card className="!p-5">
-          <SectionTitle icon={<IconChartUp size={20} />} title="12-Month Macrocycle" subtitle="A year of periodization toward a single peak — the pattern used by championship teams" />
-          <div className="mt-3 space-y-2">
-            {[
-              { p: 'Month 1-3 · Base', desc: 'Aerobic foundation (Zone 2 dominant) + basic technique & strength. ACWR stable at 0.9-1.1.' },
-              { p: 'Month 4-6 · Build', desc: 'Add intensity: Norwegian 4×4, tempo, progressive gym overload. VO₂max starts rising.' },
-              { p: 'Month 7-9 · Peak', desc: 'Key sessions specific to the target (race/test). High volume → taper 2 weeks before the key moment.' },
-              { p: 'Month 10 · Race / Test', desc: 'Peak performance: repeat the Cooper Test / race. Compare against baseline.' },
-              { p: 'Month 11-12 · Transition', desc: 'Active recovery, other enjoyable sports, evaluation & next year\'s plan.' },
-            ].map((m) => (
-              <div key={m.p} className="rounded-xl border border-neutral-100 p-3">
-                <div className="text-sm font-extrabold text-brand-dark">{m.p}</div>
-                <p className="mt-0.5 text-[11px] leading-relaxed text-neutral-500">{m.desc}</p>
+      {/* Tab 4: Your Longevity Panel + Music */}
+      {section === 'longevity' && (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
+          <section className="pmd-surface-card space-y-4 p-5 lg:col-span-5">
+            <div className="flex items-center gap-2.5 border-b border-black/10 pb-3 dark:border-white/10">
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                <IconHeart size={17} />
+              </span>
+              <div>
+                <h3 className="text-base font-extrabold text-slate-900 dark:text-white">Your Longevity Panel</h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">VO₂max, strength &amp; metabolic reserve</p>
               </div>
-            ))}
-          </div>
-        </Card>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-1">
+              <Field label={<>VO₂max (watch/test)<PrefillBadge show={hasHealth('vo2max')} /></>}>
+                <input className={inputClass} type="number" min={0} value={vo2Now || ''} placeholder="e.g. 40" onChange={(e) => setVo2Now(+e.target.value)} onBlur={() => pushBiometrics({ vo2max: vo2Now })} />
+              </Field>
+              <Field label="Cooper 12-min ALL-OUT (m)">
+                <input className={inputClass} type="number" value={cooper || ''} placeholder="e.g. 2200" onChange={(e) => setCooper(+e.target.value)} />
+              </Field>
+              <Field label="Weight (kg)">
+                <input className={inputClass} type="number" value={weightKg || ''} placeholder="e.g. 70" onChange={(e) => { setWeightKg(+e.target.value); setDemo({ weightKg: +e.target.value }) }} />
+              </Field>
+            </div>
+
+            <div className="rounded-xl border border-amber-500/20 bg-amber-50/75 p-3 text-xs leading-relaxed text-amber-900 dark:border-amber-400/25 dark:bg-amber-950/30 dark:text-amber-200">
+              Cooper Test = run <b>as hard as possible for 12 minutes</b>. For regular easy runs, use the <b>Running Coach</b> tab.
+            </div>
+
+            <div className="rounded-2xl bg-[#0b1016] p-4 text-white">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">VO₂max Cooper</div>
+                  <div className="text-2xl font-extrabold tabular-nums text-emerald-400">{cooper > 600 ? vo2FromCooper.toFixed(1) : '—'}</div>
+                  <div className="text-[11px] text-slate-400">
+                    {cooper > 600 && cooper < 1600 && vo2Now - vo2FromCooper > 8 ? 'Far below watch VO₂max' : '(distance − 504.9) ÷ 44.73'}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Realistic target</div>
+                  <div className="text-2xl font-extrabold tabular-nums text-amber-300">{vo2Now > 0 ? vo2Target : '—'}</div>
+                  <div className="text-[11px] text-slate-400">{vo2Now > 0 ? `±${monthsToTarget} mo w/ 4×4` : 'Fill in your VO₂max'}</div>
+                </div>
+              </div>
+              <div className="relative mt-3 h-2 overflow-hidden rounded-full bg-white/15">
+                <div className="absolute inset-y-0 left-0 rounded-full bg-emerald-400" style={{ width: `${vo2Target > 0 ? Math.min(100, (vo2Now / vo2Target) * 100) : 0}%` }} />
+              </div>
+              <p className="mt-2 text-xs leading-relaxed text-slate-300">
+                2× Norwegian 4×4 + 3× Zone 2 + 2× strength weekly. Every +1 MET (~3.5 ml/kg/min) is linked with ~12–17% lower mortality risk.
+              </p>
+            </div>
+
+            <div className="pmd-surface-grouped flex flex-wrap items-center justify-between gap-2 rounded-xl p-3.5">
+              <span className="text-xs font-bold text-slate-900 dark:text-white">Workout Music</span>
+              <div className="flex gap-2">
+                <a data-pmd-native="true" href="https://open.spotify.com/genre/workout" target="_blank" rel="noreferrer" className="rounded-full bg-[#1DB954] px-3.5 py-1.5 text-xs font-bold text-white transition hover:opacity-90">Spotify</a>
+                <a data-pmd-native="true" href="https://music.apple.com/us/room/6451822724" target="_blank" rel="noreferrer" className="rounded-full bg-neutral-900 px-3.5 py-1.5 text-xs font-bold text-white transition hover:opacity-90 dark:bg-white/15">Apple Music</a>
+              </div>
+            </div>
+          </section>
+
+          <section className="pmd-surface-card space-y-3 p-5 lg:col-span-7">
+            <h3 className="text-base font-extrabold text-slate-900 dark:text-white">6 Core Longevity Pillars</h3>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {[
+                { t: 'Grip Strength', d: 'Dead hang 3×max + farmer carry 2×/wk (target 60s+ hang). Strong mortality predictor (PURE study).' },
+                { t: 'Leg Strength', d: 'Squat/sit-to-stand 30s ≥ 25× — preserves mobility and prevents falls with age.' },
+                { t: 'Muscle Mass', d: `Target ~${protein} g/day protein (1.6 g/kg) + progressive resistance 3×/week.` },
+                { t: 'Glucose & Insulin', d: '10–15 min post-meal walks, regular Zone 2, and consistent 7–9h sleep.' },
+                { t: 'Balance & Function', d: 'One-leg stand ≥ 30s, sitting-rising test score 8+, gait speed ≥ 1.0 m/s.' },
+                { t: 'Mental & Stress', d: '10 min daily breathwork/meditation + journal to keep cortisol recovery balanced.' },
+              ].map((x) => (
+                <div key={x.t} className="pmd-surface-grouped rounded-2xl p-3.5">
+                  <div className="text-xs font-bold text-slate-900 dark:text-white">{x.t}</div>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">{x.d}</p>
+                </div>
+              ))}
+            </div>
+            <div className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+              References: Mandsager 2018 (JAMA), Helgerud 2007 (4×4), PURE Study, Rikli &amp; Jones Functional Fitness.
+            </div>
+          </section>
+        </div>
       )}
-
-      {/* Longevity panel — user's own numbers */}
-      <Card className="!p-5">
-        <SectionTitle icon={<IconHeart size={20} />} title="Your Longevity Panel" subtitle="VO₂max, strength, muscle mass, glucose — Panaceamed's core competency" />
-        <div className="mt-3 grid grid-cols-3 gap-3">
-          <Field label={<>VO₂max (from watch/test)<PrefillBadge show={hasHealth('vo2max')} /></>}><input className={inputClass} type="number" min={0} value={vo2Now || ''} placeholder="e.g. 40" onChange={(e) => setVo2Now(+e.target.value)} onBlur={() => pushBiometrics({ vo2max: vo2Now })} /></Field>
-          <Field label="Cooper 12-min ALL-OUT (m)"><input className={inputClass} type="number" value={cooper || ''} placeholder="e.g. 2200" onChange={(e) => setCooper(+e.target.value)} /></Field>
-          <Field label="Weight (kg)"><input className={inputClass} type="number" value={weightKg || ''} placeholder="e.g. 70" onChange={(e) => { setWeightKg(+e.target.value); setDemo({ weightKg: +e.target.value }) }} /></Field>
-        </div>
-        <div className="mt-2 rounded-xl bg-amber-50 p-2.5 text-[10px] leading-relaxed text-amber-800">
-          ⚠️ Cooper Test = run <b>as hard as possible for 12 minutes</b> (not an easy-run pace). Don't fill the Cooper field with an easy-run pace — the result will be falsely low. For analysis from a regular run, use the <b>Personal Running Coach</b> above.
-        </div>
-
-        <div className="mt-3 rounded-2xl bg-ink p-4 text-white">
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <div className="text-[10px] font-semibold uppercase tracking-wide text-ink/50">VO₂max Cooper (all-out)</div>
-              <div className="text-2xl font-extrabold text-brand">{cooper > 600 ? vo2FromCooper.toFixed(1) : '—'}</div>
-              <div className="text-[10px] text-ink/50">{cooper > 600 && cooper < 1600 && vo2Now - vo2FromCooper > 8 ? '↯ far below your watch VO₂max — the test was likely not all-out' : '(distance − 504.9) ÷ 44.73'}</div>
-            </div>
-            <div>
-              <div className="text-[10px] font-semibold uppercase tracking-wide text-ink/50">Realistic target</div>
-              <div className="text-2xl font-extrabold text-amber-300">{vo2Now > 0 ? vo2Target : '—'}</div>
-              <div className="text-[10px] text-ink/50">{vo2Now > 0 ? `±${monthsToTarget} months with regular 4×4 (≈+0.5/month)` : 'fill in your VO₂max'}</div>
-            </div>
-          </div>
-          <div className="relative mt-3 h-2.5 overflow-hidden rounded-full bg-white/15">
-            <div className="absolute inset-y-0 left-0 rounded-full bg-brand" style={{ width: `${Math.min(100, (vo2Now / vo2Target) * 100)}%` }} />
-          </div>
-          <p className="mt-2 text-[11px] leading-relaxed text-ink/80">
-            VO₂max is highly trainable — beginners gain 15-30% in 8-12 weeks.
-            Recipe: <b>2× Norwegian 4×4</b> + <b>3× Zone 2</b> (45-60 min) + <b>2× strength</b> per week.
-            A 1 MET increase (±3.5 ml/kg/min) lowers mortality risk by ~12-17%.
-          </p>
-        </div>
-
-        <div className="mt-3 grid gap-2 sm:grid-cols-2">
-          {[
-            { t: '💪 Grip Strength (mortality predictor)', d: 'Dead hang 3×max + farmer carry 2×/week. Target 60+ sec hang. Every −5 kg of grip ≈ +16% mortality risk (PURE study).' },
-            { t: '🦵 Leg Strength (mobility & fall prevention)', d: 'Squat/sit-to-stand: target 30 sec ≥ 25× (20s-age level). Strong legs = the best predictor of independence in old age.' },
-            { t: '🥩 Muscle Mass (metabolic & immune)', d: `Protein ${protein} g/day (1.6 g/kg), progressive resistance training 3×/week. Muscle = an anti-inflammatory endocrine organ.`},
-            { t: '🩸 Glucose & Insulin Sensitivity', d: 'Walk 10-15 min after meals, regular Zone 2, adequate sleep. Trained muscle = a "glucose sponge".' },
-            { t: '⚖️ Balance & Function Tests', d: 'One-leg stand target 30+ sec (failing at 10 sec = red flag); sitting-rising test target score of 8+; gait speed ≥1.0 m/sec.' },
-            { t: '🧠 Mental & Stress', d: 'Meditate 10 min/day + gratitude journal. Chronic stress raises cortisol → blunts every adaptation above.' },
-          ].map((x) => (
-            <div key={x.t} className="rounded-xl border border-neutral-100 p-3">
-              <div className="text-xs font-extrabold">{x.t}</div>
-              <p className="mt-1 text-[11px] leading-relaxed text-neutral-500">{x.d}</p>
-            </div>
-          ))}
-        </div>
-        <Prosa kelas="mt-3 text-[10px] text-neutral-500">References: Mandsager 2018 (JAMA — fitness & mortality), Helgerud 2007 (4×4), PURE study (grip), Rikli & Jones (functional tests), Northwestern Mutual Lifespan Calculator & Longevity Illustrator (lifespan projection).</Prosa>
-      </Card>
-
-      {/* Music */}
-      <Card className="!p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="text-sm font-extrabold">🎧 Workout Music</div>
-          <div className="flex gap-2">
-            <a href="https://open.spotify.com/genre/workout" target="_blank" rel="noreferrer" className="rounded-full bg-[#1DB954] px-4 py-2 text-xs font-bold text-white active:scale-95">Spotify</a>
-            <a href="https://music.apple.com/us/room/6451822724" target="_blank" rel="noreferrer" className="rounded-full bg-neutral-900 px-4 py-2 text-xs font-bold text-white active:scale-95"> Apple Music</a>
-          </div>
-        </div>
-      </Card>
-
-      <div className="rounded-2xl border border-brand/20 bg-brand-50 p-4 text-center text-xs text-brand-dark">
-        🖼️ Movement technique illustrations now show automatically for Squat, Push-up/Bench Press, Deadlift, Pull-up, Hip Thrust, Overhead Press & running sessions — more movements will keep being added.
-        Quick gym load logging is in <a href="#/fitness-test" className="font-bold underline">Physical Test</a>, RPE journal in <a href="#/logs" className="font-bold underline">Logs & Stats</a>.
-      </div>
     </div>
   )
 }

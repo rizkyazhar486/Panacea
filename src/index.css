@@ -566,8 +566,19 @@ input:focus, textarea:focus, select:focus {
     border-bottom: 2px solid #00bf63;
     background: #fff;
   }
-  .print\:hidden {
+  .print\:hidden,
+  .pmd-print-hide,
+  [data-atlas-stage],
+  #body-exposure-local-hub-fold > summary {
     display: none !important;
+  }
+  #body-exposure-local-hub-fold,
+  #body-exposure-local-hub,
+  #body-exposure-local-hub * {
+    background: #fff !important;
+    color: #0f172a !important;
+    border-color: #cbd5e1 !important;
+    box-shadow: none !important;
   }
   textarea {
     border: none !important;

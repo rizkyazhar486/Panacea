@@ -85,7 +85,7 @@ export function FaceCapture() {
       <p className="fc-boundary">{FACE_PHOTO_BOUNDARY}</p>
 
       <label className="fc-consent">
-        <input type="checkbox" checked={consent} onChange={(e) => { setConsent(e.target.checked); if (!e.target.checked) reset() }} />
+        <input type="checkbox" data-pmd-native="true" checked={consent} onChange={(e) => { setConsent(e.target.checked); if (!e.target.checked) reset() }} style={{ colorScheme: 'dark', accentColor: '#22d3ee' }} />
         <span>Use my photo on this device only, for this session. It is not uploaded or saved.</span>
       </label>
 
@@ -117,8 +117,8 @@ export function FaceCapture() {
 
       {url && !done && (
         <div className="fc-sliders">
-          <label><span>Zoom</span><input type="range" min={ZOOM_MIN} max={ZOOM_MAX} step={0.01} value={align.zoom} onChange={(e) => set({ zoom: Number(e.target.value) })} /></label>
-          <label><span>Rotate</span><input type="range" min={-ROTATE_MAX_DEG} max={ROTATE_MAX_DEG} step={1} value={align.rotateDeg} onChange={(e) => set({ rotateDeg: Number(e.target.value) })} /></label>
+          <label><span>Zoom</span><input type="range" data-pmd-native="true" min={ZOOM_MIN} max={ZOOM_MAX} step={0.01} value={align.zoom} onChange={(e) => set({ zoom: Number(e.target.value) })} /></label>
+          <label><span>Rotate</span><input type="range" data-pmd-native="true" min={-ROTATE_MAX_DEG} max={ROTATE_MAX_DEG} step={1} value={align.rotateDeg} onChange={(e) => set({ rotateDeg: Number(e.target.value) })} /></label>
         </div>
       )}
 
@@ -135,9 +135,9 @@ export function FaceCapture() {
           {url ? 'Change photo' : 'Choose photo'}
           <input type="file" accept="image/jpeg,image/png,image/webp" disabled={!consent} onChange={(e) => { pick(e.target.files?.[0]); e.target.value = '' }} />
         </label>
-        {url && <button type="button" className="fc-btn" onClick={reset}>Cancel</button>}
+        {url && <button type="button" data-pmd-native="true" className="fc-btn" onClick={reset}>Cancel</button>}
         {url && !done && (
-          <button type="button" className="fc-btn is-primary" disabled={!canGenerate(true, consent) || scan.state === 'reading'} onClick={() => { void make3d() }}>
+          <button type="button" data-pmd-native="true" className="fc-btn is-primary" disabled={!canGenerate(true, consent) || scan.state === 'reading'} onClick={() => { void make3d() }}>
             {scan.state === 'reading' ? 'Making 3D…' : 'Make 3D'}
           </button>
         )}

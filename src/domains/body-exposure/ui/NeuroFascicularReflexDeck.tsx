@@ -13,7 +13,6 @@ import {
   evaluateNeurologicalSyndrome,
   type CranialNerveProfile,
 } from '../engine/neuroFascicularTractographyEngine'
-import { DECK_ACTIVE_FILL } from './deck-kit/deckA11y'
 import { OculomotorLesionLab } from './OculomotorLesionLab'
 
 export interface NeuroFascicularReflexDeckProps {
@@ -67,49 +66,63 @@ export function NeuroFascicularReflexDeck({ initialTab = 'nerves', initialNerveI
 
   return (
     <div
+      data-pmd-unclamped="true"
       style={{
-        borderRadius: '1.25rem',
+        borderRadius: '14px',
         border: '1px solid rgba(255, 255, 255, 0.1)',
-        background: 'linear-gradient(135deg, rgba(8, 12, 20, 0.95), rgba(15, 23, 42, 0.92))',
-        padding: '1.25rem',
+        backgroundColor: '#0c1118',
+        padding: '14px',
         color: '#f8fafc',
         fontFamily: 'system-ui, -apple-system, sans-serif',
-        marginBottom: '1.5rem',
+        colorScheme: 'dark',
       }}
     >
       {/* Header */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', marginBottom: '1rem' }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <span style={{ fontSize: '0.625rem', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.12em', color: '#38bdf8' }}>
-              Pillar VII · Cranial Nerve & Tractography Engine
-            </span>
-            <span style={{ fontSize: '0.625rem', padding: '0.15rem 0.4rem', borderRadius: '0.25rem', background: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8', fontWeight: 700 }}>
-              Rule-of-4
-            </span>
-          </div>
-          <h3 style={{ margin: '0.25rem 0 0 0', fontSize: '1.1rem', fontWeight: 900, letterSpacing: '-0.02em', color: '#ffffff' }}>
-            Neuro-Fascicular Reflex Arcs & Deficit Localizer
-          </h3>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', borderBottom: '1px solid rgba(255, 255, 255, 0.08)', paddingBottom: '10px', marginBottom: '12px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+          <span style={{ fontSize: '10.5px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.07em', color: '#38bdf8' }}>
+            Pillar VII · Cranial Nerve &amp; Tractography
+          </span>
+          <span
+            style={{
+              fontSize: '10px',
+              padding: '2px 7px',
+              borderRadius: '6px',
+              background: 'rgba(6, 182, 212, 0.14)',
+              border: '1px solid rgba(6, 182, 212, 0.28)',
+              color: '#67e8f9',
+              fontWeight: 700,
+              whiteSpace: 'nowrap',
+              flexShrink: 0,
+            }}
+          >
+            Rule-of-4
+          </span>
         </div>
+        <h3 style={{ margin: 0, fontSize: '15px', lineHeight: 1.3, fontWeight: 700, color: '#f8fafc' }}>
+          Neuro-Fascicular Reflex Arcs &amp; Deficit Localizer
+        </h3>
 
         {/* Tab Switcher */}
-        <div role="group" aria-label="Neuro view" style={{ display: 'flex', flexWrap: 'wrap', maxWidth: '100%', gap: '0.35rem', background: 'rgba(0,0,0,0.3)', padding: '0.25rem', borderRadius: '0.5rem', border: '1px solid rgba(255,255,255,0.06)' }}>
+        <div role="group" aria-label="Neuro view" style={{ display: 'flex', flexWrap: 'wrap', maxWidth: '100%', gap: '4px', background: 'rgba(255, 255, 255, 0.04)', padding: '3px', borderRadius: '9px', border: '1px solid rgba(255,255,255,0.08)' }}>
           {(['nerves', 'reflexes', 'syndromes'] as const).map((tab) => (
             <button
               key={tab}
               type="button"
+              data-pmd-native="true"
               aria-pressed={activeTab === tab}
               onClick={() => setActiveTab(tab)}
               style={{
-                background: activeTab === tab ? DECK_ACTIVE_FILL : 'transparent',
-                color: activeTab === tab ? '#ffffff' : '#94a3b8',
-                border: 'none',
-                padding: '0.35rem 0.75rem',
-                borderRadius: '0.375rem',
-                fontSize: '0.75rem',
-                fontWeight: 700,
+                flex: '1 1 auto',
+                background: activeTab === tab ? 'rgba(6, 182, 212, 0.22)' : 'transparent',
+                color: activeTab === tab ? '#a5f3fc' : '#94a3b8',
+                border: activeTab === tab ? '1px solid rgba(34, 211, 238, 0.45)' : '1px solid transparent',
+                padding: '5px 8px',
+                borderRadius: '6px',
+                fontSize: '11px',
+                fontWeight: 600,
                 cursor: 'pointer',
+                whiteSpace: 'nowrap',
                 transition: 'all 0.15s ease',
               }}
             >
@@ -134,6 +147,7 @@ export function NeuroFascicularReflexDeck({ initialTab = 'nerves', initialNerveI
                   <button
                     key={n.id}
                     type="button"
+                    data-pmd-native="true"
                     aria-pressed={isSelected}
                     onClick={() => setSelectedNerveId(n.id)}
                     style={{
@@ -141,11 +155,11 @@ export function NeuroFascicularReflexDeck({ initialTab = 'nerves', initialNerveI
                       flexDirection: 'column',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      padding: '0.5rem 0.25rem',
-                      borderRadius: '0.5rem',
-                      border: isSelected ? '1px solid #38bdf8' : '1px solid rgba(255,255,255,0.06)',
-                      background: isSelected ? 'rgba(56, 189, 248, 0.15)' : 'rgba(255,255,255,0.02)',
-                      color: isSelected ? '#38bdf8' : '#e2e8f0',
+                      padding: '0.45rem 0.25rem',
+                      borderRadius: '8px',
+                      border: isSelected ? '1px solid rgba(34, 211, 238, 0.55)' : '1px solid rgba(255,255,255,0.08)',
+                      background: isSelected ? 'rgba(6, 182, 212, 0.18)' : 'rgba(255,255,255,0.025)',
+                      color: isSelected ? '#67e8f9' : '#e2e8f0',
                       cursor: 'pointer',
                       transition: 'all 0.15s ease',
                     }}
@@ -211,22 +225,25 @@ export function NeuroFascicularReflexDeck({ initialTab = 'nerves', initialNerveI
       {/* TAB 2: BRAINSTEM REFLEX LOOPS */}
       {activeTab === 'reflexes' && (
         <div>
-          {/* Reflex Selector */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1rem' }}>
+          {/* Reflex Selector 2-Col Grid */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '5px', marginBottom: '10px' }}>
             {BRAINSTEM_REFLEX_ARCS.map((r) => (
               <button
                 key={r.id}
                 type="button"
+                data-pmd-native="true"
                 aria-pressed={selectedReflexId === r.id}
                 onClick={() => setSelectedReflexId(r.id)}
                 style={{
-                  background: selectedReflexId === r.id ? 'rgba(56, 189, 248, 0.2)' : 'rgba(255,255,255,0.03)',
-                  border: selectedReflexId === r.id ? '1px solid #38bdf8' : '1px solid rgba(255,255,255,0.08)',
-                  color: selectedReflexId === r.id ? '#38bdf8' : '#cbd5e1',
-                  padding: '0.4rem 0.8rem',
-                  borderRadius: '0.5rem',
-                  fontSize: '0.75rem',
-                  fontWeight: 700,
+                  background: selectedReflexId === r.id ? 'rgba(6, 182, 212, 0.18)' : 'rgba(255,255,255,0.03)',
+                  border: selectedReflexId === r.id ? '1px solid rgba(34, 211, 238, 0.5)' : '1px solid rgba(255,255,255,0.08)',
+                  color: selectedReflexId === r.id ? '#ecfeff' : '#cbd5e1',
+                  padding: '6px 8px',
+                  borderRadius: '8px',
+                  fontSize: '11px',
+                  lineHeight: 1.25,
+                  textAlign: 'left',
+                  fontWeight: selectedReflexId === r.id ? 600 : 500,
                   cursor: 'pointer',
                 }}
               >
@@ -235,26 +252,57 @@ export function NeuroFascicularReflexDeck({ initialTab = 'nerves', initialNerveI
             ))}
           </div>
 
-          {/* Interactive Reflex Simulator Controls */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem', background: 'rgba(0,0,0,0.25)', padding: '1rem', borderRadius: '0.75rem', border: '1px solid rgba(255,255,255,0.06)' }}>
+          {/* Interactive Reflex Simulator: Answer First + Controls Below */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '10px', background: 'rgba(255, 255, 255, 0.025)', padding: '10px', borderRadius: '10px', border: '1px solid rgba(255,255,255,0.08)' }}>
+            {/* Results Output First */}
             <div>
-              <div style={{ fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#94a3b8', marginBottom: '0.5rem' }}>
-                Stimulus & Pathway Lesion Sandbox
+              <div style={{ fontSize: '10.5px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#94a3b8', marginBottom: '6px' }}>
+                Reflex Arc Response
               </div>
-              <div role="group" aria-label="Stimulus side" style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.75rem' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', marginBottom: '8px' }}>
+                <div style={{ padding: '8px', borderRadius: '8px', background: reflexResult.directResponse === 'intact' ? 'rgba(34,197,94,0.08)' : 'rgba(239,68,68,0.1)', border: reflexResult.directResponse === 'intact' ? '1px solid rgba(34,197,94,0.28)' : '1px solid rgba(239,68,68,0.32)', textAlign: 'center' }}>
+                  <div style={{ fontSize: '10px', textTransform: 'uppercase', fontWeight: 700, color: '#94a3b8' }}>Direct Response</div>
+                  <div style={{ fontSize: '14px', fontWeight: 800, color: reflexResult.directResponse === 'intact' ? '#4ade80' : '#f87171', marginTop: '2px' }}>
+                    {reflexResult.directResponse.toUpperCase()}
+                  </div>
+                </div>
+                <div style={{ padding: '8px', borderRadius: '8px', background: reflexResult.consensualResponse === 'intact' ? 'rgba(34,197,94,0.08)' : 'rgba(239,68,68,0.1)', border: reflexResult.consensualResponse === 'intact' ? '1px solid rgba(34,197,94,0.28)' : '1px solid rgba(239,68,68,0.32)', textAlign: 'center' }}>
+                  <div style={{ fontSize: '10px', textTransform: 'uppercase', fontWeight: 700, color: '#94a3b8' }}>Consensual Response</div>
+                  <div style={{ fontSize: '14px', fontWeight: 800, color: reflexResult.consensualResponse === 'intact' ? '#4ade80' : '#f87171', marginTop: '2px' }}>
+                    {reflexResult.consensualResponse.toUpperCase()}
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ padding: '8px', borderRadius: '8px', background: 'rgba(6, 182, 212, 0.08)', border: '1px solid rgba(34, 211, 238, 0.22)', fontSize: '11.5px', lineHeight: 1.4 }}>
+                <span style={{ color: '#67e8f9', fontWeight: 700 }}>Clinical Diagnostic: </span>
+                <span style={{ color: '#e2e8f0' }}>{reflexResult.diagnosticSummary}</span>
+                <div style={{ marginTop: '4px', color: '#94a3b8', fontSize: '10.5px', fontFamily: 'monospace' }}>
+                  Conduction latency: ~{reflexResult.latencyMs} ms
+                </div>
+              </div>
+            </div>
+
+            {/* Sandbox Controls */}
+            <div>
+              <div style={{ fontSize: '10.5px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#94a3b8', marginBottom: '6px' }}>
+                Stimulus &amp; Pathway Lesion Sandbox
+              </div>
+              <div role="group" aria-label="Stimulus side" style={{ display: 'flex', gap: '5px', marginBottom: '8px' }}>
                 <button
                   type="button"
+                  data-pmd-native="true"
                   aria-pressed={stimulusSide === 'right'}
                   onClick={() => setStimulusSide('right')}
                   style={{
                     flex: 1,
-                    padding: '0.35rem',
-                    borderRadius: '0.375rem',
-                    border: stimulusSide === 'right' ? '1px solid #38bdf8' : '1px solid rgba(255,255,255,0.1)',
-                    background: stimulusSide === 'right' ? DECK_ACTIVE_FILL : 'transparent',
-                    color: '#fff',
-                    fontSize: '0.75rem',
-                    fontWeight: 700,
+                    padding: '6px 8px',
+                    borderRadius: '8px',
+                    border: stimulusSide === 'right' ? '1px solid rgba(34, 211, 238, 0.55)' : '1px solid rgba(255,255,255,0.1)',
+                    background: stimulusSide === 'right' ? 'rgba(6, 182, 212, 0.2)' : 'rgba(255, 255, 255, 0.03)',
+                    color: stimulusSide === 'right' ? '#a5f3fc' : '#cbd5e1',
+                    fontSize: '11.5px',
+                    fontWeight: 600,
                     cursor: 'pointer',
                   }}
                 >
@@ -262,17 +310,18 @@ export function NeuroFascicularReflexDeck({ initialTab = 'nerves', initialNerveI
                 </button>
                 <button
                   type="button"
+                  data-pmd-native="true"
                   aria-pressed={stimulusSide === 'left'}
                   onClick={() => setStimulusSide('left')}
                   style={{
                     flex: 1,
-                    padding: '0.35rem',
-                    borderRadius: '0.375rem',
-                    border: stimulusSide === 'left' ? '1px solid #38bdf8' : '1px solid rgba(255,255,255,0.1)',
-                    background: stimulusSide === 'left' ? DECK_ACTIVE_FILL : 'transparent',
-                    color: '#fff',
-                    fontSize: '0.75rem',
-                    fontWeight: 700,
+                    padding: '6px 8px',
+                    borderRadius: '8px',
+                    border: stimulusSide === 'left' ? '1px solid rgba(34, 211, 238, 0.55)' : '1px solid rgba(255,255,255,0.1)',
+                    background: stimulusSide === 'left' ? 'rgba(6, 182, 212, 0.2)' : 'rgba(255, 255, 255, 0.03)',
+                    color: stimulusSide === 'left' ? '#a5f3fc' : '#cbd5e1',
+                    fontSize: '11.5px',
+                    fontWeight: 600,
                     cursor: 'pointer',
                   }}
                 >
@@ -281,52 +330,23 @@ export function NeuroFascicularReflexDeck({ initialTab = 'nerves', initialNerveI
               </div>
 
               {/* Toggles for arc integrity */}
-              <div style={{ display: 'grid', gap: '0.4rem', fontSize: '0.75rem' }}>
-                <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.35rem 0.5rem', borderRadius: '0.375rem', background: 'rgba(255,255,255,0.02)' }}>
+              <div style={{ display: 'grid', gap: '4px', fontSize: '11.5px' }}>
+                <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '5px 8px', borderRadius: '6px', background: 'rgba(255,255,255,0.03)', cursor: 'pointer' }}>
                   <span>Afferent Limb Intact ({BRAINSTEM_REFLEX_ARCS.find((r) => r.id === selectedReflexId)?.afferentCranialNerve})</span>
-                  <input type="checkbox" checked={afferentIntact} onChange={(e) => setAfferentIntact(e.target.checked)} />
+                  <input type="checkbox" checked={afferentIntact} onChange={(e) => setAfferentIntact(e.target.checked)} style={{ accentColor: '#22d3ee', colorScheme: 'dark', cursor: 'pointer' }} />
                 </label>
-                <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.35rem 0.5rem', borderRadius: '0.375rem', background: 'rgba(255,255,255,0.02)' }}>
+                <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '5px 8px', borderRadius: '6px', background: 'rgba(255,255,255,0.03)', cursor: 'pointer' }}>
                   <span>Central Interneurons Intact</span>
-                  <input type="checkbox" checked={centralIntact} onChange={(e) => setCentralIntact(e.target.checked)} />
+                  <input type="checkbox" checked={centralIntact} onChange={(e) => setCentralIntact(e.target.checked)} style={{ accentColor: '#22d3ee', colorScheme: 'dark', cursor: 'pointer' }} />
                 </label>
-                <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.35rem 0.5rem', borderRadius: '0.375rem', background: 'rgba(255,255,255,0.02)' }}>
+                <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '5px 8px', borderRadius: '6px', background: 'rgba(255,255,255,0.03)', cursor: 'pointer' }}>
                   <span>Ipsilateral Efferent Intact</span>
-                  <input type="checkbox" checked={efferentIpsiIntact} onChange={(e) => setEfferentIpsiIntact(e.target.checked)} />
+                  <input type="checkbox" checked={efferentIpsiIntact} onChange={(e) => setEfferentIpsiIntact(e.target.checked)} style={{ accentColor: '#22d3ee', colorScheme: 'dark', cursor: 'pointer' }} />
                 </label>
-                <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.35rem 0.5rem', borderRadius: '0.375rem', background: 'rgba(255,255,255,0.02)' }}>
+                <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '5px 8px', borderRadius: '6px', background: 'rgba(255,255,255,0.03)', cursor: 'pointer' }}>
                   <span>Contralateral Efferent Intact</span>
-                  <input type="checkbox" checked={efferentContraIntact} onChange={(e) => setEfferentContraIntact(e.target.checked)} />
+                  <input type="checkbox" checked={efferentContraIntact} onChange={(e) => setEfferentContraIntact(e.target.checked)} style={{ accentColor: '#22d3ee', colorScheme: 'dark', cursor: 'pointer' }} />
                 </label>
-              </div>
-            </div>
-
-            {/* Results Output */}
-            <div>
-              <div style={{ fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#94a3b8', marginBottom: '0.5rem' }}>
-                Reflex Arc Response
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', marginBottom: '0.75rem' }}>
-                <div style={{ padding: '0.6rem', borderRadius: '0.5rem', background: reflexResult.directResponse === 'intact' ? 'rgba(34,197,94,0.1)' : 'rgba(239,68,68,0.1)', border: reflexResult.directResponse === 'intact' ? '1px solid rgba(34,197,94,0.3)' : '1px solid rgba(239,68,68,0.3)', textAlign: 'center' }}>
-                  <div style={{ fontSize: '0.65rem', textTransform: 'uppercase', fontWeight: 700, color: '#94a3b8' }}>Direct Response</div>
-                  <div style={{ fontSize: '0.9rem', fontWeight: 900, color: reflexResult.directResponse === 'intact' ? '#4ade80' : '#f87171' }}>
-                    {reflexResult.directResponse.toUpperCase()}
-                  </div>
-                </div>
-                <div style={{ padding: '0.6rem', borderRadius: '0.5rem', background: reflexResult.consensualResponse === 'intact' ? 'rgba(34,197,94,0.1)' : 'rgba(239,68,68,0.1)', border: reflexResult.consensualResponse === 'intact' ? '1px solid rgba(34,197,94,0.3)' : '1px solid rgba(239,68,68,0.3)', textAlign: 'center' }}>
-                  <div style={{ fontSize: '0.65rem', textTransform: 'uppercase', fontWeight: 700, color: '#94a3b8' }}>Consensual Response</div>
-                  <div style={{ fontSize: '0.9rem', fontWeight: 900, color: reflexResult.consensualResponse === 'intact' ? '#4ade80' : '#f87171' }}>
-                    {reflexResult.consensualResponse.toUpperCase()}
-                  </div>
-                </div>
-              </div>
-
-              <div style={{ padding: '0.6rem', borderRadius: '0.5rem', background: 'rgba(56, 189, 248, 0.08)', border: '1px solid rgba(56, 189, 248, 0.2)', fontSize: '0.75rem' }}>
-                <span style={{ color: '#38bdf8', fontWeight: 800 }}>Clinical Diagnostic: </span>
-                <span style={{ color: '#e2e8f0' }}>{reflexResult.diagnosticSummary}</span>
-                <div style={{ marginTop: '0.4rem', color: '#94a3b8', fontSize: '0.65rem' }}>
-                  Conduction latency: <b>~{reflexResult.latencyMs} ms</b>
-                </div>
               </div>
             </div>
           </div>
@@ -336,22 +356,25 @@ export function NeuroFascicularReflexDeck({ initialTab = 'nerves', initialNerveI
       {/* TAB 3: SYNDROMIC LESION LOCALIZER */}
       {activeTab === 'syndromes' && (
         <div>
-          {/* Syndrome Selector */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '1rem' }}>
+          {/* Syndrome Selector 2x2 Grid */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '5px', marginBottom: '10px' }}>
             {NEURO_SYNDROMES.map((s) => (
               <button
                 key={s.id}
                 type="button"
+                data-pmd-native="true"
                 aria-pressed={selectedSyndromeId === s.id}
                 onClick={() => setSelectedSyndromeId(s.id)}
                 style={{
-                  background: selectedSyndromeId === s.id ? 'rgba(56, 189, 248, 0.2)' : 'rgba(255,255,255,0.03)',
-                  border: selectedSyndromeId === s.id ? '1px solid #38bdf8' : '1px solid rgba(255,255,255,0.08)',
-                  color: selectedSyndromeId === s.id ? '#38bdf8' : '#cbd5e1',
-                  padding: '0.4rem 0.8rem',
-                  borderRadius: '0.5rem',
-                  fontSize: '0.75rem',
-                  fontWeight: 700,
+                  background: selectedSyndromeId === s.id ? 'rgba(6, 182, 212, 0.18)' : 'rgba(255,255,255,0.03)',
+                  border: selectedSyndromeId === s.id ? '1px solid rgba(34, 211, 238, 0.5)' : '1px solid rgba(255,255,255,0.08)',
+                  color: selectedSyndromeId === s.id ? '#ecfeff' : '#cbd5e1',
+                  padding: '6px 8px',
+                  borderRadius: '8px',
+                  fontSize: '11px',
+                  lineHeight: 1.25,
+                  textAlign: 'left',
+                  fontWeight: selectedSyndromeId === s.id ? 600 : 500,
                   cursor: 'pointer',
                 }}
               >
@@ -361,25 +384,25 @@ export function NeuroFascicularReflexDeck({ initialTab = 'nerves', initialNerveI
           </div>
 
           {/* Dossier Card */}
-          <div style={{ background: 'rgba(0,0,0,0.25)', borderRadius: '0.75rem', padding: '1rem', border: '1px solid rgba(255,255,255,0.06)' }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-              <span style={{ fontSize: '1.05rem', fontWeight: 900, color: '#38bdf8' }}>{syndromeResult.syndromeName}</span>
-              <span style={{ fontSize: '0.65rem', padding: '0.2rem 0.5rem', borderRadius: '0.25rem', background: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8', fontWeight: 800 }}>
+          <div style={{ background: 'rgba(255, 255, 255, 0.025)', borderRadius: '10px', padding: '10px', border: '1px solid rgba(255,255,255,0.08)' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+              <span style={{ fontSize: '14px', fontWeight: 700, color: '#67e8f9', lineHeight: 1.3 }}>{syndromeResult.syndromeName}</span>
+              <span style={{ fontSize: '10px', padding: '2px 7px', borderRadius: '6px', background: 'rgba(6, 182, 212, 0.14)', border: '1px solid rgba(6, 182, 212, 0.25)', color: '#67e8f9', fontWeight: 700, whiteSpace: 'nowrap' }}>
                 Level: {syndromeResult.ruleOf4Level}
               </span>
             </div>
 
-            <div style={{ marginTop: '0.5rem', fontSize: '0.75rem', color: '#94a3b8' }}>
-              Vascular Territory: <b style={{ color: '#cbd5e1' }}>{syndromeResult.vascularTerritory}</b>
+            <div style={{ marginTop: '6px', fontSize: '11.5px', lineHeight: 1.4, color: '#94a3b8' }}>
+              Vascular Territory: <b style={{ color: '#e2e8f0' }}>{syndromeResult.vascularTerritory}</b>
             </div>
 
-            <div style={{ marginTop: '0.75rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '0.75rem' }}>
+            <div style={{ marginTop: '8px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '8px' }}>
               {/* Ipsilateral Findings */}
-              <div style={{ padding: '0.75rem', borderRadius: '0.5rem', background: 'rgba(239, 68, 68, 0.08)', border: '1px solid rgba(239, 68, 68, 0.2)' }}>
-                <span style={{ fontSize: '0.65rem', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#f87171' }}>
-                  Ipsilateral Cranial & Body Signs
+              <div style={{ padding: '9px 10px', borderRadius: '8px', background: 'rgba(239, 68, 68, 0.07)', border: '1px solid rgba(239, 68, 68, 0.22)' }}>
+                <span style={{ fontSize: '10px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#fca5a5' }}>
+                  Ipsilateral Cranial &amp; Body Signs
                 </span>
-                <ul style={{ margin: '0.4rem 0 0 0', paddingLeft: '1.1rem', fontSize: '0.75rem', color: '#fecaca', display: 'grid', gap: '0.3rem' }}>
+                <ul style={{ margin: '5px 0 0', paddingLeft: '14px', fontSize: '11.5px', lineHeight: 1.4, color: '#fecaca', display: 'grid', gap: '4px', listStyleType: 'disc' }}>
                   {syndromeResult.ipsilateralBodySigns.map((sign, idx) => (
                     <li key={idx}>{sign}</li>
                   ))}
@@ -387,11 +410,11 @@ export function NeuroFascicularReflexDeck({ initialTab = 'nerves', initialNerveI
               </div>
 
               {/* Contralateral Findings */}
-              <div style={{ padding: '0.75rem', borderRadius: '0.5rem', background: 'rgba(56, 189, 248, 0.08)', border: '1px solid rgba(56, 189, 248, 0.2)' }}>
-                <span style={{ fontSize: '0.65rem', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#38bdf8' }}>
+              <div style={{ padding: '9px 10px', borderRadius: '8px', background: 'rgba(6, 182, 212, 0.07)', border: '1px solid rgba(34, 211, 238, 0.22)' }}>
+                <span style={{ fontSize: '10px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: '#67e8f9' }}>
                   Contralateral Body Deficits (Long Tracts)
                 </span>
-                <ul style={{ margin: '0.4rem 0 0 0', paddingLeft: '1.1rem', fontSize: '0.75rem', color: '#bae6fd', display: 'grid', gap: '0.3rem' }}>
+                <ul style={{ margin: '5px 0 0', paddingLeft: '14px', fontSize: '11.5px', lineHeight: 1.4, color: '#cffafe', display: 'grid', gap: '4px', listStyleType: 'disc' }}>
                   {syndromeResult.contralateralBodySigns.map((sign, idx) => (
                     <li key={idx}>{sign}</li>
                   ))}
@@ -403,9 +426,9 @@ export function NeuroFascicularReflexDeck({ initialTab = 'nerves', initialNerveI
       )}
 
       {/* Fail-closed Boundary Notice */}
-      <div style={{ marginTop: '1rem', paddingTop: '0.75rem', borderTop: '1px solid rgba(255,255,255,0.06)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.65rem', color: '#64748b' }}>
+      <div style={{ marginTop: '10px', paddingTop: '8px', borderTop: '1px solid rgba(255,255,255,0.08)', display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '4px 10px', fontSize: '10.5px', color: '#94a3b8' }}>
         <span>Truth Class: <b>mechanistic_simulation_proxy</b> · Never manufactures biomarkers</span>
-        <span>Anatomical Reference: Haines Neuroanatomy & Blumenfeld Clinical Neuroanatomy</span>
+        <span>Haines &amp; Blumenfeld Neuroanatomy</span>
       </div>
     </div>
   )
