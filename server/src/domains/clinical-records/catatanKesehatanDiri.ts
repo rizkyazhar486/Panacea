@@ -85,10 +85,23 @@ function gabungDeret<T extends { id: string; at: string }>(tersimpan: T[], masuk
   const baris = new Map([...tersimpan, ...masuk].map((b) => [b.id, b]))
   return [...baris.values()].sort((a, b) => b.at.localeCompare(a.at)).slice(0, maks)
 }
+// A forgiving reader is appropriate for display, but an unreadable persisted
+// series must never be interpreted as an empty list for a destructive write.
+function bacaDeretUntukGabung<T>(raw: unknown, validasi: (value: unknown) => T[], pesan: string): T[] {
+  if (raw === undefined) return [] // no prior series
+  try {
+    const rows = validasi(raw)
+    if (!Array.isArray(raw) || rows.length !== raw.length) throw new Error(pesan)
+    return rows
+  } catch {
+    // No values, identifiers or invalid row contents enter the response.
+    throw new Error(pesan)
+  }
+}
 export const gabungSelfVitalsLog = (profil: Record<string, unknown> | undefined | null, masukan: unknown): CatatanSelfVitalServer[] =>
-  gabungDeret(bacaSelfVitalsLog(profil), validasiSelfVitalsLog(masukan), MAKS_SELF_VITAL)
+  gabungDeret(bacaDeretUntukGabung(profil?.selfVitalsLog, validasiSelfVitalsLog, 'stored self vitals require review'), validasiSelfVitalsLog(masukan), MAKS_SELF_VITAL)
 export const gabungVo2maxLog = (profil: Record<string, unknown> | undefined | null, masukan: unknown): CatatanVo2Server[] =>
-  gabungDeret(bacaVo2maxLog(profil), validasiVo2maxLog(masukan), MAKS_VO2)
+  gabungDeret(bacaDeretUntukGabung(profil?.vo2maxEntries, validasiVo2maxLog, 'stored VO2max requires review'), validasiVo2maxLog(masukan), MAKS_VO2)
 
 export const MAKS_TIDUR = 60
 export const MAKS_MAKANAN = 200
