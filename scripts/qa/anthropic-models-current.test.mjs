@@ -1,5 +1,5 @@
 // The direct Anthropic path answers with the current Claude models (Fable 5.2
-// for clinical calls and images, Opus 5.5 for other reasoning, Sonnet 5.5 for
+// for clinical text, Opus 5.5 for images and other reasoning, Sonnet 5.5 for
 // the rest) and shapes each
 // request the way those models need it: room for adaptive thinking, explicit
 // effort, server-side fallback on a safety decline, and a refusal read as an
@@ -16,6 +16,7 @@ import {
   buildAnthropicRequest,
   clampMaxTokens,
   clinicalRetryModel,
+  modelForContent,
   readAnthropicText,
   resolveClaudeModel,
 } from '../../server/src/domains/ai/anthropicModels.ts'
@@ -107,6 +108,17 @@ test('only a clinical call that gets HTTP 400 retries, once, on Opus 5.5', () =>
   assert.equal(clinicalRetryModel('claude-fable-5-2', 400), 'claude-opus-5-5')
   for (const status of [401, 403, 429, 500, 529]) assert.equal(clinicalRetryModel('claude-fable-5-2', status), null, String(status))
   for (const model of ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5']) assert.equal(clinicalRetryModel(model, 400), null, model)
+})
+
+test('a call that carries a picture never reaches the 30-day-retention model', () => {
+  const image = { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'AA==' } }
+  const text = { type: 'text', text: 'summary' }
+  assert.equal(modelForContent('claude-fable-5-2', [{ content: [text, image] }]), 'claude-opus-5-5')
+  assert.equal(modelForContent('claude-fable-5-2', [{ content: 'a' }, { content: [{ type: 'tool_result', content: [image] }] }]), 'claude-opus-5-5')
+  assert.equal(modelForContent('claude-fable-5-2', [{ content: [text] }, { content: 'an image of a lung' }]), 'claude-fable-5-2')
+  assert.equal(modelForContent('claude-sonnet-5-5', [{ content: [image] }]), 'claude-sonnet-5-5')
+  // Enforced in the one function every external call passes through.
+  assert.match(read('server/src/ai.ts'), /const model = modelForContent\(requested, messages\)/)
 })
 
 test('vision, consult, second opinion and clinical evidence use the clinical model; other routes do not', () => {

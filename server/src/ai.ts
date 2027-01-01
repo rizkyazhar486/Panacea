@@ -12,7 +12,7 @@ import { aiConsultFingerprint, parseAiConsultIdempotencyKey } from './domains/pa
 import { config } from './config.js'
 import { MAX_AI_SYSTEM_CHARS, toPublicAiFailure, validateAiProxyRequest } from './aiRequestPolicy.js'
 import { inspectExternalAiEgress } from './domains/security/clinicalAiEgressGuard.js'
-import { buildAnthropicRequest, CLAUDE_MODELS, clinicalRetryModel, readAnthropicText, type AnthropicResponse } from './domains/ai/anthropicModels.js'
+import { buildAnthropicRequest, CLAUDE_MODELS, clinicalRetryModel, modelForContent, readAnthropicText, type AnthropicResponse } from './domains/ai/anthropicModels.js'
 import { buildSyntheticClinicalContext } from './domains/clinical/syntheticClinicalRag.js'
 import { withConsultEducationLabel } from './domains/ai/consultEducationLabel.js'
 import { callLoopbackModel, dispatchAiRuntime, resolveAiRuntime } from './domains/ai/localRuntime.js'
@@ -136,12 +136,13 @@ async function callAnthropic(model: string, system: string, messages: Msg[], max
   )
 }
 
-async function callExternalAi(model: string, system: string, messages: Msg[], maxTokens: number, json: boolean): Promise<string> {
+async function callExternalAi(requested: string, system: string, messages: Msg[], maxTokens: number, json: boolean): Promise<string> {
   if (aiRuntime.mode !== 'external') throw new Error('ai_runtime_disabled')
   const egress = inspectExternalAiEgress(system, messages)
   if (!egress.ok) {
     throw new Error(`${egress.error}:${egress.reason}`)
   }
+  const model = modelForContent(requested, messages)
   if (OPENROUTER_KEY) {
     /*
      * Model routing used to be a substring test on the requested model name

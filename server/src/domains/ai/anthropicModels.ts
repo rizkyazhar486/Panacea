@@ -12,7 +12,7 @@
 // Older IDs that clients still send (saved settings, older builds) map to the
 // current model of the same tier.
 //
-// Clinical calls (images, consults, second opinions, clinical evidence) use
+// Clinical text calls (consults, second opinions, clinical evidence) use
 // Claude Fable 5.2, the most capable model, on the owner's yes of 2026-12-13.
 // Its terms differ from Opus 5.5 and are accepted, not hidden:
 // - price $8 / $40 per million input / output tokens, twice Opus 5.5's $4 / $20;
@@ -21,7 +21,9 @@
 //   (clinicalRetryModel below) so a clinician is never left without an answer;
 // - thinking is always on (no `thinking` field is sent) and effort starts at
 //   "high", where Anthropic recommends starting for this model;
-// - single turns can run longer than on Opus.
+// - single turns can run longer than on Opus;
+// - images never go to it (modelForContent below): the egress guard cleans text,
+//   not pictures, and a lab sheet or scan can show the patient's name.
 
 export const CLAUDE_MODELS = Object.freeze({
   clinical: 'claude-fable-5-2',
@@ -54,6 +56,18 @@ export function resolveClaudeModel(requested: string | undefined): ClaudeModelId
 /** Clinical and reasoning calls get the deep setting; the rest stay at the balanced default. */
 export function effortFor(model: ClaudeModelId): ClaudeEffort {
   return model === CLAUDE_MODELS.clinical || model === CLAUDE_MODELS.reasoning ? 'high' : 'medium'
+}
+
+function containsImage(content: unknown): boolean {
+  if (Array.isArray(content)) return content.some(containsImage)
+  if (!content || typeof content !== 'object') return false
+  const block = content as { type?: unknown; content?: unknown }
+  return block.type === 'image' || block.type === 'image_url' || containsImage(block.content)
+}
+
+/** The model a call really uses: one that carries a picture is kept off the 30-day-retention clinical model. */
+export function modelForContent(model: string, messages: readonly { content: unknown }[]): string {
+  return model === CLAUDE_MODELS.clinical && messages.some((m) => containsImage(m.content)) ? CLAUDE_MODELS.reasoning : model
 }
 
 /**
