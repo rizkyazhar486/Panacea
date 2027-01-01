@@ -73,6 +73,7 @@ const SESSION: readonly string[] = [
   'DELETE /api/posts/:id',
   'DELETE /api/reminders/:id',
   'GET /api/care/plans',
+  'GET /api/doctors/me',
   'GET /api/clinical',
   'GET /api/clinical-calculators/access',
   'GET /api/subscriptions/me',

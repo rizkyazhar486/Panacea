@@ -68,6 +68,44 @@ const HANDOVER_NEXT: Record<HandoverState, readonly HandoverState[]> = {
   ACTIONED: [],
 }
 
+const ORDER_STEPS = ['RESULT_VERIFIED', 'PHYSICIAN_ACKNOWLEDGED', 'DISPENSED', 'COMPLETED'] as const
+export type OrderStep = (typeof ORDER_STEPS)[number]
+
+/** Orders that give a result (lab, radiology) or are simply carried out (admission, discharge). */
+const RESULT_NEXT: Record<TaskState, readonly OrderStep[]> = {
+  PENDING: ['RESULT_VERIFIED', 'COMPLETED'],
+  IN_PROGRESS: ['RESULT_VERIFIED', 'COMPLETED'],
+  RESULT_VERIFIED: ['PHYSICIAN_ACKNOWLEDGED', 'COMPLETED'],
+  PHYSICIAN_ACKNOWLEDGED: ['COMPLETED'],
+  DISPENSED: [],
+  COMPLETED: [],
+  CANCELLED: [],
+}
+const MEDICATION_NEXT: Record<TaskState, readonly OrderStep[]> = {
+  PENDING: ['DISPENSED'],
+  IN_PROGRESS: ['DISPENSED'],
+  RESULT_VERIFIED: ['DISPENSED'],
+  PHYSICIAN_ACKNOWLEDGED: ['DISPENSED'],
+  DISPENSED: ['COMPLETED'],
+  COMPLETED: [],
+  CANCELLED: [],
+}
+
+type OrderContent = Pick<InterdepartmentalTask, 'patientUserId' | 'encounterId' | 'orderType' | 'destinationDepartment' | 'description' | 'medicationGeneric'>
+
+/** An order that goes to the pharmacy is a medication order, whatever type the caller gave it. */
+const isMedicationOrder = (o: Pick<OrderContent, 'orderType' | 'destinationDepartment' | 'medicationGeneric'>): boolean =>
+  o.orderType === 'prescription' || o.destinationDepartment === 'pharmacy' || Boolean(o.medicationGeneric?.trim())
+
+const isSameOrder = (task: InterdepartmentalTask, input: OrderContent & { readonly clinicianUserId: string }): boolean =>
+  task.authorizedByClinicianId === input.clinicianUserId &&
+  task.patientUserId === input.patientUserId &&
+  task.encounterId === input.encounterId &&
+  task.orderType === input.orderType &&
+  task.destinationDepartment === input.destinationDepartment &&
+  task.description === input.description &&
+  (task.medicationGeneric?.trim() ?? '') === (input.medicationGeneric?.trim() ?? '')
+
 export interface InterdepartmentalWorkflowSnapshot {
   readonly tasks: InterdepartmentalTask[]
   readonly handovers: DepartmentHandover[]
@@ -157,7 +195,9 @@ export class InterdepartmentalWorkflowManager {
     const existingId = this.idemIndex.get(`${input.organizationId}::${key}`)
     if (existingId) {
       const existing = this.tasks.get(existingId)
-      if (existing) return { ok: true, data: existing, idempotentReplay: true }
+      // A replay is the same order again. The same key on another patient or another content is refused:
+      // answering with the first order would tell the doctor that this patient's order was placed.
+      if (existing) return isSameOrder(existing, input) ? { ok: true, data: existing, idempotentReplay: true } : { ok: false, status: 409, error: 'idempotency_key_reused' }
     }
 
     if (input.orderType === 'prescription' && input.medicationGeneric) {
@@ -203,24 +243,44 @@ export class InterdepartmentalWorkflowManager {
     return { ok: true, data: task }
   }
 
+  /**
+   * Moves an order along. A medicine is handed out, another order gets a result, and a critical result can only be
+   * closed after a doctor acknowledged it. A recorded result is never overwritten here.
+   */
   completeLabOrPharmacyTask(input: {
     readonly taskId: string
     readonly actorUserId: string
-    readonly nextState: 'RESULT_VERIFIED' | 'PHYSICIAN_ACKNOWLEDGED' | 'DISPENSED' | 'COMPLETED'
+    readonly nextState: OrderStep
     readonly resultSummary?: string
     readonly criticalValue?: boolean
     readonly nowMs: number
   }): OrchestrationResult<InterdepartmentalTask> {
     const cur = this.tasks.get(input.taskId)
     if (!cur) return { ok: false, status: 404, error: 'task_not_found' }
-    if (input.nextState === 'DISPENSED' && cur.state === 'DISPENSED') {
-      return { ok: true, data: cur, idempotentReplay: true }
+    if (!ORDER_STEPS.includes(input.nextState)) return { ok: false, status: 400, error: 'invalid_order_state' }
+    if (input.nextState === cur.state) {
+      const changes =
+        (input.resultSummary !== undefined && input.resultSummary !== cur.resultSummary) ||
+        (input.criticalValue !== undefined && input.criticalValue !== Boolean(cur.criticalValue))
+      return changes ? { ok: false, status: 409, error: 'order_result_already_recorded' } : { ok: true, data: cur, idempotentReplay: true }
+    }
+    const next = isMedicationOrder(cur) ? MEDICATION_NEXT : RESULT_NEXT
+    if (!next[cur.state].includes(input.nextState)) {
+      return { ok: false, status: 409, error: `invalid_order_transition_${cur.state}_to_${input.nextState}` }
+    }
+    // The caller can raise the critical flag, never lower it, and only with the result itself.
+    const recordsResult = input.nextState === 'RESULT_VERIFIED'
+    if (!recordsResult && (input.resultSummary !== undefined || input.criticalValue !== undefined)) {
+      return { ok: false, status: 409, error: 'result_belongs_to_result_verified' }
+    }
+    if (input.nextState === 'COMPLETED' && cur.criticalValue && !cur.acknowledgedByClinicianId) {
+      return { ok: false, status: 409, error: 'critical_result_needs_physician' }
     }
     const updated: InterdepartmentalTask = {
       ...cur,
       state: input.nextState,
-      resultSummary: input.resultSummary ?? cur.resultSummary,
-      criticalValue: input.criticalValue ?? cur.criticalValue,
+      resultSummary: recordsResult ? input.resultSummary : cur.resultSummary,
+      criticalValue: Boolean(cur.criticalValue || input.criticalValue) || undefined,
       acknowledgedByClinicianId: input.nextState === 'PHYSICIAN_ACKNOWLEDGED' ? input.actorUserId : cur.acknowledgedByClinicianId,
       billedChargeId: input.nextState === 'DISPENSED' ? (cur.billedChargeId ?? `chg_${cur.taskId}`) : cur.billedChargeId,
       updatedAtMs: input.nowMs,
