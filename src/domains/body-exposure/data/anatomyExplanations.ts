@@ -1,4 +1,5 @@
 import { SKELETAL_EXPLANATIONS, SKELETAL_SOURCES } from './skeletalExplanations'
+import { WAVE1_SECTIONS } from './wave1Sections'
 
 // One-paragraph explanations of what each named anatomy structure does and how
 // it works, for the Body superpage. Reference knowledge, not patient data.
@@ -370,7 +371,13 @@ const normal = (name: string) => name.replace(/\.(l|r)$/i, '').replace(/^\((.*)\
 for (const src of SKELETAL_SOURCES) EXPLANATION_SOURCES[src.id] ??= src
 
 /** Every written explanation: wave 1 (organs) and wave 2 (skeleton). */
-export const ALL_EXPLANATIONS: readonly AnatomyExplanation[] = [...ANATOMY_EXPLANATIONS, ...SKELETAL_EXPLANATIONS]
+const withWave1 = (x: AnatomyExplanation): AnatomyExplanation => {
+  const w = WAVE1_SECTIONS[x.id]
+  if (!w) return x
+  const sections = Object.fromEntries((['structure', 'function', 'clinical'] as const).filter((k) => w[k]).map((k) => [k, w[k]]))
+  return { ...x, sections }
+}
+export const ALL_EXPLANATIONS: readonly AnatomyExplanation[] = [...ANATOMY_EXPLANATIONS.map(withWave1), ...SKELETAL_EXPLANATIONS]
 
 const BY_NAME = new Map<string, AnatomyExplanation>()
 for (const x of ALL_EXPLANATIONS) for (const n of x.names) BY_NAME.set(normal(n), x)

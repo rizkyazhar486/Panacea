@@ -58,6 +58,8 @@ gagal('nama-segmen-dan-ukuran-terukur', () => {
   assert.equal(partName('unknown_seg', 'unknown_seg'), 'unknown_seg')
   assert.equal(formatSize([4.42, 1.31, 12.6]), '4.4 × 1.3 × 13 µm')
   assert.equal(formatSize([0.123, 0.5, 2]), '0.12 × 0.50 × 2.0 µm')
+  assert.equal(formatSize([75.71, 106.5, 82.4], 'mm'), '76 × 107 × 82 mm')
+  assert.equal(partName('renal pyramid', 'VH_M_renal_pyramid_L_a'), 'Renal pyramid')
 })
 
 gagal('tarik-terpisah-menjauh-dari-pusat', () => {
@@ -71,6 +73,9 @@ gagal('jarak-dalam-satuan-berkas-tiga-angka-penting', () => {
   assert.equal(formatDistance(4.6512, 'µm'), '4.65 µm')
   assert.equal(formatDistance(0.0421, 'µm'), '42.1 nm')
   assert.equal(formatDistance(125.4, 'µm'), '125 µm')
+  assert.equal(formatDistance(12.34, 'mm'), '12.3 mm')
+  assert.equal(formatDistance(1, 'mm'), '1.00 mm')
+  assert.equal(formatDistance(0.5, 'mm'), '500 µm')
 })
 
 gagal('satuan-hanya-bila-berkas-menyatakannya', () => {

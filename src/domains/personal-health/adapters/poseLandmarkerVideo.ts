@@ -36,6 +36,11 @@ interface DetectorLike {
 // A fresh detector per clip: VIDEO mode carries tracking state and needs increasing timestamps,
 // so reusing one across clips would leak the previous clip's pose into the first frames.
 async function createDetector(): Promise<DetectorLike> {
+  // Even with the CPU delegate, MediaPipe reads video frames through WebGL2. Without it every frame fails with a
+  // raw "activeTexture" TypeError, so say what is missing before downloading the model.
+  if (!document.createElement('canvas').getContext('webgl2')) {
+    throw new Error('Pose tracking needs WebGL2, which is not available in this browser. Turn on hardware acceleration or try another browser or device.')
+  }
   const { PoseLandmarker } = await import('@mediapipe/tasks-vision')
   return PoseLandmarker.createFromOptions({ wasmLoaderPath, wasmBinaryPath }, {
         baseOptions: { modelAssetPath: POSE_MODEL_URL, delegate: 'CPU' },
