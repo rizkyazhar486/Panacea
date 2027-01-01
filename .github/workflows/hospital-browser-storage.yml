@@ -1,0 +1,84 @@
+name: Hospital browser storage
+# Mode RS: SOAP dan tanda vital tidak bertahan di peramban (peramban + server nyata, data sintetis),
+# dengan kontrol kepekaan di build publik, dan gladi langkah verifikasi staging di jaringan loopback saja.
+on:
+  pull_request:
+    paths: &jalur
+      - 'src/main.tsx'
+      - 'src/app/nusantaraMain.tsx'
+      - 'src/app/pasangPenjagaRs.ts'
+      - 'src/lib/store.tsx'
+      - 'src/lib/antreanKlinis.ts'
+      - 'src/lib/governance/**'
+      - 'src/pages/clinical/EMR.tsx'
+      - 'src/pages/dashboard/Dashboard.tsx'
+      - 'src/components/clinical/StatusSinkronKlinis.tsx'
+      - 'server/src/index.ts'
+      - 'server/src/domains/security/**'
+      - 'scripts/qa/hospital-*'
+      - '.github/workflows/hospital-browser-storage.yml'
+  push:
+    branches: [main]
+    paths: *jalur
+permissions:
+  contents: read
+jobs:
+  hospital-browser-storage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm ci
+        working-directory: server
+      - name: Staging steps rehearsal with loopback network only
+        env:
+          QA_OUT: ${{ runner.temp }}/hospital-staging-rehearsal.json
+        run: |
+          sudo unshare -n -- bash -c "ip link set lo up && sudo -E -u $USER env PATH='$PATH' QA_OUT='$QA_OUT' server/node_modules/.bin/tsx scripts/qa/hospital-staging-rehearsal.ts"
+      - name: Install browser
+        run: |
+          npm install --no-save --no-package-lock @playwright/test@1.55.0
+          bash "$GITHUB_WORKSPACE/scripts/ops/disable-thirdparty-apt-sources.sh"
+          npx playwright install --with-deps chromium
+      - name: Build hospital and public frontends
+        run: |
+          VITE_API_URL=http://127.0.0.1:18790 VITE_PANACEA_DEPLOYMENT_PROFILE=hospital npx vite build --emptyOutDir --outDir "$RUNNER_TEMP/dist-hospital" &
+          a=$!
+          VITE_API_URL=http://127.0.0.1:18790 npx vite build --emptyOutDir --outDir "$RUNNER_TEMP/dist-public" &
+          b=$!
+          wait $a && wait $b
+      - name: Hospital journey, then the public control that must find the same markers
+        run: |
+          rc=0
+          jalan() { # $1 = profil
+            (cd server && exec env OWNER_EMAIL=owner-rs@example.com ALLOW_DEV_LOGIN=true CORS_ORIGINS=http://localhost:5190 \
+              PANACEA_DEPLOYMENT_PROFILE="$1" PANACEA_DATA_KEY="$(openssl rand -hex 32)" \
+              PANACEA_DATA_FILE="$RUNNER_TEMP/rs-$1.json" PORT=18790 node --import tsx src/index.ts > "$RUNNER_TEMP/rs-server-$1.log" 2>&1) &
+            api=$!
+            node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 5190 --strictPort --outDir "$RUNNER_TEMP/dist-$1" > "$RUNNER_TEMP/rs-preview-$1.log" 2>&1 &
+            web=$!
+            for attempt in $(seq 1 60); do
+              if curl -fsS http://127.0.0.1:18790/api/health >/dev/null 2>&1 && curl -fsS http://127.0.0.1:5190/ >/dev/null 2>&1; then break; fi
+              sleep 1
+            done
+            QA_PROFIL="$1" QA_OUT="$RUNNER_TEMP/hospital-browser-storage-$1.json" QA_URL=http://localhost:5190/ node scripts/qa/hospital-browser-storage-journey.mjs || rc=1
+            kill $api $web || true
+            wait $api $web || true
+          }
+          jalan hospital
+          jalan public
+          exit $rc
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hospital-browser-storage-evidence
+          path: |
+            ${{ runner.temp }}/hospital-staging-rehearsal.json
+            ${{ runner.temp }}/hospital-browser-storage-hospital.json
+            ${{ runner.temp }}/hospital-browser-storage-public.json
+            ${{ runner.temp }}/rs-server-hospital.log

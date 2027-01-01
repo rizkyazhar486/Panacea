@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useAdaptive } from './useAdaptive'
+import { useModalFocus } from '../hooks/useModalFocus'
 import { tr } from '../../lib/i18n'
 import { useBahasa } from '../../lib/useBahasa'
 
@@ -63,15 +64,7 @@ export function AdaptiveDialog({
   const [dragY, setDragY] = useState(0)
   const [dragging, setDragging] = useState(false)
 
-  // Escape key listener untuk desktop & keyboard accessibility
-  useEffect(() => {
-    if (!isOpen) return
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose()
-    }
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen, onClose])
+  const dialogRef = useModalFocus<HTMLDivElement>(isOpen, onClose)
 
   // Cegah scroll di background body saat dialog terbuka
   useEffect(() => {
@@ -118,6 +111,7 @@ export function AdaptiveDialog({
 
   return createPortal(
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-label={ariaLabel || (typeof title === 'string' ? title : isDesktop ? 'Dialog' : 'Lembar Bawah')}

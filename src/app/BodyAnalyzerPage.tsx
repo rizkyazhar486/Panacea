@@ -32,10 +32,14 @@ export default function BodyAnalyzerPage() {
   return (
     <div className="mx-auto w-full max-w-[1280px] space-y-4">
       <h1 className="sr-only">Your Body: body analyzer</h1>
-      <div ref={stageRef} className="scroll-mt-16">
-        <BodyAtlasStage focusSystem={system} />
-        <div className="mt-1 text-right">
-          <Link to="/body-exposure" className="inline-flex min-h-[44px] items-center px-2 text-[12px] font-bold text-emerald-700 hover:underline dark:text-emerald-300">Open full-screen atlas →</Link>
+      <div>
+        {/* Offer the full-screen entry before the long atlas so it does not
+            require scrolling through the viewer to reach it. */}
+        <div className="mb-1 text-right">
+          <Link data-body-full-atlas to="/body-exposure" className="inline-flex min-h-[44px] scroll-my-24 items-center px-2 text-[12px] font-bold text-emerald-700 hover:underline dark:text-emerald-300">Open full-screen atlas →</Link>
+        </div>
+        <div ref={stageRef} className="scroll-mt-16">
+          <BodyAtlasStage focusSystem={system} />
         </div>
       </div>
       <YourSystemsBoard selected={system} onSelect={selectSystem} />

@@ -66,8 +66,41 @@ export function ukuranBadan(body: unknown): number | null {
   return null
 }
 
+const MAKS_ALIHAN = 5
+const ASAL_SENSITIF = ['authorization', 'cookie', 'proxy-authorization']
+
+/**
+ * Alihan (3xx) diikuti di sini, bukan oleh runtime: runtime mengikuti alihan ke host mana pun, termasuk mengirim ulang
+ * badan permintaan (307/308), sehingga host yang diizinkan bisa meneruskan data ke host yang tidak diizinkan.
+ * Setiap lompatan lewat `langkah`, jadi diperiksa kebijakan yang sama SEBELUM koneksinya dibuka.
+ */
+async function ikutiAlihan(langkah: typeof fetch, input: Parameters<typeof fetch>[0], init: Parameters<typeof fetch>[1]): Promise<Response> {
+  const mode = init?.redirect ?? (input instanceof Request ? input.redirect : 'follow')
+  if (mode !== 'follow') return langkah(input, init)
+  const asal = input instanceof Request ? input : null
+  let url = asal ? asal.url : String(input)
+  let sekarang: RequestInit = { ...init, redirect: 'manual' }
+  let r = await langkah(input, sekarang)
+  for (let n = 0; [301, 302, 303, 307, 308].includes(r.status) && r.headers.get('location'); n++) {
+    if (n >= MAKS_ALIHAN) throw new Error('egress_too_many_redirects')
+    const tujuan = new URL(r.headers.get('location')!, url)
+    const metode = (sekarang.method ?? asal?.method ?? 'GET').toUpperCase()
+    const kepala = new Headers(sekarang.headers ?? asal?.headers)
+    const jadiGet = (r.status === 303 && metode !== 'HEAD') || (r.status < 303 && metode === 'POST')
+    // Badan dari objek Request atau stream sudah terpakai dan tidak bisa dikirim ulang.
+    if (!jadiGet && (sekarang.body instanceof ReadableStream || (asal?.body && sekarang.body == null))) throw new Error('egress_redirect_body_not_replayable')
+    if (jadiGet) for (const h of ['content-type', 'content-length', 'content-encoding']) kepala.delete(h)
+    if (tujuan.origin !== new URL(url).origin) for (const h of ASAL_SENSITIF) kepala.delete(h)
+    await r.body?.cancel()
+    sekarang = { ...sekarang, method: jadiGet ? 'GET' : metode, headers: kepala, body: jadiGet ? undefined : sekarang.body, signal: sekarang.signal ?? asal?.signal }
+    url = tujuan.href
+    r = await langkah(url, sekarang)
+  }
+  return r
+}
+
 export function bungkusFetch(asli: typeof fetch, izin: IzinEgress | null = null): typeof fetch {
-  return (async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+  const langkah = (async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
     const host = hostDari(input)
     const kunci = per.has(host) || per.size < MAKS_HOST ? host : '(lainnya)'
     const e = per.get(kunci) ?? { host: kunci, panggilan: 0, bytesBadan: 0, badanTakDiketahui: 0, galat: 0 }
@@ -82,4 +115,6 @@ export function bungkusFetch(asli: typeof fetch, izin: IzinEgress | null = null)
       return r
     } catch (err) { e.galat++; throw err }
   }) as typeof fetch
+  // Profil publik tidak dibatasi dan tidak berubah.
+  return izin ? ((input, init) => ikutiAlihan(langkah, input, init)) as typeof fetch : langkah
 }

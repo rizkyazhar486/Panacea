@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { tr } from '../../lib/i18n'
 import { useBahasa } from '../../lib/useBahasa'
 import { createPortal } from 'react-dom'
+import { useModalFocus } from '../../shared/hooks/useModalFocus'
 import { widgetPapan, ambilWidget, alihkanWidget, simpanWidget, widgetBawaan } from '../../lib/homeWidgets'
 
 // Hanya widget yang benar-benar menampilkan sesuatu. Pintu ke fitur dicari
@@ -35,11 +36,7 @@ export function PemilihWidget({ tutup }: { tutup: () => void }) {
 
   // Tombol kembali menutup lembar ini, bukan meninggalkan halaman — itu yang
   // diharapkan orang ketika sebuah lapisan sedang terbuka di atas halaman.
-  useEffect(() => {
-    const onEsc = (e: KeyboardEvent) => { if (e.key === 'Escape') tutup() }
-    window.addEventListener('keydown', onEsc)
-    return () => window.removeEventListener('keydown', onEsc)
-  }, [tutup])
+  const dialogRef = useModalFocus<HTMLDivElement>(true, tutup)
 
   const kelompok = useMemo(() => {
     const q = cari.toLowerCase().trim()
@@ -68,7 +65,7 @@ export function PemilihWidget({ tutup }: { tutup: () => void }) {
   // pohon DOM dan menemukannya. Yang tidak diperiksa adalah apakah lembar itu
   // benar-benar menutupi layar. Kini itu yang diuji.
   return createPortal(
-    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 sm:items-center sm:p-4" role="dialog" aria-label="Choose home widgets">
+    <div ref={dialogRef} className="fixed inset-0 z-[70] flex items-end justify-center bg-black/60 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Choose home widgets">
       <div className="flex max-h-[88vh] w-full max-w-lg flex-col rounded-t-3xl bg-white shadow-2xl dark:bg-neutral-900 sm:rounded-3xl">
         <div className="flex items-center justify-between gap-2 border-b border-neutral-200 p-4 dark:border-white/10">
           <div className="min-w-0">

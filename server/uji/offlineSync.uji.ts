@@ -155,6 +155,15 @@ assert.equal(ambilBidangSoap({})['anamnesis.rps'], '""', 'kolom teks kosong = ""
   assert.equal(tersimpan.clinically_reviewed ?? false, false)
 }
 {
+  // Pembaca yang draf-nya ditahan: dasar sinkron dan salinan konflik tidak membawa isi yang ditahan.
+  const m = repoMemori()
+  const k = { ...konteks(m), rekamUntukPembaca: (_p: string, r: any) => ({ ...r, problems: [] }), pulihkanYangDitahan: (_p: string, _l: any, r: any) => r }
+  m.rekam.set(`${PID}/rec-draf`, rekamDasar({ id: 'rec-draf', problems: [{ id: 'm', title: 'RAHASIA-DRAF' }] }) as any)
+  const hasil = terapkanBatch(k, DOKTER, 'dev-1', [opUpsert(rekamDasar({ id: 'rec-draf', anamnesis: { keluhanUtama: 'lain' } }), null)])
+  assert.equal((hasil as any).results[0].status, 'conflict')
+  assert.ok(!JSON.stringify(hasil).includes('RAHASIA-DRAF'), 'balasan sinkron membocorkan draf')
+}
+{
   // Perangkat tak dikenal / milik orang lain / dicabut -> batch ditolak tanpa efek samping.
   const m = repoMemori()
   const k = konteks(m)

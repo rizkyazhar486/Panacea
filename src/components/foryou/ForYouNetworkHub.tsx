@@ -245,6 +245,7 @@ export function ForYouNetworkHub() {
             key={item.id}
             type="button"
             onClick={() => setIntent(item.id)}
+            aria-pressed={intent === item.id}
             title={item.copy}
             data-pmd-native="true"
             style={intent === item.id ? { backgroundColor: '#00a857', color: '#ffffff', borderColor: '#00a857' } : undefined}
@@ -440,6 +441,7 @@ export function ForYouNetworkHub() {
                     key={mode}
                     type="button"
                     onClick={() => setWorkMode(mode)}
+                    aria-pressed={workMode === mode}
                     data-pmd-native="true"
                     style={workMode === mode ? { backgroundColor: '#00a857', color: '#ffffff', borderColor: '#00a857' } : undefined}
                     className={`min-h-[34px] shrink-0 rounded-full border px-3 text-[10px] font-bold capitalize ${

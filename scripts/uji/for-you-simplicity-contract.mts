@@ -48,10 +48,22 @@ assert.match(page, /<details className="group border-b border-white\/10">[\s\S]*
   'Daily check-in is not progressively disclosed')
 assert.match(page, /Budget note/, 'Budget note capability disappeared')
 assert.match(page, /Motivation/, 'Motivation capability disappeared')
-assert.match(page, /localStorage\.setItem\('pm_for_you_score'/,
+// The original device-global writes were intentionally retired. Keep both
+// persistence requirements and require the account-scoped adapter on read/write.
+assert.match(page, /readToolkitStorage\(SCORE_KEY, lifestyleScope, sanitizeScore\)/,
+  'Daily score restore disappeared')
+assert.match(page, /writeToolkitStorage\(SCORE_KEY, lifestyleScope, value\)/,
   'Daily score persistence disappeared')
-assert.match(page, /localStorage\.setItem\('pm_for_you_budget_note'/,
+assert.match(page, /readToolkitStorage\(BUDGET_KEY, lifestyleScope, sanitizeBudget\)/,
+  'Budget note restore disappeared')
+assert.match(page, /writeToolkitStorage\(BUDGET_KEY, lifestyleScope, budget\.trim\(\)\)/,
   'Budget note persistence disappeared')
+assert.match(page, /scopedLifestyleAccount\(remembered, account\)/,
+  'Personal tools must resolve the current account scope')
+assert.match(page, /<ForYouHubInner key=\{key\} lifestyleScope=\{scope\}/,
+  'Personal tools must remount for a changed account scope')
+assert.doesNotMatch(page, /localStorage\.(getItem|setItem|removeItem)\(\s*(?:['"]pm_for_you_(?:score|budget_note)['"]|SCORE_KEY|BUDGET_KEY)/,
+  'Personal tools must not restore, write or delete legacy device-global notes')
 
 // Long-tail feature access remains delegated to the shared rail.
 assert.match(page, /<SuperPageCapabilityRail domain="for-you" initialLimit=\{24\} \/>/,

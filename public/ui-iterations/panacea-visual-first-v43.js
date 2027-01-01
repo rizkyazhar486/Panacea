@@ -22,14 +22,23 @@
     // role="button"/tabindex target: the click opens the interpretation
     // dialog on top of the control instead of (or as well as) activating it,
     // and the dialog then blocks every click underneath until closed.
+    // A label's descendants contribute the accessible name and native hit
+    // target of its control. They must not acquire an independent button.
+    'label',
     'button',
     'a',
+    '[role="checkbox"]',
+    '[role="radio"]',
+    '[role="switch"]',
+    '[role="combobox"]',
+    '[role="option"]',
+    '[role="slider"]',
+    '[role="menuitem"]',
     '[role="button"]',
     '[role="tab"]',
     'summary',
   ].join(',')
 
-  const originals = new WeakMap()
   let scheduled = false
   let dialog = null
   let dialogCopy = null
@@ -38,6 +47,9 @@
 
   function isEligible(el) {
     if (!(el instanceof HTMLElement)) return false
+    // A wrapper can never qualify; avoid collecting an entire widget's text
+    // or traversing its ancestors just to reject it afterwards.
+    if ((el.tagName === 'DIV' || el.tagName === 'SPAN') && el.children.length > 0) return false
     if (!el.closest('main')) return false
     if (el.closest(EXCLUDE_SELECTOR)) return false
     if (el.matches('button,a,input,label,select,option,summary,[role="button"],[role="tab"]')) return false
@@ -45,15 +57,12 @@
     const text = textOf(el)
     if (text.length < 48) return false
 
-    if ((el.tagName === 'DIV' || el.tagName === 'SPAN') && el.children.length > 0) return false
     if (el.querySelector('button,a,input,select,textarea,svg,canvas,img,video')) return false
     return true
   }
 
   function decorate(el) {
-    if (!isEligible(el) || el.dataset.pmdVisualFirst === VERSION) return
-    const text = textOf(el)
-    originals.set(el, text)
+    if (!(el instanceof HTMLElement) || el.dataset.pmdVisualFirst === VERSION || !isEligible(el)) return
     el.dataset.pmdVisualFirst = VERSION
     el.dataset.pmdHasContext = 'true'
     el.classList.add('pmd-vf-copy')
@@ -67,7 +76,7 @@
   function scan() {
     scheduled = false
     const main = document.querySelector('main')
-    if (!main) return
+    if (!main || main.closest(EXCLUDE_SELECTOR)) return
     main.querySelectorAll(COPY_SELECTOR).forEach(decorate)
   }
 
@@ -104,7 +113,9 @@
   }
 
   function openContext(el) {
-    const text = originals.get(el) || textOf(el)
+    // React may reuse a decorated node for a different item. Interpret its
+    // current text content, not an earlier snapshot of that node.
+    const text = textOf(el)
     if (!text) return
     const modal = ensureDialog()
     if (dialogCopy) dialogCopy.textContent = text
@@ -126,7 +137,9 @@
   })
 
   function scanNode(node) {
-    if (!(node instanceof Element)) return
+    // Every descendant of an excluded branch has the same excluded ancestor.
+    // Skip the subtree, not just the root; native controls stay untouched.
+    if (!(node instanceof Element) || node.closest(EXCLUDE_SELECTOR)) return
     if (node.matches?.(COPY_SELECTOR)) decorate(node)
     node.querySelectorAll?.(COPY_SELECTOR).forEach(decorate)
   }

@@ -21,7 +21,14 @@ assert.match(exposure, /id="body-exposure-os-title"[\s\S]{0,220}?Your body\. Eve
   'BodyExposureOS must remain the single visible Body Exposure identity header')
 
 const rail = workspace.indexOf('data-body-workspace-rail="v1"')
-const panel = workspace.indexOf('<section role="tabpanel"')
+// The panel role is conditional: secondary destinations are named regions,
+// while the primary tabs own a labelled tabpanel. Match the actual opening
+// element by its stable ID, then retain the original ordering assertions.
+const panelTag = workspace.match(/<section\s+id="body-workspace-panel"[^>]*>/)
+assert.ok(panelTag, 'Body workspace must retain an explicit active panel')
+assert.match(panelTag[0], /role=\{primarySelected \? 'tabpanel' : 'region'\}/,
+  'Primary destinations must remain tabpanels and secondary destinations named regions')
+const panel = panelTag.index ?? -1
 assert.ok(rail >= 0 && panel >= 0 && rail < panel,
   'Body workspace navigation must remain before the active Body Exposure panel')
 

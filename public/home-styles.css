@@ -264,7 +264,7 @@
   font-weight: 800;
   letter-spacing: .14em;
   text-transform: uppercase;
-  color: rgba(255,255,255,.42);
+  color: rgba(255,255,255,.68);
 }
 
 .panacea-instrument-sync {
@@ -1045,7 +1045,7 @@ html:not(.dark) .panacea-liquid-home .panacea-intent-action:not(.panacea-intent-
 
 html .panacea-liquid-home .panacea-intent-action--primary {
   background: linear-gradient(135deg, #00bf63, #009e52);
-  color: #ffffff;
+  color: #071b10;
   border-color: rgba(0, 191, 99, 0.4);
   box-shadow: 0 4px 16px rgba(0, 191, 99, 0.25);
   font-weight: 700;
@@ -1060,7 +1060,7 @@ html .panacea-liquid-home .panacea-intent-action--primary:focus-visible {
 
 html .panacea-liquid-home .panacea-intent-action--primary .panacea-intent-action__icon {
   background: rgba(255, 255, 255, 0.22);
-  color: #ffffff;
+  color: #071b10;
 }
 
 /* Personalized repetition gets a direct one-tap path without adding another
@@ -1335,7 +1335,7 @@ main.pmd-page-stage,
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: rgba(255,255,255,.40);
+  color: rgba(255,255,255,.68);
   font-size: 9px;
   font-weight: 850;
   letter-spacing: .10em;
@@ -1403,7 +1403,7 @@ main.pmd-page-stage,
   align-items: center;
   gap: 6px;
   min-width: 0;
-  color: rgba(255,255,255,.40);
+  color: rgba(255,255,255,.68);
   font-size: 8.5px;
   font-weight: 850;
   letter-spacing: .08em;

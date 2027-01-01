@@ -106,6 +106,11 @@ assert.equal(
   'a sub-threshold jitter flips the bar; it would strobe while a finger rests on the screen',
 )
 
+// Desktop has no mobile persistent navigation FAB, so its account and logout
+// affordances must never disappear during reading or late scroll restoration.
+assert.equal(nextCommandBarState('shown', { ...dasar, desktopPinned: true }), 'shown', 'desktop scroll hid sole command bar')
+assert.equal(nextCommandBarState('hidden', { ...dasar, desktopPinned: true }), 'shown', 'desktop breakpoint must restore command bar')
+
 // ── 8. Pita tangkap tidak boleh menelan klik ─────────────────────────────
 const blokPita = css.match(/\.panacea-command-bar-reveal-zone\s*\{[^}]*\}/)?.[0] ?? ''
 assert.ok(blokPita.length > 0, 'the reveal zone disappeared from the stylesheet')

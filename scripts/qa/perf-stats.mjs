@@ -46,3 +46,33 @@ export function statusAnggaran(metrik, nilai) {
   if (typeof nilai !== 'number' || !Number.isFinite(nilai) || nilai < 0) return 'tak-terukur'
   return nilai <= batas ? 'lulus' : 'melebihi'
 }
+
+/** ENG-F2-05: enforce committed LCP/TBT budgets on every expected page/viewport
+ * median. The existing CLS reference remains reported separately. No missing,
+ * repeated, unexpected or invalid measurement can satisfy this timing gate. */
+export function evaluasiGerbangWaktu(hasil, kunciHarapan) {
+  const pelanggaran = []
+  const metrikWajib = ['lcpMs', 'tbtMs']
+  const harapan = new Set(kunciHarapan)
+  if (harapan.size === 0 || harapan.size !== kunciHarapan.length) {
+    return { ok: false, metrikWajib, diperiksa: 0, pelanggaran: [{ jenis: 'cakupan-tidak-sah' }] }
+  }
+  const terlihat = new Set()
+  let diperiksa = 0
+  for (const r of hasil) {
+    const kunci = r?.viewport + '/' + r?.halaman
+    if (!harapan.has(kunci) || terlihat.has(kunci)) {
+      pelanggaran.push({ kunci, jenis: terlihat.has(kunci) ? 'duplikat' : 'tidak-diharapkan' })
+      continue
+    }
+    terlihat.add(kunci)
+    for (const metrik of metrikWajib) {
+      const terukur = r?.agg?.[metrik]?.median
+      const jenis = statusAnggaran(metrik, terukur)
+      diperiksa++
+      if (jenis !== 'lulus') pelanggaran.push({ kunci, metrik, jenis, terukur: typeof terukur === 'number' && Number.isFinite(terukur) ? terukur : null, batas: ANGGARAN[metrik] })
+    }
+  }
+  for (const kunci of harapan) if (!terlihat.has(kunci)) pelanggaran.push({ kunci, jenis: 'halaman-hilang' })
+  return { ok: pelanggaran.length === 0, metrikWajib, diperiksa, pelanggaran }
+}

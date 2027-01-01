@@ -32,6 +32,8 @@ const FILTERS: { key: SourceKey; label: string }[] = [
   { key: 'drugLabels', label: 'FDA labels' },
 ]
 
+const SOURCE_NAMES: Record<keyof MedicalSourceBundle['errors'], string> = { literature: 'Europe PMC', ontology: 'EMBL-EBI OLS', trials: 'ClinicalTrials.gov', drugLabels: 'openFDA' }
+
 function clamp(text: string | undefined, max = 520) {
   if (!text) return ''
   const clean = text.replace(/\s+/g, ' ').trim()
@@ -106,6 +108,7 @@ export function MedicalEvidenceExplorer({
     trials: bundle?.trials.length ?? 0,
     drugLabels: bundle?.drugLabels.length ?? 0,
   }), [bundle])
+  const missing = bundle ? (Object.keys(SOURCE_NAMES) as (keyof typeof SOURCE_NAMES)[]).filter((key) => bundle.errors[key]).map((key) => SOURCE_NAMES[key]) : []
 
   const evidenceOptions = useMemo<BridgeEvidenceRef[]>(() => {
     if (!bundle) return []
@@ -196,10 +199,11 @@ export function MedicalEvidenceExplorer({
 
       {bundle && (
         <>
+          {missing.length > 0 && <p role="status" className="mt-3 rounded-2xl bg-amber-50 p-3 text-[11px] font-semibold text-amber-800 dark:bg-amber-400/10 dark:text-amber-200">{missing.join(', ')} could not be searched, so results from there are missing.</p>}
           <div className="no-scrollbar -mx-1 mt-3 flex gap-1.5 overflow-x-auto px-1 pb-1">
             {FILTERS.map((item) => (
               <button key={item.key} type="button" onClick={() => setActive(item.key)} className={`shrink-0 rounded-full px-3 py-1.5 text-[9px] font-black transition ${active === item.key ? 'bg-emerald-600 text-white' : 'bg-neutral-100 text-neutral-600 dark:bg-white/10 dark:text-neutral-300'}`}>
-                {item.label} {counts[item.key]}
+                {item.label} {item.key !== 'all' && bundle.errors[item.key] ? 'not loaded' : counts[item.key]}
               </button>
             ))}
           </div>

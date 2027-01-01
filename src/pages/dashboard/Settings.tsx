@@ -1,3 +1,4 @@
+import { bolehKeluar } from '../../components/clinical/konfirmasiKeluar'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useStore } from '../../lib/store'
@@ -112,6 +113,7 @@ export function Settings() {
   const nav = useNavigate()
 
   const handleLogout = () => {
+    if (!bolehKeluar()) return
     if (backendEnabled) api.logout().catch(() => {})
     store.logout()
   }

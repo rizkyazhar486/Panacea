@@ -19,6 +19,13 @@ export function uploadChatLine(kind: 'file' | 'image', mimeType: string): string
   return kind === 'image' ? '🖼️ Uploaded an image' : `📎 Uploaded ${uploadKindLabel(mimeType)}`
 }
 
+/** Shown on every AI answer a person reads, and copied along with a file analysis. */
+export const AI_EDUCATION_LABEL = 'Education only, not a diagnosis. No doctor has reviewed this answer. See a doctor before you act on it.'
+
+export function fileAnalysisMessage(text: string): string {
+  return `📎 **File Analysis**\n\n**${AI_EDUCATION_LABEL}**\n\n${text}`
+}
+
 export function uploadVisionPrompt(mimeType: string): string {
   return `Read and analyze the contents of this uploaded ${uploadKindLabel(mimeType).replace(/^an? /, '')}.`
 }

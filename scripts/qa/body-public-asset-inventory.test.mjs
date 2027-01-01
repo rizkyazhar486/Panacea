@@ -123,3 +123,17 @@ test('PNG rejects a manifest directory instead of treating it as a metadata file
   mkdirSync(path.join(dir, 'manifest.json'))
   assert.throws(() => inventory(dir), /manifest must be a regular file/)
 }))
+
+test('inventory replay rejects duplicate expected or observed paths, even when a later row masks the first', () => fixture((dir) => {
+  writeFileSync(path.join(dir, 'a.json'), '{"source":"Atlas","license":"CC0-1.0"}')
+  const reference = inventory(dir)
+  const entry = reference.entries[0]
+  assert.deepEqual(compareInventory(reference, inventory(dir)), [])
+  const contradictory = { ...entry, permissionStatus: 'cleared' }
+  assert.deepEqual(compareInventory({ ...reference, entries: [contradictory, entry] }, reference),
+    ['changed-resource:a.json', 'duplicate-expected-resource:a.json'])
+  assert.deepEqual(compareInventory(reference, { ...reference, entries: [contradictory, entry] }),
+    ['changed-resource:a.json', 'duplicate-actual-resource:a.json'])
+  assert.deepEqual(compareInventory(reference, { ...reference, entries: [entry, entry] }),
+    ['duplicate-actual-resource:a.json'])
+}))

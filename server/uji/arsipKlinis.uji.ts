@@ -35,6 +35,7 @@ const archiveDir = join(dir, 'arsip'), backupDir = join(dir, 'arsip-backup')
 renameSync(archiveDir, backupDir)
 writeFileSync(archiveDir, 'archive path intentionally blocked by fixture')
 addAudit(syntheticUser as never, 'action-5003', 'synthetic-target')
+addLabAudit({ waktu: '2026-01-02T00:00:00Z', pasienEmail: 'gagal@x', aktor: 'd@x', aksi: 'dibaca-dokter', izinId: 'i5003' })
 assert.equal(getAudit(5005).length, 5001, 'failed archive preserves the 5001st audit entry')
 assert.equal(getAudit(5005).at(-1)?.action, 'action-3', 'the oldest resident audit survives a write failure')
 assert.equal(readFileSync(join(backupDir, 'audit.jsonl'), 'utf8').trim().split(String.fromCharCode(10)).length, 3, 'archive remains unmodified on write failure')
@@ -44,6 +45,36 @@ unlinkSync(archiveDir)
 renameSync(backupDir, archiveDir)
 addAudit(syntheticUser as never, 'action-5004', 'synthetic-target')
 assert.equal(getAudit(5005).length, 5000, 'successful retry returns to bounded hot log')
+addLabAudit({ waktu: '2026-01-02T00:00:01Z', pasienEmail: 'gagal@x', aktor: 'd@x', aksi: 'dibaca-dokter', izinId: 'i5004' })
+assert.deepEqual(readFileSync(f, 'utf8').trim().split('\n').map((l) => JSON.parse(l).c.izinId), ['i0', 'i1', 'i2', 'i3', 'i4'], 'lab audit evicted during the archive failure is archived after recovery, not lost')
 const afterRecovery = readFileSync(generalArchive, 'utf8').trim().split(String.fromCharCode(10)).map((line) => JSON.parse(line).c.action)
 assert.deepEqual([...afterRecovery].sort(), ['action-0', 'action-1', 'action-2', 'action-3', 'action-4'], 'all overflow events survive exactly once after recovery')
 console.log('arsipKlinis: general-audit file archive failure does not discard history, recovery catches up')
+
+// Arsip asinkron (MongoDB): dibuang dari set panas hanya setelah penulisan diakui.
+{
+  const { buatPemindah } = await import('../src/domains/observability/pindahArsip.js')
+  const panas = { audit: ['a', 'b', 'c', 'd'].map((id) => ({ id })) }
+  const arsip: string[] = []
+  const galat: string[] = []
+  let simpan = 0
+  let akui: (ok: boolean) => void = () => {}
+  const p = buatPemindah({
+    daftar: (n) => (panas as Record<string, unknown[]>)[n],
+    tulis: (_n, baris) => new Promise((ok, tolak) => { akui = (y) => { if (y) { arsip.push(...baris.map((b) => (b.c as { id: string }).id)); ok(0) } else tolak(new Error('putus')) } }),
+    simpan: () => { simpan++ },
+    gagal: (_n, e) => { galat.push((e as Error).message) },
+  })
+  const isi = () => panas.audit.map((x) => x.id).join('')
+  const jeda = () => new Promise((r) => setTimeout(r, 0))
+  p.pindahkan('audit', panas.audit.slice(2))
+  assert.equal(isi(), 'abcd', 'nothing leaves the hot set before the archive acknowledges')
+  p.pindahkan('audit', panas.audit.slice(1)) // selagi berjalan: tidak ada tulisan ganda
+  akui(false); await jeda()
+  assert.deepEqual([isi(), arsip, galat, simpan], ['abcd', [], ['putus'], 0], 'a failed archive write keeps every entry and reports the failure')
+  p.pindahkan('audit', panas.audit.slice(2))
+  panas.audit.unshift({ id: 'z' }) // catatan baru datang selagi arsip berjalan
+  akui(true); await jeda()
+  assert.deepEqual([isi(), arsip, simpan], ['zab', ['c', 'd'], 1], 'after acknowledgement only the archived entries leave, once, and the hot set is saved')
+}
+console.log('arsipKlinis: asynchronous archive evicts only after acknowledgement')

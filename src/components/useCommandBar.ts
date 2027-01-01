@@ -36,6 +36,9 @@ export function useCommandBar(
     // menyala puluhan kali per detik, dan menyetel state pada tiap peristiwa
     // membuat React merender jauh lebih sering daripada layar menggambar.
     let dijadwalkan = false
+    // Same lg breakpoint as Shell's mobile-only Assistive Touch. Desktop
+    // depends on this header for account/logout and must keep it available.
+    const desktop = window.matchMedia?.('(min-width: 64rem)')
 
     const nilai = () => {
       dijadwalkan = false
@@ -61,6 +64,7 @@ export function useCommandBar(
         previousScrollY: previousScrollY.current,
         pointerY: pointerY.current,
         focusWithin,
+        desktopPinned: desktop?.matches ?? window.innerWidth >= 1024,
         tapAtTop,
         navigated: performance.now() < navigasiSampai.current,
       }
@@ -120,6 +124,9 @@ export function useCommandBar(
 
     window.addEventListener('popstate', padaNavigasi)
     window.addEventListener('hashchange', padaNavigasi)
+    if (desktop?.addEventListener) desktop.addEventListener('change', jadwalkan)
+    else desktop?.addListener?.(jadwalkan)
+    window.addEventListener('resize', jadwalkan, { passive: true })
     window.addEventListener('scroll', jadwalkan, { passive: true })
     window.addEventListener('pointermove', padaPenunjuk, { passive: true })
     window.addEventListener('pointerleave', padaPenunjukKeluar, { passive: true })
@@ -131,6 +138,9 @@ export function useCommandBar(
     return () => {
       window.removeEventListener('popstate', padaNavigasi)
       window.removeEventListener('hashchange', padaNavigasi)
+      if (desktop?.removeEventListener) desktop.removeEventListener('change', jadwalkan)
+      else desktop?.removeListener?.(jadwalkan)
+      window.removeEventListener('resize', jadwalkan)
       window.removeEventListener('scroll', jadwalkan)
       window.removeEventListener('pointermove', padaPenunjuk)
       window.removeEventListener('pointerleave', padaPenunjukKeluar)

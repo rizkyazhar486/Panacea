@@ -21,7 +21,14 @@ assert.equal((await call('POST', `/api/doctors/${dokter.user.id}/verify`, dokter
 assert.equal((await call('POST', `/api/doctors/${dokter.user.id}/verify`, owner.token, { status: 'verified' })).status, 200, 'pemilik memverifikasi STR')
 // Tim perawatan (#3323): dokter terverifikasi hanya melihat pasien yang ditugaskan; pemilik menugaskannya ke pasien praktik ini.
 assert.equal((await call('POST', '/api/owner/staff-assignments', owner.token, { userId: dokter.user.id, patientId: 'p-e2e-1' })).status, 200, 'pemilik menugaskan dokter ke tim perawatan p-e2e-1')
+// Pasien kedua dengan hasil yang juga menunggu komunikasi: catatan pasien pertama tidak boleh muncul atau tersimpan di sini.
+const seed2 = await call('POST', '/api/lab-results', owner.token, { patientId: 'p-e2e-2', item: { name: 'Hemoglobin', value: 12.8, unit: 'g/dL', referenceRange: '12-16', collectedAt: '2026-10-09' }, source: 'lab-intake' })
+assert.equal(seed2.status, 201)
+assert.equal((await call('POST', '/api/owner/staff-assignments', owner.token, { userId: dokter.user.id, patientId: 'p-e2e-2' })).status, 200, 'pemilik menugaskan dokter ke tim perawatan p-e2e-2')
 const dokter2 = await login('dokter-qa@example.com', 'dokter')  // sesi baru setelah verifikasi
+for (const [to, expectedStatus] of [['pending_review', 'received'], ['reviewed', 'pending_review']]) {
+  assert.equal((await call('POST', `/api/lab-results/${seed2.json.id}/advance`, dokter2.token, { to, expectedStatus })).status, 200, `hasil pasien kedua maju ke ${to}`)
+}
 
 const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, headless: true, args: ['--no-sandbox'] })
 try {
@@ -44,6 +51,9 @@ try {
   assert.equal(await comm.isDisabled(), true, 'komunikasi tanpa catatan harus dinonaktifkan')
   await row.getByLabel('What was communicated').fill('Patient informed by phone')
   assert.equal(await comm.isDisabled(), false)
+  const other = page.locator('li', { hasText: 'p-e2e-2' })
+  assert.equal(await other.getByLabel('What was communicated').inputValue(), '', 'catatan pasien pertama tidak boleh muncul di baris pasien kedua')
+  assert.equal(await other.getByRole('button', { name: 'Record communication' }).isDisabled(), true, 'baris pasien kedua belum punya catatan sendiri')
   await step('Record communication', 'Communicated')
   await step('Close result', 'Closed')
   // server adalah otoritas: status akhir dan jejak audit utuh
@@ -51,6 +61,10 @@ try {
   assert.equal(final.status, 'closed')
   assert.deepEqual(final.trail.map((a) => a.to), ['pending_review', 'reviewed', 'communicated', 'closed'], 'jejak audit lengkap dan berurutan')
   assert.ok(final.trail.every((a) => a.actorId && a.role === 'clinician' || a.to === 'pending_review'), 'setiap langkah punya pelaku')
+  assert.equal(final.communication.note, 'Patient informed by phone')
+  const untouched = (await call('GET', `/api/lab-results/${seed2.json.id}`, dokter2.token)).json
+  assert.equal(untouched.status, 'reviewed', 'hasil pasien kedua tidak ikut maju')
+  assert.equal(untouched.communication, undefined, 'tidak ada catatan yang tersimpan pada pasien kedua')
   assert.deepEqual(errors, [])
   console.log('lab-result-review-clinician-e2e OK', JSON.stringify({ id, status: final.status, steps: final.trail.length }))
 } finally { await browser.close() }

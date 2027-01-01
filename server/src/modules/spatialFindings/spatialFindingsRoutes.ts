@@ -10,6 +10,7 @@ import type { Express, Request } from 'express'
 import { requireAuth } from '../../auth.js'
 import { config } from '../../config.js'
 import { bolehAksesPasien, idPasienDicadangkan, tertautKe } from '../../domains/clinical-records/aksesKlinis.js'
+import { temuanBolehDilihatPasien } from '../../domains/clinical-records/drafUntukPasien.js'
 import {
   addAudit,
   addSpatialFinding,
@@ -56,6 +57,12 @@ function canAccessPatient(u: User, patientId: string): boolean {
     (pid) => tertautKe(u, pid, getTautan()),
     (pid) => dalamTimPerawatan(pid, u.id),
   )
+}
+
+/** Pembaca lewat rekam diri/tautan hanya melihat temuannya sendiri atau yang sudah ditinjau klinisi. */
+function canSeeFinding(u: User, f: ServerSpatialFindingRecord): boolean {
+  const asClinician = isOwnerUser(u) || u.role === 'owner' || (u.role === 'dokter' && dalamTimPerawatan(f.patientId, u.id))
+  return asClinician || temuanBolehDilihatPasien(f, u.id)
 }
 
 function isVerifiedDoctor(u: User): boolean {
@@ -222,7 +229,7 @@ export function mountSpatialFindingRoutes(app: Express): void {
     const idempotencyKey = cleanOptionalText(body.idempotencyKey, 128)
     if (idempotencyKey) {
       const replay = findSpatialFindingByIdempotencyKey(patientId, idempotencyKey)
-      if (replay) {
+      if (replay && canSeeFinding(u, replay)) {
         return res.status(200).json({ finding: replay, idempotentReplay: true })
       }
     }
@@ -333,6 +340,7 @@ export function mountSpatialFindingRoutes(app: Express): void {
     if (!canAccessPatient(u, existing.patientId)) {
       return res.status(403).json({ error: 'no_access_to_patient_record' })
     }
+    if (!canSeeFinding(u, existing)) return res.status(404).json({ error: 'spatial_finding_not_found' })
     addAudit(u, 'clinical.spatial_finding.read_item', existing.id)
     return res.json({ finding: existing })
   })
@@ -346,9 +354,10 @@ export function mountSpatialFindingRoutes(app: Express): void {
     if (!canAccessPatient(u, patientId)) {
       return res.status(403).json({ error: 'no_access_to_patient_record' })
     }
-    const findings = listSpatialFindings(patientId)
+    const all = listSpatialFindings(patientId)
+    const findings = all.filter((f) => canSeeFinding(u, f))
     addAudit(u, 'clinical.spatial_finding.read', patientId)
-    return res.json({ patientId, findings })
+    return res.json({ patientId, findings, ...(findings.length < all.length ? { awaitingClinicianReview: all.length - findings.length } : {}) })
   })
 
   app.patch('/api/clinical/spatial-findings/:id', requireAuth, (req, res) => {
@@ -360,6 +369,7 @@ export function mountSpatialFindingRoutes(app: Express): void {
     if (!canAccessPatient(u, existing.patientId)) {
       return res.status(403).json({ error: 'no_access_to_patient_record' })
     }
+    if (!canSeeFinding(u, existing)) return res.status(404).json({ error: 'spatial_finding_not_found' })
 
     const body = (req.body && typeof req.body === 'object' ? req.body : {}) as Record<string, unknown>
     let expectedVersion: number | null = null

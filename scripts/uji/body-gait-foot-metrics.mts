@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { fitFootContact } from '../qa/foot-contact-math.mjs'
-import { footAsymmetry, evaluateFootSlide, RESEARCH_FOOT_SLIDE_CRITERIA as C } from '../../src/domains/body-exposure/engine/gaitFootMetrics.ts'
+import { footAsymmetry, evaluateFootSlide, evaluateBilateralStanceDuration, RESEARCH_FOOT_SLIDE_CRITERIA as C } from '../../src/domains/body-exposure/engine/gaitFootMetrics.ts'
 
 // D7 (ENG-D7-01): data tidak terukur wajib berstatus 'unmeasurable' — memeriksa alasan saja tidak cukup, status 'within' dengan alasan tetap lolos.
 const unmeasurable = (result: any, reason: string, msg?: string) => {
@@ -42,6 +42,9 @@ unmeasurable(evaluateFootSlide(null, C), 'no_stance')
 unmeasurable(evaluateFootSlide({ stance_phases: 2, slide_rms_mm: 1 }, C), 'missing_values')
 unmeasurable(evaluateFootSlide({ stance_phases: 2, slide_rms_mm: NaN, slide_max_mm: 1 }, C), 'missing_values')
 unmeasurable(evaluateFootSlide({ stance_phases: 2, slide_rms_mm: -1, slide_max_mm: 1 }, C), 'missing_values')
+// Root mean square of non-negative slip magnitudes cannot exceed the maximum.
+unmeasurable(evaluateFootSlide({ ...ok, slide_rms_mm: 12, slide_max_mm: 3 }, C), 'missing_values', 'RMS cannot exceed peak')
+assert.equal(evaluateFootSlide({ ...ok, slide_rms_mm: 12, slide_max_mm: 12 }, C).status, 'within', 'RMS equal to peak is physically possible')
 // Without independent sampling counts, an arithmetic RMS alone is never proof of contact.
 for (const sample of [
   { ...ok, stance_frames: undefined },
@@ -74,3 +77,22 @@ for (const bad of [undefined, {}, { stance_phases: -1 }, { stance_phases: '2' }]
 // determinisme
 assert.deepEqual(evaluateFootSlide(ok, C), evaluateFootSlide(ok, C))
 console.log('body-gait-foot-metrics: asimetri eksak; data buruk ditolak; selip tipis = tidak terukur; WALK jari dalam kriteria penelitian, 3 ukuran lain tidak terukur')
+
+
+// D7 duration evidence: exact sampled occupancy differs from the span between
+// first and last contact samples. Neither is an independent ground truth.
+const durationCriterion = { minDurationPercent: 15, minSamplesPerPhase: 3, provenance: 'synthetic engineering test only' }
+const phase = (side: 'L' | 'R', n: number, start = 0) => ({side,t:Array.from({length:n},(_,i)=>(start+i)/24)})
+const evidence = (frames:number, phases:unknown[]) => evaluateBilateralStanceDuration({frames,fps:24,phases},durationCriterion)
+const observed = evidence(20,[phase('L',4),phase('R',4,8)])
+assert.equal(observed.status,'observed-threshold-met')
+if ('sides' in observed) { assert.equal(observed.sides.L.observedSpanPercent,15); assert.equal(observed.sides.L.sampleOccupancyPercent,20) }
+assert.equal(evidence(20,[phase('L',3),phase('R',4,8)]).status,'sampling-dependent')
+assert.equal(evidence(30,[phase('L',3),phase('R',6,10)]).status,'below-sampled-threshold')
+for (const invalid of [[],[phase('L',4)],[phase('L',4),{side:'R',t:[0,0,1/24]}],[phase('L',4),{side:'R',t:[0,2/24,3/24]}],[phase('L',4),phase('L',3,2),phase('R',4,10)],[phase('L',4),phase('L',3,4),phase('R',4,10)],[phase('L',3,17),phase('L',3,0),phase('R',4,10)],[phase('L',4),{side:'X',t:[0,1/24,2/24]}]]) {
+  assert.equal(evidence(20,invalid).status,'unmeasurable')
+}
+// Unwrapped timestamps at the loop boundary still count as one contiguous phase.
+assert.equal(evidence(20,[phase('L',4,18),phase('R',4,8)]).status,'observed-threshold-met')
+assert.equal(evaluateBilateralStanceDuration({frames:20,fps:24,phases:[phase('L',4),phase('R',4,8)]},{...durationCriterion,provenance:''}).status,'unmeasurable')
+console.log('D7 bilateral stance duration evidence: sampled, observed and ambiguous cases distinguished')

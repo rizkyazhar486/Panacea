@@ -84,8 +84,10 @@ export type StatusSistemFisik = 'normal' | 'abnormal' | 'not-examined'
 export interface PlanSafetyOverride {
   /** Human-readable rationale recorded by the clinician at the moment of override. */
   reason: string
-  /** Identified clinician/account responsible for the override. */
+  /** Identified clinician/account responsible for the override. Stamped by the server. */
   by: string
+  /** Account id of that clinician. Stamped by the server. */
+  byId?: string
   /** ISO timestamp for the audit trail. */
   at: string
   /**
@@ -147,6 +149,8 @@ export interface EMRRecord {
   signedAt?: string
   /** Asal per kolom isian ('anamnesis.rps', 'physicalExam.perSystem', …) — dicap server; klien hanya boleh menyatakan 'AI'. */
   asalIsian?: Record<string, { asal: 'AI' | 'Dokter' | 'Pengguna'; olehId?: string; pada?: string }>
+  /** Hanya pada salinan untuk pasien: bagian draf klinisi yang ditahan server sampai rekam ditandatangani. */
+  menungguTandaTangan?: string[]
   /** Kunjungan tertutup sebelumnya (dicap server saat kunjungan ditutup). */
   previousEncounterId?: string
   // The downstream half of the care journey — everything the clinical plan
@@ -2300,6 +2304,8 @@ export interface ConsentStage {
   stage: 'Chatbot-AI' | 'Rekomendasi Operasi' | 'Pemberian Obat' | 'Tindakan/Operasi'
   agreed: boolean
   at?: string
+  /** Akun pasien yang menyetujui. Dicap server. */
+  olehId?: string
 }
 
 // -------- Accounts & roles -------------------------------------------------
@@ -2375,6 +2381,7 @@ export interface SocialPost {
   videoSec?: number // video length in seconds (<=180s / 3 min)
   audio?: string // selected background song title
   location?: string // tagged location
+  syncProblem?: import('../domains/social').PostSyncProblem // the server did not take the last change to this post
   archived?: boolean // hidden/archived by the owner
   locked?: boolean // private/locked post (only owner sees in "Terkunci")
   exclusive?: boolean // subscriber-only content (monetized via creator subscription)

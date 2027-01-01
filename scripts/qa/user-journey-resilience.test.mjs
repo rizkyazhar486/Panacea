@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
+import { routes } from './f1-negative-evidence.mjs'
+import { coverageFromScript } from './f1-critical-pages.mjs'
 
 const script = readFileSync(new URL('./user-journey-resilience.mjs', import.meta.url), 'utf8')
 const workflow = readFileSync(new URL('../../.github/workflows/user-journey-acceptance.yml', import.meta.url), 'utf8')
@@ -70,4 +72,11 @@ test('ENG-F1-03 crash render: QA build must contain every page crash, and the no
   assert.ok(/QA_CRASH=1 QA_OUT="\$RUNNER_TEMP\/user-journey-resilience-crash\.json"[^\n]*\|\| rc=1/.test(workflow), 'positive crash run fails the job when it fails')
   assert.ok(workflow.includes("Kontrol negatif 'crash' LOLOS") && workflow.includes('f1-negative-evidence.mjs crash'), 'negative crash run must fail with verified detector evidence')
   assert.ok(workflow.includes('user-journey-resilience-negatif-crash.json') && workflow.includes('user-journey-resilience-crash.json'), 'crash evidence is uploaded')
+})
+
+// Keep the existing negative-control inventory synchronized with every patient route.
+test('patient resilience covers the canonical Body, For You, Explore, Simulate and Notifications routes', () => {
+  const patient = coverageFromScript(script).pasien
+  for (const route of ['#/tubuh', '#/?t=for-you', '#/med-study', '#/health-simulator', '#/notifikasi']) assert.ok(patient.includes(route), `missing patient route ${route}`)
+  assert.deepEqual(routes, patient)
 })

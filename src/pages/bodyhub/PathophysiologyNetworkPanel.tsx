@@ -52,7 +52,7 @@ export default function PathophysiologyNetworkPanel({ selectedAtlasSystemId, sel
         <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_8%_0%,rgba(244,63,94,.12),transparent_30%),radial-gradient(circle_at_88%_0%,rgba(34,211,238,.1),transparent_30%)]" />
         <div className="relative flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-3xl">
-            <div className="text-[9px] font-black uppercase tracking-[.22em] text-rose-200/80">Body Exposure · pathophysiology network</div>
+            <div className="text-[9px] font-black uppercase tracking-[.22em] text-[#fecdd3]">Body Exposure · pathophysiology network</div>
             <h3 className="mt-1.5 text-lg font-black tracking-[-.02em] sm:text-xl">Anatomy → physiology → system failure cascade</h3>
             <p className="mt-1.5 text-[10px] font-medium leading-relaxed text-white/45 sm:text-[11px]">Trace literature-backed disease mechanisms across multiple organ systems without collapsing them into a single organ card. Every scenario carries PubMed provenance and an explicit non-diagnostic boundary.</p>
           </div>

@@ -3,7 +3,7 @@
 //
 // The index is 2,586 names and loads on first use, not with the stage.
 
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { readAtlasSide } from '../../engine/atlas-stage/sideLabel'
 import type { AtlasLayerId, AtlasLayerInfo } from '../../engine/atlas-stage/stageLayers'
 import { TONE, TOUCH, glass, iconButton } from './stageTokens'
@@ -33,11 +33,23 @@ export function StageSearch({ compact, layers, onSelect }: StageSearchProps) {
   const [query, setQuery] = useState('')
   const [index, setIndex] = useState<IndexState>({ status: 'idle' })
   const inputRef = useRef<HTMLInputElement | null>(null)
+  const triggerRef = useRef<HTMLButtonElement | null>(null)
+  const focusAfterChange = useRef<'input' | 'trigger' | null>(null)
   const alive = useRef(true)
   const listId = useId()
 
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
   useEffect(() => { setOpen(!compact) }, [compact])
+  // Compact search replaces its trigger in the DOM; transfer keyboard focus
+  // only for explicit open/close/selection, after the new control has mounted.
+  useLayoutEffect(() => {
+    const target = focusAfterChange.current === 'input' && open ? inputRef.current
+      : focusAfterChange.current === 'trigger' && !open ? triggerRef.current : null
+    if (target) {
+      target.focus()
+      focusAfterChange.current = null
+    }
+  }, [open])
 
   const loadIndex = () => {
     if (index.status !== 'idle' && index.status !== 'failed') return
@@ -57,10 +69,19 @@ export function StageSearch({ compact, layers, onSelect }: StageSearchProps) {
   const results = index.status === 'ready' && trimmed.length >= MIN_QUERY ? index.find(trimmed) : []
   const showPanel = open && trimmed.length >= MIN_QUERY
 
+  const clearSearch = () => {
+    setQuery('')
+    if (compact) {
+      focusAfterChange.current = 'trigger'
+      setOpen(false)
+    } else {
+      inputRef.current?.focus()
+    }
+  }
+
   const choose = (hit: StageSearchHit) => {
     onSelect(hit)
-    setQuery('')
-    if (compact) setOpen(false)
+    clearSearch()
   }
 
   if (!open) {
@@ -68,9 +89,10 @@ export function StageSearch({ compact, layers, onSelect }: StageSearchProps) {
       <button
         type="button"
         aria-label="Search a structure"
+        ref={triggerRef}
         className="as-focus as-hover as-fade"
         style={iconButton}
-        onClick={() => { setOpen(true); loadIndex(); requestAnimationFrame(() => inputRef.current?.focus()) }}
+        onClick={() => { focusAfterChange.current = 'input'; setOpen(true); loadIndex() }}
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
           <circle cx="11" cy="11" r="7" />
@@ -105,7 +127,7 @@ export function StageSearch({ compact, layers, onSelect }: StageSearchProps) {
           onChange={(event) => setQuery(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === 'Enter' && results[0]) { event.preventDefault(); choose(results[0]) }
-            if (event.key === 'Escape') { setQuery(''); if (compact) setOpen(false) }
+            if (event.key === 'Escape') { event.preventDefault(); clearSearch() }
           }}
           style={{ flex: 1, minWidth: 0, height: 32, background: 'transparent', border: 'none', outline: 'none', color: TONE.text, fontSize: 14 }}
         />
@@ -114,7 +136,7 @@ export function StageSearch({ compact, layers, onSelect }: StageSearchProps) {
             type="button"
             aria-label="Close search"
             className="as-focus as-fade"
-            onClick={() => { setQuery(''); setOpen(false) }}
+            onClick={clearSearch}
             style={{ width: 36, height: 36, display: 'grid', placeItems: 'center', border: 'none', borderRadius: 12, background: 'transparent', color: TONE.dim, cursor: 'pointer', fontSize: 16 }}
           >
             ✕

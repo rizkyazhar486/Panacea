@@ -6,15 +6,13 @@
 import { randomUUID } from 'node:crypto'
 import type { Request, Response, NextFunction } from 'express'
 
-const POLA_ID = /^[A-Za-z0-9._-]{8,64}$/
 export const AMBANG_LAMBAT_MS = 1500
 const UKURAN_CINCIN = 500
 
-/** Jalur untuk log: templat rute bila ada; bila tidak, segmen panjang/ber-angka disamarkan. */
+/** Use a registered route template only; a concrete baseUrl or unmatched path can contain private data. */
 export function jalurAman(req: Pick<Request, 'baseUrl' | 'path'> & { route?: { path?: unknown } }): string {
-  const tmpl = req.route && typeof req.route.path === 'string' ? `${req.baseUrl ?? ''}${req.route.path}` : null
-  if (tmpl) return tmpl
-  return (req.path || '/').split('/').map((s) => (s.length >= 16 || /\d{3,}/.test(s) ? ':x' : s)).join('/').slice(0, 120)
+  if (req.baseUrl) return '(mounted)'
+  return typeof req.route?.path === 'string' ? req.route.path : '(unmatched)'
 }
 
 export interface Ringkasan { total: number; s2xx: number; s4xx: number; s5xx: number; lambat: number; p50Ms: number | null; p95Ms: number | null }
@@ -61,8 +59,9 @@ export type Pencatat = (baris: string) => void
 
 export function middlewareObservabilitas(catat: Pencatat = (b) => console.log(b), jam: () => number = () => performance.now()) {
   return (req: Request, res: Response, next: NextFunction) => {
-    const masuk = req.get('x-request-id')
-    const id = masuk && POLA_ID.test(masuk) ? masuk : randomUUID()
+    // Caller-provided correlation labels may contain identifiers. One opaque
+    // server-owned ID correlates the response, owner incident and access log.
+    const id = randomUUID()
     res.locals.requestId = id
     res.setHeader('X-Request-Id', id)
     const t0 = jam()

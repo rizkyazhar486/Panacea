@@ -128,7 +128,12 @@
 
   const INTERNAL_ORIGIN = window.location.origin
   const ROOT = document.documentElement
+  const FEATURE_LINK_SELECTOR = 'a[href], a[data-pmd-feature-link="true"]'
   let raf = 0
+  // Initial load and route changes still reconcile every feature link. Within
+  // one route, batch only the anchors affected by actual DOM mutations.
+  let fullPaint = true
+  const pendingLinks = new Set()
 
   function hexToRgb(hex) {
     const clean = hex.replace('#', '')
@@ -203,32 +208,52 @@
     }
   }
 
-  function setTokens(el, prefix, t) {
-    el.style.setProperty(`${prefix}-primary`, t.primary)
-    el.style.setProperty(`${prefix}-secondary`, t.secondary)
-    el.style.setProperty(`${prefix}-tertiary`, t.tertiary)
-    el.style.setProperty(`${prefix}-metal`, t.metal)
-    el.style.setProperty(`${prefix}-soft`, t.soft)
-    el.style.setProperty(`${prefix}-soft-strong`, t.softStrong)
-    el.style.setProperty(`${prefix}-border`, t.border)
-    el.style.setProperty(`${prefix}-focus`, t.focus)
-    el.style.setProperty(`${prefix}-glow`, t.glow)
-    el.style.setProperty(`${prefix}-glow-strong`, t.glowStrong)
-    el.style.setProperty(`${prefix}-secondary-soft`, t.secondarySoft)
-    el.style.setProperty(`${prefix}-metal-soft`, t.metalSoft)
+  function setStyleIfChanged(el, name, value) {
+    // Check the actual inline value, not cached link text or URLs. Preserve
+    // reconciliation if another renderer changed or removed an owned token.
+    if (el.style.getPropertyValue(name) !== value || el.style.getPropertyPriority(name)) {
+      el.style.setProperty(name, value)
+    }
   }
 
-  function identityForLink(link) {
-    const href = cleanHref(link.getAttribute('href'))
+  function setTokens(el, prefix, t) {
+    setStyleIfChanged(el, `${prefix}-primary`, t.primary)
+    setStyleIfChanged(el, `${prefix}-secondary`, t.secondary)
+    setStyleIfChanged(el, `${prefix}-tertiary`, t.tertiary)
+    setStyleIfChanged(el, `${prefix}-metal`, t.metal)
+    setStyleIfChanged(el, `${prefix}-soft`, t.soft)
+    setStyleIfChanged(el, `${prefix}-soft-strong`, t.softStrong)
+    setStyleIfChanged(el, `${prefix}-border`, t.border)
+    setStyleIfChanged(el, `${prefix}-focus`, t.focus)
+    setStyleIfChanged(el, `${prefix}-glow`, t.glow)
+    setStyleIfChanged(el, `${prefix}-glow-strong`, t.glowStrong)
+    setStyleIfChanged(el, `${prefix}-secondary-soft`, t.secondarySoft)
+    setStyleIfChanged(el, `${prefix}-metal-soft`, t.metalSoft)
+  }
+
+  function identityForLink(link, href) {
     const label = (link.getAttribute('aria-label') || link.textContent || '').trim().slice(0, 120)
     return `${href} ${label}`.trim()
   }
 
   function paintLink(link) {
     const href = cleanHref(link.getAttribute('href'))
-    if (!href) return
+    if (!href) {
+      // If a mounted anchor changes to an external URL (or loses href), do
+      // not leave a stale palette on it. Remove only this layer's properties.
+      if (link.dataset.pmdFeatureLink === 'true') {
+        delete link.dataset.pmdFeatureLink
+        delete link.dataset.pmdFeaturePalette
+        link.removeAttribute('data-pmd-feature-name')
+        for (const suffix of ['primary', 'secondary', 'tertiary', 'metal', 'soft', 'soft-strong',
+          'border', 'focus', 'glow', 'glow-strong', 'secondary-soft', 'metal-soft']) {
+          link.style.removeProperty(`--pmd-feature-${suffix}`)
+        }
+      }
+      return
+    }
 
-    const identity = identityForLink(link)
+    const identity = identityForLink(link, href)
     const palette = choosePalette(identity)
     const tokens = tokensFor(palette, identity)
     link.dataset.pmdFeatureLink = 'true'
@@ -247,9 +272,9 @@
     setTokens(ROOT, '--pmd-route', tokens)
 
     // Feed the existing shell tokens rather than replacing the shell system.
-    ROOT.style.setProperty('--pmd-nav-active', tokens.soft)
-    ROOT.style.setProperty('--pmd-nav-active-border', tokens.border)
-    ROOT.style.setProperty('--pmd-nav-focus', tokens.focus)
+    setStyleIfChanged(ROOT, '--pmd-nav-active', tokens.soft)
+    setStyleIfChanged(ROOT, '--pmd-nav-active-border', tokens.border)
+    setStyleIfChanged(ROOT, '--pmd-nav-focus', tokens.focus)
 
     const darkMeta = document.querySelector('meta[name="theme-color"][media*="dark"]')
     if (darkMeta) darkMeta.setAttribute('content', palette.base)
@@ -269,7 +294,7 @@
   }
 
   function paintFeatureSurfaces() {
-    document.querySelectorAll('a[href]').forEach((link) => {
+    document.querySelectorAll(FEATURE_LINK_SELECTOR).forEach((link) => {
       if (link instanceof HTMLAnchorElement) paintLink(link)
     })
     paintAssistive()
@@ -278,13 +303,41 @@
   function apply() {
     raf = 0
     paintRoute()
-    paintFeatureSurfaces()
+    if (fullPaint) {
+      fullPaint = false
+      paintFeatureSurfaces()
+    } else {
+      for (const link of pendingLinks) {
+        if (link.isConnected) paintLink(link)
+      }
+      paintAssistive()
+    }
+    pendingLinks.clear()
     ROOT.classList.add('pmd-spectrum-ready')
   }
 
   function schedule() {
     if (raf) return
     raf = window.requestAnimationFrame(apply)
+  }
+
+  function scheduleFull() {
+    fullPaint = true
+    schedule()
+  }
+
+  function queueContainingAnchor(node) {
+    const element = node instanceof Element ? node : node?.parentElement
+    const link = element?.closest('a')
+    if (link instanceof HTMLAnchorElement) pendingLinks.add(link)
+  }
+
+  function queueAddedAnchors(node) {
+    if (!(node instanceof Element)) return
+    if (node instanceof HTMLAnchorElement) pendingLinks.add(node)
+    for (const link of node.querySelectorAll(FEATURE_LINK_SELECTOR)) {
+      if (link instanceof HTMLAnchorElement) pendingLinks.add(link)
+    }
   }
 
   function installHistoryHook() {
@@ -299,15 +352,35 @@
         return result
       }
     }
-    window.addEventListener('popstate', schedule)
-    window.addEventListener('panacea:spectrum-route', schedule)
+    window.addEventListener('popstate', scheduleFull)
+    window.addEventListener('hashchange', scheduleFull)
+    window.addEventListener('panacea:spectrum-route', scheduleFull)
   }
 
   function installObserver() {
     const observer = new MutationObserver((mutations) => {
-      if (mutations.some((m) => m.addedNodes.length || m.removedNodes.length)) schedule()
+      let shouldPaint = false
+      for (const m of mutations) {
+        if (m.type === 'childList' && (m.addedNodes.length || m.removedNodes.length)) {
+          shouldPaint = true
+          if (!fullPaint) {
+            // Text/children inserted into or removed from an existing anchor
+            // may change its text-derived identity.
+            queueContainingAnchor(m.target)
+            for (const node of m.addedNodes) queueAddedAnchors(node)
+          }
+        } else if (m.type === 'attributes' || m.type === 'characterData') {
+          if (!fullPaint) queueContainingAnchor(m.target)
+          // aria-label can also change which button is the assistive action.
+          if (m.type === 'attributes' || pendingLinks.size) shouldPaint = true
+        }
+      }
+      if (shouldPaint) schedule()
     })
-    observer.observe(document.documentElement, { childList: true, subtree: true })
+    observer.observe(document.documentElement, {
+      childList: true, subtree: true, characterData: true,
+      attributes: true, attributeFilter: ['href', 'aria-label'],
+    })
   }
 
   installHistoryHook()

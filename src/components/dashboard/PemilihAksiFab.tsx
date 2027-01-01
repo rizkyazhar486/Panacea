@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useModalFocus } from '../../shared/hooks/useModalFocus'
 import { KATALOG_AKSI } from '../../lib/aksiFab'
 import {
   DEFAULT_ASSISTIVE_PREFERENCES,
@@ -43,11 +44,7 @@ export function PemilihAksiFab({ tutup }: { tutup: () => void }) {
     ...KATALOG_AKSI.map((action) => ({ id: action.id, label: action.label })),
   ], [])
 
-  useEffect(() => {
-    const esc = (event: KeyboardEvent) => { if (event.key === 'Escape') tutup() }
-    window.addEventListener('keydown', esc)
-    return () => window.removeEventListener('keydown', esc)
-  }, [tutup])
+  const dialogRef = useModalFocus<HTMLDivElement>(true, tutup)
 
   const commit = (next: AssistivePreferences) => {
     const saved = saveAssistivePreferences(next)
@@ -68,7 +65,7 @@ export function PemilihAksiFab({ tutup }: { tutup: () => void }) {
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/60 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Customize Panacea Assistive Touch">
+    <div ref={dialogRef} className="fixed inset-0 z-[80] flex items-end justify-center bg-black/60 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Customize Panacea Assistive Touch">
       <div className="flex max-h-[90vh] w-full max-w-lg flex-col rounded-t-3xl bg-white shadow-2xl dark:bg-neutral-900 sm:rounded-3xl">
         <div className="flex items-center justify-between gap-2 border-b border-neutral-200 p-4 dark:border-white/10">
           <div className="min-w-0">

@@ -103,7 +103,107 @@ def marker_indices(vertices):
     }
 
 
-def activate(name):
+ANATOMICAL = {'heelCalcaneus': ('HEEL', 'rig node FOOT_LANDMARK_HEEL_<side>: calcaneus lowest vertex'),
+              'ballMT1': ('BALL', 'rig node FOOT_LANDMARK_BALL_<side>: first metatarsal head (or forefoot combined)')}
+
+
+def named_landmarks(source):
+    # Exact published source is hash-checked by audit_one. Reject absent,
+    # duplicated, animated, incorrectly parented or displaced imported empties.
+    nodes = source['nodes']
+    animated = {ch['target'].get('node') for clip in source['animations'] for ch in clip['channels']}
+    result = {}
+    for side in ('L', 'R'):
+        result[side] = {}
+        parent_name = 'FOOT.' + side
+        for kind, (label, _) in ANATOMICAL.items():
+            name = f'FOOT_LANDMARK_{label}_{side}'
+            indices = [i for i, node in enumerate(nodes) if node.get('name') == name]
+            if len(indices) != 1:
+                raise ValueError('missing or ambiguous source landmark: ' + name)
+            index = indices[0]
+            node = nodes[index]
+            parents = [p for p in nodes if index in p.get('children', [])]
+            tr = node.get('translation', [])
+            if (len(parents) != 1 or parents[0].get('name') != parent_name or index in animated
+                    or len(tr) != 3 or not all(math.isfinite(v) for v in tr)
+                    or node.get('children') or 'mesh' in node or 'matrix' in node
+                    or node.get('rotation', [0, 0, 0, 1]) != [0, 0, 0, 1]
+                    or node.get('scale', [1, 1, 1]) != [1, 1, 1]
+                    or node.get('extras', {}).get('panacea_landmark') != label.lower()):
+                raise ValueError('invalid source landmark binding: ' + name)
+            objs = [o for o in bpy.data.objects if o.name == name or o.name.startswith(name + '.')]
+            if len(objs) != 1 or objs[0].name != name:
+                raise ValueError('missing or ambiguous imported landmark: ' + name)
+            obj = objs[0]
+            expected = Matrix.Translation(TO_BLENDER @ Vector(tr))
+            actual = obj.matrix_basis
+            if (obj.type != 'EMPTY' or obj.parent is None or obj.parent.name != parent_name
+                    or obj.animation_data is not None
+                    or any(not math.isfinite(obj.matrix_parent_inverse[r][c]) or abs(obj.matrix_parent_inverse[r][c] - float(r == c)) > 1e-6 for r in range(4) for c in range(4))
+                    or any(not math.isfinite(actual[r][c]) or abs(actual[r][c] - expected[r][c]) > 1e-6 for r in range(4) for c in range(4))):
+                raise ValueError('invalid imported landmark binding: ' + name)
+            result[side][kind] = obj
+    return result
+
+
+def named_world(obj):
+    point = TO_GLTF @ obj.matrix_world.translation
+    if not all(math.isfinite(value) for value in point):
+        raise ValueError('nonfinite named landmark: ' + obj.name)
+    return point
+
+
+def activate_legacy(name, source):
+    # Blender 4.3 imports one action per object with named NLA tracks. NLA strips
+    # can start at frame 1 while source actions start at 0. Bind the exact source
+    # target action directly, leaving the shifted tracks muted by source_rest.
+    clips = [clip for clip in source['animations'] if clip['name'] == name]
+    if len(clips) != 1:
+        raise ValueError('missing or ambiguous source clip: ' + name)
+    clip = clips[0]
+    expected = {}
+    paths = {'rotation': ('rotation_quaternion', 4), 'translation': ('location', 3), 'scale': ('scale', 3)}
+    for channel in clip['channels']:
+        target = channel['target']
+        objname = source['nodes'][target['node']]['name']
+        path, width = paths[target['path']]
+        times = source['accessors'][clip['samplers'][channel['sampler']]['input']]
+        first, last = (round(times[k][0] * FPS) for k in ('min', 'max'))
+        for index in range(width):
+            key = (path, index)
+            if key in expected.setdefault(objname, {}):
+                raise ValueError('duplicate source channel: ' + objname)
+            expected[objname][key] = (first, last)
+    found = set()
+    end = 0
+    for obj in bpy.data.objects:
+        data = obj.animation_data
+        if data is None:
+            continue
+        data.action = None
+        tracks = [track for track in data.nla_tracks if track.name == name]
+        if not tracks and obj.name not in expected:
+            continue
+        if obj.name not in expected or len(tracks) != 1 or len(tracks[0].strips) != 1:
+            raise ValueError('missing or ambiguous imported track: ' + obj.name)
+        action = tracks[0].strips[0].action
+        if action is None or action.name != name + '_' + obj.name:
+            raise ValueError('missing or mismatched imported action: ' + obj.name)
+        actual = {(fc.data_path, fc.array_index): tuple(fc.range()) for fc in action.fcurves}
+        if len(actual) != len(action.fcurves) or actual != expected[obj.name]:
+            raise ValueError('imported action/source mismatch: ' + obj.name)
+        data.action = action
+        found.add(obj.name)
+        end = max(end, int(round(action.frame_range[1])))
+    if found != set(expected) or end < MIN_FRAMES:
+        raise ValueError('incomplete imported clip: ' + name)
+    return end
+
+
+def activate(name, source):
+    if bpy.app.version[:2] == (4, 3):
+        return activate_legacy(name, source)
     action = bpy.data.actions.get(name)
     if action is None or list(action.frame_range)[0] != 0 or list(action.frame_range)[1] < MIN_FRAMES:
         raise ValueError('missing or unsupported action: ' + name)
@@ -118,8 +218,8 @@ def activate(name):
     return int(round(action.frame_range[1]))
 
 
-def clip_rows(name, feet, markers):
-    end_frame = activate(name)
+def clip_rows(name, feet, markers, source, named):
+    end_frame = activate(name, source)
     scene = bpy.context.scene
     pelvis = bpy.data.objects.get('PELVIS')
     if pelvis is None:
@@ -136,6 +236,9 @@ def clip_rows(name, feet, markers):
             record = {'lowest': lowest[1], 'lowestZ': lowest[2]}
             for label, (obj, index) in markers[side].items():
                 x, y, z = world_gltf(obj, index)
+                record[label] = {'y': y, 'z': z}
+            for label, obj in named[side].items():
+                x, y, z = named_world(obj)
                 record[label] = {'y': y, 'z': z}
             row[side] = record
         rows.append(row)
@@ -200,7 +303,7 @@ def measurements(rows, closed):
     floor = min(row[side]['lowest'] for row in rows for side in ('L', 'R'))
     out = {'frames': count, 'loop_closed_duplicate_end_frame_dropped': closed,
            'floor_m': floor}
-    for kind in ('heel', 'toe', 'heelPlantar', 'toePlantar', 'sole'):
+    for kind in ('heel', 'toe', 'heelPlantar', 'toePlantar', 'sole', *ANATOMICAL):
         groups = []
         per_side = {}
         for side in ('L', 'R'):
@@ -217,6 +320,8 @@ def measurements(rows, closed):
                     x.append((row[side]['lowestZ'] if kind == 'sole' else row[side][kind]['z']) - row['pelvisZ'])
                 groups.append({'side': side, 't': t, 'x': x})
         out[kind] = {**regression(groups), 'phases_by_side': per_side, 'samples': groups}
+        if kind in ANATOMICAL:
+            out[kind]['landmark'] = {'definition': ANATOMICAL[kind][1], 'available_by_side': {'L': True, 'R': True}}
     return out
 
 
@@ -234,7 +339,9 @@ def audit_one(name, decoded_dir):
     bpy.ops.import_scene.gltf(filepath=str(decoded_path))
     if bpy.context.scene.render.fps != FPS:
         raise ValueError('unexpected Blender frame rate')
+    named = named_landmarks(source_json)
     source_rest(source_json['nodes'])
+    named_landmarks(source_json)
     feet = {side: foot_vertices(side) for side in ('L', 'R')}
     markers = {side: marker_indices(feet[side]) for side in ('L', 'R')}
     rest_markers = {side: {label: {'mesh': obj.name, 'vertex': index,
@@ -243,7 +350,7 @@ def audit_one(name, decoded_dir):
                     for side in ('L', 'R')}
     clips = {}
     for clip in ('WALK', 'RUN'):
-        rows, closed = remove_loop_endpoint(clip_rows(clip, feet, markers))
+        rows, closed = remove_loop_endpoint(clip_rows(clip, feet, markers, source_json, named))
         clips[clip] = measurements(rows, closed)
     return {'source': source_path.relative_to(ROOT).as_posix(), 'source_sha256': digest(source),
             'decoded_sha256': digest(decoded), 'rest_markers': rest_markers, 'clips': clips}
@@ -254,7 +361,7 @@ def main():
     parser.add_argument('--decoded-dir', type=Path, required=True)
     parser.add_argument('--out', type=Path, required=True)
     args = parser.parse_args(sys.argv[sys.argv.index('--') + 1:])
-    report = {'schema_version': 1, 'method': 'Independent Blender5 rigid mesh/animation sample; source rest markers; common clip floor; 24fps.',
+    report = {'schema_version': 2, 'method': f'Independent Blender {bpy.app.version_string} rigid mesh/animation sample; source rest mesh and named landmark markers; common clip floor; 24fps.',
               'coordinate_contract': {'gltf_up': '+Y', 'gltf_anterior': '+Z', 'blender_up': '+Z',
                                       'blender_anterior': '-Y', 'length_unit': 'metre',
                                       'contact_window_m': CONTACT_M, 'minimum_stance_frames': MIN_FRAMES},

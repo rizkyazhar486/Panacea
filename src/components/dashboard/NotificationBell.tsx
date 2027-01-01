@@ -14,6 +14,7 @@ import {
   type UnifiedNotification,
 } from '../../lib/notificationPresentation'
 import { IconBell } from '../icons'
+import { useModalFocus } from '../../shared/hooks/useModalFocus'
 import { NotificationUtilityProducer } from '../NotificationUtilityProducer'
 import { SaklarNotifikasi } from '../SaklarNotifikasi'
 
@@ -33,7 +34,7 @@ export function NotificationBell() {
   const [expanded, setExpanded] = useState<string | null>(null)
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null)
   const btnRef = useRef<HTMLButtonElement>(null)
-  const panelRef = useRef<HTMLDivElement>(null)
+  const panelRef = useModalFocus<HTMLDivElement>(open && pos !== null, () => setOpen(false))
   const nav = useNavigate()
   const loc = useLocation()
 
@@ -103,13 +104,8 @@ export function NotificationBell() {
       if (panelRef.current?.contains(target) || btnRef.current?.contains(target)) return
       setOpen(false)
     }
-    function onKey(e: KeyboardEvent) { if (e.key === 'Escape') setOpen(false) }
     document.addEventListener('pointerdown', onPointer)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('pointerdown', onPointer)
-      document.removeEventListener('keydown', onKey)
-    }
+    return () => document.removeEventListener('pointerdown', onPointer)
   }, [open])
 
   function toggle() {
@@ -153,6 +149,7 @@ export function NotificationBell() {
       <div
         ref={panelRef}
         role="dialog"
+        aria-modal="true"
         aria-label="Notifications"
         className="fixed z-[71] flex max-h-[min(72dvh,42rem)] w-[min(22rem,calc(100vw-1rem))] flex-col overflow-hidden rounded-[24px] border border-black/10 bg-white/98 shadow-2xl ring-1 ring-black/5 backdrop-blur-2xl dark:border-white/12 dark:bg-[#111315]/98 dark:ring-white/5"
         style={{ top: pos.top, right: pos.right }}
