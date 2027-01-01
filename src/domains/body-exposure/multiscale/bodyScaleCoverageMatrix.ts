@@ -236,7 +236,8 @@ const CHECKED: Partial<Record<BodySystemId, Partial<Record<BodyScaleColumn, Over
       reference: 'BodyParts3D 4.0 (CC BY 4.0) & Z-Anatomy telinga (CC BY-SA 4.0)',
       note: 'Mata, jalur optik, laring, faring, septum nasi, modul mata/THT (BodyParts3D 4.0), dan telinga tengah/dalam (Z-Anatomy).',
     },
-    jaringan: { status: 'belum-ada', assets: [], reference: '-', note: 'Berkas tissue-meissner.glb ada dan terkredit, tetapi TIDAK ADA struktur tubuh yang membukanya: dari 569 GLB publik di luar public/scale tidak satu pun namanya cocok dengan aturan Meissner (meissner, tactile corpuscle, fingertip, skin of finger/thumb/toe/palm/sole); satu-satunya struktur kulit bernama "Skin" dan itu membuka tissue-skin. Jadi sel ini kosong sampai ada jalan masuknya, bukan sekadar belum diuji.' },
+    jaringan: { status: 'belum-teruji', assets: ['public/scale/tissue-cochlea-ihc-sgn-mouse.glb'], reference: 'tikus; BioImage Archive S-BIAD4285 (CC BY 4.0)', note: '2 sel rambut dalam dan 40 neuron ganglion spiral koklea tikus; segmentasi otomatis, bukan jaringan manusia. Berkas tissue-meissner.glb juga ada dan terkredit, tetapi belum ada struktur tubuh yang membukanya.' },
+    sel: { status: 'belum-teruji', assets: ['public/scale/cell-cochlear-ihc-mouse.glb'], reference: 'tikus; BioImage Archive S-BIAD4285 (CC BY 4.0)', note: 'Satu sel rambut dalam koklea tikus; segmentasi otomatis, bukan sel manusia.' },
     protein: {
       status: 'teruji',
       assets: ['public/scale/crystallin-2wj7.json', 'public/scale/lysozyme-1rex.json'],

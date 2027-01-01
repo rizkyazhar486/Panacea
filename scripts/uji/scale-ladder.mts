@@ -95,6 +95,15 @@ gagal('jaringan-dan-organel-mengikuti-organ-bukan-potongan-kata', () => {
   }
 })
 
+gagal('koklea-membuka-jaringan-dan-selnya-sendiri', () => {
+  for (const nama of ['Left cochlea', 'Right cochlea']) {
+    assert.equal(specimenFor('tissue', nama)?.id, 'tissue-cochlea-ihc-sgn-mouse')
+    assert.equal(specimenFor('cell', nama)?.id, 'cell-cochlear-ihc-mouse')
+  }
+  // Saraf koklea bukan jaringan koklea, dan struktur lain tetap seperti semula.
+  for (const nama of ['Left cochlear nerve', 'Left trochlear nerve', 'Femur', null]) assert.equal(specimenFor('tissue', nama)?.id, 'tissue-liver', String(nama))
+})
+
 gagal('setiap-spesimen-jujur-tentang-asal-dan-lisensi', () => {
   for (const s of Object.values(SPECIMENS)) {
     assert.ok(s.source && s.licence && s.organism && s.evidence && s.extent && s.relation, s.id)
@@ -140,7 +149,7 @@ gagal('berkas-aset-ada-dan-sesuai-klaim', () => {
       const glb = readFileSync(path)
       assert.equal(glb.toString('ascii', 0, 4), 'glTF', s.id)
       const json = JSON.parse(glb.toString('utf8', 20, 20 + glb.readUInt32LE(12)))
-      assert.match(json.asset.copyright, /OpenOrganelle.*CC-BY-4\.0/, s.id)
+      assert.match(json.asset.copyright, s.source.includes('S-BIAD4285') ? /S-BIAD4285.*CC BY 4\.0/ : /OpenOrganelle.*CC-BY-4\.0/, s.id)
       const kelas = new Set(json.nodes.map((n: { extras?: { class?: string } }) => n.extras?.class).filter(Boolean))
       assert.deepEqual([...kelas].sort(), [...(s.classes ?? [])].sort(), `${s.id}: kelas di berkas`)
     }
