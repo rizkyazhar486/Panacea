@@ -5,6 +5,10 @@ on:
   pull_request:
     paths: &jalur
       - 'src/main.tsx'
+      - 'src/app/AppRoutes.tsx'
+      - 'src/shared/kernel/staticRouteIndex.ts'
+      - 'scripts/qa/initial-hash-navigation.mjs'
+      - 'scripts/uji/static-route-index.mts'
       - 'src/app/nusantaraMain.tsx'
       - 'src/app/pasangPenjagaRs.ts'
       - 'src/lib/store.tsx'
@@ -45,6 +49,10 @@ jobs:
           npm install --no-save --no-package-lock @playwright/test@1.55.0
           bash "$GITHUB_WORKSPACE/scripts/ops/disable-thirdparty-apt-sources.sh"
           npx playwright install --with-deps chromium
+      - name: Check static route parity and first navigation before hospital workflows
+        run: |
+          node scripts/uji/static-route-index.mts
+          node scripts/qa/initial-hash-navigation.mjs
       - name: Build hospital and public frontends
         run: |
           VITE_API_URL=http://127.0.0.1:18790 VITE_PANACEA_DEPLOYMENT_PROFILE=hospital npx vite build --emptyOutDir --outDir "$RUNNER_TEMP/dist-hospital" &
