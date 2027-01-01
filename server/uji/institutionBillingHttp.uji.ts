@@ -2,6 +2,7 @@
 // No payment gateway is called. Synthetic institutions and accounts only.
 import assert from 'node:assert/strict'
 import { startIsolatedServer } from './support/isolatedServer.ts'
+import { emvChecksum, readMerchantQr } from '../src/domains/payments/qris.ts'
 import {
   grantUntil, invoiceTotal, issueInvoice, nextInvoiceNumber, reconcileInvoice, seatGrants, setMembers, validateInstitutionRequest,
   type InstitutionAccount,
@@ -57,9 +58,23 @@ assert.deepEqual(setMembers(used, ['c@klinik.test'], t0), { ok: false, status: 4
 assert.deepEqual(setMembers(used, ['b@klinik.test'], t0), { ok: true, members: ['b@klinik.test'] }, 'dropping a member is fine')
 assert.deepEqual(setMembers(used, ['c@klinik.test'], new Date('2027-03-01T00:00:00.000Z')), { ok: true, members: ['c@klinik.test'] }, 'a new period frees the seats')
 
+// --- merchant QR: shown unedited, and only if it is complete, reusable and in rupiah ---
+const signed = (body: string) => { const text = `${body}6304`; return text + emvChecksum(text) }
+const MERCHANT = '00020101021126180014ID.CO.QRIS.WWW52048062'
+const QR = signed(`${MERCHANT}53033605802ID5914KLINIK CONTOH 6006PADANG`)
+assert.equal(emvChecksum('123456789'), '29B1', 'published CRC-16/CCITT-FALSE check value')
+assert.deepEqual(readMerchantQr(` ${QR}\n`), { method: 'qris', payload: QR, merchantName: 'KLINIK CONTOH' })
+assert.equal(readMerchantQr(''), null)
+assert.equal(readMerchantQr(QR.replace('CONTOH', 'CONT0H')), null, 'one wrong character is caught')
+assert.equal(readMerchantQr(QR.slice(0, -6)), null, 'a cut-off code is refused')
+assert.equal(readMerchantQr(signed(`${MERCHANT}53038405802ID5914KLINIK CONTOH 6006PADANG`)), null, 'not rupiah')
+assert.equal(readMerchantQr(signed(`${MERCHANT}5303360540510000 5802ID5914KLINIK CONTOH 6006PADANG`)), null, 'a broken amount field')
+assert.equal(readMerchantQr(signed(`${MERCHANT}53033605405100005802ID5914KLINIK CONTOH 6006PADANG`)), null, 'a code for one fixed amount')
+assert.equal(readMerchantQr(signed(`${MERCHANT.replace('010211', '010212')}53033605802ID5914KLINIK CONTOH 6006PADANG`)), null, 'a one-time code')
+
 // --- real HTTP ------------------------------------------------------------
 const ownerEmail = 'inst-owner@localhost.test'
-const running = await startIsolatedServer('institution-billing', ownerEmail)
+const running = await startIsolatedServer('institution-billing', ownerEmail, { env: { QRIS_PAYLOAD: QR } })
 try {
   const { call } = running
   const login = async (email: string, role = 'pasien') => {
@@ -87,6 +102,7 @@ try {
     assert.equal((await call(m, p, admin.token, m === 'POST' ? {} : undefined)).status, 403, `admin cannot ${m} ${p}`)
   }
   assert.equal((await tier(member.token)).tier, 'free', 'nothing before payment')
+  assert.equal((await call('GET', '/api/institutions/mine', admin.token)).body.payment, null, 'no QR before there is a bill to pay')
 
   // 2. Owner issues one invoice; the plan is still not granted.
   const inv = await call('POST', `/api/institutions/${id}/invoice`, owner.token, {})
@@ -95,6 +111,9 @@ try {
   assert.match(number, /^PNM-\d{4}-0001$/); assert.equal(inv.body.institution.invoices[0].totalIdr, 398_000); assert.equal(inv.body.institution.status, 'invoiced')
   assert.deepEqual((await call('POST', `/api/institutions/${id}/invoice`, owner.token, {})).body, { error: 'open_invoice_exists' })
   assert.equal((await tier(member.token)).tier, 'free', 'an issued invoice grants nothing')
+
+  assert.deepEqual((await call('GET', '/api/institutions/mine', admin.token)).body.payment, { method: 'qris', payload: QR, merchantName: 'KLINIK CONTOH' })
+  assert.equal((await call('GET', '/api/institutions/mine', outsider.token)).body.payment, null)
 
   // 3. The transfer must match to the rupiah and is recorded once.
   assert.deepEqual((await call('POST', `/api/institutions/${id}/invoices/${number}/reconcile`, owner.token, { paidAmountIdr: 390_000, transferRef: 'MANDIRI-001' })).body, { error: 'amount_mismatch' })
@@ -122,4 +141,16 @@ try {
   console.log('institutionBillingHttp: request, owner invoice, exact transfer, seat grants, late signup, no seat rotation; passed')
 } finally {
   await running.stop()
+}
+
+// Without a valid merchant QR there is no way to pay, so no invoice is issued.
+const unset = await startIsolatedServer('institution-billing-no-qr', ownerEmail, { env: { QRIS_PAYLOAD: QR.slice(0, -1) } })
+try {
+  const signIn = async (email: string) => (await unset.call('POST', '/api/auth/dev-login', undefined, { email, role: 'pasien', name: email })).body.token as string
+  const [ownerToken, adminToken] = [await signIn(ownerEmail), await signIn('inst-admin@localhost.test')]
+  const id = (await unset.call('POST', '/api/institutions', adminToken, good)).body.institution.id as string
+  const refused = await unset.call('POST', `/api/institutions/${id}/invoice`, ownerToken, {})
+  assert.equal(refused.status, 503); assert.deepEqual(refused.body, { error: 'merchant_qr_not_configured' })
+} finally {
+  await unset.stop()
 }

@@ -1,9 +1,9 @@
-// Institutional plans paid by manual invoice and bank transfer.
+// Institutional plans paid by manual invoice and the owner's merchant QR.
 //
 // A clinic, hospital, university or company asks for N seats of Plus or Pro for
 // a number of months. The owner checks the request and issues an invoice
-// (tagihan). The institution transfers the exact total to the official account
-// shown in the app. The owner matches the transfer and records it; only then do
+// (tagihan). The institution scans the merchant QR shown in the app (see qris.ts)
+// and pays the exact total. The owner matches it and records it; only then do
 // the seats get the plan, until the end of the paid period.
 //
 // No merchant or payment gateway is involved (constitution art. 94). Nothing

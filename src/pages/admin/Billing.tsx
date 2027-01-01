@@ -5,6 +5,7 @@ import { Card, SectionTitle, Badge, Button, Field, inputClass, SearchableSelect 
 import { IconWallet, IconToken, IconCheck, IconShield, IconUpload } from '../../components/icons'
 import { api, backendEnabled, type ManualTopup } from '../../lib/api'
 import { MANUAL_BANK } from '../../lib/payment'
+import { InstitutionInvoices } from '../../domains/wallet/ui/InstitutionInvoices'
 import { Portal } from '../../components/Portal'
 import type { SubscriptionPlan, TxType } from '../../lib/types'
 
@@ -82,6 +83,7 @@ export function Billing() {
           </div>
 
           <div className="mt-5 space-y-5">
+            {backendEnabled && <InstitutionInvoices />}
             <ManualBankTransfer />
             {msg && <p className="text-xs font-semibold text-brand-dark">{msg}</p>}
 

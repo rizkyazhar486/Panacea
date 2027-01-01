@@ -192,7 +192,8 @@ import { validateDraft as validateIntakeDraft, validateAnswers as validateIntake
 import { addVisualConsult, getVisualConsult, getVisualConsultByToken, listVisualConsultsFor, putVisualConsult } from './store.js'
 import { addPreConsultationIntake, getPreConsultationIntake, getPreConsultationIntakeByToken, listPreConsultationIntakesFor, putPreConsultationIntake } from './store.js'
 import { SUBSCRIPTION_PLANS, planPricePnc, entitlementsFrom } from './domains/payments/subscriptions.js'
-import { INSTITUTION_LIMITS, adminView, issueInvoice, reconcileInvoice, seatGrants, setMembers, validateInstitutionRequest, voidInvoice, type InstitutionAccount } from './domains/payments/institutionBilling.js'
+import { readMerchantQr } from './domains/payments/qris.js'
+import { INSTITUTION_LIMITS, adminView, issueInvoice, openInvoice, reconcileInvoice, seatGrants, setMembers, validateInstitutionRequest, voidInvoice, type InstitutionAccount } from './domains/payments/institutionBilling.js'
 import { disburse, irisLive, PayoutError } from './iris.js'
 import { parseIdempotencyKey, type WithdrawalStatus } from './domains/payments/walletWithdrawal.js'
 import { KATALOG, KATEGORI } from './domains/push/healthMetrics.js'
@@ -1012,10 +1013,12 @@ app.post('/api/wallet/topups/decide', requireAuth, async (req, res) => {
   res.json({ ok: true, request: out.request, balance: out.balance })
 })
 
-// --- institutional plans: manual invoice + bank transfer (no payment gateway) ---
-// The institution asks; the owner issues a tagihan; the institution transfers the
-// exact total to the official account; the owner records the transfer, and only
+// --- institutional plans: manual invoice + the owner's own QR (no payment gateway) ---
+// The institution asks; the owner issues a tagihan; the institution scans the
+// merchant QR and pays the exact total; the owner records the payment, and only
 // then do the listed seats get the plan until the end of the paid period.
+const merchantQr = readMerchantQr(config.qrisPayload)
+if (config.qrisPayload && !merchantQr) console.warn('[billing] QRIS_PAYLOAD is not a valid reusable rupiah merchant code; institutional invoices are off')
 function applySeatGrants(a: InstitutionAccount, actor: User): { granted: number; waitingForAccount: number } {
   const now = new Date()
   const plan = seatGrants(a, now, (email, key) => {
@@ -1060,7 +1063,8 @@ app.post('/api/institutions', requireAuth, (req, res) => {
 })
 app.get('/api/institutions/mine', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
-  res.json({ institutions: listInstitutionsForAdmin(u.id).map(adminView) })
+  const mine = listInstitutionsForAdmin(u.id)
+  res.json({ institutions: mine.map(adminView), payment: mine.some(openInvoice) ? merchantQr : null })
 })
 app.put('/api/institutions/:id/members', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
@@ -1086,13 +1090,14 @@ app.post('/api/institutions/:id/invoice', requireAuth, (req, res) => {
   if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
   const a = getInstitution(req.params.id)
   if (!a) return res.status(404).json({ error: 'not_found' })
+  if (!merchantQr) return res.status(503).json({ error: 'merchant_qr_not_configured' })
   const r = issueInvoice(a, allInvoiceNumbers(), new Date())
   if (!r.ok) return res.status(r.status).json({ error: r.error })
   a.invoices.unshift(r.invoice)
   if (a.status === 'requested') a.status = 'invoiced'
   putInstitution(a)
   addAudit(u, 'institution.invoice_issue', `${a.name} · ${r.invoice.number} · ${fmtIdr(r.invoice.totalIdr)}`)
-  notify(a.adminUserId, { title: `Tagihan ${r.invoice.number}`, body: `${fmtIdr(r.invoice.totalIdr)} untuk ${r.invoice.seats} kursi ${r.invoice.plan} × ${r.invoice.months} bulan. Transfer ke rekening resmi sebelum ${r.invoice.dueAt.slice(0, 10)}.`, url: './#/billing' }, 'notifTransactions').catch(() => {})
+  notify(a.adminUserId, { title: `Tagihan ${r.invoice.number}`, body: `${fmtIdr(r.invoice.totalIdr)} untuk ${r.invoice.seats} kursi ${r.invoice.plan} × ${r.invoice.months} bulan. Pindai QR resmi di menu Billing dan bayar persis sebesar itu sebelum ${r.invoice.dueAt.slice(0, 10)}.`, url: './#/billing' }, 'notifTransactions').catch(() => {})
   res.json({ ok: true, institution: a })
 })
 app.post('/api/institutions/:id/reject', requireAuth, (req, res) => {
