@@ -131,7 +131,7 @@ for (const screen of SCREENS) {
       assert.match(await page.locator('[data-scale-provenance]').innerText(), /^Real sample, not this body · Human/, `${organ.query}: says it is not this body`)
       await shot(`protein-${screen.name}-${organ.query.toLowerCase().replaceAll(' ', '-')}`)
       if (!screen.isMobile) {
-        const [map, list, facts] = await Promise.all(['[data-scale-map]', '[data-atlas-node-list]', '[data-atlas-key-facts]'].map((sel) => page.locator(sel).first().boundingBox()))
+        const [map, list, facts] = await Promise.all(['[data-scale-map]', '[data-atlas-node-list]', '[data-atlas-key-facts]'].map(async (sel) => (await page.locator(sel).count()) ? page.locator(sel).first().boundingBox() : null))
         for (const [name, panel] of [['place list', list], ['facts card', facts]]) {
           const clear = !map || !panel || map.x + map.width <= panel.x || panel.x + panel.width <= map.x || map.y + map.height <= panel.y || panel.y + panel.height <= map.y
           assert.ok(clear, `${organ.query}: the ${name} lies over the overview map`)

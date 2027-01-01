@@ -19,6 +19,8 @@ const WIDE_STRIP = 66
 const SPATIAL_GUTTER = 96
 /** What the wide stage's place list (left) and facts card with its gutter (right) cover of the canvas, with a small margin. */
 export const WIDE_CLEARANCE = { left: 14 + 236 + 12, right: SPATIAL_GUTTER + 300 + 12 }
+/** The same when no facts card is shown. */
+export const WIDE_CLEARANCE_NO_CARD = { ...WIDE_CLEARANCE, right: SPATIAL_GUTTER + 12 }
 /** The viewer's overview map in the lower left corner of the canvas (ScaleViewer: 104 px, 12 px in), plus a small gap. */
 export const OVERVIEW_MAP = 116
 /** A press that travels less than this is a tap on the handle, not a drag (px). */

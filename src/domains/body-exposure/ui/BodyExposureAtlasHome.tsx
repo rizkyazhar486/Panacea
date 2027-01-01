@@ -25,7 +25,7 @@ import { ReferredPainDermatomeStudio } from './ReferredPainDermatomeStudio'
 import { KaloLumenVolumetricStudio } from './KaloLumenVolumetricStudio'
 import { LayerList, StructureCard, StructureHeader } from './atlas-stage/AnatomyInspector'
 import { DepthRail } from './atlas-stage/DepthRail'
-import { OVERVIEW_MAP, PhoneStage, WIDE_CLEARANCE, WideStage, type StageSlots } from './atlas-stage/StageFrame'
+import { OVERVIEW_MAP, PhoneStage, WIDE_CLEARANCE, WIDE_CLEARANCE_NO_CARD, WideStage, type StageSlots } from './atlas-stage/StageFrame'
 import { CameraButton, CouplingBadge, DepthBadge, Note, ReferenceChip, RegionChips, ResetGlyph, Segmented, StageTabs, type SegmentOption } from './atlas-stage/StagePieces'
 import { StageSearch, type StageSearchHit } from './atlas-stage/StageSearch'
 import { SimulationDial, type SimulationDialProps } from './atlas-stage/SimulationDial'
@@ -622,12 +622,17 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
   // Di jalur ginjal, tingkat tanpa spesimen ginjal tampil kosong dengan alasannya, bukan tubuh atau organ lain.
   const renalGap = !ScaleViewer || specimen ? null : regionStep ?? (scale !== 'body' && renalSelected ? renalStepForLevel(scale) : null)
   const choices = specimen && <ScaleChoices specimen={specimen} molecules={moleculeChoices(selectedStructure?.cleanName ?? null)} hiddenClasses={hiddenClasses} onToggleClass={toggleClass} onMolecule={setMoleculeChoice} />
+  // The whole-body card says nothing about a specimen, and beside one it reads as its caption. An organ's own card stays.
+  const hideBodyCard = Boolean(specimen || renalGap) && node.id === BODY_NODE_ID
+  const wideClearance = hideBodyCard ? WIDE_CLEARANCE_NO_CARD : WIDE_CLEARANCE
+  const clearance = isDesktop ? wideClearance : undefined
   // Below the body the stage shows the specimen: its legend where the region chips were, its source in the inspector.
   const stageSlots: StageSlots = !ScaleViewer ? slots : {
     ...slots,
     scaleControl: <ScalePicker level={scale} onLevel={changeScale} region={regionStep?.label} />,
+    nodeFacts: hideBodyCard ? undefined : slots.nodeFacts,
     ...(specimen && {
-      viewer: <ScaleViewer specimen={specimen} atomStyle={atomStyle} hiddenClasses={hiddenClasses} clearance={isDesktop ? WIDE_CLEARANCE : undefined} />,
+      viewer: <ScaleViewer specimen={specimen} atomStyle={atomStyle} hiddenClasses={hiddenClasses} clearance={clearance} />,
       rail: null,
       overviewMap: OVERVIEW_MAP,
       regionChips: choices,
@@ -637,7 +642,7 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
       inspectorBody: renalPanel,
     }),
     ...(renalGap && {
-      viewer: <RenalEmptyStage step={renalGap} clearance={isDesktop ? WIDE_CLEARANCE : undefined} reason={isDesktop && !isSidePanelOpen} />,
+      viewer: <RenalEmptyStage step={renalGap} clearance={clearance} reason={isDesktop && !isSidePanelOpen} />,
       rail: null,
       regionChips: null,
       referenceChip: <span data-scale-provenance style={{ display: 'block', fontSize: 11, color: TONE.dim }}>Jalur ginjal · tingkat ini kosong</span>,
