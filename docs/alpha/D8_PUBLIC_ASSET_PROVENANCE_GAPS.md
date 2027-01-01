@@ -29,7 +29,7 @@ Tidak dihapus dan tidak dipindahkan: kedua aset tetap dipakai aplikasi. Mengisi 
 ## Syarat sebelum D8 boleh VERIFIED
 1. Daftar celah di atas kosong dengan pernyataan yang benar dari pemilik.
 2. Lisensi yang tercatat dari manifest/riwayat diverifikasi terhadap sumber primernya. CC0-1.0 atlas janin terverifikasi 2026-10-23 (di bawah); izin ICRP dan versi tipografi video tetap terpisah.
-3. Halaman atribusi resmi aplikasi menamai sumber untuk kelompok aset di atas (saat ini hanya sebagian yang tampil).
+3. Halaman atribusi resmi aplikasi (`public/asset-credits.html`) menamai dan menautkan seluruh berkas kredit/provenance/lisensi terpublikasi di `public/` (21 berkas termasuk `anatomy`, `atlas`, `cardio`, `organs-atlas`, `home`, `landing`, `bodyexposure`, `fetal-parcels`, `scale`, `struktur`, `molekul`, `molecules`, `vendor/molstar`, `vendor/rdkit`, `edukasi/koroner`, `prometheus/arena`, `organs`, `media`, `images`), dijaga fail-closed oleh `scripts/uji/public-asset-credits.mts` (D8 tetap `REPORTED` karena butir 1 dan 2 belum tertutup).
 
 ## Pembaruan verifikasi sumber primer (2026-10-17)
 
