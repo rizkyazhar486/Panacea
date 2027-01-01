@@ -23,7 +23,7 @@ function referenceProblems(references, table, pubmed) {
     if (ref.kind === 'peer_reviewed') {
       const entry = pubmed.get(ref.pmid)
       if (!entry) problems.push(`${ref.id}: a peer-reviewed reference needs a PMID that is in the literature ledger`)
-      else if (entry.doi.toLowerCase() !== ref.doi?.toLowerCase()) problems.push(`${ref.id}: DOI ${ref.doi} is not the DOI of PMID ${ref.pmid}`)
+      else if (entry.doi?.toLowerCase() !== ref.doi?.toLowerCase()) problems.push(`${ref.id}: DOI ${ref.doi} is not the DOI of PMID ${ref.pmid}`)
     }
   }
   return problems

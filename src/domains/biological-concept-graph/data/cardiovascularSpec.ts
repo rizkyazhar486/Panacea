@@ -14,6 +14,11 @@ const REFS: ScientificReference[] = [
     pmid: '39211905', license: 'publisher copyright; cited only, no text reproduced', verification: 'verified_in_repo' },
   { id: 'ref:esc-hf-2021', kind: 'peer_reviewed', citation: 'McDonagh TA et al. 2021 ESC Guidelines for the diagnosis and treatment of acute and chronic heart failure. Eur Heart J 2021;42:3599–3726.', doi: '10.1093/eurheartj/ehab368', pmid: '34447992', license: 'publisher copyright; cited only, no text reproduced', verification: 'verified_in_repo' },
   { id: 'ref:hgnc-symbols', kind: 'curated_database', citation: 'HUGO Gene Nomenclature Committee (HGNC). Approved gene symbols RYR2, CACNA1C, ATP2A2, TNNC1.', url: 'https://www.genenames.org', license: 'CC0', verification: 'verified_in_repo' },
+  { id: 'ref:hgnc-myh7', kind: 'curated_database', citation: 'HUGO Gene Nomenclature Committee (HGNC). Approved gene symbol MYH7 (myosin heavy chain 7).', url: 'https://www.genenames.org/data/gene-symbol-report/#!/hgnc_id/HGNC:7577', license: 'CC0', verification: 'verified_in_repo' },
+  { id: 'ref:geisterfer-lowrance-1990', kind: 'peer_reviewed', citation: 'Geisterfer-Lowrance AA, Kass S, Tanigawa G, et al. A molecular basis for familial hypertrophic cardiomyopathy: a beta cardiac myosin heavy chain gene missense mutation. Cell 1990;62(5):999-1006.', doi: '10.1016/0092-8674(90)90274-i',
+    pmid: '1975517', license: 'publisher copyright; cited only, no text reproduced', verification: 'verified_in_repo' },
+  { id: 'ref:xu-2021', kind: 'peer_reviewed', citation: 'Xu X, Kaindl J, Clark MJ, et al. Binding pathway determines norepinephrine selectivity for the human β1AR over β2AR. Cell Res 2021;31(5):569-579.', doi: '10.1038/s41422-020-00424-2', pmid: '33093660', license: 'publisher copyright; cited only, no text reproduced', verification: 'verified_in_repo' },
+  { id: 'ref:myagmar-2017', kind: 'peer_reviewed', citation: 'Myagmar BE, Flynn JM, Cowley PM, et al. Adrenergic Receptors in Individual Ventricular Myocytes. Circ Res 2017;120(7):1103-1115.', doi: '10.1161/CIRCRESAHA.117.310520', pmid: '28219977', license: 'publisher copyright; cited only, no text reproduced', verification: 'verified_in_repo' },
   { id: 'ref:ncbi-gene-ryr2', kind: 'curated_database', citation: 'NCBI Gene. RYR2, Homo sapiens. Gene ID 6262.', url: 'https://www.ncbi.nlm.nih.gov/gene/6262', ncbiGene: '6262', license: 'NCBI public domain data', verification: 'verified_in_repo' },
   { id: 'ref:ncbi-gene-tnnc1', kind: 'curated_database', citation: 'NCBI Gene. TNNC1, Homo sapiens. Gene ID 7134.', url: 'https://www.ncbi.nlm.nih.gov/gene/7134', ncbiGene: '7134', license: 'NCBI public domain data', verification: 'verified_in_repo' },
 ]
@@ -52,10 +57,12 @@ const NODES: ConceptNode[] = [
   n({ id: 'pcg:cytosolic_calcium', label: 'Cytosolic calcium', scale: 'molecular_structure', parentId: 'pcg:cardiomyocyte', definition: 'Free Ca²⁺ in the cytosol. Its rise triggers contraction of the sarcomere.', referenceIds: CALCIUM, visualization: CONCEPTUAL }),
   n({ id: 'pcg:calcium_induced_calcium_release', label: 'Calcium-induced calcium release', scale: 'pathway', parentId: 'pcg:cardiomyocyte', definition: 'Ca²⁺ entering through L-type channels opens ryanodine receptors, which release more Ca²⁺ from the sarcoplasmic reticulum.', referenceIds: CALCIUM, visualization: CONCEPTUAL }),
   n({ id: 'pcg:thin_filament_calcium_activation', label: 'Calcium-dependent thin-filament activation', scale: 'pathway', parentId: 'pcg:cardiomyocyte', definition: 'Ca²⁺ binding to troponin C lets myosin cross-bridges interact with the thin filament.', referenceIds: TROPONIN, visualization: CONCEPTUAL }),
+  n({ id: 'pcg:beta1_adrenergic_receptor', label: 'Beta-1 adrenergic receptor', scale: 'molecular_structure', parentId: 'pcg:cardiomyocyte', definition: 'Receptor for epinephrine and norepinephrine, with about tenfold selectivity for norepinephrine over the beta-2 receptor. In mice it is present in every ventricular myocyte.', referenceIds: ['ref:xu-2021', 'ref:myagmar-2017'], visualization: CONCEPTUAL }),
   n({ id: 'pcg:gene_cacna1c', label: 'CACNA1C', scale: 'gene', parentId: 'pcg:cardiomyocyte', definition: 'Gene encoding the pore-forming α1C subunit of the cardiac L-type calcium channel.', referenceIds: ['ref:hgnc-symbols'], visualization: CONCEPTUAL }),
   n({ id: 'pcg:gene_ryr2', label: 'RYR2', scale: 'gene', parentId: 'pcg:cardiomyocyte', definition: 'Gene encoding ryanodine receptor 2.', referenceIds: ['ref:hgnc-symbols', 'ref:ncbi-gene-ryr2'], visualization: CONCEPTUAL }),
   n({ id: 'pcg:gene_tnnc1', label: 'TNNC1', scale: 'gene', parentId: 'pcg:cardiomyocyte', definition: 'Gene encoding cardiac troponin C.', referenceIds: ['ref:hgnc-symbols', 'ref:ncbi-gene-tnnc1'], visualization: CONCEPTUAL }),
   n({ id: 'pcg:gene_atp2a2', label: 'ATP2A2', scale: 'gene', parentId: 'pcg:cardiomyocyte', definition: 'Gene encoding SERCA2 (SERCA2a is the cardiac splice isoform).', referenceIds: ['ref:hgnc-symbols'], visualization: CONCEPTUAL }),
+  n({ id: 'pcg:gene_myh7', label: 'MYH7', scale: 'gene', parentId: 'pcg:cardiomyocyte', definition: 'Gene encoding the beta-cardiac myosin heavy chain; a missense mutation in it can cause familial hypertrophic cardiomyopathy.', referenceIds: ['ref:hgnc-myh7', 'ref:geisterfer-lowrance-1990'], visualization: CONCEPTUAL }),
 ]
 
 const e = (from: string, type: ConceptEdge['type'], to: string, referenceIds: readonly string[], grade: ConceptEdge['grade'] = 'established', note?: string): ConceptEdge => ({ from, type, to, grade, referenceIds, ...(note ? { note } : {}) })
@@ -88,4 +95,4 @@ const EDGES: ConceptEdge[] = [
   e('pcg:troponin_c', 'participates_in', 'pcg:thin_filament_calcium_activation', TROPONIN),
 ]
 
-export const CARDIOVASCULAR_SPEC: ConceptGraphSpec = { schemaVersion: CONCEPT_GRAPH_SCHEMA_VERSION, datasetVersion: '2026.12.25-cv2', references: REFS, nodes: NODES, edges: EDGES }
+export const CARDIOVASCULAR_SPEC: ConceptGraphSpec = { schemaVersion: CONCEPT_GRAPH_SCHEMA_VERSION, datasetVersion: '2027.01.01-cardio4', references: REFS, nodes: NODES, edges: EDGES }

@@ -1,6 +1,8 @@
-// Organ systems slice: the systems, organs and cells that the multisystem teaching map names and no other slice covers.
+// Organ systems slice: the systems, organs and cells that the multisystem teaching map and the reality graph name and
+// no other slice covers.
 // It holds no root of its own. Its nodes hang from pcg:human_body and from systems of the other slices, so it is only
-// valid merged with them (mergeConceptSpecs). Gross anatomy only: no function claims, no pathways, no edges.
+// valid merged with them (mergeConceptSpecs). Gross anatomy only: no pathways and no edges. One protein, HMG-CoA
+// reductase, is here because its organ is.
 // Hierarchy note: `parentId` is one hierarchical context per concept. The hypothalamus sits in the brain and the islets
 // in the pancreas, although the endocrine map names both.
 import { CONCEPT_GRAPH_SCHEMA_VERSION, type ConceptGraphSpec, type ConceptNode, type Scale, type ScientificReference } from '../model/types.ts'
@@ -8,6 +10,8 @@ import { CONCEPT_GRAPH_SCHEMA_VERSION, type ConceptGraphSpec, type ConceptNode, 
 const REFS: ScientificReference[] = [
   { id: 'ref:uberon', kind: 'curated_database', citation: 'Uberon multi-species anatomy ontology, release 2026-10-01.', url: 'https://github.com/obophenotype/uberon', license: 'CC BY 3.0; definitions here are in our own words', verification: 'verified_in_repo' },
   { id: 'ref:cell-ontology', kind: 'curated_database', citation: 'Cell Ontology (CL), release 2026-12-22.', url: 'https://github.com/obophenotype/cell-ontology', license: 'CC BY 4.0; definitions here are in our own words', verification: 'verified_in_repo' },
+  { id: 'ref:angelin-1984', kind: 'peer_reviewed', citation: 'Angelin B, Einarsson K, Liljeqvist L, et al. 3-hydroxy-3-methylglutaryl coenzyme A reductase in human liver microsomes: active and inactive forms and cross-reactivity with antibody against rat liver enzyme. J Lipid Res 1984;25(11):1159-1166.', pmid: '6084040', license: 'publisher copyright; cited only, no text reproduced', verification: 'verified_in_repo' },
+  { id: 'ref:istvan-2001', kind: 'peer_reviewed', citation: 'Istvan ES, Deisenhofer J. Structural mechanism for statin inhibition of HMG-CoA reductase. Science 2001;292(5519):1160-1164.', doi: '10.1126/science.1059344', pmid: '11349148', license: 'publisher copyright; cited only, no text reproduced', verification: 'verified_in_repo' },
 ]
 
 // Pure: see the note at the same helper in the other slices. Without the annotation the data reaches every bundle.
@@ -46,6 +50,12 @@ const NODES: ConceptNode[] = [
   n('stomach', 'Stomach', 'organ', 'digestive_system', 'UBERON:0000945', 'Expanded part of the digestive tract that stores and digests food.'),
   n('intestine', 'Intestine', 'organ', 'digestive_system', 'UBERON:0000160', 'Part of the digestive tract from the stomach to the anus: the small and the large intestine.'),
   n('liver', 'Liver', 'organ', 'digestive_system', 'UBERON:0002107', 'Gland that secretes bile and processes protein, carbohydrate and fat.'),
+  {
+    id: 'pcg:hmg_coa_reductase', label: 'HMG-CoA reductase', scale: 'molecular_structure', parentId: 'pcg:liver', learningObjectives: [],
+    definition: 'Enzyme that catalyses the rate-limiting step of cholesterol synthesis and is inhibited by statins. In the liver it has an active and an inactive form.',
+    referenceIds: ['ref:angelin-1984', 'ref:istvan-2001'],
+    visualization: { representation: 'conceptual', spatialPrecision: 'none', note: 'Molecular concept; no spatial asset.' },
+  },
   n('gallbladder', 'Gallbladder', 'organ', 'digestive_system', 'UBERON:0002110', 'Organ that stores the bile made by the liver.'),
   n('pancreas', 'Pancreas', 'organ', 'digestive_system', 'UBERON:0001264', 'Gland that makes precursors of digestive enzymes and hormones that regulate blood glucose.'),
   n('pancreatic_islet', 'Pancreatic islet (islet of Langerhans)', 'substructure', 'pancreas', 'UBERON:0000006', 'Cluster of hormone-producing cells scattered through the pancreas.'),
@@ -58,6 +68,7 @@ const NODES: ConceptNode[] = [
   n('spleen', 'Spleen', 'organ', 'immune_system', 'UBERON:0002106', 'Organ that filters blood and stores red cells and platelets.'),
   n('lymph_node', 'Lymph node', 'organ', 'immune_system', 'UBERON:0000029', 'Encapsulated mass of lymphoid tissue along the lymphatic vessels that filters lymph.'),
   n('thymus', 'Thymus', 'organ', 'immune_system', 'UBERON:0002370', 'Mainly lymphoid organ in which T cells develop.'),
+  n('dendritic_cell', 'Dendritic cell', 'cell', 'immune_system', 'CL:0000451', 'Cell of hematopoietic origin that takes up antigens and carries them to the lymph nodes to activate T cells.'),
   n('pituitary_gland', 'Pituitary gland', 'organ', 'endocrine_system', 'UBERON:0000007', 'Gland below the hypothalamus whose hormones regulate many other glands.'),
   n('thyroid_gland', 'Thyroid gland', 'organ', 'endocrine_system', 'UBERON:0002046', 'Two-lobed gland in front of and beside the trachea that makes hormones such as triiodothyronine and calcitonin.'),
   n('adrenal_gland', 'Adrenal gland', 'organ', 'endocrine_system', 'UBERON:0002369', 'Paired gland near the kidney with a steroid-producing cortex and a medulla.'),
@@ -73,4 +84,4 @@ const NODES: ConceptNode[] = [
   n('placenta', 'Placenta', 'organ', 'reproductive_system', 'UBERON:0001987', 'Organ of exchange between mother and fetus, with a fetal and a maternal part.'),
 ]
 
-export const ORGAN_SYSTEMS_SPEC: ConceptGraphSpec = { schemaVersion: CONCEPT_GRAPH_SCHEMA_VERSION, datasetVersion: '2026.12.30-systems1', references: REFS, nodes: NODES, edges: [] }
+export const ORGAN_SYSTEMS_SPEC: ConceptGraphSpec = { schemaVersion: CONCEPT_GRAPH_SCHEMA_VERSION, datasetVersion: '2027.01.01-systems2', references: REFS, nodes: NODES, edges: [] }

@@ -5,6 +5,8 @@ const REFS: ScientificReference[] = [
   { id: 'ref:west-pulmonary-10e', kind: 'textbook', citation: 'West JB, Luks AM. West’s Respiratory Physiology: The Essentials. 10th ed. Wolters Kluwer; 2016: ch. 2 Ventilation, ch. 5 V/Q Relationships.', license: 'publisher copyright; cited only, no text reproduced', verification: 'verified_in_repo' },
   { id: 'ref:openstax-ap2e-resp', kind: 'open_textbook', citation: 'OpenStax. Anatomy and Physiology 2e (ch. 22 The Respiratory System). Rice University.', url: 'https://openstax.org/books/anatomy-and-physiology-2e', license: 'CC BY-NC-SA 4.0; cited only, no text reproduced', verification: 'verified_in_repo' },
   { id: 'ref:hgnc-sftpb', kind: 'curated_database', citation: 'HUGO Gene Nomenclature Committee (HGNC). Approved gene symbol SFTPB (surfactant protein B).', url: 'https://www.genenames.org/data/gene-symbol-report/#!/hgnc_id/HGNC:10801', license: 'CC0', verification: 'verified_in_repo' },
+  { id: 'ref:hgnc-cftr', kind: 'curated_database', citation: 'HUGO Gene Nomenclature Committee (HGNC). Approved gene symbol CFTR (CF transmembrane conductance regulator).', url: 'https://www.genenames.org/data/gene-symbol-report/#!/hgnc_id/HGNC:1884', license: 'CC0', verification: 'verified_in_repo' },
+  { id: 'ref:matthay-2005', kind: 'peer_reviewed', citation: 'Matthay MA, Robriquet L, Fang X. Alveolar epithelium: role in lung fluid balance and acute lung injury. Proc Am Thorac Soc 2005;2(3):206-213.', doi: '10.1513/pats.200501-009AC', pmid: '16222039', license: 'publisher copyright; cited only, no text reproduced', verification: 'verified_in_repo' },
 ]
 
 const NO3D: VisualizationBinding = { representation: 'schematic', spatialPrecision: 'none', note: 'Evidence-labelled educational schematic, not anatomical realism.' }
@@ -29,6 +31,7 @@ const NODES: ConceptNode[] = [
   n({ id: 'pcg:surfactant_protein_b', label: 'Surfactant protein B (SP-B)', scale: 'molecular_structure', parentId: 'pcg:lamellar_body', definition: 'Hydrophobic protein critical for spreading surfactant phospholipids and forming the tubular myelin lattice.', referenceIds: WEST, visualization: CONCEPTUAL }),
   n({ id: 'pcg:alveolar_gas_exchange', label: 'Alveolar gas exchange', scale: 'pathway', parentId: 'pcg:type_2_pneumocyte', ontologyId: 'GO:0007585', definition: 'Passive diffusion of oxygen from alveolar gas to hemoglobin down its partial pressure gradient, and reverse diffusion of carbon dioxide.', function: 'Achieves alveolar-arterial partial pressure equilibrium across the respiratory membrane.', pathophysiology: 'V/Q mismatch elevates the alveolar-arterial (A-a) PO2 gradient; true anatomic shunt (V/Q = 0) causes hypoxemia refractory to 100% supplemental FiO2.', referenceIds: BOTH, visualization: { representation: 'schematic', spatialPrecision: 'none', note: 'Educational gas diffusion pathway.' }, learningObjectives: ['Calculate ideal PAO2 using the alveolar gas equation: PAO2 = FiO2(Patm - 47) - PaCO2/R.', 'Differentiate high A-a gradient hypoxemia (V/Q mismatch, shunt, diffusion impairment) from normal A-a hypoxemia (hypoventilation, high altitude).'] }),
   n({ id: 'pcg:gene_sftpb', label: 'SFTPB', scale: 'gene', parentId: 'pcg:type_2_pneumocyte', definition: 'Gene encoding surfactant protein B; congenital deficiency causes fatal neonatal respiratory distress syndrome.', referenceIds: ['ref:hgnc-sftpb'], visualization: CONCEPTUAL }),
+  n({ id: 'pcg:gene_cftr', label: 'CFTR', scale: 'gene', parentId: 'pcg:alveolar_epithelium', definition: 'Gene encoding the cystic fibrosis transmembrane conductance regulator, which takes part in clearing fluid from the alveoli.', referenceIds: ['ref:hgnc-cftr', 'ref:matthay-2005'], visualization: CONCEPTUAL }),
 ]
 
 const e = (from: string, type: ConceptEdge['type'], to: string, referenceIds: readonly string[], grade: ConceptEdge['grade'] = 'established', note?: string): ConceptEdge => ({ from, type, to, grade, referenceIds, ...(note ? { note } : {}) })
@@ -44,4 +47,4 @@ const EDGES: ConceptEdge[] = [
   e('pcg:pulmonary_alveolus', 'supplied_by', 'pcg:pulmonary_capillary', BOTH),
 ]
 
-export const PULMONARY_SPEC: ConceptGraphSpec = { schemaVersion: CONCEPT_GRAPH_SCHEMA_VERSION, datasetVersion: '2026.11.02-pulm1', references: REFS, nodes: NODES, edges: EDGES }
+export const PULMONARY_SPEC: ConceptGraphSpec = { schemaVersion: CONCEPT_GRAPH_SCHEMA_VERSION, datasetVersion: '2027.01.01-pulm2', references: REFS, nodes: NODES, edges: EDGES }

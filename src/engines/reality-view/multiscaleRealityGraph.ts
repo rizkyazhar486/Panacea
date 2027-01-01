@@ -14,7 +14,13 @@
  *     4. Gene Transcription-Translation ODE: dm/dt = kt - gm*m, dp/dt = kp*m - gp*p
  *
  * Pure, deterministic, zero React, zero network calls, zero impure globals.
+ *
+ * The biology lives in the parent graph, src/domains/biological-concept-graph. `conceptId` names the concept there that
+ * an entity stands for; null marks an exposure, a drug or a disease, which the parent does not hold. This file keeps
+ * the teaching text, the causal edges and the solvers. New biology goes into the parent first. The link is a plain
+ * string, so no concept data reaches the page bundle; scripts/qa/reality-graph-view.test.mjs checks it.
  */
+import type { Scale } from '../../domains/biological-concept-graph/model/types.ts'
 
 export type EpistemicSource =
   | 'OBSERVED_CLINICAL'
@@ -59,6 +65,21 @@ export const BIOLOGICAL_SCALE_ORDER: readonly BiologicalScale[] = [
   'GENE_DNA_RNA',
   'DISEASE_OUTCOME',
 ] as const
+
+/** The scale of the parent graph that each biological scale stands for; null where the parent holds nothing. */
+export const PARENT_SCALE: Readonly<Record<BiologicalScale, Scale | null>> = {
+  ENVIRONMENT: null,
+  INDIVIDUAL_HUMAN: 'whole_body',
+  ORGAN_SYSTEM: 'organ_system',
+  ORGAN: 'organ',
+  FUNCTIONAL_TISSUE_UNIT: 'tissue',
+  CELL_TYPE: 'cell',
+  ORGANELLE: 'organelle',
+  PROTEIN_RECEPTOR: 'molecular_structure',
+  MOLECULE_DRUG: null,
+  GENE_DNA_RNA: 'gene',
+  DISEASE_OUTCOME: null,
+}
 
 export type CausalRelationType =
   | 'CAUSES'
@@ -116,6 +137,8 @@ export type CompoundClassification =
 
 export interface MultiscaleEntityNode {
   readonly id: string
+  /** Concept of the parent graph, or null for an exposure, a drug or a disease. */
+  readonly conceptId: `pcg:${string}` | null
   readonly canonicalIdentifier: string
   readonly scale: BiologicalScale
   readonly labelEn: string
@@ -159,6 +182,7 @@ const CURATED_PROVENANCE = (citations: readonly string[]): EpistemicProvenance =
 export const MULTISCALE_ENTITY_REGISTRY: readonly MultiscaleEntityNode[] = [
   {
     id: 'env_pm25',
+    conceptId: null,
     canonicalIdentifier: 'ENVO:01000415',
     scale: 'ENVIRONMENT',
     labelEn: 'Ambient PM2.5 Fine Particulate Matter',
@@ -173,6 +197,7 @@ export const MULTISCALE_ENTITY_REGISTRY: readonly MultiscaleEntityNode[] = [
   },
   {
     id: 'human_twin',
+    conceptId: 'pcg:human_body',
     canonicalIdentifier: 'NCBITaxon:9606',
     scale: 'INDIVIDUAL_HUMAN',
     labelEn: 'Personified Living Human Twin',
@@ -188,6 +213,7 @@ export const MULTISCALE_ENTITY_REGISTRY: readonly MultiscaleEntityNode[] = [
   },
   {
     id: 'sys_cardiovascular',
+    conceptId: 'pcg:cardiovascular_system',
     canonicalIdentifier: 'FMA:7161',
     scale: 'ORGAN_SYSTEM',
     labelEn: 'Cardiovascular System',
@@ -202,6 +228,7 @@ export const MULTISCALE_ENTITY_REGISTRY: readonly MultiscaleEntityNode[] = [
   },
   {
     id: 'organ_heart',
+    conceptId: 'pcg:heart',
     canonicalIdentifier: 'FMA:7088',
     scale: 'ORGAN',
     labelEn: 'Heart (Myocardium & Left Ventricle)',
@@ -217,6 +244,7 @@ export const MULTISCALE_ENTITY_REGISTRY: readonly MultiscaleEntityNode[] = [
   },
   {
     id: 'ftu_myocardium',
+    conceptId: 'pcg:myocardium',
     canonicalIdentifier: 'UBERON:0002349',
     scale: 'FUNCTIONAL_TISSUE_UNIT',
     labelEn: 'Ventricular Myocardial Wall Unit',
@@ -231,6 +259,7 @@ export const MULTISCALE_ENTITY_REGISTRY: readonly MultiscaleEntityNode[] = [
   },
   {
     id: 'cell_cardiomyocyte',
+    conceptId: 'pcg:cardiomyocyte',
     canonicalIdentifier: 'CL:0000746',
     scale: 'CELL_TYPE',
     labelEn: 'Ventricular Cardiomyocyte',
@@ -245,6 +274,7 @@ export const MULTISCALE_ENTITY_REGISTRY: readonly MultiscaleEntityNode[] = [
   },
   {
     id: 'org_mitochondrion',
+    conceptId: 'pcg:mitochondrion',
     canonicalIdentifier: 'GO:0005739',
     scale: 'ORGANELLE',
     labelEn: 'Cardiac Mitochondrion (OXPHOS Matrix)',
@@ -259,6 +289,7 @@ export const MULTISCALE_ENTITY_REGISTRY: readonly MultiscaleEntityNode[] = [
   },
   {
     id: 'prot_beta1_adr',
+    conceptId: 'pcg:beta1_adrenergic_receptor',
     canonicalIdentifier: 'UniProt:P08588',
     scale: 'PROTEIN_RECEPTOR',
     labelEn: 'Beta-1 Adrenergic Receptor (ADRB1)',
@@ -273,6 +304,7 @@ export const MULTISCALE_ENTITY_REGISTRY: readonly MultiscaleEntityNode[] = [
   },
   {
     id: 'prot_hmgcr',
+    conceptId: 'pcg:hmg_coa_reductase',
     canonicalIdentifier: 'UniProt:P04035',
     scale: 'PROTEIN_RECEPTOR',
     labelEn: 'HMG-CoA Reductase (HMGCR)',
@@ -287,7 +319,8 @@ export const MULTISCALE_ENTITY_REGISTRY: readonly MultiscaleEntityNode[] = [
   },
   {
     id: 'drug_bisoprolol',
-    canonicalIdentifier: 'ChEBI:3128',
+    conceptId: null,
+    canonicalIdentifier: 'ChEBI:3127',
     scale: 'MOLECULE_DRUG',
     labelEn: 'Bisoprolol (Selective Beta-1 Antagonist)',
     labelId: 'Bisoprolol (Penghambat Beta-1 Selektif)',
@@ -297,10 +330,11 @@ export const MULTISCALE_ENTITY_REGISTRY: readonly MultiscaleEntityNode[] = [
     structuralStatus: 'EXPERIMENTALLY_DETERMINED',
     summaryPatient: { id: 'Obat penenang beban jantung agar detak lebih teratur dan hemat oksigen.', en: 'Medication easing cardiac workload for calmer, oxygen-efficient beats.' },
     summaryClinician: { id: 'Antagonis kompetitif selektif ADRB1 (t1/2 ~10-12 jam); menurunkan HR, konsumsi O2 miokard, dan remodeling.', en: 'Selective competitive ADRB1 antagonist (t1/2 ~10-12h); lowers HR, myocardial VO2, and sympathetic remodeling.' },
-    provenance: CURATED_PROVENANCE(['ChEBI:3128', 'ESC-HF-2023']),
+    provenance: CURATED_PROVENANCE(['ChEBI:3127', 'ESC-HF-2023']),
   },
   {
     id: 'drug_atorvastatin',
+    conceptId: null,
     canonicalIdentifier: 'ChEBI:39548',
     scale: 'MOLECULE_DRUG',
     labelEn: 'Atorvastatin (HMG-CoA Reductase Inhibitor)',
@@ -315,6 +349,7 @@ export const MULTISCALE_ENTITY_REGISTRY: readonly MultiscaleEntityNode[] = [
   },
   {
     id: 'gene_myh7',
+    conceptId: 'pcg:gene_myh7',
     canonicalIdentifier: 'HGNC:7577',
     scale: 'GENE_DNA_RNA',
     labelEn: 'MYH7 (Beta-Myosin Heavy Chain, chr14q11.2)',
@@ -329,6 +364,7 @@ export const MULTISCALE_ENTITY_REGISTRY: readonly MultiscaleEntityNode[] = [
   },
   {
     id: 'disease_cad',
+    conceptId: null,
     canonicalIdentifier: 'ICD10:I25.1',
     scale: 'DISEASE_OUTCOME',
     labelEn: 'Atherosclerotic Coronary Artery Disease',
@@ -344,6 +380,7 @@ export const MULTISCALE_ENTITY_REGISTRY: readonly MultiscaleEntityNode[] = [
   },
   {
     id: 'organ_kidney',
+    conceptId: 'pcg:kidney',
     canonicalIdentifier: 'FMA:7203',
     scale: 'ORGAN',
     labelEn: 'Kidney (Renal Cortex & Nephron Network)',
@@ -359,6 +396,7 @@ export const MULTISCALE_ENTITY_REGISTRY: readonly MultiscaleEntityNode[] = [
   },
   {
     id: 'cell_proximal_tubule',
+    conceptId: 'pcg:proximal_tubule_cell',
     canonicalIdentifier: 'CL:0002306',
     scale: 'CELL_TYPE',
     labelEn: 'Renal Proximal Tubular Epithelial Cell',
@@ -373,6 +411,7 @@ export const MULTISCALE_ENTITY_REGISTRY: readonly MultiscaleEntityNode[] = [
   },
   {
     id: 'prot_sglt2',
+    conceptId: 'pcg:sglt2_transporter',
     canonicalIdentifier: 'UniProt:P31639',
     scale: 'PROTEIN_RECEPTOR',
     labelEn: 'Sodium/Glucose Cotransporter 2 (SLC5A2)',
@@ -387,6 +426,7 @@ export const MULTISCALE_ENTITY_REGISTRY: readonly MultiscaleEntityNode[] = [
   },
   {
     id: 'drug_empagliflozin',
+    conceptId: null,
     canonicalIdentifier: 'ChEBI:82720',
     scale: 'MOLECULE_DRUG',
     labelEn: 'Empagliflozin (SGLT2 Inhibitor)',
@@ -401,6 +441,7 @@ export const MULTISCALE_ENTITY_REGISTRY: readonly MultiscaleEntityNode[] = [
   },
   {
     id: 'organ_lung',
+    conceptId: 'pcg:lung',
     canonicalIdentifier: 'FMA:7195',
     scale: 'ORGAN',
     labelEn: 'Lung (Alveolar-Capillary Gas Exchange)',
@@ -416,6 +457,7 @@ export const MULTISCALE_ENTITY_REGISTRY: readonly MultiscaleEntityNode[] = [
   },
   {
     id: 'cell_pneumocyte_type2',
+    conceptId: 'pcg:type_2_pneumocyte',
     canonicalIdentifier: 'CL:0002063',
     scale: 'CELL_TYPE',
     labelEn: 'Type II Alveolar Pneumocyte (AT2)',
@@ -430,6 +472,7 @@ export const MULTISCALE_ENTITY_REGISTRY: readonly MultiscaleEntityNode[] = [
   },
   {
     id: 'gene_cftr',
+    conceptId: 'pcg:gene_cftr',
     canonicalIdentifier: 'HGNC:1884',
     scale: 'GENE_DNA_RNA',
     labelEn: 'CFTR (Cystic Fibrosis Transmembrane Regulator, chr7q31.2)',
@@ -444,6 +487,7 @@ export const MULTISCALE_ENTITY_REGISTRY: readonly MultiscaleEntityNode[] = [
   },
   {
     id: 'drug_mrna_vaccine',
+    conceptId: null,
     canonicalIdentifier: 'SNOMED:1119349007',
     scale: 'MOLECULE_DRUG',
     labelEn: 'mRNA Lipid-Nanoparticle Vaccine (Immunodynamics)',
@@ -458,6 +502,7 @@ export const MULTISCALE_ENTITY_REGISTRY: readonly MultiscaleEntityNode[] = [
   },
   {
     id: 'cell_dendritic',
+    conceptId: 'pcg:dendritic_cell',
     canonicalIdentifier: 'CL:0000451',
     scale: 'CELL_TYPE',
     labelEn: 'Antigen-Presenting Dendritic Cell',
@@ -561,7 +606,7 @@ export const MULTISCALE_CAUSAL_EDGES: readonly MultiscaleCausalEdge[] = [
     anatomicalTargetIds: ['heart_myocardium'],
     explanationPatient: { id: 'Bisoprolol menahan sinyal adrenalin berlebih pada reseptor beta-1 jantung.', en: 'Bisoprolol calms excess adrenaline signaling at cardiac beta-1 receptors.' },
     explanationClinician: { id: 'Antagonisme kompetitif ADRB1 menurunkan cAMP, denyut jantung, dan konsumsi oksigen miokard.', en: 'Competitive ADRB1 antagonism lowers cAMP, heart rate, and myocardial VO2.' },
-    citations: ['ESC-HF-2023', 'ChEBI:3128'],
+    citations: ['ESC-HF-2023', 'ChEBI:3127'],
   },
   {
     id: 'edge_atorvastatin_inhibits_hmgcr',

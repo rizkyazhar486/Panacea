@@ -5,7 +5,7 @@
     "abstract": "The record matches and the abstract was read.",
     "text": "The cited chapters were read."
   },
-  "limit": "An AI agent did these checks. No clinician has reviewed the concept texts.",
+  "limit": "An AI agent did these checks. PanaceaMed's founder, a medical doctor, read two lists of definitions and answered \"Sudah benar\" (they are correct): on 2026-12-31 the 53 that the organ systems slice then held, and on 2027-01-01 the five added that day (beta-1 adrenergic receptor, MYH7, CFTR, HMG-CoA reductase, dendritic cell). He did not check the references. No clinician has reviewed the other concept texts.",
   "references": {
     "ref:openstax-ap2e": {
       "level": "text",
@@ -216,6 +216,62 @@
       "source": "https://github.com/obophenotype/cell-ontology/blob/afd122b65dc89cc2024885af6c93b146d3ea1ae6/cl.obo",
       "version": "sha256:0c3600dd361a99fd35b9a139a282a5ce2d4c877e4f1aeda8b5c577e4aa5600b0",
       "found": "All 7 cited cell types exist under their official names and none is withdrawn. The Cell Ontology does not say which organ each belongs to; the parent used here is a teaching context."
+    },
+    "ref:hgnc-myh7": {
+      "level": "record",
+      "checkedOn": "2027-01-01",
+      "source": "https://storage.googleapis.com/public-download-files/hgnc/tsv/tsv/hgnc_complete_set.txt",
+      "version": "sha256:fc4222387a3a348f28f535ceb61155ac4924812ce980af51b7a36c9db09a2165",
+      "found": "MYH7 is the approved symbol of HGNC:7577, myosin heavy chain 7."
+    },
+    "ref:hgnc-cftr": {
+      "level": "record",
+      "checkedOn": "2027-01-01",
+      "source": "https://storage.googleapis.com/public-download-files/hgnc/tsv/tsv/hgnc_complete_set.txt",
+      "version": "sha256:fc4222387a3a348f28f535ceb61155ac4924812ce980af51b7a36c9db09a2165",
+      "found": "CFTR is the approved symbol of HGNC:1884, CF transmembrane conductance regulator."
+    },
+    "ref:geisterfer-lowrance-1990": {
+      "level": "abstract",
+      "checkedOn": "2027-01-01",
+      "source": "https://pubmed.ncbi.nlm.nih.gov/1975517/",
+      "version": "PMID 1975517",
+      "found": "Title, authors, journal, year, pages and DOI match. The abstract reports a missense mutation of the beta cardiac myosin heavy chain gene in a family with hypertrophic cardiomyopathy. It does not use the symbol MYH7."
+    },
+    "ref:xu-2021": {
+      "level": "abstract",
+      "checkedOn": "2027-01-01",
+      "source": "https://pubmed.ncbi.nlm.nih.gov/33093660/",
+      "version": "PMID 33093660",
+      "found": "Title, authors, journal, year, pages and DOI match. The abstract covers binding of epinephrine and norepinephrine to the human beta-1 receptor and the tenfold selectivity of norepinephrine."
+    },
+    "ref:myagmar-2017": {
+      "level": "abstract",
+      "checkedOn": "2027-01-01",
+      "source": "https://pubmed.ncbi.nlm.nih.gov/28219977/",
+      "version": "PMID 28219977",
+      "found": "Title, authors, journal, year, pages and DOI match. The abstract reports the beta-1 receptor in all ventricular myocytes of mice. Human myocytes were not studied."
+    },
+    "ref:matthay-2005": {
+      "level": "abstract",
+      "checkedOn": "2027-01-01",
+      "source": "https://pubmed.ncbi.nlm.nih.gov/16222039/",
+      "version": "PMID 16222039",
+      "found": "Title, authors, journal, year, pages and DOI match. The abstract says that catecholamine-dependent alveolar fluid clearance is mediated by ENaC and CFTR."
+    },
+    "ref:angelin-1984": {
+      "level": "abstract",
+      "checkedOn": "2027-01-01",
+      "source": "https://pubmed.ncbi.nlm.nih.gov/6084040/",
+      "version": "PMID 6084040",
+      "found": "Title, authors, journal, year and pages match; PubMed lists no DOI. The abstract covers the rate-limiting role of the enzyme and its active and inactive form in human liver."
+    },
+    "ref:istvan-2001": {
+      "level": "abstract",
+      "checkedOn": "2027-01-01",
+      "source": "https://pubmed.ncbi.nlm.nih.gov/11349148/",
+      "version": "PMID 11349148",
+      "found": "Title, authors, journal, year, pages and DOI match. The abstract covers the committed step of cholesterol synthesis and inhibition by statins."
     }
   }
 }
