@@ -1,7 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { inputClass, Badge, SearchableSelect } from '../../components/ui'
 import { IconHeart, IconShield, IconActivity } from '../../components/icons'
-import { uid } from '../../lib/store'
+import { uid, useOptionalStore } from '../../lib/store'
+import { readPersonalHealthStorageScope } from '../../domains/personal-health/adapters/storageScope'
+import { readToolkitStorage, writeToolkitStorage } from '../../domains/personal-health/adapters/toolkitStorage'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -47,7 +49,11 @@ interface Member {
 }
 
 const KEY = 'pmd_family_health_v1'
-const load = (): Member[] => { try { return JSON.parse(localStorage.getItem(KEY) || '[]') } catch { return [] } }
+const accountScope = () => {
+  const s = readPersonalHealthStorageScope()
+  return s.kind === 'account' ? s : null
+}
+const load = (): Member[] => readToolkitStorage(KEY, accountScope(), (v) => (Array.isArray(v) ? (v as Member[]) : []))
 
 interface RiskFlag { condition: string; level: 'elevated' | 'high'; reason: string; screen: string }
 
@@ -81,10 +87,18 @@ function assessRisk(members: Member[]): RiskFlag[] {
 }
 
 export function FamilyHealth() {
+  const account = useOptionalStore()?.account ?? null
+  const accountKey = account ? `${account.id}:${account.email}` : ''
   const [members, setMembers] = useState<Member[]>(load)
   const [relativeId, setRelativeId] = useState('mother')
   const [conds, setConds] = useState<string[]>([])
   const [ageInput, setAgeInput] = useState('')
+
+  useEffect(() => {
+    setMembers(load())
+    setConds([])
+    setAgeInput('')
+  }, [accountKey])
 
   const parsedAge = useMemo(() => {
     const trimmed = ageInput.trim()
@@ -100,7 +114,7 @@ export function FamilyHealth() {
 
   function persist(next: Member[]) {
     setMembers(next)
-    try { localStorage.setItem(KEY, JSON.stringify(next)) } catch { /* ignore */ }
+    writeToolkitStorage(KEY, accountScope(), next)
   }
   function addMember() {
     if (!canAdd) return

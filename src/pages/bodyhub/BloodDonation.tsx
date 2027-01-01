@@ -1,8 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { hariIni } from '../../lib/tanggal'
 import { Card, SectionTitle, Field, inputClass, Badge } from '../../components/ui'
 import { IconDrop } from '../../components/icons'
 import { getDemoTersimpan } from '../../lib/profile'
+import { useOptionalStore } from '../../lib/store'
+import { readPersonalHealthStorageScope } from '../../domains/personal-health/adapters/storageScope'
+import { readToolkitStorage, writeToolkitStorage } from '../../domains/personal-health/adapters/toolkitStorage'
 import { bloodDonationScreen, parseNumberField } from '../../domains/clinical-calculators'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 import { SumberKalkulator } from '../../components/ui/SumberKalkulator'
@@ -18,17 +21,22 @@ import { SumberKalkulator } from '../../components/ui/SumberKalkulator'
 // ─────────────────────────────────────────────────────────────────────────────
 
 const LS_KEY = 'pmd_blood_donation_v1'
+const accountScope = () => {
+  const s = readPersonalHealthStorageScope()
+  return s.kind === 'account' ? s : null
+}
 
 interface Saved { lastDonation: string; weightKg: number; age: number }
 function load(): Partial<Saved> {
-  try { const raw = localStorage.getItem(LS_KEY); if (raw) return JSON.parse(raw) } catch { /* ignore */ }
-  return {}
+  return readToolkitStorage(LS_KEY, accountScope(), (v) => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Partial<Saved>) : {}))
 }
 function persist(s: Partial<Saved>) {
-  try { localStorage.setItem(LS_KEY, JSON.stringify(s)) } catch { /* ignore */ }
+  writeToolkitStorage(LS_KEY, accountScope(), s)
 }
 
 export function BloodDonation() {
+  const account = useOptionalStore()?.account ?? null
+  const accountKey = account ? `${account.id}:${account.email}` : ''
   const saved = load()
   // Profil TERSIMPAN, bukan getDemo(): getDemo() memadukan usia 30 / 60-70 kg bawaan sehingga halaman terbuka dengan "Likely
   // eligible" untuk orang yang belum mengisi apa pun. Teks mentah: kolom kosong = belum diisi, bukan usia 0.
@@ -41,6 +49,14 @@ export function BloodDonation() {
   const [recentIllness, setRecentIllness] = useState(false)
   const [recentTattoo, setRecentTattoo] = useState(false)
   const [chronicCondition, setChronicCondition] = useState(false)
+
+  useEffect(() => {
+    const next = load()
+    const p = getDemoTersimpan()
+    setAgeText(awal(next.age ?? p.age))
+    setWeightText(awal(next.weightKg ?? p.weightKg))
+    setLastDonation(next.lastDonation || '')
+  }, [accountKey])
 
   const update = (patch: { age?: string; weightKg?: string; lastDonation?: string }) => {
     const num = (t: string) => { const n = parseNumberField(t); return Number.isFinite(n) ? n : undefined }
