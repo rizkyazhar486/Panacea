@@ -12,6 +12,7 @@
     "start": "tsx src/index.ts",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "postuji": "node scripts/run-unlisted-uji.mjs",
     "mcp:stdio": "tsx src/mcp/stdio.ts",
     "uji:mcp": "export PANACEA_DATA_FILE=\"${TMPDIR:-/tmp}/panacea-uji-$$.json\"; tsx uji/mcpCore.uji.ts && tsx uji/mcpOrchestration.uji.ts && tsx uji/mcpRepoQa.uji.ts && tsx uji/mcpRegistry.uji.ts && tsx uji/mcpTransport.uji.ts && tsx uji/mcpMount.uji.ts && tsx uji/mcpInteroperability.uji.ts && tsx uji/mcpTerminology.uji.ts && tsx uji/mcpPhaseBSafety.uji.ts && tsx uji/mcpAgentOs.uji.ts && tsx uji/mcpAgentOsKnowledgeTrace.uji.ts && tsx uji/mcpAgentOsGolden.uji.ts",
     "uji:trials": "export PANACEA_DATA_FILE=\"${TMPDIR:-/tmp}/panacea-uji-$$.json\"; tsx uji/trials.uji.ts",

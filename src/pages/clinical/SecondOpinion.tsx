@@ -4,6 +4,7 @@ import { Card, SectionTitle, Field, inputClass, Badge } from '../../components/u
 import { IconStethoscope } from '../../components/icons'
 import { api, type BackendSecondOpinion } from '../../lib/api'
 import { useStore } from '../../lib/store'
+import { useVerifiedDoctor, VerifiedDoctorNote } from '../../components/clinical/VerifiedDoctorOnly'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -124,6 +125,7 @@ function DoctorView({ name, email }: { name: string; email: string }) {
   const [draftText, setDraftText] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState<string | null>(null)
   const [submitError, setSubmitError] = useState<Record<string, string>>({})
+  const verified = useVerifiedDoctor()
 
   const refresh = () => {
     setLoading(true)
@@ -150,8 +152,9 @@ function DoctorView({ name, email }: { name: string; email: string }) {
       await api.completeSecondOpinion(id, text)
       setOpen(null)
       refresh()
-    } catch {
-      setSubmitError((s) => ({ ...s, [id]: 'Could not send your opinion. Your draft is still here — please retry.' }))
+    } catch (e) {
+      const refused = (e as Error).message.includes('verified_doctor_required')
+      setSubmitError((s) => ({ ...s, [id]: refused ? 'Not sent. Only a doctor with a verified licence (STR) can send a second opinion.' : 'Could not send your opinion. Your draft is still here — please retry.' }))
     } finally {
       setSaving(null)
     }
@@ -192,6 +195,7 @@ function DoctorView({ name, email }: { name: string; email: string }) {
                   {r.symptoms && <p><b className="text-neutral-500">Symptoms:</b> {r.symptoms}</p>}
                   {r.history && <p><b className="text-neutral-500">History:</b> {r.history}</p>}
                 </div>
+                {verified === false ? <div className="mt-3"><VerifiedDoctorNote step="send a second opinion" /></div> : <>
                 <div className="mt-3 text-xs font-black uppercase tracking-wide text-neutral-500">Your opinion (AI draft prefilled — edit freely)</div>
                 <textarea
                   className={`${inputClass} mt-1.5 min-h-40`}
@@ -208,6 +212,7 @@ function DoctorView({ name, email }: { name: string; email: string }) {
                 >
                   {saving === r.id ? 'Sending…' : `Send opinion as Dr. ${name}`}
                 </button>
+                </>}
               </div>
             )}
           </Card>
