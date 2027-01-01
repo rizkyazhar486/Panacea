@@ -63,7 +63,7 @@ jobs:
           name: tutorial-video
           path: ${{ runner.temp }}/video
       - run: |
-          git config user.name github-actions; git config user.email noreply@github.com
+          git config user.name github-actions; git config user.email github-actions@localhost
           if git fetch --depth 1 origin claude/tutorial-video-output; then git checkout -B out FETCH_HEAD; else git checkout --orphan out; fi
           git rm -rfq --ignore-unmatch .; cp "$RUNNER_TEMP"/video/* .
           git add tutorial-video.mp4 lembar.png report.json

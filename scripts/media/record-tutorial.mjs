@@ -177,7 +177,7 @@ p{margin:16px 0 0;font-size:35px;line-height:1.35;font-weight:500;color:#e6f7ef}
     document.querySelector('p').innerText = text
   }, [PHONE, title, text, credit, n, hole, big])
   await stage.evaluate(() => document.fonts.ready); await stage.waitForTimeout(300)
-  await stage.screenshot({ path: file, omitBackground: true })
+  await stage.screenshot({ path: file, omitBackground: true, timeout: 120000 })
 }
 const ff = (...a) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...a], { stdio: 'inherit' })
 const X264 = ['-c:v', 'libx264', '-preset', 'slow', '-crf', '21', '-pix_fmt', 'yuv420p', '-r', String(FPS), '-an']
@@ -193,8 +193,12 @@ for (const [i, c] of CHAPTERS.entries()) {
     report.problems.push(`${c.id}: ${String(e.message).split('\n').slice(0, 2).join(' ')}`)
     await frame(c.id === 'emr' ? d : c.id === 'masuk' ? guest : p, 1.5).catch(() => {})
   }
-  const shown = await (c.id === 'emr' ? d : c.id === 'masuk' ? guest : p).evaluate(() => document.body.innerText).catch(() => '')
+  const used = c.id === 'emr' ? d : c.id === 'masuk' ? guest : p
+  const shown = await used.evaluate(() => document.body.innerText).catch(() => '')
   const wrong = shown.match(CONTRADICTS); if (wrong) report.problems.push(`${c.id}: the screen says "${wrong[0]}"`)
+  // A 3D page left open keeps the software renderer busy until the caption card times out.
+  await used.goto('about:blank').catch(() => {})
+  console.log(`${c.id}: ${frames.length} frames, ${report.problems.length} problems so far`)
   if (!frames.length) continue
   const seconds = frames.reduce((s, f) => s + f[1], 0); const name = `${String(i + 1).padStart(2, '0')}-${c.id}`
   writeFileSync(`${OUT}/${name}.txt`, 'ffconcat version 1.0\n' + frames.map(([f, s]) => `file '${f.slice(OUT.length + 1)}'\nduration ${s.toFixed(4)}\n`).join('') + `file '${frames.at(-1)[0].slice(OUT.length + 1)}'\n`)
