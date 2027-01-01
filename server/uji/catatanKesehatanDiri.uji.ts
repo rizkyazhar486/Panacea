@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { bacaSelfVitalsLog, bacaVo2maxLog, validasiSelfVitalsLog, validasiVo2maxLog } from '../src/domains/clinical-records/catatanKesehatanDiri.ts'
+import { bacaSelfVitalsLog, bacaVo2maxLog, gabungSelfVitalsLog, gabungVo2maxLog, validasiSelfVitalsLog, validasiVo2maxLog } from '../src/domains/clinical-records/catatanKesehatanDiri.ts'
 
 const ok = validasiSelfVitalsLog([
   { id: 'a1', at: '2026-09-28T10:00:00.000Z', systolic: 120, diastolic: 80, heartRate: 72, spo2: 98, tempC: 36.8 },
@@ -19,6 +19,21 @@ assert.equal(vo2.length, 1, 'duplicate ids keep the first occurrence after sort 
 
 assert.deepEqual(bacaSelfVitalsLog({ selfVitalsLog: 'bad' }), [])
 assert.deepEqual(bacaVo2maxLog({ vo2maxEntries: [{ id: 'bad' }] }), [])
+
+// A second device sends only its own readings: the account keeps the rest.
+{
+  const vital = (id: string, at: string, systolic = 120) => ({ id, at, systolic, diastolic: 80, heartRate: 72, spo2: 98, tempC: 36.8 })
+  const akun = { selfVitalsLog: [vital('phone-2', '2026-09-28T10:00:00.000Z'), vital('phone-1', '2026-09-27T10:00:00.000Z', 150)] }
+  assert.deepEqual(gabungSelfVitalsLog(akun, [vital('laptop-1', '2026-09-29T10:00:00.000Z')]).map((r) => r.id), ['laptop-1', 'phone-2', 'phone-1'])
+  assert.equal(gabungSelfVitalsLog(akun, []).length, 2, 'an empty list removes nothing')
+  const dikirimUlang = gabungSelfVitalsLog(akun, [vital('phone-1', '2026-09-27T10:00:00.000Z', 145)])
+  assert.deepEqual(dikirimUlang.map((r) => [r.id, r.systolic]), [['phone-2', 120], ['phone-1', 145]], 'a row sent again is replaced, not doubled')
+  const penuh = { selfVitalsLog: Array.from({ length: 50 }, (_, i) => vital(`r${i}`, new Date(Date.UTC(2026, 0, 1 + i)).toISOString())) }
+  const lebih = gabungSelfVitalsLog(penuh, [vital('new', '2026-09-29T10:00:00.000Z')])
+  assert.equal(lebih.length, 50); assert.equal(lebih[0].id, 'new'); assert.ok(!lebih.some((r) => r.id === 'r0'), 'only the oldest makes room')
+  assert.throws(() => gabungSelfVitalsLog(akun, [vital('x', 'nope')]), /time/)
+  assert.deepEqual(gabungVo2maxLog({ vo2maxEntries: [{ id: 'v1', at: '2026-09-28T10:00:00.000Z', value: 42, method: 'Cooper' }] }, [{ id: 'v2', at: '2026-09-29T10:00:00.000Z', value: 43, method: 'GPS' }]).map((r) => r.id), ['v2', 'v1'])
+}
 
 const { validasiDiarySleep, validasiDiaryFoods, validasiDiaryWellness, validasiDiaryTraining, validasiDiaryGps, bacaDiarySleep } = await import('../src/domains/clinical-records/catatanKesehatanDiri.ts')
 const tidur = validasiDiarySleep([

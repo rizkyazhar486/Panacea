@@ -3127,7 +3127,7 @@ html:not(.dark) body button[data-cta="primary"] {
   --accent-brand-solid: #00a857;
   --accent-brand-hover: #008f4a;
   --accent-brand-soft: rgba(0, 168, 87, 0.1);
-  --accent-brand-ink: #ffffff;
+  --accent-brand-ink: #000000;
 
   --radius-card: 20px;
   --radius-inner: 12px;

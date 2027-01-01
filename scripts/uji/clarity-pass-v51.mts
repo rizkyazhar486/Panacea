@@ -26,7 +26,11 @@ assert.match(clinical, /BMI = kg ÷ m²/)
 assert.match(clinical, /MAP = \(SBP \+ 2×DBP\) ÷ 3/)
 assert.match(clinical, /bmi == null \? '—'/)
 
-assert.match(forYou, /useState<number \| null>\(null\)/)
+// Persistence is account-scoped; a missing/invalid rating still renders as unknown.
+const lifestyleStorage = readFileSync(new URL('../../src/pages/social/forYouLifestyleStorage.ts', import.meta.url), 'utf8')
+assert.match(forYou, /useState<number \| null>\(\(\) => readToolkitStorage\(SCORE_KEY, lifestyleScope, sanitizeScore\)\)/)
+assert.match(lifestyleStorage, /sanitizeScore = [\s\S]*?\? v : null/)
+assert.match(forYou, /score == null \? '—' : score/)
 assert.match(forYou, /Self-rated · 0–100/)
 assert.doesNotMatch(forYou, /useState\(72\)/)
 

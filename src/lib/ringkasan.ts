@@ -4,6 +4,10 @@ import { ambilLab } from './lab'
 import { ambilSuplemen, sudahDiminum, hariSejak } from './kebiasaanHarian'
 import { jumlahLewat, umurUkur } from './ukurBerkala'
 import { ambilSesi } from './angkatBeban'
+import { syaratTungguTerbang } from './menyelam'
+import { sanitizeJetLagPlan } from '../domains/personal-health/engine/jetLagInputs'
+import { readPersonalHealthStorageScope } from '../domains/personal-health/adapters/storageScope'
+import { readToolkitStorage } from '../domains/personal-health/adapters/toolkitStorage'
 import { dailyIntakeTotals, focusMinutesOn } from '../domains/personal-health/engine/dailySummaryTotals'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -143,9 +147,11 @@ export function susunRingkasan(): Ringkasan {
   } catch { /* abaikan */ }
 
   try {
-    const j = JSON.parse(localStorage.getItem('pmd_jetlag_v1') || 'null') as { selisih?: string; tanggal?: string } | null
-    const jam = Number(j?.selisih)
-    if (j?.tanggal && Number.isFinite(jam) && jam !== 0) {
+    // Rencana milik akun yang sedang masuk; kunci tanpa pemilik bisa berisi rencana orang lain.
+    const scope = readPersonalHealthStorageScope()
+    const j = readToolkitStorage('pmd_jetlag_v1', scope.kind === 'account' ? scope : null, sanitizeJetLagPlan)
+    const jam = Number(j.selisih)
+    if (j.tanggal && Number.isFinite(jam) && jam !== 0) {
       const lagi = Math.ceil((Date.parse(`${j.tanggal}T00:00:00`) - Date.now()) / 864e5)
       if (Number.isFinite(lagi) && lagi >= 0 && lagi <= 30) { r.jetlagJam = jam; r.jetlagHariLagi = lagi }
     }
@@ -168,10 +174,8 @@ export function susunRingkasan(): Ringkasan {
         // Hanya dikirim selama masih ada kemungkinan berarti — sesudah dua hari
         // tidak ada aturan yang memakainya lagi.
         if (jamLalu >= 0 && jamLalu <= 48) {
-          const dalam24 = waktu.filter((x) => x <= t && x > t - 24 * 3600_000).length
-          const dalam72 = waktu.filter((x) => x <= t && x > t - 72 * 3600_000).length
           r.selamJamLalu = Math.round(jamLalu * 10) / 10
-          r.selamSyaratJam = dalam24 > 1 || dalam72 > 2 ? 18 : 12
+          r.selamSyaratJam = syaratTungguTerbang(waktu).syaratJam
         }
       }
     }

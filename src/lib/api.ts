@@ -230,6 +230,8 @@ let authToken: string | null = (() => {
   }
 })()
 let authGeneration = 0
+/** Berubah pada tiap login/logout; dipakai pengirim antrean untuk berhenti saat akun berganti. */
+export const penandaLogin = () => authGeneration
 export function setAuthToken(token: string | null) {
   authGeneration += 1
   authToken = token
@@ -733,9 +735,9 @@ export const api = {
   revokeHealthWebhookToken: () => req<{ ok: boolean; revoked: boolean; active: boolean }>('/api/health-profile/webhook-token', { method: 'DELETE' }),
   // Live sports scores (free sources — see server/src/sports.ts for coverage & gaps)
   cariPangan: (q: string, kode?: string) =>
-    req<{ pangan: { kode?: string; nama: string; merek?: string; kkal100?: number; karbo100?: number; protein100?: number; lemak100?: number; serat100?: number; garam100?: number; sumber: string }[] }>(
+    req<{ pangan: { kode?: string; nama: string; merek?: string; kkal100?: number; karbo100?: number; protein100?: number; lemak100?: number; serat100?: number; garam100?: number; sumber: string }[]; error?: string }>(
       `/api/pangan?q=${encodeURIComponent(q)}${kode ? `&kode=${encodeURIComponent(kode)}` : ''}`,
-    ).then((r) => r.pangan),
+    ).then((r) => { if (r.error) throw new Error(r.error); return r.pangan }),
   simpanRingkasan: (ringkasan: Record<string, unknown>) =>
     req<{ ringkasan: Record<string, unknown> }>('/api/ringkasan', { method: 'PUT', body: JSON.stringify({ ringkasan }) }),
   lingkungan: (kota: string) =>

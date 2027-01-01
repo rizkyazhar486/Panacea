@@ -5,6 +5,7 @@
 //   node scripts/qa/keyboard-audit.mjs   (env sama dengan ux-audit.mjs; KEYBOARD_BASELINE=<json> untuk gerbang; wajib di CI)
 import { writeFileSync, readFileSync, existsSync } from 'node:fs'
 import { analisisFokus, bandingkanKeyboard } from './keyboard-analisis.mjs'
+import { openF2AuditRoute } from './f2-audit-route.mjs'
 const pw = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const chromium = pw.chromium ?? pw.default.chromium
 const API = process.env.QA_API || 'http://127.0.0.1:18790'
@@ -36,9 +37,7 @@ try {
     await ctx.addInitScript(([s, t]) => { localStorage.setItem('panaceamed.session.v1', s); localStorage.setItem('pmd-token', t); localStorage.setItem('panacea_onboarded_v1', '1'); localStorage.setItem('panacea_assessment_prompt_v1', '1'); localStorage.setItem('pmd-theme', 'light') }, [session, login.token])
     const page = await ctx.newPage()
     for (const rute of PAGES) {
-      await page.goto(APP + rute, { waitUntil: 'domcontentloaded', timeout: 120000 })
-      await page.getByRole('button', { name: 'Notifications' }).first().waitFor({ timeout: 60000 }).catch(() => {})
-      await page.waitForTimeout(1500)
+      await openF2AuditRoute(page, APP, rute, 'keyboard-audit@example.com', login.token, 1500)
       await page.evaluate(() => { document.activeElement?.blur?.(); window.scrollTo(0, 0) })
       const langkah = []
       for (let i = 0; i < TAB; i++) {

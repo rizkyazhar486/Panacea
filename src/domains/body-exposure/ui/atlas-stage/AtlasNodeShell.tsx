@@ -234,6 +234,8 @@ export function AtlasSearchDialog({ open, onClose, onGo }: AtlasSearchDialogProp
   useEffect(() => { if (open) { setQuery(''); setActive(0); requestAnimationFrame(() => inputRef.current?.focus()) } }, [open])
   const hits = useMemo(() => (query.trim() ? searchNodes(query, 8) : relatedTo(BODY_NODE_ID).items.slice(0, 4).concat(['kidney', 'kidney-organelle'].map((id) => atlasGraph().nodes.get(id)!))), [query])
   if (!open) return null
+  // Pointer hover is visual only: results can shift under a parked pointer
+  // while the user types. Only arrow keys change the input's Enter selection.
   const choose = (node: AtlasNode | undefined) => { if (!node) return; onClose(); onGo(node.id) }
   return (
     <div role="dialog" aria-modal="true" aria-label="Explore anatomy" data-atlas-search-dialog onClick={onClose}
@@ -260,7 +262,7 @@ export function AtlasSearchDialog({ open, onClose, onGo }: AtlasSearchDialogProp
           {hits.length === 0 && <li style={{ padding: '8px 10px', fontSize: 13, color: TONE.dim }}>No place with that name. The stage’s own search finds every named mesh.</li>}
           {hits.map((hit, i) => (
             <li key={hit.id} role="option" aria-selected={i === active}>
-              <button type="button" data-atlas-search-hit={hit.id} className="as-focus as-hover" style={{ ...listButton, background: i === active ? TONE.raised : 'transparent', justifyContent: 'space-between' }} onMouseEnter={() => setActive(i)} onClick={() => choose(hit)}>
+              <button type="button" data-atlas-search-hit={hit.id} className="as-focus as-hover" style={{ ...listButton, background: i === active ? TONE.raised : 'transparent', justifyContent: 'space-between' }} onClick={() => choose(hit)}>
                 <span>{hit.title}</span><span style={{ fontSize: 11, color: TONE.faint }}>{hit.eyebrow}</span>
               </button>
             </li>

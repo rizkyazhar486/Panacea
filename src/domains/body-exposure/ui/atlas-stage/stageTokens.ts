@@ -123,6 +123,7 @@ export const STAGE_CSS = `
 [data-atlas-stage] .as-root input.as-search-input { background-color: transparent !important; border-color: transparent !important; }
 [data-atlas-stage] .as-field:focus-within { border-color: ${TONE.ref}; box-shadow: 0 0 0 2px rgba(92, 214, 255, 0.3); }
 [data-atlas-stage] .as-hover:hover { border-color: ${TONE.lineStrong}; background: rgba(148, 197, 255, 0.12); }
+[data-atlas-stage] [data-atlas-search-hit]:hover { box-shadow: inset 0 0 0 1px ${TONE.lineStrong}; }
 [data-atlas-spatial-dock]:empty { display: none; }
 [data-atlas-spatial-dock] [data-spatial-panel] {
   position: absolute;

@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { FITUR_DARI_HUB, type Fitur } from '../../lib/katalogFitur'
-import { FEATURE_GLYPH_SVG_PATHS, inferFeatureVisual, type FeatureChartKind, type FeatureGlyphId } from '../../lib/navigation/featureMap'
+import { FEATURE_GLYPH_SVG_PATHS, inferFeatureVisual, type FeatureChartKind, type FeatureGlyphId } from '../../lib/navigation/featureVisual'
 
 type Domain = 'body' | 'clinical' | 'for-you'
 type Bucket = 'all' | 'core' | 'data' | 'action'

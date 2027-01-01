@@ -13,6 +13,9 @@ export function PatientEducation() {
   const sheet = state.education[pid]
   const [busy, setBusy] = useState(false)
   const [genErr, setGenErr] = useState('')
+  // Hanya rekam bertanda tangan server yang boleh tampil sebagai diagnosis. Selain itu judulnya sekadar topik edukasi.
+  const signed = Boolean(record?.signedById && record.signedAt)
+  const signedTitles = signed ? [record?.primaryDiagnosis?.title, ...(record?.problems ?? []).map((p) => p.title)] : []
   const diagnosis = record?.problems[0]?.title ?? patient.chronicConditions[0] ?? 'Health condition'
 
   async function gen() {
@@ -68,7 +71,7 @@ export function PatientEducation() {
         ) : (
           <div className="space-y-4">
             <div className="rounded-2xl bg-gradient-to-br from-[#00BF63] to-[#0b7a4b] p-6 text-white">
-              <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/80">Diagnosis</div>
+              <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/80">{signedTitles.includes(sheet.diagnosis) ? 'Diagnosis' : 'Topic, not a confirmed diagnosis'}</div>
               <h3 className="mt-1 text-2xl font-extrabold">{sheet.diagnosis}</h3>
               <p className="mt-2 text-sm leading-relaxed text-white/95">{sheet.ringkas}</p>
             </div>
@@ -100,7 +103,14 @@ export function PatientEducation() {
       </Card>
 
       {/* Surgery education + informed consent */}
-      {record?.surgery?.recommended && <SurgeryEducation pid={pid} />}
+      {!signed && Boolean(record?.menungguTandaTangan?.length || record?.surgery?.recommended) && (
+        <Card>
+          <p role="status" className="text-sm text-neutral-600">
+            <b>Your doctor is still working on your note.</b> The assessment and plan appear here once your doctor has signed them.
+          </p>
+        </Card>
+      )}
+      {signed && record?.surgery?.recommended && <SurgeryEducation pid={pid} />}
     </div>
   )
 }
@@ -112,7 +122,8 @@ function SurgeryEducation({ pid }: { pid: string }) {
 
   function agree(stage: string) {
     const consent = s.consent.map((c) => (c.stage === stage ? { ...c, agreed: true, at: new Date().toISOString() } : c))
-    saveRecord({ ...record, surgery: { ...s, consent }, updatedAt: new Date().toISOString() })
+    // updatedAt sengaja tidak diubah: persetujuan bukan perubahan klinis dan tidak boleh membatalkan tanda tangan dokter.
+    saveRecord({ ...record, surgery: { ...s, consent } })
     sendEmail({
       id: uid(),
       to: account?.email ?? '',
@@ -142,6 +153,8 @@ function SurgeryEducation({ pid }: { pid: string }) {
               <span className="text-sm font-medium">{c.stage}</span>
               {c.agreed ? (
                 <Badge tone="brand"><IconCheck size={12} /> Consented</Badge>
+              ) : account?.role !== 'pasien' ? (
+                <Badge tone="neutral">Waiting for the patient</Badge>
               ) : (
                 <Button variant="outline" onClick={() => agree(c.stage)}>Consent</Button>
               )}

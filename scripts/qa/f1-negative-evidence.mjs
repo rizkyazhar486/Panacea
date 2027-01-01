@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
-const routes = ['#/', '#/chatbot', '#/settings', '#/profile', '#/fitness-hub', '#/all-features']
+export const routes = ['#/', '#/chatbot', '#/settings', '#/profile', '#/fitness-hub', '#/all-features', '#/tubuh', '#/?t=for-you', '#/med-study', '#/health-simulator', '#/notifikasi']
 
 export function verifyNegativeEvidence(mode, report) {
   assert.ok(['bocor', 'overflow', 'crash'].includes(mode), 'unknown negative-control mode')

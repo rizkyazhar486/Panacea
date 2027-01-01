@@ -1,0 +1,458 @@
+{
+  "schema": "panaceamed-f2-role-rendered-contrast-evidence-v1",
+  "date": "2026-12-25",
+  "repositoryBase": "#3554 head 1529dbe; merged main 2906bba with identical source tree before Owner correction",
+  "status": "SCOPED_LOCAL_EVIDENCE_NOT_FULL_WCAG_OR_F2_ACCEPTANCE",
+  "method": "Actual production build preview, fresh synthetic loopback API per role, exact role/account/session/route/theme and visible route marker. Grade original unmeasured gradient observations at two widths and themes; compare exact recorded identifier/text multisets across Owner source change, then exact route/surface/width/theme/id/text/selector/threshold matching for remaining unknowns. Unchanged non-owner surfaces use original source evidence; seven conservative unknowns get directed rendered ink evidence. No live data or model requests. Original accessibility ratchet unchanged.",
+  "rootCauses": [
+    "The bright green Owner revenue card and 90% white labels fail required visible contrast.",
+    "Mobile visual-first single-line SATUSEHAT title and three-line growth paragraph clip substantive content."
+  ],
+  "verifiedOwnerRegression": {
+    "contexts": 4,
+    "contrastBeforePassed": 0,
+    "contrastAfterPassed": 16,
+    "contrastTotal": 16,
+    "minimumBefore": 2.281,
+    "minimumAfter": 7.036,
+    "visibilityBeforePassed": 4,
+    "visibilityAfterPassed": 8,
+    "visibilityTotal": 8,
+    "existingDirectedChecksRetained": 12,
+    "directedChecksAfterPassed": 36,
+    "mobileOverflowOrSmallTargets": 0,
+    "axeViolationsOrIncomplete": 0,
+    "cssGzipBytes": 99987,
+    "cssBudgetBytes": 100000
+  },
+  "coverage": {
+    "contexts": 24,
+    "originalUnknownObservations": 496,
+    "beforeBatchPass": 469,
+    "beforeBatchFail": 16,
+    "beforeBatchUnknown": 11,
+    "afterBatchPass": 489,
+    "directedResolved": 7,
+    "remainingInScope": 0,
+    "fourPreviouslyClippedCopyObservationsNowVerified": 4
+  },
+  "contexts": [
+    {
+      "surface": "owner",
+      "route": "#/owner",
+      "width": 390,
+      "theme": "light",
+      "inventory": 109,
+      "before": {
+        "PASS": 102,
+        "PASS_GLYPH_MASK": 0,
+        "FAIL": 4,
+        "UNKNOWN": 3,
+        "BLOCKED": 0
+      },
+      "afterBatchPass": 108,
+      "directedResolved": 1,
+      "remaining": 0
+    },
+    {
+      "surface": "owner",
+      "route": "#/owner",
+      "width": 390,
+      "theme": "dark",
+      "inventory": 121,
+      "before": {
+        "PASS": 115,
+        "PASS_GLYPH_MASK": 0,
+        "FAIL": 4,
+        "UNKNOWN": 2,
+        "BLOCKED": 0
+      },
+      "afterBatchPass": 121,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "surface": "owner",
+      "route": "#/owner",
+      "width": 1440,
+      "theme": "light",
+      "inventory": 106,
+      "before": {
+        "PASS": 102,
+        "PASS_GLYPH_MASK": 0,
+        "FAIL": 4,
+        "UNKNOWN": 0,
+        "BLOCKED": 0
+      },
+      "afterBatchPass": 106,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "surface": "owner",
+      "route": "#/owner",
+      "width": 1440,
+      "theme": "dark",
+      "inventory": 120,
+      "before": {
+        "PASS": 115,
+        "PASS_GLYPH_MASK": 0,
+        "FAIL": 4,
+        "UNKNOWN": 1,
+        "BLOCKED": 0
+      },
+      "afterBatchPass": 119,
+      "directedResolved": 1,
+      "remaining": 0
+    },
+    {
+      "surface": "doctor-checklist",
+      "route": "#/doctor-review",
+      "width": 390,
+      "theme": "light",
+      "inventory": 3,
+      "before": {
+        "PASS": 3,
+        "PASS_GLYPH_MASK": 0,
+        "FAIL": 0,
+        "UNKNOWN": 0,
+        "BLOCKED": 0
+      },
+      "afterBatchPass": 3,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "surface": "doctor-checklist",
+      "route": "#/doctor-review",
+      "width": 390,
+      "theme": "dark",
+      "inventory": 3,
+      "before": {
+        "PASS": 3,
+        "PASS_GLYPH_MASK": 0,
+        "FAIL": 0,
+        "UNKNOWN": 0,
+        "BLOCKED": 0
+      },
+      "afterBatchPass": 3,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "surface": "doctor-checklist",
+      "route": "#/doctor-review",
+      "width": 1440,
+      "theme": "light",
+      "inventory": 0,
+      "before": {
+        "PASS": 0,
+        "PASS_GLYPH_MASK": 0,
+        "FAIL": 0,
+        "UNKNOWN": 0,
+        "BLOCKED": 0
+      },
+      "afterBatchPass": 0,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "surface": "doctor-checklist",
+      "route": "#/doctor-review",
+      "width": 1440,
+      "theme": "dark",
+      "inventory": 2,
+      "before": {
+        "PASS": 1,
+        "PASS_GLYPH_MASK": 0,
+        "FAIL": 0,
+        "UNKNOWN": 1,
+        "BLOCKED": 0
+      },
+      "afterBatchPass": 1,
+      "directedResolved": 1,
+      "remaining": 0
+    },
+    {
+      "surface": "doctor-lab-review",
+      "route": "#/doctor-review/lab-results",
+      "width": 390,
+      "theme": "light",
+      "inventory": 3,
+      "before": {
+        "PASS": 3,
+        "PASS_GLYPH_MASK": 0,
+        "FAIL": 0,
+        "UNKNOWN": 0,
+        "BLOCKED": 0
+      },
+      "afterBatchPass": 3,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "surface": "doctor-lab-review",
+      "route": "#/doctor-review/lab-results",
+      "width": 390,
+      "theme": "dark",
+      "inventory": 3,
+      "before": {
+        "PASS": 3,
+        "PASS_GLYPH_MASK": 0,
+        "FAIL": 0,
+        "UNKNOWN": 0,
+        "BLOCKED": 0
+      },
+      "afterBatchPass": 3,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "surface": "doctor-lab-review",
+      "route": "#/doctor-review/lab-results",
+      "width": 1440,
+      "theme": "light",
+      "inventory": 0,
+      "before": {
+        "PASS": 0,
+        "PASS_GLYPH_MASK": 0,
+        "FAIL": 0,
+        "UNKNOWN": 0,
+        "BLOCKED": 0
+      },
+      "afterBatchPass": 0,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "surface": "doctor-lab-review",
+      "route": "#/doctor-review/lab-results",
+      "width": 1440,
+      "theme": "dark",
+      "inventory": 2,
+      "before": {
+        "PASS": 1,
+        "PASS_GLYPH_MASK": 0,
+        "FAIL": 0,
+        "UNKNOWN": 1,
+        "BLOCKED": 0
+      },
+      "afterBatchPass": 1,
+      "directedResolved": 1,
+      "remaining": 0
+    },
+    {
+      "surface": "owner-staff",
+      "route": "#/doctor-review/lab-results",
+      "width": 390,
+      "theme": "light",
+      "inventory": 3,
+      "before": {
+        "PASS": 3,
+        "PASS_GLYPH_MASK": 0,
+        "FAIL": 0,
+        "UNKNOWN": 0,
+        "BLOCKED": 0
+      },
+      "afterBatchPass": 3,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "surface": "owner-staff",
+      "route": "#/doctor-review/lab-results",
+      "width": 390,
+      "theme": "dark",
+      "inventory": 3,
+      "before": {
+        "PASS": 3,
+        "PASS_GLYPH_MASK": 0,
+        "FAIL": 0,
+        "UNKNOWN": 0,
+        "BLOCKED": 0
+      },
+      "afterBatchPass": 3,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "surface": "owner-staff",
+      "route": "#/doctor-review/lab-results",
+      "width": 1440,
+      "theme": "light",
+      "inventory": 0,
+      "before": {
+        "PASS": 0,
+        "PASS_GLYPH_MASK": 0,
+        "FAIL": 0,
+        "UNKNOWN": 0,
+        "BLOCKED": 0
+      },
+      "afterBatchPass": 0,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "surface": "owner-staff",
+      "route": "#/doctor-review/lab-results",
+      "width": 1440,
+      "theme": "dark",
+      "inventory": 2,
+      "before": {
+        "PASS": 1,
+        "PASS_GLYPH_MASK": 0,
+        "FAIL": 0,
+        "UNKNOWN": 1,
+        "BLOCKED": 0
+      },
+      "afterBatchPass": 1,
+      "directedResolved": 1,
+      "remaining": 0
+    },
+    {
+      "surface": "perawat",
+      "route": "#/doctor-review/lab-results",
+      "width": 390,
+      "theme": "light",
+      "inventory": 3,
+      "before": {
+        "PASS": 3,
+        "PASS_GLYPH_MASK": 0,
+        "FAIL": 0,
+        "UNKNOWN": 0,
+        "BLOCKED": 0
+      },
+      "afterBatchPass": 3,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "surface": "perawat",
+      "route": "#/doctor-review/lab-results",
+      "width": 390,
+      "theme": "dark",
+      "inventory": 3,
+      "before": {
+        "PASS": 3,
+        "PASS_GLYPH_MASK": 0,
+        "FAIL": 0,
+        "UNKNOWN": 0,
+        "BLOCKED": 0
+      },
+      "afterBatchPass": 3,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "surface": "perawat",
+      "route": "#/doctor-review/lab-results",
+      "width": 1440,
+      "theme": "light",
+      "inventory": 0,
+      "before": {
+        "PASS": 0,
+        "PASS_GLYPH_MASK": 0,
+        "FAIL": 0,
+        "UNKNOWN": 0,
+        "BLOCKED": 0
+      },
+      "afterBatchPass": 0,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "surface": "perawat",
+      "route": "#/doctor-review/lab-results",
+      "width": 1440,
+      "theme": "dark",
+      "inventory": 2,
+      "before": {
+        "PASS": 1,
+        "PASS_GLYPH_MASK": 0,
+        "FAIL": 0,
+        "UNKNOWN": 1,
+        "BLOCKED": 0
+      },
+      "afterBatchPass": 1,
+      "directedResolved": 1,
+      "remaining": 0
+    },
+    {
+      "surface": "lab",
+      "route": "#/doctor-review/lab-results",
+      "width": 390,
+      "theme": "light",
+      "inventory": 3,
+      "before": {
+        "PASS": 3,
+        "PASS_GLYPH_MASK": 0,
+        "FAIL": 0,
+        "UNKNOWN": 0,
+        "BLOCKED": 0
+      },
+      "afterBatchPass": 3,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "surface": "lab",
+      "route": "#/doctor-review/lab-results",
+      "width": 390,
+      "theme": "dark",
+      "inventory": 3,
+      "before": {
+        "PASS": 3,
+        "PASS_GLYPH_MASK": 0,
+        "FAIL": 0,
+        "UNKNOWN": 0,
+        "BLOCKED": 0
+      },
+      "afterBatchPass": 3,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "surface": "lab",
+      "route": "#/doctor-review/lab-results",
+      "width": 1440,
+      "theme": "light",
+      "inventory": 0,
+      "before": {
+        "PASS": 0,
+        "PASS_GLYPH_MASK": 0,
+        "FAIL": 0,
+        "UNKNOWN": 0,
+        "BLOCKED": 0
+      },
+      "afterBatchPass": 0,
+      "directedResolved": 0,
+      "remaining": 0
+    },
+    {
+      "surface": "lab",
+      "route": "#/doctor-review/lab-results",
+      "width": 1440,
+      "theme": "dark",
+      "inventory": 2,
+      "before": {
+        "PASS": 1,
+        "PASS_GLYPH_MASK": 0,
+        "FAIL": 0,
+        "UNKNOWN": 1,
+        "BLOCKED": 0
+      },
+      "afterBatchPass": 1,
+      "directedResolved": 1,
+      "remaining": 0
+    }
+  ],
+  "reproduction": {
+    "fixture": "ROLE_SURFACE=owner QA_OUT=/tmp/owner-evidence.json node scripts/qa/f2-critical-role.fixture.mjs",
+    "prerequisite": "Build with VITE_API_URL=http://127.0.0.1:18790; use existing fresh synthetic loopback API and Vite preview as in UX Audit Acceptance workflow. Directed manual evidence uses the same rendered pixel method as scripts/qa/f2-gradient-evidence.mjs, not a blanket WCAG claim."
+  },
+  "limitations": [
+    "Only the original scoped unmeasured inventory and targeted Owner regression measured; no claim of entire application WCAG conformance.",
+    "Non-Owner surfaces unchanged from baseline; exact-head CI and production evidence remain separate.",
+    "External screen-reader/manual device evidence is deferred under EXT-F2-A; stable timing and ENG-F2-05 enforcement remain engineering requirements."
+  ]
+}

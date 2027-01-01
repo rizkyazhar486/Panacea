@@ -20,6 +20,13 @@ const SPATIAL_GUTTER = 96
 /** A press that travels less than this is a tap on the handle, not a drag (px). */
 const TAP_SLOP = 6
 
+// These wide-stage shortcuts are real controls, including on touch laptops.
+const moduleTarget: CSSProperties = {
+  display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+  minWidth: 44, minHeight: 44, boxSizing: 'border-box', flexShrink: 0,
+  padding: '2px 8px', borderRadius: 6,
+}
+
 export interface StageSlots {
   plate: AtlasPlateMode
   depth: number
@@ -67,26 +74,26 @@ export function WideStage({ plate, depth, viewer, search, rail, regionChips, ref
                 <span style={{ ...eyebrow, fontSize: 12, color: TONE.liveText }}>{title}</span>
                 <span style={{ fontSize: 12, color: TONE.faint }}>{caption}</span>
               </div>
-              <nav aria-label="Atlas modules" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11 }}>
-                <a href="#/body-exposure/canonical" style={{ color: TONE.dim, textDecoration: 'none', padding: '2px 8px', borderRadius: 6, border: `1px solid ${TONE.line}`, background: 'rgba(255,255,255,0.02)' }}>
+              <nav aria-label="Atlas modules" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, fontSize: 11, maxWidth: '100%' }}>
+                <a href="#/body-exposure/canonical" style={{ color: TONE.dim, textDecoration: 'none', ...moduleTarget, border: `1px solid ${TONE.line}`, background: 'rgba(255,255,255,0.02)' }}>
                   3D
                 </a>
-                <a href="#/body-exposure/fetal-dataset" style={{ color: TONE.dim, textDecoration: 'none', padding: '2px 8px', borderRadius: 6, border: `1px solid ${TONE.line}`, background: 'rgba(255,255,255,0.02)' }}>
+                <a href="#/body-exposure/fetal-dataset" style={{ color: TONE.dim, textDecoration: 'none', ...moduleTarget, border: `1px solid ${TONE.line}`, background: 'rgba(255,255,255,0.02)' }}>
                   Fetal
                 </a>
-                <a href="#/radiology" style={{ color: TONE.dim, textDecoration: 'none', padding: '2px 8px', borderRadius: 6, border: `1px solid ${TONE.line}`, background: 'rgba(255,255,255,0.02)' }}>
+                <a href="#/radiology" style={{ color: TONE.dim, textDecoration: 'none', ...moduleTarget, border: `1px solid ${TONE.line}`, background: 'rgba(255,255,255,0.02)' }}>
                   MPR
                 </a>
-                <a href="#/fitness-hub?view=life-continuum" style={{ color: TONE.liveText, textDecoration: 'none', padding: '2px 8px', borderRadius: 6, border: `1px solid ${TONE.live}`, background: 'rgba(0, 191, 99, 0.08)', fontWeight: 700 }}>
+                <a href="#/fitness-hub?view=life-continuum" style={{ color: TONE.liveText, textDecoration: 'none', ...moduleTarget, border: `1px solid ${TONE.live}`, background: 'rgba(0, 191, 99, 0.08)', fontWeight: 700 }}>
                   Life3D
                 </a>
-                <a href="#/fitness-hub?view=twin-studio" style={{ color: TONE.dim, textDecoration: 'none', padding: '2px 8px', borderRadius: 6, border: `1px solid ${TONE.line}`, background: 'rgba(255,255,255,0.02)' }}>
+                <a href="#/fitness-hub?view=twin-studio" style={{ color: TONE.dim, textDecoration: 'none', ...moduleTarget, border: `1px solid ${TONE.line}`, background: 'rgba(255,255,255,0.02)' }}>
                   Twin
                 </a>
-                <a href="#/clinical-hub" style={{ color: TONE.dim, textDecoration: 'none', padding: '2px 8px', borderRadius: 6, border: `1px solid ${TONE.line}`, background: 'rgba(255,255,255,0.02)' }}>
+                <a href="#/clinical-hub" style={{ color: TONE.dim, textDecoration: 'none', ...moduleTarget, border: `1px solid ${TONE.line}`, background: 'rgba(255,255,255,0.02)' }}>
                   Clinical
                 </a>
-                <a href="#/emr" style={{ color: TONE.ref, textDecoration: 'none', padding: '2px 8px', borderRadius: 6, border: `1px solid ${TONE.ref}`, background: 'rgba(56, 189, 248, 0.08)', fontWeight: 700 }}>
+                <a href="#/emr" style={{ color: TONE.ref, textDecoration: 'none', ...moduleTarget, border: `1px solid ${TONE.ref}`, background: 'rgba(56, 189, 248, 0.08)', fontWeight: 700 }}>
                   EMR
                 </a>
                 <button
@@ -97,7 +104,7 @@ export function WideStage({ plate, depth, viewer, search, rail, regionChips, ref
                     if (fold instanceof HTMLDetailsElement) fold.open = true
                     ;(fold ?? document.getElementById('body-exposure-local-hub'))?.scrollIntoView({ behavior: 'smooth' })
                   }}
-                  style={{ color: TONE.liveText, padding: '2px 8px', borderRadius: 6, border: `1px solid ${TONE.live}`, background: 'rgba(0, 191, 99, 0.12)', fontWeight: 700, cursor: 'pointer' }}
+                  style={{ color: TONE.liveText, ...moduleTarget, border: `1px solid ${TONE.live}`, background: 'rgba(0, 191, 99, 0.12)', fontWeight: 700, cursor: 'pointer' }}
                 >
                   Hub
                 </button>

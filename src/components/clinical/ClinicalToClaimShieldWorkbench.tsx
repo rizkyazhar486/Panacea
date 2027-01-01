@@ -102,6 +102,7 @@ export default function ClinicalToClaimShieldWorkbench() {
                 setNote(p.note)
                 setQuery(p.query)
               }}
+              aria-pressed={note === p.note}
               className="min-h-[36px] rounded-full border border-cyan-400/35 bg-cyan-500/10 px-2.5 font-mono text-[10px] font-black text-cyan-200 hover:bg-cyan-500/20"
             >
               {p.label}

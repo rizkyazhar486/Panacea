@@ -274,7 +274,7 @@ button.kaca[aria-label*='menu'] {
    Home as an OS surface: remove the giant containing box, keep real widgets.
    -------------------------------------------------------------------------- */
 nav[aria-label='Home spaces'] {
-  top: calc(var(--tinggi-bilah-atas, 64px) + 1rem) !important;
+  top: calc(64px + 1rem) !important;
   border: 1px solid var(--pmd-liquid-line) !important;
   border-radius: var(--pmd-liquid-pill) !important;
   background:
@@ -412,7 +412,7 @@ section[aria-label='Panacea command deck'] button {
 
   nav[aria-label='Home spaces'] {
     margin-inline: 0 !important;
-    top: calc(var(--tinggi-bilah-atas, 64px) + .85rem) !important;
+    top: calc(64px + .85rem) !important;
   }
 
   nav[aria-label='Home spaces'] > div {

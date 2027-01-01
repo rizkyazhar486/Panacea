@@ -1,13 +1,16 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { parseWithdrawAmount, checkTokenAmount } from '../domains/wallet/index.ts'
 import { bindPersonalHealthAccount } from '../shared/kernel/personalHealthStorageScope.ts'
-import { resolveAutoResumeAccount, resolveLegacySessionAccount, rememberAccountProfile } from '../domains/identity/bootVitals.ts'
+import { listRememberedAccounts, resolveAutoResumeAccount, resolveLegacySessionAccount, rememberAccountProfile } from '../domains/identity/bootVitals.ts'
+import { isPersonalKey, switchVaultOwner, VAULT_FULL_EVENT } from '../domains/identity/accountVault.ts'
 import { normalisasiDaftarPasien } from './normalisasiPasien'
 import { hariIni } from './tanggal'
-import { api, backendEnabled, type BackendPost } from './api'
-import { kirimAtauAntre, kurasAntrean, PERISTIWA_SINKRON, type JenisOperasi, type OperasiKlinis, type TerimaBalasan } from './antreanKlinis'
+import { afterFailedDelete, afterFailedShare, afterFailedUpdate, afterShare, afterUpdate } from '../domains/social'
+import { api, backendEnabled, penandaLogin, setAuthToken, type BackendPost } from './api'
+import { bacaAntrean, kirimAtauAntre, kurasAntrean, PERISTIWA_SINKRON, type JenisOperasi, type OperasiKlinis, type TerimaBalasan } from './antreanKlinis'
 import { buildPersistedSnapshot } from './state/storePersistScope'
-import { catatProfilServer, snapshotTanpaTranskripBaru, stateSaatDimuat, stateSaatGantiPasien, stateSaatSesiBerakhir } from './governance/transkripKlinisBrowser'
+import { akhiriSesiRs, kirimSelamaLogin, penandaSesiRs, penyimpanSesiIni } from './governance/penjagaPenyimpananRs'
+import { catatProfilServer, modeRumahSakit, snapshotTanpaTranskripBaru, stateSaatDimuat, stateSaatGantiPasien, stateSaatSesiBerakhir } from './governance/transkripKlinisBrowser'
 import { createListenerSet } from './state/storeSnapshotScope'
 import type {
   AppState,
@@ -82,11 +85,16 @@ const kabarSinkron = () => { try { window.dispatchEvent(new Event(PERISTIWA_SINK
 function sinkronKlinis(jenis: JenisOperasi, patientId: string, payload: unknown, terima?: TerimaBalasan) {
   if (!backendEnabled) return
   const op: OperasiKlinis = { opId: `${jenis}-${patientId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, jenis, patientId, payload, dibuat: new Date().toISOString() }
-  void kirimAtauAntre(localStorage, op, kirimOperasiKlinis, terima).then(kabarSinkron)
+  void kirimAtauAntre(penyimpanSesiIni(localStorage), op, kirimSelamaLogin(kirimOperasiKlinis, penandaLogin), terimaSesiIni(terima)).then(kabarSinkron)
+}
+// Mode RS: balasan yang tiba setelah pengguna berganti tidak masuk ke state pengguna baru.
+function terimaSesiIni(terima?: TerimaBalasan): TerimaBalasan | undefined {
+  const sesi = penandaSesiRs()
+  return terima && ((op, hasil) => { if (sesi === penandaSesiRs()) terima(op, hasil) })
 }
 export function kurasSinkronKlinis(terima?: TerimaBalasan): Promise<unknown> {
   if (!backendEnabled) return Promise.resolve()
-  return kurasAntrean(localStorage, kirimOperasiKlinis, terima).then(kabarSinkron)
+  return kurasAntrean(penyimpanSesiIni(localStorage), kirimSelamaLogin(kirimOperasiKlinis, penandaLogin), terimaSesiIni(terima)).then(kabarSinkron)
 }
 
 export function uid(): string {
@@ -164,6 +172,7 @@ function mergePosts(server: SocialPost[], local: SocialPost[]): SocialPost[] {
       videoUrl: lp.videoUrl ?? sp.videoUrl,
       videoSec: lp.videoSec ?? sp.videoSec,
       audio: lp.audio ?? sp.audio,
+      syncProblem: lp.syncProblem,
       caption: sp.caption || lp.caption,
     }
   })
@@ -339,6 +348,23 @@ function loadSession(): Account | null {
   } catch { return null }
 }
 
+/**
+ * Pindahkan data pribadi peramban ke pemiliknya sebelum akun lain memakainya. false = tidak muat; akun baru tidak boleh
+ * masuk, karena ia akan membaca data pemilik lama. Mode RS tidak menyimpan data pribadi di peramban, jadi dilewati.
+ */
+function pindahPemilikData(account: Account | null, dikenal: readonly string[] = []): boolean {
+  if (typeof localStorage === 'undefined' || modeRumahSakit()) return true
+  try {
+    if (switchVaultOwner(localStorage, account ? account.email || account.id || '' : '', dikenal)) {
+      const sementara = Array.from({ length: sessionStorage.length }, (_, i) => sessionStorage.key(i))
+      for (const k of sementara) if (k && isPersonalKey(k)) sessionStorage.removeItem(k)
+    }
+    return true
+  } catch {
+    return false
+  }
+}
+
 function load(): AppState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
@@ -357,6 +383,7 @@ function load(): AppState {
         saveSession(account)
       }
     }
+    if (!pindahPemilikData(account, listRememberedAccounts().map((r) => r.email))) account = null
     const patients = Array.isArray(base.patients) ? base.patients : []
     let activePatientId = base.activePatientId
     if ((!activePatientId || activePatientId === 'none') && patients.length > 0) {
@@ -579,6 +606,16 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
     api.health().then((h) => catatProfilServer(h.deploymentProfile)).catch(() => {})
   }, [])
 
+  // Mode RS: tulisan yang belum sampai server hanya ada di memori tab ini, jadi menutup tab diperingatkan dulu.
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const ingatkan = (e: BeforeUnloadEvent) => {
+      if (modeRumahSakit() && bacaAntrean(localStorage).length > 0) e.preventDefault()
+    }
+    window.addEventListener('beforeunload', ingatkan)
+    return () => window.removeEventListener('beforeunload', ingatkan)
+  }, [])
+
   // Persist everything EXCEPT the session account, so each visit starts at the
   // public landing and the role can be chosen freely (fixes role being "stuck").
   // Heavy media (uploaded photo/video data URLs) is stripped up front rather than
@@ -626,12 +663,15 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
   const hydratedFor = useRef<string>('')
   useEffect(() => {
     const email = state.account?.email
+    // Mode RS membuang data klinis saat keluar, jadi masuk lagi harus mengambilnya ulang.
+    if (!email && modeRumahSakit()) hydratedFor.current = ''
     if (!backendEnabled || !email || hydratedFor.current === email) return
     hydratedFor.current = email
+    const sesi = penandaSesiRs() // mode RS: jawaban untuk pengguna yang sudah keluar diabaikan
     api
       .clinical()
       .then((data) =>
-        setState((st) => ({
+        setState((st) => (sesi !== penandaSesiRs() ? st : {
           ...st,
           patients: normalisasiDaftarPasien(data.patients).length ? normalisasiDaftarPasien(data.patients) : st.patients,
           vitals: { ...st.vitals, ...(data.vitals ?? {}) },
@@ -650,7 +690,7 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
     api
       .getSettings()
       .then((remote) => {
-        if (remote && Object.keys(remote).length) {
+        if (sesi === penandaSesiRs() && remote && Object.keys(remote).length) {
           setState((st) => {
             const next = { ...st, settings: { ...st.settings, ...remote } }
             if (remote.strStatus && st.account?.role === 'dokter') {
@@ -856,10 +896,16 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
           ),
         })),
       login: (account) => {
+        if (!pindahPemilikData(account)) {
+          setAuthToken(null)
+          window.dispatchEvent(new Event(VAULT_FULL_EVENT))
+          return
+        }
         try { localStorage.removeItem('panacea.explicit_logout.v1') } catch { /* ignore */ }
+        if (modeRumahSakit() && state.account?.email !== account.email) akhiriSesiRs()
         return setState((stSebelum) => {
           // Mode RS: sesi baru dimulai tanpa percakapan sementara sesi sebelumnya.
-          const st = stateSaatSesiBerakhir(stSebelum)
+          const st = stSebelum.account?.email === account.email ? stateSaatSesiBerakhir(stSebelum) : stateSaatSesiBerakhir(stSebelum, seed)
           const identifiedAccount = normalizeLocalHealthIdentity(account)
           // A patient gets their OWN record, built from registration details
           // (no dummy data). Existing self-patient records retain all previously
@@ -905,8 +951,11 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
       },
       logout: () => {
         clearSession()
+        // Bila tidak muat, tetap keluar: catatan pemilik tidak berubah, jadi akun lain yang masuk akan ditahan.
+        pindahPemilikData(null)
+        if (modeRumahSakit()) akhiriSesiRs()
         try { localStorage.setItem('panacea.explicit_logout.v1', '1') } catch { /* ignore */ }
-        return setState((st) => stateSaatSesiBerakhir({ ...st, account: null }))
+        return setState((st) => stateSaatSesiBerakhir({ ...st, account: null }, seed))
       },
       syncWalletBalance: (balance) =>
         setState((st) => (st.wallet.balance === balance ? st : { ...st, wallet: { ...st.wallet, balance } })),
@@ -963,7 +1012,8 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
           adminEmails: st.adminEmails.filter((e) => e !== email || e === OWNER_EMAIL),
         })),
       addPost: (p) => {
-        setState((st) => ({ ...st, posts: [p, ...st.posts] }))
+        // Sharing a post again after it failed replaces the local copy instead of adding a second one.
+        setState((st) => ({ ...st, posts: [{ ...p, syncProblem: undefined }, ...st.posts.filter((x) => x.id !== p.id)] }))
         // #9: best-effort push to the server so other users see the post.
         if (backendEnabled) {
           api
@@ -979,19 +1029,27 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
             })
             .then((server) =>
               // Swap the local temp id for the server id so likes target the right row.
-              setState((st) => ({ ...st, posts: st.posts.map((x) => (x.id === p.id ? { ...x, id: server.id } : x)) })),
+              setState((st) => ({ ...st, posts: afterShare(st.posts, p.id, server.id) })),
             )
-            .catch(() => {})
+            .catch(() => setState((st) => ({ ...st, posts: afterFailedShare(st.posts, p.id) })))
         }
       },
       updatePost: (id, partial) => {
         setState((st) => ({ ...st, posts: st.posts.map((p) => (p.id === id ? { ...p, ...partial } : p)) }))
         // Sync owner-editable fields (caption/activity/flags) to the server.
-        if (backendEnabled) api.patchPost(id, partial as Record<string, unknown>).catch(() => {})
+        if (backendEnabled) {
+          api.patchPost(id, partial as Record<string, unknown>)
+            .then(() => setState((st) => ({ ...st, posts: afterUpdate(st.posts, id) })))
+            .catch((e: unknown) => setState((st) => ({ ...st, posts: afterFailedUpdate(st.posts, id, e) })))
+        }
       },
       deletePost: (id) => {
+        const removed = state.posts.find((p) => p.id === id)
         setState((st) => ({ ...st, posts: st.posts.filter((p) => p.id !== id) }))
-        if (backendEnabled) api.deletePost(id).catch(() => {})
+        if (backendEnabled) {
+          api.deletePost(id).catch((e: unknown) => setState((st) =>
+            st.account?.email === state.account?.email ? { ...st, posts: afterFailedDelete(st.posts, removed, e) } : st))
+        }
       },
       toggleLike: (id) => {
         setState((st) => ({

@@ -72,8 +72,18 @@ assert.match(home, /<HomeRecoveryVisuals \/>/)
 assert.doesNotMatch(home, /<Fold[^>]*>\s*<HomeRecoveryVisuals/)
 // Clinical: Ask, aksi utama, proyeksi tubuh dan rujukan tetap terlihat; bagian sekunder dilipat satu kata.
 const clinical = readFileSync('src/pages/clinical/ClinicalHub.tsx', 'utf8')
-for (const w of ['Calculators', 'Research', 'Patient', 'Depth', 'Guide', 'Capabilities']) assert.match(clinical, new RegExp(`<Fold label="${w}">`), `Clinical folds ${w}`)
-assert.doesNotMatch(clinical, /<Fold label="[A-Za-z]+">\s*<PersonalBodyUnifiedSurface/, 'the body projection is the main surface and is never folded')
+function assertClinicalFolds(source: string) {
+  for (const w of ['Calculators', 'Research', 'Patient', 'Depth', 'Guide', 'Capabilities']) {
+    // Only the Capabilities fold has a route-local contrast class; the
+    // fold and its original label still have to be present.
+    const styling = w === 'Capabilities' ? '(?: className="pmd-clinical-capabilities-fold")?' : ''
+    assert.match(source, new RegExp(`<Fold label="${w}"${styling}>`), `Clinical folds ${w}`)
+  }
+  assert.doesNotMatch(source, /<Fold\b[^>]*>\s*<PersonalBodyUnifiedSurface\b/, 'the body projection is the main surface and is never folded')
+}
+assertClinicalFolds(clinical)
+assert.throws(() => assertClinicalFolds(clinical.replace('<Fold label="Capabilities"', '<Fold label="Wrong"')), /Clinical folds Capabilities/)
+assert.throws(() => assertClinicalFolds(clinical + '<Fold label="Capabilities" className="pmd-clinical-capabilities-fold"><PersonalBodyUnifiedSurface /></Fold>'), /body projection is the main surface/)
 // Learn: hasil pencarian bukti tidak boleh tersembunyi di lipatan tertutup.
 const learn = readFileSync('src/pages/medstudy/MedStudyHub.tsx', 'utf8')
 assert.match(learn, /const hasTopic = params.has\('bagian'\)/)
