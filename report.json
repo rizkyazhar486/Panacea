@@ -47,8 +47,8 @@
   },
   {
    "id": "emr",
-   "seconds": 5,
-   "frames": 68
+   "seconds": 5.8,
+   "frames": 23
   },
   {
    "id": "atur",
@@ -93,11 +93,14 @@
    "/logo-mark.png"
   ],
   "emr": [
-   "/logo-mark.png"
+   "/logo-mark.png",
+   "/cardio/cardio.glb"
   ],
   "atur": [
    "/logo-mark.png"
   ]
  },
- "problems": []
+ "problems": [
+  "tanya: the screen says \"has not been sent\""
+ ]
 }
