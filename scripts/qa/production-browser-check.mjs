@@ -37,7 +37,8 @@ try {
   let u = BASE + '/', chain = []
   for (let i = 0; i < 5; i++) {
     const r = await fetch(u, { redirect: 'manual', signal: AbortSignal.timeout(20000) })
-    chain.push({ url: u, status: r.status, location: r.headers.get('location'), server: r.headers.get('server'), vercelId: r.headers.get('x-vercel-id') })
+    // cf-mitigated: challenge marks a Cloudflare Challenge Page (developers.cloudflare.com/cloudflare-challenges/challenge-types/challenge-pages/detect-response/).
+    chain.push({ url: u, status: r.status, location: r.headers.get('location'), server: r.headers.get('server'), vercelId: r.headers.get('x-vercel-id'), cfMitigated: r.headers.get('cf-mitigated') })
     if (r.status >= 300 && r.status < 400 && r.headers.get('location')) u = new URL(r.headers.get('location'), u).href; else break
   }
   report.network.http = chain
