@@ -1,5 +1,5 @@
 import './app/pasangPenjagaRs'
-import { StrictMode, Suspense, lazy } from 'react'
+import { StrictMode, Suspense, lazy, startTransition } from 'react'
 import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { registerClientPortal } from './components/ui/clientPortal'
@@ -10,7 +10,8 @@ import { buatPrefetcher, hematDataAktif, pasangPrefetchTautan, prefetchSaatSengg
 import { getUsageCounts } from './lib/usage'
 import { pasangPelaporGalat } from './lib/laporGalatKlien'
 import { API_BASE } from './lib/api'
-import { HashRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { HashRouter, Route, Navigate } from 'react-router-dom'
+import { AppRoutes as Routes } from './app/AppRoutes'
 import './index.css'
 import './styles/responsive-density-v1.css'
 import './styles/production-readability-v1.css'
@@ -211,7 +212,10 @@ pasangPelaporGalat(API_BASE, String(import.meta.env.VITE_APP_VERSION ?? ''))
 // Ingat tautan folds=open sebelum rute mana pun sempat menulis ulang hash.
 captureFoldsPreference()
 
-createRoot(document.getElementById('root')!).render(
+// Gambar pertama membangun seluruh rangka sekaligus. Sebagai transisi, React memberi giliran ke masukan dan lukisan peramban
+// setiap beberapa milidetik alih-alih menahan utas utama dalam satu tugas panjang.
+const root = createRoot(document.getElementById('root')!)
+startTransition(() => root.render(
   <StrictMode>
     <ErrorBoundary>
     <StoreProvider visibilityDocument={document}>
@@ -491,7 +495,7 @@ createRoot(document.getElementById('root')!).render(
     </StoreProvider>
     </ErrorBoundary>
   </StrictMode>,
-)
+))
 
 // Hangatkan chunk rute sebelum menunya dibuka.
 //
