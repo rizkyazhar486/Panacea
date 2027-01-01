@@ -63,11 +63,20 @@
     <meta name="twitter:image" content="./logo-mark.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <!-- Critical Home typography only. Keep the first paint small and predictable. -->
+    <!-- Critical Home typography only. Loaded as a print stylesheet and applied on
+         arrival, so a slow or blocked font host never delays the first paint. -->
     <link
       href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.onload=null;this.media='all'"
     />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
     <!-- Specialty display faces are decorative. JavaScript schedules them only
          after load + idle time on normal devices so they cannot compete with
          React, Home widgets, or health data during startup. -->

@@ -213,6 +213,8 @@ export function runPanaceaMedNextGenTandemOrchestrator(payload = {}) {
   const elapsedMs = Number(process.hrtime.bigint() - startNs) / 1e6;
 
   return {
+    clinicallyReviewed: false,
+    requiresHumanPhysicianSignoff: true,
     tandemArchitectureVersion: 'PANACEAMED_NEXTGEN_WAVE_60_ARGON_HYDROGEN_TANDEM',
     executionDurationMs: Number(elapsedMs.toFixed(4)),
     argonCortex: { wave47, wave48, wave49, wave50, wave51To55 },
@@ -220,3 +222,6 @@ export function runPanaceaMedNextGenTandemOrchestrator(payload = {}) {
     tandemSha256Seal: tandemDigest
   };
 }
+
+// Restore the isolated simulation API from 0f9c4e1d5 alongside the current orchestrator.
+export * from './simulation/panaceamedNextGenHydrogenSpine.mjs';

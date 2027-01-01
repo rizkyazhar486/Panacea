@@ -51,12 +51,12 @@ function Petak({ p }: { p: Petak }) {
   const kosong = p.nilai === '—'
   return (
     <div className={`rounded-xl p-2.5 ${kosong ? 'border border-dashed border-neutral-300 dark:border-white/15' : 'bg-black/[0.03] dark:bg-white/5'}`}>
-      <span className="block truncate text-[9.5px] font-bold uppercase tracking-wide text-neutral-500">{p.label}</span>
+      <span className="block truncate text-[10px] font-bold uppercase tracking-wide text-neutral-500">{p.label}</span>
       <span className="flex items-baseline gap-1">
-        <span className={`text-[17px] font-black leading-none tabular-nums ${kosong ? 'text-[#525252] dark:text-[#d4d4d4]' : 'text-ink dark:text-white'}`}>
+        <span className={`text-[16px] font-bold leading-none tabular-nums ${kosong ? 'text-[#525252] dark:text-[#d4d4d4]' : 'text-ink dark:text-white'}`}>
           {p.nilai}
         </span>
-        {p.satuan && !kosong && <span className="text-[9.5px] font-bold text-neutral-400">{p.satuan}</span>}
+        {p.satuan && !kosong && <span className="text-[10px] font-bold text-neutral-400">{p.satuan}</span>}
       </span>
     </div>
   )
@@ -125,15 +125,15 @@ export function Harian() {
 
       <div className="flex items-center gap-2">
         <button onClick={() => setGeser((g) => g - 1)} aria-label="Previous day"
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-neutral-100 text-lg font-black dark:bg-white/10">‹</button>
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-neutral-100 text-[16px] font-bold dark:bg-white/10">‹</button>
         <div className="min-w-0 flex-1 text-center">
-          <span className="block truncate text-[14px] font-black text-ink dark:text-white">{judulTanggal(tanggalObj)}</span>
+          <span className="block truncate text-[16px] font-bold text-ink dark:text-white">{judulTanggal(tanggalObj)}</span>
           <span className="block text-[11px] text-neutral-500">
             {geser === 0 ? 'Today' : geser === -1 ? 'Yesterday' : `${Math.abs(geser)} days ago`}
           </span>
         </div>
         <button onClick={() => setGeser((g) => Math.min(0, g + 1))} disabled={geser === 0} aria-label="Next day"
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-neutral-100 text-lg font-black disabled:opacity-30 dark:bg-white/10">›</button>
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-neutral-100 text-[16px] font-bold disabled:opacity-30 dark:bg-white/10">›</button>
       </div>
 
       {/* Bilah pekan: hari yang punya isi ditandai titik, bukan warna saja. */}
@@ -162,7 +162,7 @@ export function Harian() {
       {geser === 0 && <PanaceaOsFocusRail date={tgl} />}
 
       <Card className="!p-3">
-        <span className="text-[10px] font-black uppercase tracking-wide text-neutral-500">Measured — arrives automatically from your device</span>
+        <span className="text-[10px] font-bold uppercase tracking-wide text-neutral-500">Measured — arrives automatically from your device</span>
         <div className="mt-2 grid grid-cols-3 gap-2">
           {terukur.map((p) => <Petak key={p.label} p={p} />)}
         </div>
@@ -186,7 +186,7 @@ export function Harian() {
       </Card>
 
       <Card className="!p-3">
-        <span className="text-[10px] font-black uppercase tracking-wide text-neutral-500">You log it — no device measures this</span>
+        <span className="text-[10px] font-bold uppercase tracking-wide text-neutral-500">You log it — no device measures this</span>
 
         <div className="mt-2">
           <span className="text-[11px] font-bold text-neutral-500">Energy that day</span>
@@ -218,7 +218,7 @@ export function Harian() {
             placeholder="How it felt, where it hurt, the weather…"
             className="mt-1 h-20 w-full rounded-xl border border-neutral-200 bg-white p-2.5 text-[13px] text-ink placeholder:text-neutral-400 dark:border-white/15 dark:bg-white/10 dark:text-white"
           />
-          <span className="text-[10px] text-neutral-400">{catatan.length}/280 · saved when you leave the box</span>
+          <span className="text-[11px] text-neutral-400">{catatan.length}/280 · saved when you leave the box</span>
         </div>
 
         <p className="mt-2 text-[11px] leading-snug text-neutral-500">

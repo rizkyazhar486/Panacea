@@ -18,6 +18,13 @@
  *    Br J Sports Med. 2016;50(5):273-280 (PMID: 26758673).
  */
 
+import {
+  buildKeyedSepsisBundle, describeWorkloadRatio, generateKeyedLhidEnvelope,
+  type KeyedLhidInput, type KeyedSepsisBundleInput, type WorkloadRatioInput,
+} from './keyedLhidV2.ts'
+
+export { UUID_URN_REGEX } from './keyedLhidV2.ts'
+
 export type TruthClass =
   | 'OBSERVED_CLINICAL'
   | 'DERIVED_PHYSIOLOGICAL'
@@ -635,7 +642,8 @@ export interface BuildFhirBundleForSepsisCareParams {
   readonly patientId?: string;
   readonly canonicalPatientId?: string;
   readonly patientCanonicalId?: string;
-  readonly hmacSecretKey?: string;
+  /** A key selects the keyed V2 contract; see keyedLhidV2.ts. */
+  readonly hmacSecretKey?: undefined;
   readonly lactateMmolL?: number | typeof MISSING_OBSERVATION | null;
   readonly observedLactateMmolL?: number | null | typeof MISSING_OBSERVATION;
   readonly meanArterialPressureMmhg?: number | typeof MISSING_OBSERVATION | null;
@@ -667,7 +675,12 @@ export interface BuildFhirBundleForSepsisCareParams {
  *   without explicit confirmation of administration.
  * - Zero-fabrication: unmeasured parameters are strictly omitted from Observations.
  */
-export function buildFhirBundleForSepsisCare(params: BuildFhirBundleForSepsisCareParams): FhirBundle {
+export function buildFhirBundleForSepsisCare(params: KeyedSepsisBundleInput): ReturnType<typeof buildKeyedSepsisBundle>;
+export function buildFhirBundleForSepsisCare(params: BuildFhirBundleForSepsisCareParams): FhirBundle;
+export function buildFhirBundleForSepsisCare(
+  params: BuildFhirBundleForSepsisCareParams | KeyedSepsisBundleInput,
+): FhirBundle | ReturnType<typeof buildKeyedSepsisBundle> {
+  if (params.hmacSecretKey !== undefined) return buildKeyedSepsisBundle(params);
   const patientId = params.patientId || params.canonicalPatientId || params.patientCanonicalId || 'UNKNOWN_PATIENT';
   const timestamp = params.timestampIso || params.effectiveDateTimeIso;
   const now = timestamp && !Number.isNaN(Date.parse(timestamp))
@@ -1325,12 +1338,18 @@ export interface GeneratePanaceaLhidEnvelopeParams {
   readonly metadata?: Record<string, unknown>;
   readonly timestampIso?: string;
   readonly issuedAtIso?: string;
-  readonly hmacSecretKey?: string;
+  /** A key selects the keyed V2 contract; see keyedLhidV2.ts. */
+  readonly hmacSecretKey?: undefined;
   readonly clinicalPayload?: Record<string, unknown>;
   readonly payload?: Record<string, unknown>;
 }
 
-export function generatePanaceaLhidEnvelope(params: GeneratePanaceaLhidEnvelopeParams): PanaceaLhidEnvelope {
+export function generatePanaceaLhidEnvelope(params: KeyedLhidInput): ReturnType<typeof generateKeyedLhidEnvelope>;
+export function generatePanaceaLhidEnvelope(params: GeneratePanaceaLhidEnvelopeParams): PanaceaLhidEnvelope;
+export function generatePanaceaLhidEnvelope(
+  params: GeneratePanaceaLhidEnvelopeParams | KeyedLhidInput,
+): PanaceaLhidEnvelope | ReturnType<typeof generateKeyedLhidEnvelope> {
+  if (params.hmacSecretKey !== undefined) return generateKeyedLhidEnvelope(params);
   const patientId = params.canonicalPatientId || params.patientId || 'UNKNOWN_PATIENT';
   const ageYears = params.ageYears ?? 0;
   const truthClass = params.truthClass ?? 'OBSERVED_CLINICAL';
@@ -1359,7 +1378,7 @@ export function generatePanaceaLhidEnvelope(params: GeneratePanaceaLhidEnvelopeP
   const fullDigest = sha256Hex(canonicalSeed);
 
   // Opaque patient token for public LHID (zero raw patient identifiers leaked)
-  const patientOpaqueToken = sha256Hex(`PANACEA_LHID_SALT:${params.hmacSecretKey || ''}:${patientId}`).slice(0, 8).toUpperCase();
+  const patientOpaqueToken = sha256Hex(`PANACEA_LHID_SALT::${patientId}`).slice(0, 8).toUpperCase();
   const payloadToken = fullDigest.slice(0, 12).toUpperCase();
 
   const lhid = `LHID-${patientOpaqueToken}-${payloadToken}`;
@@ -1397,9 +1416,12 @@ export function generatePanaceaLhidEnvelope(params: GeneratePanaceaLhidEnvelopeP
  * Couples Gabbett BJSM 2016 Acute:Chronic Workload Ratio (ACWR) and Autonomic Recovery %
  * to dynamically recommend drop-in classes and protect against musculoskeletal injury.
  */
+export function coupleAcwrRecoveryToClassPass(input: WorkloadRatioInput): ReturnType<typeof describeWorkloadRatio>;
+export function coupleAcwrRecoveryToClassPass(input: AcwrRecoveryRecommendationInput): AcwrRecoveryRecommendationOutput;
 export function coupleAcwrRecoveryToClassPass(
-  input: AcwrRecoveryRecommendationInput,
-): AcwrRecoveryRecommendationOutput {
+  input: AcwrRecoveryRecommendationInput | WorkloadRatioInput,
+): AcwrRecoveryRecommendationOutput | ReturnType<typeof describeWorkloadRatio> {
+  if ('chronicLoad28dTrimp' in input) return describeWorkloadRatio(input);
   const acwr = input.acuteChronicWorkloadRatio;
   const recovery = Math.max(0, Math.min(100, input.autonomicRecoveryPercent));
 
