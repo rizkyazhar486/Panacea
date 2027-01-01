@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { PRIVACY_DISCLOSURE } from '../../domains/privacy'
 import { IconShield, IconLock, IconCheck } from '../../components/icons'
-import { ASSET_CREDIT_FILES, ATTRIBUTION_GAPS, PROVENANCE_PAGE, UNVERIFIED_PERMISSIONS } from '../../lib/assetAttribution'
+import { ASSET_CREDIT_FILES, ATTRIBUTION_GAPS, PROVENANCE_PAGE, UNVERIFIED_PERMISSIONS } from '../../domains/governance/assetAttribution'
 
 // Describe implemented controls without asserting unverified deployment or legal approval.
 // Styled in Apple Legal editorial hierarchy: clean solid surfaces, hairline dividers,

@@ -12,7 +12,7 @@ import {
   ATTRIBUTION_GAPS,
   PROVENANCE_PAGE,
   UNVERIFIED_PERMISSIONS,
-} from '../../src/lib/assetAttribution.ts'
+} from '../../src/domains/governance/assetAttribution.ts'
 
 // Halaman HTML-nya sendiri bukan berkas data kredit; itu dilacak sebagai PROVENANCE_PAGE.
 const POLA = /^(CREDITS|ASSET_SOURCES|PROVENANCE|LICENSE|LICENCE|NOTICE)(?!.*\.html$)/i
