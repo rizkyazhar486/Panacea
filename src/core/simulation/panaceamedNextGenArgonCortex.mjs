@@ -428,7 +428,7 @@ export function evaluateQuantumPgxPbpkAndSatusehatBundle(input) {
   });
 
   return Object.freeze({
-    truthClass: 'DERIVED_CLINICAL',
+    truthClass: 'SIMULATED_HYPOTHESIS',
     clinicallyReviewed: false,
     requiresHumanPhysicianSignoff: true,
     egfrMlMin173m2,
@@ -555,7 +555,7 @@ export function solvePanSpecialtyBayesianResuscitationCortex(input) {
   );
 
   return Object.freeze({
-    truthClass: 'DERIVED_CLINICAL',
+    truthClass: 'SIMULATED_HYPOTHESIS',
     clinicallyReviewed: false,
     requiresHumanPhysicianSignoff: true,
     bayesianUpdate: Object.freeze({
@@ -682,7 +682,7 @@ export function aggregateFederatedDiscoveryMerkleCommons(input) {
   const merkleRoot = currentLevel[0];
 
   return Object.freeze({
-    truthClass: 'DERIVED_CLINICAL',
+    truthClass: 'SIMULATED_HYPOTHESIS',
     clinicallyReviewed: false,
     requiresHumanPhysicianSignoff: true,
     participantCount: verifiedNodes.length,
