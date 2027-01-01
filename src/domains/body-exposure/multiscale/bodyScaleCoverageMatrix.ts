@@ -5,7 +5,7 @@
  * konseptual; matriks ini menghitung yang benar-benar bisa DILIHAT di viewer: aset yang dikirim, per sistem dan skala.
  *
  * Status per sel, dengan penyebut eksplisit:
- *   teruji        — aset ada dan alurnya lulus uji browser nyata pada SHA yang tercatat
+ *   teruji        — aset ada dan alurnya lulus uji browser nyata pada SHA yang tercatat di catatan sel
  *   belum-teruji  — aset ada di repo, belum ada uji browser nyata untuk sel ini
  *   belum-ada     — tidak ada aset layak; viewer menampilkan keadaan kosong, bukan bentuk pengganti
  *   lisensi-tertahan — aset ada tetapi lisensinya tidak mengizinkan distribusi publik
@@ -69,10 +69,10 @@ const CHECKED: Partial<Record<BodySystemId, Partial<Record<BodyScaleColumn, Over
       reference: HRA_KIDNEY_REF,
       note: 'Korteks ginjal kiri HRA v1.2 (perempuan & laki-laki, CC BY 4.0) plus kandung kemih & modul nefrologi BodyParts3D 4.0; belum terregistrasi ke visceral.glb.',
     },
-    jaringan: { status: 'belum-ada', assets: [], reference: '-', note: 'Tidak ada mesh jaringan ginjal dengan asal terverifikasi; viewer menampilkan keadaan kosong.' },
+    jaringan: { status: 'belum-teruji', assets: ['public/scale/tissue-kidney.glb'], reference: 'tikus (jrc_mus-kidney-3); umur dan jenis kelamin tidak dinyatakan sumber', note: '20 nukleus tersegmentasi FIB-SEM jaringan ginjal tikus (OpenOrganelle, CC BY 4.0); bukan jaringan manusia.' },
     sel: { status: 'belum-ada', assets: [], reference: '-', note: 'Potongan anotasi jrc_mus-kidney sekitar 2 µm, lebih kecil dari satu sel utuh.' },
     organel: { status: 'belum-teruji', assets: ['public/scale/organelle-kidney-cortex.glb'], reference: MOUSE_KIDNEY_REF, note: 'Korteks ginjal tikus, anotasi manual crop156, CC BY 4.0.' },
-    protein: { status: 'belum-teruji', assets: ['public/struktur/2v0z.pdb'], reference: PDB_CC0_REF, note: 'Renin manusia kompleks aliskiren (PDB 2V0Z, sinar-X 2,20 Å, wwPDB CC0 1.0).' },
+    protein: { status: 'teruji', assets: ['public/scale/renin-2v0z.json'], reference: PDB_CC0_REF, note: 'Renin manusia kompleks aliskiren (PDB 2V0Z, sinar-X 2,20 Å, wwPDB CC0 1.0), dibuka dari ginjal. Uji browser 06e34740 (1440x900 dan 390x844).' },
     molekul: { status: 'belum-teruji', assets: ['public/scale/atp-5957.json'], reference: 'tidak berlaku', note: 'ATP, konformer hitung PubChem CID 5957.' },
   },
   digestive: {
@@ -83,7 +83,8 @@ const CHECKED: Partial<Record<BodySystemId, Partial<Record<BodyScaleColumn, Over
       note: 'Model rinci lambung, kandung empedu, modul gastro, dan bilier BodyParts3D 4.0 (CC BY 4.0).',
     },
     jaringan: { status: 'belum-teruji', assets: ['public/scale/tissue-liver.glb'], reference: 'tikus; umur dan jenis kelamin tidak dinyatakan di scaleLadder.ts', note: 'Jaringan hati (jrc_mus-liver).' },
-    protein: { status: 'belum-teruji', assets: ['public/struktur/1hny.pdb'], reference: PDB_CC0_REF, note: 'Alfa-amilase pankreas manusia (PDB 1HNY, sinar-X 1,80 Å, wwPDB CC0 1.0).' },
+    organel: { status: 'belum-teruji', assets: ['public/scale/organelle-liver-crop267.glb'], reference: 'tikus (jrc_mus-liver-zon-1, crop267); umur dan jenis kelamin tidak dinyatakan sumber', note: 'Mitokondria (3), lisosom (4), dan peroksisom (4) hasil anotasi manual FIB-SEM hati tikus (OpenOrganelle, CC BY 4.0); bukan jaringan manusia.' },
+    protein: { status: 'teruji', assets: ['public/scale/amylase-1hny.json', 'public/scale/ace2-1r42.json'], reference: PDB_CC0_REF, note: 'Alfa-amilase pankreas manusia (PDB 1HNY, 1,80 Å), dibuka dari pankreas; ACE2 manusia (PDB 1R42, 2,20 Å), dibuka dari duodenum dan jejunum. wwPDB CC0 1.0. Uji browser 06e34740 (1440x900 dan 390x844), dari pankreas dan duodenum.' },
     molekul: {
       status: 'belum-teruji',
       assets: ['public/molecules/glucose.sdf', 'public/molecules/pyruvate.sdf', 'public/molecules/citrate.sdf'],
@@ -98,6 +99,7 @@ const CHECKED: Partial<Record<BodySystemId, Partial<Record<BodyScaleColumn, Over
       reference: BODYPARTS3D_REF,
       note: 'Model rinci limpa dan modul imunologi BodyParts3D 4.0 (CC BY 4.0).',
     },
+    jaringan: { status: 'belum-teruji', assets: ['public/scale/tissue-thymus.glb'], reference: 'tikus (jrc_mus-thymus-1); umur dan jenis kelamin tidak dinyatakan sumber', note: 'Nukleus jaringan timus (20 segmen FIB-SEM, 113,6 × 106,6 × 111,0 µm, CC BY 4.0).' },
     sel: { status: 'belum-teruji', assets: ['public/scale/cell-macrophage.glb'], reference: 'makrofag kultur; spesies tidak dinyatakan sumber', note: 'jrc_macrophage-2.' },
     organel: { status: 'belum-teruji', assets: ['public/scale/mitochondrion.glb'], reference: 'makrofag kultur; spesies tidak dinyatakan sumber', note: 'Mitokondria dari makrofag yang sama.' },
     protein: { status: 'belum-teruji', assets: ['public/struktur/1rex.pdb'], reference: PDB_CC0_REF, note: 'Lisozim manusia (PDB 1REX).' },
@@ -105,6 +107,8 @@ const CHECKED: Partial<Record<BodySystemId, Partial<Record<BodyScaleColumn, Over
   },
   cardiovascular: {
     suborgan: { status: 'belum-teruji', assets: ['public/atlas/jantung-ruang.glb'], reference: BODYPARTS3D_REF, note: 'Modul ruang jantung BodyParts3D 4.0 (CC BY 4.0).' },
+    jaringan: { status: 'belum-teruji', assets: ['public/scale/tissue-heart.glb'], reference: 'tikus (jrc_mus-heart-1); umur dan jenis kelamin tidak dinyatakan sumber', note: 'Nukleus jaringan jantung (20 segmen FIB-SEM, 136,5 × 138,0 × 130,2 µm, CC BY 4.0).' },
+    organel: { status: 'belum-teruji', assets: ['public/scale/organelle-heart-crop423.glb'], reference: 'tikus (jrc_mus-heart-1, crop423); umur dan jenis kelamin tidak dinyatakan sumber', note: '3 nukleus hasil anotasi manual FIB-SEM jantung tikus (OpenOrganelle, CC BY 4.0); bukan jaringan manusia.' },
     protein: {
       status: 'belum-teruji',
       assets: ['public/scale/hemoglobin-4hhb.json', 'public/struktur/1r42.pdb', 'public/struktur/scn5a.pdb'],
@@ -133,7 +137,7 @@ const CHECKED: Partial<Record<BodySystemId, Partial<Record<BodyScaleColumn, Over
     },
     protein: {
       status: 'belum-teruji',
-      assets: ['public/struktur/1r42.pdb', 'public/struktur/cftr.pdb'],
+      assets: ['public/scale/ace2-1r42.json', 'public/struktur/cftr.pdb'],
       reference: `${PDB_CC0_REF} & ${ALPHAFOLD_REF}`,
       note: 'ACE2 manusia (PDB 1R42) dan kanal klorida epitel napas CFTR (AlphaFold P13569, mean pLDDT 75,62).',
     },
@@ -146,6 +150,7 @@ const CHECKED: Partial<Record<BodySystemId, Partial<Record<BodyScaleColumn, Over
       reference: BODYPARTS3D_REF,
       note: 'Modul medula spinalis dan neurologi BodyParts3D 4.0 (CC BY 4.0).',
     },
+    jaringan: { status: 'belum-teruji', assets: ['public/scale/tissue-hippocampus.glb'], reference: 'tikus (jrc_mus-hippocampus-1); umur dan jenis kelamin tidak dinyatakan sumber', note: 'Nukleus jaringan hipokampus (20 segmen FIB-SEM, 132,6 × 122,7 × 146,2 µm, CC BY 4.0).' },
     protein: {
       status: 'belum-teruji',
       assets: ['public/struktur/htt.pdb', 'public/struktur/apoe.pdb'],
@@ -173,7 +178,7 @@ const CHECKED: Partial<Record<BodySystemId, Partial<Record<BodyScaleColumn, Over
       reference: BODYPARTS3D_REF,
       note: 'Modul lutut dan ortopedi BodyParts3D 4.0 (CC BY 4.0).',
     },
-    protein: { status: 'belum-teruji', assets: ['public/scale/actin-1atn.json', 'public/struktur/3rgk.pdb'], reference: 'aktin kelinci (1ATN); mioglobin manusia (3RGK)', note: 'Aktin (PDB 1ATN) dan mioglobin manusia (PDB 3RGK).' },
+    protein: { status: 'teruji', assets: ['public/scale/actin-1atn.json', 'public/scale/myoglobin-3rgk.json'], reference: 'aktin kelinci (1ATN); mioglobin manusia (3RGK)', note: 'Aktin (PDB 1ATN) dan mioglobin manusia varian laboratorium K45R (PDB 3RGK), dibuka dari otot. Uji browser 06e34740 (1440x900 dan 390x844).' },
     molekul: { status: 'belum-teruji', assets: ['public/molecules/lactate.sdf', 'public/molecules/atp.sdf'], reference: PUBCHEM_REF, note: 'L-laktat (CID 107689) dan ATP (CID 5957).' },
   },
   endocrine: {
@@ -183,6 +188,7 @@ const CHECKED: Partial<Record<BodySystemId, Partial<Record<BodyScaleColumn, Over
       reference: 'BodyParts3D 4.0 (CC BY 4.0) & Z-Anatomy tiroid (CC BY-SA 4.0)',
       note: 'Adrenal, hipofisis, modul endokrin, dan tiroid/paratiroid sebagai rujukan mandiri.',
     },
+    jaringan: { status: 'belum-teruji', assets: ['public/scale/tissue-pancreas.glb'], reference: 'tikus (jrc_mus-pancreas-4); umur dan jenis kelamin tidak dinyatakan sumber', note: '20 nukleus tersegmentasi FIB-SEM jaringan pankreas tikus (OpenOrganelle, CC BY 4.0); bukan jaringan manusia.' },
     protein: { status: 'belum-teruji', assets: ['public/scale/insulin-3i40.json', 'public/struktur/4ins.pdb'], reference: 'manusia; wwPDB (CC0 1.0)', note: 'Insulin manusia: PDB 3I40 (monomer/dimer) dan PDB 4INS (heksamer Zn2+, 1,5 Å).' },
     molekul: {
       status: 'belum-teruji',
@@ -205,6 +211,7 @@ const CHECKED: Partial<Record<BodySystemId, Partial<Record<BodyScaleColumn, Over
       reference: 'HuBMAP HRA VH_Female v1.2 (CC BY 4.0) & BodyParts3D 4.0 laki-laki (CC BY 4.0)',
       note: 'Pelvis/organ reproduksi perempuan (HRA v1.2) serta prostat, urogenital, testis & pelvis laki-laki (BodyParts3D 4.0).',
     },
+    jaringan: { status: 'belum-teruji', assets: ['public/scale/tissue-epididymis.glb'], reference: 'tikus (jrc_mus-epididymis-1); umur dan jenis kelamin tidak dinyatakan sumber', note: 'Nukleus jaringan epididimis (20 segmen FIB-SEM, 7,0 × 20,1 × 20,0 µm, CC BY 4.0).' },
     protein: {
       status: 'belum-teruji',
       assets: ['public/struktur/brca1.pdb'],
@@ -229,11 +236,13 @@ const CHECKED: Partial<Record<BodySystemId, Partial<Record<BodyScaleColumn, Over
       reference: 'BodyParts3D 4.0 (CC BY 4.0) & Z-Anatomy telinga (CC BY-SA 4.0)',
       note: 'Mata, jalur optik, laring, faring, septum nasi, modul mata/THT (BodyParts3D 4.0), dan telinga tengah/dalam (Z-Anatomy).',
     },
+    jaringan: { status: 'belum-teruji', assets: ['public/scale/tissue-cochlea-ihc-sgn-mouse.glb'], reference: 'tikus; BioImage Archive S-BIAD4285 (CC BY 4.0)', note: '2 sel rambut dalam dan 40 neuron ganglion spiral koklea tikus; segmentasi otomatis, bukan jaringan manusia. Berkas tissue-meissner.glb juga ada dan terkredit, tetapi belum ada struktur tubuh yang membukanya.' },
+    sel: { status: 'belum-teruji', assets: ['public/scale/cell-cochlear-ihc-mouse.glb'], reference: 'tikus; BioImage Archive S-BIAD4285 (CC BY 4.0)', note: 'Satu sel rambut dalam koklea tikus; segmentasi otomatis, bukan sel manusia.' },
     protein: {
-      status: 'belum-teruji',
-      assets: ['public/struktur/2wj7.pdb', 'public/struktur/1rex.pdb'],
+      status: 'teruji',
+      assets: ['public/scale/crystallin-2wj7.json', 'public/scale/lysozyme-1rex.json'],
       reference: PDB_CC0_REF,
-      note: 'AlfaB-kristalin lensa manusia (PDB 2WJ7, 2,63 Å) dan lisozim air mata/mukosa (PDB 1REX, 1,50 Å).',
+      note: 'AlfaB-kristalin lensa manusia (PDB 2WJ7, 2,63 Å) dan lisozim air mata/mukosa (PDB 1REX, 1,50 Å), dibuka dari lensa dan kelenjar lakrimal. Uji browser 06e34740 (1440x900 dan 390x844).',
     },
     molekul: {
       status: 'belum-teruji',
@@ -244,6 +253,7 @@ const CHECKED: Partial<Record<BodySystemId, Partial<Record<BodyScaleColumn, Over
   },
   'integumentary-surface': {
     suborgan: { status: 'belum-teruji', assets: ['public/atlas/kulit.glb'], reference: BODYPARTS3D_REF, note: 'Modul kulit BodyParts3D 4.0 (CC BY 4.0).' },
+    jaringan: { status: 'belum-teruji', assets: ['public/scale/tissue-skin.glb'], reference: 'tikus (jrc_mus-skin-1); umur dan jenis kelamin tidak dinyatakan sumber', note: 'Nukleus jaringan kulit (20 segmen FIB-SEM, 121,8 × 92,6 × 117,6 µm, CC BY 4.0).' },
     protein: {
       status: 'belum-teruji',
       assets: ['public/struktur/4zry.pdb'],
