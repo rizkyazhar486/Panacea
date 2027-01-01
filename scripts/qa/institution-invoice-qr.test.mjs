@@ -21,3 +21,9 @@ test('the payer sees the exact amount, the recipient name and the unedited code'
   assert.match(card, /nama penerima: <b>\{billing\.payment\.merchantName\}/)
   assert.match(card, /invoice\.status === 'issued'/)
 })
+
+test('the code keeps its own white background, so dark mode cannot hide it', () => {
+  const code = read('src/components/QrCode.tsx')
+  assert.match(code, /<rect [^>]*fill="#fff" \/>\s*<path d=\{grid\.d\} fill="#000"/)
+  assert.doesNotMatch(code.slice(code.indexOf('<svg')), /bg-white"/)
+})

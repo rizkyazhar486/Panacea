@@ -18,7 +18,7 @@ export function InstitutionInvoices() {
   if (!billing || unpaid.length === 0) return null
 
   return (
-    <section aria-label="Tagihan institusi" data-institution-invoices className="rounded-2xl border border-neutral-200 bg-white p-4 text-neutral-900 dark:border-white/10 dark:bg-neutral-900 dark:text-neutral-100">
+    <section aria-label="Tagihan institusi" data-institution-invoices data-pmd-unclamped="true" className="rounded-2xl border border-neutral-200 bg-white p-4 text-neutral-900 dark:border-white/10 dark:bg-neutral-900 dark:text-neutral-100">
       <h2 className="text-sm font-bold">Tagihan institusi</h2>
       <ul className="mt-2 space-y-3">
         {unpaid.map((invoice) => (
