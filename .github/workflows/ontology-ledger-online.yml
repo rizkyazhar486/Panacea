@@ -1,0 +1,37 @@
+name: Ontology Ledger Online Check
+
+# Downloads the three official ontology files at the commits pinned in governance/ONTOLOGY_TERM_LEDGER.json and
+# compares every ledger term with them, so a name that is not in the ontology cannot be merged. The offline gate
+# in the build covers the rest.
+on:
+  pull_request:
+    paths:
+      - 'governance/ONTOLOGY_TERM_LEDGER.json'
+      - 'scripts/qa/ontology-ledger.mjs'
+      - 'scripts/bangun/ambil-istilah-ontologi.mjs'
+      - '.github/workflows/ontology-ledger-online.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ontology-ledger-online-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ontology-ledger-online:
+    name: ontology-ledger-online
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Compare the ledger with the pinned ontology files
+        run: node scripts/bangun/ambil-istilah-ontologi.mjs --check

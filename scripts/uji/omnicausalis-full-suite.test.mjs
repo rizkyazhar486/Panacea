@@ -596,6 +596,14 @@ test("29. [WAVE 14 OPEN GAP RESOLUTION: HRA FEMALE V1.5 SEPARATE-SPACE ADMISSION
   const nvHandoff = omnicausalis.executeSourceBackedMultiscaleGapHandoff("DISTAL_NEUROVASCULAR", 1.0);
   assert.equal(nvHandoff.usesFabricatedGrossMesh, false);
   assert.equal(nvHandoff.targetDepthPanel, "PerfusionChainPanel");
+  // Clinician-chosen anchors: nerves with vessels, not a blood vessel; systems, not their main organ; counted cells, not all leukocytes.
+  assert.equal(nvHandoff.uberonId, "UBERON:0016630");
+  const anchor = (id) => omnicausalis.getDeepSystemSpecById(id).uberonId;
+  assert.equal(anchor("CARDIOVASCULAR_CIRCULATORY"), "UBERON:0004535");
+  assert.equal(anchor("NERVOUS_NEUROLOGICAL"), "UBERON:0001016");
+  assert.equal(anchor("GASTROINTESTINAL_HEPATOBILIARY"), "UBERON:0001007");
+  const sii = omnicausalis.computeAllElevenBodySystemCalculations().find((c) => c.systemId === "LYMPHATIC_IMMUNE");
+  assert.match(sii.authoritativeSource, /CL:0000233 .*CL:0000775 .*CL:0000542 /);
 
   // 3. Gap 3 Resolved: H0-H2 Evidence Packet for H3 Clinician Review (Never Forges Clinician Signature)
   const h3Pending = omnicausalis.buildClinicalReviewPacketForH3Signoff({

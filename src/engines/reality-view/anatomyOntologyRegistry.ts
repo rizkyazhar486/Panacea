@@ -7,6 +7,8 @@ export interface MeshOntologyBinding {
   readonly meshId: string
   readonly layer: StrukturTubuh['l']
   readonly canonicalOntologyId: string
+  /** The concept of the biological concept graph that this mesh shows; null when the graph holds none yet. */
+  readonly conceptId: string | null
   readonly snomedCtId: string
   readonly zAnatomyAtlasCardId: string | null
   readonly indonesianLabel: string
@@ -36,6 +38,7 @@ interface SeedBinding {
   readonly meshId: string
   readonly layer: StrukturTubuh['l']
   readonly canonicalOntologyId: string
+  readonly conceptId?: string
   readonly snomedCtId: string
   readonly zAnatomyAtlasCardId: string | null
   readonly indonesianLabel: string
@@ -69,7 +72,7 @@ function resolveKnowledgeGraphEdges(nodeKey: string, canonicalOntologyId: string
 const CANONICAL_MESH_SEEDS: readonly SeedBinding[] = [
   // 1. Cardiovascular
   {
-    meshId: 'Left ventricle', layer: 'cardiovascular', canonicalOntologyId: 'FMA:7101', snomedCtId: 'SCTID:87878005',
+    meshId: 'Left ventricle', layer: 'cardiovascular', canonicalOntologyId: 'FMA:7101', conceptId: 'pcg:left_ventricle', snomedCtId: 'SCTID:87878005',
     zAnatomyAtlasCardId: 'heart-cardiovascular-pump', indonesianLabel: 'Ventrikel kiri jantung',
     englishLabel: 'Left ventricle', systemId: 'cardiovascular', knowledgeGraphNodeKey: 'FMA:7101_LEFT_VENTRICLE',
     optionalIcd11Tm1Code: 'SF50',
@@ -81,7 +84,7 @@ const CANONICAL_MESH_SEEDS: readonly SeedBinding[] = [
     optionalIcd11Tm1Code: 'SF50',
   },
   {
-    meshId: 'Anterior interventricular artery', layer: 'cardiovascular', canonicalOntologyId: 'FMA:3862', snomedCtId: 'SCTID:59438005',
+    meshId: 'Anterior interventricular artery', layer: 'cardiovascular', canonicalOntologyId: 'FMA:3862', conceptId: 'pcg:left_anterior_descending_artery', snomedCtId: 'SCTID:59438005',
     zAnatomyAtlasCardId: 'heart-cardiovascular-pump', indonesianLabel: 'Arteri koroner desendens anterior kiri (LAD)',
     englishLabel: 'Anterior interventricular artery (LAD)', systemId: 'cardiovascular', knowledgeGraphNodeKey: 'FMA:3862_LAD_CORONARY_ARTERY',
   },
@@ -99,13 +102,13 @@ const CANONICAL_MESH_SEEDS: readonly SeedBinding[] = [
     optionalIcd11Tm1Code: 'SF60',
   },
   {
-    meshId: 'Inferior lobe of left lung', layer: 'visceral', canonicalOntologyId: 'FMA:7195', snomedCtId: 'SCTID:41224006',
+    meshId: 'Inferior lobe of left lung', layer: 'visceral', canonicalOntologyId: 'FMA:7371', snomedCtId: 'SCTID:41224006',
     zAnatomyAtlasCardId: 'lungs-bronchial-alveolar', indonesianLabel: 'Lobus inferior paru kiri',
     englishLabel: 'Inferior lobe of left lung', systemId: 'respiratory', knowledgeGraphNodeKey: 'PHYSIOLOGY:ARTERIAL_OXYGEN_CONTENT_CAO2',
     optionalIcd11Tm1Code: 'SF60',
   },
   {
-    meshId: 'Inferior lobe of right lung', layer: 'visceral', canonicalOntologyId: 'FMA:7370', snomedCtId: 'SCTID:266005',
+    meshId: 'Inferior lobe of right lung', layer: 'visceral', canonicalOntologyId: 'FMA:7337', snomedCtId: 'SCTID:266005',
     zAnatomyAtlasCardId: 'lungs-bronchial-alveolar', indonesianLabel: 'Lobus inferior paru kanan',
     englishLabel: 'Inferior lobe of right lung', systemId: 'respiratory', knowledgeGraphNodeKey: 'PHYSIOLOGY:ARTERIAL_OXYGEN_CONTENT_CAO2',
   },
@@ -117,22 +120,22 @@ const CANONICAL_MESH_SEEDS: readonly SeedBinding[] = [
 
   // 3. Nervous
   {
-    meshId: 'White matter of telencephalon.l', layer: 'nervous', canonicalOntologyId: 'FMA:50801', snomedCtId: 'SCTID:12738006',
+    meshId: 'White matter of telencephalon.l', layer: 'nervous', canonicalOntologyId: 'FMA:83930', snomedCtId: 'SCTID:12738006',
     zAnatomyAtlasCardId: 'brain-cerebrovascular-cns', indonesianLabel: 'Substansia alba telensefalon kiri',
-    englishLabel: 'Left cerebral white matter', systemId: 'nervous', knowledgeGraphNodeKey: 'FMA:6219_VAGUS_NERVE_CN_X',
+    englishLabel: 'Left cerebral white matter', systemId: 'nervous', knowledgeGraphNodeKey: 'FMA:5731_VAGUS_NERVE_CN_X',
   },
   {
-    meshId: 'Vagus nerve (X).l', layer: 'nervous', canonicalOntologyId: 'FMA:6219', snomedCtId: 'SCTID:88882009',
+    meshId: 'Vagus nerve (X).l', layer: 'nervous', canonicalOntologyId: 'FMA:5731', conceptId: 'pcg:vagus_nerve', snomedCtId: 'SCTID:88882009',
     zAnatomyAtlasCardId: 'brain-cerebrovascular-cns', indonesianLabel: 'Saraf vagus kiri (N. X)',
-    englishLabel: 'Left vagus nerve (CN X)', systemId: 'nervous', knowledgeGraphNodeKey: 'FMA:6219_VAGUS_NERVE_CN_X',
+    englishLabel: 'Left vagus nerve (CN X)', systemId: 'nervous', knowledgeGraphNodeKey: 'FMA:5731_VAGUS_NERVE_CN_X',
   },
   {
-    meshId: 'White matter of spinal cord', layer: 'nervous', canonicalOntologyId: 'FMA:7647', snomedCtId: 'SCTID:2748008',
+    meshId: 'White matter of spinal cord', layer: 'nervous', canonicalOntologyId: 'FMA:83945', snomedCtId: 'SCTID:2748008',
     zAnatomyAtlasCardId: 'brain-cerebrovascular-cns', indonesianLabel: 'Medula spinalis (substansia alba)',
-    englishLabel: 'Spinal cord white matter', systemId: 'nervous', knowledgeGraphNodeKey: 'FMA:6219_VAGUS_NERVE_CN_X',
+    englishLabel: 'Spinal cord white matter', systemId: 'nervous', knowledgeGraphNodeKey: 'FMA:5731_VAGUS_NERVE_CN_X',
   },
   {
-    meshId: 'Cochlea.l', layer: 'nervous', canonicalOntologyId: 'FMA:52780', snomedCtId: 'SCTID:80169004',
+    meshId: 'Cochlea.l', layer: 'nervous', canonicalOntologyId: 'FMA:60201', snomedCtId: 'SCTID:80169004',
     zAnatomyAtlasCardId: 'ear-cochleovestibular-ent', indonesianLabel: 'Koklea telinga kiri',
     englishLabel: 'Left cochlea', systemId: 'nervous', knowledgeGraphNodeKey: 'ASSET:Z_ANATOMY_GLB_LAYERS',
   },
@@ -154,62 +157,62 @@ const CANONICAL_MESH_SEEDS: readonly SeedBinding[] = [
     englishLabel: 'Left femur', systemId: 'musculoskeletal', knowledgeGraphNodeKey: 'ASSET:Z_ANATOMY_GLB_LAYERS',
   },
   {
-    meshId: 'Body of sternum', layer: 'skeletal', canonicalOntologyId: 'FMA:7485', snomedCtId: 'SCTID:56873002',
+    meshId: 'Body of sternum', layer: 'skeletal', canonicalOntologyId: 'FMA:7487', snomedCtId: 'SCTID:56873002',
     zAnatomyAtlasCardId: null, indonesianLabel: 'Korpus sternum',
     englishLabel: 'Body of sternum', systemId: 'musculoskeletal', knowledgeGraphNodeKey: 'ASSET:Z_ANATOMY_GLB_LAYERS',
   },
 
   // 5. Gastrointestinal
   {
-    meshId: 'Liver', layer: 'visceral', canonicalOntologyId: 'FMA:7197', snomedCtId: 'SCTID:10200004',
+    meshId: 'Liver', layer: 'visceral', canonicalOntologyId: 'FMA:7197', conceptId: 'pcg:liver', snomedCtId: 'SCTID:10200004',
     zAnatomyAtlasCardId: 'liver-hepatobiliary-pancreas', indonesianLabel: 'Hati (Hepar)',
     englishLabel: 'Liver', systemId: 'gastrointestinal', knowledgeGraphNodeKey: 'ENZYME:CYP2C19_HEPATOCYTE',
     optionalIcd11Tm1Code: 'SF70',
   },
   {
-    meshId: 'Stomach', layer: 'visceral', canonicalOntologyId: 'FMA:7148', snomedCtId: 'SCTID:69695003',
+    meshId: 'Stomach', layer: 'visceral', canonicalOntologyId: 'FMA:7148', conceptId: 'pcg:stomach', snomedCtId: 'SCTID:69695003',
     zAnatomyAtlasCardId: 'liver-hepatobiliary-pancreas', indonesianLabel: 'Lambung (Gaster)',
     englishLabel: 'Stomach', systemId: 'gastrointestinal', knowledgeGraphNodeKey: 'ENZYME:CYP2C19_HEPATOCYTE',
     optionalIcd11Tm1Code: 'SF80',
   },
   {
-    meshId: 'Gallbladder', layer: 'visceral', canonicalOntologyId: 'FMA:7202', snomedCtId: 'SCTID:28231008',
+    meshId: 'Gallbladder', layer: 'visceral', canonicalOntologyId: 'FMA:7202', conceptId: 'pcg:gallbladder', snomedCtId: 'SCTID:28231008',
     zAnatomyAtlasCardId: 'liver-hepatobiliary-pancreas', indonesianLabel: 'Kandung empedu (Vesica biliaris)',
     englishLabel: 'Gallbladder', systemId: 'gastrointestinal', knowledgeGraphNodeKey: 'ENZYME:CYP2C19_HEPATOCYTE',
   },
 
   // 6. Renal
   {
-    meshId: 'Kidney.l', layer: 'visceral', canonicalOntologyId: 'FMA:7205', snomedCtId: 'SCTID:18639004',
+    meshId: 'Kidney.l', layer: 'visceral', canonicalOntologyId: 'FMA:7205', conceptId: 'pcg:kidney', snomedCtId: 'SCTID:18639004',
     zAnatomyAtlasCardId: 'kidneys-nephron-urinary', indonesianLabel: 'Ginjal kiri (Ren sinister)',
     englishLabel: 'Left kidney', systemId: 'renal', knowledgeGraphNodeKey: 'UNIPROT:P31639_SLC5A2_SGLT2',
     optionalIcd11Tm1Code: 'SF90',
   },
   {
-    meshId: 'Kidney.r', layer: 'visceral', canonicalOntologyId: 'FMA:7204', snomedCtId: 'SCTID:9846003',
+    meshId: 'Kidney.r', layer: 'visceral', canonicalOntologyId: 'FMA:7204', conceptId: 'pcg:kidney', snomedCtId: 'SCTID:9846003',
     zAnatomyAtlasCardId: 'kidneys-nephron-urinary', indonesianLabel: 'Ginjal kanan (Ren dexter)',
     englishLabel: 'Right kidney', systemId: 'renal', knowledgeGraphNodeKey: 'UNIPROT:P31639_SLC5A2_SGLT2',
     optionalIcd11Tm1Code: 'SF90',
   },
   {
-    meshId: 'Urinary bladder', layer: 'visceral', canonicalOntologyId: 'FMA:15900', snomedCtId: 'SCTID:89837001',
+    meshId: 'Urinary bladder', layer: 'visceral', canonicalOntologyId: 'FMA:15900', conceptId: 'pcg:urinary_bladder', snomedCtId: 'SCTID:89837001',
     zAnatomyAtlasCardId: 'kidneys-nephron-urinary', indonesianLabel: 'Kandung kemih (Vesica urinaria)',
     englishLabel: 'Urinary bladder', systemId: 'renal', knowledgeGraphNodeKey: 'UNIPROT:P31639_SLC5A2_SGLT2',
   },
 
   // 7. Endocrine
   {
-    meshId: 'Pancreas', layer: 'visceral', canonicalOntologyId: 'FMA:7198', snomedCtId: 'SCTID:15776009',
+    meshId: 'Pancreas', layer: 'visceral', canonicalOntologyId: 'FMA:7198', conceptId: 'pcg:pancreas', snomedCtId: 'SCTID:15776009',
     zAnatomyAtlasCardId: 'pancreas-endocrine-exocrine', indonesianLabel: 'Pankreas (endokrin & eksokrin)',
     englishLabel: 'Pancreas', systemId: 'endocrine', knowledgeGraphNodeKey: 'PATHWAY:AMPK_KINASE',
   },
   {
-    meshId: 'Thyroid gland', layer: 'visceral', canonicalOntologyId: 'FMA:9603', snomedCtId: 'SCTID:69748006',
+    meshId: 'Thyroid gland', layer: 'visceral', canonicalOntologyId: 'FMA:9603', conceptId: 'pcg:thyroid_gland', snomedCtId: 'SCTID:69748006',
     zAnatomyAtlasCardId: null, indonesianLabel: 'Kelenjar tiroid',
     englishLabel: 'Thyroid gland', systemId: 'endocrine', knowledgeGraphNodeKey: 'HORMONE:ANGIOTENSIN_II',
   },
   {
-    meshId: 'Suprarenal gland.l', layer: 'visceral', canonicalOntologyId: 'FMA:15633', snomedCtId: 'SCTID:23451007',
+    meshId: 'Suprarenal gland.l', layer: 'visceral', canonicalOntologyId: 'FMA:15630', conceptId: 'pcg:adrenal_gland', snomedCtId: 'SCTID:23451007',
     zAnatomyAtlasCardId: null, indonesianLabel: 'Kelenjar adrenal kiri',
     englishLabel: 'Left adrenal gland', systemId: 'endocrine', knowledgeGraphNodeKey: 'HORMONE:ANGIOTENSIN_II',
   },
@@ -221,13 +224,13 @@ const CANONICAL_MESH_SEEDS: readonly SeedBinding[] = [
 
   // 8. Immune / Lymphatic
   {
-    meshId: 'Spleen', layer: 'lymphoid', canonicalOntologyId: 'FMA:7196', snomedCtId: 'SCTID:78961009',
+    meshId: 'Spleen', layer: 'lymphoid', canonicalOntologyId: 'FMA:7196', conceptId: 'pcg:spleen', snomedCtId: 'SCTID:78961009',
     zAnatomyAtlasCardId: null, indonesianLabel: 'Limpa (Lien)',
     englishLabel: 'Spleen', systemId: 'immune_lymphatic', knowledgeGraphNodeKey: 'ASSET:Z_ANATOMY_GLB_LAYERS',
     optionalIcd11Tm1Code: 'SF57',
   },
   {
-    meshId: 'Left lobe of thymus', layer: 'lymphoid', canonicalOntologyId: 'FMA:9607', snomedCtId: 'SCTID:9875009',
+    meshId: 'Left lobe of thymus', layer: 'lymphoid', canonicalOntologyId: 'FMA:71195', snomedCtId: 'SCTID:9875009',
     zAnatomyAtlasCardId: null, indonesianLabel: 'Lobus kiri timus',
     englishLabel: 'Left lobe of thymus', systemId: 'immune_lymphatic', knowledgeGraphNodeKey: 'ASSET:Z_ANATOMY_GLB_LAYERS',
   },
@@ -251,7 +254,7 @@ const CANONICAL_MESH_SEEDS: readonly SeedBinding[] = [
     englishLabel: 'Prostate gland', systemId: 'reproductive', knowledgeGraphNodeKey: 'ASSET:Z_ANATOMY_GLB_LAYERS',
   },
   {
-    meshId: 'Testis.l', layer: 'visceral', canonicalOntologyId: 'FMA:7214', snomedCtId: 'SCTID:63239009',
+    meshId: 'Testis.l', layer: 'visceral', canonicalOntologyId: 'FMA:7212', snomedCtId: 'SCTID:63239009',
     zAnatomyAtlasCardId: null, indonesianLabel: 'Testis kiri',
     englishLabel: 'Left testis', systemId: 'reproductive', knowledgeGraphNodeKey: 'ASSET:Z_ANATOMY_GLB_LAYERS',
   },
@@ -273,6 +276,7 @@ function buildOntologyMap(): ReadonlyMap<string, MeshOntologyBinding> {
       meshId: seed.meshId,
       layer: seed.layer,
       canonicalOntologyId: seed.canonicalOntologyId,
+      conceptId: seed.conceptId ?? null,
       snomedCtId: seed.snomedCtId,
       zAnatomyAtlasCardId: atlasCard ? atlasCard.id : null,
       indonesianLabel: seed.indonesianLabel,

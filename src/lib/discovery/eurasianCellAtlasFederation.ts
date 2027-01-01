@@ -28,7 +28,7 @@ export const EURASIAN_CELL_ATLAS_CATALOG: readonly EurasianCellAtlasRecord[] = [
     clOntologyId: 'CL:0002322',
     curatedMarkerGenes: ['POU5F1', 'SOX2', 'NANOG', 'LIN28A', 'ZFP42'],
     lineagePredecessors: [],
-    lineageSuccessors: ['CL:0000222', 'CL:0000064', 'CL:0000223'], // Ectoderm, Endoderm, Mesoderm
+    lineageSuccessors: ['CL:0000221', 'CL:0000223', 'CL:0000222'], // Ectoderm, Endoderm, Mesoderm
     datasetAccessPolicy: 'public_open_access',
     singleCellProfileCount: 125000,
     chromatinAccessibilityProfileCount: 32000,
@@ -40,7 +40,7 @@ export const EURASIAN_CELL_ATLAS_CATALOG: readonly EurasianCellAtlasRecord[] = [
     cellTypeName: 'Ventricular Cardiomyocyte (iPSC-Derived & Adult)',
     clOntologyId: 'CL:0000746',
     curatedMarkerGenes: ['TNNT2', 'MYH6', 'MYH7', 'ACTN2', 'NKX2-5', 'GATA4'],
-    lineagePredecessors: ['CL:0000223'], // Mesodermal progenitor
+    lineagePredecessors: ['CL:0000222'], // Mesodermal progenitor
     lineageSuccessors: [],
     datasetAccessPolicy: 'public_open_access',
     singleCellProfileCount: 540000,
@@ -53,7 +53,7 @@ export const EURASIAN_CELL_ATLAS_CATALOG: readonly EurasianCellAtlasRecord[] = [
     cellTypeName: 'Senescence-Resistant Mesenchymal Progenitor Cell (SR-hMPC)',
     clOntologyId: 'CL:0000134',
     curatedMarkerGenes: ['THY1', 'ENG', 'NT5E', 'FOXO3', 'TERT_proxy'],
-    lineagePredecessors: ['CL:0000223'],
+    lineagePredecessors: ['CL:0000222'], // Mesodermal cell
     lineageSuccessors: ['CL:0000062', 'CL:0000136'], // Osteoblast, Adipocyte
     datasetAccessPolicy: 'public_open_access',
     singleCellProfileCount: 380000,
@@ -64,9 +64,9 @@ export const EURASIAN_CELL_ATLAS_CATALOG: readonly EurasianCellAtlasRecord[] = [
     repositoryId: 'CIMA_China',
     organ: 'Peripheral Blood / Immune System',
     cellTypeName: 'CD8+ Effector Memory T Cell (TEMRA)',
-    clOntologyId: 'CL:0000909',
+    clOntologyId: 'CL:0001062',
     curatedMarkerGenes: ['CD8A', 'CD8B', 'B3GAT1', 'KLRG1', 'GZMB', 'PRF1'],
-    lineagePredecessors: ['CL:0000905'], // Naive CD8+ T cell
+    lineagePredecessors: ['CL:0000900'], // Naive CD8+ T cell
     lineageSuccessors: [],
     datasetAccessPolicy: 'controlled_access_dac_required',
     singleCellProfileCount: 1420000,

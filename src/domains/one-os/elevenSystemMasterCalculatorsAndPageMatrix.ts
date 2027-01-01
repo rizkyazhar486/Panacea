@@ -132,7 +132,7 @@ export function computeAllElevenBodySystemCalculations(): readonly SystemQuantit
       primaryMetricValue: siiIndex + " (Low Inflammatory Burden)",
       secondaryMetricLabel: "Thoracic Duct Lymphatic Return",
       secondaryMetricValue: "2.8 mL/min · 26 Nodal Chains Patent",
-      authoritativeSource: "Cell Ontology CL:0000738 / FMA:74594",
+      authoritativeSource: "Cell Ontology CL:0000233 (Platelet) · CL:0000775 (Neutrophil) · CL:0000542 (Lymphocyte) / FMA:74594",
       outflowTargetPage: "PAGE_3_CLINICAL_ONE_OS_ICU"
     },
     {

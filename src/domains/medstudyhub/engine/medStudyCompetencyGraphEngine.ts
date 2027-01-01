@@ -38,6 +38,8 @@ export interface MultiscaleBiologicalAnchor {
   readonly l6Organelle: string;
   readonly l7Pathway: string;
   readonly l8GenomeRegulation: string;
+  /** Concepts of the biological concept graph behind this anchor, from organ system to gene. That graph is the parent. */
+  readonly conceptIds: readonly string[];
 }
 
 export interface MedStudyConceptNode {
@@ -89,6 +91,10 @@ export const CANONICAL_MEDSTUDY_CURRICULUM_NODES: Readonly<Record<string, MedStu
         l6Organelle: 'myofibril-sarcomere-and-sarcoplasmic-reticulum',
         l7Pathway: 'actin-myosin-cross-bridge-cycling',
         l8GenomeRegulation: 'MYH7-beta-myosin-heavy-chain-transcription',
+        conceptIds: Object.freeze([
+          'pcg:cardiovascular_system', 'pcg:heart', 'pcg:left_ventricle', 'pcg:myocardium',
+          'pcg:cardiomyocyte', 'pcg:sarcomere', 'pcg:sarcoplasmic_reticulum', 'pcg:gene_myh7',
+        ]),
       }),
       sourceCitation: 'Bers DM. Cardiac excitation-contraction coupling. Nature. 2002;415(6868):198-205.',
       pmid: '11805843',
@@ -116,6 +122,11 @@ export const CANONICAL_MEDSTUDY_CURRICULUM_NODES: Readonly<Record<string, MedStu
         l6Organelle: 'dyadic-cleft-t-tubule-junctional-sr',
         l7Pathway: 'calcium-induced-calcium-release-and-serca2a-reuptake',
         l8GenomeRegulation: 'CACNA1C-RYR2-ATP2A2-phospholamban-axis',
+        conceptIds: Object.freeze([
+          'pcg:cardiovascular_system', 'pcg:heart', 'pcg:left_ventricle', 'pcg:myocardium',
+          'pcg:cardiomyocyte', 'pcg:cardiac_dyad', 'pcg:junctional_sarcoplasmic_reticulum', 'pcg:sarcolemma_t_tubule',
+          'pcg:calcium_induced_calcium_release', 'pcg:gene_cacna1c', 'pcg:gene_ryr2', 'pcg:gene_atp2a2',
+        ]),
       }),
       sourceCitation: 'Bers DM. Cardiac excitation-contraction coupling. Nature. 2002;415(6868):198-205.',
       pmid: '11805843',
@@ -143,6 +154,10 @@ export const CANONICAL_MEDSTUDY_CURRICULUM_NODES: Readonly<Record<string, MedStu
         l6Organelle: 'titin-sarcomere-mechanosensor',
         l7Pathway: 'length-dependent-myofilament-calcium-sensitivity',
         l8GenomeRegulation: 'TTN-isoform-splicing-compliance',
+        conceptIds: Object.freeze([
+          'pcg:cardiovascular_system', 'pcg:heart', 'pcg:left_ventricle', 'pcg:myocardium',
+          'pcg:cardiomyocyte', 'pcg:sarcomere',
+        ]),
       }),
       sourceCitation: 'Sequeira V, van der Velden J. Historical perspective on heart function: the Frank-Starling Law. Biophys Rev. 2015;7(4):421-447.',
       pmid: '28510104',
@@ -173,6 +188,10 @@ export const CANONICAL_MEDSTUDY_CURRICULUM_NODES: Readonly<Record<string, MedStu
         l6Organelle: 'sarcoplasmic-reticulum-and-natriuretic-granules',
         l7Pathway: 'raas-sympathetic-overactivation-and-bnp-counterregulation',
         l8GenomeRegulation: 'NPPB-ventricular-wall-stress-induction',
+        conceptIds: Object.freeze([
+          'pcg:cardiovascular_system', 'pcg:heart', 'pcg:myocardium', 'pcg:cardiomyocyte',
+          'pcg:sarcoplasmic_reticulum', 'pcg:beta1_adrenergic_receptor',
+        ]),
       }),
       sourceCitation: 'McDonagh TA, Metra M, Adamo M, et al. 2021 ESC Guidelines for the diagnosis and treatment of acute and chronic heart failure. Eur Heart J. 2021;42(36):3599-3726.',
       pmid: '34447992',

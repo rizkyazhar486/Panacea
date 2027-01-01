@@ -19,9 +19,9 @@ export interface MultiscaleKnowledgeGraphEdge {
 
 export const CANONICAL_MULTISCALE_KNOWLEDGE_GRAPH_EDGES: readonly MultiscaleKnowledgeGraphEdge[] = [
   { edgeId: "KG-01", sourceNodeId: "FMA:7101_LEFT_VENTRICLE", relation: "PART_OF", targetNodeId: "FMA:7088_HEART", biologicalScale: "ORGAN", evidenceSourceCitation: "Terminologia Anatomica 2nd ed.", evidenceStatus: "ESTABLISHED_MECHANISM", uncertainty0to1: 0.01 },
-  { edgeId: "KG-02", sourceNodeId: "FMA:7088_HEART", relation: "LOCATED_IN", targetNodeId: "FMA:9826_MIDDLE_MEDIASTINUM", biologicalScale: "SYSTEM", evidenceSourceCitation: "Gray's Anatomy 42nd ed.", evidenceStatus: "ESTABLISHED_MECHANISM", uncertainty0to1: 0.01 },
+  { edgeId: "KG-02", sourceNodeId: "FMA:7088_HEART", relation: "LOCATED_IN", targetNodeId: "FMA:9839_MIDDLE_MEDIASTINUM", biologicalScale: "SYSTEM", evidenceSourceCitation: "Gray's Anatomy 42nd ed.", evidenceStatus: "ESTABLISHED_MECHANISM", uncertainty0to1: 0.01 },
   { edgeId: "KG-03", sourceNodeId: "FMA:7101_LEFT_VENTRICLE", relation: "SUPPLIED_BY", targetNodeId: "FMA:3862_LAD_CORONARY_ARTERY", biologicalScale: "ORGAN", evidenceSourceCitation: "Cerqueira et al., Circulation 2002", evidenceStatus: "ESTABLISHED_MECHANISM", uncertainty0to1: 0.05 },
-  { edgeId: "KG-04", sourceNodeId: "FMA:7088_HEART", relation: "INNERVATED_BY", targetNodeId: "FMA:6219_VAGUS_NERVE_CN_X", biologicalScale: "ORGAN", evidenceSourceCitation: "Guyton & Hall 14th ed.", evidenceStatus: "ESTABLISHED_MECHANISM", uncertainty0to1: 0.02 },
+  { edgeId: "KG-04", sourceNodeId: "FMA:7088_HEART", relation: "INNERVATED_BY", targetNodeId: "FMA:5731_VAGUS_NERVE_CN_X", biologicalScale: "ORGAN", evidenceSourceCitation: "Guyton & Hall 14th ed.", evidenceStatus: "ESTABLISHED_MECHANISM", uncertainty0to1: 0.02 },
   { edgeId: "KG-05", sourceNodeId: "CL:0000746_CARDIOMYOCYTE", relation: "EXPRESSES", targetNodeId: "UNIPROT:Q92736_RYR2", biologicalScale: "CELL", evidenceSourceCitation: "Human Protein Atlas v23", evidenceStatus: "ESTABLISHED_MECHANISM", uncertainty0to1: 0.03 },
   { edgeId: "KG-06", sourceNodeId: "HGNC:10484_RYR2_GENE", relation: "ENCODES", targetNodeId: "UNIPROT:Q92736_RYR2", biologicalScale: "GENE", evidenceSourceCitation: "Ensembl GRCh38", evidenceStatus: "ESTABLISHED_MECHANISM", uncertainty0to1: 0.01 },
   { edgeId: "KG-07", sourceNodeId: "UNIPROT:Q9BXM7_PINK1", relation: "INTERACTS_WITH", targetNodeId: "UNIPROT:O60260_PARKIN", biologicalScale: "ORGANELLE", evidenceSourceCitation: "Reactome R-HSA-5205647", evidenceStatus: "ESTABLISHED_MECHANISM", uncertainty0to1: 0.04 },
@@ -39,6 +39,22 @@ export const CANONICAL_MULTISCALE_KNOWLEDGE_GRAPH_EDGES: readonly MultiscaleKnow
   { edgeId: "KG-19", sourceNodeId: "ASSET:Z_ANATOMY_GLB_LAYERS", relation: "DERIVED_FROM", targetNodeId: "SOURCE:Z_ANATOMY_CC_BY_SA_4_0", biologicalScale: "ORGANISM", evidenceSourceCitation: "CREDITS.txt", evidenceStatus: "ESTABLISHED_MECHANISM", uncertainty0to1: 0.0 },
   { edgeId: "KG-20", sourceNodeId: "FMA:7088_HEART", relation: "SIMULATED_BY", targetNodeId: "ENGINE:CARDIOPULMONARY_COUPLING_DECK", biologicalScale: "ORGAN", evidenceSourceCitation: "PanaceaMed Domain Engine", evidenceStatus: "ESTABLISHED_MECHANISM", uncertainty0to1: 0.05 }
 ];
+
+/**
+ * The concept of the biological concept graph behind each biological node of these edges. That graph is the parent:
+ * names, scales and definitions live there. Nodes without one are listed in scripts/qa/omnicausalis-edges-view.test.mjs.
+ */
+export const KNOWLEDGE_GRAPH_NODE_CONCEPT_IDS: Readonly<Record<string, string>> = Object.freeze({
+  "FMA:7101_LEFT_VENTRICLE": "pcg:left_ventricle",
+  "FMA:7088_HEART": "pcg:heart",
+  "FMA:3862_LAD_CORONARY_ARTERY": "pcg:left_anterior_descending_artery",
+  "FMA:5731_VAGUS_NERVE_CN_X": "pcg:vagus_nerve",
+  "CL:0000746_CARDIOMYOCYTE": "pcg:cardiomyocyte",
+  "UNIPROT:Q92736_RYR2": "pcg:ryanodine_receptor_2",
+  "HGNC:10484_RYR2_GENE": "pcg:gene_ryr2",
+  "PATHWAY:AMPK_KINASE": "pcg:ampk_catalytic_complex",
+  "UNIPROT:P31639_SLC5A2_SGLT2": "pcg:sglt2_transporter",
+});
 
 export function traverseMultiscaleKnowledgeGraph(startNodeQuery: string) {
   const q = (startNodeQuery || "").trim().toUpperCase();

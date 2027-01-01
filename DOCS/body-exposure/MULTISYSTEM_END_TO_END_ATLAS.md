@@ -29,4 +29,4 @@ Never promote gene/RNA to deterministic thought, hormone to deterministic person
 
 Load gross anatomy first; lazy-load microscopy, cell scenes, pathways, and high-detail assets. Bound node counts and result lists, cancel stale async work, preserve mobile QA, and prefer shared viewers/overlays over duplicate routes. High-risk clinical or procedure features must remain behind the Academic Accuracy Gate and qualified human review. AI-assisted transformation is never equivalent to qualified human academic review.
 
-The structural contract is implemented in `src/lib/multisystemKnowledgeGraph.ts` with deterministic guards in `scripts/uji/multisystem-knowledge-graph.mts` and `scripts/uji/multisystem-evidence-boundary.mts`.
+The systems, organs and cells named here are concepts of the biological concept graph (`src/domains/biological-concept-graph`); this map only points to them, which `scripts/qa/multisystem-graph-view.test.mjs` checks. The structural contract is implemented in `src/lib/multisystemKnowledgeGraph.ts` with deterministic guards in `scripts/uji/multisystem-knowledge-graph.mts` and `scripts/uji/multisystem-evidence-boundary.mts`.

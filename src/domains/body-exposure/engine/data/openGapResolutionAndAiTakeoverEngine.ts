@@ -64,9 +64,9 @@ export function executeSourceBackedMultiscaleGapHandoff(
     const viscoelasticModulusMpa = Number((180 * (1 + 0.15 * strainPct)).toFixed(1));
     return {
       domain,
-      uberonId: "UBERON:0002294",
+      uberonId: "UBERON:0008982",
       fmaId: "FMA:7162",
-      cellOntologyIds: ["CL:0002620 (Fascial Fibroblast)", "CL:0000186 (Myofibroblast)"],
+      cellOntologyIds: ["CL:0000057 (Fascial Fibroblast)", "CL:0000186 (Myofibroblast)"],
       proteinMarkersHpa: ["COL1A1", "COL3A1", "HAS2 (Hyaluronan Synthase 2)"],
       handoffStage: "STAGE_2_LIVING_PHYSIOLOGY",
       targetDepthPanel: "SoftTissueBiomechanicsDeck",
@@ -107,7 +107,7 @@ export function executeSourceBackedMultiscaleGapHandoff(
   const relativeResistance = Number((1 / Math.pow(arteriolarRadiusUm / 20, 4)).toFixed(3));
   return {
     domain,
-    uberonId: "UBERON:0001981",
+    uberonId: "UBERON:0016630",
     fmaId: "FMA:63812",
     cellOntologyIds: ["CL:0002144 (Capillary Endothelial Cell)", "CL:0000669 (Pericyte)", "CL:0000198 (Nociceptive C-Fiber)"],
     proteinMarkersHpa: ["PECAM1 (CD31)", "NOS3 (eNOS)", "SCN9A (Nav1.7 Nociceptor)"],

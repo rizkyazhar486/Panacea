@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import {
   CARDIOVASCULAR_SPEC, buildConceptGraph, pathFromRoot, drillDownOptions, descendants, relationsOf, commonAncestor, conceptsAtScale,
@@ -37,7 +38,7 @@ test('descendants honour depth bound; common ancestor of RyR2 and L-type channel
 
 test('typed relations resolve their references and carry evidence grade', () => {
   const rel = relationsOf(G.graph, 'pcg:ryanodine_receptor_2')
-  assert.deepEqual(rel.map((r) => r.edge.type).sort(), ['encoded_by', 'participates_in'])
+  assert.deepEqual(rel.map((r) => `${r.edge.type} ${r.edge.to}`).sort(), ['encoded_by pcg:gene_ryr2', 'participates_in pcg:calcium_induced_calcium_release', 'participates_in pcg:excitation_contraction_coupling'])
   assert.ok(rel.every((r) => r.references.length > 0 && r.edge.grade === 'established'))
 })
 
@@ -105,8 +106,9 @@ test('asset binding check flags a mesh missing from the registry', () => {
   assert.deepEqual(checkAssetBindings(G.graph, new Set(['adult_male.cardiovascular', 'adult_male.surface'])), [])
   assert.ok(checkAssetBindings(G.graph, new Set()).length >= 2)
 })
-test('seed provenance is honest: references flagged as cited, not verified', () => {
-  assert.ok([...G.graph.references.values()].every((r) => r.verification === 'cited_not_retrieved'))
+test('seed provenance is honest: a reference says verified only when a check is recorded for it', () => {
+  const recorded = JSON.parse(readFileSync(new URL('../../data/verified-citations/concept-graph.json', import.meta.url), 'utf8')).references
+  for (const r of G.graph.references.values()) assert.equal(r.verification === 'verified_in_repo', r.id in recorded, r.id)
 })
 
 test('cardiac output: CO = HR×SV/1000 with unit-correct reference cases', () => {

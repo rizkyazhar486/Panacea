@@ -1,103 +1,91 @@
+// The heart-to-DNA path as a view of the biological concept graph.
+//
+// The parent graph (src/domains/biological-concept-graph) owns each concept and its sources. This file owns only what
+// the path adds: the finer 20-step scale, the label used at each step, and the gaps. A step that names a concept the
+// parent does not have throws, so the two cannot drift apart.
+import { buildConceptGraph, CARDIOVASCULAR_SPEC, type ConceptNode } from '../../domains/biological-concept-graph/index.ts'
 import {
   createVerticalBiologicalGraph,
   type VerticalBiologicalGraph,
   type VerticalBiologicalNode,
   type VerticalEvidenceRef,
+  type VerticalEvidenceRole,
   type VerticalLineage,
 } from './verticalBiologyGraph.ts'
 
-export const CARDIOVASCULAR_VERTICAL_EVIDENCE = [
-  { sourceId: 'repo:anatomyHierarchy:cardiovascular', role: 'structure' },
-  { sourceId: 'PMID:28956314', role: 'mechanism' },
-  { sourceId: 'PMID:32661902', role: 'structure' },
-  { sourceId: 'PMID:34745372', role: 'mechanism' },
-  { sourceId: 'PMID:39211905', role: 'mechanism' },
-  { sourceId: 'NCBI-GENE:6262', role: 'genomic' },
-  { sourceId: 'NCBI-GENE:7134', role: 'genomic' },
-] as const satisfies readonly VerticalEvidenceRef[]
+const built = buildConceptGraph(CARDIOVASCULAR_SPEC)
+if (!built.ok) throw new Error(`cardiovascular concept graph is invalid: ${built.issues.map((issue) => issue.message).join('; ')}`)
+const PARENT = built.graph
 
-const anatomyEvidence: readonly VerticalEvidenceRef[] = [
-  { sourceId: 'repo:anatomyHierarchy:cardiovascular', role: 'structure' },
-]
+const ANATOMY: VerticalEvidenceRef = { sourceId: 'repo:anatomyHierarchy:cardiovascular', role: 'structure' }
+const STRUCTURE_REFERENCES = new Set(['ref:lu-pu-2020', 'ref:crocini-2021'])
+const STRUCTURE_SCALES = new Set<VerticalBiologicalNode['scale']>(['tissue', 'microarchitecture', 'cell', 'membrane-organelle'])
 
-const dyadEvidence: readonly VerticalEvidenceRef[] = [
-  { sourceId: 'PMID:32661902', role: 'structure' },
-  { sourceId: 'PMID:28956314', role: 'mechanism' },
-]
+/** Sources of a concept that have a public id. Book chapters have none; the parent graph still lists them. */
+function evidenceOf(concept: ConceptNode, scale: VerticalBiologicalNode['scale']): VerticalEvidenceRef[] {
+  return concept.referenceIds.flatMap((id): VerticalEvidenceRef[] => {
+    const reference = PARENT.references.get(id)
+    if (reference?.ncbiGene) return [{ sourceId: `NCBI-GENE:${reference.ncbiGene}`, role: 'genomic' }]
+    if (!reference?.pmid) return []
+    const role: VerticalEvidenceRole = STRUCTURE_REFERENCES.has(id) && STRUCTURE_SCALES.has(scale) ? 'structure' : 'mechanism'
+    return [{ sourceId: `PMID:${reference.pmid}`, role }]
+  })
+}
 
-const ryr2Evidence: readonly VerticalEvidenceRef[] = [
-  { sourceId: 'PMID:28956314', role: 'mechanism' },
-  { sourceId: 'PMID:32661902', role: 'mechanism' },
-  { sourceId: 'NCBI-GENE:6262', role: 'genomic' },
-]
-
-const sarcomereEvidence: readonly VerticalEvidenceRef[] = [
-  { sourceId: 'PMID:34745372', role: 'mechanism' },
-  { sourceId: 'PMID:39211905', role: 'mechanism' },
-]
-
-const tnnc1Evidence: readonly VerticalEvidenceRef[] = [
-  { sourceId: 'PMID:39211905', role: 'mechanism' },
-  { sourceId: 'NCBI-GENE:7134', role: 'genomic' },
-]
-
-const calciumEvidence: readonly VerticalEvidenceRef[] = [
-  { sourceId: 'PMID:28956314', role: 'mechanism' },
-  { sourceId: 'PMID:32661902', role: 'mechanism' },
-]
-
+/** One step of the path. `conceptId` is the parent concept; a step may be a narrower part or one facet of it. */
 function node(
   id: string,
-  label: string,
+  conceptId: string,
   scale: VerticalBiologicalNode['scale'],
-  evidence: readonly VerticalEvidenceRef[],
-  options: Pick<VerticalBiologicalNode, 'domain' | 'representation'> = {},
+  options: Pick<VerticalBiologicalNode, 'domain' | 'representation'> & { label?: string; anatomy?: boolean } = {},
 ): VerticalBiologicalNode {
+  const concept = PARENT.nodes.get(conceptId)
+  if (!concept) throw new Error(`heart lineage step ${id} names ${conceptId}, which the concept graph does not have`)
+  const genes = (PARENT.edgesFrom.get(conceptId) ?? []).filter((edge) => edge.type === 'encoded_by').map((edge) => PARENT.nodes.get(edge.to))
   return {
     id,
-    label,
+    conceptId,
+    label: options.label ?? concept.label,
     scale,
     status: 'implemented',
     truthScope: 'reference',
-    evidence,
+    evidence: [...(options.anatomy ? [ANATOMY] : []), ...[concept, ...genes].flatMap((item) => (item ? evidenceOf(item, scale) : []))],
     domain: options.domain ?? 'cardiovascular',
     representation: options.representation,
   }
 }
 
+const RYR2 = 'pcg:ryanodine_receptor_2'
+const TNNC1 = 'pcg:troponin_c'
+
 const nodes: readonly VerticalBiologicalNode[] = [
-  node('human', 'Human', 'person', anatomyEvidence, { domain: 'whole-human' }),
-  node('cardiovascular-system', 'Cardiovascular system', 'system', anatomyEvidence),
-  node('heart', 'Heart', 'organ', anatomyEvidence, {
-    representation: { kind: '3d-reference', sourceId: 'repo:source-registry:z_anatomy' },
-  }),
-  node('left-ventricle', 'Left ventricle', 'substructure', anatomyEvidence),
-  node('lv-myocardium', 'Left-ventricular myocardium', 'tissue', [
-    ...anatomyEvidence,
-    { sourceId: 'PMID:34745372', role: 'mechanism' },
+  node('human', 'pcg:human_body', 'person', { label: 'Human', domain: 'whole-human', anatomy: true }),
+  node('cardiovascular-system', 'pcg:cardiovascular_system', 'system', { anatomy: true }),
+  node('heart', 'pcg:heart', 'organ', { anatomy: true, representation: { kind: '3d-reference', sourceId: 'repo:source-registry:z_anatomy' } }),
+  node('left-ventricle', 'pcg:left_ventricle', 'substructure', { anatomy: true }),
+  node('lv-myocardium', 'pcg:myocardium', 'tissue', { label: 'Left-ventricular myocardium', anatomy: true }),
+  node('cardiac-dyad', 'pcg:cardiac_dyad', 'microarchitecture'),
+  node('sarcomere', 'pcg:sarcomere', 'microarchitecture', { label: 'Cardiac sarcomere' }),
+  node('ventricular-cardiomyocyte', 'pcg:cardiomyocyte', 'cell', { label: 'Ventricular cardiomyocyte' }),
+  node('junctional-sarcoplasmic-reticulum', 'pcg:junctional_sarcoplasmic_reticulum', 'membrane-organelle'),
+  node('ryr2-channel-complex', RYR2, 'molecular-complex', { label: 'RyR2 calcium-release channel complex' }),
+  node('cardiac-troponin-complex', 'pcg:cardiac_troponin_complex', 'molecular-complex'),
+  node('ryr2-protein', RYR2, 'protein', { label: 'Ryanodine receptor 2 (RYR2)' }),
+  node('tnnc1-protein', TNNC1, 'protein', { label: 'Cardiac troponin C (TNNC1)' }),
+  node('calcium-induced-calcium-release', 'pcg:calcium_induced_calcium_release', 'pathway'),
+  node('thin-filament-calcium-activation', 'pcg:thin_filament_calcium_activation', 'pathway'),
+  node('cytosolic-calcium', 'pcg:cytosolic_calcium', 'metabolite-ion'),
+  ...(['ryr2', 'tnnc1'] as const).flatMap((gene) => [
+    node(`${gene}-transcript`, `pcg:gene_${gene}`, 'rna', { label: `${gene.toUpperCase()} transcript reference` }),
+    node(`${gene}-gene`, `pcg:gene_${gene}`, 'gene-regulatory', { label: `${gene.toUpperCase()} gene reference` }),
+    node(`${gene}-chromatin`, `pcg:gene_${gene}`, 'chromatin', { label: `${gene.toUpperCase()} chromatin locus reference` }),
+    node(`${gene}-dna`, `pcg:gene_${gene}`, 'dna', { label: `${gene.toUpperCase()} genomic DNA reference` }),
   ]),
-  node('cardiac-dyad', 'Cardiac dyad', 'microarchitecture', dyadEvidence),
-  node('sarcomere', 'Cardiac sarcomere', 'microarchitecture', sarcomereEvidence),
-  node('ventricular-cardiomyocyte', 'Ventricular cardiomyocyte', 'cell', [
-    ...dyadEvidence,
-    ...sarcomereEvidence,
-  ]),
-  node('junctional-sarcoplasmic-reticulum', 'Junctional sarcoplasmic reticulum', 'membrane-organelle', dyadEvidence),
-  node('ryr2-channel-complex', 'RyR2 calcium-release channel complex', 'molecular-complex', ryr2Evidence),
-  node('cardiac-troponin-complex', 'Cardiac troponin complex', 'molecular-complex', tnnc1Evidence),
-  node('ryr2-protein', 'Ryanodine receptor 2 (RYR2)', 'protein', ryr2Evidence),
-  node('tnnc1-protein', 'Cardiac troponin C (TNNC1)', 'protein', tnnc1Evidence),
-  node('calcium-induced-calcium-release', 'Calcium-induced calcium release', 'pathway', ryr2Evidence),
-  node('thin-filament-calcium-activation', 'Calcium-dependent thin-filament activation', 'pathway', tnnc1Evidence),
-  node('cytosolic-calcium', 'Cytosolic calcium', 'metabolite-ion', calciumEvidence),
-  node('ryr2-transcript', 'RYR2 transcript reference', 'rna', ryr2Evidence),
-  node('tnnc1-transcript', 'TNNC1 transcript reference', 'rna', tnnc1Evidence),
-  node('ryr2-gene', 'RYR2 gene reference', 'gene-regulatory', ryr2Evidence),
-  node('tnnc1-gene', 'TNNC1 gene reference', 'gene-regulatory', tnnc1Evidence),
-  node('ryr2-chromatin', 'RYR2 chromatin locus reference', 'chromatin', ryr2Evidence),
-  node('tnnc1-chromatin', 'TNNC1 chromatin locus reference', 'chromatin', tnnc1Evidence),
-  node('ryr2-dna', 'RYR2 genomic DNA reference', 'dna', ryr2Evidence),
-  node('tnnc1-dna', 'TNNC1 genomic DNA reference', 'dna', tnnc1Evidence),
+]
+
+/** Every source the path shows, once. */
+export const CARDIOVASCULAR_VERTICAL_EVIDENCE: readonly VerticalEvidenceRef[] = [
+  ...new Map(nodes.flatMap((item) => item.evidence).map((entry) => [entry.sourceId, entry])).values(),
 ]
 
 const requiredScalePath = [
@@ -208,14 +196,14 @@ const relations: VerticalBiologicalGraph['relations'] = [
   { from: 'tnnc1-protein', to: 'thin-filament-calcium-activation', kind: 'mechanistic' },
   { from: 'calcium-induced-calcium-release', to: 'cytosolic-calcium', kind: 'regulates' },
   { from: 'cytosolic-calcium', to: 'thin-filament-calcium-activation', kind: 'regulates' },
-  { from: 'ryr2-transcript', to: 'ryr2-protein', kind: 'encoded-by' },
-  { from: 'tnnc1-transcript', to: 'tnnc1-protein', kind: 'encoded-by' },
+  { from: 'ryr2-protein', to: 'ryr2-transcript', kind: 'encoded-by' },
+  { from: 'tnnc1-protein', to: 'tnnc1-transcript', kind: 'encoded-by' },
   { from: 'ryr2-transcript', to: 'ryr2-gene', kind: 'transcribed-from' },
   { from: 'tnnc1-transcript', to: 'tnnc1-gene', kind: 'transcribed-from' },
   { from: 'ryr2-gene', to: 'ryr2-chromatin', kind: 'located-in' },
   { from: 'tnnc1-gene', to: 'tnnc1-chromatin', kind: 'located-in' },
-  { from: 'ryr2-chromatin', to: 'ryr2-dna', kind: 'located-in' },
-  { from: 'tnnc1-chromatin', to: 'tnnc1-dna', kind: 'located-in' },
+  { from: 'ryr2-dna', to: 'ryr2-chromatin', kind: 'located-in' },
+  { from: 'tnnc1-dna', to: 'tnnc1-chromatin', kind: 'located-in' },
 ]
 
 export const CARDIOVASCULAR_VERTICAL_GRAPH: VerticalBiologicalGraph = {

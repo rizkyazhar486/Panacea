@@ -78,6 +78,7 @@ assert.equal(evidenceHref('NCBI-GENE:6262 '), null)
   if (!t.ok) throw new Error('trace failed')
   const ryr2 = t.steps.find((s) => s.node?.id === 'ryr2-protein')!
   assert.deepEqual(ryr2.evidence.map((e) => e.href), [
+    'https://pubmed.ncbi.nlm.nih.gov/11805843/',
     'https://pubmed.ncbi.nlm.nih.gov/28956314/',
     'https://pubmed.ncbi.nlm.nih.gov/32661902/',
     'https://www.ncbi.nlm.nih.gov/gene/6262',
