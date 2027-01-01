@@ -15,7 +15,7 @@ import { computeMultiscaleCoverageLedger } from '../../src/domains/body-exposure
 // 1. Urutan langkah sesuai kontrak: tubuh → sistem urinaria → ginjal → korteks/nefron → jaringan → sel → organel → molekul.
 assert.deepEqual(RENAL_PATH.map((s) => s.id), ['tubuh', 'sistem-urinaria', 'ginjal', 'korteks-nefron', 'jaringan', 'sel', 'organel', 'molekul'])
 const counts = renalPathCounts()
-assert.deepEqual(counts, { total: 8, tersedia: 5, kosong: 3 })
+assert.deepEqual(counts, { total: 8, tersedia: 6, kosong: 2 })
 for (const step of RENAL_PATH) {
   assert.ok(step.note.trim().length > 20, `${step.id}: catatan wajib`)
   assert.equal(step.truth, 'referensi', `${step.id}: jalur ini hanya referensi; pengukuran dan simulasi tidak ditampilkan sebagai langkah`)
@@ -37,6 +37,7 @@ for (const step of RENAL_PATH.filter((s) => s.action.kind === 'skala')) {
     assert.equal(renalStepForLevel(level)?.id, step.id)
   }
 }
+assert.equal(specimenFor('tissue', 'Kidney')?.id, 'tissue-kidney')
 assert.equal(specimenFor('organelle', 'Kidney')?.id, 'organelle-kidney-cortex')
 assert.equal(specimenFor('molecule', 'Kidney')?.id, 'atp')
 assert.equal(specimenFor('molecule', 'Kidney', 'hemoglobin')?.id, 'hemoglobin', 'pilihan molekul orang tetap dihormati')
@@ -47,7 +48,7 @@ assert.equal(specimenFor('tissue', null)?.id, 'tissue-liver')
 
 // 4. Aset baru cocok dengan sidik di CREDITS.
 const credits = readFileSync('public/scale/CREDITS.txt', 'utf8')
-for (const id of ['organelle-kidney-cortex', 'atp']) {
+for (const id of ['organelle-kidney-cortex', 'atp', 'tissue-pancreas', 'tissue-kidney', 'tissue-meissner']) {
   const file = `public${SPECIMENS[id].url}`
   const sha = createHash('sha256').update(readFileSync(file)).digest('hex')
   const name = file.split('/').pop() ?? ''
@@ -78,7 +79,7 @@ for (const cell of cells) {
     for (const a of cell.assets) assert.ok(existsSync(a), `${cell.system}/${cell.column}: ${a} tidak ada`)
   }
 }
-assert.equal(cells.find((c) => c.system === 'urinary' && c.column === 'jaringan')?.status, 'belum-ada')
+assert.equal(cells.find((c) => c.system === 'urinary' && c.column === 'jaringan')?.status, 'belum-teruji')
 assert.equal(cells.find((c) => c.system === 'urinary' && c.column === 'organel')?.status, 'belum-teruji')
 assert.equal(summary.counts.teruji, 0, 'tidak ada sel yang boleh disebut teruji tanpa bukti browser nyata pada SHA yang tercatat')
 assert.deepEqual(computeMultiscaleCoverageLedger().viewableSystemScale.counts, summary.counts)
