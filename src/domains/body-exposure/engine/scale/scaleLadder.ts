@@ -26,6 +26,8 @@ export interface ScaleSpecimen {
   /** Physical size of what is on screen. */
   extent: string
   relation: string
+  /** The publication that places this molecule in the organ that opens it. */
+  reference?: string
   /** Segmentation classes in a mesh specimen, in the order the legend lists them. */
   classes?: readonly string[]
   /** Classes that start switched off because they would hide the rest (the ER wraps the whole cell). */
@@ -94,6 +96,44 @@ export const SPECIMENS: Readonly<Record<string, ScaleSpecimen>> = {
     organism: 'Synthetic dodecamer', evidence: 'X-ray crystal structure, 1.9 Å (PDB 1BNA)', source: 'RCSB Protein Data Bank 1BNA', licence: 'CC0 1.0',
     extent: '≈4 nm long', relation: 'The double helix that stores every gene in the nucleus.',
   },
+  // Protein manusia yang khas untuk satu organ. Tiap entri dibuka oleh struktur di PROTEINS_BY_STRUCTURE dan
+  // `reference` adalah rujukan bahwa protein itu memang ada di organ tersebut.
+  renin: {
+    id: 'renin', name: 'Renin', label: 'Renin with the drug aliskiren in its active site', kind: 'atoms', url: '/scale/renin-2v0z.json',
+    organism: 'Human', evidence: 'X-ray crystal structure, 2.2 Å (PDB 2V0Z); one of the two copies in the crystal', source: 'RCSB Protein Data Bank 2V0Z', licence: 'CC0 1.0',
+    extent: '≈6.6 nm', relation: 'The enzyme the kidney releases into the blood when its blood flow falls; it starts the chain that raises blood pressure.',
+    reference: 'Kaur and Rout, StatPearls: Renin Angiotensin System (PMID 29261862)',
+  },
+  ace2: {
+    id: 'ace2', name: 'ACE2', label: 'ACE2, the part outside the cell', kind: 'atoms', url: '/scale/ace2-1r42.json',
+    organism: 'Human', evidence: 'X-ray crystal structure, 2.2 Å (PDB 1R42)', source: 'RCSB Protein Data Bank 1R42', licence: 'CC0 1.0',
+    extent: '≈9 nm', relation: 'An enzyme on the surface of the cells that line the air sacs of the lung and the small intestine.',
+    reference: 'Hamming et al., J Pathol 2004 (PMID 15141377)',
+  },
+  amylase: {
+    id: 'amylase', name: 'Amylase', label: 'Pancreatic alpha-amylase', kind: 'atoms', url: '/scale/amylase-1hny.json',
+    organism: 'Human', evidence: 'X-ray crystal structure, 1.8 Å (PDB 1HNY)', source: 'RCSB Protein Data Bank 1HNY', licence: 'CC0 1.0',
+    extent: '≈8 nm', relation: 'The enzyme the pancreas sends into the gut to break down starch.',
+    reference: 'Brayer et al., Protein Sci 1995 (PMID 8528071)',
+  },
+  myoglobin: {
+    id: 'myoglobin', name: 'Myoglobin', label: 'Myoglobin with its haem', kind: 'atoms', url: '/scale/myoglobin-3rgk.json',
+    organism: 'Human, laboratory variant K45R', evidence: 'X-ray crystal structure, 1.65 Å (PDB 3RGK); one residue differs from the natural protein (K45R)', source: 'RCSB Protein Data Bank 3RGK', licence: 'CC0 1.0',
+    extent: '≈5 nm', relation: 'The oxygen-binding protein inside heart muscle cells and oxidative skeletal muscle fibres.',
+    reference: 'Garry et al., Cell Mol Life Sci 2000 (PMID 10950305)',
+  },
+  crystallin: {
+    id: 'crystallin', name: 'Crystallin', label: 'AlphaB-crystallin, core domain', kind: 'atoms', url: '/scale/crystallin-2wj7.json',
+    organism: 'Human', evidence: 'X-ray crystal structure, 2.63 Å (PDB 2WJ7); one of the five copies in the crystal, core domain only', source: 'RCSB Protein Data Bank 2WJ7', licence: 'CC0 1.0',
+    extent: '≈5 nm', relation: 'A protein that keeps the other proteins of the eye lens from clumping, which would cloud it.',
+    reference: 'Sprague-Piercy et al., Annu Rev Phys Chem 2021 (PMID 33321054)',
+  },
+  lysozyme: {
+    id: 'lysozyme', name: 'Lysozyme', label: 'Lysozyme', kind: 'atoms', url: '/scale/lysozyme-1rex.json',
+    organism: 'Human', evidence: 'X-ray crystal structure, 1.5 Å (PDB 1REX)', source: 'RCSB Protein Data Bank 1REX', licence: 'CC0 1.0',
+    extent: '≈4.7 nm', relation: 'An antibacterial enzyme in tears and saliva.',
+    reference: 'Omali et al., Optom Vis Sci 2015 (PMID 26002002); Tenovuo et al., Proc Finn Dent Soc 1991 (PMID 1896432)',
+  },
   // Jalur ginjal: spesimen nyata dari korteks ginjal, atau molekul yang dibuat organel itu. Lihat renalPath.ts.
   'organelle-kidney-cortex': {
     id: 'organelle-kidney-cortex', name: 'Kidney organelles', label: 'Kidney cortex cell: mitochondria, lysosomes, peroxisomes, endosomes, nucleus, basement membrane', kind: 'mesh', url: '/scale/organelle-kidney-cortex.glb',
@@ -109,7 +149,7 @@ export const SPECIMENS: Readonly<Record<string, ScaleSpecimen>> = {
   },
 }
 
-/** Molecules offered at the molecule level, in the order shown. */
+/** Molecules every structure offers at the molecule level, in the order shown. */
 export const MOLECULE_CHOICES = ['hemoglobin', 'dna', 'actin', 'insulin', 'atp'] as const
 
 const MOLECULE_BY_STRUCTURE: readonly (readonly [RegExp, (typeof MOLECULE_CHOICES)[number]])[] = [
@@ -118,11 +158,36 @@ const MOLECULE_BY_STRUCTURE: readonly (readonly [RegExp, (typeof MOLECULE_CHOICE
   [/arter|vein|vena|aorta|blood|vessel|spleen|marrow/i, 'hemoglobin'],
 ]
 
+/** A vessel, nerve, node or duct named after an organ is not that organ. */
+const NOT_THE_ORGAN = /\b(arter(y|ies)|veins?|nerves?|nodes?|ducts?|canaliculus|plexus|ganglion|tendon|trochlea|bronch(us|i))\b/i
+
+/** Human proteins that belong to one organ, offered before the shared molecules. `opens`: shown first there, because none of the shared ones is about that organ. */
+const PROTEINS_BY_STRUCTURE: readonly { pattern: RegExp; id: string; opens: boolean }[] = [
+  { pattern: /^kidney\b/i, id: 'renin', opens: false },
+  { pattern: /^pancreas\b/i, id: 'amylase', opens: false },
+  { pattern: /\b(heart|myocardium)\b|^(left|right) (atrium|ventricle)\b|\bmuscles?\b/i, id: 'myoglobin', opens: false },
+  { pattern: /^lens\b/i, id: 'crystallin', opens: true },
+  { pattern: /\b(lacrimal|parotid|submandibular|sublingual) gland\b/i, id: 'lysozyme', opens: true },
+  { pattern: /\blobe of (left|right) lung\b|^((left|right) )?lungs?\b|^(duodenum|jejunum|ileum|small intestine)\b/i, id: 'ace2', opens: true },
+]
+
+function organProteins(structureName: string | null) {
+  if (!structureName || NOT_THE_ORGAN.test(structureName)) return []
+  return PROTEINS_BY_STRUCTURE.filter((p) => p.pattern.test(structureName))
+}
+
+/** The molecules to choose from for what the person last tapped: its own proteins, then the shared ones. */
+export function moleculeChoices(structureName: string | null): readonly string[] {
+  return [...organProteins(structureName).map((p) => p.id), ...MOLECULE_CHOICES]
+}
+
 /** The specimen shown at a level, given what the person last tapped on the body (if anything). */
 export function specimenFor(level: ScaleLevelId, structureName: string | null, moleculeChoice: string | null = null): ScaleSpecimen | null {
   // Ginjal tidak meminjam hati atau makrofag: tingkat tanpa spesimen ginjal dibiarkan kosong (lihat renalPath.ts).
+  // A molecule picked for one organ does not follow the person to an organ that does not offer it.
+  const picked = moleculeChoice && moleculeChoices(structureName).includes(moleculeChoice) ? moleculeChoice : null
   if (isRenalStructure(structureName)) {
-    const id = renalSpecimenId(level, moleculeChoice)
+    const id = renalSpecimenId(level, picked)
     return id && id in SPECIMENS ? SPECIMENS[id] : null
   }
   switch (level) {
@@ -136,7 +201,8 @@ export function specimenFor(level: ScaleLevelId, structureName: string | null, m
       return SPECIMENS.mitochondrion
     case 'molecule':
     case 'atom': {
-      if (moleculeChoice && moleculeChoice in SPECIMENS && SPECIMENS[moleculeChoice].kind === 'atoms') return SPECIMENS[moleculeChoice]
+      const own = organProteins(structureName).find((p) => p.opens)
+      if (picked || own) return SPECIMENS[picked ?? own!.id]
       const hit = structureName ? MOLECULE_BY_STRUCTURE.find(([pattern]) => pattern.test(structureName)) : undefined
       return SPECIMENS[hit ? hit[1] : 'hemoglobin']
     }

@@ -5,7 +5,7 @@
 
 import type { CSSProperties } from 'react'
 import {
-  MOLECULE_CHOICES, SCALE_LEVELS, SPECIMENS, isComputed, isReferenceModel,
+  SCALE_LEVELS, SPECIMENS, isComputed, isReferenceModel,
   type ScaleLevelId, type ScaleSpecimen,
 } from '../../engine/scale/scaleLadder'
 import { classStyle } from '../../engine/scale/regionSpecimens'
@@ -41,12 +41,14 @@ export function ScalePicker({ level, onLevel, region = null }: { level: ScaleLev
 
 interface ScaleChoicesProps {
   specimen: ScaleSpecimen
+  /** Molecule ids to offer, the selected structure's own proteins first (moleculeChoices). */
+  molecules: readonly string[]
   hiddenClasses: ReadonlySet<string>
   onToggleClass: (cls: string) => void
   onMolecule: (id: string) => void
 }
 
-export function ScaleChoices({ specimen, hiddenClasses, onToggleClass, onMolecule }: ScaleChoicesProps) {
+export function ScaleChoices({ specimen, molecules, hiddenClasses, onToggleClass, onMolecule }: ScaleChoicesProps) {
   if (specimen.kind === 'mesh') {
     return (
       <div role="group" aria-label="Show or hide" data-scale-legend style={{ display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none' }}>
@@ -66,10 +68,10 @@ export function ScaleChoices({ specimen, hiddenClasses, onToggleClass, onMolecul
   }
   return (
     <div role="radiogroup" aria-label="Molecule" data-scale-molecules style={{ display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none' }}>
-      {MOLECULE_CHOICES.map((id) => {
+      {molecules.map((id) => {
         const on = specimen.id === id
         return (
-          <button key={id} type="button" role="radio" aria-checked={on} onClick={() => onMolecule(id)} className="as-focus as-fade"
+          <button key={id} type="button" role="radio" data-molecule={id} aria-checked={on} onClick={() => onMolecule(id)} className="as-focus as-fade"
             style={{ ...chip, background: on ? 'rgba(0, 191, 99, 0.14)' : 'transparent', border: `1px solid ${on ? TONE.live : TONE.line}`, color: on ? TONE.liveText : TONE.dim }}>
             {SPECIMENS[id].name}
           </button>
@@ -86,6 +88,7 @@ export function ScaleSource({ specimen, atomStyle, latestLab }: { specimen: Scal
     ['Size on screen', specimen.extent],
     ['Source', specimen.source],
     ['Licence', specimen.licence],
+    ...(specimen.reference ? [['Found here', specimen.reference] as [string, string]] : []),
   ]
   return (
     <div data-scale-source={specimen.id} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

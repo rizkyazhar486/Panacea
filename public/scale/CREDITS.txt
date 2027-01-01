@@ -65,6 +65,66 @@ insulin-3i40.json
   fields: element, chain, residue, resSeq, atomName, xyz (centred, ångström)
   sha256: fa8ff3a356413bbaab41d618d585f7b9a5961e766ecafe27a29424b9a5005150
 
+renin-2v0z.json
+  level: Molecule/Atom
+  content: PDB 2V0Z, waters removed, altloc A; chain C of two identical copies, with the bound inhibitor aliskiren (C41); residue insertion codes kept
+  source: RCSB PDB, https://www.rcsb.org/structure/2V0Z
+  downloaded from: the wwPDB archive snapshot 20250101 (https://pdbsnapshots.s3.us-west-2.amazonaws.com), original sha256 c99cab49ef204b3e30d7d0a82d3dca782eb59d60db4b80c442446d67161a535a
+  licence: CC0 1.0
+  evidence: X-ray crystallography
+  fields: element, chain, residue, resSeq, atomName, iCode, xyz (centred, ångström)
+  sha256: be95d364efe9a79a2a2a1cdabb3afbdb353e49b5de77cb1182e5b5ae19554560
+
+ace2-1r42.json
+  level: Molecule/Atom
+  content: PDB 1R42, waters removed, altloc A; extracellular part, all chains as deposited
+  source: RCSB PDB, https://www.rcsb.org/structure/1R42
+  downloaded from: the wwPDB archive snapshot 20250101 (https://pdbsnapshots.s3.us-west-2.amazonaws.com), original sha256 f53771ba65482ac76de721ad7d02fe771087545573100aa6e9a744b4cc7bc9a7
+  licence: CC0 1.0
+  evidence: X-ray crystallography
+  fields: element, chain, residue, resSeq, atomName, xyz (centred, ångström)
+  sha256: 6adac61d1f1abc387c8995ef62f67bb3a5f1cc1e14b02fa55b76ed96644c1708
+
+amylase-1hny.json
+  level: Molecule/Atom
+  content: PDB 1HNY, waters removed, altloc A; as deposited
+  source: RCSB PDB, https://www.rcsb.org/structure/1HNY
+  downloaded from: the wwPDB archive snapshot 20250101 (https://pdbsnapshots.s3.us-west-2.amazonaws.com), original sha256 0716a375b003da324fc01b122f5aac0a0111ac519b599d7477a8d160af7b4e26
+  licence: CC0 1.0
+  evidence: X-ray crystallography
+  fields: element, chain, residue, resSeq, atomName, xyz (centred, ångström)
+  sha256: 61e0a2989b490dc82c68b73388bacd3e49000afa340754e5d6b4113c46fb5847
+
+myoglobin-3rgk.json
+  level: Molecule/Atom
+  content: PDB 3RGK, waters removed, altloc A; as deposited; the entry is the K45R laboratory variant of human myoglobin
+  source: RCSB PDB, https://www.rcsb.org/structure/3RGK
+  downloaded from: the wwPDB archive snapshot 20250101 (https://pdbsnapshots.s3.us-west-2.amazonaws.com), original sha256 5fdba6be63ee6d857f3d31cf639452ade4db527c6b14289a13b6a3aa11660f2a
+  licence: CC0 1.0
+  evidence: X-ray crystallography
+  fields: element, chain, residue, resSeq, atomName, xyz (centred, ångström)
+  sha256: a60edcabfab4ca2f28a8deaf671048339ae5cc51f540d7c2b2ecbc44196d92d9
+
+crystallin-2wj7.json
+  level: Molecule/Atom
+  content: PDB 2WJ7, waters removed, altloc A; chain A of five copies; core domain of alphaB-crystallin
+  source: RCSB PDB, https://www.rcsb.org/structure/2WJ7
+  downloaded from: the wwPDB archive snapshot 20250101 (https://pdbsnapshots.s3.us-west-2.amazonaws.com), original sha256 2c70af3ec6d782ea41258c87741ac25f9b82faf250947cd83cf10e0542435c73
+  licence: CC0 1.0
+  evidence: X-ray crystallography
+  fields: element, chain, residue, resSeq, atomName, xyz (centred, ångström)
+  sha256: c3df1c4907c241a55cc01cc0dc8293b5d518485947aa44638baa92559b2b3cc2
+
+lysozyme-1rex.json
+  level: Molecule/Atom
+  content: PDB 1REX, waters removed, altloc A; as deposited
+  source: RCSB PDB, https://www.rcsb.org/structure/1REX
+  downloaded from: the wwPDB archive snapshot 20250101 (https://pdbsnapshots.s3.us-west-2.amazonaws.com), original sha256 7923ad559f72cc572abc6392daaadb79e00a6f8269cfc8481298e50bd1b3dc3b
+  licence: CC0 1.0
+  evidence: X-ray crystallography
+  fields: element, chain, residue, resSeq, atomName, xyz (centred, ångström)
+  sha256: 033592238863808710208d0dfa18ac86818be6354bbd81d9efa201c0ecb6b652
+
 elements.json
   level: Atom
   content: 16 elements: CPK colour, van der Waals radius, configuration
