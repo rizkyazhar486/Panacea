@@ -58,6 +58,11 @@
  ],
  "hosts": {},
  "models": {
+  "start": [
+   "/logo-mark.png",
+   "/landing/body-skeleton.webp",
+   "/landing/body-muscles.webp"
+  ],
   "masuk": [
    "/logo-mark.png",
    "/landing/body-skeleton.webp",
@@ -100,7 +105,5 @@
    "/logo-mark.png"
   ]
  },
- "problems": [
-  "tanya: the screen says \"has not been sent\""
- ]
+ "problems": []
 }
