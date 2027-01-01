@@ -189,6 +189,7 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
   const [input, setInput] = useState('')
   const location = useLocation()
   const askScope = askDraftScope(store.account, activePatient.id)
+  const [history, setHistory] = useState<ChatSession[] | null>(null)
   const priorAskScope = useRef(askScope)
   useLayoutEffect(() => {
     if (priorAskScope.current !== askScope) {
@@ -209,7 +210,7 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
   useLayoutEffect(() => {
     const onSessionChange = (event: StorageEvent) => {
       if (event.key !== ASK_SESSION_KEY && event.key !== null) return
-      if (!currentAskDraftSession(askScope)) { askDraftBuffer.clear(); setInput('') }
+      if (!currentAskDraftSession(askScope)) { askDraftBuffer.clear(); setInput(''); setHistory(null) }
     }
     window.addEventListener('storage', onSessionChange)
     return () => window.removeEventListener('storage', onSessionChange)
@@ -227,8 +228,6 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
   const attachRef = useRef<HTMLDivElement>(null)
   const imageRef = useRef<HTMLInputElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
-  const [showHistory, setShowHistory] = useState(false)
-  const [history, setHistory] = useState<ChatSession[]>([])
   const [showScrollBtn, setShowScrollBtn] = useState(false)
   const [feedbackMap, setFeedbackMap] = useState<Record<string, 'up' | 'down'>>({})
   const [copiedId, setCopiedId] = useState<string | null>(null)
@@ -237,7 +236,12 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
   const rs = modeRumahSakit()
   const [salinanLama] = useState(() => (rs ? hitungSalinanLama() : 0))
 
-  useEffect(() => { setHistory(getHistory(activePatient.id)) }, [activePatient.id])
+  // Do not parse the transcript archive on startup. Drop any open archive
+  // before painting a different patient or account.
+  useLayoutEffect(() => { setHistory(null) }, [askScope, activePatient.id, rs])
+  function openHistory() {
+    if (!rs && currentAskDraftSession(askScope)) setHistory(getHistory(activePatient.id))
+  }
   useEffect(() => {
     const el = scrollRef.current
     if (!el) return
@@ -430,12 +434,21 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
   function startNewChat() {
     if (messages.length === 0) return
     const session: ChatSession = { id: uid(), title: makeTitle(messages), messages, createdAt: new Date().toISOString() }
-    const updated = [session, ...getHistory(activePatient.id)]; saveHistory(activePatient.id, updated); setHistory(updated)
-    setChat(activePatient.id, []); setShowHistory(false)
+    const updated = [session, ...getHistory(activePatient.id)]; saveHistory(activePatient.id, updated)
+    setChat(activePatient.id, []); setHistory(null)
   }
 
-  function loadSession(session: ChatSession) { setChat(activePatient.id, session.messages); setShowHistory(false) }
-  function deleteSession(sid: string, e: React.MouseEvent) { e.stopPropagation(); const updated = getHistory(activePatient.id).filter(s => s.id !== sid); saveHistory(activePatient.id, updated); setHistory(updated) }
+  function loadSession(session: ChatSession) {
+    if (!rs && currentAskDraftSession(askScope)) setChat(activePatient.id, session.messages)
+    setHistory(null)
+  }
+  function deleteSession(sid: string, e: React.MouseEvent) {
+    e.stopPropagation()
+    if (rs || !currentAskDraftSession(askScope)) { setHistory(null); return }
+    const updated = getHistory(activePatient.id).filter(s => s.id !== sid)
+    saveHistory(activePatient.id, updated)
+    setHistory(updated)
+  }
 
   const keyed = aiAvailable()
   const lastMsgIsAi = messages.length > 0 && messages[messages.length - 1].role === 'assistant'
@@ -458,7 +471,7 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
         {/* Header */}
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-black/5 px-5 py-3">
           <div className="flex items-center gap-2.5">
-            {!rs && <button onClick={() => setShowHistory(true)} title="Chat history" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-neutral-200 text-neutral-500 transition hover:border-brand hover:text-brand-dark">📜</button>}
+            {!rs && <button onClick={openHistory} title="Chat history" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-neutral-200 text-neutral-500 transition hover:border-brand hover:text-brand-dark">📜</button>}
             <IconChat className="text-brand" size={20} />
             <div>
               <div className="font-bold">Anamnesis Assistant</div>
@@ -609,13 +622,13 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
         </div>
       </Card>
 
-      {showHistory && (
+      {!rs && history && (
         <Portal>
         <div className="fixed inset-0 z-50 flex">
           <div className="w-80 max-w-[85vw] flex flex-col border-r border-neutral-200 bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-neutral-100 px-4 py-3">
               <h3 className="font-bold text-sm">📜 Chat History</h3>
-              <button onClick={() => setShowHistory(false)} className="text-neutral-500 hover:text-neutral-700 text-lg leading-none">✕</button>
+              <button onClick={() => setHistory(null)} className="text-neutral-500 hover:text-neutral-700 text-lg leading-none">✕</button>
             </div>
             <div className="flex-1 overflow-y-auto p-3 space-y-1">
               <button onClick={startNewChat} disabled={messages.length === 0} className="w-full rounded-xl border-2 border-dashed border-brand/30 px-4 py-3 text-left text-sm font-bold text-brand-dark transition hover:border-brand hover:bg-brand-50 disabled:opacity-40">➕ Save &amp; start new chat</button>
@@ -636,7 +649,7 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
               {history.length === 0 && <p className="py-10 text-center text-xs text-neutral-500">No history yet.</p>}
             </div>
           </div>
-          <div className="flex-1 bg-black/25 backdrop-blur-[2px]" onClick={() => setShowHistory(false)} />
+          <div className="flex-1 bg-black/25 backdrop-blur-[2px]" onClick={() => setHistory(null)} />
         </div>
         </Portal>
       )}
