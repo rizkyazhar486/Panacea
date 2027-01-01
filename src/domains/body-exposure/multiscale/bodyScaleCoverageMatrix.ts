@@ -83,6 +83,7 @@ const CHECKED: Partial<Record<BodySystemId, Partial<Record<BodyScaleColumn, Over
       note: 'Model rinci lambung, kandung empedu, modul gastro, dan bilier BodyParts3D 4.0 (CC BY 4.0).',
     },
     jaringan: { status: 'belum-teruji', assets: ['public/scale/tissue-liver.glb'], reference: 'tikus; umur dan jenis kelamin tidak dinyatakan di scaleLadder.ts', note: 'Jaringan hati (jrc_mus-liver).' },
+    organel: { status: 'belum-teruji', assets: ['public/scale/organelle-liver-crop267.glb'], reference: 'tikus (jrc_mus-liver-zon-1, crop267); umur dan jenis kelamin tidak dinyatakan sumber', note: 'Mitokondria (3), lisosom (4), dan peroksisom (4) hasil anotasi manual FIB-SEM hati tikus (OpenOrganelle, CC BY 4.0); bukan jaringan manusia.' },
     protein: { status: 'belum-teruji', assets: ['public/struktur/1hny.pdb'], reference: PDB_CC0_REF, note: 'Alfa-amilase pankreas manusia (PDB 1HNY, sinar-X 1,80 Å, wwPDB CC0 1.0).' },
     molekul: {
       status: 'belum-teruji',
@@ -105,6 +106,7 @@ const CHECKED: Partial<Record<BodySystemId, Partial<Record<BodyScaleColumn, Over
   },
   cardiovascular: {
     suborgan: { status: 'belum-teruji', assets: ['public/atlas/jantung-ruang.glb'], reference: BODYPARTS3D_REF, note: 'Modul ruang jantung BodyParts3D 4.0 (CC BY 4.0).' },
+    organel: { status: 'belum-teruji', assets: ['public/scale/organelle-heart-crop423.glb'], reference: 'tikus (jrc_mus-heart-1, crop423); umur dan jenis kelamin tidak dinyatakan sumber', note: '3 nukleus hasil anotasi manual FIB-SEM jantung tikus (OpenOrganelle, CC BY 4.0); bukan jaringan manusia.' },
     protein: {
       status: 'belum-teruji',
       assets: ['public/scale/hemoglobin-4hhb.json', 'public/struktur/1r42.pdb', 'public/struktur/scn5a.pdb'],

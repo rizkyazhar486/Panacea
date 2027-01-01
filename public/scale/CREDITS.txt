@@ -95,3 +95,25 @@ atp-5957.json
   evidence: computed conformer in vacuum, not an experimental structure
   built with: node scripts/bangun/sdf-ke-skala.mjs public/molecules/atp.sdf 5957 ATP <out>
   sha256: e2348e248037138e07bb8341d3992ff077c6f43573e18adb5ef723d7090eeaa5
+
+organelle-liver-crop267.glb
+  level: Organelle (digestive / hepatocyte)
+  content: jrc_mus-liver-zon-1, manual ground-truth annotation crop267: mitochondria (3), lysosomes (4), peroxisomes (4); 80 nm vertex clustering. Extent 1.6 × 1.6 × 1.6 µm.
+  tissue: mouse liver (zonal liver dataset); exact age and sex not stated in mesh metadata.
+  source: OpenOrganelle, Janelia COSEM, https://registry.opendata.aws/janelia-cosem
+  licence: CC BY 4.0
+  evidence: FIB-SEM volume EM, manual ground-truth annotation
+  built with: SEL_NM=80 node scripts/bangun/ekstrak-sel-openorganelle.mjs jrc_mus-liver-zon-1 public/scale/organelle-liver-crop267.glb 'groundtruth/crop267/mito=mito_seg:*10' 'groundtruth/crop267/lyso=lyso_seg:*10' 'groundtruth/crop267/perox=perox_seg:*10'
+  retrieved: 2026-12-22
+  sha256: 05cbeef65a2209b9d5472e6c1e55201f8bf276cb9f22527082117c76f1f239f0
+
+organelle-heart-crop423.glb
+  level: Organelle (cardiovascular / cardiac nuclei)
+  content: jrc_mus-heart-1, manual ground-truth annotation crop423: nucleus_seg (3 segments); 100 nm vertex clustering. Extent 11.3 × 12.8 × 10.0 µm.
+  tissue: mouse heart; exact age and sex not stated in mesh metadata.
+  source: OpenOrganelle, Janelia COSEM, https://registry.opendata.aws/janelia-cosem
+  licence: CC BY 4.0
+  evidence: FIB-SEM volume EM, manual ground-truth annotation
+  built with: SEL_NM=100 node scripts/bangun/ekstrak-sel-openorganelle.mjs jrc_mus-heart-1 public/scale/organelle-heart-crop423.glb 'groundtruth/crop423/nuc=nucleus_seg:1,2,3'
+  retrieved: 2026-12-22
+  sha256: ecfead2376672279c6a7caff94fc9a119076757f68133bfbfaa9d793e77a4d8b

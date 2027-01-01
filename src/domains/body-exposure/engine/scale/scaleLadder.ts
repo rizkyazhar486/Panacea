@@ -105,6 +105,18 @@ export const SPECIMENS: Readonly<Record<string, ScaleSpecimen>> = {
     organism: 'Not applicable (small molecule)', evidence: 'Computed 3D conformer (PubChem CID 5957), not an experimental structure', source: 'NCBI PubChem CID 5957', licence: 'Public domain (US Government work)',
     extent: '≈1.5 nm', relation: 'Made by mitochondria; kidney cells spend it on the transport work of filtering and reabsorbing.',
   },
+  'organelle-liver-crop267': {
+    id: 'organelle-liver-crop267', name: 'Liver organelles', label: 'Liver hepatocyte crop: mitochondria, lysosomes, peroxisomes (mouse FIB-SEM)', kind: 'mesh', url: '/scale/organelle-liver-crop267.glb',
+    organism: 'Mouse', evidence: 'FIB-SEM volume electron microscopy; manual ground-truth annotation crop267 (age/sex not stated)',
+    source: `${OPEN_ORGANELLE}, dataset jrc_mus-liver-zon-1 (crop267)`, licence: 'CC BY 4.0',
+    extent: '1.6 × 1.6 × 1.6 µm', relation: NOT_THIS_BODY, classes: ['mito_seg', 'lyso_seg', 'perox_seg'],
+  },
+  'organelle-heart-crop423': {
+    id: 'organelle-heart-crop423', name: 'Heart nuclei', label: 'Heart tissue crop: nuclei (mouse FIB-SEM)', kind: 'mesh', url: '/scale/organelle-heart-crop423.glb',
+    organism: 'Mouse', evidence: 'FIB-SEM volume electron microscopy; manual ground-truth annotation crop423 (age/sex not stated)',
+    source: `${OPEN_ORGANELLE}, dataset jrc_mus-heart-1 (crop423)`, licence: 'CC BY 4.0',
+    extent: '11.3 × 12.8 × 10.0 µm', relation: NOT_THIS_BODY, classes: ['nucleus_seg'],
+  },
 }
 
 /** Molecules offered at the molecule level, in the order shown. */
@@ -131,6 +143,8 @@ export function specimenFor(level: ScaleLevelId, structureName: string | null, m
     case 'cell':
       return SPECIMENS['cell-macrophage']
     case 'organelle':
+      if (structureName && /liver|hepat|gallbladder|bile|stomach|intestin|colon|pancrea/i.test(structureName)) return SPECIMENS['organelle-liver-crop267']
+      if (structureName && /heart|cardi|myocard|atrium|ventricle|aorta|coronar/i.test(structureName)) return SPECIMENS['organelle-heart-crop423']
       return SPECIMENS.mitochondrion
     case 'molecule':
     case 'atom': {
