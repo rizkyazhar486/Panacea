@@ -5,7 +5,7 @@
     "abstract": "The record matches and the abstract was read.",
     "text": "The cited chapters were read."
   },
-  "limit": "An AI agent did these checks. PanaceaMed's founder, a medical doctor, read two lists of definitions and answered \"Sudah benar\" (they are correct): on 2026-12-31 the 53 that the organ systems slice then held, and on 2027-01-01 the five added that day (beta-1 adrenergic receptor, MYH7, CFTR, HMG-CoA reductase, dendritic cell). He did not check the references. No clinician has reviewed the other concept texts, including the 23 added later on 2027-01-01 for the multiscale verticals.",
+  "limit": "An AI agent did these checks. PanaceaMed's founder, a medical doctor, read three lists of definitions and answered \"Sudah benar\" (they are correct): on 2026-12-31 the 53 that the organ systems slice then held, and on 2027-01-01 the five added that day (beta-1 adrenergic receptor, MYH7, CFTR, HMG-CoA reductase, dendritic cell) and the 23 added for the multiscale verticals. He did not check the references. No clinician has reviewed the other concept texts.",
   "references": {
     "ref:openstax-ap2e": {
       "level": "text",
