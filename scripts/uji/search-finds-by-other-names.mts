@@ -36,6 +36,15 @@ const NEVER: [string, RegExp][] = [
 ]
 for (const [q, bad] of NEVER) for (const h of cari(q, 200)) assert.ok(!bad.test(h.judul.toLowerCase()) || h.ringkas.toLowerCase().includes(q) || h.judul.toLowerCase().includes(q), `"${q}" must not suggest "${h.judul}"`)
 
+// A name that is still being typed already leads there, and a finished name is not widened to longer ones.
+for (const q of ['hypert', 'hyperten', 'hypertensio']) assert.ok(titles(q).includes('hipertensi esensial'), `"${q}" must already find hypertension`)
+for (const q of ['append', 'migrain', 'heart fail', 'chickenp', 'schizo']) assert.ok(titles(q).length, `"${q}" ends in "no results" while it is being typed`)
+assert.deepEqual(titles('hyp').filter((t) => t.startsWith('hipertensi')), [], 'three letters are too few to guess a disease')
+assert.deepEqual(titles('zzzzqq'), [])
+// The box says it is searching until the index, people and hashtags have answered.
+const box = readFileSync(new URL('../../src/components/layout/PencarianGlobal.tsx', import.meta.url), 'utf8')
+assert.match(box, /masihMencari \? 'Searching…' : <>No matching results/)
+
 // What was typed still wins over a pairing.
 const gout = cari('gout', 50); assert.match(gout[0].judul.toLowerCase(), /gout/)
 // The first screen must not download the table: it is loaded with the index, when the box opens.

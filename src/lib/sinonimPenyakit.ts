@@ -359,6 +359,16 @@ export function sinonimUntuk(ketikan: string): string[] {
 }
 
 /**
+ * Names that the person is still typing: "hypert" already leads where "hypertension" leads. Only from the start of a name,
+ * from four letters, and never once the typed text is itself a full name.
+ */
+export function sinonimSedangDiketik(ketikan: string): string[] {
+  const q = ketikan.toLowerCase().trimStart()
+  if (q.trim().length < 4 || q.trim() in SINONIM_PENYAKIT) return []
+  return [...new Set(Object.entries(SINONIM_PENYAKIT).flatMap(([kata, padanan]) => (kata.startsWith(q) ? padanan : [])))]
+}
+
+/**
  * Apakah `q` mengandung `kata` SEBAGAI KATA UTUH, bukan sekadar potongan huruf.
  *
  * CACAT YANG MELAHIRKAN FUNGSI INI. Pencocokannya semula `q.includes(kata)` —

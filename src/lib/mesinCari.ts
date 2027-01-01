@@ -51,6 +51,7 @@ let indeks: Butir[] | null = null
 let sedangMembangun: Promise<Butir[]> | null = null
 /** English and everyday disease names; loaded together with the index, never with the first screen. */
 let namaLain: (ketikan: string) => string[] = () => []
+let namaSetengah: (ketikan: string) => string[] = () => []
 
 /** Kata kunci yang menandai sebuah halaman sebagai kalkulator/skor. */
 const PENANDA_HITUNG = /skor|score|kalkulator|calculator|kriteria|rule|index|indeks|gradient|clearance|osmolality|calcium/i
@@ -91,6 +92,7 @@ async function bangun(): Promise<Butir[]> {
     import('./sinonimPenyakit'),
   ])
   namaLain = sinonim.sinonimUntuk
+  namaSetengah = sinonim.sinonimSedangDiketik
   const { KALKULATOR_KLINIS } = await import('./daftarKalkulatorKlinis')
 
   const out: Butir[] = []
@@ -198,6 +200,7 @@ export function cari(kata: string, batas = 40): Hasil[] {
   const q = kata.toLowerCase().trim()
   if (!indeks || q.length < 2) return []
   const lain = namaLain(q).map((n) => polaNama(n.toLowerCase()))
+  const setengah = namaSetengah(kata).map((n) => polaNama(n.toLowerCase()))
 
   const hasil: Hasil[] = []
   for (const b of indeks) {
@@ -207,6 +210,7 @@ export function cari(kata: string, batas = 40): Hasil[] {
     else if (judul.startsWith(q)) skor = 80
     else if (judul.includes(q)) skor = 60
     else if (b.jenis !== 'fitur' && lain.some((p) => p.test(judul))) skor = 50
+    else if (b.jenis !== 'fitur' && setengah.some((p) => p.test(judul))) skor = 40
     else if (b.cari.includes(q)) skor = 30
     if (!skor) continue
     // Judul yang lebih pendek didahulukan pada skor yang sama: "Asma" sebelum

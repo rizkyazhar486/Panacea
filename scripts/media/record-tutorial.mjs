@@ -17,7 +17,7 @@ const PHONE = { x: 188, y: 64, w: 704, h: 1520, r: 56 } // 390x844 shown at 1.8x
 mkdirSync(`${OUT}/frames`, { recursive: true })
 
 const CHAPTERS = [
-  { id: 'masuk', title: 'Masuk', text: 'Tekan Masuk, lalu pakai Google atau kode yang dikirim ke email Anda.' },
+  { id: 'masuk', title: 'Masuk', text: 'Tekan Masuk, isi email, setujui ketentuan, lalu masukkan kode yang dikirim ke email Anda.' },
   { id: 'home', title: 'Home', text: 'Mulai dari sini: ringkasan hari ini dan jalan pintas ke semua bagian.' },
   { id: 'cari', title: 'Cari apa saja', text: 'Ketik fitur, penyakit atau obat, lalu buka hasilnya.' },
   { id: 'body', title: 'Body', text: 'Jelajahi tubuh manusia 3D, dari sistem organ sampai detailnya.', credit: 'Model anatomi: Z-Anatomy / BodyParts3D, CC BY-SA 4.0' },
@@ -57,8 +57,8 @@ function watch(ctx) {
     if (/icrp_|pediatric_/i.test(p)) report.problems.push(`${current}: loaded ${p}, which is not cleared for redistribution`)
   })
 }
-async function phone(who, role) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1.8, hasTouch: true, isMobile: true, locale: 'id-ID', timezoneId: 'Asia/Jakarta', colorScheme: 'light' })
+async function phone(who, role, screen = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1.8 }) {
+  const ctx = await browser.newContext({ ...screen, hasTouch: true, isMobile: true, locale: 'id-ID', timezoneId: 'Asia/Jakarta', colorScheme: 'light' })
   watch(ctx)
   if (who) await ctx.addInitScript(([session, token]) => {
     if (location.origin === 'null') return
@@ -82,9 +82,9 @@ async function scroll(page, distance, seconds = 1.6) {
   const n = Math.round(seconds * FPS); const from = await page.evaluate(() => scrollY)
   for (let i = 1; i <= n; i++) { await page.evaluate((y) => scrollTo({ top: y, behavior: 'instant' }), from + distance * ease(i / n)); await frame(page) }
 }
-async function tap(page, target, { after = 1500 } = {}) {
+async function tap(page, target, { after = 1500, keep = false } = {}) {
   await target.waitFor({ state: 'visible', timeout: 30000 })
-  await target.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  if (!keep) await target.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
   await page.waitForTimeout(400)
   const b = await target.boundingBox()
   for (let i = 0; i < 12; i++) {
@@ -99,7 +99,16 @@ async function tap(page, target, { after = 1500 } = {}) {
   await target.click({ timeout: 15000 })
   await settle(page, after)
 }
-async function type(page, field, text) { for (let i = 1; i <= text.length; i++) { await field.fill(text.slice(0, i)); await frame(page, 0.07) } }
+const press = (page, target) => tap(page, target, { after: 500, keep: true }) // stays where the page is
+async function type(page, field, text) {
+  for (let i = 1; i <= text.length; i++) {
+    await field.fill(text.slice(0, i))
+    // A half-typed word must not show an answer that only holds for a moment.
+    await page.waitForFunction((re) => !new RegExp(re).test(document.body.innerText), 'No matching results|Searching…', { timeout: 20000 })
+      .catch(() => report.problems.push(`${current}: "${text.slice(0, i)}" finds nothing`))
+    await frame(page, 0.07)
+  }
+}
 async function go(page, hash) {
   await page.goto('about:blank'); await page.goto(APP + hash, { waitUntil: 'domcontentloaded', timeout: 90000 })
   await page.getByRole('button', { name: 'Notifications' }).first().waitFor({ timeout: 60000 }); await settle(page, 2500)
@@ -118,7 +127,20 @@ async function signIn(page, email) {
   await page.getByRole('button', { name: /Masuk|Lanjut/ }).last().click()
   await page.getByRole('button', { name: 'Notifications' }).first().waitFor({ timeout: 60000 }); await settle(page, 2000)
 }
-const guest = await phone(); const p = await phone(); const d = await phone(doctor, 'dokter')
+// The sign-in chapter uses a small phone. This machine has no mail key, so the email-code box that the live site shows is
+// switched on here and the "code sent" answer is given locally: no mail leaves, and the screen is the app's own.
+const guest = await phone(null, null, { viewport: { width: 320, height: 692 }, deviceScaleFactor: 2.19375 })
+const onlyApi = (path) => (u) => u.origin === new URL(API).origin && u.pathname === path
+await guest.route(onlyApi('/api/health'), async (route) => {
+  if (route.request().method() === 'OPTIONS') return route.continue()
+  const response = await route.fetch(); const body = await response.json()
+  return route.fulfill({ response, json: { ...body, features: { ...body.features, otpEmail: true } } })
+})
+await guest.route(onlyApi('/api/auth/otp/email/start'), (route) => route.request().method() === 'OPTIONS' ? route.continue() : route.fulfill({
+  status: 200, json: { ok: true, email: 'pengguna-contoh@example.com' },
+  headers: { 'access-control-allow-origin': new URL(APP).origin, 'access-control-allow-credentials': 'true' },
+}))
+ const p = await phone(); const d = await phone(doctor, 'dokter')
 await signIn(p, patient.user.email)
 // A screen that contradicts its caption must not end up in the video.
 const CONTRADICTS = /No matching results|has not been sent|No medical record yet|could not be loaded|Something went wrong|Page not found/
@@ -126,12 +148,28 @@ const PLAY = {
   async masuk() {
     await guest.goto(APP + '#/', { waitUntil: 'domcontentloaded', timeout: 90000 }); await settle(guest, 3000)
     await frame(guest, 1.4)
-    await tap(guest, guest.getByRole('button', { name: /^Masuk( \/ Daftar Gratis)?$/ }).first(), { after: 2500 }); await frame(guest, 2)
+    await tap(guest, guest.getByRole('button', { name: /^Masuk( \/ Daftar Gratis)?$/ }).first(), { after: 2500 })
+    const email = guest.getByPlaceholder('nama@email.com')
+    // Google's own button loads only on the live address, so the chapter is framed on signing in by email: room is made
+    // below the form, as a phone keyboard does, and the form is scrolled up.
+    await guest.getByText('atau masuk dengan email').evaluate((el) => {
+      let box = el.parentElement
+      while (box && box !== document.body && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement
+      const room = document.createElement('div'); room.style.cssText = 'height:700px;flex:none'; (box ?? document.body).append(room)
+      el.style.scrollMarginTop = '28px'; el.scrollIntoView({ block: 'start', behavior: 'instant' })
+    })
+    await guest.waitForTimeout(500)
+    const steady = async () => { const b = await guest.getByText('Muat ulang Google Sign-In').boundingBox().catch(() => null); if (b && b.y + b.height > 0) throw new Error(`the Google fallback is in view at y=${Math.round(b.y)}`) }
+    await steady(); await frame(guest, 0.8)
+    await type(guest, email, 'pengguna-contoh@example.com'); await frame(guest, 0.3)
+    await press(guest, guest.getByRole('checkbox')); await press(guest, guest.getByRole('button', { name: 'Kirim Kode OTP ke Email' }))
+    const code = guest.getByLabel('Kode OTP 6 digit'); await code.waitFor({ timeout: 15000 }); await guest.waitForTimeout(500)
+    await steady(); await frame(guest, 0.8); await type(guest, code, '123456'); await frame(guest, 1.6); await steady()
   },
   async home() { await go(p, '#/'); await frame(p, 1.2); await scroll(p, 620, 2); await frame(p, 1) },
   async cari() {
     await go(p, '#/'); await tap(p, p.getByRole('button', { name: /Search features, people/ }).first())
-    const field = p.getByRole('dialog', { name: 'Search' }).locator('input').first()
+    const field = p.getByRole('dialog', { name: 'Search' }).locator('input').first(); await settle(p, 1500)
     await type(p, field, 'hypertension'); await settle(p, 1500); await frame(p, 2)
   },
   async body() {
