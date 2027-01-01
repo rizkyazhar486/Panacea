@@ -4,7 +4,7 @@
 // These shells arrange what they are given. They own only what is purely about layout: the sheet's drag
 // gesture and the measured height it snaps within.
 
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { nextSnap, sheetHeight, snapAfterDrag, type SheetSnap } from '../../engine/atlas-stage/sheetSnap'
 import type { AtlasPlateMode } from '../../engine/atlas-stage/stageLayers'
 import { AtlasSpatialControlsHost } from '../../../../lib/interaction/atlasSpatialControlsHost'
@@ -186,9 +186,13 @@ export interface PhoneStageProps extends StageSlots {
   onSheet: (next: SheetSnap) => void
   /** The seven depths as a row of words under the body: the one control the simple stage keeps. */
   depthWords: ReactNode
+  /** Changes with the place and level on show; the sheet then starts at its top again. */
+  sheetTopic: string
 }
 
-export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, referenceChip, tabs, inspectorHeader, inspectorBody, simulation, scaleControl, nodeBar, nodeNav, overviewMap, nodeFacts, overlay, resetButton, depthBadge, peekTitle, peekAction, sheet, onSheet, depthWords }: PhoneStageProps) {
+export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, referenceChip, tabs, inspectorHeader, inspectorBody, simulation, scaleControl, nodeBar, nodeNav, overviewMap, nodeFacts, overlay, resetButton, depthBadge, peekTitle, peekAction, sheet, onSheet, depthWords, sheetTopic }: PhoneStageProps) {
+  const sheetBodyRef = useRef<HTMLDivElement | null>(null)
+  useLayoutEffect(() => { if (sheetBodyRef.current) sheetBodyRef.current.scrollTop = 0 }, [sheetTopic])
   // Simple by default: the body, its name when tapped, and the depth words. Everything else waits behind "More".
   const [more, setMore] = useState(false)
   const [spatialHost, setSpatialHost] = useState<HTMLDivElement | null>(null)
@@ -312,7 +316,7 @@ export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, re
             </div>
             {/* A peeking sheet is only its header; its content is not rendered, so nothing invisible is focusable. */}
             {sheet !== 'peek' && (
-              <div className="as-panel-scroll" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '4px 14px 20px', display: 'flex', flexDirection: 'column', gap: 14, borderTop: `1px solid ${TONE.line}` }}>
+              <div ref={sheetBodyRef} className="as-panel-scroll" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowAnchor: 'none', padding: '4px 14px 20px', display: 'flex', flexDirection: 'column', gap: 14, borderTop: `1px solid ${TONE.line}` }}>
                 {nodeFacts && <div style={{ paddingTop: 12 }}>{nodeFacts}</div>}
                 <div style={{ paddingTop: 12 }}>{inspectorHeader}</div>
                 {inspectorBody}

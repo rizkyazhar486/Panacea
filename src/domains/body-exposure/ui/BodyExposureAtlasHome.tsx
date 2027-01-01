@@ -674,6 +674,7 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
   return (
     <PhoneStage
       {...stageSlots}
+      sheetTopic={`${node.id}:${scale}`}
       sheet={sheet}
       onSheet={setSheet}
       resetButton={resetButton}
