@@ -105,7 +105,21 @@ async function go(page, hash) {
   await page.getByRole('button', { name: 'Notifications' }).first().waitFor({ timeout: 60000 }); await settle(page, 2500)
 }
 
-const guest = await phone(); const p = await phone(patient, 'pasien'); const d = await phone(doctor, 'dokter')
+// The patient signs in through the login screen, off camera. Only a real login creates the person's own patient
+// record; an injected session has none, and Ask Panacea then rightly refuses to pass the question on.
+async function signIn(page, email) {
+  await page.addInitScript(() => {
+    if (location.origin === 'null') return
+    localStorage.setItem('panacea_onboarded_v1', '1'); localStorage.setItem('panacea_assessment_prompt_v1', '1')
+  })
+  await page.goto(APP + '#/', { waitUntil: 'domcontentloaded', timeout: 90000 })
+  await page.getByRole('button', { name: /^Masuk( \/ Daftar Gratis)?$/ }).first().click({ timeout: 60000 })
+  await page.getByPlaceholder('nama@email.com').fill(email); await page.getByRole('checkbox').check()
+  await page.getByRole('button', { name: /Masuk|Lanjut/ }).last().click()
+  await page.getByRole('button', { name: 'Notifications' }).first().waitFor({ timeout: 60000 }); await settle(page, 2000)
+}
+const guest = await phone(); const p = await phone(); const d = await phone(doctor, 'dokter')
+await signIn(p, patient.user.email)
 // A screen that contradicts its caption must not end up in the video.
 const CONTRADICTS = /No matching results|has not been sent|No medical record yet|could not be loaded|Something went wrong|Page not found/
 const PLAY = {
@@ -138,7 +152,9 @@ const PLAY = {
     await go(p, '#/?t=for-you')
     const ask = p.getByRole('region', { name: 'Ask Panacea', exact: true }); const field = ask.getByRole('textbox', { name: 'Ask Panacea' })
     await field.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' })); await p.waitForTimeout(500)
-    await type(p, field, 'How can I sleep better?'); await frame(p, 0.5); await field.press('Enter'); await settle(p, 3000); await frame(p, 2.2)
+    await type(p, field, 'How can I sleep better?'); await frame(p, 0.5); await field.press('Enter')
+    await p.waitForFunction(() => location.hash.split('?')[0] === '#/chatbot' && [...document.querySelectorAll('textarea')].some((t) => t.value === 'How can I sleep better?'), null, { timeout: 60000 })
+    await settle(p, 2500); await frame(p, 2.2)
   },
   async clinical() { await go(p, '#/clinical-hub'); await frame(p, 1.2); await scroll(p, 620, 2); await frame(p, 1) },
   async hitung() { await go(p, '#/clinical-calculators'); await frame(p, 1.4); await scroll(p, 560, 1.8); await frame(p, 1.2) },
