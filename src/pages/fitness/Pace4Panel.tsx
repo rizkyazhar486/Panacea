@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { RunReview } from './RunReview'
+import { RunDelta } from '../../components/fitness/RunDelta'
+import { latestRunPair } from '../../domains/personal-health/engine/workout/runDelta'
 import { Link } from 'react-router-dom'
 import { Card, SectionTitle } from '../../components/ui'
 import { IconRun } from '../../components/icons'
@@ -70,6 +72,12 @@ export function Pace4Panel() {
   }, [account, state.gpsActivities, rev, pairing])
 
   const nowMs = useMemo(() => Date.now(), [workouts])
+  // Apple Health runs only: two latest with the same name, compared by RunDelta's rules.
+  const runPair = useMemo(() => {
+    void rev
+    if (!account || !matchesPersonalHealthAccount(readPersonalHealthStorageScope(), account)) return null
+    return latestRunPair(getWorkouts(), nowMs)
+  }, [account, rev, nowMs])
   const autoKm = useMemo(() => autoTargetKm(workouts, nowMs), [workouts, nowMs])
   const targetKm = chosenKm ?? autoKm
   const status = useMemo(() => pace4Status(workouts, targetKm, nowMs), [workouts, targetKm, nowMs])
@@ -118,6 +126,13 @@ export function Pace4Panel() {
       )}
 
       <RunReview key={JSON.stringify([sessionKey, lastRun?.id])} workouts={reviewWorkouts} last={lastRun} />
+
+      {runPair && (
+        <Card className="!p-4">
+          <div className="text-[10px] font-black uppercase tracking-[.16em] text-neutral-400">Apple Health runs</div>
+          <RunDelta key={JSON.stringify([sessionKey, runPair[0].id, runPair[1].id])} latest={runPair[0]} previous={runPair[1]} />
+        </Card>
+      )}
 
       {status && (
         <Card className="!p-4">

@@ -31,6 +31,18 @@ export const CLINICAL_CITATION_LEDGER = Object.freeze({
     evidenceLevel: 'STANDARD_ONTOLOGY',
     domain: 'HEMODYNAMIC_PULSEOLOGY'
   }),
+  'WHO-ICD11-TM1-SF50': Object.freeze({
+    id: 'WHO-ICD11-TM1-SF50',
+    source: 'WHO ICD-11 TM1 Code SF50–SF5S Canonical Radial Pulse Ontology',
+    evidenceLevel: 'UNVERIFIED_REFERENCE',
+    domain: 'HEMODYNAMIC_PULSEOLOGY',
+  }),
+  'Z-ANATOMY-TA2-SNOMED-2024': Object.freeze({
+    id: 'Z-ANATOMY-TA2-SNOMED-2024',
+    source: 'Z-Anatomy Open-Source TA2 / SNOMED-CT Multiscale Hierarchies',
+    evidenceLevel: 'UNVERIFIED_REFERENCE',
+    domain: 'SPATIAL_ANATOMY_3D',
+  }),
   'BUHLMANN-ZHL16C-1995': Object.freeze({
     id: 'BUHLMANN-ZHL16C-1995',
     source: 'Bühlmann Tauchmedizin ZHL-16C Multi-Compartment Inert Gas Decompression Model',
@@ -38,6 +50,28 @@ export const CLINICAL_CITATION_LEDGER = Object.freeze({
     domain: 'HYPERBARIC_MEDICINE'
   })
 });
+
+// Restored simulation fixtures from de698f7ba. No patient geometry or treatment authority.
+export const Z_ANATOMY_HIERARCHY_BVH = Object.freeze([
+  Object.freeze({
+    nodeId: 'cor_left_ventricle',
+    indonesianName: 'Ventrikel Kiri Jantung',
+    latinName: 'Ventriculus sinister',
+    ta2Code: 'A12.1.04.001',
+    snomedCode: '87878005',
+    min: [-12, -12, 22],
+    max: [12, 12, 48],
+  }),
+  Object.freeze({
+    nodeId: 'arteria_radialis_cunkou',
+    indonesianName: 'Arteri Radialis Pergelangan',
+    latinName: 'Arteria radialis',
+    ta2Code: 'A12.2.09.027',
+    snomedCode: '45631007',
+    min: [-4, -4, 4],
+    max: [4, 4, 14],
+  }),
+]);
 
 export function evaluateWave61To64EpistemicClaimGuard(payload = {}) {
   const {
@@ -154,6 +188,50 @@ export function evaluateWave69To75JknAndInSilicoTwin(payload = {}) {
   });
 }
 
+export function evaluateLayer3ThtOphthoStewardship(payload = {}) {
+  const {
+    airConductionDb = 48,
+    boneConductionDb = 16,
+    rinneNegative = true,
+    weberLateralizesTo = 'affected_ear',
+    snellenDenominator = 24,
+    sledai2kScore = 10,
+    ifnHigh = true,
+  } = payload;
+
+  const airBoneGapDb = Number((airConductionDb - boneConductionDb).toFixed(1));
+  const conductiveHearingLoss = airBoneGapDb >= 15 && rinneNegative && weberLateralizesTo === 'affected_ear';
+  const logMarAcuity = Number(Math.log10(Math.max(6, snellenDenominator) / 6).toFixed(2));
+  const anifrolumabRegimen =
+    sledai2kScore >= 6 && ifnHigh
+      ? 'ANIFROLUMAB_300MG_IV_Q4W_PLUS_STEROID_TAPER_ELIGIBLE'
+      : 'STANDARD_MAINTENANCE';
+
+  return Object.freeze({
+    truthClass: 'SIMULATED_HYPOTHESIS',
+    clinicalUseAllowed: false,
+    clinicallyReviewed: false,
+    requiresHumanPhysicianSignoff: true,
+    airBoneGapDb,
+    conductiveHearingLoss,
+    logMarAcuity,
+    anifrolumabRegimen,
+  });
+}
+
+export function traverseZAnatomyHierarchyBvh(rayOrigin = [0, 0, 0], rayDir = [0, 0, 1]) {
+  const bvhHit = tandemWave60.raycastBvhKayKajiyaSlab(rayOrigin, rayDir, Z_ANATOMY_HIERARCHY_BVH);
+  const matched = Z_ANATOMY_HIERARCHY_BVH.find((n) => n.nodeId === bvhHit.nodeId) ?? null;
+  return Object.freeze({
+    truthClass: 'SIMULATED_HYPOTHESIS',
+    clinicalUseAllowed: false,
+    clinicallyReviewed: false,
+    requiresHumanPhysicianSignoff: true,
+    bvhHit,
+    matchedStructure: matched,
+  });
+}
+
 export function runPanaceaMedSovereignEndToEndOrchestrator(payload = {}) {
   const startNs = process.hrtime.bigint();
   const wave60Tandem = tandemWave60.runPanaceaMedNextGenTandemOrchestrator(payload.wave60);
@@ -161,6 +239,7 @@ export function runPanaceaMedSovereignEndToEndOrchestrator(payload = {}) {
   const wave65Cockpit = handleWave65To68SovereignCockpitGateway({ method: 'GET', path: '/api/v2/nextgen/telemetry' });
   const wave69JknTwin = evaluateWave69To75JknAndInSilicoTwin(payload.wave69);
 
+  const zAnatomyBvh = traverseZAnatomyHierarchyBvh();
   const masterSeal = crypto
     .createHash('sha256')
     .update(
@@ -176,6 +255,9 @@ export function runPanaceaMedSovereignEndToEndOrchestrator(payload = {}) {
   const elapsedMs = Number(process.hrtime.bigint() - startNs) / 1e6;
 
   return Object.freeze({
+    zAnatomyBvh,
+    clinicallyReviewed: false,
+    requiresHumanPhysicianSignoff: true,
     sovereignVersion: 'PANACEAMED_SOVEREIGN_WAVES_21_TO_80_V1',
     executionDurationMs: Number(elapsedMs.toFixed(4)),
     wave60Tandem,
