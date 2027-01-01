@@ -89,6 +89,9 @@ export function PencarianGlobal({ buka, tutup }: { buka: boolean; tutup: () => v
      kehilangan tempat yang sedang dibaca. Satu kotak, tanpa pindah halaman. */
   const [isi, setIsi] = useState<Hasil[]>([])
   const [jumlahIndeks, setJumlahIndeks] = useState(0)
+  // "No matching results" is only true once the index, people and hashtags have all answered for this text.
+  const [indeksSelesai, setIndeksSelesai] = useState(false)
+  const [dijawab, setDijawab] = useState({ orang: '', tagar: '' })
   const kotak = useRef<HTMLInputElement>(null)
 
   // Indeks isi dibangun saat kotak DIBUKA, bukan saat aplikasi dimuat: berkas
@@ -97,7 +100,7 @@ export function PencarianGlobal({ buka, tutup }: { buka: boolean; tutup: () => v
   useEffect(() => {
     if (!buka) return
     let batal = false
-    void siapkanIndeks().then((n) => { if (!batal) setJumlahIndeks(n) })
+    void siapkanIndeks().then((n) => { if (!batal) setJumlahIndeks(n) }).catch(() => {}).finally(() => { if (!batal) setIndeksSelesai(true) })
     return () => { batal = true }
   }, [buka])
 
@@ -142,6 +145,7 @@ export function PencarianGlobal({ buka, tutup }: { buka: boolean; tutup: () => v
     let batal = false
     const id = setTimeout(() => {
       void api.cariOrang(t).then((r) => { if (!batal) setOrang(r) }).catch(() => { if (!batal) { setOrang([]); setOrangGagal(true) } })
+        .finally(() => { if (!batal) setDijawab((d) => ({ ...d, orang: t })) })
     }, 250)
     return () => { batal = true; clearTimeout(id) }
   }, [q, buka])
@@ -168,6 +172,7 @@ export function PencarianGlobal({ buka, tutup }: { buka: boolean; tutup: () => v
           .sort((a, b) => b[1] - a[1]).slice(0, 6)
           .map(([tag, jumlah]) => ({ tag, jumlah })))
       }).catch(() => { if (!batal) { setHashtags([]); setTagarGagal(true) } })
+        .finally(() => { if (!batal) setDijawab((d) => ({ ...d, tagar: t })) })
     }, 300)
     return () => { batal = true; clearTimeout(id) }
   }, [q, buka])
@@ -282,6 +287,11 @@ export function PencarianGlobal({ buka, tutup }: { buka: boolean; tutup: () => v
     }
     return { datar: [...perJenis.values()].flat(), perJenis }
   }, [filterKategori, isiNonFitur])
+
+  const teks = q.trim()
+  const teksTagar = teks.replace(/^#/, '')
+  const masihMencari = !indeksSelesai || !katalog || (backendEnabled
+    && ((teks.length >= 2 && dijawab.orang !== teks) || (teksTagar.length >= 1 && dijawab.tagar !== teksTagar)))
 
   const semua = useMemo(() => [
     ...aksiTampil.map((a) => ({ jenis: 'aksi' as const, kunci: a.id, ke: '', a })),
@@ -474,8 +484,8 @@ export function PencarianGlobal({ buka, tutup }: { buka: boolean; tutup: () => v
             )}
 
             {q.trim() && semua.length === 0 && (
-              <p className="px-3 py-8 text-center text-[13px] text-slate-500 dark:text-slate-400">
-                No matching results for &ldquo;{q}&rdquo;.
+              <p role="status" className="px-3 py-8 text-center text-[13px] text-slate-500 dark:text-slate-400">
+                {masihMencari ? 'Searching…' : <>No matching results for &ldquo;{q}&rdquo;.</>}
               </p>
             )}
 
