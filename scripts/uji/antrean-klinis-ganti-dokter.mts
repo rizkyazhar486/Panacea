@@ -9,18 +9,13 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { build } from 'esbuild'
 
 const simpan = new Map<string, string>()
-Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
-  getItem: (k: string) => simpan.get(k) ?? null, setItem: (k: string, v: string) => void simpan.set(k, String(v)),
-  removeItem: (k: string) => void simpan.delete(k), key: (i: number) => [...simpan.keys()][i] ?? null, get length() { return simpan.size },
-} })
 // Browser sungguhan selalu punya sessionStorage; tanpa itu brankas data per akun (#3559) menolak pergantian akun.
-const sementara = new Map<string, string>()
-Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, value: {
-  getItem: (k: string) => sementara.get(k) ?? null, setItem: (k: string, v: string) => void sementara.set(k, String(v)),
-  removeItem: (k: string) => void sementara.delete(k), key: (i: number) => [...sementara.keys()][i] ?? null, get length() { return sementara.size },
+for (const [nama, m] of [['localStorage', simpan], ['sessionStorage', new Map<string, string>()]] as const) Object.defineProperty(globalThis, nama, { configurable: true, value: {
+  getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, String(v)),
+  removeItem: (k: string) => void m.delete(k), key: (i: number) => [...m.keys()][i] ?? null, get length() { return m.size },
 } })
 const out = await build({
-  stdin: { contents: "export { StoreProvider, useStore, kurasSinkronKlinis, kirimCatatanTertahan, dataServerPenulis } from './src/lib/store.tsx'; export { setAuthToken } from './src/lib/api.ts'; export { akhiriSesiRs } from './src/lib/governance/penjagaPenyimpananRs.ts'", resolveDir: process.cwd(), loader: 'ts' },
+  stdin: { contents: "export { StoreProvider, useStore, kurasSinkronKlinis } from './src/lib/store.tsx'; export { kirimCatatanTertahan, dataServerPenulis } from './src/components/clinical/CatatanTertahan.tsx'; export { setAuthToken } from './src/lib/api.ts'; export { akhiriSesiRs } from './src/lib/governance/penjagaPenyimpananRs.ts'", resolveDir: process.cwd(), loader: 'ts' },
   bundle: true, write: false, format: 'esm', platform: 'node', jsx: 'automatic', external: ['react', 'react/jsx-runtime', 'react-dom'],
   define: { 'import.meta.env': '{"VITE_API_URL":"http://127.0.0.1:1"}' }, loader: { '.css': 'empty', '.png': 'empty', '.svg': 'empty' }, logLevel: 'silent',
 })

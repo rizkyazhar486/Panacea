@@ -1,7 +1,19 @@
 import { useEffect, useState } from 'react'
-import { daftarTertahan, PERISTIWA_SINKRON, type JenisOperasi, type OperasiKlinis } from '../../lib/antreanKlinis'
-import { isiTerbaca, peringatanKirim, type DataServer } from '../../domains/offline-care/model/heldClinicalNote'
-import { dataServerPenulis, kirimCatatanTertahan, rekamBalasan, useStore } from '../../lib/store'
+import { daftarTertahan, isiTerbaca, kirimTertahan, peringatanKirim, type DataServer } from '../../domains/offline-care/model/heldClinicalNote'
+import { PERISTIWA_SINKRON, type JenisOperasi, type OperasiKlinis, type TerimaBalasan } from '../../lib/antreanKlinis'
+import { api, kirimDalamSesi, type ClinicalData } from '../../lib/api'
+import { penyimpanSesiIni } from '../../lib/governance/penjagaPenyimpananRs'
+import { kabarSinkron, kirimOperasiKlinis, kurasSinkronKlinis, rekamBalasan, terimaSesiIni, useStore } from '../../lib/store'
+
+/** Penulis mengirim sendiri satu tulisannya yang tertahan, setelah membacanya lagi. Yang menunggunya lalu ikut dikuras. */
+export async function kirimCatatanTertahan(akun: string, opId: string, terima?: TerimaBalasan) {
+  const hasil = await kirimTertahan(penyimpanSesiIni(localStorage), opId, kirimDalamSesi(akun, kirimOperasiKlinis), terimaSesiIni(terima), akun)
+  if (hasil === 'terkirim') await kurasSinkronKlinis(akun, terima)
+  kabarSinkron()
+  return hasil
+}
+/** Data klinis terbaru di server, hanya setelah server memastikan sesi ini milik `akun`. */
+export const dataServerPenulis = (akun: string): Promise<ClinicalData> => kirimDalamSesi(akun, () => api.clinical())(undefined)
 
 const JENIS: Record<JenisOperasi, string> = { patient: 'New patient', vital: 'Vital signs', supportive: 'Test result', record: 'Clinical note', education: 'Education sheet' }
 const tombol = 'min-h-[44px] rounded-lg border px-3 text-[12px] font-black disabled:opacity-50'
@@ -40,16 +52,10 @@ export function CatatanTertahan({ akun }: { akun: string }) {
     } finally { setMemuat(false) }
   }
 
-  if (!server) return (
-    <div className="mt-1">
-      <button type="button" disabled={memuat} onClick={() => void buka(null)} className={tombol}>{memuat ? 'Checking…' : 'Read held notes'}</button>
-      {pesan && <p>{pesan}</p>}
-    </div>
-  )
   return (
     <div className="mt-1 space-y-2" data-held-notes>
       {pesan && <p>{pesan}</p>}
-      <ul className="space-y-2">
+      {!server ? <button type="button" disabled={memuat} onClick={() => void buka(null)} className={tombol}>{memuat ? 'Checking…' : 'Read held notes'}</button> : <ul className="space-y-2">
         {daftar.map(({ op, bisaDikirim }) => (
           <li key={op.opId} className="rounded-lg border p-2">
             <p>{JENIS[op.jenis]} · {state.patients.find((p) => p.id === op.patientId)?.name ?? op.patientId} · {waktu(op.dibuat)}</p>
@@ -71,7 +77,7 @@ export function CatatanTertahan({ akun }: { akun: string }) {
             )}
           </li>
         ))}
-      </ul>
+      </ul>}
     </div>
   )
 }

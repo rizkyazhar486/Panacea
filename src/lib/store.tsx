@@ -6,8 +6,8 @@ import { isPersonalKey, switchVaultOwner, VAULT_FULL_EVENT } from '../domains/id
 import { normalisasiDaftarPasien } from './normalisasiPasien'
 import { hariIni } from './tanggal'
 import { afterFailedDelete, afterFailedShare, afterFailedUpdate, afterShare, afterUpdate } from '../domains/social'
-import { api, backendEnabled, kirimDalamSesi, setAuthToken, type BackendPost, type ClinicalData } from './api'
-import { bacaAntrean, kirimAtauAntre, kirimTertahan, kurasAntrean, PERISTIWA_SINKRON, type JenisOperasi, type OperasiKlinis, type TerimaBalasan } from './antreanKlinis'
+import { api, backendEnabled, kirimDalamSesi, setAuthToken, type BackendPost } from './api'
+import { bacaAntrean, kirimAtauAntre, kurasAntrean, PERISTIWA_SINKRON, type JenisOperasi, type OperasiKlinis, type TerimaBalasan } from './antreanKlinis'
 import { buildPersistedSnapshot } from './state/storePersistScope'
 import { akhiriSesiRs, penandaSesiRs, penyimpanSesiIni } from './governance/penjagaPenyimpananRs'
 import { catatProfilServer, modeRumahSakit, snapshotTanpaTranskripBaru, stateSaatDimuat, stateSaatGantiPasien, stateSaatSesiBerakhir } from './governance/transkripKlinisBrowser'
@@ -72,7 +72,7 @@ export const MARKETPLACE_FEE_PNC = 5
 // ── Sinkron tulisan klinis (lihat antreanKlinis.ts) ─────────────────────────
 // Tidak ada lagi `.catch(() => {})`: gangguan jaringan, sesi, atau server diantre dan dikirim ulang
 // oleh akun penulisnya; penolakan server dicatat dan ditampilkan (StatusSinkronKlinis).
-const kirimOperasiKlinis = (op: OperasiKlinis): Promise<unknown> => {
+export const kirimOperasiKlinis = (op: OperasiKlinis): Promise<unknown> => {
   switch (op.jenis) {
     case 'patient': return api.addPatientRemote(op.payload as Patient)
     case 'vital': return api.addVitalRemote(op.patientId, op.payload as VitalSign)
@@ -81,7 +81,7 @@ const kirimOperasiKlinis = (op: OperasiKlinis): Promise<unknown> => {
     case 'education': return api.saveEducationRemote(op.patientId, op.payload as EducationSheet)
   }
 }
-const kabarSinkron = () => { try { window.dispatchEvent(new Event(PERISTIWA_SINKRON)) } catch { /* SSR/uji */ } }
+export const kabarSinkron = () => { try { window.dispatchEvent(new Event(PERISTIWA_SINKRON)) } catch { /* SSR/uji */ } }
 function sinkronKlinis(jenis: JenisOperasi, patientId: string, payload: unknown, akun: string | undefined, terima?: TerimaBalasan) {
   if (!backendEnabled) return
   const op: OperasiKlinis = { opId: `${jenis}-${patientId}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, jenis, patientId, payload, dibuat: new Date().toISOString(), akun }
@@ -89,7 +89,7 @@ function sinkronKlinis(jenis: JenisOperasi, patientId: string, payload: unknown,
   void kirimAtauAntre(penyimpanSesiIni(localStorage), op, kirimDalamSesi(akun, kirimOperasiKlinis), terimaSesiIni(terima)).then(kabarSinkron)
 }
 // Mode RS: balasan yang tiba setelah pengguna berganti tidak masuk ke state pengguna baru.
-function terimaSesiIni(terima?: TerimaBalasan): TerimaBalasan | undefined {
+export function terimaSesiIni(terima?: TerimaBalasan): TerimaBalasan | undefined {
   const sesi = penandaSesiRs()
   return terima && ((op, hasil) => { if (sesi === penandaSesiRs()) terima(op, hasil) })
 }
@@ -97,19 +97,9 @@ export function kurasSinkronKlinis(akun: string | undefined, terima?: TerimaBala
   if (!backendEnabled || !akun) return Promise.resolve()
   return kurasAntrean(penyimpanSesiIni(localStorage), kirimDalamSesi(akun, kirimOperasiKlinis), terimaSesiIni(terima), akun).then(kabarSinkron)
 }
-/** Penulis mengirim sendiri satu tulisannya yang tertahan, setelah membacanya lagi (CatatanTertahan). Yang menunggunya lalu ikut dikuras. */
-export async function kirimCatatanTertahan(akun: string, opId: string, terima?: TerimaBalasan) {
-  const hasil = await kirimTertahan(penyimpanSesiIni(localStorage), opId, kirimDalamSesi(akun, kirimOperasiKlinis), terimaSesiIni(terima), akun)
-  if (hasil === 'terkirim') await kurasSinkronKlinis(akun, terima)
-  kabarSinkron()
-  return hasil
-}
-/** Data klinis terbaru di server, hanya setelah server memastikan sesi ini milik `akun`. */
-export const dataServerPenulis = (akun: string): Promise<ClinicalData> => kirimDalamSesi(akun, () => api.clinical())(undefined)
 /** Rekam canonical dari balasan simpan; undefined bila balasan bukan rekam pasien operasi itu. */
 export function rekamBalasan(op: OperasiKlinis, hasil: unknown): EMRRecord | undefined {
-  if (op.jenis !== 'record' || !hasil || typeof hasil !== 'object') return undefined
-  const record = (hasil as { record?: EMRRecord }).record
+  const record = op.jenis === 'record' ? (hasil as { record?: EMRRecord } | null | undefined)?.record : undefined
   if (!record || record.patientId !== op.patientId) return undefined
   return record
 }

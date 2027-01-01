@@ -135,7 +135,7 @@ T.catatProfilServer('hospital')
 // 6b. Ketiga jalur kirim (simpan, kuras, kirim sendiri catatan tertahan) terikat pada sesi penulisnya dan pada penyimpan sesi ini. Perilakunya (login berganti di tengah kuras,
 // dengan dan tanpa sesi RS berakhir) diuji lewat toko dan api.ts yang asli di antrean-klinis-ganti-dokter.mts.
 {
-  const toko = readFileSync(new URL('../../src/lib/store.tsx', import.meta.url), 'utf8')
+  const toko = ['lib/store.tsx', 'components/clinical/CatatanTertahan.tsx'].map((f) => readFileSync(new URL(`../../src/${f}`, import.meta.url), 'utf8').replace(/^import .*$/gm, '')).join('\n')
   const jumlah = (pola: RegExp) => (toko.match(pola) ?? []).length
   chk('ketiga jalur kirim terikat pada sesi penulis', jumlah(/kirimDalamSesi\(akun, kirimOperasiKlinis\)/g) === 3 && jumlah(/kirimOperasiKlinis/g) === 4)
   chk('RS: ketiga jalur kirim memakai penyimpan dan penerima sesi ini', jumlah(/penyimpanSesiIni\(localStorage\)/g) === 3 && jumlah(/terimaSesiIni\(terima\)/g) === 3)

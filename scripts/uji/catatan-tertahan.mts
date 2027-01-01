@@ -1,8 +1,8 @@
 // Tulisan klinis yang tertahan berangkat HANYA bila penulisnya sendiri mengirimnya: satu per satu, setelah dibaca ulang.
 // Dokter lain di perangkat yang sama dan tulisan tanpa penulis terverifikasi tidak pernah mendapat jalan kirim.
 import assert from 'node:assert/strict'
-import { antrekan, bacaAntrean, bacaGalat, daftarTertahan, kirimTertahan, kurasAntrean, ringkasAntrean, type JenisOperasi, type OperasiKlinis } from '../../src/lib/antreanKlinis.ts'
-import { isiTerbaca, peringatanKirim } from '../../src/domains/offline-care/model/heldClinicalNote.ts'
+import { antrekan, bacaAntrean, bacaGalat, kurasAntrean, ringkasAntrean, type JenisOperasi, type OperasiKlinis } from '../../src/lib/antreanKlinis.ts'
+import { daftarTertahan, isiTerbaca, kirimTertahan, peringatanKirim } from '../../src/domains/offline-care/model/heldClinicalNote.ts'
 import { GalatApi, SesiBerubah } from '../../src/lib/galatApi.ts'
 
 const toko = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) } }
