@@ -98,6 +98,7 @@ const CHECKED: Partial<Record<BodySystemId, Partial<Record<BodyScaleColumn, Over
       reference: BODYPARTS3D_REF,
       note: 'Model rinci limpa dan modul imunologi BodyParts3D 4.0 (CC BY 4.0).',
     },
+    jaringan: { status: 'belum-teruji', assets: ['public/scale/tissue-thymus.glb'], reference: 'tikus (jrc_mus-thymus-1); umur dan jenis kelamin tidak dinyatakan sumber', note: 'Nukleus jaringan timus (20 segmen FIB-SEM, 113,6 × 106,6 × 111,0 µm, CC BY 4.0).' },
     sel: { status: 'belum-teruji', assets: ['public/scale/cell-macrophage.glb'], reference: 'makrofag kultur; spesies tidak dinyatakan sumber', note: 'jrc_macrophage-2.' },
     organel: { status: 'belum-teruji', assets: ['public/scale/mitochondrion.glb'], reference: 'makrofag kultur; spesies tidak dinyatakan sumber', note: 'Mitokondria dari makrofag yang sama.' },
     protein: { status: 'belum-teruji', assets: ['public/struktur/1rex.pdb'], reference: PDB_CC0_REF, note: 'Lisozim manusia (PDB 1REX).' },
@@ -105,6 +106,7 @@ const CHECKED: Partial<Record<BodySystemId, Partial<Record<BodyScaleColumn, Over
   },
   cardiovascular: {
     suborgan: { status: 'belum-teruji', assets: ['public/atlas/jantung-ruang.glb'], reference: BODYPARTS3D_REF, note: 'Modul ruang jantung BodyParts3D 4.0 (CC BY 4.0).' },
+    jaringan: { status: 'belum-teruji', assets: ['public/scale/tissue-heart.glb'], reference: 'tikus (jrc_mus-heart-1); umur dan jenis kelamin tidak dinyatakan sumber', note: 'Nukleus jaringan jantung (20 segmen FIB-SEM, 136,5 × 138,0 × 130,2 µm, CC BY 4.0).' },
     protein: {
       status: 'belum-teruji',
       assets: ['public/scale/hemoglobin-4hhb.json', 'public/struktur/1r42.pdb', 'public/struktur/scn5a.pdb'],
@@ -146,6 +148,7 @@ const CHECKED: Partial<Record<BodySystemId, Partial<Record<BodyScaleColumn, Over
       reference: BODYPARTS3D_REF,
       note: 'Modul medula spinalis dan neurologi BodyParts3D 4.0 (CC BY 4.0).',
     },
+    jaringan: { status: 'belum-teruji', assets: ['public/scale/tissue-hippocampus.glb'], reference: 'tikus (jrc_mus-hippocampus-1); umur dan jenis kelamin tidak dinyatakan sumber', note: 'Nukleus jaringan hipokampus (20 segmen FIB-SEM, 132,6 × 122,7 × 146,2 µm, CC BY 4.0).' },
     protein: {
       status: 'belum-teruji',
       assets: ['public/struktur/htt.pdb', 'public/struktur/apoe.pdb'],
@@ -205,6 +208,7 @@ const CHECKED: Partial<Record<BodySystemId, Partial<Record<BodyScaleColumn, Over
       reference: 'HuBMAP HRA VH_Female v1.2 (CC BY 4.0) & BodyParts3D 4.0 laki-laki (CC BY 4.0)',
       note: 'Pelvis/organ reproduksi perempuan (HRA v1.2) serta prostat, urogenital, testis & pelvis laki-laki (BodyParts3D 4.0).',
     },
+    jaringan: { status: 'belum-teruji', assets: ['public/scale/tissue-epididymis.glb'], reference: 'tikus (jrc_mus-epididymis-1); umur dan jenis kelamin tidak dinyatakan sumber', note: 'Nukleus jaringan epididimis (20 segmen FIB-SEM, 7,0 × 20,1 × 20,0 µm, CC BY 4.0).' },
     protein: {
       status: 'belum-teruji',
       assets: ['public/struktur/brca1.pdb'],
@@ -244,6 +248,7 @@ const CHECKED: Partial<Record<BodySystemId, Partial<Record<BodyScaleColumn, Over
   },
   'integumentary-surface': {
     suborgan: { status: 'belum-teruji', assets: ['public/atlas/kulit.glb'], reference: BODYPARTS3D_REF, note: 'Modul kulit BodyParts3D 4.0 (CC BY 4.0).' },
+    jaringan: { status: 'belum-teruji', assets: ['public/scale/tissue-skin.glb'], reference: 'tikus (jrc_mus-skin-1); umur dan jenis kelamin tidak dinyatakan sumber', note: 'Nukleus jaringan kulit (20 segmen FIB-SEM, 121,8 × 92,6 × 117,6 µm, CC BY 4.0).' },
     protein: {
       status: 'belum-teruji',
       assets: ['public/struktur/4zry.pdb'],
