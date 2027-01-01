@@ -1,8 +1,8 @@
-# D8 — Dua permintaan atestasi untuk Product Owner
+# D8 — Permintaan atestasi untuk Product Owner
 
 **Status: D8 tetap REPORTED.** Dokumen ini tidak mengubah ledger dan **bukan** pernyataan kepemilikan atau lisensi. Pernyataan kepemilikan hanya sah bila ditulis dan ditandatangani pemilik; AI tidak membuatnya (aturan di `docs/alpha/D8_PUBLIC_ASSET_PROVENANCE_GAPS.md`).
 
-Tersisa dua aset tanpa jejak provenance (`governance/PUBLIC_ASSET_PROVENANCE_BASELINE.json`). Di bawah ini fakta yang **dapat diamati mesin** untuk masing-masing, pertanyaan yang hanya bisa dijawab pemilik, dan kolom jawaban yang sengaja kosong. Hash di bawah dijaga `scripts/qa/d8-attestation-facts.test.mjs`: bila berkas berubah, tes gagal dan atestasi harus diulang untuk berkas yang baru.
+Tersisa satu aset tanpa jejak provenance (`governance/PUBLIC_ASSET_PROVENANCE_BASELINE.json`). Di bawah ini fakta yang **dapat diamati mesin** untuk aset itu, pertanyaan yang hanya bisa dijawab pemilik, dan kolom jawaban yang sengaja kosong. Hash di bawah dijaga `scripts/qa/d8-attestation-facts.test.mjs`: bila berkas berubah, tes gagal dan atestasi harus diulang untuk berkas yang baru.
 
 Reproduksi fakta: `sha256sum public/logo-mark.png public/media/tutorial-video.mp4`.
 
@@ -36,34 +36,9 @@ Yang **tidak** dapat dibuktikan dari repositori: siapa yang membuat karya ini da
 
 ---
 
-## Permintaan 2 — `public/media/tutorial-video.mp4`
+## Permintaan 2 — tertutup karena berkasnya diganti
 
-| Fakta teramati | Nilai |
-|---|---|
-| Ukuran | 11.347.057 byte; kontainer MP4 (`isom`), **dua trek: video dan audio** |
-| SHA-256 | `b13d8fbb9781456e2eaef66100a3a8250e4eb1d2a07adc6ac6bdd4fa0380f450` |
-| Tag tertanam | `Made with Remotion 4.0.487`; `Lavf61.7.100`; pengode video x264 |
-| Kesamaan alat | `brand-intro.mp4` dan `history.mp4` (yang sudah tercatat di `public/media/ASSET_SOURCES.md`) membawa tag yang sama dengan Remotion `4.0.484`. Ini **konsisten dengan**, tetapi bukan bukti, metode produksi yang sama |
-| Riwayat git | Ditambahkan commit `dfc302653`, akun `rizkyazhar486`, 2026-07-11 (PR #54, "Embed the tutorial video in first-run onboarding and Settings") |
-| Status pemakaian | **Tidak lagi dirujuk kode aplikasi.** Pemakaiannya dibuang di commit `603639da0` (PR #102, "drop video explainers"). Berkasnya **tetap terbit** di `public/media/` sehingga tetap dapat diunduh dan tetap masuk cakupan D8 |
-| Sumber komposisi | Tidak ditemukan di repositori (hanya hasil render yang di-commit), sehingga video tidak dapat dibangun ulang dari repositori |
-
-Yang **tidak** dapat dibuktikan dari repositori: siapa pembuat naskah dan visual, asal trek audio (musik, suara, efek), dan lisensi komponen yang dipakai di komposisi.
-
-**Pertanyaan untuk pemilik**
-1. Siapa yang membuat video ini, dengan naskah dan visual dari mana?
-2. Dari mana trek audionya (musik, narasi, efek suara)? Apa lisensinya?
-3. Remotion memiliki syarat lisensinya sendiri; mohon periksa dan catat syarat mana yang berlaku untuk organisasi Anda. Apakah komposisi memakai huruf, gambar, atau aset pihak ketiga lain?
-4. Keputusan Anda: **(a)** pertahankan dan atestasi, atau **(b)** tarik dari `public/` karena tidak lagi dipakai. Pilihan (b) hanya dikerjakan setelah Anda memutuskan; AI tidak menghapus aset.
-
-| Jawaban pemilik | |
-|---|---|
-| Pembuat / asal naskah dan visual | ______________________________ |
-| Asal dan lisensi audio | ______________________________ |
-| Syarat lisensi Remotion yang berlaku | ______________________________ |
-| Aset pihak ketiga lain (ya/tidak, sebutkan) | ______________________________ |
-| Keputusan (a) pertahankan / (b) tarik | ______________________________ |
-| Nama, jabatan, tanggal, tanda tangan | ______________________________ |
+Berkas lama (`b13d8fbb…`, 11.347.057 byte, dengan trek audio yang asalnya tidak tercatat) diganti pada 2027-01-01 atas persetujuan pemilik. `public/media/tutorial-video.mp4` sekarang adalah rekaman layar aplikasi tanpa audio, dibuat oleh `scripts/media/record-tutorial.mjs`: 3.971.716 byte, SHA-256 `83f9ff9daa606743d7f00c451a921cf402ae687f2c6ab5e96a16dfba38863d08`. Sumber dan lisensi tiap unsurnya ada di `public/media/ASSET_SOURCES.md`. Logo yang terlihat di dalamnya tetap mengikuti Permintaan 1.
 
 ---
 
@@ -71,7 +46,7 @@ Yang **tidak** dapat dibuktikan dari repositori: siapa pembuat naskah dan visual
 
 1. Catat jawaban yang ditandatangani di `public/media/ASSET_SOURCES.md` (video) dan berkas kredit untuk logo, mengutip pernyataan pemilik apa adanya.
 2. Bila ada atribusi, tampilkan di halaman resmi (`public/bodyexposure/provenance.html` atau halaman aplikasi) dan tambahkan ke gerbang atribusi.
-3. Hapus entri yang tertutup dari `governance/PUBLIC_ASSET_PROVENANCE_BASELINE.json` (baseline hanya boleh menyusut). `scripts/qa/d8-attestation-facts.test.mjs` sengaja gagal begitu daftar itu tidak lagi sama dengan dua aset di dokumen ini; perbarui atau hapus permintaan yang sudah terjawab dan tesnya dalam PR yang sama.
+3. Hapus entri yang tertutup dari `governance/PUBLIC_ASSET_PROVENANCE_BASELINE.json` (baseline hanya boleh menyusut). `scripts/qa/d8-attestation-facts.test.mjs` sengaja gagal begitu daftar itu tidak lagi sama dengan aset di dokumen ini; perbarui atau hapus permintaan yang sudah terjawab dan tesnya dalam PR yang sama.
 4. Perbarui bukti ledger; **D8 baru boleh VERIFIED** bila syarat di `D8_PUBLIC_ASSET_PROVENANCE_GAPS.md` terpenuhi seluruhnya, termasuk verifikasi lisensi CC0-1.0 atlas janin dan ICRP terhadap sumber primer, dan halaman atribusi yang menamai sumber.
 
 ## Di luar cakupan inventaris D8, tetapi terlihat

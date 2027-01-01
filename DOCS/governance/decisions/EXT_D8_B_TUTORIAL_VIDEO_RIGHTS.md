@@ -7,6 +7,8 @@
 **Asset:** `public/media/tutorial-video.mp4`  
 **Asset Hash (SHA-256):** `b13d8fbb9781456e2eaef66100a3a8250e4eb1d2a07adc6ac6bdd4fa0380f450`  
 
+> **2027-01-01:** the file with the hash above is no longer published. It was replaced, with the owner's approval, by a silent screen recording whose source is recorded in `public/media/ASSET_SOURCES.md`. This record describes only the old file.
+
 ---
 
 ## 1. Decision Question

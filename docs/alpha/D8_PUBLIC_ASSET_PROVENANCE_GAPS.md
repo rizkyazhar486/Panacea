@@ -18,13 +18,14 @@ Catatan baru, semuanya ditulis dari manifest/riwayat git, tanpa mengarang:
 - `public/images/ASSET_SOURCES.md` (5 SVG): penulis dan commit awal dari git; pemeriksaan mekanis menemukan tidak ada `<image>`, `href` eksternal, atau `foreignObject`.
 - `public/media/ASSET_SOURCES.md` (`brand-intro.mp4`, `history.mp4`): video berbasis kode (Remotion) dirender lokal; **kode komposisi tidak ikut di-commit**, jadi tidak dapat dibangun ulang dari repositori.
 
-## Celah yang tersisa: 2 aset (baseline `governance/PUBLIC_ASSET_PROVENANCE_BASELINE.json`)
+## Celah yang tersisa: 1 aset (baseline `governance/PUBLIC_ASSET_PROVENANCE_BASELINE.json`)
 | Aset | Yang diketahui | Yang dibutuhkan |
 |---|---|---|
 | `public/logo-mark.png` | diunggah akun pemilik lewat web GitHub, commit `e3e098316` (2026-06-19) | pernyataan pemilik bahwa ini karya asli (penulis tidak dapat dibuktikan dari git) |
-| `public/media/tutorial-video.mp4` | ditambahkan akun pemilik, PR #54 (commit `dfc302653`, 2026-07-11) | asal pembuatan video dan hak atas isinya |
 
-Tidak dihapus dan tidak dipindahkan: kedua aset tetap dipakai aplikasi. Mengisi catatan tanpa dasar akan menjadi klaim palsu, jadi keduanya tetap tercatat sebagai celah.
+`public/media/tutorial-video.mp4` keluar dari daftar ini pada 2027-01-01: berkas lama yang asalnya tidak tercatat diganti dengan rekaman layar aplikasi yang skrip dan sumbernya tercatat di `public/media/ASSET_SOURCES.md`.
+
+Logo tidak dihapus dan tidak dipindahkan karena dipakai aplikasi. Mengisi catatan tanpa dasar akan menjadi klaim palsu, jadi ia tetap tercatat sebagai celah.
 
 ## Syarat sebelum D8 boleh VERIFIED
 1. Daftar celah di atas kosong dengan pernyataan yang benar dari pemilik.
@@ -40,5 +41,5 @@ Pemilik menyatakan telah ACC inventaris lisensi dan pekerjaan legal internal Pan
 - **KCL fetal body MRI atlas:** halaman penulis/penerbit https://www.nature.com/articles/s41598-024-57087-x mengonfirmasi tempat repositori data https://gin.g-node.org/kcl_cdb/fetal_body_mri_atlas; pada 2026-10-23 sumber primer dataset berhasil dibaca pada revisi terpin `74f11a186c709078d712bb2fd827bfa2b36e3407`. [README](https://gin.g-node.org/kcl_cdb/fetal_body_mri_atlas/src/74f11a186c709078d712bb2fd827bfa2b36e3407/README.md) menyatakan CC0 1.0 Universal untuk atlas MRI janin dan [LICENSE](https://gin.g-node.org/kcl_cdb/fetal_body_mri_atlas/src/74f11a186c709078d712bb2fd827bfa2b36e3407/LICENSE) memuat CC0 1.0 Universal. Ini dataset tubuh janin yang dipakai Panacea, bukan atlas otak dHCP atau lisensi artikel. Celah verifikasi lisensi dataset ini tertutup; tidak mengubah status identitas label, batas klinis, izin ICRP, atau asal logo/video.
 - **Lisensi turunan Z-Anatomy CC BY-SA 4.0:** persyaratan atribusi dan share-alike resmi: https://creativecommons.org/licenses/by-sa/4.0/legalcode.en. Lisensi tidak perlu pembayaran, tetapi kewajiban atribusi, link, penandaan perubahan, dan lisensi turunan tetap berlaku.
 
-**Dua pernyataan asal aset yang tetap tidak terkonfirmasi:** `public/logo-mark.png` dan `public/media/tutorial-video.mp4`. Rekaman unggah oleh akun pemilik membuktikan riwayat kontribusi, bukan siapa yang membuat karya atau hak atas footage, musik, template, dan font. Untuk menutupnya, diperlukan hanya sumber/provenance yang benar: misalnya metadata proyek asli, file sumber, atau pernyataan faktual pemilik tentang pencipta/izin. **Tidak perlu persetujuan umum lisensi baru**, tetapi jangan mengarang asal/izin yang tidak disebutkan. D8 tetap REPORTED sampai bukti lengkap dan halaman atribusi publik diuji.
+**Pernyataan asal aset yang tetap tidak terkonfirmasi:** `public/logo-mark.png` (video tutorial lama sudah diganti pada 2027-01-01). Rekaman unggah oleh akun pemilik membuktikan riwayat kontribusi, bukan siapa yang membuat karya atau hak atas footage, musik, template, dan font. Untuk menutupnya, diperlukan hanya sumber/provenance yang benar: misalnya metadata proyek asli, file sumber, atau pernyataan faktual pemilik tentang pencipta/izin. **Tidak perlu persetujuan umum lisensi baru**, tetapi jangan mengarang asal/izin yang tidak disebutkan. D8 tetap REPORTED sampai bukti lengkap dan halaman atribusi publik diuji.
 
