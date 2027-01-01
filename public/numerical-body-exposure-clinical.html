@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PanaceaMed OS · Numerical Body Exposure & Applied Clinical Biophysics</title>
-  <script src="/panacea-superos-bridge.js"></script>
   <style>
     :root {
       --bg: #020617;
@@ -93,10 +92,8 @@
       </div>
     </div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;">
-      <a href="/hippocratic-clinical-os.html" class="btn">⚕️ Hippocratic Clinical OS</a>
-      <a href="/omniscience-natural-laws-engine.html" class="btn">⚛️ Omniscience Laws</a>
-      <a href="/medscihub-4d-anatomy-emr.html" class="btn">🧬 4D Anatomy</a>
-      <button class="btn active" onclick="syncAndBroadcast()">⚡ Sync & Export FHIR R4</button>
+      <a href="/#/scan" class="btn">Solvers &amp; Scan Lab</a>
+      <a href="/#/bio-simulators" class="btn">Bio-Simulators</a>
     </div>
   </header>
 
@@ -210,20 +207,6 @@
   </main>
 
   <script>
-    // 1. Hydrate from real localStorage (pmd_health_profile & pm_bodycomp_v1)
-    try {
-      if (window.PanaceaSuperOSBridge) {
-        const t = window.PanaceaSuperOSBridge.readUnifiedTelemetry();
-        if (t.heightCm) document.getElementById('in-h').value = t.heightCm;
-        if (t.weightKg) document.getElementById('in-w').value = t.weightKg;
-        if (t.hr) document.getElementById('in-hr').value = t.hr;
-        if (t.hrv) document.getElementById('in-hrv').value = t.hrv;
-        if (t.spo2) document.getElementById('in-spo2').value = t.spo2;
-        if (t.bodyFatPct) document.getElementById('in-bf').value = t.bodyFatPct;
-        if (t.musclePct) document.getElementById('in-smm').value = t.musclePct;
-      }
-    } catch (e) {}
-
     function drawWindkesselWave(sbp, dbp, hr, tau) {
       const svg = document.getElementById('windkessel-svg');
       const w = 460, h = 95;
@@ -353,13 +336,6 @@
     ['in-h', 'in-w', 'in-hr', 'in-hrv', 'in-sbp', 'in-dbp', 'in-spo2', 'in-hb', 'in-bf', 'in-smm', 'in-r', 'in-xc', 'in-ata', 'in-fio2', 'in-acute', 'in-chronic', 'in-sleep', 'in-temp'].forEach(id => {
       document.getElementById(id).addEventListener('input', computeNumericalAnalysis);
     });
-
-    window.syncAndBroadcast = function() {
-      if (window.PanaceaSuperOSBridge) {
-        window.PanaceaSuperOSBridge.broadcastUpdate('numerical-body-exposure');
-        window.PanaceaSuperOSBridge.exportFhirJson();
-      }
-    };
 
     computeNumericalAnalysis();
   </script>
