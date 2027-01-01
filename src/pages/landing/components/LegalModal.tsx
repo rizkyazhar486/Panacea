@@ -45,6 +45,7 @@ export function LegalModal({ onClose }: { onClose: () => void }) {
           <p><b>Data requests.</b> {PRIVACY_DISCLOSURE.requests} {PRIVACY_DISCLOSURE.localReset}</p>
           <p><b>Sharing.</b> {PRIVACY_DISCLOSURE.sharing}</p>
           <p><b>Deployment.</b> {PRIVACY_DISCLOSURE.deployment}</p>
+          <p><b>Online AI.</b> {PRIVACY_DISCLOSURE.aiProvider}</p>
           <p><b>Retention.</b> {PRIVACY_DISCLOSURE.retention}</p>
           <Link to="/legal" onClick={onClose} className="inline-flex min-h-11 items-center underline">Read full policy and control details</Link>
         </div>
