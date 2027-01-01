@@ -106,6 +106,22 @@ async function controlsReachable(page, label) {
   await page.locator('[data-atlas-node-bar] button').first().click({ trial: true })
 }
 
+/** The text of an empty level is readable: no panel, list or place control lies over it. */
+async function emptyStageClear(page, label) {
+  const covered = await page.evaluate(() => {
+    const over = [...document.querySelectorAll('[data-atlas-key-facts], [data-atlas-node-list], [data-atlas-explore], [data-atlas-node-bar] button, [data-atlas-sheet]')]
+      .map((el) => [el, el.getBoundingClientRect()]).filter(([, b]) => b.width > 0 && b.height > 0)
+    return [...document.querySelectorAll('[data-renal-empty] > div > *')].flatMap((text) => {
+      const range = document.createRange()
+      range.selectNodeContents(text)
+      const t = range.getBoundingClientRect()
+      return over.filter(([, b]) => t.left < b.right && t.right > b.left && t.top < b.bottom && t.bottom > b.top)
+        .map(([el]) => `"${text.textContent.slice(0, 24)}" under ${el.textContent.trim().slice(0, 24)}`)
+    })
+  })
+  assert.deepEqual(covered, [], `${label}: ${covered.join('; ')}`)
+}
+
 async function openSheet(page) {
   const sheet = page.locator('[data-atlas-sheet]')
   for (let i = 0; i < 3 && (await sheet.getAttribute('data-atlas-sheet')) === 'peek'; i += 1) {
@@ -362,6 +378,7 @@ async function journey(browser, screen) {
     await page.locator('[data-atlas-next="kidney-nephron"]').evaluate((el) => el.click())
     await expectPlace(page, 'kidney-nephron', screen, result.steps, 'next → nephron')
     assert.equal(await page.locator('[data-renal-empty="nefron"]').count(), 1, 'the nephron states its gap instead of showing a stand-in')
+    await emptyStageClear(page, 'nephron gap')
     await page.screenshot({ animations: 'disabled', path: `${OUT}/ours-${screen.name}-kidney-nephron.png` })
     await page.goBack()
     await expectPlace(page, 'kidney-cortex', screen, result.steps, 'browser Back → cortex')
@@ -414,6 +431,8 @@ async function journey(browser, screen) {
     await page.goto(`${BASE}/#/tubuh?node=not-a-place`, { waitUntil: 'domcontentloaded' })
     await waitAtlas(page)
     if (screen.isMobile) await openSheet(page)
+    // Only the address changes here, so the stage is already loaded while the place still switches.
+    await page.locator('[data-atlas-key-facts="body"]').waitFor({ state: 'attached', timeout: 30_000 }).catch(() => {})
     assert.equal(await page.locator('[data-atlas-key-facts="body"]').count(), 1, 'unknown address falls back to the whole body')
 
     // Nothing the shell adds sits under another control (the first run on CI found Explore under the scale picker,

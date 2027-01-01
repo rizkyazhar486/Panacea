@@ -22,6 +22,7 @@ import {
   residueKey, toggleSpecimenPointerTool, type AbilityId, type AtomRecord, type LengthUnit, type SpecimenPointerTool,
 } from '../../domains/body-exposure/engine/scale/specimenParts.ts'
 import type { ScaleViewerProps } from '../../domains/body-exposure/engine/scale/scaleViewerContract.ts'
+import { frameInStrip } from '../../domains/body-exposure/engine/scale/stageClearance.ts'
 
 interface MoleculeFile extends AtomRecord { xyz: number[] }
 interface ElementFile { elements: Record<string, { cpk: string; radiusPm: number | null; name?: string }> }
@@ -368,7 +369,9 @@ interface Controller {
   clear(): void
 }
 
-export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerProps) {
+export function ScaleViewer({ specimen, atomStyle, hiddenClasses, clearance }: ScaleViewerProps) {
+  const coverLeft = clearance?.left ?? 0
+  const coverRight = clearance?.right ?? 0
   const hostRef = useRef<HTMLDivElement | null>(null)
   const hiddenRef = useRef(hiddenClasses)
   const relayout = useRef<(() => void) | null>(null)
@@ -626,6 +629,10 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
       renderer.domElement.style.width = '100%'
       renderer.domElement.style.height = '100%'
       camera.aspect = w / h
+      const frame = frameInStrip(w, h, { left: coverLeft, right: coverRight })
+      camera.zoom = frame.zoom
+      if (frame.shiftX) camera.setViewOffset(w, h, -frame.shiftX, 0, w, h)
+      else camera.clearViewOffset()
       camera.updateProjectionMatrix()
       dirty = true
     }
@@ -850,7 +857,7 @@ export function ScaleViewer({ specimen, atomStyle, hiddenClasses }: ScaleViewerP
       relayout.current = null
       controller.current = null
     }
-  }, [specimen.url, specimen.kind, specimen.fileUnit, atomStyle])
+  }, [specimen.url, specimen.kind, specimen.fileUnit, atomStyle, coverLeft, coverRight])
 
   useEffect(() => {
     hiddenRef.current = hiddenClasses
