@@ -1,0 +1,62 @@
+name: Athletica run comparison journey
+# Personal Run Review: real browser + real app + real API, synthetic runners.
+# Imports two fixture runs through the Health Auto Export webhook and checks the
+# comparison panel, its refusal for noncomparable runs, and account isolation.
+on:
+  pull_request:
+    paths:
+      - 'src/components/fitness/RunDelta.tsx'
+      - 'src/components/fitness/CatatanLatihan.tsx'
+      - 'src/pages/fitness/Pace4Panel.tsx'
+      - 'src/domains/personal-health/engine/workout/runDelta.ts'
+      - 'scripts/qa/athletica-run-delta-journey.mjs'
+      - '.github/workflows/athletica-run-delta.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'src/components/fitness/RunDelta.tsx'
+      - 'src/pages/fitness/Pace4Panel.tsx'
+      - 'src/domains/personal-health/engine/workout/runDelta.ts'
+      - 'scripts/qa/athletica-run-delta-journey.mjs'
+permissions:
+  contents: read
+jobs:
+  athletica-run-delta-journey:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm ci
+        working-directory: server
+      - name: Install browser
+        run: |
+          npm install --no-save --no-package-lock @playwright/test@1.55.0
+          bash "$GITHUB_WORKSPACE/scripts/ops/disable-thirdparty-apt-sources.sh"
+          npx playwright install --with-deps chromium
+      - name: Build frontend against the local API
+        run: VITE_API_URL=http://127.0.0.1:18790 npx vite build
+      - name: Imported runs, comparison, refusal and isolation in the browser
+        env:
+          QA_OUT: ${{ runner.temp }}/athletica-run-delta-evidence.json
+          QA_SHOTS: ${{ runner.temp }}/athletica-run-delta-shots
+        run: |
+          (cd server && OWNER_EMAIL=owner-athletica@example.com ALLOW_DEV_LOGIN=true CORS_ORIGINS=http://localhost:5190 \
+            PANACEA_DATA_FILE="$RUNNER_TEMP/athletica-delta-data.json" PORT=18790 npx tsx src/index.ts > "$RUNNER_TEMP/athletica-delta-server.log" 2>&1) &
+          npx vite preview --host 127.0.0.1 --port 5190 --strictPort > "$RUNNER_TEMP/athletica-delta-preview.log" 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:18790/api/health >/dev/null && curl -fsS http://127.0.0.1:5190/ >/dev/null; then break; fi
+            sleep 1
+          done
+          QA_URL=http://localhost:5190/ node scripts/qa/athletica-run-delta-journey.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: athletica-run-delta-evidence
+          path: |
+            ${{ runner.temp }}/athletica-run-delta-evidence.json
+            ${{ runner.temp }}/athletica-run-delta-shots
