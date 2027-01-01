@@ -18,3 +18,9 @@ export function indexStaticRoutes<T>(routes: readonly { readonly path: string; r
 export function findStaticRoute<T>(index: ReadonlyMap<string, T>, pathname: string): T | undefined {
   return pathname.includes('%') ? undefined : index.get(key(pathname))
 }
+
+/** Benar bila alamat peramban sudah berbeda dari lokasi yang dibaca router saat mulai menggambar. */
+export function hashIsAhead(hash: string, read: { readonly pathname: string; readonly search: string; readonly hash: string }): boolean {
+  const now = hash.replace(/^#/, '') || '/'
+  return (now.startsWith('/') ? now : `/${now}`) !== `${read.pathname}${read.search}${read.hash}`
+}
