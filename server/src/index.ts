@@ -157,7 +157,8 @@ import {
   modePenyimpanan,
   modeIrisan,
 } from './store.js'
-import { googleLogin, devLogin, currentUser, clearSession, revokeSessionToken, requireAuth, SESSION_COOKIE_NAME } from './auth.js'
+import { isVerifiedDoctor } from './domains/identity/accessControl.js'
+import { googleLogin, devLogin, currentUser, clearSession, revokeSessionToken, requireAuth, requireVerifiedDoctor, SESSION_COOKIE_NAME } from './auth.js'
 import { emailOtpStart, emailOtpVerify, emailOtpLive } from './domains/identity/otp.js'
 import { putusanPengingat } from './domains/lifestyle/jadwal.js'
 import { aiMessages, aiConsult, aiVision, aiOperator, reviewApplicationText, draftSecondOpinion, generateOperatorBriefing, aiConfigured, aiStatus, aiRuntimeModelLabel } from './ai.js'
@@ -1326,9 +1327,8 @@ app.get('/api/second-opinion', requireAuth, (req, res) => {
   const mine = listSecondOpinionsForPatient(u.email).map((s) => ({ ...s, aiDraft: undefined }))
   res.json({ requests: mine })
 })
-app.post('/api/second-opinion/:id/complete', requireAuth, (req, res) => {
+app.post('/api/second-opinion/:id/complete', requireAuth, requireVerifiedDoctor, (req, res) => {
   const u = (req as express.Request & { user: User }).user
-  if (u.role !== 'dokter' && u.role !== 'owner') return res.status(403).json({ error: 'forbidden' })
   const finalOpinion = String((req.body as { finalOpinion?: string }).finalOpinion || '').slice(0, 4000)
   if (!finalOpinion.trim()) return res.status(400).json({ error: 'missing_opinion' })
   const s = completeSecondOpinion(req.params.id, { email: u.email, name: u.name }, finalOpinion)
@@ -2280,7 +2280,7 @@ app.post('/api/ai/codemax/doctor-emr', requireAuth, async (req, res) => {
   const result = await evaluateServerCodeMaxEncounter({
     request: parsed.value,
     clinicianId: u.id,
-    clinicianStrVerified: u.role === 'dokter' || isOwner(u),
+    clinicianStrVerified: u.role === 'dokter',
     envStatus,
     invokeModel: aiConfigured() ? panggilModel : undefined,
   })
@@ -2906,6 +2906,11 @@ app.get('/api/doctors', requireAuth, (req, res) => {
   if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
   res.json({ doctors: listDoctors() })
 })
+// Lets a screen explain in advance why a doctor-only step is closed; the steps themselves check again.
+app.get('/api/doctors/me', requireAuth, (req, res) => {
+  const { id } = (req as express.Request & { user: User }).user
+  res.json({ verifiedDoctor: isVerifiedDoctor(getUser(id), getSettings(id)) })
+})
 app.post('/api/doctors/:id/verify', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
   if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
@@ -2956,17 +2961,26 @@ app.get('/api/staff/assignments', requireAuth, (req, res) => {
   res.json({ patientIds: pasienDitugaskan(u.id) })
 })
 
-// --- SATUSEHAT: submit an EMR as a FHIR R4 Bundle (dokter/owner) ---
-app.post('/api/satusehat/encounter', requireAuth, async (req, res) => {
+// --- SATUSEHAT: submit an EMR as a FHIR R4 Bundle (verified doctors only) ---
+app.post('/api/satusehat/encounter', requireAuth, requireVerifiedDoctor, async (req, res) => {
   const u = (req as express.Request & { user: User }).user
-  if (u.role !== 'dokter' && !isOwner(u)) return res.status(403).json({ error: 'forbidden' })
   const { patient, record } = req.body as { patient?: unknown; record?: unknown }
   if (!patient || !record) return res.status(400).json({ error: 'missing_data' })
   // Kirim ke SATUSEHAT hanya untuk pasien dalam tim perawatan pengirim (id pasien wajib, tidak boleh pasien lain).
   const pidSatusehat = String((patient as { id?: unknown })?.id ?? '')
   if (!pidSatusehat || !bolehPasien(u, pidSatusehat)) return res.status(403).json({ error: 'no access to this patient record' })
+  // Yang dikirim adalah catatan bertanda tangan di server, bukan isi kiriman klien: draf atau usulan AI yang belum
+  // ditandatangani tidak boleh menjadi kunjungan "finished" di rekam nasional.
+  const pasienTersimpan = getClinical().patients.find((p) => p?.id === pidSatusehat)
+  const idRekam = String((record as { id?: unknown })?.id ?? '')
+  const rekamTersimpan = idRekam ? getRecord(pidSatusehat, idRekam) : undefined
+  if (!pasienTersimpan) return res.status(404).json({ error: 'no-patient' })
+  if (!rekamBertandaTangan(rekamTersimpan)) {
+    addAudit(u, 'satusehat.submit_refused:unsigned', pidSatusehat)
+    return res.status(409).json({ error: 'signed_record_required' })
+  }
   try {
-    const out = await submitEmr(patient, record, u.name)
+    const out = await submitEmr(pasienTersimpan, { ...rekamTersimpan, vitals: getClinical().vitals[pidSatusehat] ?? [] }, String(rekamTersimpan.signedBy ?? ''))
     addAudit(u, 'satusehat.submit', (patient as { id?: string })?.id)
     res.json({ ok: true, ...out })
   } catch {
