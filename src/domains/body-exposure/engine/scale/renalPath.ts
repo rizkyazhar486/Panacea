@@ -13,7 +13,7 @@
 import type { ScaleLevelId } from './scaleLadder.ts'
 
 export type RenalStepId =
-  | 'tubuh' | 'sistem-urinaria' | 'ginjal' | 'korteks-nefron' | 'jaringan' | 'sel' | 'organel' | 'molekul'
+  | 'tubuh' | 'sistem-urinaria' | 'ginjal' | 'korteks' | 'nefron' | 'jaringan' | 'sel' | 'organel' | 'molekul'
 
 /** Kelas kebenaran yang terpisah: atlas acuan, pengukuran orang ini, atau simulasi. */
 export type RenalTruth = 'referensi' | 'pengukuran' | 'simulasi'
@@ -29,6 +29,10 @@ export type RenalStepAction =
   | { kind: 'tubuh' }
   | { kind: 'wilayah'; region: 'abdomen'; layer: 'visceral' }
   | { kind: 'atlas'; mesh: string; layer: 'visceral' }
+  /** Wilayah di dalam organ: model acuan tersendiri dari regionSpecimens.ts. */
+  | { kind: 'spesimen'; specimen: string }
+  /** Celah yang dinyatakan: viewer menampilkan alasannya, bukan bentuk pengganti. */
+  | { kind: 'celah' }
   | { kind: 'skala'; level: ScaleLevelId }
 
 export interface RenalStep {
@@ -67,14 +71,18 @@ export const RENAL_PATH: readonly RenalStep[] = [
     note: 'Mesh "Kidney.l" dan "Kidney.r" di visceral.glb; mesh terpilih disorot.',
   },
   {
-    id: 'korteks-nefron', label: 'Korteks dan nefron',
-    ontology: [
-      { id: 'UBERON:0001225', label: 'cortex of kidney', checked: 'web-2026-12-17' },
-      { id: 'UBERON:0001285', label: 'nephron', checked: 'web-2026-12-17' },
-    ],
-    relation: 'bagian dari ginjal', status: 'kosong', truth: 'referensi',
-    action: { kind: 'atlas', mesh: 'Kidney.l', layer: 'visceral' },
-    note: 'Atlas hanya memuat permukaan ginjal (kutub, tepi, hilum, sinus, pelvis). Tidak ada mesh korteks, medula atau nefron berlisensi di repo, jadi tidak digambar.',
+    id: 'korteks', label: 'Korteks ginjal',
+    ontology: [{ id: 'UBERON:0001225', label: 'cortex of kidney', checked: 'web-2026-12-17' }],
+    relation: 'bagian dari ginjal', status: 'tersedia', truth: 'referensi',
+    action: { kind: 'spesimen', specimen: 'region-kidney-cortex' },
+    note: 'Korteks luar dan kolumna renalis mengelilingi piramida medula, dari model acuan ginjal kiri Human Reference Atlas (Visible Human laki-laki dewasa, CC BY 4.0). Model ini terpisah dari atlas tubuh di langkah sebelumnya dan bukan ginjal Anda.',
+  },
+  {
+    id: 'nefron', label: 'Nefron',
+    ontology: [{ id: 'UBERON:0001285', label: 'nephron', checked: 'web-2026-12-17' }],
+    relation: 'berada di korteks dan medula', status: 'kosong', truth: 'referensi',
+    action: { kind: 'celah' },
+    note: 'Belum ada mesh nefron dengan asal dan lisensi terverifikasi di repo: atlas tubuh hanya memuat permukaan ginjal, dan model korteks berhenti di piramida dan papila. Yang dibutuhkan: satu nefron manusia utuh (glomerulus sampai duktus kolektivus) dengan sumber dan lisensi terbuka.',
   },
   {
     id: 'jaringan', label: 'Jaringan ginjal', ontology: [], relation: 'menyusun korteks', status: 'kosong', truth: 'referensi',
@@ -131,10 +139,16 @@ export const RENAL_TRUTH_SPLIT: Readonly<Record<RenalTruth, string>> = {
   simulasi: 'Belum diteruskan. Fisiologi (#3354) baru masuk setelah anatomi dan hubungannya dikunci, sebagai simulasi edukasi.',
 }
 
-/** Struktur atlas yang membuka jalur ginjal: ginjal itu sendiri, sinus dan pelvisnya. Ureter dan kelenjar adrenal tidak. */
+/** Struktur atlas yang membuka jalur ginjal: ginjal itu sendiri, sinus dan pelvisnya. Ureter, kelenjar adrenal, dan pembuluh atau saraf di dalam ginjal tidak. */
 export function isRenalStructure(name: string | null | undefined): boolean {
   if (!name) return false
-  return /\bkidney\b|\brenal (pelvis|sinus)\b/i.test(name) && !/suprarenal|impression/i.test(name)
+  return /\bkidney\b|\brenal (pelvis|sinus)\b/i.test(name) && !/suprarenal|impression|\b(arter(y|ies)|veins?|nerves?|plexus)\b/i.test(name)
+}
+
+/** Langkah yang tampil di tempat tubuh tanpa menjadi tingkat skala: wilayah di dalam ginjal, atau celahnya. */
+export function isRenalRegionStep(id: RenalStepId | null): boolean {
+  const kind = RENAL_PATH.find((s) => s.id === id)?.action.kind
+  return kind === 'spesimen' || kind === 'celah'
 }
 
 /** Langkah jalur ginjal yang dicapai sebuah tingkat skala di bawah tubuh, atau null untuk 'body'. */
