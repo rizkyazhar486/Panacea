@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs'
+import { mkdtempSync, writeFileSync, readFileSync, existsSync, mkdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -9,23 +9,40 @@ import { fileURLToPath } from 'node:url'
 const script = fileURLToPath(new URL('../ops/wake-server.sh', import.meta.url))
 
 // Hanya batas I/O diganti: skrip produksi, pemilihan URL, dan loop tetap dijalankan.
-function run(mode = 'once', extra = {}) {
+function run(mode = 'once', extra = {}, fault = null) {
   const dir = mkdtempSync(join(tmpdir(), 'panacea-wake-'))
   const capture = join(dir, 'calls')
   const shims = {
-    curl: 'printf "%s\\n" "$*" >> "$WAKE_CAPTURE"\nprintf "%s" "${WAKE_HTTP:-200}"\nexit "${WAKE_EXIT:-0}"\n',
+    curl:
+      'printf "%s\\n" "$*" >> "$WAKE_CAPTURE"\n' +
+      // hanya untuk kontrol negatif 'pencacah lenyap': curl palsu menghapus pencacah jam di tiap putaran
+      (fault === 'counter_vanishes' ? 'rm -f "$WAKE_CAPTURE.n"\n' : '') +
+      'printf "%s" "${WAKE_HTTP:-200}"\nexit "${WAKE_EXIT:-0}"\n',
     sleep: 'printf "sleep %s\\n" "$*" >> "$WAKE_CAPTURE"\n',
-    // Jam palsu memakai SATU pencacah dan GAGAL-TERTUTUP: kalau pencacahnya tidak dapat ditulis atau dibaca
-    // kembali, jam melompat ke 21400 sehingga loop keepalive BERHENTI. Versi lama memakai dua berkas penanda
-    // (.clock lalu .tick) dan gagal-TERBUKA: satu sentuhan berkas yang hilang membuat date +%s terus menjawab
-    // 1000, (1000-1000) < 20400 selamanya, dan skrip berputar ~130 kali per detik sampai pagar spawnSync
-    // membunuhnya (status null). Urutan jawabannya tidak berubah: 1000, lalu WAKE_NOW, lalu 21400.
-    date: 'if [ "$2" = "+%H" ]; then printf "%s\\n" "${WAKE_HOUR:-17}"; exit 0; fi\nn=$(cat "$WAKE_CAPTURE.n" 2>/dev/null)\ncase "$n" in ""|*[!0-9]*) n=0 ;; esac\nn=$((n+1))\nprintf "%s" "$n" > "$WAKE_CAPTURE.n" 2>/dev/null\nif [ "$(cat "$WAKE_CAPTURE.n" 2>/dev/null)" != "$n" ]; then echo 21400; exit 0; fi\ncase "$n" in 1) echo 1000 ;; 2) printf "%s\\n" "${WAKE_NOW:-1000}" ;; *) echo 21400 ;; esac\n',
+    // Jam palsu GAGAL-CEPAT: pencacah yang hilang atau rusak menjawab nilai tak sah BERNAMA, bukan tetapan yang sah.
+    // Versi sebelumnya menjawab 21400 dan itu masih gagal-TERBUKA: 21400 menjadi `mulai` SEKALIGUS setiap bacaan
+    // berikutnya, jadi (21400-21400) < 20400 selamanya. Terukur di sini: pencacah berupa direktori 179 putaran,
+    // pencacah dihapus tiap curl 133 putaran, keduanya mati di pagar waktu. Sekarang `date +%s` menjawab
+    // WAKE_CLOCK_RUSAK, aritmetika baris 38 wake-server.sh gagal di bawah `set -u` miliknya sendiri, dan skrip
+    // berhenti dengan status bukan nol pada curl pertama tanpa sleep. Skrip produksi tidak diubah.
+    date:
+      'if [ "$2" = "+%H" ]; then printf "%s\\n" "${WAKE_HOUR:-17}"; exit 0; fi\n' +
+      'rusak() { printf "%s\\n" "WAKE_CLOCK_RUSAK"; exit 0; }\n' +
+      'n=$(cat "$WAKE_CAPTURE.n" 2>/dev/null)\n' +
+      'case "$n" in ""|*[!0-9]*) n=0 ;; esac\n' +
+      '[ "$n" -ne 0 ] || [ ! -e "$WAKE_CAPTURE.mulai" ] || rusak\n' +
+      'n=$((n+1))\n' +
+      'printf "%s" "$n" > "$WAKE_CAPTURE.n" 2>/dev/null || rusak\n' +
+      '[ "$(cat "$WAKE_CAPTURE.n" 2>/dev/null)" = "$n" ] || rusak\n' +
+      ': > "$WAKE_CAPTURE.mulai" 2>/dev/null\n' +
+      'case "$n" in 1) echo 1000 ;; 2) printf "%s\\n" "${WAKE_NOW:-1000}" ;; *) echo 21400 ;; esac\n',
   }
   try {
     for (const [name, body] of Object.entries(shims)) {
       writeFileSync(join(dir, name), `#!/bin/bash\n${body}`, { mode: 0o755 })
     }
+    // kontrol negatif 'pencacah tak bisa ditulis': tulis DAN baca-balik gagal sejak panggilan pertama
+    if (fault === 'counter_is_a_directory') mkdirSync(`${capture}.n`)
     const result = spawnSync('bash', [script, mode], {
       encoding: 'utf8', timeout: 20_000, // hanya pagar anti-gantung untuk bash+shim; 2 dtk gagal di mesin dengan load average ≈10 (status null)
       env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, SERVER_URL: '', SERVER_URL_SECRET: '', VITE_API_URL: '', VITE_API_URL_SECRET: '', WAKE_CAPTURE: capture, ...extra },
@@ -115,3 +132,23 @@ test('other_routing_values_keep_the_existing_best_effort_loop', () => {
   }
 })
 
+
+// Dua kontrol negatif untuk jam palsunya sendiri. Tanpa keduanya, kegagalan-terbuka pada pencacah tidak terlihat:
+// uji yang ada lolos lewat pagar jam tenang, bukan lewat pagar 340 menit, jadi jam yang macet tidak pernah terungkap.
+test('broken_fake_clock_fails_fast_instead_of_looping_when_counter_cannot_be_written', () => {
+  const r = run('keepalive', { SERVER_URL: 'https://wake.invalid', WAKE_HOUR: '21' }, 'counter_is_a_directory')
+  assert.notEqual(r.status, 0, 'jam rusak harus menggagalkan skrip, bukan dibiarkan berputar')
+  assert.equal(r.signal, null, 'harus berhenti sendiri, bukan dibunuh pagar waktu')
+  assert.match(r.stderr, /WAKE_CLOCK_RUSAK/, 'sebut nilai tak sah yang bernama itu di galatnya')
+  assert.equal(r.calls.filter((x) => x.startsWith('-s ')).length, 1, 'satu curl palsu, lalu berhenti')
+  assert.deepEqual(r.calls.filter((x) => x.startsWith('sleep')), [], 'tidak ada sleep sama sekali')
+})
+
+test('broken_fake_clock_fails_fast_instead_of_restarting_when_counter_disappears_mid_run', () => {
+  const r = run('keepalive', { SERVER_URL: 'https://wake.invalid', WAKE_HOUR: '21' }, 'counter_vanishes')
+  assert.notEqual(r.status, 0, 'pencacah yang lenyap tidak boleh mengembalikan jam ke 1000')
+  assert.equal(r.signal, null, 'harus berhenti sendiri, bukan dibunuh pagar waktu')
+  assert.match(r.stderr, /WAKE_CLOCK_RUSAK/, 'sebut nilai tak sah yang bernama itu di galatnya')
+  assert.equal(r.calls.filter((x) => x.startsWith('-s ')).length, 1, 'satu curl palsu, lalu berhenti')
+  assert.deepEqual(r.calls.filter((x) => x.startsWith('sleep')), [], 'tidak ada sleep sama sekali')
+})
