@@ -464,6 +464,7 @@ export const api = {
       { method: 'POST', body: JSON.stringify({ patient, record }) },
     ),
   doctors: () => req<{ doctors: DoctorRow[] }>('/api/doctors').then((r) => r.doctors),
+  amVerifiedDoctor: () => req<{ verifiedDoctor: boolean }>('/api/doctors/me').then((r) => r.verifiedDoctor),
   verifyDoctor: (id: string, status: 'verified' | 'pending' = 'verified') =>
     req<{ ok: boolean }>(`/api/doctors/${id}/verify`, { method: 'POST', body: JSON.stringify({ status }) }),
   satusehatStatus: () => req<{ configured: boolean; env: string; note: string }>('/api/satusehat/status'),

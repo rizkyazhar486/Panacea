@@ -493,7 +493,7 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
         {/* Chat Area */}
         <div className="relative min-h-0 flex-1">
           <div ref={scrollRef} onScroll={handleScroll} className="h-full space-y-5 overflow-y-auto px-5 py-6">
-            {messages.length === 0 && <Welcome name={activePatient.name} keyed={keyed} />}
+            {messages.length === 0 && <Welcome name={activePatient.name} keyed={keyed} onPick={(s) => setInput(s)} />}
             {messages.map((m, idx) => {
               const isLastAi = m.role === 'assistant' && !messages.slice(idx + 1).some(mm => mm.role === 'assistant')
               return (<Bubble key={m.id} msg={m} isLastAi={isLastAi} copiedId={copiedId} feedback={feedbackMap[m.id]} onCopy={copyText} onFeedback={toggleFeedback} onRegenerate={regenerate} />)
@@ -644,7 +644,7 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
   )
 }
 
-function Welcome({ name, keyed }: { name: string; keyed: boolean }) {
+function Welcome({ name, keyed, onPick }: { name: string; keyed: boolean; onPick: (suggestion: string) => void }) {
   const suggestions = ['I have had chest pain for 2 days', 'I have been feeling dizzy and weak lately', 'Shortness of breath during light activity']
   return (
     <div className="mx-auto max-w-xl py-12 text-center">
@@ -654,7 +654,7 @@ function Welcome({ name, keyed }: { name: string; keyed: boolean }) {
       {!keyed && <p className="mt-2 text-xs text-accent">AI limited — connect a server or add an API key in Settings.</p>}
       <div className="mt-8 grid gap-2.5 max-w-md mx-auto">
         {suggestions.map((s) => (
-          <button key={s} onClick={() => {}} className="rounded-xl border border-black/5 bg-neutral-50/50 px-4 py-3 text-left text-xs text-neutral-600 transition hover:border-brand/30 hover:bg-brand-50/40 hover:text-brand-dark">
+          <button key={s} type="button" onClick={() => onPick(s)} className="min-h-[44px] rounded-xl border border-black/5 bg-neutral-50/50 px-4 py-3 text-left text-xs text-neutral-600 transition hover:border-brand/30 hover:bg-brand-50/40 hover:text-brand-dark">
             {s}
           </button>
         ))}
