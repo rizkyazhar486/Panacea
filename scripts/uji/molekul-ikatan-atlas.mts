@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { ikatanKovalen, keterbenaman } from '../../src/lib/molekul/ikatan.ts'
+import { groupResidues } from '../../src/domains/body-exposure/engine/scale/specimenParts.ts'
 import { keFasta, parsePdb, residuStandar } from '../../src/lib/molekul/struktur.ts'
 
 // Batang yang digambar penampil atom harus sesuai kimia yang sudah diketahui dari struktur endapan itu sendiri:
 // disulfida insulin, koordinasi besi haem, gugus fosfat DNA. Aturan jarak yang salah gagal di sini, bukan di layar.
 
 const muat = (nama: string) => JSON.parse(readFileSync(`public/scale/${nama}.json`, 'utf8')) as {
-  element: string[]; residue: string[]; atomName: string[]; chain: string; resSeq: number[]; xyz: number[]
+  element: string[]; residue: string[]; atomName: string[]; chain: string; resSeq: number[]; iCode?: string; xyz: number[]
 }
 const ikatanDari = (m: ReturnType<typeof muat>) => ikatanKovalen(m.element, m.xyz, m)
 const pasanganDari = (ikatan: Uint32Array) => Array.from({ length: ikatan.length / 2 }, (_, k) => [ikatan[2 * k], ikatan[2 * k + 1]] as const)
@@ -55,6 +56,14 @@ dna.element.forEach((e, i) => {
   assert.equal(tDna[i].length, 4, `P ${i}: 4 ikatan`)
   assert.ok(tDna[i].every((j) => dna.element[j] === 'O'), 'fosfat hanya terikat ke oksigen')
 })
+
+// 4b. Renin manusia (2V0Z) memakai kode sisipan (159, 159A): tiap residu tetap utuh, tidak ada atom protein lepas,
+// dan tidak ada residu berbeda yang melebur menjadi satu.
+const renin = muat('renin-2v0z')
+const tRenin = tetanggaDari(renin.element.length, ikatanDari(renin))
+assert.equal(tRenin.filter((t, i) => t.length === 0 && residuStandar(renin.residue[i])).length, 0, 'renin: tidak ada atom protein lepas')
+const kelompok = groupResidues(renin)
+for (const atom of kelompok.values()) assert.equal(new Set(atom.map((i) => renin.atomName![i])).size, atom.length, 'renin: nama atom unik di dalam satu residu')
 
 // 5. Keterbenaman: rentang 0–1, dan atom paling terbenam memang lebih dekat ke pusat daripada yang paling terbuka.
 const b = keterbenaman(hb.xyz)
