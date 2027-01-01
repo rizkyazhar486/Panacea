@@ -12,7 +12,7 @@ import { aiConsultFingerprint, parseAiConsultIdempotencyKey } from './domains/pa
 import { config } from './config.js'
 import { MAX_AI_SYSTEM_CHARS, toPublicAiFailure, validateAiProxyRequest } from './aiRequestPolicy.js'
 import { inspectExternalAiEgress } from './domains/security/clinicalAiEgressGuard.js'
-import { buildAnthropicRequest, CLAUDE_MODELS, readAnthropicText, type AnthropicResponse } from './domains/ai/anthropicModels.js'
+import { buildAnthropicRequest, CLAUDE_MODELS, clinicalRetryModel, readAnthropicText, type AnthropicResponse } from './domains/ai/anthropicModels.js'
 import { buildSyntheticClinicalContext } from './domains/clinical/syntheticClinicalRag.js'
 import { withConsultEducationLabel } from './domains/ai/consultEducationLabel.js'
 import { callLoopbackModel, dispatchAiRuntime, resolveAiRuntime } from './domains/ai/localRuntime.js'
@@ -152,16 +152,26 @@ async function callExternalAi(model: string, system: string, messages: Msg[], ma
      * every question ever asked. Routing now follows what the caller NEEDS: a
      * reply that must be machine-parsed goes to the reasoning model.
      */
-    const orModel = json || model.includes('opus') ? EMR_MODEL : CHAT_MODEL
+    // Clinical (Fable) and reasoning (Opus) calls both need the reasoning model here too.
+    const orModel = json || model.includes('opus') || model === CLAUDE_MODELS.clinical ? EMR_MODEL : CHAT_MODEL
     return callOpenRouter(orModel, system, messages, maxTokens, json)
   }
   const key = process.env.ANTHROPIC_API_KEY as string
-  const request = buildAnthropicRequest({ requestedModel: model, system, messages, maxTokens })
-  const r = await fetch(API_URL, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': ANTHROPIC_VERSION, ...request.headers },
-    body: JSON.stringify(request.body),
-  })
+  const kirim = (requestedModel: string) => {
+    const request = buildAnthropicRequest({ requestedModel, system, messages, maxTokens })
+    return fetch(API_URL, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': ANTHROPIC_VERSION, ...request.headers },
+      body: JSON.stringify(request.body),
+    })
+  }
+  let r = await kirim(model)
+  const retryModel = r.ok ? null : clinicalRetryModel(model, r.status)
+  if (retryModel) {
+    // Status only: the request body holds clinical text and never goes to the log.
+    console.warn(`[ai] ${model} answered ${r.status}; retrying once on ${retryModel}`)
+    r = await kirim(retryModel)
+  }
   if (!r.ok) {
     throw new Error(`upstream_${r.status}`)
   }
@@ -218,7 +228,7 @@ export async function aiVision(req: Request, res: Response) {
   }
   try {
     const text = await callAnthropic(
-      CLAUDE_MODELS.reasoning,
+      CLAUDE_MODELS.clinical,
       checked.value.system,
       checked.value.messages as Msg[],
       checked.value.maxTokens,
@@ -334,7 +344,7 @@ export async function aiConsult(req: Request, res: Response) {
   const consultId = reserved.record.id
   try {
     const text = await callAnthropic(
-      CLAUDE_MODELS.reasoning,
+      CLAUDE_MODELS.clinical,
       checked.value.system,
       checked.value.messages as Msg[],
       checked.value.maxTokens,
@@ -378,7 +388,7 @@ export async function draftSecondOpinion(caseInfo: string): Promise<string> {
 **Ringkasan Kasus** (parafrase singkat apa yang disampaikan pasien), **Poin yang Sejalan dengan Diagnosis Saat Ini**, **Poin yang Perlu Diklarifikasi atau Dipertimbangkan Ulang** (pertanyaan/red flag yang layak dokter tinjau, bukan tuduhan bahwa diagnosis salah), **Saran Pemeriksaan Tambahan (jika relevan)**, **Catatan untuk Dokter Peninjau** (ringkas, poin-poin yang perlu diverifikasi/diedit).
 WAJIB: ini draf mentah untuk dokter, tegaskan bahwa keputusan akhir sepenuhnya di tangan dokter peninjau, dan jangan menyusun kalimat final yang ditujukan langsung ke pasien.`
   try {
-    return await callAnthropic(CLAUDE_MODELS.reasoning, sys, [{ role: 'user', content: caseInfo }], 900)
+    return await callAnthropic(CLAUDE_MODELS.clinical, sys, [{ role: 'user', content: caseInfo }], 900)
   } catch {
     return 'Draf AI gagal dibuat — dokter akan meninjau kasus ini secara manual sepenuhnya.'
   }
