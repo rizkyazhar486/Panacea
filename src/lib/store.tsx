@@ -365,6 +365,15 @@ function pindahPemilikData(account: Account | null, dikenal: readonly string[] =
   }
 }
 
+/** False when storage is unreadable too: there is then nothing newer to protect from a first write. */
+function hasStoredState(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_KEY) !== null
+  } catch {
+    return false
+  }
+}
+
 function load(): AppState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
@@ -624,7 +633,9 @@ export function StoreProvider({ children, visibilityDocument }: { children: Reac
   // source of truth for that data — see AUDIT_STATUS_REVAMP_UI.md.
   // Flush ONLY when in-memory state has actually changed since the last write so
   // hiding or reloading a tab never overwrites newer data saved by another tab.
-  const lastPersistedStateRef = useRef(state)
+  // With nothing stored yet (first visit) the starting state still has to be written once.
+  const [stateStoredAtLoad] = useState(() => (hasStoredState() ? state : null))
+  const lastPersistedStateRef = useRef(stateStoredAtLoad)
   useEffect(() => {
     const flush = () => {
       if (stateRef.current === lastPersistedStateRef.current) return
