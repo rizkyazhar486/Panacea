@@ -79,3 +79,7 @@ export * from "./personal-health/engine/hyperbaricDivePhysiologyAndBarotraumaEng
 export * from "../features/omnicausalis/omnicausalisHttpGatewayAndLiveCockpitServer.ts";
 export * from './omnicausalis/model/types.ts';
 export * from './omnicausalis/engine/omnicausalisEngine.ts';
+export {
+  CanonicalLongitudinalClinicalStore, executeDicomwebQidoWadoWorkflow, validateHttpsDicomwebEndpointNoSsrf,
+} from './clinical-operations/engine/clinicalOneOsAndDicomwebWorkflowEngine.ts';
+export * from './body-exposure/wiggers-krogh-nephron-and-journey-engine.ts';
