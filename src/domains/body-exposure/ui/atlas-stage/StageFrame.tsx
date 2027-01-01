@@ -4,7 +4,7 @@
 // These shells arrange what they are given. They own only what is purely about layout: the sheet's drag
 // gesture and the measured height it snaps within.
 
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { nextSnap, sheetHeight, snapAfterDrag, type SheetSnap } from '../../engine/atlas-stage/sheetSnap'
 import type { AtlasPlateMode } from '../../engine/atlas-stage/stageLayers'
 import { AtlasSpatialControlsHost } from '../../../../lib/interaction/atlasSpatialControlsHost'
@@ -17,6 +17,12 @@ export const SHEET_PEEK = 148
 const WIDE_STRIP = 66
 /** Room kept at the canvas's right edge for the viewer's own Spatial button, so the Key facts card never covers it (px). */
 const SPATIAL_GUTTER = 96
+/** What the wide stage's place list (left) and facts card with its gutter (right) cover of the canvas, with a small margin. */
+export const WIDE_CLEARANCE = { left: 14 + 236 + 12, right: SPATIAL_GUTTER + 300 + 12 }
+/** The same when no facts card is shown. */
+export const WIDE_CLEARANCE_NO_CARD = { ...WIDE_CLEARANCE, right: SPATIAL_GUTTER + 12 }
+/** The viewer's overview map in the lower left corner of the canvas (ScaleViewer: 104 px, 12 px in), plus a small gap. */
+export const OVERVIEW_MAP = 116
 /** A press that travels less than this is a tap on the handle, not a drag (px). */
 const TAP_SLOP = 6
 
@@ -46,6 +52,8 @@ export interface StageSlots {
   nodeBar?: ReactNode
   /** Wide: the systems rail or Related structures. Phone: the Explore menu. */
   nodeNav?: ReactNode
+  /** Pixels the specimen's overview map takes in the lower left corner: on a wide stage the place list ends above it, on a phone the choices start beside it. */
+  overviewMap?: number
   /** The Key facts card: over the canvas on a wide stage, at the top of the sheet on a phone. */
   nodeFacts?: ReactNode
   /** Laid over the whole stage (the search dialog). */
@@ -60,7 +68,7 @@ export interface WideStageProps extends StageSlots {
   onTogglePanel: () => void
 }
 
-export function WideStage({ plate, depth, viewer, search, rail, regionChips, referenceChip, tabs, inspectorHeader, inspectorBody, simulation, scaleControl, nodeBar, nodeNav, nodeFacts, overlay, title, caption, cameraButtons, panelOpen, onTogglePanel }: WideStageProps) {
+export function WideStage({ plate, depth, viewer, search, rail, regionChips, referenceChip, tabs, inspectorHeader, inspectorBody, simulation, scaleControl, nodeBar, nodeNav, overviewMap, nodeFacts, overlay, title, caption, cameraButtons, panelOpen, onTogglePanel }: WideStageProps) {
   const sectionRef = useRef<HTMLElement | null>(null)
   useReportAtlasStageInView(sectionRef)
   return (
@@ -135,7 +143,7 @@ export function WideStage({ plate, depth, viewer, search, rail, regionChips, ref
                 <div style={{ pointerEvents: 'auto', display: 'flex', gap: 6 }}>{scaleControl}{cameraButtons}</div>
               </div>
               {/* The place list and the depth rail sit side by side, so neither squeezes the other to a sliver. */}
-              <div style={{ position: 'absolute', left: 14, top: 72, bottom: WIDE_STRIP + 8, display: 'flex', alignItems: nodeNav ? 'flex-start' : 'center', gap: 10, pointerEvents: 'none' }}>
+              <div style={{ position: 'absolute', left: 14, top: 72, bottom: WIDE_STRIP + 8 + (overviewMap ?? 0), display: 'flex', alignItems: nodeNav ? 'flex-start' : 'center', gap: 10, pointerEvents: 'none' }}>
                 {nodeNav && <div style={{ pointerEvents: 'auto', maxHeight: '100%', display: 'flex' }}>{nodeNav}</div>}
                 <div style={{ pointerEvents: 'auto', alignSelf: 'center' }}>{rail}</div>
               </div>
@@ -178,9 +186,13 @@ export interface PhoneStageProps extends StageSlots {
   onSheet: (next: SheetSnap) => void
   /** The seven depths as a row of words under the body: the one control the simple stage keeps. */
   depthWords: ReactNode
+  /** Changes with the place and level on show; the sheet then starts at its top again. */
+  sheetTopic: string
 }
 
-export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, referenceChip, tabs, inspectorHeader, inspectorBody, simulation, scaleControl, nodeBar, nodeNav, nodeFacts, overlay, resetButton, depthBadge, peekTitle, peekAction, sheet, onSheet, depthWords }: PhoneStageProps) {
+export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, referenceChip, tabs, inspectorHeader, inspectorBody, simulation, scaleControl, nodeBar, nodeNav, overviewMap, nodeFacts, overlay, resetButton, depthBadge, peekTitle, peekAction, sheet, onSheet, depthWords, sheetTopic }: PhoneStageProps) {
+  const sheetBodyRef = useRef<HTMLDivElement | null>(null)
+  useLayoutEffect(() => { if (sheetBodyRef.current) sheetBodyRef.current.scrollTop = 0 }, [sheetTopic])
   // Simple by default: the body, its name when tapped, and the depth words. Everything else waits behind "More".
   const [more, setMore] = useState(false)
   const [spatialHost, setSpatialHost] = useState<HTMLDivElement | null>(null)
@@ -245,7 +257,7 @@ export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, re
                 <div style={{ pointerEvents: 'auto' }}>{rail}</div>
               </div>
               <div style={{ position: 'absolute', right: 10, top: 116, pointerEvents: 'none' }}>{depthBadge}</div>
-              <div style={{ position: 'absolute', left: 10, right: 10, bottom: 8, pointerEvents: 'auto' }}>{regionChips}</div>
+              <div style={{ position: 'absolute', left: overviewMap ? overviewMap + 8 : 10, right: 10, bottom: 8, pointerEvents: 'auto' }}>{regionChips}</div>
               </>
             )}
             {!more && (nodeNav || nodeBar) && (
@@ -304,7 +316,7 @@ export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, re
             </div>
             {/* A peeking sheet is only its header; its content is not rendered, so nothing invisible is focusable. */}
             {sheet !== 'peek' && (
-              <div className="as-panel-scroll" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '4px 14px 20px', display: 'flex', flexDirection: 'column', gap: 14, borderTop: `1px solid ${TONE.line}` }}>
+              <div ref={sheetBodyRef} className="as-panel-scroll" style={{ flex: 1, minHeight: 0, overflowY: 'auto', overflowAnchor: 'none', padding: '4px 14px 20px', display: 'flex', flexDirection: 'column', gap: 14, borderTop: `1px solid ${TONE.line}` }}>
                 {nodeFacts && <div style={{ paddingTop: 12 }}>{nodeFacts}</div>}
                 <div style={{ paddingTop: 12 }}>{inspectorHeader}</div>
                 {inspectorBody}

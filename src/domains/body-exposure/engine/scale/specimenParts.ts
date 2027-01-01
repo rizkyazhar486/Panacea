@@ -56,12 +56,14 @@ export interface AtomRecord {
   chain: string
   residue: string[]
   resSeq?: number[]
+  /** Insertion code per atom (one character each), present only when the deposited numbering uses them (renin 159, 159A). */
+  iCode?: string
   atomName?: string[]
 }
 
 /** Chain + residue number: the identity of a residue in a deposited structure. */
 export function residueKey(m: AtomRecord, i: number): string {
-  return `${m.chain[i]}:${m.resSeq?.[i] ?? m.residue[i]}`
+  return `${m.chain[i]}:${m.resSeq?.[i] ?? m.residue[i]}${m.iCode?.[i].trim() ?? ''}`
 }
 
 /** Atom indices grouped by residue, so picking one atom can light the whole residue it belongs to. */
@@ -80,7 +82,7 @@ export function describeAtom(m: AtomRecord, i: number, elementName: string): { t
   const code = m.residue[i]
   const seq = m.resSeq?.[i]
   return {
-    title: `${residueName(code)}${seq === undefined ? '' : ` ${seq}`} · chain ${m.chain[i]}`,
+    title: `${residueName(code)}${seq === undefined ? '' : ` ${seq}${m.iCode?.[i].trim() ?? ''}`} · chain ${m.chain[i]}`,
     detail: `${elementName} atom${m.atomName?.[i] ? ` ${m.atomName[i]}` : ''} · ${code}`,
   }
 }
@@ -94,6 +96,8 @@ export function formatSize(size: readonly [number, number, number], unit = 'µm'
 /** One segmented object, named in the singular (the legend names each class in the plural). */
 const PART_NAMES: Readonly<Record<string, string>> = {
   nucleus_seg: 'Nucleus', mito_seg: 'Mitochondrion', er_seg: 'Endoplasmic reticulum', golgi_seg: 'Golgi apparatus', pm_seg: 'Plasma membrane',
+  'outer cortex of kidney': 'Outer cortex of kidney', 'renal column': 'Renal columns', 'renal pyramid': 'Renal pyramid', 'renal papilla': 'Renal papilla',
+  'hilum of kidney': 'Hilum of kidney', 'kidney capsule': 'Kidney capsule',
 }
 
 export function partName(cls: string, nodeName: string): string {
@@ -115,7 +119,7 @@ export function explodeOffset(part: readonly number[], centre: readonly number[]
 }
 
 /** Length units a specimen file can declare; anything else is not measured. */
-export type LengthUnit = 'Å' | 'µm'
+export type LengthUnit = 'Å' | 'µm' | 'mm'
 
 /** The unit a mesh file states in its scene extras, or null when it states none we can trust. */
 export function declaredUnit(extras: unknown): LengthUnit | null {
@@ -131,5 +135,6 @@ export function declaredUnit(extras: unknown): LengthUnit | null {
 export function formatDistance(value: number, unit: LengthUnit): string {
   const sig = (v: number) => (v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2))
   if (unit === 'Å') return value >= 10 ? `${sig(value / 10)} nm` : `${sig(value)} Å`
+  if (unit === 'mm') return value < 1 ? `${sig(value * 1000)} µm` : `${sig(value)} mm`
   return value < 1 ? `${sig(value * 1000)} nm` : `${sig(value)} µm`
 }

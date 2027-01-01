@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import {
-  MOLECULE_CHOICES, ORGANELLE_STYLE, SCALE_LEVELS, SPECIMENS, provenanceLine, specimenFor,
+  MOLECULE_CHOICES, ORGANELLE_STYLE, SCALE_LEVELS, SPECIMENS, moleculeChoices, provenanceLine, specimenFor,
 } from '../../src/domains/body-exposure/engine/scale/scaleLadder.ts'
 import { clinicalTests } from '../../src/domains/body-exposure/engine/scale/clinicalLinks.ts'
 import { UKURAN } from '../../src/lib/fhir.ts'
@@ -36,6 +36,72 @@ gagal('molekul-mengikuti-struktur-yang-diketuk', () => {
   // Pilihan eksplisit orang menang atas tebakan dari struktur; pilihan yang bukan molekul diabaikan.
   assert.equal(specimenFor('molecule', 'Pancreas', 'dna')?.id, 'dna')
   assert.equal(specimenFor('molecule', 'Pancreas', 'tissue-liver')?.id, 'insulin')
+})
+
+gagal('protein-milik-organ-ditawarkan-hanya-di-organ-itu', () => {
+  const pertama = (n: string | null) => moleculeChoices(n)[0]
+  // Nama persis dari indeks atlas (bodyIndex.gen.ts).
+  for (const [struktur, protein, terbuka] of [
+    ['Kidney', 'renin', 'atp'], ['Pancreas', 'amylase', 'insulin'], ['Soleus muscle', 'myoglobin', 'actin'], ['Left ventricle', 'myoglobin', 'hemoglobin'],
+    ['Lens', 'crystallin', 'crystallin'], ['Lacrimal gland', 'lysozyme', 'lysozyme'], ['(Accessory parotid gland)', 'lysozyme', 'lysozyme'],
+    ['Superior lobe of left lung', 'ace2', 'ace2'], ['Duodenum', 'ace2', 'ace2'],
+  ] as const) {
+    assert.equal(pertama(struktur), protein, struktur)
+    assert.equal(specimenFor('molecule', struktur)?.id, terbuka, `${struktur}: yang pertama tampil`)
+    assert.equal(specimenFor('atom', struktur, protein)?.id, protein, `${struktur}: bisa dipilih`)
+    assert.ok(SPECIMENS[protein].reference?.includes('PMID'), `${protein}: rujukan keberadaannya di organ`)
+  }
+  // Pembuluh, saraf, saluran, dan ruang otak yang meminjam nama organ tidak membuka protein organ itu.
+  for (const bukan of ['Pancreatic duct', 'Lacrimal canaliculus', 'Lacrimal bone', 'Apical vein of right lung', 'Superficial parotid nodes', 'Nerve to piriformis muscle', 'Circumflex artery of heart', 'Lateral ventricle', 'Intrarenal arteries of left kidney', 'Tonsil of cerebellum', 'Femur', null]) {
+    assert.deepEqual(moleculeChoices(bukan), MOLECULE_CHOICES, String(bukan))
+  }
+  // Pilihan di satu organ tidak terbawa ke organ yang tidak menawarkannya; pilihan bersama tetap berlaku.
+  assert.equal(specimenFor('molecule', 'Lens', 'renin')?.id, 'crystallin')
+  assert.equal(specimenFor('molecule', 'Kidney', 'crystallin')?.id, 'atp')
+  assert.equal(specimenFor('molecule', 'Lens', 'dna')?.id, 'dna')
+})
+
+gagal('jaringan-dan-organel-mengikuti-organ-bukan-potongan-kata', () => {
+  const kasus: [string, string, string][] = [
+    ['Heart', 'tissue-heart', 'organelle-heart-crop423'],
+    ['Left ventricle of heart', 'tissue-heart', 'organelle-heart-crop423'],
+    ['Right atrium', 'tissue-heart', 'organelle-heart-crop423'],
+    ['Hippocampus', 'tissue-hippocampus', 'mitochondrion'],
+    ['Skin of face', 'tissue-skin', 'mitochondrion'],
+    ['Skin of finger', 'tissue-meissner', 'mitochondrion'],
+    ['Epididymis', 'tissue-epididymis', 'mitochondrion'],
+    ['Thymus', 'tissue-thymus', 'mitochondrion'],
+    ['Pancreas', 'tissue-pancreas', 'mitochondrion'],
+    ['Liver', 'tissue-liver', 'organelle-liver-crop267'],
+    // Yang TIDAK boleh meminjam spesimen organ lain: jatuh ke spesimen umum yang berlabel asalnya sendiri.
+    ['Ear', 'tissue-liver', 'mitochondrion'],
+    ['Eyeball', 'tissue-liver', 'mitochondrion'],
+    ['Left lateral ventricle', 'tissue-liver', 'mitochondrion'],
+    ['Atrium of left lateral ventricle', 'tissue-liver', 'mitochondrion'],
+    ['Brain ventricle', 'tissue-liver', 'mitochondrion'],
+    ['Adrenal cortex', 'tissue-liver', 'mitochondrion'],
+    ['Cerebral cortex', 'tissue-liver', 'mitochondrion'],
+    ['Parahippocampal gyrus', 'tissue-liver', 'mitochondrion'],
+    ['Thyroid gland', 'tissue-liver', 'mitochondrion'],
+    ['Spleen', 'tissue-liver', 'mitochondrion'],
+    ['Stomach', 'tissue-liver', 'mitochondrion'],
+    ['Pericardial artery', 'tissue-liver', 'mitochondrion'],
+    ['Artery to tail of pancreas', 'tissue-liver', 'mitochondrion'],
+    ['Aorta', 'tissue-liver', 'mitochondrion'],
+  ]
+  for (const [nama, jaringan, organel] of kasus) {
+    assert.equal(specimenFor('tissue', nama)?.id, jaringan, `jaringan: ${nama}`)
+    assert.equal(specimenFor('organelle', nama)?.id, organel, `organel: ${nama}`)
+  }
+})
+
+gagal('koklea-membuka-jaringan-dan-selnya-sendiri', () => {
+  for (const nama of ['Left cochlea', 'Right cochlea']) {
+    assert.equal(specimenFor('tissue', nama)?.id, 'tissue-cochlea-ihc-sgn-mouse')
+    assert.equal(specimenFor('cell', nama)?.id, 'cell-cochlear-ihc-mouse')
+  }
+  // Saraf koklea bukan jaringan koklea, dan struktur lain tetap seperti semula.
+  for (const nama of ['Left cochlear nerve', 'Left trochlear nerve', 'Femur', null]) assert.equal(specimenFor('tissue', nama)?.id, 'tissue-liver', String(nama))
 })
 
 gagal('setiap-spesimen-jujur-tentang-asal-dan-lisensi', () => {
@@ -72,11 +138,18 @@ gagal('berkas-aset-ada-dan-sesuai-klaim', () => {
       assert.equal(m.xyz.length, m.element.length * 3, s.id)
       assert.equal(m.chain.length, m.element.length, s.id)
       assert.ok(!m.residue.includes('HOH'), `${s.id}: air sudah dibuang`)
+      if (m.iCode !== undefined) assert.equal(m.iCode.length, m.element.length, s.id)
+      if (m.pdbId) {
+        assert.ok(s.evidence.includes(m.pdbId) && s.evidence.includes(`${m.resolutionAngstrom} Å`), `${s.id}: resolusi di kartu cocok dengan berkas`)
+        // Semua atom, bukan rangka saja: rantai samping harus ada (berkas pita di public/struktur hanya memuat rangka).
+        if (s.reference) assert.ok(m.atomName.some((a: string) => ['CG', 'SG', 'NZ'].includes(a)), `${s.id}: rantai samping ada`)
+        if (/MUTANT/.test(m.title)) assert.match(s.evidence, /differs from the natural protein/, `${s.id}: varian disebut`)
+      }
     } else {
       const glb = readFileSync(path)
       assert.equal(glb.toString('ascii', 0, 4), 'glTF', s.id)
       const json = JSON.parse(glb.toString('utf8', 20, 20 + glb.readUInt32LE(12)))
-      assert.match(json.asset.copyright, /OpenOrganelle.*CC-BY-4\.0/, s.id)
+      assert.match(json.asset.copyright, s.source.includes('S-BIAD4285') ? /S-BIAD4285.*CC BY 4\.0/ : /OpenOrganelle.*CC-BY-4\.0/, s.id)
       const kelas = new Set(json.nodes.map((n: { extras?: { class?: string } }) => n.extras?.class).filter(Boolean))
       assert.deepEqual([...kelas].sort(), [...(s.classes ?? [])].sort(), `${s.id}: kelas di berkas`)
     }
