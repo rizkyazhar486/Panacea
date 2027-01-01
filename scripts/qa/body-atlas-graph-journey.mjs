@@ -93,6 +93,19 @@ async function noOverlap(page, label) {
   assert.deepEqual(overlaps, [], `${label}: controls overlap: ${overlaps.join('; ')}`)
 }
 
+/** Every place control on the stage takes the tap at its own centre: no specimen tool, map or card lies over it. */
+async function controlsReachable(page, label) {
+  const covered = await page.evaluate(() => [...document.querySelectorAll('[data-atlas-explore], [data-atlas-node-bar] button, [data-atlas-stage] [data-atlas-node-list] [data-atlas-node-link], [data-ability]')]
+    .filter((el) => el.getBoundingClientRect().width > 0)
+    .flatMap((el) => {
+      const b = el.getBoundingClientRect()
+      const top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)
+      return top && (el.contains(top) || top.contains(el)) ? [] : [`${el.textContent?.trim().slice(0, 24)} under ${top?.className || top?.tagName}`]
+    }))
+  assert.deepEqual(covered, [], `${label}: controls covered: ${covered.join('; ')}`)
+  await page.locator('[data-atlas-node-bar] button').first().click({ trial: true })
+}
+
 async function openSheet(page) {
   const sheet = page.locator('[data-atlas-sheet]')
   for (let i = 0; i < 3 && (await sheet.getAttribute('data-atlas-sheet')) === 'peek'; i += 1) {
@@ -218,11 +231,11 @@ async function journey(browser, screen) {
     await page.waitForFunction(() => document.querySelector('[data-atlas-search-hit]')?.getAttribute('data-atlas-search-hit') === 'kidney')
     // A stationary pointer over the new results must not steal the keyboard
     // selection. The mobile CI failure actually navigated to cortex/nephron.
-    const alternate = page.locator('[data-atlas-search-hit="kidney-cortex-nephron"]')
+    const alternate = page.locator('[data-atlas-search-hit="kidney-cortex"]')
     await alternate.hover({ force: true })
     await page.waitForFunction(() => document.querySelector('[role="option"][aria-selected="true"] [data-atlas-search-hit]')?.getAttribute('data-atlas-search-hit') === 'kidney', null, { timeout: 15000 })
     await field.press('ArrowDown')
-    await page.waitForFunction(() => document.querySelector('[role="option"][aria-selected="true"] [data-atlas-search-hit]')?.getAttribute('data-atlas-search-hit') === 'kidney-cortex-nephron', null, { timeout: 15000 })
+    await page.waitForFunction(() => document.querySelector('[role="option"][aria-selected="true"] [data-atlas-search-hit]')?.getAttribute('data-atlas-search-hit') === 'kidney-cortex', null, { timeout: 15000 })
     await field.press('ArrowUp')
     await page.waitForFunction(() => document.querySelector('[role="option"][aria-selected="true"] [data-atlas-search-hit]')?.getAttribute('data-atlas-search-hit') === 'kidney', null, { timeout: 15000 })
     await field.press('Enter')
@@ -232,15 +245,26 @@ async function journey(browser, screen) {
     assert.ok((await page.locator('[data-atlas-sources] li').count()) >= 1, 'Kidney lists its sources')
     if (screen.isMobile) {
       await page.locator('[data-atlas-explore]').evaluate((el) => el.click())
-      assert.ok(await page.locator('[data-atlas-node-link="kidney-cortex-nephron"]').count(), 'Explore lists the step below the kidney')
+      assert.ok(await page.locator('[data-atlas-node-link="kidney-cortex"]').count(), 'Explore lists the step below the kidney')
       await page.locator('[data-atlas-explore]').evaluate((el) => el.click())
     }
     await page.screenshot({ animations: 'disabled', path: `${OUT}/ours-${screen.name}-kidney.png` })
     result.cards.push(await cardShot(page, screen, 'kidney', result.regression))
 
     // Next, browser Back, Backspace, Whole body.
-    await page.locator('[data-atlas-next="kidney-cortex-nephron"]').evaluate((el) => el.click())
-    await expectPlace(page, 'kidney-cortex-nephron', screen, result.steps, 'next → cortex and nephron')
+    await page.locator('[data-atlas-next="kidney-cortex"]').evaluate((el) => el.click())
+    await expectPlace(page, 'kidney-cortex', screen, result.steps, 'next → cortex')
+    await page.waitForFunction(() => document.querySelector('[data-scale-viewer="region-kidney-cortex"]')?.getAttribute('data-scale-status') === 'ready')
+    await page.waitForTimeout(1000)
+    await page.screenshot({ animations: 'disabled', path: `${OUT}/ours-${screen.name}-kidney-cortex.png` })
+    await controlsReachable(page, 'cortex specimen')
+    if (screen.isMobile) await openSheet(page)
+    await page.locator('[data-atlas-next="kidney-nephron"]').evaluate((el) => el.click())
+    await expectPlace(page, 'kidney-nephron', screen, result.steps, 'next → nephron')
+    assert.equal(await page.locator('[data-renal-empty="nefron"]').count(), 1, 'the nephron states its gap instead of showing a stand-in')
+    await page.screenshot({ animations: 'disabled', path: `${OUT}/ours-${screen.name}-kidney-nephron.png` })
+    await page.goBack()
+    await expectPlace(page, 'kidney-cortex', screen, result.steps, 'browser Back → cortex')
     await page.goBack()
     await expectPlace(page, 'kidney', screen, result.steps, 'browser Back → Kidney')
     await page.locator('[data-atlas-stage]').hover({ position: { x: 40, y: 200 }, force: true }).catch(() => {})
@@ -329,6 +353,7 @@ try {
       const file = await sideBySide(browser, screen, place.name)
       if (file) { run.sideBySide.push(file.split('/').pop()); await printImage(browser, file, screen.isMobile ? 800 : 1400) }
     }
+    for (const place of ['kidney-cortex', 'kidney-nephron']) await printImage(browser, `${OUT}/ours-${screen.name}-${place}.png`, screen.isMobile ? 390 : 1100)
     for (const card of run.cards) await printImage(browser, `${OUT}/${card}`, screen.isMobile ? 390 : 300)
     summary.runs.push(run)
   }

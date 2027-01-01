@@ -42,7 +42,8 @@ import { describeStructure } from '../engine/atlas-stage/structureInfo'
 import { routePick } from '../engine/atlas-stage/pickRoute'
 import type { AtlasCameraCommand, AtlasViewerComponent } from '../engine/atlas-stage/viewerContract'
 import { provenanceLine, specimenFor, type ScaleLevelId } from '../engine/scale/scaleLadder'
-import { isRenalStructure, renalStepForLevel, RENAL_PATH, type RenalStep, type RenalStepId } from '../engine/scale/renalPath'
+import { REGION_SPECIMENS } from '../engine/scale/regionSpecimens'
+import { isRenalRegionStep, isRenalStructure, renalStepForLevel, RENAL_PATH, type RenalStep, type RenalStepId } from '../engine/scale/renalPath'
 import { RenalEmptyStage, RenalPathPanel, RenalPathStart } from './atlas-stage/RenalPathPanel'
 import { AtlasExploreMenu, AtlasKeyFacts, AtlasKeys, AtlasNodeBar, AtlasNodeList, AtlasSearchDialog } from './atlas-stage/AtlasNodeShell'
 import { BODY_NODE_ID, atlasGraph, resolveNode, systemNodeId, type AtlasNode } from '../engine/atlas-graph/atlasGraph'
@@ -152,6 +153,8 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
   const [hiddenClasses, setHiddenClasses] = useState<ReadonlySet<string>>(() => new Set())
   // Jalur ginjal: langkah yang terakhir dibuka, atau null bila jalur belum/tidak dibuka.
   const [renalStep, setRenalStep] = useState<RenalStepId | null>(null)
+  // A region of the kidney (or its stated gap) stands where the body stands; anything that shows the body leaves it.
+  const leaveRenalRegion = useCallback(() => setRenalStep((step) => (isRenalRegionStep(step) ? null : step)), [])
   const handleMotionStall = useCallback(() => { setSimRunning(false); setSimStalled(true) }, [])
   // The place on show, like the reference's #kidney: from the address when the root keeps it, else kept here.
   const [ownNode, setOwnNode] = useState<string | null>(null)
@@ -223,6 +226,7 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
   const handleSearch = useCallback((hit: StageSearchHit) => {
     const spec = layerSpec(hit.layer)
     if (!spec) return
+    leaveRenalRegion()
     setDepth(spec.peelRank)
     setDepthMoved(true)
     setOverrides((current) => {
@@ -234,7 +238,7 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
     selectStructure(hit.name, hit.layer)
     setFocusName(hit.name)
     setRegionId('')
-  }, [selectStructure])
+  }, [leaveRenalRegion, selectStructure])
 
   const changeDepth = useCallback((next: number) => {
     setDepth(next)
@@ -259,11 +263,12 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
     setRegionId(id)
   }, [sendCamera])
 
-  const resetView = useCallback(() => { setScale('body'); setFocusName(null); setRegionId('all'); sendCamera({ action: 'reset' }) }, [sendCamera])
+  const resetView = useCallback(() => { leaveRenalRegion(); setScale('body'); setFocusName(null); setRegionId('all'); sendCamera({ action: 'reset' }) }, [leaveRenalRegion, sendCamera])
   const changeScale = useCallback((next: ScaleLevelId) => {
+    leaveRenalRegion()
     setScale(next)
     setHiddenClasses(new Set(specimenFor(next, null)?.startHidden ?? []))
-  }, [])
+  }, [leaveRenalRegion])
   const toggleClass = useCallback((cls: string) => {
     setHiddenClasses((current) => { const next = new Set(current); if (!next.delete(cls)) next.add(cls); return next })
   }, [])
@@ -297,8 +302,13 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
       handleSearch({ name: action.mesh, layer: action.layer })
       return
     }
-    // Tingkat skala: spesimen dipilih dari struktur terpilih, jadi ginjal harus terpilih lebih dulu.
+    // Di bawah organ, spesimen dan panel dipilih dari struktur terpilih, jadi ginjal harus terpilih lebih dulu.
     if (!isRenalStructure(selectedStructure?.cleanName)) selectStructure(RENAL_KIDNEY_MESH, 'visceral')
+    if (action.kind !== 'skala') {
+      setScale('body')
+      setHiddenClasses(new Set(action.kind === 'spesimen' ? REGION_SPECIMENS[action.specimen]?.startHidden : []))
+      return
+    }
     changeScale(action.level)
   }, [changeScale, frameRegion, handleSearch, selectStructure, selectedStructure, sendCamera])
   const startRenalPath = useCallback(() => runRenalStep(RENAL_PATH[0]), [runRenalStep])
@@ -544,15 +554,19 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
     ),
   }
   const resetButton = <CameraButton label="Reset to whole body" onPress={resetView}><ResetGlyph /></CameraButton>
-  const specimen = ScaleViewer ? specimenFor(scale, selectedStructure?.cleanName ?? null, moleculeChoice) : null
+  // Wilayah di dalam ginjal (korteks) atau celahnya (nefron): bukan tingkat skala, jadi dibaca dari langkah jalur.
+  const regionStep = ScaleViewer && scale === 'body' && isRenalRegionStep(renalStep) ? RENAL_PATH.find((s) => s.id === renalStep) ?? null : null
+  const specimen = !ScaleViewer ? null
+    : regionStep ? (regionStep.action.kind === 'spesimen' ? REGION_SPECIMENS[regionStep.action.specimen] ?? null : null)
+    : specimenFor(scale, selectedStructure?.cleanName ?? null, moleculeChoice)
   const atomStyle = scale === 'atom' ? 'element' : 'chain'
   // Di jalur ginjal, tingkat tanpa spesimen ginjal tampil kosong dengan alasannya, bukan tubuh atau organ lain.
-  const renalGap = ScaleViewer && !specimen && scale !== 'body' && renalSelected ? renalStepForLevel(scale) : null
+  const renalGap = !ScaleViewer || specimen ? null : regionStep ?? (scale !== 'body' && renalSelected ? renalStepForLevel(scale) : null)
   const choices = specimen && <ScaleChoices specimen={specimen} hiddenClasses={hiddenClasses} onToggleClass={toggleClass} onMolecule={setMoleculeChoice} />
   // Below the body the stage shows the specimen: its legend where the region chips were, its source in the inspector.
   const stageSlots: StageSlots = !ScaleViewer ? slots : {
     ...slots,
-    scaleControl: <ScalePicker level={scale} onLevel={changeScale} />,
+    scaleControl: <ScalePicker level={scale} onLevel={changeScale} region={regionStep?.label} />,
     ...(specimen && {
       viewer: <ScaleViewer specimen={specimen} atomStyle={atomStyle} hiddenClasses={hiddenClasses} />,
       rail: null,
