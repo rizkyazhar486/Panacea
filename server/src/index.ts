@@ -157,7 +157,8 @@ import {
   modePenyimpanan,
   modeIrisan,
 } from './store.js'
-import { googleLogin, devLogin, currentUser, clearSession, revokeSessionToken, requireAuth, SESSION_COOKIE_NAME } from './auth.js'
+import { isVerifiedDoctor } from './domains/identity/accessControl.js'
+import { googleLogin, devLogin, currentUser, clearSession, revokeSessionToken, requireAuth, requireVerifiedDoctor, SESSION_COOKIE_NAME } from './auth.js'
 import { emailOtpStart, emailOtpVerify, emailOtpLive } from './domains/identity/otp.js'
 import { putusanPengingat } from './domains/lifestyle/jadwal.js'
 import { aiMessages, aiConsult, aiVision, aiOperator, reviewApplicationText, draftSecondOpinion, generateOperatorBriefing, aiConfigured, aiStatus, aiRuntimeModelLabel } from './ai.js'
@@ -1326,9 +1327,8 @@ app.get('/api/second-opinion', requireAuth, (req, res) => {
   const mine = listSecondOpinionsForPatient(u.email).map((s) => ({ ...s, aiDraft: undefined }))
   res.json({ requests: mine })
 })
-app.post('/api/second-opinion/:id/complete', requireAuth, (req, res) => {
+app.post('/api/second-opinion/:id/complete', requireAuth, requireVerifiedDoctor, (req, res) => {
   const u = (req as express.Request & { user: User }).user
-  if (u.role !== 'dokter' && u.role !== 'owner') return res.status(403).json({ error: 'forbidden' })
   const finalOpinion = String((req.body as { finalOpinion?: string }).finalOpinion || '').slice(0, 4000)
   if (!finalOpinion.trim()) return res.status(400).json({ error: 'missing_opinion' })
   const s = completeSecondOpinion(req.params.id, { email: u.email, name: u.name }, finalOpinion)
@@ -2906,6 +2906,11 @@ app.get('/api/doctors', requireAuth, (req, res) => {
   if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
   res.json({ doctors: listDoctors() })
 })
+// Lets a screen explain in advance why a doctor-only step is closed; the steps themselves check again.
+app.get('/api/doctors/me', requireAuth, (req, res) => {
+  const { id } = (req as express.Request & { user: User }).user
+  res.json({ verifiedDoctor: isVerifiedDoctor(getUser(id), getSettings(id)) })
+})
 app.post('/api/doctors/:id/verify', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
   if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
@@ -2956,10 +2961,9 @@ app.get('/api/staff/assignments', requireAuth, (req, res) => {
   res.json({ patientIds: pasienDitugaskan(u.id) })
 })
 
-// --- SATUSEHAT: submit an EMR as a FHIR R4 Bundle (dokter/owner) ---
-app.post('/api/satusehat/encounter', requireAuth, async (req, res) => {
+// --- SATUSEHAT: submit an EMR as a FHIR R4 Bundle (verified doctors only) ---
+app.post('/api/satusehat/encounter', requireAuth, requireVerifiedDoctor, async (req, res) => {
   const u = (req as express.Request & { user: User }).user
-  if (u.role !== 'dokter' && !isOwner(u)) return res.status(403).json({ error: 'forbidden' })
   const { patient, record } = req.body as { patient?: unknown; record?: unknown }
   if (!patient || !record) return res.status(400).json({ error: 'missing_data' })
   // Kirim ke SATUSEHAT hanya untuk pasien dalam tim perawatan pengirim (id pasien wajib, tidak boleh pasien lain).

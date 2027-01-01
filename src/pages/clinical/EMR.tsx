@@ -33,6 +33,7 @@ import { KunjunganEmr } from '../../components/KunjunganEmr'
 import { statusSistemFisik } from '../../lib/bodyClinicalFindings'
 import { statusTinjauRekam } from '../../lib/statusTandaTangan'
 import { clinicalClaimDisclosure, clinicalClaimLabel, clinicalClaimMaturity } from '../../lib/clinicalClaimMaturity'
+import { useVerifiedDoctor, VerifiedDoctorNote } from '../../components/clinical/VerifiedDoctorOnly'
 import { TerbitkanKodeTaut } from '../../components/TautanRekamPraktik'
 import { labelAsalIsian, labelAsalMasalah, labelAsalRencana } from '../../lib/asalButirEmr'
 import type { Anamnesis, EMRRecord, PhysicalExam, StatusSistemFisik, VitalSign } from '../../lib/types'
@@ -41,11 +42,13 @@ import { createManualEmptyEmrRecord, type FollowUpActor, type SupportiveResultTe
 import { FollowUpComparisonPanel } from '../../domains/clinical/ui/FollowUpComparisonPanel'
 import type { VitalTercatat } from '../../lib/emrLongitudinalBridge'
 
-// Send the current EMR to SATUSEHAT as a FHIR R4 Bundle (dokter/owner only).
+// Send the current EMR to SATUSEHAT as a FHIR R4 Bundle (verified doctors only).
 function SatusehatButton({ patient, record, vitals }: { patient: unknown; record: EMRRecord; vitals: unknown[] }) {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
+  const verified = useVerifiedDoctor()
   if (!backendEnabled) return null
+  if (verified === false) return <VerifiedDoctorNote step="send a record to SATUSEHAT" />
   async function send() {
     setBusy(true)
     setMsg('')
@@ -57,7 +60,10 @@ function SatusehatButton({ patient, record, vitals }: { patient: unknown; record
           : `📋 FHIR preview ready (${r.summary.resources} resources) — enable SATUSEHAT credentials on the server to send.`,
       )
     } catch (e) {
-      setMsg((e as Error).message.includes('signed_record_required') ? 'Not sent. Sign and save this record first.' : 'Failed to prepare the SATUSEHAT bundle.')
+      const reason = (e as Error).message
+      setMsg(reason.includes('signed_record_required') ? 'Not sent. Sign and save this record first.'
+        : reason.includes('verified_doctor_required') ? 'Not sent. Only a doctor with a verified licence (STR) can send a record to SATUSEHAT.'
+        : 'Failed to prepare the SATUSEHAT bundle.')
     } finally {
       setBusy(false)
     }

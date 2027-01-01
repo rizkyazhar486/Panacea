@@ -1,5 +1,5 @@
 import type { Express, Request, Response } from 'express'
-import { requireAuth } from '../../auth.js'
+import { requireAuth, requireVerifiedDoctor } from '../../auth.js'
 import { config } from '../../config.js'
 import {
   aksesDaruratBerlaku,
@@ -480,9 +480,8 @@ export function mountOrchestrationRoutes(app: Express) {
     return res.json({ cases: runtime.surgery.listCases({ patientUserId: u.id }), proposals: [] })
   })
 
-  app.post('/api/orchestration/surgeries', requireAuth, (req, res) => {
+  app.post('/api/orchestration/surgeries', requireAuth, requireVerifiedDoctor, (req, res) => {
     const u = (req as AuthedReq).user
-    if (u.role !== 'dokter' && !isOwnerUser(u)) return res.status(403).json({ error: 'clinician_authorization_required' })
     const b = (req.body ?? {}) as Record<string, unknown>
     const patientUserId = String(b.patientUserId ?? '').trim()
     if (!patientUserId) return res.status(400).json({ error: 'patient_user_id_required' })
@@ -514,9 +513,8 @@ export function mountOrchestrationRoutes(app: Express) {
     return res.status(201).json({ surgicalCase: r.data })
   })
 
-  app.post('/api/orchestration/surgeries/emergency-proposals', requireAuth, (req, res) => {
+  app.post('/api/orchestration/surgeries/emergency-proposals', requireAuth, requireVerifiedDoctor, (req, res) => {
     const u = (req as AuthedReq).user
-    if (u.role !== 'dokter' && !isOwnerUser(u)) return res.status(403).json({ error: 'clinician_authorization_required' })
     const b = (req.body ?? {}) as Record<string, unknown>
     const patientUserId = String(b.patientUserId ?? '').trim()
     if (!patientUserId) return res.status(400).json({ error: 'patient_user_id_required' })
@@ -539,9 +537,8 @@ export function mountOrchestrationRoutes(app: Express) {
     return res.status(201).json({ proposal })
   })
 
-  app.post('/api/orchestration/surgeries/emergency-proposals/:id/confirm', requireAuth, (req, res) => {
+  app.post('/api/orchestration/surgeries/emergency-proposals/:id/confirm', requireAuth, requireVerifiedDoctor, (req, res) => {
     const u = (req as AuthedReq).user
-    if (u.role !== 'dokter' && !isOwnerUser(u)) return res.status(403).json({ error: 'clinician_authorization_required' })
     const runtime = ensureRt()
     const proposal = runtime.surgery.getProposal(req.params.id)
     if (!proposal) return res.status(404).json({ error: 'proposal_not_found' })
