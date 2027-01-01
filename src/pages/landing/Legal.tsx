@@ -203,7 +203,7 @@ export function Legal() {
                 {PRIVACY_DISCLOSURE.sharing}
               </BulletRow>
               <BulletRow label="Retention:">
-                {PRIVACY_DISCLOSURE.retention}
+                {PRIVACY_DISCLOSURE.aiProvider} {PRIVACY_DISCLOSURE.retention}
               </BulletRow>
             </ul>
           </LegalSectionCard>
