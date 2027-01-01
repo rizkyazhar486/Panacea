@@ -344,3 +344,6 @@ export function evaluateWave51To55FederatedMerkleProofEngine(payload = {}) {
     }
   };
 }
+
+// Restore the isolated simulation API from 0f9c4e1d5 alongside the current orchestrator.
+export * from './simulation/panaceamedNextGenArgonCortex.mjs';
