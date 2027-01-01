@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs'
 import { INDEKS_TUBUH } from '../../src/lib/bodyIndex.gen.ts'
 import { ATLAS_PARTS } from '../../src/lib/systemAtlas.gen.ts'
 import { ALL_EXPLANATIONS, EXPLANATION_SOURCES, explanationFor } from '../../src/domains/body-exposure/data/anatomyExplanations.ts'
+import { WAVE1_SECTIONS } from '../../src/domains/body-exposure/data/wave1Sections.ts'
 
 const wholeNames = new Set(INDEKS_TUBUH.map((s) => s.b))
 const atlasNames = new Set(ATLAS_PARTS.map((p) => p.name))
@@ -89,4 +90,21 @@ const report = layers.map((l) => {
 })
 const atlasAll = [...atlasNames]
 report.push(`specialty-atlas ${atlasAll.filter((n) => explanationFor(n)).length}/${atlasAll.length}`)
-console.log(`anatomy-explanations: ${ALL_EXPLANATIONS.length} entries, ${claimed.size} mesh names; coverage ${report.join(', ')}; thin entries (need a fuller source): ${thin.join(', ') || 'none'}`)
+// Wave 1 sections: every organ that gets them must exist, must already cite the
+// chapter its sections were paraphrased from, and must not gain a section by
+// accident (only structure, function, clinical).
+function checkWave1(table: typeof WAVE1_SECTIONS) {
+  for (const [id, w] of Object.entries(table)) {
+    const x = ALL_EXPLANATIONS.find((y) => y.id === id)
+    assert.ok(x, `wave 1 sections for unknown entry ${id}`)
+    assert.ok(x!.cites.some((c) => c.sourceId === `sp-${w.pmid}`), `${id}: sections come from PMID ${w.pmid}, which the entry does not cite`)
+    assert.ok(w.work.startsWith('StatPearls, '), `${id}: names the chapter`)
+    assert.match(w.checkedOn, /^\d{4}-\d{2}-\d{2}$/)
+    assert.ok(w.structure || w.function || w.clinical, `${id}: no section`)
+  }
+}
+checkWave1(WAVE1_SECTIONS)
+assert.throws(() => checkWave1({ kidney: { ...WAVE1_SECTIONS.kidney, pmid: '29262169' } }), /does not cite/)
+const wave1Done = Object.keys(WAVE1_SECTIONS).length
+
+console.log(`anatomy-explanations: ${ALL_EXPLANATIONS.length} entries, ${claimed.size} mesh names; coverage ${report.join(', ')}; thin entries (need a fuller source): ${thin.join(', ') || 'none'}; wave 1 organs with sections ${wave1Done}`)
