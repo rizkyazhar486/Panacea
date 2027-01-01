@@ -95,3 +95,25 @@ atp-5957.json
   evidence: computed conformer in vacuum, not an experimental structure
   built with: node scripts/bangun/sdf-ke-skala.mjs public/molecules/atp.sdf 5957 ATP <out>
   sha256: e2348e248037138e07bb8341d3992ff077c6f43573e18adb5ef723d7090eeaa5
+
+cell-cochlear-ihc-mouse.glb
+  level: Cell (sensory-ent / Mus musculus cochlear inner hair cell, Vglut3+, UBERON:0001844)
+  content: BioImage Archive S-BIAD4285 M_IHC.ome.zarr.zip (s0 0.38 um isotropic, shape [4148,4020,4382], 682 instances, median 1,894.7 um^3). Isolated unclipped single-component cell ID=137: 34,530 voxels, 5,220 tris, 2,612 verts, closed 2-manifold nm=0 bnd=0, clippedFaces=0, 12.97 x 22.83 x 20.16 um, mesh 1,893.93 vs raw 1,894.73 um^3 (-0.04%), iso=0.4823. 127,272 B, scenes[0].extras.unit=micrometre.
+  tissue: right cochlea M_02R of 52-day-old wild-type Mus musculus (sex unstated, not in CochleaNet training set); not human tissue. Automatic 3D U-Net segmentation without manual proofreading.
+  source: BioImage Archive S-BIAD4285 (DOI: 10.6019/S-BIAD4285), Roos L, Diniz AM, Koert E, Schilling M, Uhl M, Thirumalai A, Aakhte M, Kusch K, Huisken J, Moser T, Pape C — CochleaNet (DOI: 10.1101/2025.11.16.688700)
+  licence: CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/
+  evidence: Selective plane illumination fluorescence microscopy (FBbi_00000369, Flamingo light-sheet 0.38 um isotropic, Vglut3 stain)
+  built with: scripts/bangun/ekstrak-cochlea-ihc-sbiad4285.py
+  retrieved: 2026-12-30
+  sha256: 06757905cc7841b73403d60328c06a0d1d65d9099b73937968ed6737c4fbb26a
+
+tissue-cochlea-ihc-sgn-mouse.glb
+  level: Tissue (sensory-ent / Mus musculus co-registered cochlear IHC + SGN turn, UBERON:0001844)
+  content: BioImage Archive S-BIAD4285 M_IHC.ome.zarr.zip (SHA-256 b45715a44b0fd38f986760e5e0cd156336d9d1708f62f41a3c53546b67ab718d) + M_SGN.ome.zarr.zip (SHA-256 cfc37e03e9ee439890b681bcf3f44653e2497b3786879d1252ae399e6b387806), s1 0.76 um isotropic crop centered at s1=(1390,930,900) half=(180,140,220). 2 unclipped Vglut3+ IHCs (3,678 tris, nm=0 bnd=0) + 40 spatially separated unclipped PV+ SGNs in Rosenthal's canal (30,964 tris, nm=0 bnd=0, minDistToIHC=214.1 um, zero PV+ IHC overlap), extent 326.91 x 174.84 x 272.05 um, clippedFaces=0. 836,356 B, scenes[0].extras.unit=micrometre.
+  tissue: right cochlea M_02R of 52-day-old wild-type Mus musculus (sex unstated, not in CochleaNet training set); not human tissue. Automatic 3D U-Net segmentation without manual proofreading.
+  source: BioImage Archive S-BIAD4285 (DOI: 10.6019/S-BIAD4285), Roos L et al. — CochleaNet (DOI: 10.1101/2025.11.16.688700)
+  licence: CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/
+  evidence: Selective plane illumination fluorescence microscopy (FBbi_00000369, Flamingo light-sheet 0.38 um s0 / 0.76 um s1 isotropic)
+  built with: scripts/bangun/ekstrak-cochlea-tissue-sbiad4285.py
+  retrieved: 2026-12-30
+  sha256: 16a6e3aa568442a88dbb6525effd1179a65c9b30ff390e8a32f7d80a792996a6

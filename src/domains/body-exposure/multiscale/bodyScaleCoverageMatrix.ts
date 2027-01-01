@@ -229,6 +229,8 @@ const CHECKED: Partial<Record<BodySystemId, Partial<Record<BodyScaleColumn, Over
       reference: 'BodyParts3D 4.0 (CC BY 4.0) & Z-Anatomy telinga (CC BY-SA 4.0)',
       note: 'Mata, jalur optik, laring, faring, septum nasi, modul mata/THT (BodyParts3D 4.0), dan telinga tengah/dalam (Z-Anatomy).',
     },
+    jaringan: { status: 'belum-teruji', assets: ['public/scale/tissue-cochlea-ihc-sgn-mouse.glb'], reference: 'tikus; BioImage Archive S-BIAD4285 (CC BY 4.0)', note: '2 sel rambut dalam dan 40 neuron ganglion spiral koklea tikus; segmentasi otomatis, bukan jaringan manusia.' },
+    sel: { status: 'belum-teruji', assets: ['public/scale/cell-cochlear-ihc-mouse.glb'], reference: 'tikus; BioImage Archive S-BIAD4285 (CC BY 4.0)', note: 'Satu sel rambut dalam koklea tikus; segmentasi otomatis, bukan sel manusia.' },
     protein: {
       status: 'belum-teruji',
       assets: ['public/struktur/2wj7.pdb', 'public/struktur/1rex.pdb'],

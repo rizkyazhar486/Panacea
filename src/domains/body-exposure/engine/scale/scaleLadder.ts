@@ -52,6 +52,7 @@ const OPEN_ORGANELLE = 'OpenOrganelle, Janelia COSEM (registry.opendata.aws/jane
 const FIB_SEM = 'FIB-SEM volume electron microscopy at 4 nm voxels; organelles are machine-learning segmentations'
 const NOT_THIS_BODY = 'A real sample shown for its level; it is not taken from the reference body or from you.'
 const KIDNEY_CORTEX = 'OpenOrganelle, Janelia COSEM / CellMap, dataset jrc_mus-kidney (renal cortex, EM DOI 10.25378/janelia.16913035)'
+const COCHLEANET = 'BioImage Archive S-BIAD4285, CochleaNet, Roos et al. (DOI 10.1101/2025.11.16.688700)'
 
 export const SPECIMENS: Readonly<Record<string, ScaleSpecimen>> = {
   'tissue-liver': {
@@ -65,6 +66,16 @@ export const SPECIMENS: Readonly<Record<string, ScaleSpecimen>> = {
     source: `${OPEN_ORGANELLE}, dataset jrc_macrophage-2`, licence: 'CC BY 4.0',
     extent: '26 × 26 µm window around the nucleus', relation: NOT_THIS_BODY,
     classes: ['pm_seg', 'nucleus_seg', 'mito_seg', 'er_seg', 'golgi_seg'], startHidden: ['er_seg'],
+  },
+  'tissue-cochlea-ihc-sgn-mouse': {
+    id: 'tissue-cochlea-ihc-sgn-mouse', name: 'Cochlea tissue', label: 'Cochlea: inner hair cells and spiral ganglion neurons', kind: 'mesh', url: '/scale/tissue-cochlea-ihc-sgn-mouse.glb',
+    organism: 'Mouse', evidence: 'Light-sheet fluorescence microscopy at 0.76 µm voxels; automatic segmentation that nobody corrected by hand. 2 hair cells and 40 neurons, a small part of the cochlea',
+    source: COCHLEANET, licence: 'CC BY 4.0', extent: '327 × 175 × 272 µm', relation: NOT_THIS_BODY, classes: ['cochlear_ihc_vglut3', 'cochlear_sgn_pv'],
+  },
+  'cell-cochlear-ihc-mouse': {
+    id: 'cell-cochlear-ihc-mouse', name: 'Inner hair cell', label: 'Inner hair cell of the cochlea', kind: 'mesh', url: '/scale/cell-cochlear-ihc-mouse.glb',
+    organism: 'Mouse', evidence: 'Light-sheet fluorescence microscopy at 0.38 µm voxels; automatic segmentation that nobody corrected by hand',
+    source: COCHLEANET, licence: 'CC BY 4.0', extent: '13 × 23 × 20 µm', relation: NOT_THIS_BODY, classes: ['cochlear_ihc_vglut3'],
   },
   mitochondrion: {
     id: 'mitochondrion', name: 'Mitochondrion', label: 'Mitochondrial network', kind: 'mesh', url: '/scale/mitochondrion.glb',
@@ -116,6 +127,9 @@ const MOLECULE_BY_STRUCTURE: readonly (readonly [RegExp, (typeof MOLECULE_CHOICE
   [/arter|vein|vena|aorta|blood|vessel|spleen|marrow/i, 'hemoglobin'],
 ]
 
+/** The cochlea itself; the cochlear nerve is not cochlear tissue. */
+const COCHLEA = /\bcochlea\b/i
+
 /** The specimen shown at a level, given what the person last tapped on the body (if anything). */
 export function specimenFor(level: ScaleLevelId, structureName: string | null, moleculeChoice: string | null = null): ScaleSpecimen | null {
   // Ginjal tidak meminjam hati atau makrofag: tingkat tanpa spesimen ginjal dibiarkan kosong (lihat renalPath.ts).
@@ -127,9 +141,9 @@ export function specimenFor(level: ScaleLevelId, structureName: string | null, m
     case 'body':
       return null
     case 'tissue':
-      return SPECIMENS['tissue-liver']
+      return SPECIMENS[structureName && COCHLEA.test(structureName) ? 'tissue-cochlea-ihc-sgn-mouse' : 'tissue-liver']
     case 'cell':
-      return SPECIMENS['cell-macrophage']
+      return SPECIMENS[structureName && COCHLEA.test(structureName) ? 'cell-cochlear-ihc-mouse' : 'cell-macrophage']
     case 'organelle':
       return SPECIMENS.mitochondrion
     case 'molecule':
@@ -151,6 +165,8 @@ export const ORGANELLE_STYLE: Readonly<Record<string, { label: string; color: st
   lyso_seg: { label: 'Lysosomes', color: '#d9577a', opacity: 1 },
   perox_seg: { label: 'Peroxisomes', color: '#6cc04a', opacity: 1 },
   endo_seg: { label: 'Endosomes', color: '#4f8fe0', opacity: 1 },
+  cochlear_ihc_vglut3: { label: 'Inner hair cells', color: '#52c79e', opacity: 1 },
+  cochlear_sgn_pv: { label: 'Spiral ganglion neurons', color: '#f29e3d', opacity: 1 },
   bm_seg: { label: 'Basement membrane', color: '#c9b79c', opacity: 0.45 },
 }
 
