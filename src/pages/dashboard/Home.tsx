@@ -23,7 +23,8 @@ export function Home() {
     default:
       // Pasien, dan siapa pun yang memilihnya, mendapat tampilan sederhana;
       // yang lain mendapat beranda penuh (dengan satu tautan besar menuju layar itu).
-      return usesSimpleView(account) ? <SimpleHomeSpace /> : <HomeSocialWorkspace />
+      if (usesSimpleView(account)) return <SimpleHomeSpace />
+      return <HomeSocialWorkspace />
   }
 }
 
