@@ -1,3 +1,6 @@
-export { ONSET, PAIN, daysOf, samePlace, storyForDoctor } from './engine/painDiary'
+export { ONSET, PAIN, WELL, daysOf, samePlace, storyForDoctor } from './engine/painDiary'
 export type { Onset, Pain, PainEntry } from './engine/painDiary'
-export { clearDiary, readDiary, saveEntry } from './adapters/painDiaryStorage'
+export { DAY_TAGS, detectiveDays, exampleDays, investigate, playAhead, usualDaysAWeek } from './engine/bodyDetective'
+export type { DayTag, DetectiveDay } from './engine/bodyDetective'
+export { clearDiary, readDiary, readNotes, saveEntry, toggleNote } from './adapters/painDiaryStorage'
+export type { DayNotes } from './adapters/painDiaryStorage'

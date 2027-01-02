@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties, type MouseEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { ONSET, PAIN, clearDiary, daysOf, readDiary, samePlace, saveEntry, storyForDoctor, type Onset, type Pain, type PainEntry } from '../../domains/pain-diary'
+import { ONSET, PAIN, WELL, clearDiary, daysOf, detectiveDays, readDiary, readNotes, samePlace, saveEntry, storyForDoctor, toggleNote, type Onset, type Pain, type PainEntry } from '../../domains/pain-diary'
 import { BODY_REGIONS } from '../../domains/voice/engine/heardBody'
 import { placeAt, placeName, type TouchedPlace } from '../../domains/voice/engine/touchBody'
 import { getLang, tr } from '../../lib/i18n'
@@ -10,6 +10,7 @@ import { useBahasa } from '../../lib/useBahasa'
 import { askDraftScope } from '../../shared/hooks/askPanaceaDraft'
 import { useAskPanacea } from '../../shared/hooks/useAskPanacea'
 import { QrCode } from '../QrCode'
+import { BodyDetective } from './BodyDetective'
 
 const keyOf = ({ region, side }: TouchedPlace) => `${region}:${side ?? ''}`
 const LIST: readonly TouchedPlace[] = BODY_REGIONS.flatMap(({ id, spots }) =>
@@ -19,6 +20,8 @@ const ONSET_WORD: Record<Onset, string> = { sudden: 'All of a sudden', slow: 'Sl
 /** How wide and bright a place glows. */
 const GLOW: Record<Pain, { size: number; light: number }> = { mild: { size: 1.4, light: 0.8 }, medium: { size: 1.8, light: 0.9 }, bad: { size: 2.3, light: 1 } }
 const DAY_MS = 900
+const MONTH_DAY_MS = 220
+const LEVELS = [null, 'mild', 'medium', 'bad'] as const
 
 const wide: CSSProperties = { display: 'block', width: '100%', minHeight: 48, borderRadius: 12, padding: '12px 16px', fontSize: 16, fontWeight: 700, textAlign: 'center', color: '#fff' }
 const question: CSSProperties = { margin: '14px 0 6px', color: '#cbd5e1' }
@@ -53,11 +56,17 @@ export function TouchBody() {
   const [sharing, setSharing] = useState(false)
   const [refused, setRefused] = useState(false)
   const [erasing, setErasing] = useState(false)
+  const [notes, setNotes] = useState(() => readNotes(owner))
+  const [ahead, setAhead] = useState<{ month: readonly number[]; at: number } | null>(null)
 
   const days = daysOf(diary)
   const entry = place ? diary.find((e) => e.day === today && samePlace(e, place)) : undefined
-  const lit: readonly { at: TouchedPlace; pain: Pain }[] = [
-    ...diary.filter((e) => e.day === day).map((e) => ({ at: e, pain: e.pain })),
+  const well = diary.some((e) => e.day === today && e.region === WELL)
+  /** The month ahead lights the place noted last. */
+  const usualPlace = [...diary].reverse().find((e) => e.region !== WELL) ?? { region: 'lower-abdomen' }
+  const dayAhead = ahead && LEVELS[ahead.month[ahead.at]]
+  const lit: readonly { at: TouchedPlace; pain: Pain }[] = ahead ? (dayAhead ? [{ at: usualPlace, pain: dayAhead }] : []) : [
+    ...diary.flatMap((e) => (e.day === day && e.pain !== 'none' ? [{ at: e, pain: e.pain }] : [])),
     ...(place && day === today && !entry ? [{ at: place, pain: 'medium' as const }] : []),
   ]
 
@@ -71,8 +80,15 @@ export function TouchBody() {
     return () => clearTimeout(timer)
   }, [playing, day, days])
 
+  useEffect(() => {
+    if (!ahead) return
+    const last = ahead.at >= ahead.month.length - 1
+    const timer = setTimeout(() => setAhead(last ? null : { ...ahead, at: ahead.at + 1 }), last ? 1200 : MONTH_DAY_MS)
+    return () => clearTimeout(timer)
+  }, [ahead])
+
   function choose(next: TouchedPlace | null) {
-    setPlace(next); setDay(today); setPlaying(false); setSharing(false)
+    setPlace(next); setDay(today); setPlaying(false); setSharing(false); setAhead(null)
     ask.change(next ? tr('{place} hurts.').replace('{place}', placeName(next, lang)) : '')
   }
   function touch(event: MouseEvent<HTMLDivElement>) {
@@ -88,15 +104,24 @@ export function TouchBody() {
     const words = [placeName(place, lang), tr(PAIN_WORD[pain]).toLowerCase(), onset && tr(ONSET_WORD[onset]).toLowerCase()]
     ask.change(tr('It hurts: {what}.').replace('{what}', words.filter(Boolean).join(', ')))
   }
+  function nothingHurts() {
+    const saved = saveEntry(owner, { day: today, region: WELL, pain: 'none' })
+    setRefused(!saved)
+    if (saved) { setDiary(saved); setPlace(null); ask.change('') }
+  }
+  function playMonth(month: readonly number[]) {
+    setPlaying(false); setAhead({ month, at: 0 })
+    document.querySelector('[data-touch-body]')?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }
   function erase() {
     if (!erasing) { setErasing(true); return }
-    if (clearDiary(owner)) { setDiary([]); setSharing(false); setDay(today) }
+    if (clearDiary(owner)) { setDiary([]); setNotes({}); setSharing(false); setDay(today) }
     setErasing(false)
   }
 
   const story = sharing ? storyForDoctor(diary, {
-    title: tr('WHERE IT HURTS'), place: (e) => placeName(e, lang),
-    pain: { mild: tr('Mild'), medium: tr('Medium'), bad: tr('Hurts badly') },
+    title: tr('WHERE IT HURTS'), place: (e) => (e.region === WELL ? '' : placeName(e, lang)),
+    pain: { none: tr('Nothing hurts'), mild: tr('Mild'), medium: tr('Medium'), bad: tr('Hurts badly') },
     onset: { sudden: tr('All of a sudden'), slow: tr('Slowly') },
     end: tr('Noted by the person, not a diagnosis.'),
   }) : ''
@@ -122,7 +147,8 @@ export function TouchBody() {
                 }} />
               }))}
           </div>
-          {days.length > 1 && (
+          {ahead && <p role="status" style={{ margin: '8px 0 0', fontWeight: 700 }}>{tr('Day {n} of 30, imagined').replace('{n}', String(ahead.at + 1))}</p>}
+          {!ahead && days.length > 1 && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8 }}>
               <button type="button" data-pmd-native="true" aria-label={tr('Play the days')} onClick={() => { setDay(days[0]); setPlaying(true) }} style={{ width: 48, height: 48, flexShrink: 0, borderRadius: 24, background: '#15803d', color: '#fff', fontSize: 18 }}>▶</button>
               <label className="min-w-0 flex-1 text-sm font-bold">
@@ -138,11 +164,11 @@ export function TouchBody() {
           {place && (
             <>
               <p style={question}>{tr('How bad is it?')}</p>
-              <Choice options={PAIN} words={PAIN_WORD} value={entry?.pain} onPick={(pain) => remember(pain)} />
+              <Choice options={PAIN} words={PAIN_WORD} value={entry && entry.pain !== 'none' ? entry.pain : undefined} onPick={(pain) => remember(pain)} />
               {entry && (
                 <>
                   <p style={question}>{tr('How did it start?')}</p>
-                  <Choice options={ONSET} words={ONSET_WORD} value={entry.onset} onPick={(onset) => remember(entry.pain, onset)} />
+                  <Choice options={ONSET} words={ONSET_WORD} value={entry.onset} onPick={(onset) => { if (entry.pain !== 'none') remember(entry.pain, onset) }} />
                 </>
               )}
               {refused && <p role="alert" style={{ ...question, color: '#fbbf24' }}>{tr('This device could not save it.')}</p>}
@@ -171,6 +197,8 @@ export function TouchBody() {
           <p className="text-xs" style={{ margin: '12px 0 0', color: '#a3b1c2' }}>{tr('Example body, not yours. Z-Anatomy, CC BY-SA 4.0.')}</p>
         </form>
       </div>
+      <BodyDetective days={detectiveDays(diary, notes)} today={today} todayTags={notes[today] ?? []} well={well} onWell={nothingHurts} onPlay={playMonth}
+        onToggle={(tag) => { const saved = toggleNote(owner, today, tag); setRefused(!saved); if (saved) setNotes(saved) }} />
       <Link to="/body-exposure" className="mt-4 flex min-h-[48px] items-center justify-center text-base font-semibold" style={{ color: 'var(--text-primary)' }}>{tr('Look inside in 3D')}</Link>
     </main>
   )
