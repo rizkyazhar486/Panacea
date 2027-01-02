@@ -168,7 +168,7 @@ import { isVerifiedDoctor } from './domains/identity/accessControl.js'
 import { googleLogin, devLogin, currentUser, clearSession, revokeSessionToken, requireAuth, requireVerifiedDoctor, SESSION_COOKIE_NAME } from './auth.js'
 import { emailOtpStart, emailOtpVerify, emailOtpLive } from './domains/identity/otp.js'
 import { putusanPengingat } from './domains/lifestyle/jadwal.js'
-import { aiMessages, aiConsult, aiVision, aiOperator, reviewApplicationText, draftSecondOpinion, generateOperatorBriefing, aiConfigured, aiStatus, aiRuntimeModelLabel } from './ai.js'
+import { aiMessages, aiConsult, aiVision, aiOperator, reviewApplicationText, draftSecondOpinion, generateOperatorBriefing, aiConfigured, clinicalAiConfigured, aiStatus, aiRuntimeModelLabel } from './ai.js'
 import { allowsSecondOpinionMarketplace } from './domains/clinical-records/secondOpinionPolicy.js'
 import { anatomyOntologyLookup, anatomyStructureLookup } from './domains/anatomy/anatomyOntology.js'
 import { anatomyImageLookup, pathologyImageLookup, histologyImageLookup, xrayImageLookup, ctImageLookup, mriImageLookup, exerciseImageLookup } from './domains/anatomy/anatomyImages.js'
@@ -230,6 +230,7 @@ import { fetchLeagueScoreboard, fetchF1Info, fetchMotoGpInfo, LEAGUES, UNAVAILAB
 import { checkPrayerReminder } from './domains/lifestyle/salat.js'
 import { lingkunganKota, cariPanganDariSumber } from './domains/lifestyle/lingkungan.js'
 import { jalankanAturanNotif, detakMesinAturan } from './domains/push/aturanNotif.js'
+import { REFERENCE_PATHS, referenceQueryGuard } from './domains/security/referenceQueryGuard.js'
 import { searchPubmed } from './domains/medical-reference/pubmed.js'
 import { fetchQuote, fetchQuotes, searchSymbols, INSTRUMENTS, UNGGULAN, WATCHLIST_MAX, RANGES, isValidSymbol, type Range } from './domains/payments/markets.js'
 import { searchTrials } from './domains/medical-reference/trials.js'
@@ -335,6 +336,7 @@ app.use('/api', globalLimiter)
 if ((process.env.PANACEA_DEPLOYMENT_PROFILE ?? 'public') !== 'public') {
   app.use('/api', (_req, res, next) => { res.setHeader('Cache-Control', 'private, no-store'); next() })
 }
+app.use(REFERENCE_PATHS, referenceQueryGuard)
 mountHttpMcp(app)
 app.use(express.json({ limit: '12mb' })) // allow base64 images for AI vision
 mountVisitRoutes(app)
@@ -384,7 +386,7 @@ app.get('/api/health', (_req, res) => {
     egress: { rute: egressPerRute(), vendor: ringkasanEgressKeluar(), mongo: statistikTulisMongo() },
     galatKlien: ringkasanGalatKlien(),
     simpan: { terakhirBerhasil: statusSimpan.terakhirBerhasil, gagalBeruntun: statusSimpan.gagalBeruntun, mendekatiBatas: statusSimpan.mendekatiBatas },
-    features: { google: features.googleLive, payments: features.paymentsLive, ai: features.aiLive, push: features.pushLive, email: features.emailLive, payout: features.payoutLive, otpEmail: emailOtpLive },
+    features: { google: features.googleLive, payments: features.paymentsLive, ai: features.aiLive, clinicalAi: clinicalAiConfigured(), push: features.pushLive, email: features.emailLive, payout: features.payoutLive, otpEmail: emailOtpLive },
     /*
      * KEMAMPUAN SERVER, supaya aplikasi dapat membedakan SERVER YANG BELUM
      * DIPERBARUI dari kegagalan yang sesungguhnya.
@@ -519,7 +521,7 @@ app.get('/api/translate/languages', (_req, res) => {
 })
 
 app.post('/api/translate', requireAuth, async (req, res) => {
-  if (!aiConfigured()) return res.status(503).json({ error: 'ai_not_configured' })
+  if (!clinicalAiConfigured()) return res.status(503).json({ error: 'ai_not_configured' })
   const { text, from, to, register, terms } = req.body ?? {}
   if (typeof text !== 'string' || !text.trim()) return res.status(400).json({ error: 'text wajib diisi' })
   if (text.length > 12000) return res.status(413).json({ error: 'Teks terlalu panjang (maks 12.000 karakter)' })
@@ -2439,7 +2441,8 @@ app.get('/api/ai/codemax/environment', requireAuth, (req, res) => {
 // Kesiapan AI mengikuti runtime yang berlaku (profil rumah sakit: lokal atau mati), bukan sekadar adanya kunci cloud.
 function statusLingkunganCodeMax() {
   const mentah = resolveCodeMaxEnvironmentStatus({ satusehatReady: satusehatConfigured(), icd11Ready: Boolean(icd11Configured) })
-  return { ...mentah, aiProviderConfigured: aiConfigured(), primaryModel: aiRuntimeModelLabel() ?? mentah.primaryModel }
+  const siap = clinicalAiConfigured()
+  return { ...mentah, aiProviderConfigured: siap, providerBackend: siap ? mentah.providerBackend : 'deterministic_offline_only' as const, primaryModel: aiRuntimeModelLabel() }
 }
 app.post('/api/ai/codemax/doctor-emr', requireAuth, async (req, res) => {
   const u = (req as express.Request & { user: User }).user
@@ -2454,7 +2457,7 @@ app.post('/api/ai/codemax/doctor-emr', requireAuth, async (req, res) => {
     clinicianId: u.id,
     clinicianStrVerified: u.role === 'dokter',
     envStatus,
-    invokeModel: aiConfigured() ? panggilModel : undefined,
+    invokeModel: clinicalAiConfigured() ? panggilModel : undefined,
   })
   addAudit(u, 'codemax.doctor_emr.evaluate', `${result.encounterId} · ${result.modelRouteUsed}`)
   return res.json({ ok: true, result })
