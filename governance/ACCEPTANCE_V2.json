@@ -547,9 +547,9 @@
       "dependsOn": [
         "ENG-CI-02"
       ],
-      "status": "PASS",
-      "statusSha": "57b4e7549824fdd788f53fe2bd7271903391a64c",
-      "statusNote": "PASS on main f6dd7185: perf-audit job 120391192556 (run 39946759961) success; perf-audit.test.mjs and perf-stats.test.mjs ran in build job 120391193192 (run 39946759973, runs every scripts/qa/*.test.mjs). Budgets are those in the repo scripts, measured on a shared CI runner. Fresh main run 51822923282 job 160213815780: actual strict LCP/TBT median gate 24/24, all 36 timing/CLS reports within budget, 60 valid samples, resource 12/12; N=5, six routes by two viewports, cold contexts and mobile CPU4. Earlier measured failures retained in legacy F2 evidence and PR #3556; runner variability, not field evidence. Exact PR Validate 993/993 and perf fixture negative controls passed."
+      "status": "FAIL",
+      "statusSha": "0990c33d503437e5882bd9f39391f7f2ec5b311f",
+      "statusNote": "PASS on main f6dd7185: perf-audit job 120391192556 (run 39946759961) success; perf-audit.test.mjs and perf-stats.test.mjs ran in build job 120391193192 (run 39946759973, runs every scripts/qa/*.test.mjs). Budgets are those in the repo scripts, measured on a shared CI runner. Fresh main run 51822923282 job 160213815780: actual strict LCP/TBT median gate 24/24, all 36 timing/CLS reports within budget, 60 valid samples, resource 12/12; N=5, six routes by two viewports, cold contexts and mobile CPU4. Earlier measured failures retained in legacy F2 evidence and PR #3556; runner variability, not field evidence. Exact PR Validate 993/993 and perf fixture negative controls passed. Latest main 0990c33d503437e5882bd9f39391f7f2ec5b311f: FAIL on run 51894484921, attempts 1 and 2. Mobile Home 253/231 ms and Daily 249/203 ms exceeded the unchanged 200 ms median TBT budget. UX job passed. Restore the existing performance requirement before promotion."
     },
     {
       "id": "ENG-D7-01",

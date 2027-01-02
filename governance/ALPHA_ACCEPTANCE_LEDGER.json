@@ -665,7 +665,7 @@
    "pillar": "User Journey & Product Experience",
    "criterion": "Task 45 — UI/UX Optimization & Polishing Acceptance",
    "acceptance": "Audit dan perbaiki halaman aktif yang masuk cakupan perjalanan kritis serta navigasi global dengan desain adaptif yang konsisten: tipografi, token warna PanaceaMed, hirarki visual, fokus dan keyboard, label semantik, kontras WCAG 2.2 AA, target sentuh sekurangnya 44px sesuai standar repo, responsivitas 390x844 dan desktop tanpa overflow, state kosong atau loading atau error, pembatalan atau pemulihan, dan reduced motion. Lampirkan inventaris halaman, hasil audit aksesibilitas otomatis ditambah pemeriksaan manual terarah, regresi screenshot lintas viewport dan tema, serta pengukuran performa yang metodologinya tercatat. Temuan kritis harus dituntaskan atau tetap berstatus belum VERIFIED; hindari klaim validasi pengguna yang tidak diuji.",
-   "status": "VERIFIED",
+   "status": "REPORTED",
    "evidence": [
     "scripts/qa/ux-audit.mjs + governance/UX_AUDIT_BASELINE.json (CI `ux-audit`, fail-closed tanpa baseline): overflow halaman 0, kontrol tanpa nama 0, target sentuh <44px mobile 0 (src/styles/touch-targets.css, #2568), animasi berjalan di bawah reduced-motion 0 (#2574); blok teks <24px 0 (panel Body Exposure 78px di 1440 diperbaiki dengan container query; ratchet 8 -> 0).",
     "scripts/qa/kontras-wcag.mjs + governance/KONTRAS_BASELINE.json (#2570): kontras diukur dan tidak boleh naik dari baseline.",
@@ -719,7 +719,7 @@
     "Main F2 job 160213815780: 60 sampel valid (6 rute x 2 viewport x 5 konteks dingin, CPU 4x mobile, median). LCP/TBT 24/24, seluruh LCP/CLS/TBT 36/36, ratchet JS/request 12/12. TBT mobile 167/185/196/125/157/126 ms, desktop 0/58/23/126/85/0 ms, LCP maks 984 ms, CLS maks 0,062. Ambang tetap LCP 2500 ms/TBT 200 ms; CLS dilaporkan. Hasil lab exact main, bukan klaim data performa pengguna atau kausalitas. UX role/target/keyboard fixture terarah dan F1 run 51822923229 job 160213815349 lulus: 72 utama, 57 staf, 50 ketahanan, 20 crash; kontrol negatif ditolak. Review terpisah kecukupan lima kontrak ENG-F2-01..05 menyatakan tidak ada temuan engineering spesifik yang belum terpenuhi setelah exact-main green. EXT-F2-A tetap deferred final stage (manual manusia/perangkat fisik), tidak dihitung sebagai penutupan klinis."
    ],
    "owner": "Vika (design authority) / Sonnet (frontend) / Sol (gate dan performance)",
-   "note": "VERIFIED dalam lingkup engineering Alpha berdasarkan lima kontrak ENG-F2-01..05 dan bukti main 57b4e754 (12/12 workflow; F2 strict 24/24 dan 36/36 anggaran waktu). Temuan kritis dalam cakupan audit dituntaskan; inventaris kontras terarah bukan sertifikasi WCAG penuh. Kegagalan timing historis serta variasi runner tercatat; gerbang tetap fail-closed. EXT-F2-A tetap DEFERRED_FINAL_STAGE, produksi, perangkat fisik, penelitian pengguna dan validasi klinis tidak diklaim. Penyebut aktif 44 tidak berubah."
+   "note": "26 Des 2026: regresi exact main 0990c33d503437e5882bd9f39391f7f2ec5b311f; UX umum lulus, tetapi performance CI 51894484921 gagal dua kali dengan ambang TBT tetap 200 ms. Job 160443330971: landing 218, beranda 253, harian 249, chatbot desktop 574 ms. Job 160455045648: beranda mobile 231 dan harian mobile 203 ms. Bukti lulus sebelumnya dipertahankan sebagai riwayat. Penyebab belum ditetapkan; perlu perbaikan dan exact-main lulus tanpa perubahan kontrak."
   }
  ]
 }
