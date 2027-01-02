@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { Button } from '../../../components/ui'
-import { aiAvailable, draftEMRFromConsult, type AISettings, type EMRDraft, type PatientContext } from '../../../lib/ai'
-import { useBahasa } from '../../../lib/useBahasa'
-import { MAX_TRANSCRIPT_CHARS, redactTranscript } from '../engine/consultTranscript.ts'
+import { Button } from '../ui'
+import { aiAvailable, draftEMRFromConsult, type AISettings, type EMRDraft, type PatientContext } from '../../lib/ai'
+import { useBahasa } from '../../lib/useBahasa'
+import { MAX_TRANSCRIPT_CHARS, redactTranscript } from '../../domains/voice/engine/consultTranscript.ts'
 import { BodyListens } from './BodyListens'
-import { speechLanguage, speechMessage, startSpeech, type SpeechSession, type SpeechState } from '../engine/speech.ts'
+import { speechLanguage, speechMessage, startSpeech, type SpeechSession, type SpeechState } from '../../domains/voice/engine/speech.ts'
 
 const clock = (seconds: number) => `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
 

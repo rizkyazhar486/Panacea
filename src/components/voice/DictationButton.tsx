@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Portal } from '../../../components/Portal'
-import { useBahasa } from '../../../lib/useBahasa'
-import { recognitionClass, speechLanguage, speechMessage, startSpeech, type SpeechSession, type SpeechState } from '../engine/speech.ts'
-import { acceptsDictation, typeInto, type TextField } from '../engine/textField.ts'
+import { Portal } from '../Portal'
+import { useBahasa } from '../../lib/useBahasa'
+import { recognitionClass, speechLanguage, speechMessage, startSpeech, type SpeechSession, type SpeechState } from '../../domains/voice/engine/speech.ts'
+import { acceptsDictation, typeInto, type TextField } from '../../domains/voice/engine/textField.ts'
 
 const SIZE = 36
 const NOTICE_KEY = 'pmd_dictation_notice_v1'

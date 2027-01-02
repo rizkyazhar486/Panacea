@@ -78,7 +78,7 @@ import { judulRute } from '../../lib/judulRute'
 import '../../styles/command-bar.css'
 import '../../styles/superpage-convergence.css'
 
-const DictationButton = lazy(() => import('../../domains/voice/ui/DictationButton').then((m) => ({ default: m.DictationButton })))
+const DictationButton = lazy(() => import('../voice/DictationButton').then((m) => ({ default: m.DictationButton })))
 const QrHealthPassModal = lazy(() =>
   import('../QrHealthPassModal').then((m) => ({ default: m.QrHealthPassModal })),
 )

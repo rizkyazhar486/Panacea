@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { BODY_REGIONS, bodyNow, hearBody, type Heard, type Spot } from '../engine/heardBody.ts'
+import { BODY_REGIONS, bodyNow, hearBody, type Heard, type Spot } from '../../domains/voice/engine/heardBody.ts'
 
 const SIDE = { id: { right: 'kanan', left: 'kiri' }, en: { right: 'right', left: 'left' } } as const
 /** The render is 640 × 1251, so a percentage of its width is about half as much of its height. */
