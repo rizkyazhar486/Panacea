@@ -5,6 +5,8 @@ import { transition, verifyTrail } from '../domain/lifecycle.js'
 import type { Actor, AuditEntry, TransitionRejection } from '../domain/lifecycle.js'
 import { REFERRAL_STATUSES, RESULT_STATUSES, STAFF_READ_ROLES as STAFF_READ, referralLifecycle, resultLifecycle } from '../domain/definitions.js'
 import type { ReferralStatus, ResultStatus } from '../domain/definitions.js'
+import { URGENCIES, checkAcceptance, checkConsent, checkHandover, checkRefusal, hasDecisionCapacity } from '../domain/referralEvidence.js'
+import type { InformedRefusal, ReferralAcceptance, ReferralConsent, ReferralHandover, ReferralUrgency } from '../domain/referralEvidence.js'
 
 // Nama yang diwarisi setiap objek (constructor, __proto__, ...) bukan id pasien yang sah.
 const idDicadangkan = (id: unknown): boolean => typeof id === 'string' && id in Object.prototype
@@ -31,13 +33,33 @@ export interface HasilLabRekam {
   provenance: { source: 'lab-intake' | 'manual-entry'; recordedBy: string; recordedAt: string }
   trail: AuditEntry<ResultStatus>[]
   communication?: Komunikasi
+  /** Dinyatakan kritis oleh orang (lab/perawat/klinisi) beserta dasarnya; server tidak pernah menyimpulkannya dari angka. */
+  critical?: { basis: string; at: string; by: string }
+  /** Tindakan klinis atas hasil kritis; wajib sebelum hasil kritis boleh ditutup. */
+  criticalAction?: { note: string; at: string; by: string }
 }
+/** Tujuan yang gagal, disimpan saat rujukan dialihkan agar riwayatnya tidak hilang. */
+export interface UpayaRujukan { toFacility: string; endedAs: ReferralStatus; reason: string; at: string; by: string }
 export interface RujukanRekam {
   id: string; tenantId: string; patientId: string; status: ReferralStatus
   kind: JenisRujukan; reason: string; toFacility: string
   trail: AuditEntry<ReferralStatus>[]
   resultId?: string; returnNote?: string; closeReason?: string
+  /** Kosong pada rujukan lama: diperlakukan sebagai belum dinyatakan, bukan rutin. */
+  urgency?: ReferralUrgency
+  /** Pasiennya sendiri berpindah tempat (bukan sampel/berkas). */
+  transfer?: boolean
+  consent?: ReferralConsent
+  acceptance?: ReferralAcceptance
+  handover?: ReferralHandover
+  /** Semua penolakan pasien, terbaru di akhir; perubahan keputusan tidak menghapus yang lama. */
+  refusals?: InformedRefusal[]
+  attempts?: UpayaRujukan[]
+  withoutTransfer?: { alternativePlan: string; followUp: string; at: string; by: string }
 }
+/** Rujukan yang menuntut bukti penerimaan dan serah terima. */
+export const rujukanBerisiko = (r: Pick<RujukanRekam, 'urgency' | 'transfer'>): boolean => r.transfer === true || r.urgency === 'urgent' || r.urgency === 'emergency'
+
 
 export interface RepoRekam<T extends { id: string }> { get(id: string): T | undefined; put(rec: T): void; all(): T[] }
 export interface Konteks { hasil: RepoRekam<HasilLabRekam>; rujukan: RepoRekam<RujukanRekam>; now: () => Date; newId: (prefix: string) => string }
@@ -100,7 +122,7 @@ const bolehAjukan = (a: Actor, rec: { tenantId: string; patientId: string }): bo
 const BOLEH_INTAKE: readonly Actor['role'][] = ['lab-staff', 'nurse', 'clinician', 'admin']
 
 /** B2: hasil diterima dan disimpan persisten dengan provenans. Hanya staf; pasien dan sistem tidak. */
-export function terimaHasil(k: Konteks, a: Actor, masukan: { patientId?: unknown; item?: unknown; source?: unknown }): Hasil<HasilLabRekam> {
+export function terimaHasil(k: Konteks, a: Actor, masukan: { patientId?: unknown; item?: unknown; source?: unknown; critical?: unknown }): Hasil<HasilLabRekam> {
   if (a.tenantId !== TENANT_PRAKTIK) return gagal('tenant-mismatch')
   if (!BOLEH_INTAKE.includes(a.role)) return gagal('forbidden')
   const now = k.now()
@@ -109,15 +131,31 @@ export function terimaHasil(k: Konteks, a: Actor, masukan: { patientId?: unknown
   const source = masukan.source === 'lab-intake' || masukan.source === 'manual-entry' ? masukan.source : undefined
   if (!patientId || !item || !source || idDicadangkan(patientId)) return gagal('invalid-input')
   if (!bolehTulisPasien(a, patientId)) return gagal('forbidden')
+  const basis = masukan.critical === undefined ? undefined : str((masukan.critical as { basis?: unknown } | null)?.basis, MAKS_CATATAN)
+  if (masukan.critical !== undefined && !basis) return gagal('evidence-required', 'critical.basis')
   const rec: HasilLabRekam = {
     id: k.newId('lab'), tenantId: a.tenantId, patientId, status: resultLifecycle.initial, item,
     provenance: { source, recordedBy: a.actorId, recordedAt: now.toISOString() }, trail: [],
+    ...(basis ? { critical: { basis, at: now.toISOString(), by: a.actorId } } : {}),
   }
   k.hasil.put(rec)
   return { ok: true, value: rec }
 }
 
-export interface MajuHasil { to: unknown; expectedStatus?: unknown; communication?: { channel?: unknown; note?: unknown } }
+/** Tandai hasil yang sudah tersimpan sebagai kritis. Tidak dapat dihapus: hanya tindakan terdokumentasi yang menutupnya. */
+export function tandaiKritis(k: Konteks, a: Actor, id: string, m: { basis?: unknown }): Hasil<HasilLabRekam> {
+  const rec = k.hasil.get(id)
+  if (!rec || !bolehBaca(a, rec)) return gagal('not-found')
+  if (!['lab-staff', 'nurse', 'clinician'].includes(a.role)) return gagal('role-not-permitted')
+  const basis = str(m.basis, MAKS_CATATAN)
+  if (!basis) return gagal('evidence-required', 'critical.basis')
+  if (rec.critical || rec.status === 'closed') return gagal('not-allowed-step')
+  const baru: HasilLabRekam = { ...rec, critical: { basis, at: k.now().toISOString(), by: a.actorId } }
+  k.hasil.put(baru)
+  return { ok: true, value: baru }
+}
+
+export interface MajuHasil { to: unknown; expectedStatus?: unknown; communication?: { channel?: unknown; note?: unknown }; criticalAction?: unknown }
 
 /** B3+B4: satu langkah maju, teraudit; `communicated` mewajibkan bukti komunikasi dari orang. */
 export function majukanHasil(k: Konteks, a: Actor, id: string, m: MajuHasil): Hasil<HasilLabRekam> {
@@ -137,7 +175,15 @@ export function majukanHasil(k: Konteks, a: Actor, id: string, m: MajuHasil): Ha
   }
   const r = transition(resultLifecycle, { subjectId: rec.id, tenantId: rec.tenantId, current: rec.status, target: to, actor: a, at: k.now().toISOString(), trail: rec.trail })
   if (!r.ok) return gagal(r.reason)
-  const baru: HasilLabRekam = { ...rec, status: r.status, trail: [...rec.trail, r.entry], ...(komunikasi ? { communication: komunikasi } : {}) }
+  // Hasil kritis: mengakui dan memberi tahu pasien belum berarti menangani. Penutupan menuntut tindakan klinisi.
+  let tindakan: HasilLabRekam['criticalAction']
+  if (to === 'closed' && rec.critical) {
+    if (a.role !== 'clinician' || a.authorizedClinician !== true) return gagal(a.role === 'clinician' ? 'clinician-not-authorized' : 'role-not-permitted')
+    const note = str(m.criticalAction, MAKS_CATATAN)
+    if (!note) return gagal('evidence-required', 'criticalAction')
+    tindakan = { note, at: k.now().toISOString(), by: a.actorId }
+  }
+  const baru: HasilLabRekam = { ...rec, status: r.status, trail: [...rec.trail, r.entry], ...(komunikasi ? { communication: komunikasi } : {}), ...(tindakan ? { criticalAction: tindakan } : {}) }
   k.hasil.put(baru)
   return { ok: true, value: baru }
 }
@@ -187,18 +233,79 @@ export function metrikPenutupan(k: Konteks, a: Actor, opsi: { dueHours?: number 
 
 // ── Rujukan (B6) ────────────────────────────────────────────────────────────
 
-export function buatRujukan(k: Konteks, a: Actor, m: { patientId?: unknown; kind?: unknown; reason?: unknown; toFacility?: unknown }): Hasil<RujukanRekam> {
+export function buatRujukan(k: Konteks, a: Actor, m: { patientId?: unknown; kind?: unknown; reason?: unknown; toFacility?: unknown; urgency?: unknown; transfer?: unknown; consent?: unknown }): Hasil<RujukanRekam> {
   if (a.tenantId !== TENANT_PRAKTIK) return gagal('tenant-mismatch')
   if (a.role !== 'clinician' || a.authorizedClinician !== true) return gagal('forbidden')
   const patientId = str(m.patientId, MAKS_ID), reason = str(m.reason, MAKS_CATATAN), toFacility = str(m.toFacility, MAKS_NAMA)
   const kind = JENIS_RUJUKAN.find((j) => j === m.kind)
   if (!patientId || !reason || !toFacility || !kind || idDicadangkan(patientId)) return gagal('invalid-input')
-  const rec: RujukanRekam = { id: k.newId('ref'), tenantId: a.tenantId, patientId, status: referralLifecycle.initial, kind, reason, toFacility, trail: [] }
+  const urgency = URGENCIES.find((u) => u === m.urgency)
+  if ((m.urgency !== undefined && !urgency) || (m.transfer !== undefined && typeof m.transfer !== 'boolean')) return gagal('invalid-input')
+  const consent = m.consent === undefined ? undefined : checkConsent(m.consent, { at: k.now().toISOString(), by: a.actorId })
+  if (consent && !consent.ok) return gagal('evidence-required', consent.missing.join(','))
+  const rec: RujukanRekam = {
+    id: k.newId('ref'), tenantId: a.tenantId, patientId, status: referralLifecycle.initial, kind, reason, toFacility, trail: [],
+    ...(urgency ? { urgency } : {}), ...(m.transfer === true ? { transfer: true } : {}), ...(consent ? { consent: consent.value } : {}),
+  }
   k.rujukan.put(rec)
   return { ok: true, value: rec }
 }
 
-export interface MajuRujukan { to: unknown; expectedStatus?: unknown; resultId?: unknown; returnNote?: unknown; closeReason?: unknown }
+export interface MajuRujukan {
+  to: unknown; expectedStatus?: unknown; resultId?: unknown; returnNote?: unknown; closeReason?: unknown
+  consent?: unknown; acceptance?: unknown; handover?: unknown; refusal?: unknown; toFacility?: unknown; alternativePlan?: unknown; followUp?: unknown
+}
+
+/** Bukti untuk langkah baru (pengalihan, penolakan pasien, transfer). Mengembalikan bidang yang ditambahkan. */
+function buktiRujukan(rec: RujukanRekam, a: Actor, to: ReferralStatus, m: MajuRujukan, at: string): Hasil<Partial<RujukanRekam>> {
+  const cap = { at, by: a.actorId }, isi: Partial<RujukanRekam> = {}
+  const kurang = (missing: string[]) => gagal('evidence-required', missing.join(','))
+  if (m.consent !== undefined) {
+    // Persetujuan dicatat klinisi yang menjelaskan, bukan staf penjadwal.
+    if (a.role !== 'clinician' || a.authorizedClinician !== true) return gagal('clinician-not-authorized')
+    const c = checkConsent(m.consent, cap); if (!c.ok) return kurang(c.missing)
+    isi.consent = c.value
+  }
+  if (to === 'accepted' && (rujukanBerisiko(rec) || m.acceptance !== undefined)) {
+    const c = checkAcceptance(m.acceptance, cap); if (!c.ok) return kurang(c.missing)
+    isi.acceptance = c.value
+  }
+  if (to === 'completed' && (rujukanBerisiko(rec) || m.handover !== undefined)) {
+    const consent = isi.consent ?? rec.consent
+    if (rec.transfer && (!consent || consent.status === 'pending')) return gagal('evidence-required', 'consent')
+    const c = checkHandover(m.handover, cap); if (!c.ok) return kurang(c.missing)
+    isi.handover = c.value
+  }
+  if (to === 'patient_refused') {
+    const c = checkRefusal(m.refusal, cap); if (!c.ok) return kurang(c.missing)
+    // Kapasitas yang belum utuh bukan penolakan yang sah: jalurnya capacity_review.
+    if (!hasDecisionCapacity(c.value)) return gagal('evidence-required', 'capacity-not-established')
+    isi.refusals = [...(rec.refusals ?? []), c.value]
+    isi.closeReason = c.value.patientReasons.slice(0, MAKS_CATATAN)
+  }
+  if (to === 'capacity_review' || to === 'facility_unavailable') {
+    const alasan = str(m.closeReason, MAKS_CATATAN); if (!alasan) return gagal('evidence-required', 'closeReason')
+    isi.closeReason = alasan
+  }
+  if (to === 'requested') {
+    const alasan = str(m.closeReason, MAKS_CATATAN); if (!alasan) return gagal('evidence-required', 'closeReason')
+    const tujuan = m.toFacility === undefined ? rec.toFacility : str(m.toFacility, MAKS_NAMA)
+    if (!tujuan) return gagal('invalid-input', 'toFacility')
+    isi.attempts = [...(rec.attempts ?? []), { toFacility: rec.toFacility, endedAs: rec.status, reason: rec.closeReason ?? alasan, ...cap }]
+    isi.toFacility = tujuan; isi.closeReason = alasan
+    // Penerimaan milik tujuan lama; tujuan baru harus menerima sendiri.
+    isi.acceptance = undefined
+  }
+  // Membatalkan rujukan berisiko menghapusnya dari daftar kewajiban, jadi menuntut klinisi dan rencana pengganti.
+  const batalBerisiko = to === 'cancelled' && rujukanBerisiko(rec)
+  if (batalBerisiko && (a.role !== 'clinician' || a.authorizedClinician !== true)) return gagal('clinician-not-authorized')
+  if (to === 'closed_without_transfer' || batalBerisiko) {
+    const alternativePlan = str(m.alternativePlan, MAKS_CATATAN), followUp = str(m.followUp, MAKS_CATATAN)
+    if (!alternativePlan || !followUp) return kurang([...(alternativePlan ? [] : ['alternativePlan']), ...(followUp ? [] : ['followUp'])])
+    isi.withoutTransfer = { alternativePlan, followUp, ...cap }
+  }
+  return { ok: true, value: isi }
+}
 
 export function majukanRujukan(k: Konteks, a: Actor, id: string, m: MajuRujukan): Hasil<RujukanRekam> {
   const rec = k.rujukan.get(id)
@@ -241,9 +348,14 @@ export function majukanRujukan(k: Konteks, a: Actor, id: string, m: MajuRujukan)
     if (!alasan) return gagal('evidence-required')
     tambahan.closeReason = alasan
   }
-  const r = transition(referralLifecycle, { subjectId: rec.id, tenantId: rec.tenantId, current: rec.status, target: to, actor: a, at: k.now().toISOString(), trail: rec.trail })
+  const at = k.now().toISOString()
+  // Langkah dan peran diperiksa lebih dulu, sehingga alasan penolakan menyebut sebab yang sebenarnya.
+  const r = transition(referralLifecycle, { subjectId: rec.id, tenantId: rec.tenantId, current: rec.status, target: to, actor: a, at, trail: rec.trail })
   if (!r.ok) return gagal(r.reason)
-  const baru: RujukanRekam = { ...rec, ...tambahan, status: r.status, trail: [...rec.trail, r.entry] }
+  const bukti = buktiRujukan(rec, a, to, m, at)
+  if (!bukti.ok) return bukti
+  const baru: RujukanRekam = { ...rec, ...tambahan, ...bukti.value, status: r.status, trail: [...rec.trail, r.entry] }
+  if (baru.acceptance === undefined) delete baru.acceptance
   k.rujukan.put(baru)
   return { ok: true, value: baru }
 }

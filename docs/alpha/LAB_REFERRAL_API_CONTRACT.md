@@ -19,9 +19,14 @@ This is a **workflow control**, not a clinical judgement. Values are stored exac
 - Reading never changes status ("viewed ≠ done").
 - Every transition appends a hash-chained audit entry `{seq, actorId, role, at, from, to, prevHash, hash}`; a tampered trail makes the record fail closed (`trail-corrupt`).
 
+- A person (lab, nurse, clinician) may flag a result critical with a stated `basis`; the server never infers it from the value and the flag cannot be removed. A critical result closes only when an authorized clinician records `criticalAction`.
+
 ## Referral lifecycle (separate)
-`requested → accepted → scheduled → completed → result_returned → closed`, with `declined`/`cancelled` exits.
-- Create: authorized clinician. `declined`/`cancelled` need `closeReason`.
+`requested → accepted → scheduled → completed → result_returned → closed`, with a terminal `cancelled` exit.
+- Not terminal: `declined`, `facility_unavailable`, `patient_refused`. Each goes back to `requested` (redirect or change of mind, needs `closeReason`, optional new `toFacility`; the failed attempt is kept in `attempts`) or to `closed_without_transfer`, which needs `alternativePlan` and `followUp` and is never counted as a completed referral.
+- `patient_refused` needs the full `refusal` record (what was declined, information given, reasons, questions, comprehension, alternatives, recommendation, safety net, follow-up, and the examiner's four-part capacity statement). If any ability is not intact the server answers `capacity-not-established`; use `capacity_review`.
+- `urgency: urgent|emergency` or `transfer: true`: `accepted` needs `acceptance {acceptedBy, channel}`; `completed` needs `handover` (SBAR and `receivedBy`); a transfer also needs `consent` of `consented` or `emergency-basis`. Referrals created without these fields behave as before.
+- Create: authorized clinician. `declined`/`cancelled` need `closeReason`. Cancelling an urgent, emergency or patient-transfer referral also needs an authorized clinician plus `alternativePlan` and `followUp`, because it removes the referral from the open list.
 - `result_returned`: needs `resultId` of a lab result of the same patient, or `returnNote` for non-lab referrals.
 - `closed`: authorized clinician; a linked result must still match its id, patient and tenant, and its intact audit trail must end in `closed`. A `closed` label alone is insufficient; invalid linked evidence returns `linked-result-invalid` without changing the referral or audit trail.
 
@@ -33,13 +38,34 @@ This is a **workflow control**, not a clinical judgement. Values are stored exac
 | `GET /api/lab-results/:id` | | record (404 if no access) |
 | `POST /api/lab-results/:id/advance` | `{to, expectedStatus?, communication?}` | record |
 | `GET /api/lab-results/metrics?dueHours=` | | `{total, byStatus, closed, closureRate\|null, oldestOpenHours\|null, overdue\|null, corrupt}` (staff only) |
-| `POST /api/referrals` | `{patientId, kind: 'lab'\|'specialist'\|'imaging'\|'other', reason, toFacility}` | 201 record |
+| `POST /api/lab-results/:id/critical` | `{basis}` | record |
+| `POST /api/referrals` | `{patientId, kind: 'lab'\|'specialist'\|'imaging'\|'other', reason, toFacility, urgency?, transfer?, consent?}` | 201 record |
 | `GET /api/referrals?patientId=`, `GET /api/referrals/:id` | | |
-| `POST /api/referrals/:id/advance` | `{to, expectedStatus?, resultId?, returnNote?, closeReason?}` | record |
+| `POST /api/referrals/:id/advance` | `{to, expectedStatus?, resultId?, returnNote?, closeReason?, consent?, acceptance?, handover?, refusal?, toFacility?, alternativePlan?, followUp?}` | record |
 
 Errors: 400 `invalid-input|evidence-required|invalid-timestamp|unknown-status`, 403 `forbidden|role-not-permitted|clinician-not-authorized|system-cannot-record|tenant-mismatch`, 404 `not-found`, 409 `not-allowed-step|stale-status|time-before-last-entry`, 422 `linked-result-invalid`, 500 `trail-corrupt`.
 `closureRate`, `oldestOpenHours` and `overdue` are `null` (not measured) when there is no denominator, no open result, or no `dueHours` from the caller; the server never invents a threshold.
 
+## Safety events and closing an encounter
+Code: `server/src/modules/clinicalSafety/`. Tests: `server/uji/clinicalSafety*.uji.ts`.
+- **Disposition policy** `disposition-1`: escalation is required when E or R or not C or not F or U or not M. Unanswered or unknown counts as escalation (level 2 or higher). The answers give the lowest level a person may record; they can raise it, not lower it. No AI and no vital-sign threshold is involved.
+- **Event lifecycle**: `open → acknowledged → acting → resolved`. Acknowledging is not acting. `resolved` needs a recorded action, a note that the patient was informed or could not be reached, and an outcome; "referred" and "transferred" need a referral with a recorded handover. `dismissed` needs rationale, evidence and a plan; from level 3 a different clinician confirms it.
+- **No invented deadlines**: `due` exists only if a person sets it with its `basis`. Missing owner, due time and patient information are listed in `missing`.
+- **Closing** (`POST /api/clinical/encounter/close`): 409 `unresolved_safety_obligations` while a level 3-4 event, an urgent referral not handed over, a critical result without action or a pending capacity review is open. 409 `carry_forward_required` for other open items until `carryForward {ids, responsibleId, followUp}` names them. An `override {ids, rationale, evidence, alternativePlan}` is always possible, never clears the items, and opens a review that only a different clinician can finish.
+- Writing notes, vitals, referrals, refusals and offline sync are never blocked. The lock is active only with `CLINICAL_SAFETY_INTERLOCK=on`; otherwise open items are reported in the response as `openObligations`.
+
+| Method & path | Body |
+|---|---|
+| `POST /api/safety-events` | `{patientId, findings, rationale, requiredResponse, disposition, level?, protocol?, ownerId?, due?, referralId?}` |
+| `GET /api/safety-events?patientId=&open=1`, `GET /api/safety-events/:id` | |
+| `POST /api/safety-events/:id/advance` | `{to, expectedStatus?, resolution?, dismissal?, reason?, referralId?}` |
+| `POST /api/safety-events/:id/entries` | `{kind: action\|consultation\|patient-informed\|patient-unreachable\|note, text}` |
+| `POST /api/safety-events/:id/assign` | `{ownerId?, due?, reason}` |
+| `GET /api/safety-obligations?patientId=` | `{obligations, clinicians}` |
+
 ## Not done / open
+- Detection: nothing here notices deterioration by itself; a person must record it. Overdue items are shown, not pushed on a timer.
+- Referral refusal, handover and the critical-result flag have an API but no screen yet.
+- Competency and facility answers are the clinician's own statement; no verified registry exists yet.
 - Patient-facing delivery of the result message (B8) is recorded as evidence only (`communication`); sending is not implemented.
 - Storage is the existing file/Mongo persistence of the clinical store; no new database. Clinical sign-off of the workflow rules is pending (`clinically_reviewed = false`).

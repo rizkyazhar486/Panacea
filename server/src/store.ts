@@ -157,6 +157,8 @@ export interface Clinical {
   /** Hasil lab dan rujukan (modul labResults); bentuk dimiliki modul itu, jejak audit ada di dalam rekam. */
   hasilLab?: Record<string, import('./modules/labResults/service/labResultsService.js').HasilLabRekam>
   rujukanKlinis?: Record<string, import('./modules/labResults/service/labResultsService.js').RujukanRekam>
+  /** Kejadian keselamatan klinis (modul clinicalSafety): kewajiban yang tetap ada sampai diselesaikan orang. */
+  kejadianKeselamatan?: Record<string, import('./modules/clinicalSafety/domain/safetyEvent.js').SafetyEvent>
   /** Penugasan staf (perawat/lab) per pasien: patientId -> id akun staf. Tanpa penugasan, staf tidak melihat data pasien mana pun. */
   penugasanStaf?: Record<string, string[]>
   /** Kapan tim perawatan klinisi diisi awal dari jejak klinis (sekali saja; setelah itu hanya penugasan eksplisit). */
@@ -1858,6 +1860,19 @@ export function repoRujukan() {
     put: (rec: import('./modules/labResults/service/labResultsService.js').RujukanRekam) => { (ensureClinical().rujukanKlinis ??= {})[rec.id] = rec; save() },
     all: () => Object.values(ensureClinical().rujukanKlinis ?? {}),
   }
+}
+export function repoKejadianKeselamatan() {
+  return {
+    get: (id: string) => { const m = ensureClinical().kejadianKeselamatan; return m && Object.prototype.hasOwnProperty.call(m, id) ? m[id] : undefined },
+    put: (rec: import('./modules/clinicalSafety/domain/safetyEvent.js').SafetyEvent) => { (ensureClinical().kejadianKeselamatan ??= {})[rec.id] = rec; save() },
+    all: () => Object.values(ensureClinical().kejadianKeselamatan ?? {}),
+  }
+}
+/** Klinisi (peran dokter saat ini) dalam tim perawatan pasien; staf perawat/lab tidak termasuk. */
+export function klinisiTimPerawatan(patientId: string): string[] {
+  const p = ensureClinical().penugasanStaf ?? {}
+  const ids = Object.prototype.hasOwnProperty.call(p, patientId) ? p[patientId] ?? [] : []
+  return ids.filter((id) => db.users.some((u) => u.id === id && u.role === 'dokter'))
 }
 export function getEncounters(patientId: string): any[] { return ((ensureClinical() as any).encounters ?? {})[patientId] ?? [] }
 export function getRecordHistory(patientId: string, recordId?: string): any[] {

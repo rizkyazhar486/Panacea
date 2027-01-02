@@ -17,21 +17,29 @@ export const resultLifecycle: Lifecycle<ResultStatus> = {
   needsAuthorizedClinician: ['reviewed'],
 }
 
-export const REFERRAL_STATUSES = ['requested', 'accepted', 'scheduled', 'completed', 'result_returned', 'closed', 'declined', 'cancelled'] as const
+export const REFERRAL_STATUSES = ['requested', 'accepted', 'scheduled', 'completed', 'result_returned', 'closed', 'declined', 'cancelled',
+  'patient_refused', 'capacity_review', 'facility_unavailable', 'closed_without_transfer'] as const
 export type ReferralStatus = (typeof REFERRAL_STATUSES)[number]
 
-// Siklus rujukan terpisah dari hasil: bercabang (tolak/batal) dan berakhir di closed/declined/cancelled.
+// Siklus rujukan terpisah dari hasil. Penolakan RS tujuan (declined), RS tidak tersedia, dan penolakan
+// pasien BUKAN akhir kewajiban: harus dialihkan (kembali ke requested) atau ditutup dengan rencana
+// pengganti (closed_without_transfer), yang sengaja berbeda dari closed agar tidak terhitung berhasil.
 export const referralLifecycle: Lifecycle<ReferralStatus> = {
   initial: 'requested',
   edges: {
-    requested: ['accepted', 'declined', 'cancelled'],
-    accepted: ['scheduled', 'cancelled'],
-    scheduled: ['completed', 'cancelled'],
+    requested: ['accepted', 'declined', 'cancelled', 'patient_refused', 'capacity_review', 'facility_unavailable'],
+    accepted: ['scheduled', 'cancelled', 'patient_refused', 'capacity_review', 'facility_unavailable'],
+    scheduled: ['completed', 'cancelled', 'patient_refused', 'capacity_review', 'facility_unavailable'],
     completed: ['result_returned'],
     result_returned: ['closed'],
-    closed: [], declined: [], cancelled: [],
+    declined: ['requested', 'closed_without_transfer'],
+    facility_unavailable: ['requested', 'closed_without_transfer'],
+    capacity_review: ['requested', 'patient_refused'],
+    patient_refused: ['requested', 'closed_without_transfer'],
+    closed: [], cancelled: [], closed_without_transfer: [],
   },
   roles: {
+    requested: ['clinician'],
     accepted: ['clinician', 'admin'],
     declined: ['clinician', 'admin'],
     scheduled: ['clinician', 'nurse', 'admin'],
@@ -39,9 +47,16 @@ export const referralLifecycle: Lifecycle<ReferralStatus> = {
     result_returned: ['clinician', 'nurse'],
     closed: ['clinician'],
     cancelled: ['clinician', 'admin'],
+    patient_refused: ['clinician'],
+    capacity_review: ['clinician', 'nurse'],
+    facility_unavailable: ['clinician', 'nurse', 'admin'],
+    closed_without_transfer: ['clinician'],
   },
-  needsAuthorizedClinician: ['completed', 'closed'],
+  needsAuthorizedClinician: ['requested', 'completed', 'closed', 'patient_refused', 'closed_without_transfer'],
 }
+
+/** Status tempat tidak ada lagi yang harus dikerjakan. */
+export const REFERRAL_FINISHED: readonly ReferralStatus[] = ['closed', 'cancelled', 'closed_without_transfer']
 
 /** Peran yang boleh membaca hasil/rujukan bila di tenant yang sama (pasien dinilai terpisah). */
 export const STAFF_READ_ROLES: readonly ActorRole[] = ['clinician', 'nurse', 'lab-staff', 'admin']

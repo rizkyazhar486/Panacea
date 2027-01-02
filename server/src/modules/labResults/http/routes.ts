@@ -37,7 +37,7 @@ export function pasangRuteHasilLab(app: Express, d: DepRute): void {
   app.post('/api/lab-results', d.requireAuth, (req, res) => {
     const c = ambil(req, res); if (!c) return
     const b = body(req)
-    balas(res, svc.terimaHasil(d.konteks(), c.a, { patientId: b.patientId, item: b.item, source: b.source }), 'labresult.received', c.u, (v) => v.id, 201)
+    balas(res, svc.terimaHasil(d.konteks(), c.a, { patientId: b.patientId, item: b.item, source: b.source, critical: b.critical }), 'labresult.received', c.u, (v) => v.id, 201)
   })
   app.get('/api/lab-results', d.requireAuth, (req, res) => {
     const c = ambil(req, res); if (!c) return
@@ -59,13 +59,17 @@ export function pasangRuteHasilLab(app: Express, d: DepRute): void {
   app.post('/api/lab-results/:id/advance', d.requireAuth, (req, res) => {
     const c = ambil(req, res); if (!c) return
     const b = body(req)
-    balas(res, svc.majukanHasil(d.konteks(), c.a, idParam(req), { to: b.to, expectedStatus: b.expectedStatus, communication: b.communication }), 'labresult.advanced', c.u, (v) => `${v.id}->${v.status}`)
+    balas(res, svc.majukanHasil(d.konteks(), c.a, idParam(req), { to: b.to, expectedStatus: b.expectedStatus, communication: b.communication, criticalAction: b.criticalAction }), 'labresult.advanced', c.u, (v) => `${v.id}->${v.status}`)
+  })
+  app.post('/api/lab-results/:id/critical', d.requireAuth, (req, res) => {
+    const c = ambil(req, res); if (!c) return
+    balas(res, svc.tandaiKritis(d.konteks(), c.a, idParam(req), { basis: body(req).basis }), 'labresult.critical_flagged', c.u, (v) => v.id)
   })
 
   app.post('/api/referrals', d.requireAuth, (req, res) => {
     const c = ambil(req, res); if (!c) return
     const b = body(req)
-    balas(res, svc.buatRujukan(d.konteks(), c.a, { patientId: b.patientId, kind: b.kind, reason: b.reason, toFacility: b.toFacility }), 'referral.created', c.u, (v) => v.id, 201)
+    balas(res, svc.buatRujukan(d.konteks(), c.a, { patientId: b.patientId, kind: b.kind, reason: b.reason, toFacility: b.toFacility, urgency: b.urgency, transfer: b.transfer, consent: b.consent }), 'referral.created', c.u, (v) => v.id, 201)
   })
   app.get('/api/referrals', d.requireAuth, (req, res) => {
     const c = ambil(req, res); if (!c) return
@@ -79,6 +83,6 @@ export function pasangRuteHasilLab(app: Express, d: DepRute): void {
   app.post('/api/referrals/:id/advance', d.requireAuth, (req, res) => {
     const c = ambil(req, res); if (!c) return
     const b = body(req)
-    balas(res, svc.majukanRujukan(d.konteks(), c.a, idParam(req), { to: b.to, expectedStatus: b.expectedStatus, resultId: b.resultId, returnNote: b.returnNote, closeReason: b.closeReason }), 'referral.advanced', c.u, (v) => `${v.id}->${v.status}`)
+    balas(res, svc.majukanRujukan(d.konteks(), c.a, idParam(req), { to: b.to, expectedStatus: b.expectedStatus, resultId: b.resultId, returnNote: b.returnNote, closeReason: b.closeReason, consent: b.consent, acceptance: b.acceptance, handover: b.handover, refusal: b.refusal, toFacility: b.toFacility, alternativePlan: b.alternativePlan, followUp: b.followUp }), 'referral.advanced', c.u, (v) => `${v.id}->${v.status}`)
   })
 }
