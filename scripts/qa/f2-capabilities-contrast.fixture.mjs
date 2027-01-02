@@ -11,7 +11,7 @@ try{for(const width of [390,1440])for(const theme of ['light','dark']){
  const ctx=await browser.newContext({viewport:{width,height:width===390?844:900},colorScheme:theme,reducedMotion:'reduce',serviceWorkers:'block'})
  try{
  await ctx.route('**/*',r=>{const u=new URL(r.request().url());return [new URL(APP).origin,new URL(API).origin].includes(u.origin)||['blob:','data:'].includes(u.protocol)?r.continue():r.abort()})
- await ctx.addInitScript(([a,t])=>{localStorage.setItem('panaceamed.session.v1',JSON.stringify({loginAt:Date.now(),account:{...a.user,isOwner:false,isSubscriber:false,loggedAt:new Date().toISOString()}}));localStorage.setItem('pmd-token',a.token);localStorage.setItem('panacea_onboarded_v1','1');localStorage.setItem('panacea_assessment_prompt_v1','1');localStorage.setItem('pmd-theme',t)},[auth,theme])
+ await ctx.addInitScript(([a,t])=>{localStorage.setItem('panacea.simpleStart.v1', '0'); localStorage.setItem('panaceamed.session.v1',JSON.stringify({loginAt:Date.now(),account:{...a.user,isOwner:false,isSubscriber:false,loggedAt:new Date().toISOString()}}));localStorage.setItem('pmd-token',a.token);localStorage.setItem('panacea_onboarded_v1','1');localStorage.setItem('panacea_assessment_prompt_v1','1');localStorage.setItem('pmd-theme',t)},[auth,theme])
  const page=await ctx.newPage();await openF2AuditRoute(page,APP,'#/clinical-hub',auth.user.email,auth.token,1000)
  assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('dark')),theme==='dark')
  const q=page.locator('summary .fold__word').filter({hasText:/^Capabilities$/});assert.equal(await q.count(),1);await q.scrollIntoViewIfNeeded()

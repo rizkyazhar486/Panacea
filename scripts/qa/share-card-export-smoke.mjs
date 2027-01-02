@@ -42,6 +42,7 @@ const browser = await chromium.launch({ headless: true, executablePath: process.
 const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
 await context.addInitScript((payload) => {
   const account = { id: 'share-qa-account', patientId: 'share-qa-patient', email: 'share-qa@localhost.test', name: 'Share QA', role: 'pasien', isSubscriber: false, loggedAt: new Date().toISOString(), sex: 'L', dob: '1995-01-01' }
+  localStorage.setItem('panacea.simpleStart.v1', '0')
   localStorage.setItem('panaceamed.session.v1', JSON.stringify({ account, loginAt: Date.now() }))
   // This fixture is owned by the same account/subject as the mounted application.
   const scope = encodeURIComponent(JSON.stringify([account.id, account.patientId]))

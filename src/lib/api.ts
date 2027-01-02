@@ -19,6 +19,18 @@ export interface FacilityPriceSubmission {
   at: string
 }
 
+/** Hak pemilik atas datanya (server/src/modules/accountData). Semua tanggal dan jumlah berasal dari server. */
+export interface PermintaanDataAkun { dimintaPada: string; jatuhTempo: string; dijalankanPada?: string }
+export interface AccountDataStatus {
+  /** false = permintaan dicatat, tetapi server belum menghapus apa pun. */
+  penghapusanAktif: boolean
+  masaTungguHari: number
+  hapusAkun: PermintaanDataAkun | null
+  persetujuanKesehatanDitarik: PermintaanDataAkun | null
+  ditahan: Record<string, number>
+  tidakDapatDihapusSendiri: 'owner_account' | 'account_managed_by_institution' | null
+}
+
 export interface MarketInstrument { symbol: string; label: string; group: string; unggulan?: boolean }
 export interface KatalogMetrik { kunci: string; label: string; kategori: string; satuan: string }
 export interface SyncFinding { level: 'error' | 'warn' | 'ok'; judul: string; detail: string; setelan?: string; ubahKe?: string }
@@ -626,6 +638,12 @@ export const api = {
   getSettings: () => req<{ settings: Record<string, unknown> }>('/api/settings').then((r) => r.settings),
   saveSettings: (settings: Record<string, unknown>) =>
     req<{ ok: boolean }>('/api/settings', { method: 'PUT', body: JSON.stringify({ settings }) }),
+  accountData: () => req<AccountDataStatus>('/api/account/data'),
+  accountExport: () => req<Record<string, unknown>>('/api/account/export'),
+  requestAccountDeletion: () => req<unknown>('/api/account/deletion', { method: 'POST', body: JSON.stringify({ konfirmasi: 'HAPUS' }) }),
+  cancelAccountDeletion: () => req<unknown>('/api/account/deletion', { method: 'DELETE' }),
+  withdrawHealthConsent: () => req<unknown>('/api/account/health-consent/withdraw', { method: 'POST', body: '{}' }),
+  restoreHealthConsent: () => req<unknown>('/api/account/health-consent/restore', { method: 'POST', body: '{}' }),
   posts: () => req<{ posts: BackendPost[] }>('/api/posts').then((r) => r.posts),
   // Shared provider price board — see FacilityPriceSubmission above.
   facilityPrices: (facilityId: string, diagnosisCode?: string) =>

@@ -27,6 +27,7 @@ await context.addInitScript(() => {
   // loginAt HARUS sekarang: store.tsx membuang sesi yang lebih tua dari 7 hari,
   // dan stempel tetap seperti "1" akan memulangkan halaman pendaratan tanpa
   // satu pun galat -- gerbangnya lalu gagal di tempat yang menyesatkan.
+  localStorage.setItem('panacea.simpleStart.v1', '0')
   localStorage.setItem('panaceamed.session.v1', JSON.stringify({ account, loginAt: Date.now() }))
   localStorage.setItem('panacea_onboarded_v1', '1')
   localStorage.setItem('panacea_assessment_prompt_v1', '1')

@@ -49,7 +49,7 @@ import type { VisualConsultSession } from './domains/visualConsult/visualConsult
 import type { InstitutionAccount } from './domains/payments/institutionBilling.js'
 import type { PreConsultationIntake } from './domains/preConsultation/preConsultation.js'
 import { readFileSync, existsSync, appendFileSync, mkdirSync } from 'node:fs'
-import { isiConnect, muatConnect, pasangPenyimpan } from './connect.js'
+import { hapusProfilConnect, isiConnect, muatConnect, pasangPenyimpan } from './connect.js'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { createHash, randomBytes } from 'node:crypto'
@@ -63,6 +63,8 @@ import { tambahkanLangganan, type LanggananPush } from './domains/push/pushSubsc
 import { buatPemindah } from './domains/observability/pindahArsip.js'
 import { kunciRantaiAudit, segelAudit, verifikasiRantaiAudit } from './domains/observability/rantaiAudit.js'
 import { periksaPenyimpananKeluar } from './domains/observability/egressKeluar.js'
+import { hapusDataAkun, hapusDataKesehatan, hitungDitahan, kumpulkanEkspor, perluIdentitas } from './modules/accountData/domain/petaData.js'
+import { MASA_TUNGGU, yangJatuhTempo, type DaftarPermintaan, type JenisPermintaan } from './modules/accountData/domain/jadwal.js'
 import { bukaTeks, galatKunci, kunciDataDiam, periksaKunciProfil, segelTeks, type KunciDiam } from './domains/security/enkripsiDiam.js'
 
 // Batas kewajaran masukan teks pos (bukan aturan klinis): cukup longgar untuk teks nyata, cukup ketat agar satu akun tak menggembungkan berkas data.
@@ -241,6 +243,10 @@ interface DB {
   orchestration?: Record<string, unknown> // persistent transactional orchestration runtime state
   spatialFindings?: Record<string, ServerSpatialFindingRecord[]> // persisted Body->EMR 3D volumetric spatial findings per patient
   /** Project Nusantara: perangkat klinik offline terdaftar dan hasil operasi sinkron (kunci idempoten = sha256). */
+  /** Hapus akun dan penarikan persetujuan yang masih menunggu (modules/accountData). */
+  penghapusanAkun?: DaftarPermintaan
+  /** Bukti penghapusan. Identitas hanya ada bila rekam klinis atau keuangan akun itu masih wajib ditahan. */
+  akunDihapus?: { userId: string; dimintaPada: string; dihapusPada: string; dihapus: Record<string, number>; ditahan: Record<string, number>; identitas?: { email: string; nama: string } }[]
   offlineSync?: {
     devices: Record<string, import('./modules/offlineSync/service/layananSinkron.js').Perangkat>
     opResults: Record<string, { digest: string; hasil: import('./modules/offlineSync/domain/sinkronOffline.js').HasilOperasi; at: string }>
@@ -2039,6 +2045,68 @@ export function putLabLog(email: string, isi: { log: Record<string, { id: string
   save()
 }
 
+// ── Hak pemilik atas datanya: salinan, penarikan persetujuan, penghapusan (E4) ──
+export const permintaanData = (userId: string) => structuredClone(db.penghapusanAkun?.[userId] ?? {})
+export const izinKesehatanDitarik = (userId: string) => !!db.penghapusanAkun?.[userId]?.kesehatan
+/** Permintaan yang sudah ada tidak digeser: meminta ulang tidak memperpanjang masa tunggu. */
+export function catatPermintaanData(u: User, jenis: JenisPermintaan, now: Date) {
+  const p = ((db.penghapusanAkun ??= {})[u.id] ??= {})
+  if (!p[jenis]) {
+    p[jenis] = { dimintaPada: now.toISOString(), email: u.email }
+    if (jenis === 'kesehatan') {
+      // Pemrosesan berhenti saat itu juga: kiriman perangkat dan akses dokter ke riwayat lab pribadi dicabut.
+      revokeHealthWebhookToken(u.email)
+      for (const i of listLabShares().filter((x) => x.pasienEmail === u.email && !x.dicabut)) {
+        revokeLabShare(i.id, u.email, now.toISOString())
+        addLabAudit({ waktu: now.toISOString(), pasienEmail: u.email, aktor: u.email, aksi: 'izin-dicabut', izinId: i.id })
+      }
+    }
+    addAudit(u, jenis === 'akun' ? 'account.deletion_requested' : 'consent.health_withdrawn')
+  }
+  return permintaanData(u.id)
+}
+export function batalkanPermintaanData(u: User, jenis: JenisPermintaan): boolean {
+  const p = db.penghapusanAkun?.[u.id]
+  if (!p?.[jenis]) return false
+  delete p[jenis]
+  if (!Object.keys(p).length) delete db.penghapusanAkun![u.id]
+  addAudit(u, jenis === 'akun' ? 'account.deletion_cancelled' : 'consent.health_restored')
+  return true
+}
+export const dataDitahan = (u: User) => hitungDitahan(db, u)
+export const eksporDataAkun = (u: User) => kumpulkanEkspor(db, u)
+/** Jalankan yang masa tunggunya lewat. Jejak ditulis sebelum data dihapus; aman diulang bila proses mati di tengah jalan. */
+export function jalankanPenghapusanData(now: Date, aktif = MASA_TUNGGU.active): { userId: string; jenis: JenisPermintaan; dihapus: Record<string, number> }[] {
+  const hasil: ReturnType<typeof jalankanPenghapusanData> = []
+  if (!aktif) return hasil
+  for (const { userId, jenis } of yangJatuhTempo(db.penghapusanAkun ?? {}, now)) {
+    const minta = db.penghapusanAkun![userId][jenis]!
+    const akun = getUser(userId)
+    const milik = { id: userId, email: akun?.email ?? minta.email }
+    const lain = getUserByEmail(milik.email)
+    const milikSurel = !lain || lain.id === userId
+    if (jenis === 'kesehatan') {
+      if (akun) addAudit(akun, 'consent.health_data_deleted')
+      const dihapus = milikSurel ? hapusDataKesehatan(db, milik) : {}
+      minta.dijalankanPada = now.toISOString()
+      hasil.push({ userId, jenis, dihapus })
+    } else {
+      if (akun) addAudit(akun, 'account.deleted')
+      const ditahan = hitungDitahan(db, milik)
+      // Klinisi yang menandatangani rekam tetap harus dapat dikenali selama rekam itu ditahan.
+      const simpanIdentitas = perluIdentitas(ditahan) || (!!akun && akun.role !== 'pasien')
+      const dihapus = hapusDataAkun(db, milik, milikSurel)
+      if (milikSurel && hapusProfilConnect(milik.email)) dihapus.connect = 1
+      ;(db.akunDihapus ??= []).push({ userId, dimintaPada: minta.dimintaPada, dihapusPada: now.toISOString(), dihapus, ditahan,
+        ...(simpanIdentitas ? { identitas: { email: milik.email, nama: akun?.name ?? '' } } : {}) })
+      delete db.penghapusanAkun![userId]
+      hasil.push({ userId, jenis, dihapus })
+    }
+  }
+  if (hasil.length) save()
+  return hasil
+}
+
 type IzinLabDb = NonNullable<typeof db.labShares>[number]
 type AuditLabDb = NonNullable<typeof db.labAudit>[number]
 export function listLabShares(): IzinLabDb[] { return db.labShares ?? [] }
@@ -2401,7 +2469,8 @@ export function removeReminder(userId: string, id: string) {
 /** Users the per-minute alert loops need to scan. Kept here so the loop never
  *  reaches into `db` directly. */
 export function allUsersForAlerts(): { id: string; email: string }[] {
-  return db.users.map((u) => ({ id: u.id, email: u.email }))
+  // Persetujuan data kesehatan yang ditarik menghentikan pemrosesannya, bukan hanya penerimaannya.
+  return db.users.filter((u) => !izinKesehatanDitarik(u.id)).map((u) => ({ id: u.id, email: u.email }))
 }
 
 export function allReminders(): { userId: string; reminder: MedReminder }[] {

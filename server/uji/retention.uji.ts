@@ -117,6 +117,11 @@ const bad: Array<[string, unknown, string]> = [
   ['approved tanpa penyetuju', policy({ status: 'approved' }), 'approved-without-approver'],
   ['approved tanpa tanggal', policy({ status: 'approved', approvedBy: 'owner' }), 'approved-without-date'],
   ['approved tanpa rujukan', policy({ status: 'approved', approvedBy: 'owner', approvedAt: '2026-10-24' }), 'approved-without-decision-ref'],
+  ['masa tunggu tanpa persetujuan', policy({ accountDeletion: { active: false, waitDays: 30 } }), 'account-deletion-without-approval'],
+  ['masa tunggu nol', policy({ accountDeletion: { active: false, waitDays: 0, approvedBy: 'owner', approvedAt: '2026-10-24', decisionRef: 'x' } }), 'account-deletion-days-invalid'],
+  ['masa tunggu null', policy({ accountDeletion: { active: false, waitDays: null, approvedBy: 'owner', approvedAt: '2026-10-24', decisionRef: 'x' } }), 'account-deletion-days-invalid'],
+  ['masa tunggu bidang asing', policy({ accountDeletion: { active: false, waitDays: 30, approvedBy: 'owner', approvedAt: '2026-10-24', decisionRef: 'x', force: true } }), 'account-deletion-invalid'],
+  ['masa tunggu tanpa saklar', policy({ accountDeletion: { waitDays: 30, approvedBy: 'owner', approvedAt: '2026-10-24', decisionRef: 'x' } }), 'account-deletion-active-invalid'],
   ['bidang persetujuan pada status test', policy({ approvedBy: 'owner' }), 'approval-fields-without-approved-status'],
 ]
 for (const [name, p, code] of bad) {
@@ -162,6 +167,7 @@ for (const now of [new Date('x'), 'now' as unknown as Date]) {
   const v = validatePolicy(prod)
   assert.ok(v.ok)
   assert.equal(prod.status, 'unset')
+  assert.equal(prod.accountDeletion.active, false, 'penghapusan nyata tetap mati sampai diaktifkan dengan sadar')
   const m = fresh()
   const r = applyRetention(m.store, prod, NOW)
   assert.ok(r.ok && r.deleted === 0 && m.audit.length === 0)
