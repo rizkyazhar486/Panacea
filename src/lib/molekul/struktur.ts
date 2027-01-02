@@ -52,7 +52,7 @@ export function parsePdb(teks: string): Struktur {
     const rec = b.slice(0, 6)
     if (rec === 'HEADER') s.idPdb = kol(b, 63, 66)
     else if (rec === 'TITLE ') judul.push(kol(b, 11, 80))
-    else if (rec === 'SOURCE' && /ORGANISM_SCIENTIFIC:/.test(b)) s.organisme = b.split('ORGANISM_SCIENTIFIC:')[1].replace(';', '').trim()
+    else if (rec === 'SOURCE' && !s.organisme && /ORGANISM_SCIENTIFIC:/.test(b)) s.organisme = b.split('ORGANISM_SCIENTIFIC:')[1].replace(';', '').trim()
     else if (rec === 'EXPDTA') s.metode = kol(b, 11, 79)
     else if (rec === 'REMARK' && /^REMARK   2 RESOLUTION\./.test(b)) { const m = b.match(/([\d.]+)\s+ANGSTROM/); s.resolusiA = m ? Number(m[1]) : null }
     else if (rec === 'DBREF ') s.dbref.push({ rantai: kol(b, 13, 13), mulai: Number(kol(b, 15, 18)), akhir: Number(kol(b, 21, 24)), db: kol(b, 27, 32), aksesi: kol(b, 34, 41), idDb: kol(b, 43, 54), dbMulai: Number(kol(b, 56, 60)), dbAkhir: Number(kol(b, 63, 67)) })
