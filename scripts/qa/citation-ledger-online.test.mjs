@@ -66,6 +66,31 @@ test('bandingkan: penulis pertama dibaca dari daftar penulis bila sortfirstautho
   assert.deepEqual(rules(compareEntry(ENTRY, { ...SUMMARY, sortfirstauthor: '', authors: [] })), ['daring-penulis-berbeda'])
 })
 
+test('bandingkan: penulis kolektif diterima hanya bila PubMed mengembalikan authors kosong dan sortfirstauthor kosong', () => {
+  const collective = {
+    pmid: '8598068',
+    authors: 'Task Force of the European Society of Cardiology and the North American Society of Pacing and Electrophysiology',
+    title: 'Heart rate variability: standards of measurement, physiological interpretation and clinical use.',
+    source: 'Circulation',
+    pubDate: '1996-03-01',
+  }
+  const summary = {
+    uid: '8598068',
+    title: collective.title,
+    sortfirstauthor: '',
+    authors: [],
+    pubdate: '1996 Mar 1',
+    articleids: [],
+  }
+  const rejected = (e, s) => assert.ok(rules(compareEntry(e, s)).includes('daring-penulis-berbeda'))
+  rejected({ ...collective, authors: 'Unrelated study group' }, summary)
+  rejected({ ...collective, pmid: '1234' }, { ...summary, uid: '1234' })
+  rejected(collective, { ...summary, authors: undefined })
+  rejected(collective, { ...summary, uid: '1234' })
+  assert.deepEqual(compareEntry(collective, summary), [])
+  assert.deepEqual(rules(compareEntry(collective, { ...summary, sortfirstauthor: 'Malik M' })), ['daring-penulis-berbeda'])
+})
+
 test('bandingkan DOI: berbeda ditolak; NCBI tanpa DOI diterima; huruf besar-kecil diabaikan', () => {
   const withDoi = (value) => ({ ...SUMMARY, articleids: [{ idtype: 'doi', value }] })
   assert.deepEqual(rules(compareEntry(ENTRY, withDoi('10.1152/ajpheart.1983.245.5.H756'))), ['daring-doi-berbeda'])
@@ -220,4 +245,27 @@ test('workflow: pemeriksa daring berjalan saat ledger berubah, terjadwal, dan ha
   assert.match(workflow, /permissions:\s*\n\s*contents: read\b/)
   assert.doesNotMatch(workflow, /contents:\s*write|write-all|pull_request_target|continue-on-error/)
   assert.match(workflow, /run: node scripts\/qa\/citation-ledger-online\.mjs/)
+})
+
+test('Bookshelf records require the exact accession, parent, title and UID even for shared section accessions', async () => {
+  const book = { nbk: 'NBK11120', bookAccession: 'NBK10799', booksUid: '1628918', title: 'Anatomy of the Eye' }
+  const row = { uid: book.booksUid, title: book.title, accessionid: book.nbk, bookaccessionid: book.bookAccession }
+  const check = async changes => verifyLedger({
+    ledger: { entries: [], bookshelf: [book] }, sleep: async () => {},
+    fetchJson: async url => {
+      assert.equal(new URL(url).searchParams.get('db'), 'books')
+      return { result: { [book.booksUid]: { ...row, ...changes } } }
+    },
+  })
+  assert.deepEqual(await check({}), { checked: 1, mismatches: [], inconclusive: [] })
+  for (const key of Object.keys(row)) assert.equal((await check({ [key]: 'wrong' })).mismatches.length, 1)
+})
+
+test('unsigned news must have explicit empty authors, matching publication type, journal, title and DOI', () => {
+  const entry = { ...ENTRY, authors: '[No authors listed]', publicationType: 'News' }
+  const news = { ...SUMMARY, authors: [], sortfirstauthor: '', pubtype: ['News'], title: entry.title, source: entry.source, articleids: [{ idtype: 'doi', value: entry.doi }] }
+  assert.deepEqual(compareEntry(entry, news), [])
+  for (const change of [{ authors: undefined }, { authors: [{ name: 'Author A' }] }, { pubtype: ['Clinical Trial'] }, { articleids: [] }, { source: 'Other' }]) {
+    assert.ok(rules(compareEntry(entry, { ...news, ...change })).includes('daring-berita'))
+  }
 })
