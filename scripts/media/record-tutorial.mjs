@@ -5,13 +5,15 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
+import { assertDisposableServer, assertRecordingTargets } from './record-guard.mjs'
 
-const pw = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
-const chromium = pw.chromium ?? pw.default.chromium
 const API = process.env.QA_API || 'http://127.0.0.1:18790'
 const APP = process.env.QA_URL || 'http://localhost:5190/'
 const OUT = process.env.OUT || './tutorial-out'
 const OWNER = process.env.QA_OWNER || 'owner-video@example.com'
+assertRecordingTargets({ api: API, app: APP, owner: OWNER }) // before the first request and before anything is loaded
+const pw = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
+const chromium = pw.chromium ?? pw.default.chromium
 const FPS = 30
 const PHONE = { x: 188, y: 64, w: 704, h: 1520, r: 56 } // 390x844 shown at 1.8x
 mkdirSync(`${OUT}/frames`, { recursive: true })
@@ -34,6 +36,7 @@ const call = async (method, path, token, body) => {
   const r = await fetch(API + path, { method, headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined })
   return { status: r.status, json: await r.json().catch(() => null) }
 }
+assertDisposableServer((await call('GET', '/api/health')).json)
 const login = async (email, role, name) => (await call('POST', '/api/auth/dev-login', null, { email, role, name })).json
 const owner = await login(OWNER, 'owner', 'Owner')
 const doctor = await login('dokter-contoh@example.com', 'dokter', 'Dokter Contoh')
