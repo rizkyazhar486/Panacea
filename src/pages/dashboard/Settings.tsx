@@ -1,5 +1,5 @@
 import { bolehKeluar } from '../../components/clinical/konfirmasiKeluar'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useStore } from '../../lib/store'
 import { readUnifiedLocalVitals } from '../../domains/identity/localRecovery'
@@ -58,8 +58,8 @@ const OFFLINE_PAGES: OfflinePage[] = [
 
 type SettingsSectionId =
   | 'general'
-  | 'tutorial'
   | 'appearance'
+  | 'tutorial'
   | 'language'
   | 'notifications'
   | 'security'
@@ -109,9 +109,13 @@ function SettingsSectionHeader({
   )
 }
 
-// The file is about 4 MB, so nothing but the small poster loads until the person presses play.
+// The file is about 4 MB, so only its small still loads until the person presses play.
 function TutorialVideoCard() {
-  const [failed, setFailed] = useState(false)
+  const [view, setView] = useState<'still' | 'video' | 'failed'>('still')
+  const video = useRef<HTMLVideoElement>(null)
+  // The pressed button is replaced by the video, so the keyboard focus moves there instead of getting lost.
+  useEffect(() => { if (view === 'video') video.current?.focus() }, [view])
+  const poster = `${import.meta.env.BASE_URL}media/tutorial-video-poster.webp`
   return (
     <div className="pmd-surface-card rounded-[20px] border border-black/[0.06] bg-white p-4 shadow-2xs dark:border-white/10 dark:bg-[#15171b] sm:p-5">
       <SettingsSectionHeader
@@ -120,30 +124,50 @@ function TutorialVideoCard() {
         subtitle="One minute, no sound, captions in Indonesian"
         iconBg="bg-emerald-500/12 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300"
       />
-      {failed ? (
-        <p role="alert" className="rounded-2xl bg-slate-100 px-4 py-3 text-[13px] text-slate-700 dark:bg-white/[0.06] dark:text-slate-200">
-          The video could not be loaded. Check your connection, or use the written guide below.
-        </p>
-      ) : (
+      {view === 'video' && (
         <video
+          ref={video}
           src={`${import.meta.env.BASE_URL}media/tutorial-video.mp4`}
-          poster={`${import.meta.env.BASE_URL}media/tutorial-video-poster.webp`}
+          poster={poster}
           controls
+          autoPlay
+          muted
           playsInline
-          preload="none"
-          width={1080}
-          height={1920}
+          tabIndex={0}
           aria-label="Tutorial video: how to use PanaceaMed"
-          onError={() => setFailed(true)}
-          className="mx-auto block aspect-[9/16] h-auto max-h-[70vh] w-auto max-w-full rounded-2xl bg-black"
+          onError={() => setView('failed')}
+          className="mx-auto mb-3 block aspect-[9/16] max-h-[70vh] max-w-full rounded-2xl bg-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
         />
       )}
-      <p className="mt-3 text-[12px] leading-snug text-slate-500 dark:text-slate-400">
-        All accounts and data shown are examples. The sign-in part is a demonstration.
-      </p>
-      <Link to="/tutorial" className="mt-1 inline-flex min-h-[44px] items-center text-[13px] font-semibold text-emerald-700 dark:text-emerald-300">
-        Open the written guide
-      </Link>
+      {view === 'failed' && (
+        <p role="alert" className="mb-3 rounded-2xl bg-slate-100 px-4 py-3 text-[13px] text-slate-700 dark:bg-white/[0.06] dark:text-slate-200">
+          The video could not be loaded. Check your connection and try again, or open the written guide.
+        </p>
+      )}
+      <div className="flex items-center gap-4">
+        {view !== 'video' && (
+          <button
+            type="button"
+            data-pmd-native="true"
+            aria-label="Play the tutorial video"
+            onClick={() => setView('video')}
+            className="relative h-32 w-[72px] shrink-0 cursor-pointer overflow-hidden rounded-xl bg-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            <img src={poster} alt="" width={540} height={960} loading="lazy" className="h-full w-full object-cover" />
+            <span aria-hidden="true" className="absolute inset-0 grid place-items-center bg-black/25 text-white">
+              <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
+            </span>
+          </button>
+        )}
+        <div className="min-w-0">
+          <p className="text-[12px] leading-snug text-slate-500 dark:text-slate-400">
+            All accounts and data shown are examples. The sign-in part is a demonstration.
+          </p>
+          <Link to="/tutorial" className="mt-1 inline-flex min-h-[44px] items-center text-[13px] font-semibold text-emerald-700 dark:text-emerald-300">
+            Open the written guide
+          </Link>
+        </div>
+      </div>
     </div>
   )
 }
@@ -282,8 +306,8 @@ export function Settings() {
 
   const navItems: { id: SettingsSectionId; label: string; icon: ReactNode }[] = [
     { id: 'general', label: 'General & Offline', icon: <IconDownload size={16} /> },
-    { id: 'tutorial', label: 'Tutorial video', icon: <IconVideo size={16} /> },
     { id: 'appearance', label: t('appearance', lang), icon: <IconSun size={16} /> },
+    { id: 'tutorial', label: 'Tutorial video', icon: <IconVideo size={16} /> },
     { id: 'language', label: t('language', lang), icon: <IconGlobe size={16} /> },
     { id: 'notifications', label: t('notifications', lang), icon: <IconBell size={16} /> },
     { id: 'security', label: t('security', lang), icon: <IconShield size={16} /> },
@@ -384,11 +408,6 @@ export function Settings() {
             <OfflineReady pages={OFFLINE_PAGES} />
           </section>
 
-          {/* ── Tutorial video ──────────────────────────────────── */}
-          <section id="settings-tutorial" className="scroll-mt-24">
-            <TutorialVideoCard />
-          </section>
-
           {/* ── Appearance ──────────────────────────────────────── */}
           <section
             id="settings-appearance"
@@ -443,6 +462,11 @@ export function Settings() {
                 />
               </div>
             </div>
+          </section>
+
+          {/* ── Tutorial video ──────────────────────────────────── */}
+          <section id="settings-tutorial" className="scroll-mt-24">
+            <TutorialVideoCard />
           </section>
 
           {/* ── Language ────────────────────────────────────────── */}
