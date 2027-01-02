@@ -1584,7 +1584,7 @@ export function ServiceOrchestrationHub() {
                       {o.allergyCheck && (
                         <span className="block font-semibold">
                           {o.allergyCheck.known.length > 0
-                            ? `Allergies: ${o.allergyCheck.known.join(', ')}`
+                            ? `Allergies: ${o.allergyCheck.known.join(', ')}${o.allergyCheck.statement === 'doctor-override' ? `. Doctor decided to give it: ${o.allergyCheck.note ?? ''}` : ''}`
                             : o.allergyCheck.statement === 'asked-none-known'
                               ? 'Allergies: the doctor asked, none known'
                               : `Allergies not asked (emergency): ${o.allergyCheck.note ?? ''}`}

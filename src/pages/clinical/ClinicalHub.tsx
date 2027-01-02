@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { PanaceaZoneNav } from '../../components/PanaceaZoneNav'
 import { SuperPageCapabilityRail } from '../../components/SuperPageCapabilityRail'
 import { SurfaceDepthNavigator } from '../../components/SurfaceDepthNavigator'
@@ -19,6 +19,7 @@ const ClinicalPatientContext = lazy(() => import('../../components/ClinicalPatie
 const LabPasienUntukDokter = lazy(() => import('../../components/LabPasienUntukDokter').then((m) => ({ default: m.LabPasienUntukDokter })))
 const StudiValidasiKlinis = lazy(() => import('../../components/StudiValidasiKlinis').then((m) => ({ default: m.StudiValidasiKlinis })))
 const MentalHealthClinicalResearchLab = lazy(() => import('../../components/MentalHealthClinicalResearchLab').then((m) => ({ default: m.MentalHealthClinicalResearchLab })))
+const HospitalDesk = lazy(() => import('./HospitalDeskView'))
 const ClinicalInteropSection = lazy(() => import('./ClinicalInteropSection'))
 const ClinicalToClaimShieldWorkbench = lazy(() => import('../../components/clinical/ClinicalToClaimShieldWorkbench'))
 const ClinicalMedSciStudyStudio = lazy(() => import('../../components/clinical/ClinicalMedSciStudyStudio'))
@@ -91,7 +92,19 @@ const REFERENCE_LINKS = [
   { to: '/med-study', label: 'Library' },
 ] as const
 
+/** Meja kerja rumah sakit adalah tampilan di dalam Clinical, bukan halaman utama baru. */
 export function ClinicalHub() {
+  const [params] = useSearchParams()
+  if (params.get('view') !== 'hospital') return <ClinicalHome />
+  return (
+    <div className="mx-auto w-full max-w-[1380px] space-y-4">
+      <PanaceaZoneNav />
+      <Suspense fallback={<p role="status">Memuat meja kerja…</p>}><HospitalDesk /></Suspense>
+    </div>
+  )
+}
+
+function ClinicalHome() {
   const { account, activePatient, state } = useStore()
   const [calculator, setCalculator] = useState<Calculator>('bmi')
   const ask = useAskPanacea(askDraftScope(account, activePatient?.id))
@@ -209,6 +222,13 @@ export function ClinicalHub() {
               </Link>
             ))}
           </nav>
+          <Link
+            to="/clinical-hub?view=hospital"
+            className="mt-4 flex min-h-[48px] items-center justify-between border-y border-white/10 text-sm font-black text-emerald-200 transition hover:text-emerald-100"
+          >
+            <span>Meja kerja rumah sakit</span>
+            <span aria-hidden>→</span>
+          </Link>
           {(account?.role === 'dokter' || account?.isOwner) && (
             <Link
               to="/doctor-review"

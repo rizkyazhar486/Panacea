@@ -1,6 +1,6 @@
 /** Pure logic of the allergy step on the medication order form. The server decides; this only words it. */
 
-export type AllergyStatement = 'reviewed' | 'asked-none-known' | 'emergency-not-assessed'
+export type AllergyStatement = 'reviewed' | 'asked-none-known' | 'emergency-not-assessed' | 'doctor-override'
 
 export interface OrderAllergyState {
   readonly medicine: string
@@ -44,13 +44,14 @@ export function orderAllergyFields(state: OrderAllergyState): Record<string, unk
 }
 
 /** Which question the form shows, from what the server answered. */
-export function orderAllergyQuestion(state: OrderAllergyState): 'none' | 'review' | 'unknown' | 'repeat' | 'stopped' {
+export function orderAllergyQuestion(state: OrderAllergyState): 'none' | 'review' | 'unknown' | 'repeat' | 'override' {
   switch (state.refusal?.code) {
     case 'allergy_review_required': return 'review'
     case 'allergy_status_unknown':
     case 'emergency_reason_required': return 'unknown'
     case 'repeat_medication_review_required': return 'repeat'
-    case 'medication_allergy_contraindication': return 'stopped'
+    case 'medication_allergy_contraindication':
+    case 'override_reason_required': return 'override'
     default: return 'none'
   }
 }
@@ -61,7 +62,8 @@ export function orderRefusalText(code: string): string {
     case 'allergy_review_required': return 'Order not sent yet. This patient has allergies on record. Check them below.'
     case 'allergy_status_unknown': return 'Order not sent yet. No allergy information is on record for this patient. Answer the question below.'
     case 'emergency_reason_required': return 'Order not sent yet. Write why the allergies could not be asked.'
-    case 'medication_allergy_contraindication': return 'Order refused. This medicine is on the patient’s allergy list.'
+    case 'medication_allergy_contraindication': return 'Order not sent. This medicine is on the patient’s allergy list. The treating doctor decides below.'
+    case 'override_reason_required': return 'Order not sent yet. Write why this patient should still have it.'
     case 'therapeutic_duplication_blocked': return 'Order refused. The same medicine is already waiting for this patient in this visit.'
     case 'repeat_medication_review_required': return 'Order not sent yet. This patient already received this medicine in this visit.'
     default: return `Order blocked: ${code}`

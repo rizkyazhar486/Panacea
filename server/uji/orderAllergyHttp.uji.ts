@@ -46,6 +46,15 @@ try {
   await refused(order('synthetic-allergic', 'amoxicillin', { patientAllergies: [], allergyStatement: 'asked-none-known' }), 409, 'medication_allergy_contraindication', recorded)
   await refused(order('synthetic-allergic', 'IBUPROFEN 400 mg', { allergyStatement: 'reviewed' }), 409, 'medication_allergy_contraindication', recorded)
 
+  // 2b. The treating doctor can still decide, but only knowingly and with a reason that stays on the order.
+  await refused(order('synthetic-allergic', 'amoxicillin', { allergyStatement: 'doctor-override', allergyNote: '  ' }), 409, 'override_reason_required', recorded)
+  const decided = await order('synthetic-allergic', 'amoxicillin', { allergyStatement: 'doctor-override', allergyNote: 'Supervised desensitisation' })
+  assert.equal(decided.status, 201, JSON.stringify(decided.body))
+  assert.deepEqual(decided.body.task.allergyCheck, { known: recorded, statement: 'doctor-override', note: 'Supervised desensitisation' })
+  // The override answers a name match only; it cannot skip the other questions.
+  await refused(order('synthetic-allergic', 'cefadroxil', { allergyStatement: 'doctor-override', allergyNote: 'x' }), 409, 'allergy_review_required', recorded)
+  await refused(order('synthetic-unknown', 'cefadroxil', { allergyStatement: 'doctor-override', allergyNote: 'x' }), 409, 'allergy_status_unknown', [])
+
   // 3. Another medicine: the doctor must see the list. Same-class judgement stays with the doctor.
   await refused(order('synthetic-allergic', 'cefadroxil'), 409, 'allergy_review_required', recorded)
   await refused(order('synthetic-allergic', 'cefadroxil', { allergyStatement: 'asked-none-known' }), 409, 'allergy_review_required', recorded)
