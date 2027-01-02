@@ -1,19 +1,23 @@
-import { Children, isValidElement, useEffect, useMemo, useRef, type ReactElement, type ReactNode } from 'react'
-import { Routes, useLocation } from 'react-router-dom'
-import { findStaticRoute, hashIsAhead, indexStaticRoutes } from '../shared/kernel/staticRouteIndex'
+import { Children, isValidElement, startTransition, useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react'
+import { HashRouter, Routes, useLocation } from 'react-router-dom'
+import { findStaticRoute, indexStaticRoutes } from '../shared/kernel/staticRouteIndex'
 
 /** `<Routes>` dengan jalan pintas untuk alamat statis; alamat lain memakai tabel lengkap seperti biasa. */
 export function AppRoutes({ children }: { children: ReactNode }) {
-  const location = useLocation()
-  // HashRouter membaca alamat saat mulai menggambar dan baru mendengarkan sesudah gambar pertama terpasang. Gambar pertama
-  // bisa berhenti sejenak (transisi), jadi perpindahan di sela itu hilang: alamat berganti, layar tetap yang lama.
-  // Efek ini berjalan setelah router mendengarkan, lalu menyusulkan perpindahan yang terlewat, sekali saja.
-  const first = useRef(location)
-  useEffect(() => {
-    if (hashIsAhead(window.location.hash, first.current)) window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }))
-  }, [])
+  const { pathname } = useLocation()
   const index = useMemo(() => indexStaticRoutes(Children.toArray(children)
     .filter((child): child is ReactElement<{ path: string }> => isValidElement<{ path?: unknown }>(child) && typeof child.props.path === 'string')
     .map((route) => ({ path: route.props.path, route }))), [children])
-  return <Routes>{findStaticRoute(index, location.pathname) ?? children}</Routes>
+  return <Routes>{findStaticRoute(index, pathname) ?? children}</Routes>
+}
+
+// Router dipasang dulu, kosong, supaya ia membaca alamat, menulis nomor riwayat, dan mendengarkan perubahan seperti biasa.
+// Isinya baru digambar sesudah itu sebagai transisi: React memberi giliran ke masukan dan lukisan alih-alih satu tugas panjang,
+// dan alamat yang berganti di tengahnya tetap sampai ke layar.
+export function StartupRouter({ children }: { children: ReactNode }) {
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    startTransition(() => setReady(true))
+  }, [])
+  return <HashRouter>{ready ? children : null}</HashRouter>
 }

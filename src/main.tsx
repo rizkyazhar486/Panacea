@@ -1,5 +1,5 @@
 import './app/pasangPenjagaRs'
-import { StrictMode, Suspense, lazy, startTransition } from 'react'
+import { StrictMode, Suspense, lazy } from 'react'
 import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { registerClientPortal } from './components/ui/clientPortal'
@@ -10,8 +10,8 @@ import { buatPrefetcher, hematDataAktif, pasangPrefetchTautan, prefetchSaatSengg
 import { getUsageCounts } from './lib/usage'
 import { pasangPelaporGalat } from './lib/laporGalatKlien'
 import { API_BASE } from './lib/api'
-import { HashRouter, Route, Navigate } from 'react-router-dom'
-import { AppRoutes as Routes } from './app/AppRoutes'
+import { Route, Navigate } from 'react-router-dom'
+import { AppRoutes as Routes, StartupRouter } from './app/AppRoutes'
 import './index.css'
 import './styles/responsive-density-v1.css'
 import './styles/production-readability-v1.css'
@@ -212,20 +212,14 @@ pasangPelaporGalat(API_BASE, String(import.meta.env.VITE_APP_VERSION ?? ''))
 // Ingat tautan folds=open sebelum rute mana pun sempat menulis ulang hash.
 captureFoldsPreference()
 
-// Gambar pertama membangun seluruh rangka sekaligus. Sebagai transisi, React memberi giliran ke masukan dan lukisan peramban
-// setiap beberapa milidetik alih-alih menahan utas utama dalam satu tugas panjang.
-const root = createRoot(document.getElementById('root')!)
-// Router menulis nomor riwayat ini saat ia pertama digambar. Gambar pertama kini dipecah, jadi tulisan itu jatuh sesudah halaman siap
-// dan muat ulang yang langsung menyusul bisa kembali ke alamat lama. Ditulis di sini, sebelum halaman siap, router tidak menulisnya lagi.
-if (window.history.state?.idx == null) window.history.replaceState({ ...window.history.state, idx: 0 }, '')
-startTransition(() => root.render(
+createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>
     <StoreProvider visibilityDocument={document}>
     <LongitudinalStateProvider>
       <AppStatus />
       <OfflineBanner />
-      <HashRouter>
+      <StartupRouter>
         <Shell edenChat={EdenChat}>
           <RouteErrorBoundary>
           <QaCrashProbe />
@@ -493,12 +487,12 @@ startTransition(() => root.render(
           </Suspense>
           </RouteErrorBoundary>
         </Shell>
-      </HashRouter>
+      </StartupRouter>
     </LongitudinalStateProvider>
     </StoreProvider>
     </ErrorBoundary>
   </StrictMode>,
-))
+)
 
 // Hangatkan chunk rute sebelum menunya dibuka.
 //
