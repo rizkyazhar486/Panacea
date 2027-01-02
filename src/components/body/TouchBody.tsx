@@ -199,6 +199,7 @@ export function TouchBody() {
       </div>
       <BodyDetective days={detectiveDays(diary, notes)} today={today} todayTags={notes[today] ?? []} well={well} onWell={nothingHurts} onPlay={playMonth}
         onToggle={(tag) => { const saved = toggleNote(owner, today, tag); setRefused(!saved); if (saved) setNotes(saved) }} />
+      <Link to="/tubuh?t=lengan" style={{ ...wide, marginTop: 16, background: '#15803d' }}>{tr('Measure how high your arms go')}</Link>
       <Link to="/body-exposure" className="mt-4 flex min-h-[48px] items-center justify-center text-base font-semibold" style={{ color: 'var(--text-primary)' }}>{tr('Look inside in 3D')}</Link>
     </main>
   )

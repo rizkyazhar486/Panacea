@@ -43,7 +43,8 @@ export function BodyDetective({ days, today, todayTags, well, onToggle, onWell, 
   const perWeek = chosen ?? usual
   const ahead = useMemo(() => (pattern ? playAhead(source, pattern, perWeek) : null), [source, pattern, perWeek])
   const now = useMemo(() => (pattern ? playAhead(source, pattern, usual) : null), [source, pattern, usual])
-  const saved = now && ahead ? (now.middle - ahead.middle) * Number(wage || 0) : 0
+  // Nothing is said about money until the person fills in an amount.
+  const saved = now && ahead && wage !== '' ? (now.middle - ahead.middle) * Number(wage) : null
 
   return (
     <section aria-labelledby="detective-title" style={card} data-body-detective>
@@ -90,7 +91,7 @@ export function BodyDetective({ days, today, todayTags, well, onToggle, onWell, 
               {tr('What does one painful day cost you? (Rp, optional)')}
               <input inputMode="numeric" value={wage} maxLength={9} onChange={(event) => setWage(event.target.value.replace(/\D/g, ''))} style={{ display: 'block', width: '100%', minHeight: 48, marginTop: 4, borderRadius: 12, padding: '0 12px', fontSize: 16, color: '#fff', background: '#1e293b' }} />
             </label>
-            {saved > 0 && <p style={{ margin: '8px 0 0', fontSize: 20, fontWeight: 700, color: '#4ade80' }}>{tr('About Rp{n} a month kept').replace('{n}', saved.toLocaleString('id-ID'))}</p>}
+            {saved !== null && saved > 0 && <p style={{ margin: '8px 0 0', fontSize: 20, fontWeight: 700, color: '#4ade80' }}>{tr('About Rp{n} a month kept').replace('{n}', saved.toLocaleString('id-ID'))}</p>}
             <p style={quiet}>{tr('Played from your own past days, only true if this really is the cause. Show it to a doctor if the pain stays.')}</p>
           </>
         )}

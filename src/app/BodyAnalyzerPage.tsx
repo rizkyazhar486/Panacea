@@ -17,6 +17,7 @@ import { usesSimpleView } from '../domains/simple-mode'
 import { useStore } from '../lib/store'
 import { WhenOpened } from '../shared/ui/WhenOpened'
 
+const MotionMirror = lazy(() => import('../components/body/MotionMirror').then((m) => ({ default: m.MotionMirror })))
 const BodyExposureLocalHub = lazy(() =>
   import('../domains/body-exposure/ui/BodyExposureLocalHub.tsx').then((m) => ({ default: m.BodyExposureLocalHub })),
 )
@@ -27,6 +28,7 @@ export default function BodyAnalyzerPage() {
   const { account } = useStore()
   if (!usesSimpleView(account)) return <BodyAnalyzer />
   if (params.get('t') === 'napas') return <CalmBreath />
+  if (params.get('t') === 'lengan') return <Suspense fallback={null}><MotionMirror /></Suspense>
   return params.has('t') ? <PusatTubuh tanpaTubuh /> : <TouchBody />
 }
 

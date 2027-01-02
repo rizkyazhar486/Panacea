@@ -35,7 +35,7 @@ interface DetectorLike {
 
 // A fresh detector per clip: VIDEO mode carries tracking state and needs increasing timestamps,
 // so reusing one across clips would leak the previous clip's pose into the first frames.
-async function createDetector(): Promise<DetectorLike> {
+async function createDetector(modelAssetPath = POSE_MODEL_URL): Promise<DetectorLike> {
   // Even with the CPU delegate, MediaPipe reads video frames through WebGL2. Without it every frame fails with a
   // raw "activeTexture" TypeError, so say what is missing before downloading the model.
   if (!document.createElement('canvas').getContext('webgl2')) {
@@ -43,7 +43,7 @@ async function createDetector(): Promise<DetectorLike> {
   }
   const { PoseLandmarker } = await import('@mediapipe/tasks-vision')
   return PoseLandmarker.createFromOptions({ wasmLoaderPath, wasmBinaryPath }, {
-        baseOptions: { modelAssetPath: POSE_MODEL_URL, delegate: 'CPU' },
+        baseOptions: { modelAssetPath, delegate: 'CPU' },
         runningMode: 'VIDEO',
         numPoses: 1,
         minPoseDetectionConfidence: 0.5,
@@ -137,4 +137,25 @@ export async function extractPoseTrack(videoUrl: string, options: ExtractOptions
     video.removeAttribute('src')
     video.load()
   }
+}
+
+/** The smaller model of the same family (5.8 MB instead of 9.4 MB), for reading a live camera on a phone. */
+const LIVE_MODEL_URL = POSE_MODEL_URL.replaceAll('pose_landmarker_full', 'pose_landmarker_lite')
+const LIVE_PAUSE_MS = 40
+
+/** Reads the pose from a playing camera until the signal stops it. Frames are read in memory and never kept. */
+export async function watchPose(video: HTMLVideoElement, signal: AbortSignal, onFrame: (frame: PoseFrame) => void): Promise<void> {
+  const detector = await createDetector(LIVE_MODEL_URL)
+  try {
+    let last = -1
+    while (!signal.aborted) {
+      const now = Math.max(last + 1, Math.round(performance.now()))
+      if (video.readyState >= 2 && video.videoWidth > 0) {
+        last = now
+        const result = detector.detectForVideo(video, now)
+        onFrame({ timestampSec: now / 1000, image: copyPoints(result.landmarks[0]), world: copyPoints(result.worldLandmarks[0]) })
+      }
+      await new Promise((done) => setTimeout(done, LIVE_PAUSE_MS))
+    }
+  } finally { detector.close() }
 }
