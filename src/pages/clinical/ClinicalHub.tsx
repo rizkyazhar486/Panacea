@@ -19,7 +19,7 @@ const ClinicalPatientContext = lazy(() => import('../../components/ClinicalPatie
 const LabPasienUntukDokter = lazy(() => import('../../components/LabPasienUntukDokter').then((m) => ({ default: m.LabPasienUntukDokter })))
 const StudiValidasiKlinis = lazy(() => import('../../components/StudiValidasiKlinis').then((m) => ({ default: m.StudiValidasiKlinis })))
 const MentalHealthClinicalResearchLab = lazy(() => import('../../components/MentalHealthClinicalResearchLab').then((m) => ({ default: m.MentalHealthClinicalResearchLab })))
-const HospitalDesk = lazy(() => import('../../domains/hospital-desk').then((m) => ({ default: m.HospitalDesk })))
+const HospitalDesk = lazy(() => import('./HospitalDeskView'))
 const ClinicalInteropSection = lazy(() => import('./ClinicalInteropSection'))
 const ClinicalToClaimShieldWorkbench = lazy(() => import('../../components/clinical/ClinicalToClaimShieldWorkbench'))
 const ClinicalMedSciStudyStudio = lazy(() => import('../../components/clinical/ClinicalMedSciStudyStudio'))
