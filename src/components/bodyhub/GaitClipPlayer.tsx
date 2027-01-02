@@ -103,7 +103,7 @@ export default function GaitClipPlayer({ body, clip, playing }: { body: GaitBody
   }, [body, clip])
 
   return (
-    <div className="relative h-72 overflow-hidden rounded-2xl sm:h-96" style={{ backgroundColor: 'var(--surface-secondary)' }} data-gait-state={state}>
+    <div className="relative h-72 overflow-hidden rounded-2xl sm:h-[340px]" style={{ backgroundColor: 'var(--surface-secondary)' }} data-gait-state={state}>
       <div ref={host} className="absolute inset-0" role="img" aria-label={`Animasi ${clip === 'RUN' ? 'lari' : 'jalan'} dilihat dari samping`} />
       {state !== 'ready' && <p role="status" className="absolute inset-0 m-0 grid place-items-center text-sm" style={{ color: 'var(--text-secondary)' }}>{state === 'loading' ? 'Memuat gerakan…' : 'Gerakan tidak bisa ditampilkan di perangkat ini.'}</p>}
     </div>

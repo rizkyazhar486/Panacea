@@ -100,7 +100,7 @@ export function ClinicianSignature() {
       <section aria-label="Gerakan" className="space-y-3">
         <div className="flex gap-2">{BODIES.map(([id, label]) => <Choice key={id} active={body === id} onClick={() => setBody(id)}>{label}</Choice>)}</div>
         <div className="flex gap-2">{CLIPS.map(([id, label]) => <Choice key={id} active={clip === id} onClick={() => setClip(id)}>{label}</Choice>)}</div>
-        <Suspense fallback={<div className="h-72 rounded-2xl sm:h-96" style={{ backgroundColor: 'var(--surface-secondary)' }} />}>
+        <Suspense fallback={<div className="h-72 rounded-2xl sm:h-[340px]" style={{ backgroundColor: 'var(--surface-secondary)' }} />}>
           <GaitClipPlayer body={body} clip={clip} playing={playing} />
         </Suspense>
         <Choice active={false} onClick={() => setPlaying((value) => !value)}>{playing ? 'Jeda' : 'Putar'}</Choice>
