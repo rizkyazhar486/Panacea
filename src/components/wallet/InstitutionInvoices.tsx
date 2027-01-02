@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { api, type InstitutionBilling } from '../../../lib/api'
-import { QrCode } from '../../../components/QrCode'
+import { api, type InstitutionBilling } from '../../lib/api'
+import { QrCode } from '../QrCode'
 
 const rupiah = (amount: number) => `Rp${amount.toLocaleString('id-ID')}`
 

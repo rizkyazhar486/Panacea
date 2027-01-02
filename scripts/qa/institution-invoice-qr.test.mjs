@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8')
 
 test('institutional billing uses the merchant QR and no payment gateway', () => {
-  for (const file of ['server/src/domains/payments/qris.ts', 'server/src/domains/payments/institutionBilling.ts', 'src/domains/wallet/ui/InstitutionInvoices.tsx']) {
+  for (const file of ['server/src/domains/payments/qris.ts', 'server/src/domains/payments/institutionBilling.ts', 'src/components/wallet/InstitutionInvoices.tsx']) {
     assert.doesNotMatch(read(file), /midtrans|snap\.|fetch\(/i, file)
   }
   const server = read('server/src/index.ts')
@@ -15,7 +15,7 @@ test('institutional billing uses the merchant QR and no payment gateway', () => 
 })
 
 test('the payer sees the exact amount, the recipient name and the unedited code', () => {
-  const card = read('src/domains/wallet/ui/InstitutionInvoices.tsx')
+  const card = read('src/components/wallet/InstitutionInvoices.tsx')
   assert.match(card, /<QrCode text=\{billing\.payment\.payload\}/)
   assert.match(card, /rupiah\(invoice\.totalIdr\)/)
   assert.match(card, /nama penerima: <b>\{billing\.payment\.merchantName\}/)

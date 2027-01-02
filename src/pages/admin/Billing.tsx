@@ -5,7 +5,7 @@ import { Card, SectionTitle, Badge, Button, Field, inputClass, SearchableSelect 
 import { IconWallet, IconToken, IconCheck, IconShield, IconUpload } from '../../components/icons'
 import { api, backendEnabled, type ManualTopup } from '../../lib/api'
 import { MANUAL_BANK } from '../../lib/payment'
-import { InstitutionInvoices } from '../../domains/wallet/ui/InstitutionInvoices'
+import { InstitutionInvoices } from '../../components/wallet/InstitutionInvoices'
 import { Portal } from '../../components/Portal'
 import type { SubscriptionPlan, TxType } from '../../lib/types'
 
