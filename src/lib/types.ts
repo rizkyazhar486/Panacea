@@ -2381,6 +2381,7 @@ export interface SocialPost {
   videoSec?: number // video length in seconds (<=180s / 3 min)
   audio?: string // selected background song title
   location?: string // tagged location
+  syncProblem?: import('../domains/social').PostSyncProblem // the server did not take the last change to this post
   archived?: boolean // hidden/archived by the owner
   locked?: boolean // private/locked post (only owner sees in "Terkunci")
   exclusive?: boolean // subscriber-only content (monetized via creator subscription)

@@ -6,7 +6,8 @@ import { bacaMetaGlb, klasifikasiAset, inventaris, ringkasKelas, menyebutBerkas,
 
 // ── Fixture GLB minimal: header + chunk JSON (tanpa chunk biner).
 const glb = (json: unknown): Buffer => {
-  let j = Buffer.from(JSON.stringify(json), 'utf8'); while (j.length % 4) j = Buffer.concat([j, Buffer.from(' ')])
+  const value = json && typeof json === 'object' && !Array.isArray(json) ? { ...json, asset: { version: '2.0', ...(json as { asset?: object }).asset } } : json
+  let j = Buffer.from(JSON.stringify(value), 'utf8'); while (j.length % 4) j = Buffer.concat([j, Buffer.from(' ')])
   const h = Buffer.alloc(20); h.writeUInt32LE(0x46546c67, 0); h.writeUInt32LE(2, 4); h.writeUInt32LE(20 + j.length, 8); h.writeUInt32LE(j.length, 12); h.writeUInt32LE(0x4e4f534a, 16)
   return Buffer.concat([h, j])
 }
@@ -115,10 +116,14 @@ try {
 const akarRepo = new URL('../../', import.meta.url).pathname
 const baseline = JSON.parse(readFileSync(new URL('../../governance/PUBLIC_ASSET_PROVENANCE_BASELINE.json', import.meta.url), 'utf8')) as { tanpaJejak: string[]; jumlahTotalAset: number }
 const nyata = inventaris(akarRepo)
+// A source/credit trail is not structural proof. Keep this independent from
+// the provenance baseline, so sidecars cannot mask an invalid GLB container.
+const invalidGlb = nyata.filter((x: { integritasGlb: string | null }) => x.integritasGlb === 'invalid-or-unsupported').map((x: { jalur: string }) => x.jalur)
+assert.deepEqual(invalidGlb, [], `GLB framing/version failed (fix or quarantine the actual asset): ${invalidGlb.join(', ')}`)
 const tanpa = new Set(nyata.filter((x: { kelas: string }) => x.kelas === 'tanpa-jejak').map((x: { jalur: string }) => x.jalur))
 const izin = new Set(baseline.tanpaJejak)
 const baru = [...tanpa].filter((p) => !izin.has(p))
 assert.deepEqual(baru, [], `aset publik BARU tanpa jejak provenance (tambahkan CREDITS/PROVENANCE/metadata, jangan menambah baseline): ${baru.join(', ')}`)
 const basi = [...izin].filter((p) => !tanpa.has(p))
 assert.deepEqual(basi, [], `entri baseline sudah tercakup atau terhapus; buang dari baseline agar angka menyusut: ${basi.join(', ')}`)
-console.log(`public-asset-provenance: ${nyata.length} aset publik; ${JSON.stringify(ringkasKelas(nyata))}; ${tanpa.size} tanpa jejak (baseline ${izin.size}); klasifikasi, negatif, batas, determinisme, ratchet; passed`)
+console.log(`public-asset-provenance: ${nyata.length} aset publik; ${JSON.stringify(ringkasKelas(nyata))}; ${tanpa.size} tanpa jejak (baseline ${izin.size}); klasifikasi, integritas framing/version GLB, negatif, batas, determinisme, ratchet; passed`)

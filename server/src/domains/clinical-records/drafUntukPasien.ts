@@ -87,25 +87,45 @@ export function rekamUntukPasien(r: any, pembacaId: string, riwayat: readonly an
   return ditahan.length ? { ...keluar, menungguTandaTangan: ditahan } : r
 }
 
+/** Butir yang dipertahankan kembali ke nilai server, dalam urutan server; butir baru dari pasien menyusul di belakang. */
+function gabungButir(server: any[], kirimanPasien: any[], pertahankan: ReadonlySet<string>): any[] {
+  const kiriman = new Map(kirimanPasien.map((b) => [String(b?.id), b]))
+  const urut: any[] = []
+  for (const b of server) {
+    const id = String(b?.id)
+    if (pertahankan.has(id)) urut.push(structuredClone(b))
+    else if (kiriman.has(id)) urut.push(kiriman.get(id))
+    kiriman.delete(id)
+  }
+  return [...urut, ...kiriman.values()]
+}
+const kosong = (x: unknown) => x === undefined || x === null || x === '' || (Array.isArray(x) && !x.length)
+
+/**
+ * Pasien menyimpan dari salinan yang dimuat SEBELUM dokter menandatangani. Penandanya menyebut bagian yang tidak pernah ia
+ * lihat; yang hilang di sana bukan penghapusan. Salinan yang dimuat sesudah tanda tangan tidak membawa penanda.
+ */
+function pulihkanYangTakTerlihat(lama: any, r: any, penanda: unknown, pembacaId: string): any {
+  const ditahan = new Set(daftar(penanda))
+  for (const k of KOLOM_PENILAIAN) if (ditahan.has(k) && kosong(r[k]) && !kosong(lama[k])) r[k] = structuredClone(lama[k])
+  for (const d of DAFTAR_BUTIR) if (ditahan.has(d)) {
+    const ada = new Set(daftar(r[d]).map((b) => String(b?.id)))
+    const hilang = daftar(lama[d]).filter((b) => !ada.has(String(b?.id)) && lama.asalIsian?.[kunciButir(d, b?.id)]?.olehId !== pembacaId)
+    if (hilang.length) r[d] = gabungButir(daftar(lama[d]), daftar(r[d]), new Set(hilang.map((b) => String(b?.id))))
+  }
+  return r
+}
+
 /** Simpanan pasien di atas draf yang ditahan: bagian yang ditahan selalu kembali ke nilai server. */
 export function pulihkanYangDitahan(lama: any | undefined, baru: any, pembacaId: string, riwayat: readonly any[] = [], rekamDiri = false): any {
-  const { menungguTandaTangan: _penanda, ...r } = baru ?? {}
-  if (!lama || rekamBertandaTangan(lama)) return r
+  const { menungguTandaTangan: penanda, ...r } = baru ?? {}
+  if (!lama) return r
+  if (rekamBertandaTangan(lama)) return pulihkanYangTakTerlihat(lama, r, penanda, pembacaId)
   const ktx = konteks(lama, pembacaId, riwayat, rekamDiri)
   for (const k of KOLOM_PENILAIAN) if (kolomDitahan(lama, k, ktx)) r[k] = structuredClone(lama[k])
   for (const d of DAFTAR_BUTIR) {
     const tahan = new Set(daftar(lama[d]).filter((b) => butirDitahan(lama, b, d, ktx)).map((b) => String(b?.id)))
-    if (!tahan.size) continue
-    // Urutan server dipertahankan; butir baru dari pasien menyusul di belakang.
-    const kiriman = new Map(daftar(r[d]).map((b) => [String(b?.id), b]))
-    const urut: any[] = []
-    for (const b of daftar(lama[d])) {
-      const id = String(b?.id)
-      if (tahan.has(id)) urut.push(structuredClone(b))
-      else if (kiriman.has(id)) urut.push(kiriman.get(id))
-      kiriman.delete(id)
-    }
-    r[d] = [...urut, ...kiriman.values()]
+    if (tahan.size) r[d] = gabungButir(daftar(lama[d]), daftar(r[d]), tahan)
   }
   return r
 }

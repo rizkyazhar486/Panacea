@@ -60,5 +60,11 @@ try {
   const audit = (await call('GET', '/api/audit', owner.token)).body
   const entries = audit.entries ?? audit.audit ?? audit
   assert.ok(entries.some((e: any) => e.action === 'emr.consent_refused' && e.target === patientId), 'consent on a draft is audited')
+  // The patient still holds the copy loaded before the signature and saves it now: the signed assessment must survive.
+  const stale = await save(patient.token, { ...mine, anamnesis: { keluhanUtama: 'Saved from the old copy' } })
+  assert.equal(stale.status, 200)
+  const kept = await baca(doctor.token)
+  assert.deepEqual([kept.problems[0]?.title, kept.plan[0]?.text, kept.prognosis, kept.primaryDiagnosis?.title], [RAHASIA, RAHASIA, `${RAHASIA} v2`, RAHASIA], 'a save from a copy loaded before signing erased the signed assessment')
+  assert.equal(kept.anamnesis.keluhanUtama, 'Saved from the old copy')
   console.log('drafUntukPasienHttp: unsigned drafts withheld on 6 patient read paths, preserved on patient save, released by signature; consent bound to the signed record; passed')
 } finally { await running.stop() }

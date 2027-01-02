@@ -40,20 +40,13 @@ export function effectiveRoleForRequest(
   return user.role
 }
 
-export function canReviewSecondOpinions(
-  user: Pick<User, 'email' | 'role'>,
-  settings: AccessSettings,
-  ownerEmail: string,
-): boolean {
-  return isConfiguredOwner(user, ownerEmail) || hasVerifiedProfessionalRole(user, settings, 'dokter')
-}
-
-export function canSubmitSatusehat(
-  user: Pick<User, 'email' | 'role'>,
-  settings: AccessSettings,
-  ownerEmail: string,
-): boolean {
-  return canReviewSecondOpinions(user, settings, ownerEmail)
+/**
+ * Clinical acts that only a doctor may do. Running the service gives no clinical authority, so an owner account passes
+ * only when it is itself registered as a doctor with a verified licence. Pass the stored account, because the role of
+ * the configured owner is always shown as "owner" in a request.
+ */
+export function isVerifiedDoctor(stored: Pick<User, 'role'> | undefined, settings: AccessSettings): boolean {
+  return stored !== undefined && hasVerifiedProfessionalRole(stored, settings, 'dokter')
 }
 
 export function canSendTargetNotification(

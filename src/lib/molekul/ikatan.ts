@@ -87,12 +87,14 @@ export interface ResiduPerAtom {
   /** Satu karakter per atom, seperti berkas spesimen (`'AAAB…'`), atau larik. */
   chain: string | readonly string[]
   resSeq: readonly number[]
+  /** Kode sisipan per atom (satu karakter), bila penomoran deposit memakainya. */
+  iCode?: string
 }
 
 /** Pasangan atom berikatan kovalen, rata [a0, b0, a1, b1, …] dengan a < b. Koordinat dalam ångström. */
 export function ikatanKovalen(elemen: readonly string[], xyz: ArrayLike<number>, residu?: ResiduPerAtom): Uint32Array {
   const r = elemen.map((e) => (ION.has(kanonik(e)) ? 0 : JARI_KOVALEN_A[kanonik(e)] ?? JARI_LAIN))
-  const kunci = (i: number) => (residu ? `${residu.chain[i]}:${residu.resSeq[i]}:${residu.residue[i]}` : '')
+  const kunci = (i: number) => (residu ? `${residu.chain[i]}:${residu.resSeq[i]}${residu.iCode?.[i] ?? ''}:${residu.residue[i]}` : '')
   const bertemplat = (i: number) => Boolean(residu && residu.residue[i] in RANTAI_SAMPING)
   const g = kisi(xyz, 2 * Math.max(JARI_LAIN, ...r) + TOLERANSI)
   const pasangan: number[] = []

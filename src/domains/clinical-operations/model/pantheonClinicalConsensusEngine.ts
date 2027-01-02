@@ -48,6 +48,9 @@ export interface BedsideCdsOrchestrationInput {
   serumCreatinineMgDl: number;
   eGfrOrCrClMlMin: number;
   lvefPercentage?: number | null; // Left Ventricular Ejection Fraction
+  /** Measured values only. Without both, the GDMT evaluation is unavailable (null), never assumed. */
+  serumPotassiumMeqL?: number | null;
+  activeHfPillars?: PatientHfRefProfileInput['activePillars'] | null;
   activeInfectionSource?: string;
   prescribedAntimicrobial?: string;
   concomitantNephrotoxins?: string[];
@@ -123,7 +126,7 @@ export function evaluatePantheonClinicalConsensus(
       initialLactate_mmolL: input.lactateMmolL,
       repeatLactate_mmolL: input.repeatLactateMmolL,
       suspectedInfectionSource: input.activeInfectionSource ?? 'Systemic Sepsis',
-      sofaScore: mapMmHg < 65 ? 2 : 1,
+      sofaScore: null, // not derivable from these inputs
       qSofaScore: (sbpMmHg <= 100 ? 1 : 0) + (rrBpm >= 22 ? 1 : 0),
       hasPersistentHypotensionAfterFluids: mapMmHg < 65,
       actionRecords: input.actionRecords ?? [],
@@ -135,20 +138,19 @@ export function evaluatePantheonClinicalConsensus(
   const hasHfRef = lvef !== null && lvef <= 40;
   let gdmtEval: HfRefGdmtOptimizationEvaluation | null = null;
 
-  if (hasHfRef) {
+  const potassium = input.serumPotassiumMeqL !== undefined && input.serumPotassiumMeqL !== null
+    ? checkFinite(input.serumPotassiumMeqL, 'serumPotassiumMeqL', 1, 12)
+    : null;
+
+  if (hasHfRef && potassium !== null && input.activeHfPillars) {
     const hfInput: PatientHfRefProfileInput = {
       patientId: input.patientId,
       leftVentricularEjectionFractionPercentage: lvef,
       systolicBloodPressureMmHg: sbpMmHg,
       heartRateBeatsPerMinute: hrBpm,
-      serumPotassiumMeqL: 4.4,
+      serumPotassiumMeqL: potassium,
       estimatedGlomerularFiltrationRateMlMin: crCl,
-      activePillars: {
-        arniOrAceiOrArb: mapMmHg < 65 ? 'NONE' : 'SACUBITRIL_VALSARTAN_STARTING_49_51',
-        evidenceBetaBlocker: mapMmHg < 65 ? 'NONE' : 'STARTING_DOSE',
-        mineralocorticoidAntagonist: 'NONE',
-        sglt2Inhibitor: 'DAPAGLIFLOZIN_10MG_OR_EMPAGLIFLOZIN_10MG',
-      },
+      activePillars: input.activeHfPillars,
     };
     gdmtEval = evaluateHeartFailureGdmtOptimization(hfInput, input.evaluationTimeIso);
   }
@@ -163,7 +165,7 @@ export function evaluatePantheonClinicalConsensus(
         'Surviving Sepsis Campaign 2021: 30 mL/kg rapid crystalloid bolus within 3 hours',
         'AHA/ACC/HFSA 2022 Heart Failure Guidelines: Strict volume overload prevention in LVEF ≤ 35%',
       ],
-      conflictDescription: `Standard 30 mL/kg fluid bolus (${Math.round(30 * weightKg)} mL) carries severe flash pulmonary edema risk due to impaired HFrEF systolic ejection fraction (${lvef}%).`,
+      conflictDescription: `A standard 30 mL/kg fluid bolus carries severe flash pulmonary edema risk due to impaired HFrEF systolic ejection fraction (${lvef}%).`,
       arbiterResolutionStrategy: 'Micro-aliquot titrated volume challenges (250–500 mL) paired with dynamic volume responsiveness (PLR / SVV ≥ 13%) and early peripheral/central Norepinephrine initiation.',
       clinicalAction: 'RESTRICT unmonitored bulk crystalloids. Administer 250–500 mL balanced crystalloid over 20 min; initiate early Norepinephrine to maintain MAP ≥ 65 mmHg.',
       contraindicatedActions: ['Unmonitored rapid 30 mL/kg wide-open gravity bolus', 'Holding vasopressors while waiting for large fluid volume completion'],

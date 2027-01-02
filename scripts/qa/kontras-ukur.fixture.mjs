@@ -1,6 +1,7 @@
 // F2 — gerbang pengukur kontras: menjalankan `ukur` pada halaman fixture dengan latar/teks di berbagai ruang warna (rgb, oklch, color(), hex)
 // dan memastikan rasio dinilai benar. Cacat yang dijaga: latar oklch() dibaca transparan -> jatuh ke latar halaman -> positif/negatif palsu.
 //   node scripts/qa/kontras-ukur.fixture.mjs      (PLAYWRIGHT_MODULE / CHROME opsional, sama dengan kontras-wcag.mjs)
+import assert from 'node:assert/strict'
 import { ukur } from './kontras-ukur.mjs'
 import { homeCtaContrastAudit } from './home-cta-contrast.fixture.mjs'
 const pw = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
@@ -33,6 +34,15 @@ try {
   const page = await (await browser.newContext({ viewport: { width: 800, height: 600 } })).newPage()
   await page.setContent(html)
   hasil = await page.evaluate(ukur)
+  assert.equal(await page.locator('[data-f2-pixel-audit]').count(), 0, 'normal ratchet must not alter DOM')
+  const { unknown, ...detail } = await page.evaluate(ukur, { detailUnknown: true })
+  assert.deepEqual(detail, hasil, 'diagnostic must preserve all original classifications')
+  assert.equal(unknown.length, 1)
+  assert.equal(unknown[0].text, 'shape-gradient-unmeasured')
+  assert.equal(unknown[0].reason, 'gradient-or-image')
+  assert.equal(await page.locator('[data-f2-pixel-audit="0"]').textContent(), 'shape-gradient-unmeasured')
+  await page.evaluate(() => document.querySelectorAll('[data-f2-pixel-audit]').forEach(el => el.removeAttribute('data-f2-pixel-audit')))
+
   await homeCtaContrastAudit(browser)
 } finally { await browser.close() }
 const masalah = []

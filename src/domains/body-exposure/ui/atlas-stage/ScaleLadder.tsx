@@ -5,9 +5,10 @@
 
 import type { CSSProperties } from 'react'
 import {
-  MOLECULE_CHOICES, ORGANELLE_STYLE, SCALE_LEVELS, SPECIMENS, isComputed,
+  SCALE_LEVELS, SPECIMENS, isComputed, isReferenceModel,
   type ScaleLevelId, type ScaleSpecimen,
 } from '../../engine/scale/scaleLadder'
+import { classStyle } from '../../engine/scale/regionSpecimens'
 import { clinicalTests } from '../../engine/scale/clinicalLinks'
 import type { LatestLab } from '../../engine/scale/scaleViewerContract'
 import { TONE, TOUCH, eyebrow, glass, paragraph } from './stageTokens'
@@ -17,18 +18,20 @@ const chip: CSSProperties = {
   display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap', flex: 'none',
 }
 
-export function ScalePicker({ level, onLevel }: { level: ScaleLevelId; onLevel: (next: ScaleLevelId) => void }) {
+/** `region` names what stands in the body's place (the kidney cortex): neither the body nor a level, so it gets its own entry and Body stays choosable. */
+export function ScalePicker({ level, onLevel, region = null }: { level: ScaleLevelId; onLevel: (next: ScaleLevelId) => void; region?: string | null }) {
   return (
     // The app's dark theme paints every select (index.css, !important), so the select itself is the pill.
     <label style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
       <span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>Level of organisation</span>
       <select
         data-scale-picker
-        value={level}
+        value={region ? '' : level}
         onChange={(event) => onLevel(event.target.value as ScaleLevelId)}
         className="as-focus as-scale-pick"
         style={{ ...glass, appearance: 'none', WebkitAppearance: 'none', borderRadius: 9999, color: TONE.text, fontSize: 13, fontWeight: 800, minHeight: TOUCH, padding: '0 30px 0 14px', cursor: 'pointer' }}
       >
+        {region && <option value="" disabled>{region}</option>}
         {SCALE_LEVELS.map((l) => <option key={l.id} value={l.id}>{l.label} · {l.typicalSize}</option>)}
       </select>
       <span aria-hidden style={{ position: 'absolute', right: 12, fontSize: 10, color: TONE.dim, pointerEvents: 'none' }}>▼</span>
@@ -38,17 +41,19 @@ export function ScalePicker({ level, onLevel }: { level: ScaleLevelId; onLevel: 
 
 interface ScaleChoicesProps {
   specimen: ScaleSpecimen
+  /** Molecule ids to offer, the selected structure's own proteins first (moleculeChoices). */
+  molecules: readonly string[]
   hiddenClasses: ReadonlySet<string>
   onToggleClass: (cls: string) => void
   onMolecule: (id: string) => void
 }
 
-export function ScaleChoices({ specimen, hiddenClasses, onToggleClass, onMolecule }: ScaleChoicesProps) {
+export function ScaleChoices({ specimen, molecules, hiddenClasses, onToggleClass, onMolecule }: ScaleChoicesProps) {
   if (specimen.kind === 'mesh') {
     return (
       <div role="group" aria-label="Show or hide" data-scale-legend style={{ display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none' }}>
         {(specimen.classes ?? []).map((cls) => {
-          const style = ORGANELLE_STYLE[cls]
+          const style = classStyle(cls)
           const on = !hiddenClasses.has(cls)
           return (
             <button key={cls} type="button" aria-pressed={on} onClick={() => onToggleClass(cls)} className="as-focus as-fade"
@@ -63,10 +68,10 @@ export function ScaleChoices({ specimen, hiddenClasses, onToggleClass, onMolecul
   }
   return (
     <div role="radiogroup" aria-label="Molecule" data-scale-molecules style={{ display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none' }}>
-      {MOLECULE_CHOICES.map((id) => {
+      {molecules.map((id) => {
         const on = specimen.id === id
         return (
-          <button key={id} type="button" role="radio" aria-checked={on} onClick={() => onMolecule(id)} className="as-focus as-fade"
+          <button key={id} type="button" role="radio" data-molecule={id} aria-checked={on} onClick={() => onMolecule(id)} className="as-focus as-fade"
             style={{ ...chip, background: on ? 'rgba(0, 191, 99, 0.14)' : 'transparent', border: `1px solid ${on ? TONE.live : TONE.line}`, color: on ? TONE.liveText : TONE.dim }}>
             {SPECIMENS[id].name}
           </button>
@@ -83,11 +88,12 @@ export function ScaleSource({ specimen, atomStyle, latestLab }: { specimen: Scal
     ['Size on screen', specimen.extent],
     ['Source', specimen.source],
     ['Licence', specimen.licence],
+    ...(specimen.reference ? [['Found here', specimen.reference] as [string, string]] : []),
   ]
   return (
     <div data-scale-source={specimen.id} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div>
-        <div style={eyebrow}>{isComputed(specimen) ? 'Computed structure' : 'Real specimen'}</div>
+        <div style={eyebrow}>{isComputed(specimen) ? 'Computed structure' : isReferenceModel(specimen) ? 'Reference model' : 'Real specimen'}</div>
         <div style={{ fontSize: 16, fontWeight: 800, color: TONE.text, marginTop: 4 }}>{specimen.label}</div>
         <p style={paragraph}>{specimen.relation}</p>
       </div>

@@ -1,3 +1,4 @@
+import './app/pasangPenjagaRs'
 import { StrictMode, Suspense, lazy } from 'react'
 import { createPortal } from 'react-dom'
 import { createRoot } from 'react-dom/client'
@@ -455,6 +456,8 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/shape-forming" element={<Navigate to="/latihan?t=bentuk" replace />} />
               <Route path="/consult" element={<Consult />} />
               <Route path="/visit-os" element={<VisitOS />} />
+              {/* Preserve legacy links while keeping one canonical VisitOS page. */}
+              <Route path="/visit" element={<Navigate to="/visit-os" replace />} />
               <Route path="/service-os" element={<ServiceOrchestrationHub />} />
               <Route path="/intake-prakonsultasi/:token" element={<IntakePraKonsultasi />} />
               <Route path="/poli" element={<VisitOS />} />

@@ -222,6 +222,27 @@ export function normalizeAnatomySourceName(value: string) {
     .replace(/\s+/g, ' ')
 }
 
+function tokenizeAnatomySourceName(value: string): readonly string[] {
+  return normalizeAnatomySourceName(value).split(' ').filter(Boolean)
+}
+
+// Only cache names already present in the shipped generated anatomy index.
+// The cache is bounded by that finite source catalogue; arbitrary runtime
+// names and caller-provided hints never accumulate across requests.
+const indexedSourceTokens = new Map<string, readonly string[]>()
+let indexedSourceNames: ReadonlySet<string> | undefined
+
+function tokensForSourceName(name: string): readonly string[] {
+  const cached = indexedSourceTokens.get(name)
+  if (cached) return cached
+  const tokens = tokenizeAnatomySourceName(name)
+  // Use the actual trimmed, deduplicated generated snapshot names, not raw
+  // index rows. Construct its finite membership set only on first use.
+  indexedSourceNames ??= new Set(INDEXED_ANATOMY_SOURCE_NODE_SNAPSHOT.flatMap((bundle) => bundle.names))
+  if (indexedSourceNames.has(name)) indexedSourceTokens.set(name, tokens)
+  return tokens
+}
+
 function tokenMatches(sourceToken: string, hintToken: string) {
   // Very short terms must be exact tokens: "hip" must never resolve
   // "hippocampus". Longer reviewed stems such as "bronch" and "glute" may
@@ -236,8 +257,10 @@ function tokenMatches(sourceToken: string, hintToken: string) {
  * allowing catalogue stems such as "bronch" -> "bronchus".
  */
 export function anatomySourceNameMatchesHint(sourceName: string, hint: string) {
-  const sourceTokens = normalizeAnatomySourceName(sourceName).split(' ').filter(Boolean)
-  const hintTokens = normalizeAnatomySourceName(hint).split(' ').filter(Boolean)
+  return sourceTokensMatchHint(tokensForSourceName(sourceName), tokenizeAnatomySourceName(hint))
+}
+
+function sourceTokensMatchHint(sourceTokens: readonly string[], hintTokens: readonly string[]): boolean {
   if (!sourceTokens.length || !hintTokens.length || hintTokens.length > sourceTokens.length) return false
 
   for (let start = 0; start <= sourceTokens.length - hintTokens.length; start += 1) {
@@ -266,11 +289,12 @@ export function findReviewedAtlasTargetsForSourceSelection(
   if (!sourceName) return []
 
   const matches: ReviewedAtlasSourceTarget[] = []
+  const sourceTokens = tokensForSourceName(sourceName)
   for (const region of WHOLE_BODY_REGIONS) {
     for (const structure of region.structures) {
       if (structure.provenance === 'not-represented') continue
       if (selection.file && FILE_BY_LAYER[structure.layer] !== selection.file) continue
-      if (!structure.nodeHints.some((hint) => anatomySourceNameMatchesHint(sourceName, hint))) continue
+      if (!structure.nodeHints.some((hint) => sourceTokensMatchHint(sourceTokens, tokenizeAnatomySourceName(hint)))) continue
       matches.push({
         key: `${region.key}:${structure.id}`,
         region: region.key,
@@ -351,13 +375,30 @@ function matchesForHint(
   maxNamesPerBundle: number,
   seenByFile?: Map<string, Set<string>>,
 ) {
+  // One normalization per hint, rather than once per source-name candidate.
+  const hintTokens = tokenizeAnatomySourceName(hint)
   return sourceBundles
     .map((bundle) => {
       const seen = seenByFile?.get(bundle.file) ?? new Set<string>()
       if (seenByFile && !seenByFile.has(bundle.file)) seenByFile.set(bundle.file, seen)
-      const names = bundle.names
-        .filter((name) => !seen.has(name) && anatomySourceNameMatchesHint(name, hint))
-        .slice(0, maxNamesPerBundle)
+      const matches = (name: string) => !seen.has(name) && sourceTokensMatchHint(tokensForSourceName(name), hintTokens)
+      let names: string[]
+      if (Number.isSafeInteger(maxNamesPerBundle) && maxNamesPerBundle >= 0) {
+        // The contract returns the first N matches in source order. Stop at
+        // the cap without scanning the rest of a large GLB node catalogue.
+        names = []
+        for (let index = 0; index < bundle.names.length; index += 1) {
+          if (names.length >= maxNamesPerBundle) break
+          // Array.filter skipped sparse slots in the original implementation.
+          if (!(index in bundle.names)) continue
+          const name = bundle.names[index]!
+          if (matches(name)) names.push(name)
+        }
+      } else {
+        // Retain JavaScript slice semantics for pre-existing unusual callers
+        // (e.g. fractional, negative, Infinity or NaN caps).
+        names = bundle.names.filter(matches).slice(0, maxNamesPerBundle)
+      }
       if (seenByFile) for (const name of names) seen.add(name)
       return { file: bundle.file, hint, names }
     })

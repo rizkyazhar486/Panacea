@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Card, SectionTitle, Badge, Button, inputClass, SearchableSelect } from '../../components/ui'
 import { IconActivity, IconTimer } from '../../components/icons'
 import { api, backendEnabled } from '../../lib/api'
@@ -52,6 +52,7 @@ export function SportsScores() {
   const [err, setErr] = useState('')
   const [metaErr, setMetaErr] = useState('')
   const [favorites, setFavorites] = useState<string[]>([])
+  const favoritesLoaded = useRef(false)
   const [f1, setF1] = useState<{ next?: { raceName: string; circuit: string; location: string; date: string }; lastRaceName?: string; lastPodium?: { position: string; driver: string; constructor: string }[] } | null>(null)
   const [motogp, setMotogp] = useState<{ next?: { name: string; circuit: string; country: string; date: string }; lastRaceName?: string; lastRaceDate?: string } | null>(null)
 
@@ -64,7 +65,7 @@ export function SportsScores() {
         .then((r) => { if (active) setLeagues(r.leagues) })
         .catch(() => { failed.push('league list') }),
       api.getSportsFavorites()
-        .then((rows) => { if (active) setFavorites(rows) })
+        .then((rows) => { if (active) { favoritesLoaded.current = true; setFavorites(rows) } })
         .catch(() => { failed.push('saved favorites') }),
     ]).finally(() => {
       if (active && failed.length > 0) {
@@ -101,9 +102,19 @@ export function SportsScores() {
   function isFav(name: string) { return favorites.includes(teamKey(name)) }
   async function toggleFav(name: string) {
     const key = teamKey(name)
-    const next = isFav(name) ? favorites.filter((f) => f !== key) : [...favorites, key]
-    setFavorites(next)
-    try { await api.saveSportsFavorites(next) } catch { /* ignore */ }
+    const add = !isFav(name)
+    try {
+      // The save replaces the whole list, so it starts from the account's list, never from one that did not load.
+      const saved = favoritesLoaded.current ? favorites : await api.getSportsFavorites()
+      const next = [...saved.filter((f) => f !== key), ...(add ? [key] : [])]
+      setFavorites(next)
+      favoritesLoaded.current = true
+      await api.saveSportsFavorites(next)
+      setMetaErr('')
+    } catch {
+      setFavorites((now) => (add ? now.filter((f) => f !== key) : [...new Set([...now, key])]))
+      setMetaErr('That favorite was not saved. Try again in a moment.')
+    }
   }
 
   if (!backendEnabled) {

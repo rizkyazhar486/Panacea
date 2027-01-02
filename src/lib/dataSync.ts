@@ -23,6 +23,9 @@ function getChannel(): BroadcastChannel | null {
   if (channel !== undefined) return channel
   try {
     channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(CHANNEL_NAME) : null
+    // In Node (tests, SSR) an open BroadcastChannel keeps the process alive;
+    // browsers have no unref(), so this is a no-op there.
+    ;(channel as { unref?: () => void } | null)?.unref?.()
   } catch {
     channel = null
   }

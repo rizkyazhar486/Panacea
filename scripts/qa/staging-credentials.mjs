@@ -11,9 +11,19 @@ export const STAGING_CONTRACT = [
 ]
 
 /** Host produksi yang tidak boleh dipakai sebagai staging: smoke staging tidak boleh diam-diam menguji produksi. */
-export const PRODUCTION_HOSTS = ['panaceamed.id', 'www.panaceamed.id']
+export const PRODUCTION_HOSTS = ['panaceamed.id', 'www.panaceamed.id', 'panaceamed.vercel.app', 'panaceamed.pages.dev', 'rizkyazhar486.github.io', 'panaceamed-backend.onrender.com']
 
-const isHttps = (v) => { try { return new URL(v).protocol === 'https:' } catch { return false } }
+// Shared staging-origin contract for both the credential gate and read-only revision checks.
+export function stagingOriginProblem(raw) {
+  if (typeof raw !== 'string' || raw.trim() === '') return 'absent'
+  let url
+  try { url = new URL(raw.trim()) } catch { return 'not an https URL' }
+  if (url.protocol !== 'https:') return 'not an https URL'
+  const host = url.hostname.toLowerCase().replace(/\.+$/, '')
+  if (PRODUCTION_HOSTS.includes(host)) return 'points at production'
+  if (url.username || url.password || url.search || url.hash || url.pathname !== '/') return 'must be a bare https origin'
+  return null
+}
 
 /** @returns {{ok: boolean, problems: string[]}} problems memuat NAMA variabel dan alasan, tidak pernah nilainya. */
 export function checkStagingEnv(env) {
@@ -23,8 +33,8 @@ export function checkStagingEnv(env) {
     const raw = e[name]
     if (typeof raw !== 'string' || raw.trim() === '') { problems.push(`${name}: absent`); continue }
     if (kind === 'url') {
-      if (!isHttps(raw.trim())) { problems.push(`${name}: not an https URL`); continue }
-      if (PRODUCTION_HOSTS.includes(new URL(raw.trim()).hostname.toLowerCase())) problems.push(`${name}: points at production`)
+      const problem = stagingOriginProblem(raw)
+      if (problem) problems.push(`${name}: ${problem}`)
     }
   }
   return { ok: problems.length === 0, problems }

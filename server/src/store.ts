@@ -59,6 +59,7 @@ import { tulisAtomik, amankanBerkasRusak, catatBerhasil, catatGagal, BATAS_DOKUM
 import { dokumenInti, muatIrisan, pasangIrisan, pastikanIndeksIrisan, simpanIrisan, VERSI_IRISAN, statistikTulisIrisan, semaiSidikTulis, semaiSidikInti, kanonLengkap } from './irisanPenyimpanan.js'
 import { ambilEncounter, daftarEncounter, daftarRiwayatEncounter, simpanEncounter } from './domains/clinical-records/rekamEncounter.js'
 import { tambahkanLangganan, type LanggananPush } from './domains/push/pushSubscription.js'
+import { buatPemindah } from './domains/observability/pindahArsip.js'
 import { kunciRantaiAudit, segelAudit, verifikasiRantaiAudit } from './domains/observability/rantaiAudit.js'
 import { periksaPenyimpananKeluar } from './domains/observability/egressKeluar.js'
 import { bukaTeks, galatKunci, kunciDataDiam, periksaKunciProfil, segelTeks, type KunciDiam } from './domains/security/enkripsiDiam.js'
@@ -519,18 +520,17 @@ function simpanSekarang() {
 // MENGHAPUS data: yang tergeser dipindah ke sini, tidak dibuang.
 let mongoDb: any = null
 const ARSIP_DIR = process.env.PANACEA_ARCHIVE_DIR || join(dirname(DB_PATH), 'arsip')
-export function arsipkan(nama: 'audit' | 'labAudit' | 'labReviews' | 'careReports', catatan: unknown[]): boolean {
-  if (!catatan.length) return true
-  const baris = catatan.map((c) => ({ c, diarsipkan: new Date().toISOString() }))
-  if (mongoDb) {
-    mongoDb.collection(`arsip_${nama}`).insertMany(baris).catch((e: Error) => {
-      catatGagal(e); console.error(`[store] archive ${nama} failed:`, e.message)
-    })
-    return true // scheduled, NOT a durability acknowledgement: Mongo async write failures remain an E4 limitation
-  }
-  try { mkdirSync(ARSIP_DIR, { recursive: true }); appendFileSync(join(ARSIP_DIR, `${nama}.jsonl`), baris.map((b) => { const t = JSON.stringify(b); const k = kunciDiam(); return k ? segelTeks(t, k, 'arsip') : t }).join('\n') + '\n'); return true }
-  catch (e) { catatGagal(e); console.error(`[store] archive ${nama} failed:`, (e as Error).message); return false }
-}
+const pemindahArsip = buatPemindah({
+  daftar: (nama) => (db as any)[nama],
+  tulis: (nama, baris) => {
+    if (mongoDb) return mongoDb.collection(`arsip_${nama}`).insertMany(baris, { writeConcern: { w: 'majority' } })
+    const k = kunciDiam()
+    mkdirSync(ARSIP_DIR, { recursive: true })
+    appendFileSync(join(ARSIP_DIR, `${nama}.jsonl`), baris.map((b) => { const t = JSON.stringify(b); return k ? segelTeks(t, k, 'arsip') : t }).join('\n') + '\n')
+  },
+  simpan: () => save(),
+  gagal: (nama, e) => { catatGagal(e); console.error(`[store] archive ${nama} failed:`, (e as Error).message) },
+})
 
 /** Serialize snapshots: an older slice deletion must never follow a newer save. */
 function antrikanSimpanMongo(): Promise<void> {
@@ -1918,11 +1918,8 @@ function appendAudit(user: User, action: string, target: string | undefined, rot
   audit.unshift(k ? { ...butir, ...segelAudit(butir, audit[0]?.h, k) } : butir)
   // Retain the bounded hot set; archive overflow with the existing clinical-audit sink.
   // Retention/deletion periods remain a separate owner-governed policy decision.
-  if (rotate && audit.length > 5000) {
-    const evicted = audit.slice(5000)
-    // File-mode append failure must not destroy the only copy of the audit history.
-    if (arsipkan('audit', evicted)) audit.splice(5000)
-  }
+  // Entries leave the hot set only once the archive write is acknowledged (pindahArsip.ts).
+  if (rotate && audit.length > 5000) pemindahArsip.pindahkan('audit', audit.slice(5000))
   save()
 }
 /** Verifikasi rantai seluruh jejak audit yang masih di set panas; hanya hitungan dan indeks, tanpa isi. */
@@ -2012,9 +2009,9 @@ export function revokeLabShare(id: string, pasienEmail: string, waktu: string): 
   return i
 }
 // Jejak audit hanya bertambah; dibatasi 5.000 butir terbaru agar tidak tumbuh tanpa batas.
-export function addLabAudit(a: AuditLabDb) { const l = (db.labAudit ??= []); l.push(a); if (l.length > 5000) arsipkan('labAudit', l.splice(0, l.length - 5000)); save() }
+export function addLabAudit(a: AuditLabDb) { const l = (db.labAudit ??= []); l.push(a); if (l.length > 5000) pemindahArsip.pindahkan('labAudit', l.slice(0, l.length - 5000)); save() }
 type TinjauanLabDb = NonNullable<typeof db.labReviews>[number]
-export function addLabReview(t: TinjauanLabDb) { const l = (db.labReviews ??= []); l.push(t); if (l.length > 20000) arsipkan('labReviews', l.splice(0, l.length - 20000)); save() }
+export function addLabReview(t: TinjauanLabDb) { const l = (db.labReviews ??= []); l.push(t); if (l.length > 20000) pemindahArsip.pindahkan('labReviews', l.slice(0, l.length - 20000)); save() }
 export function listLabReviews(pasienEmail: string): TinjauanLabDb[] { return (db.labReviews ?? []).filter((t) => t.pasienEmail === pasienEmail).slice(-200).reverse() }
 export function listCarePlans() { return db.carePlans ?? [] }
 export function listSignedCarePlans() { return listCarePlans().filter(p => isSignedCarePlan(p?.rencana)) }
@@ -2037,7 +2034,7 @@ export function addCarePlan(p: NonNullable<typeof db.carePlans>[number]) {
   for (const lama of db.carePlans ?? []) if (lama.pasienEmail === p.pasienEmail && lama.dokterEmail === p.dokterEmail && !lama.dicabut) lama.dicabut = p.dibuat
   ;(db.carePlans ??= []).push(p); save()
 }
-export function addCareReport(pasienEmail: string, laporan: any) { const l = (db.careReports ??= []); l.push({ pasienEmail, laporan }); if (l.length > 50000) arsipkan('careReports', l.splice(0, l.length - 50000)); save() }
+export function addCareReport(pasienEmail: string, laporan: any) { const l = (db.careReports ??= []); l.push({ pasienEmail, laporan }); if (l.length > 50000) pemindahArsip.pindahkan('careReports', l.slice(0, l.length - 50000)); save() }
 export function listCareReports(pasienEmail: string, planId: string) { return (db.careReports ?? []).filter((r) => r.pasienEmail === pasienEmail && r.laporan.planId === planId).map((r) => r.laporan).slice(-60) }
 export function listLabAudit(pasienEmail: string): AuditLabDb[] { return (db.labAudit ?? []).filter((a) => a.pasienEmail === pasienEmail).slice(-100).reverse() }
 

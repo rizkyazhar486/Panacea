@@ -121,6 +121,22 @@ export interface WaktuTerbang {
 }
 
 /**
+ * Satu-satunya aturan 12/18 jam; dipakai halaman ini dan ringkasan notifikasi.
+ *
+ * DAN: 12 jam sesudah SATU selaman tanpa dekompresi, 18 jam sesudah beberapa
+ * selaman sehari ATAU beberapa hari menyelam. Dua hari sudah termasuk "beberapa
+ * hari". Jendela 72 jam adalah pilihan aplikasi yang sengaja longgar ke arah
+ * lebih lama; DAN tidak menyebut angka jendela.
+ * https://dan.org/health-medicine/health-resource/health-safety-guidelines/guidelines-for-flying-after-diving/
+ */
+export function syaratTungguTerbang(waktuKeluar: number[]): { syaratJam: 12 | 18; jumlah72: number } {
+  const sah = waktuKeluar.filter((t) => Number.isFinite(t))
+  const akhir = Math.max(...sah)
+  const jumlah72 = sah.filter((t) => t > akhir - 72 * 3600_000).length
+  return { syaratJam: jumlah72 > 1 ? 18 : 12, jumlah72 }
+}
+
+/**
  * Waktu tunggu sebelum naik pesawat.
  *
  * Anjuran Divers Alert Network yang lazim dipakai: sedikitnya 12 jam sesudah
@@ -134,24 +150,10 @@ export function waktuTerbang(riwayat: Selaman[], sekarang = Date.now()): WaktuTe
   const tKeluar = Date.parse(terakhir.keluar)
   if (!Number.isFinite(tKeluar)) return null
 
-  // Berapa selaman dalam 24 jam sebelum selaman terakhir berakhir, dan apakah
-  // ada selaman pada hari-hari sebelumnya secara berturut-turut.
-  const dalam24 = riwayat.filter((s) => {
-    const t = Date.parse(s.keluar)
-    return Number.isFinite(t) && t <= tKeluar && t > tKeluar - 24 * 3600_000
-  }).length
-  const dalam72 = riwayat.filter((s) => {
-    const t = Date.parse(s.keluar)
-    return Number.isFinite(t) && t <= tKeluar && t > tKeluar - 72 * 3600_000
-  }).length
-
-  const banyak = dalam24 > 1 || dalam72 > 2
-  const syaratJam = banyak ? 18 : 12
-  const alasan = banyak
-    ? dalam24 > 1
-      ? `${dalam24} dives within 24 hours — the longer 18-hour guideline applies.`
-      : `Dives on consecutive days (${dalam72} in 72 hours) — the longer 18-hour guideline applies.`
-    : 'A single no-decompression dive — the 12-hour guideline applies.'
+  const { syaratJam, jumlah72 } = syaratTungguTerbang(riwayat.map((x) => Date.parse(x.keluar)))
+  const alasan = syaratJam === 18
+    ? `${jumlah72} dives within 72 hours — the 18-hour guideline for repetitive or multi-day diving applies.`
+    : 'One dive logged — the 12-hour guideline applies only if it needed no decompression stops.'
 
   const boleh = tKeluar + syaratJam * 3600_000
   const sisaMs = boleh - sekarang

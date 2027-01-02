@@ -15,7 +15,7 @@ function element(attributes = {}) {
     attributes: { ...attributes },
     dataset: {},
     textContent: '',
-    style: { values: {}, setProperty(name, value) { this.values[name] = value } },
+    style: { values: {}, setProperty(name, value) { this.values[name] = value }, getPropertyValue(name) { return this.values[name] ?? '' }, getPropertyPriority() { return '' } },
     classList: { names: new Set(), add(name) { this.names.add(name) } },
     getAttribute(name) { return Object.hasOwn(this.attributes, name) ? this.attributes[name] : null },
     setAttribute(name, value) { this.attributes[name] = String(value) },
@@ -37,7 +37,7 @@ function paint({ links, search = '' }) {
   const document = {
     documentElement: root,
     readyState: 'complete',
-    querySelectorAll: (selector) => (selector === 'a[href]' ? anchors : []),
+    querySelectorAll: (selector) => (selector === 'a[href]' || selector === 'a[href], a[data-pmd-feature-link="true"]' ? anchors : []),
     querySelector: () => null,
     addEventListener() {},
   }

@@ -49,23 +49,26 @@ export function UbinPangan() {
   const [q, setQ] = useState('')
   const [hasil, setHasil] = useState<Pangan[] | null>(null)
   const [sibuk, setSibuk] = useState(false)
+  const [gagal, setGagal] = useState(false)
   const [pilih, setPilih] = useState<Pangan | null>(null)
   const [gram, setGram] = useState('100')
   const [pesan, setPesan] = useState('')
 
   useEffect(() => {
     const t = q.trim()
+    setGagal(false)
     if (!backendEnabled || t.length < 3) { setHasil(null); return }
+    let batal = false
     // Ditunda 500 ms: mengetik "roti gandum" jangan menjadi sebelas permintaan.
     const id = setTimeout(() => {
       setSibuk(true)
       const angkaSaja = /^\d{8,14}$/.test(t)
       void api.cariPangan(angkaSaja ? '' : t, angkaSaja ? t : undefined)
-        .then((r) => setHasil(r as Pangan[]))
-        .catch(() => setHasil([]))
-        .finally(() => setSibuk(false))
+        .then((r) => { if (!batal) setHasil(r as Pangan[]) })
+        .catch(() => { if (!batal) { setHasil(null); setGagal(true) } })
+        .finally(() => { if (!batal) setSibuk(false) })
     }, 500)
-    return () => clearTimeout(id)
+    return () => { batal = true; setSibuk(false); clearTimeout(id) }
   }, [q])
 
   if (!backendEnabled) return null
@@ -151,6 +154,8 @@ export function UbinPangan() {
               Calculated from the source's per-100-g figures, multiplied by the grams you entered — this app never guesses a serving size.
             </p>
           </div>
+        ) : gagal ? (
+          <p role="status" className="t-kecil mt-2 text-neutral-500">The food database could not be reached, so this product was not looked up. Try again in a moment.</p>
         ) : hasil === null ? (
           <p className="t-mikro mt-2 leading-snug text-neutral-400">
             {sibuk ? 'Searching…' : 'Type the packaged product name or its barcode number. An open, volunteer-maintained database — check the brand before logging.'}

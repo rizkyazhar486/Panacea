@@ -1,5 +1,5 @@
 import { withDeadline } from '../../shared/kernel/withDeadline'
-import { capturePersonalHealthOperation, readPersonalHealthFile, readPersonalHealthImage } from '../../domains/personal-health'
+import { capturePersonalHealthOperation, editsOverAccount, readPersonalHealthFile, readPersonalHealthImage } from '../../domains/personal-health'
 import { loadBluetoothWearablePanel, recordConnectedDevice, type WearableSavePatch } from '../../domains/devices'
 import { loadBodyExposureLocalHub } from '../../domains/body-exposure'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -154,6 +154,11 @@ export function HealthProfile() {
   })
   const [savedAt, setSavedAt] = useState<string | null>(null)
   const [err, setErr] = useState('')
+  // Whether the account copy reached this form. Until it has, a save must not replace it.
+  const accountLoaded = useRef(!backendEnabled)
+  const opened = useRef<Partial<HealthProfile>>({})
+  const [loadFailed, setLoadFailed] = useState(false)
+  const reload = useRef<() => void>(() => {})
   const [note, setNote] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
 
@@ -195,7 +200,7 @@ export function HealthProfile() {
           steps: hydrated.steps ?? data.steps, activeKcal: data.activeKcal,
           source: data.deviceSyncSource ?? data.source, measuredAt: data.lastDeviceSyncAt,
         }, { record: false })
-        setP({
+        const start: HealthProfile = {
           ...DEF,
           ...data,
           ...(hydrated.weightKg ? { weightKg: hydrated.weightKg } : {}),
@@ -207,7 +212,9 @@ export function HealthProfile() {
           ...(hydrated.hrvMs ? { hrvMs: hydrated.hrvMs } : {}),
           ...(hydrated.sleepH ? { sleepH: hydrated.sleepH } : {}),
           ...(hydrated.steps ? { steps: hydrated.steps } : {}),
-        })
+        }
+        opened.current = start
+        setP(start)
         setSavedAt((data as HealthProfile).updatedAt ?? null)
         setLoading(false)
       }
@@ -215,7 +222,10 @@ export function HealthProfile() {
       if (backendEnabled) {
         try {
           const remote = await api.getHealthProfile()
-          if (!alive || !remote || !Object.keys(remote).length) return
+          if (!alive) return
+          accountLoaded.current = true
+          setLoadFailed(false)
+          if (!remote || !Object.keys(remote).length) return
           const remoteData = remote as Partial<HealthProfile>
           const merged = { ...data, ...remoteData }
           mergeVitals({
@@ -225,14 +235,21 @@ export function HealthProfile() {
             steps: merged.steps, activeKcal: merged.activeKcal,
             source: merged.deviceSyncSource ?? merged.source, measuredAt: merged.lastDeviceSyncAt,
           }, { record: syncedToday(merged.lastDeviceSyncAt) })
+          // What the person has typed or imported since the form opened stays; every other field follows the account.
+          const before = opened.current
+          opened.current = { ...before, ...remoteData }
           setP((cur) => {
-            const next = { ...cur, ...remoteData }
+            const next = editsOverAccount(remoteData, before, cur)
             return JSON.stringify(next) === JSON.stringify(cur) ? cur : next
           })
-        } catch { /* offline */ }
+        } catch (error) {
+          // Signed out is not an outage; saving already asks for a sign-in.
+          if (alive && !accountLoaded.current) setLoadFailed(!(error instanceof GalatApi && error.status === 401))
+        }
       }
     }
     load(true)
+    reload.current = () => void load(false)
     const onFocus = () => load(false)
     window.addEventListener('focus', onFocus)
     return () => { alive = false; window.removeEventListener('focus', onFocus) }
@@ -244,6 +261,8 @@ export function HealthProfile() {
   function withSnapshot(cur: HealthProfile): Snapshot[] {
     const today = hariIni()
     const snap: Snapshot = {
+      // A device may already have filed more than these five numbers for today.
+      ...cur.history?.find((s) => s.date === today),
       date: today,
       vo2max: cur.vo2max || undefined, restingHr: cur.restingHr || undefined,
       hrvMs: cur.hrvMs || undefined, recoveryPct: cur.recoveryPct || undefined, sleepH: cur.sleepH || undefined,
@@ -255,53 +274,70 @@ export function HealthProfile() {
   async function save() {
     setSaving(true); setErr('')
     const now = new Date().toISOString()
-    const history = withSnapshot(p)
-    const payload = { ...p, history, updatedAt: now }
-    setP(payload)
+    let form = p
+    let accountError: unknown
+    if (!accountLoaded.current) {
+      try {
+        form = editsOverAccount(((await api.getHealthProfile()) ?? {}) as Partial<HealthProfile>, opened.current, p)
+        accountLoaded.current = true
+        setLoadFailed(false)
+      } catch (error) { accountError = error }
+    }
+    const history = withSnapshot(form)
+    const payload = { ...form, history, updatedAt: now }
+    // Reading the account takes a moment: what was typed meanwhile stays in the form.
+    setP((cur) => editsOverAccount(payload, p, cur))
     let savedLocally = false
     try { localStorage.setItem(LKEY, JSON.stringify(payload)); savedLocally = true } catch { /* report below */ }
     // Keep the shared local demographics & live vitals in sync across every surface without inventing zeroed defaults.
     mergeDemoStored({
-      age: p.age || undefined,
-      sex: p.sex,
-      weightKg: p.weightKg || undefined,
-      heightCm: p.heightCm || undefined,
-      vo2max: p.vo2max || undefined,
-      restingHr: p.restingHr || undefined,
-      hrvMs: p.hrvMs || undefined,
+      age: form.age || undefined,
+      sex: form.sex,
+      weightKg: form.weightKg || undefined,
+      heightCm: form.heightCm || undefined,
+      vo2max: form.vo2max || undefined,
+      restingHr: form.restingHr || undefined,
+      hrvMs: form.hrvMs || undefined,
     }, 'health-profile-save')
     mergeVitals({
-      source: p.source,
+      source: form.source,
       measuredAt: now,
-      weightKg: p.weightKg || undefined,
-      heightCm: p.heightCm || undefined,
-      bodyFatPct: p.bodyFatPct || undefined,
-      skeletalMuscleKg: p.muscleMassKg || undefined,
-      vo2max: p.vo2max || undefined,
-      restingHr: p.restingHr || undefined,
-      hrvMs: p.hrvMs || undefined,
-      recoveryPct: p.recoveryPct || undefined,
-      strain: p.strain || undefined,
-      sleepH: p.sleepH || undefined,
-      steps: p.steps || undefined,
-      activeKcal: p.activeKcal || undefined,
+      weightKg: form.weightKg || undefined,
+      heightCm: form.heightCm || undefined,
+      bodyFatPct: form.bodyFatPct || undefined,
+      skeletalMuscleKg: form.muscleMassKg || undefined,
+      vo2max: form.vo2max || undefined,
+      restingHr: form.restingHr || undefined,
+      hrvMs: form.hrvMs || undefined,
+      recoveryPct: form.recoveryPct || undefined,
+      strain: form.strain || undefined,
+      sleepH: form.sleepH || undefined,
+      steps: form.steps || undefined,
+      activeKcal: form.activeKcal || undefined,
     })
     try { window.dispatchEvent(new Event('panacea:body-character-updated')) } catch { /* SSR/test */ }
-    if (p.source && p.source !== 'Manual') {
+    if (form.source && form.source !== 'Manual') {
       recordConnectedDevice({
-        id: `src:${p.source.toLowerCase()}`,
-        name: p.source,
+        id: `src:${form.source.toLowerCase()}`,
+        name: form.source,
         transport: 'health_sync',
         ownerEmail: account?.email,
       })
     }
     let savedOnServer = false
     if (backendEnabled) {
-      try { await api.saveHealthProfile(payload as unknown as Record<string, unknown>); savedOnServer = true }
+      try {
+        if (accountError) throw accountError
+        await api.saveHealthProfile(payload as unknown as Record<string, unknown>)
+        savedOnServer = true
+        opened.current = payload
+      }
       catch (error) {
         const reason = error instanceof GalatApi && error.status === 401
           ? 'Sign in with Google or a verified email code, then save again.'
-          : 'Server sync failed. Try saving again.'
+          : accountError
+            ? 'Your account copy could not be read, so it was not changed. Keep this page open and save again.'
+            : 'Server sync failed. Try saving again.'
         setErr((savedLocally ? 'Saved on this device. ' : 'Unable to save on this device. ') + reason)
       }
     }
@@ -498,6 +534,12 @@ export function HealthProfile() {
                 right={<BatasKlaimKesehatan permukaan="wellness.health-profile" />}
               />
               <Prosa kelas="text-xs text-slate-500 dark:text-slate-400">Sync wearables or enter metrics below.</Prosa>
+              {loadFailed && (
+                <div role="status" className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
+                  <span>Your account data could not be loaded. This form shows what is saved on this device.</span>
+                  <button type="button" onClick={() => reload.current()} className="min-h-11 font-bold underline">Try again</button>
+                </div>
+              )}
               <div className="mt-3.5">
                 <label htmlFor="hp-data-source" className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                   Data Source
@@ -544,7 +586,7 @@ export function HealthProfile() {
                       `Recovery complete: ${res.mergedFieldsCount} vitals, ${res.historyDaysRecovered} history day(s), ${res.labsRecovered} lab(s), ${res.workoutsRecovered} workout(s), ${res.devicesDiscovered} connected device(s).`,
                     )
                   }}
-                  className="pmd-btn-secondary min-h-[36px] cursor-pointer rounded-xl px-3 py-1.5 text-xs font-semibold"
+                  className="pmd-btn-secondary min-h-11 cursor-pointer rounded-xl px-3 py-1.5 text-xs font-semibold"
                 >
                   Recover logs
                 </button>
@@ -552,7 +594,7 @@ export function HealthProfile() {
                   to="/sync"
                   data-pmd-native="true"
                   style={{ backgroundColor: '#047857', color: '#ffffff' }}
-                  className="inline-flex min-h-[36px] items-center rounded-xl px-3 py-1.5 text-xs font-bold no-underline transition hover:opacity-95"
+                  className="inline-flex min-h-11 items-center rounded-xl px-3 py-1.5 text-xs font-bold no-underline transition hover:opacity-95"
                 >
                   Device Sync Hub →
                 </Link>
@@ -613,10 +655,10 @@ export function HealthProfile() {
                     input.value = ''
                     input.click()
                   }} className="!px-4">Choose export file…</Button>
-                  <button onClick={exportJson} className="pmd-btn-secondary min-h-[38px] cursor-pointer rounded-xl px-4 py-2 text-xs font-bold">Download JSON</button>
-                  <button onClick={exportFhir} className="pmd-btn-secondary min-h-[38px] cursor-pointer rounded-xl px-4 py-2 text-xs font-bold">Download FHIR R4</button>
-                  <button onClick={exportSoapSbar} className="pmd-btn-secondary min-h-[38px] cursor-pointer rounded-xl px-4 py-2 text-xs font-bold">Download Summary</button>
-                  <button onClick={exportCsv} className="pmd-btn-secondary min-h-[38px] cursor-pointer rounded-xl px-4 py-2 text-xs font-bold">Download history CSV</button>
+                  <button onClick={exportJson} className="pmd-btn-secondary min-h-11 cursor-pointer rounded-xl px-4 py-2 text-xs font-bold">Download JSON</button>
+                  <button onClick={exportFhir} className="pmd-btn-secondary min-h-11 cursor-pointer rounded-xl px-4 py-2 text-xs font-bold">Download FHIR R4</button>
+                  <button onClick={exportSoapSbar} className="pmd-btn-secondary min-h-11 cursor-pointer rounded-xl px-4 py-2 text-xs font-bold">Download Summary</button>
+                  <button onClick={exportCsv} className="pmd-btn-secondary min-h-11 cursor-pointer rounded-xl px-4 py-2 text-xs font-bold">Download history CSV</button>
                   {note && <span className="w-full text-xs font-semibold text-emerald-700 dark:text-emerald-300">{note}</span>}
                 </div>
               </AppleCard>

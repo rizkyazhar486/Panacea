@@ -35,11 +35,11 @@ export interface AtlasNodeNavProps {
 }
 
 /** Back (to the parent place) and Whole body; hidden at the whole body, where there is nowhere to go back to. */
-export function AtlasNodeBar({ node, onGo }: AtlasNodeNavProps) {
+export function AtlasNodeBar({ node, onGo, onBack }: AtlasNodeNavProps & { onBack: () => void }) {
   if (node.id === BODY_NODE_ID) return null
   return (
     <div data-atlas-node-bar style={{ display: 'flex', gap: 6 }}>
-      <button type="button" className="as-focus as-hover as-fade" style={pill} onClick={() => onGo(node.parent ?? BODY_NODE_ID)} aria-label="Back">
+      <button type="button" className="as-focus as-hover as-fade" style={pill} onClick={onBack} aria-label="Back">
         <span aria-hidden>‹</span> Back
       </button>
       <button type="button" className="as-focus as-hover as-fade" style={pill} onClick={() => onGo(BODY_NODE_ID)}>Whole body</button>
@@ -234,6 +234,8 @@ export function AtlasSearchDialog({ open, onClose, onGo }: AtlasSearchDialogProp
   useEffect(() => { if (open) { setQuery(''); setActive(0); requestAnimationFrame(() => inputRef.current?.focus()) } }, [open])
   const hits = useMemo(() => (query.trim() ? searchNodes(query, 8) : relatedTo(BODY_NODE_ID).items.slice(0, 4).concat(['kidney', 'kidney-organelle'].map((id) => atlasGraph().nodes.get(id)!))), [query])
   if (!open) return null
+  // Pointer hover is visual only: results can shift under a parked pointer
+  // while the user types. Only arrow keys change the input's Enter selection.
   const choose = (node: AtlasNode | undefined) => { if (!node) return; onClose(); onGo(node.id) }
   return (
     <div role="dialog" aria-modal="true" aria-label="Explore anatomy" data-atlas-search-dialog onClick={onClose}
@@ -260,7 +262,7 @@ export function AtlasSearchDialog({ open, onClose, onGo }: AtlasSearchDialogProp
           {hits.length === 0 && <li style={{ padding: '8px 10px', fontSize: 13, color: TONE.dim }}>No place with that name. The stage’s own search finds every named mesh.</li>}
           {hits.map((hit, i) => (
             <li key={hit.id} role="option" aria-selected={i === active}>
-              <button type="button" data-atlas-search-hit={hit.id} className="as-focus as-hover" style={{ ...listButton, background: i === active ? TONE.raised : 'transparent', justifyContent: 'space-between' }} onMouseEnter={() => setActive(i)} onClick={() => choose(hit)}>
+              <button type="button" data-atlas-search-hit={hit.id} className="as-focus as-hover" style={{ ...listButton, background: i === active ? TONE.raised : 'transparent', justifyContent: 'space-between' }} onClick={() => choose(hit)}>
                 <span>{hit.title}</span><span style={{ fontSize: 11, color: TONE.faint }}>{hit.eyebrow}</span>
               </button>
             </li>

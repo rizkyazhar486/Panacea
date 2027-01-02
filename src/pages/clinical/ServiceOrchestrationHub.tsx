@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { API_BASE } from '../../lib/api'
 import { Prosa } from '../../components/ui/Prosa'
 import { useStore } from '../../lib/store'
+import { useVerifiedDoctor, VerifiedDoctorNote } from '../../components/clinical/VerifiedDoctorOnly'
 import {
   buildIcePreConsultationSummary,
   CANONICAL_CONDITION_EXPLANATIONS,
@@ -205,6 +206,11 @@ async function orchestrationFetch<T>(path: string, init?: RequestInit): Promise<
   return data as T
 }
 
+const surgeryRefusal = (err: unknown, fallback: string): string => {
+  const code = err instanceof Error ? err.message : fallback
+  return code === 'verified_doctor_required' ? 'only a doctor with a verified licence (STR) can schedule or confirm an operation' : code
+}
+
 interface PreConsultationIntakeRow {
   id: string
   visitLabel: string
@@ -261,6 +267,7 @@ export function ServiceOrchestrationHub() {
   const isClinicalStaff = accountRole === 'dokter' || accountRole === 'perawat' || accountRole === 'lab'
   const isVerifier = accountRole === 'verifikator' || accountRole === 'dokter'
   const isOwner = accountRole === 'owner'
+  const verifiedDoctor = useVerifiedDoctor()
 
   // Gateway & Atomic Exclusive Slot Reservation state
   const [providers, setProviders] = useState<readonly VerifiedProvider[]>([])
@@ -693,7 +700,7 @@ export function ServiceOrchestrationHub() {
       setSurgeryNotice(`Surgical case ${res.surgicalCase.caseId} scheduled (${res.surgicalCase.status}). Complete WHO readiness before proceed.`)
       await loadSurgeries()
     } catch (err) {
-      setSurgeryNotice(`Surgery schedule rejected: ${err instanceof Error ? err.message : 'constraint_conflict'}`)
+      setSurgeryNotice(`Surgery schedule rejected: ${surgeryRefusal(err, 'constraint_conflict')}`)
     }
   }
 
@@ -753,7 +760,7 @@ export function ServiceOrchestrationHub() {
       setSurgeryNotice(`Emergency displacement confirmed (${res.surgicalCase.caseId}). Affected cases flagged for rescheduling.`)
       await loadSurgeries()
     } catch (err) {
-      setSurgeryNotice(`Confirmation blocked: ${err instanceof Error ? err.message : 'clinician_authorization_required'}`)
+      setSurgeryNotice(`Confirmation blocked: ${surgeryRefusal(err, 'unknown_reason')}`)
     }
   }
 
@@ -1618,7 +1625,8 @@ export function ServiceOrchestrationHub() {
               Sign in to view surgical cases ({surgeryError}).
             </p>
           )}
-          {(isDoctor || isOwner) && (
+          {(isDoctor || isOwner) && verifiedDoctor === false && <VerifiedDoctorNote step="schedule or confirm an operation" />}
+          {(isDoctor || isOwner) && verifiedDoctor !== false && (
             <div className="grid gap-3 sm:grid-cols-3">
               <label className="block text-xs font-bold">
                 Patient ID
@@ -1715,7 +1723,7 @@ export function ServiceOrchestrationHub() {
                   <span>
                     <strong>{p.emergencyCaseInput.procedureName}</strong> ({p.emergencyCaseInput.operatingRoomId}) · affects {p.affectedConfirmedCaseIds.length} case(s) · {p.confirmed ? 'Confirmed' : 'Awaiting Coordinator'}
                   </span>
-                  {!p.confirmed && (isDoctor || isOwner) && (
+                  {!p.confirmed && (isDoctor || isOwner) && verifiedDoctor !== false && (
                     <button type="button" onClick={() => void confirmEmergencyProposal(p.proposalId)} className="min-h-[44px] rounded-lg bg-red-700 px-3 text-xs font-bold text-white">
                       Confirm Emergency Insertion
                     </button>

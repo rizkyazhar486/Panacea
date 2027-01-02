@@ -70,6 +70,8 @@ try {
     assert.equal((await call('PUT', '/api/health-series/self-vitals', alice.token, { selfVitals: bad })).status, 400)
   }
   assert.deepEqual((await call('GET', '/api/health-profile', alice.token)).body.profile.selfVitalsLog, vitalsBefore, 'a rejected series write changes nothing')
+  const second = await call('PUT', '/api/health-series/self-vitals', alice.token, { selfVitals: [{ ...goodVitals[0], id: 'b1', at: '2026-09-29T10:00:00.000Z' }] })
+  assert.deepEqual(second.body.selfVitals.map((r: { id: string }) => r.id), ['b1', 'a1'], "a reading from a second device does not erase the account's earlier readings")
   assert.equal((await call('GET', '/api/health-profile', bob.token)).body.profile.selfVitalsLog, undefined, "bob has none of alice's vitals")
   const webhook = (token: string) => call('POST', `/api/health-webhook/${token}`, undefined, { data: { metrics: [{ name: 'heart_rate', units: 'count/min', data: [{ Avg: 61, Min: 60, Max: 62, date: '2026-10-11 08:00:00 +0000' }] }] } })
   for (const user of [alice, bob]) {
@@ -121,6 +123,33 @@ try {
   assert.equal((await list(alice)).find(r => r.id === reminder.id).active, false, 'and it is unchanged')
   assert.equal((await call('DELETE', `/api/reminders/${reminder.id}`, alice.token)).status, 200)
   assert.equal((await list(alice)).some(r => r.id === reminder.id), false, 'the owner can remove it')
+
+  // Simulate a historical damaged series only in the isolated synthetic fixture.
+  // A new save must not discard those bytes or replace the existing valid row.
+  const recoveryEmail = 'personal-recovery-fixture@localhost.test'
+  const recovery = await login(recoveryEmail)
+  const retainedVital = { ...goodVitals[0], id: 'recovery-vital' }
+  const retainedVo2 = { id: 'recovery-vo2', at: '2026-09-28T10:00:00.000Z', value: 42, method: 'Manual' }
+  assert.equal((await call('PUT', '/api/health-series/self-vitals', recovery.token, { selfVitals: [retainedVital] })).status, 200)
+  assert.equal((await call('PUT', '/api/health-series/vo2max', recovery.token, { vo2maxLog: [retainedVo2] })).status, 200)
+  const fixtureVitals = [retainedVital, { id: 'incomplete-fixture' }]
+  const fixtureVo2 = [retainedVo2, { id: 'incomplete-fixture' }]
+  await running.restart(data => {
+    assert.ok(data.healthProfiles?.[recoveryEmail], 'fixture profile exists before seeding')
+    data.healthProfiles[recoveryEmail].selfVitalsLog = fixtureVitals
+    data.healthProfiles[recoveryEmail].vo2maxEntries = fixtureVo2
+  })
+  const rejectedVital = await call('PUT', '/api/health-series/self-vitals', recovery.token, { selfVitals: [{ ...retainedVital, id: 'new-fixture' }] })
+  const rejectedVo2 = await call('PUT', '/api/health-series/vo2max', recovery.token, { vo2maxLog: [{ ...retainedVo2, id: 'new-fixture' }] })
+  assert.equal(rejectedVital.status, 400)
+  assert.equal(rejectedVital.body.error, 'stored self vitals require review')
+  assert.equal(rejectedVo2.status, 400)
+  assert.equal(rejectedVo2.body.error, 'stored VO2max requires review')
+  await running.restartWithStoreOffline(path => {
+    const data = JSON.parse(readFileSync(path, 'utf8'))
+    assert.deepEqual(data.healthProfiles[recoveryEmail].selfVitalsLog, fixtureVitals)
+    assert.deepEqual(data.healthProfiles[recoveryEmail].vo2maxEntries, fixtureVo2)
+  })
 
   console.log('personalDataHttpRbac: 18 personal-data routes anonymous 401, server-owned settings never writable, own-only profile and series, validated and whitelisted medication reminders with strict ownership; passed')
 } finally {

@@ -1,22 +1,33 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore, type ComponentType } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { HomeCommandDeck } from '../components/HomeCommandDeck'
 import { HomeHealthBrief } from '../components/HomeHealthBrief'
 import { HomePriorityNow } from '../components/dashboard/HomePriorityNow'
-import { HomeLiveWidgetRail } from '../components/HomeLiveWidgetRail'
-import { HomeRecoveryVisuals } from '../components/HomeRecoveryVisuals'
 import { HomeEssentialTools } from '../components/HomeEssentialTools'
 import { HomeVisualLanding } from '../components/HomeVisualLanding'
-import { RelWidgetRumah } from '../components/RelWidgetRumah'
 import { SuperPageLauncher } from '../components/SuperPageLauncher'
 import { HomeRoleEntry } from '../components/dashboard/HomeRoleEntry'
-import { PanaceaImageSlider } from '../components/PanaceaImageSlider'
 import { ThinkingOrb } from '../components/ThinkingOrb'
 import { SimpleModeInvite } from '../domains/simple-mode'
 import { Fold, FoldGroup } from '../shared/ui/Fold'
 import { WhenOpened } from '../shared/ui/WhenOpened'
 import { LivingBodyHero } from '../domains/body-exposure/ui/home-hero/LivingBodyHero'
 import { IconSparkle } from '../components/ui/icons'
+
+const HomeCommandDeck = lazy(() =>
+  import('../components/HomeCommandDeck').then((m) => ({ default: m.HomeCommandDeck })),
+)
+const HomeLiveWidgetRail = lazy(() =>
+  import('../components/HomeLiveWidgetRail').then((m) => ({ default: m.HomeLiveWidgetRail })),
+)
+const HomeRecoveryVisuals = lazy(() =>
+  import('../components/HomeRecoveryVisuals').then((m) => ({ default: m.HomeRecoveryVisuals })),
+)
+const RelWidgetRumah = lazy(() =>
+  import('../components/RelWidgetRumah').then((m) => ({ default: m.RelWidgetRumah })),
+)
+const PanaceaImageSlider = lazy(() =>
+  import('../components/PanaceaImageSlider').then((m) => ({ default: m.PanaceaImageSlider })),
+)
 
 const QuickToolsDialog = lazy(() =>
   import('../components/dashboard/QuickToolsDialog').then((m) => ({ default: m.QuickToolsDialog })),
@@ -60,6 +71,29 @@ function isHomeTab(v: string | null): v is HomeTab {
   return v === 'overview' || v === 'tools' || v === 'explore'
 }
 
+// Matches the existing lg:grid/visibility boundary. A hidden mobile atlas should
+// not mount its SVG/table/geometry observers or fetch reference geometry until
+// the user opens it, but an already viewed atlas must retain its selected system
+// and decoded image when switching Home tabs (including offline reopening).
+const desktopHomeQuery = '(min-width: 1024px)'
+function desktopHomeSnapshot() {
+  return typeof window !== 'undefined' &&
+    (typeof window.matchMedia === 'function' ? window.matchMedia(desktopHomeQuery).matches : window.innerWidth >= 1024)
+}
+function subscribeDesktopHome(listener: () => void) {
+  if (typeof window.matchMedia !== 'function') {
+    window.addEventListener('resize', listener)
+    return () => window.removeEventListener('resize', listener)
+  }
+  const query = window.matchMedia(desktopHomeQuery)
+  if (typeof query.addEventListener === 'function') {
+    query.addEventListener('change', listener)
+    return () => query.removeEventListener('change', listener)
+  }
+  query.addListener(listener)
+  return () => query.removeListener(listener)
+}
+
 function Loader() {
   return (
     <div className="grid min-h-[24vh] place-items-center border-y border-white/10 text-xs font-black text-white/50">
@@ -78,6 +112,19 @@ export function HomeSocialWorkspace() {
   const rawTab = params.get('tab')
   const activeTab: HomeTab = isHomeTab(rawTab) ? rawTab : 'overview'
   const [mobileOverviewMode, setMobileOverviewMode] = useState<'summary' | 'body3d'>('summary')
+  const desktopHome = useSyncExternalStore(subscribeDesktopHome, desktopHomeSnapshot, () => false)
+  const atlasVisible = activeKey === 'home' && activeTab === 'overview' && (desktopHome || mobileOverviewMode === 'body3d')
+  const [atlasVisited, setAtlasVisited] = useState(atlasVisible)
+  const [toolsVisited, setToolsVisited] = useState(activeKey === 'home' && activeTab === 'tools')
+  useEffect(() => {
+    if (activeKey !== 'home') {
+      setAtlasVisited(false)
+      setToolsVisited(false)
+    } else {
+      if (atlasVisible) setAtlasVisited(true)
+      if (activeTab === 'tools') setToolsVisited(true)
+    }
+  }, [activeKey, activeTab, atlasVisible])
   const [quickToolsOpen, setQuickToolsOpen] = useState(false)
   const secondaryHostRef = useRef<HTMLDivElement>(null)
 
@@ -234,7 +281,7 @@ export function HomeSocialWorkspace() {
                   </button>
                   <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Body overview</span>
                 </div>
-                <LivingBodyHero />
+                {(atlasVisible || atlasVisited) && <LivingBodyHero />}
               </div>
 
               <div className={`min-w-0 flex-col justify-between gap-2.5 lg:col-span-6 ${mobileOverviewMode === 'summary' ? 'flex' : 'hidden lg:flex'}`}>
@@ -271,28 +318,40 @@ export function HomeSocialWorkspace() {
             className={activeTab === 'tools' || activeTab === 'explore' ? 'space-y-3.5' : 'hidden'}
           >
             <div className={activeTab === 'tools' ? 'block' : 'hidden'}>
-              <HomeRecoveryVisuals />
+              {(activeTab === 'tools' || toolsVisited) && (
+                <Suspense fallback={null}>
+                  <HomeRecoveryVisuals />
+                </Suspense>
+              )}
             </div>
 
             <FoldGroup name="home-secondary">
               <div className="pmd-fold-dock">
                 <div className={activeTab === 'tools' ? 'contents' : 'hidden'}>
                   <Fold label="Widgets" subtitle="Tools">
-                    <WhenOpened><RelWidgetRumah /></WhenOpened>
+                    <WhenOpened>
+                      <Suspense fallback={null}><RelWidgetRumah /></Suspense>
+                    </WhenOpened>
                   </Fold>
                   <Fold label="Live" subtitle="Vitals">
-                    <WhenOpened><HomeLiveWidgetRail /></WhenOpened>
+                    <WhenOpened>
+                      <Suspense fallback={null}><HomeLiveWidgetRail /></Suspense>
+                    </WhenOpened>
                   </Fold>
                   <Fold label="Stories" subtitle="Insights">
                     {/* Six organ photos: fetched when the fold is opened, not on every Home visit. */}
                     <WhenOpened>
-                      <PanaceaImageSlider />
+                      <Suspense fallback={null}>
+                        <PanaceaImageSlider />
+                      </Suspense>
                     </WhenOpened>
                   </Fold>
                 </div>
                 <div className={activeTab === 'explore' ? 'w-full pmd-explore-stage' : 'hidden'}>
                   <Fold label="Deck" subtitle="Commands">
-                    <WhenOpened><HomeCommandDeck /></WhenOpened>
+                    <WhenOpened>
+                      <Suspense fallback={null}><HomeCommandDeck /></Suspense>
+                    </WhenOpened>
                   </Fold>
                 </div>
               </div>

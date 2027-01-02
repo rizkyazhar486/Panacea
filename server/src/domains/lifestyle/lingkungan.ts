@@ -314,16 +314,17 @@ function keProduk(p: Record<string, unknown>): Pangan | null {
   }
 }
 
-export async function cariPangan(q: string, kode?: string, fetchImpl: FetchLike = fetch): Promise<Pangan[]> {
+/** `gagal` = sumber pangan tidak menjawab; itu berbeda dari sumber yang menjawab bahwa produknya tidak ada. */
+export async function cariPanganDariSumber(q: string, kode?: string, fetchImpl: FetchLike = fetch): Promise<{ pangan: Pangan[]; gagal: boolean }> {
   const normalizedCode = normalizeBarcode(kode)
   const normalizedQuery = normalizeFoodQuery(q)
-  if (kode && !normalizedCode) return []
-  if (!normalizedCode && !normalizedQuery) return []
+  if (kode && !normalizedCode) return { pangan: [], gagal: false }
+  if (!normalizedCode && !normalizedQuery) return { pangan: [], gagal: false }
 
   const kunci = normalizedCode ? `k:${normalizedCode}` : `q:${normalizedQuery.toLowerCase()}`
   const bolehCache = fetchImpl === fetch
   const hit = bolehCache ? singgahPangan.get(kunci) : undefined
-  if (hit && Date.now() - hit.at < PANGAN_SINGGAH_MS) return hit.data
+  if (hit && Date.now() - hit.at < PANGAN_SINGGAH_MS) return { pangan: hit.data, gagal: false }
 
   try {
     const url = normalizedCode
@@ -333,7 +334,8 @@ export async function cariPangan(q: string, kode?: string, fetchImpl: FetchLike 
       headers: { 'User-Agent': 'Panaceamed/1.0 (kontak lewat aplikasi)' },
       signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     })
-    if (!r.ok) return []
+    // 404 pada pencarian kode batang adalah jawaban: produk itu tidak ada di sumber.
+    if (!r.ok) return { pangan: [], gagal: !(normalizedCode && r.status === 404) }
     const j = (await r.json()) as { product?: Record<string, unknown>; products?: Record<string, unknown>[] }
     const source = normalizedCode
       ? [j.product ?? {}]
@@ -343,8 +345,11 @@ export async function cariPangan(q: string, kode?: string, fetchImpl: FetchLike 
       .filter((p): p is Pangan => p !== null && p.kkal100 != null)
       .slice(0, 8)
     if (bolehCache) singgahPangan.set(kunci, { at: Date.now(), data: daftar })
-    return daftar
+    return { pangan: daftar, gagal: false }
   } catch {
-    return []
+    return { pangan: [], gagal: true }
   }
 }
+
+export const cariPangan = async (q: string, kode?: string, fetchImpl: FetchLike = fetch): Promise<Pangan[]> =>
+  (await cariPanganDariSumber(q, kode, fetchImpl)).pangan

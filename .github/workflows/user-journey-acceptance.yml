@@ -123,6 +123,9 @@ jobs:
           # Contributor educational draft: no fake publication or automatic AI upload.
           fresh_server contributor-draft
           QA_OUT="$RUNNER_TEMP/contributor-draft-evidence.json" QA_URL=http://localhost:5190/ node scripts/qa/contributor-draft-journey.mjs || rc=1
+          # Ganti akun di peramban yang sama: data pribadi A tidak terbaca, tersalin, atau terkirim oleh B, dan kembali untuk A.
+          fresh_server account-switch
+          QA_OUT="$RUNNER_TEMP/account-switch-evidence.json" QA_URL=http://localhost:5190/ node scripts/qa/account-switch-smoke.mjs || rc=1
           fresh_server resilience
           QA_OUT="$RUNNER_TEMP/user-journey-resilience-evidence.json" QA_URL=http://localhost:5190/ node scripts/qa/user-journey-resilience.mjs || rc=1
           for mode in bocor overflow; do
@@ -175,6 +178,7 @@ jobs:
           path: |
             ${{ runner.temp }}/user-journey-evidence.json
             ${{ runner.temp }}/user-journey-staff-evidence.json
+            ${{ runner.temp }}/account-switch-evidence.json
             ${{ runner.temp }}/user-journey-spatial-evidence.json
             ${{ runner.temp }}/oblique-panel-mobile-evidence.json
             ${{ runner.temp }}/pre-consultation-intake-evidence.json

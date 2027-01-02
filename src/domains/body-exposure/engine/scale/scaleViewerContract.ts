@@ -3,6 +3,7 @@
 
 import type { ComponentType } from 'react'
 import type { ScaleSpecimen } from './scaleLadder.ts'
+import type { StageClearance } from './stageClearance.ts'
 
 export interface ScaleViewerProps {
   specimen: ScaleSpecimen
@@ -10,6 +11,8 @@ export interface ScaleViewerProps {
   atomStyle: 'element' | 'chain'
   /** Segmentation classes the person switched off in the legend. */
   hiddenClasses: ReadonlySet<string>
+  /** What the stage's panels cover at the sides; the specimen is framed between them. */
+  clearance?: StageClearance
 }
 
 export type ScaleViewerComponent = ComponentType<ScaleViewerProps>

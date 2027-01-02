@@ -22,11 +22,31 @@ const escapeRe = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 export const menyebutBerkas = (teks, nama) => new RegExp(`(^|[^A-Za-z0-9_.-])${escapeRe(nama)}($|[^A-Za-z0-9_.-])`).test(teks)
 const LISENSI_DIKENAL = /(CC\s*BY(?:-SA)?\s*\d(?:\.\d)?|CC0|public\s+domain|MIT\b|Apache[- ]2|ODbL|BSD)/i
 
-/** Baca metadata dari buffer GLB. Mengembalikan null bila bukan GLB valid (tanpa melempar). */
+/** Read metadata after GLB 2.0 framing and payload-version checks (not full glTF schema/geometry validation).
+ * Source: Khronos glTF 2.0 specification, section 4.4: https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html
+ * Null means invalid, unreadable, or unsupported framing/version; a sidecar can still be a provenance trace. */
 export function bacaMetaGlb(buf) {
   try {
     if (!buf || buf.length < 20 || buf.readUInt32LE(0) !== 0x46546c67 || buf.readUInt32LE(16) !== 0x4e4f534a) return null
-    const json = JSON.parse(buf.subarray(20, 20 + buf.readUInt32LE(12)).toString('utf8'))
+    // GLB 2.0: reject invalid container framing before trusting provenance.
+    if (buf.readUInt32LE(4) !== 2 || buf.readUInt32LE(8) !== buf.length) return null
+    const jsonLength = buf.readUInt32LE(12)
+    if (jsonLength === 0 || jsonLength % 4 !== 0 || jsonLength > buf.length - 20) return null
+    // Known chunk order: one JSON first, optional BIN second. Aligned unknown
+    // extension chunks are ignored, not interpreted or used as provenance.
+    for (let offset = 20 + jsonLength, index = 1; offset < buf.length; index++) {
+      if (buf.length - offset < 8) return null
+      const length = buf.readUInt32LE(offset)
+      const type = buf.readUInt32LE(offset + 4)
+      if (length % 4 !== 0 || length > buf.length - offset - 8) return null
+      if (type === 0x4e4f534a || (type === 0x004e4942 && index !== 1)) return null
+      offset += 8 + length
+    }
+    const json = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(buf.subarray(20, 20 + jsonLength)))
+    if (!json || typeof json !== 'object' || Array.isArray(json)) return null
+    // The GLB header alone is not the asset's glTF version. Unknown future
+    // payload versions must be reviewed before this tool grants embedded credit.
+    if (json.asset?.version !== '2.0' || (json.asset.minVersion !== undefined && json.asset.minVersion !== '2.0')) return null
     const nodes = Array.isArray(json.nodes) ? json.nodes : []
     const berisi = (v) => typeof v === 'string' && v.trim() !== ''
     return {
@@ -72,7 +92,7 @@ export function inventaris(akar) {
     const ekstensi = rel.split('.').pop().toLowerCase()
     if (!EKSTENSI_ASET.has(ekstensi)) continue
     const meta = ekstensi === 'glb' ? bacaMetaGlb(readFileSync(p)) : null
-    hasil.push({ jalur: rel, ekstensi, kelas: klasifikasiAset({ ekstensi, meta, adaBerkasKredit: kreditPerDir.has(dirname(p)) || disebutLeluhur(p) }), ukuran: statSync(p).size })
+    hasil.push({ jalur: rel, ekstensi, integritasGlb: ekstensi === 'glb' ? (meta ? 'framing-ok' : 'invalid-or-unsupported') : null, kelas: klasifikasiAset({ ekstensi, meta, adaBerkasKredit: kreditPerDir.has(dirname(p)) || disebutLeluhur(p) }), ukuran: statSync(p).size })
   }
   return hasil.sort((a, b) => a.jalur.localeCompare(b.jalur))
 }
