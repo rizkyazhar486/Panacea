@@ -2,7 +2,7 @@
 export const PRIVACY_DISCLOSURE = {
   reviewedAt: '2027-01-02',
   draftReview: 'AI content remains a draft until an authorized clinician explicitly approves it.',
-  requests: 'In-app Support does not submit or retain data-rights requests. For access, correction, consent withdrawal or server-data deletion, contact your service operator through an independently verified channel. This app does not confirm receipt or completion.',
+  requests: 'In-app Support does not submit or retain data-rights requests. Signed-in personal accounts can download their server data, withdraw health-data consent and record an account-deletion request in Settings → Privacy. Automatic deletion is not active yet, so a recorded request does not mean the data has been erased. For correction, hospital-managed accounts or anything else, contact your service operator through an independently verified channel. This app does not confirm receipt or completion of those requests.',
   localReset: 'Settings → Reset Saved App State resets the app state saved on this device; it does not erase other local caches or server-held records.',
   sharing: 'Revoking a lab-sharing permission ends access through that permission. Revocation does not itself erase stored records.',
   aiProvider: 'Text, pictures and speech that may describe your health are not sent to an outside AI provider. AI features that read them work only where the service operator runs its own model; otherwise they are off. Speech becomes text on your device or not at all.',
