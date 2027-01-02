@@ -314,14 +314,18 @@ app.use(
 // so uptime monitors don't get throttled.
 const globalLimiter = rateLimit({
   windowMs: 60_000, max: 300, standardHeaders: true, legacyHeaders: false,
-  skip: (req) => req.path === '/api/health',
+  // Dipasang di '/api', jadi req.path sudah tanpa awalan itu.
+  skip: (req) => req.baseUrl === '/api' && req.path === '/health',
   message: { error: 'rate_limited' },
 })
 const authLimiter = rateLimit({
   windowMs: 15 * 60_000, max: 30, standardHeaders: true, legacyHeaders: false,
   // Ending a session must always be possible: a logout refused with 429 would leave the token valid while the app
   // already shows the person signed out. Logout is not a credential attempt; the global limiter still caps it.
-  skip: (req) => req.method === 'POST' && req.baseUrl === '/api/auth' && req.path === '/logout',
+  // Reading who is signed in is not a credential attempt either: every app start asks it, and counting it locked a whole clinic
+  // address out of signing in after 30 starts.
+  skip: (req) => req.baseUrl === '/api/auth'
+    && ((req.method === 'POST' && req.path === '/logout') || (req.method === 'GET' && req.path === '/me')),
   message: { error: 'rate_limited' },
 })
 app.use('/api', globalLimiter)
