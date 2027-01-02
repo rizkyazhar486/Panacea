@@ -11,6 +11,7 @@ import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 import { askDraftScope } from '../../shared/hooks/askPanaceaDraft'
 import { useAskPanacea } from '../../shared/hooks/useAskPanacea'
 import { readUnifiedLocalVitals } from '../../domains/identity/localRecovery'
+import { CARE_ACTIONS, SimplePage, useSimpleView } from '../../domains/simple-mode'
 import './ClinicalHub.css'
 
 // The 3D body brings three.js and its model loaders. Imported directly, the whole page stayed empty until they arrived.
@@ -92,19 +93,23 @@ const REFERENCE_LINKS = [
   { to: '/med-study', label: 'Library' },
 ] as const
 
-/** Meja kerja rumah sakit adalah tampilan di dalam Clinical, bukan halaman utama baru. */
+/** Meja kerja rumah sakit adalah tampilan di dalam Clinical, bukan halaman utama baru. Pasien melihat urusannya sendiri. */
 export function ClinicalHub() {
+  const { account } = useStore()
   const [params] = useSearchParams()
-  if (params.get('view') !== 'hospital') return <ClinicalHome />
-  return (
-    <div className="mx-auto w-full max-w-[1380px] space-y-4">
-      <PanaceaZoneNav />
-      <Suspense fallback={<p role="status">Memuat meja kerja…</p>}><HospitalDesk /></Suspense>
-    </div>
-  )
+  const simple = useSimpleView(account)
+  if (params.get('view') === 'hospital') {
+    return (
+      <div className="mx-auto w-full max-w-[1380px] space-y-4">
+        <PanaceaZoneNav />
+        <Suspense fallback={<p role="status">Memuat meja kerja…</p>}><HospitalDesk /></Suspense>
+      </div>
+    )
+  }
+  return simple ? <SimplePage title="Records and doctor" actions={CARE_ACTIONS} /> : <ClinicalWorkspace />
 }
 
-function ClinicalHome() {
+function ClinicalWorkspace() {
   const { account, activePatient, state } = useStore()
   const [calculator, setCalculator] = useState<Calculator>('bmi')
   const ask = useAskPanacea(askDraftScope(account, activePatient?.id))

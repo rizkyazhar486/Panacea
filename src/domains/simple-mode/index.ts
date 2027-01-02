@@ -1,4 +1,6 @@
 export { SimpleHome } from './ui/SimpleHome'
+export { SimplePage } from './ui/SimplePage'
 export { SimpleModeInvite } from './ui/SimpleModeInvite'
-export { readSimpleStart } from './adapters/simpleModeStorage'
-export { SIMPLE_ROUTE } from './model/simpleActions'
+export { readSimpleStart, usesSimpleView } from './adapters/simpleModeStorage'
+export { useSimpleView } from './adapters/useSimpleView'
+export { CALM_ACTIONS, CARE_ACTIONS, SIMPLE_ROUTE } from './model/simpleActions'

@@ -46,7 +46,7 @@ const Translator = lazy(() => import('./pages/clinical/Translator').then((m) => 
 // Eden's chat for the floating panel in the shell: handed in here because a component may not import a page.
 const EdenChat = lazy(() => import('./pages/clinical/Chatbot').then((m) => ({ default: function EdenChat() { return <m.Chatbot embedded /> } })))
 const BodyExplorer = lazy(() => import('./pages/bodyhub/BodyExplorer').then((m) => ({ default: m.BodyExplorer })))
-const SimpleHome = lazy(() => import('./domains/simple-mode').then((m) => ({ default: m.SimpleHome })))
+const SimpleStart = lazy(() => import('./pages/dashboard/SimpleStart').then((m) => ({ default: m.SimpleStart })))
 // The /body-exposure stage is composed in src/app (it joins the domain's stage to the shared 3D viewer).
 const BodyExposureAtlasHome = lazy(() => import('./app/BodyExposureAtlasRoute'))
 const CanonicalBody = lazy(() => import('./pages/bodyhub/CanonicalBody').then((m) => ({ default: m.CanonicalBody })))
@@ -226,7 +226,7 @@ createRoot(document.getElementById('root')!).render(
           <Suspense fallback={<PageLoader />}>
             <Routes>
               <Route path="/" element={<Home />} />
-              <Route path="/simple" element={<SimpleHome />} />
+              <Route path="/simple" element={<SimpleStart />} />
               <Route path="/chatbot" element={<Chatbot />} />
               <Route path="/emr" element={<EMR />} />
               <Route path="/planning" element={<Planning />} />

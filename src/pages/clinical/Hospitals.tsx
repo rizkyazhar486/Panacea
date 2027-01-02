@@ -3,7 +3,10 @@ import { Card, SectionTitle, Button, Badge, SkeletonRows } from '../../component
 import { IconHospital, IconPhone, IconCheck, IconSearch } from '../../components/icons'
 import { BottomSheet } from '../../components/BottomSheet'
 import { ButtonGroup } from '../../components/Carousel'
-import { HOSPITALS, fetchNearbyFacilities, type FacilityKind, type NearbyFacility } from '../../lib/hospitals'
+import { fetchNearbyFacilities, type FacilityKind, type NearbyFacility } from '../../lib/hospitals'
+import { tr } from '../../lib/i18n'
+import { usesSimpleView } from '../../domains/simple-mode'
+import { useStore } from '../../lib/store'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 
 const FacilityArchitectWorkspace = lazy(() => import('../../components/facility/FacilityArchitectWorkspace'))
@@ -13,14 +16,9 @@ const KIND_EMOJI: Record<string, string> = { Semua: '🏥', RS: '🏥', Klinik: 
 
 type Coords = { lat: number; lng: number }
 
-// Normalize the built-in demo list to the same shape as live results.
-const DEMO: NearbyFacility[] = HOSPITALS.map((h) => ({
-  id: h.id, name: h.name, kind: h.kind, type: h.type, city: h.city, phone: h.phone,
-  lat: h.lat, lng: h.lng, dist: h.distanceKm, services: h.services, rating: h.rating, emergency: h.emergency,
-}))
-
 export function Hospitals() {
-  const [workspaceTab, setWorkspaceTab] = useState<'architect' | 'directory'>('architect')
+  const { account } = useStore()
+  const [workspaceTab, setWorkspaceTab] = useState<'architect' | 'directory'>('directory')
   const [coords, setCoords] = useState<Coords | null>(null)
   const [geoState, setGeoState] = useState<'idle' | 'asking' | 'granted' | 'denied'>('idle')
   const [kind, setKind] = useState<FacilityKind | 'Semua'>('Semua')
@@ -55,18 +53,18 @@ export function Hospitals() {
     }
   }
 
-  const source: NearbyFacility[] = live ?? DEMO
+  // Tanpa lokasi daftarnya kosong: nama dan nomor contoh bisa ditelepon orang yang sedang panik.
   const list = useMemo(() => {
     const query = q.trim().toLowerCase()
-    return source
+    return (live ?? [])
       .filter((h) => (kind === 'Semua' ? true : h.kind === kind))
       .filter((h) => !query || h.name.toLowerCase().includes(query) || h.city.toLowerCase().includes(query) || h.services.some((s) => s.toLowerCase().includes(query)))
       .sort((a, b) => a.dist - b.dist)
-  }, [source, kind, q])
+  }, [live, kind, q])
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap gap-2">
+      {!usesSimpleView(account) && <div className="flex flex-wrap gap-2">
         <button
           type="button"
           onClick={() => setWorkspaceTab('architect')}
@@ -81,7 +79,7 @@ export function Hospitals() {
         >
           Nearest Health Facilities
         </button>
-      </div>
+      </div>}
 
       {workspaceTab === 'architect' && (
         <Suspense fallback={<SkeletonRows rows={4} />}>
@@ -94,19 +92,19 @@ export function Hospitals() {
       <Card>
         <SectionTitle
           icon={<IconHospital size={20} />}
-          title="Nearest Health Facilities"
-          subtitle="Nearby hospitals, clinics and pharmacies — what matters in an emergency"
-          right={<Button variant="outline" onClick={useMyLocation} disabled={geoState === 'asking' || loading}>📍 {geoState === 'asking' || loading ? 'Searching…' : 'Use My Location (GPS)'}</Button>}
+          title={tr('Find a clinic')}
+          subtitle={tr('Hospitals, clinics and pharmacies near me')}
+          right={<Button variant="outline" onClick={useMyLocation} disabled={geoState === 'asking' || loading}>📍 {geoState === 'asking' || loading ? tr('Searching…') : tr('Use my location')}</Button>}
         />
         <BatasKlaimKesehatan permukaan="care.hospitals" />
         <div className={`rounded-xl px-3 py-2 text-xs ${geoState === 'granted' ? 'bg-brand-50 text-brand-dark' : geoState === 'denied' ? 'bg-red-50 text-accent' : 'bg-neutral-50 text-neutral-500'}`}>
           {geoState === 'granted' && coords && live
             ? `📍 ${live.length} real facilities near you (OpenStreetMap data).`
             : geoState === 'granted' && coords && liveErr
-            ? '📍 Location detected, but map data is currently unreachable — showing examples.'
+            ? tr('The map could not be reached. Open Google Maps or call 119.')
             : geoState === 'asking' ? 'Requesting location permission…'
-            : geoState === 'denied' ? 'Location permission denied / unavailable — showing a sample list.'
-            : 'Enable GPS to show REAL hospitals & pharmacies near you along with their phone numbers.'}
+            : geoState === 'denied' ? tr('Location is off. Open Google Maps or call 119.')
+            : tr('Tap the button to see places near you.')}
         </div>
 
         <div className="mt-3 flex items-center gap-2 rounded-xl bg-neutral-50 px-3 py-2">
@@ -149,7 +147,12 @@ export function Hospitals() {
 
       <div className="grid gap-4 md:grid-cols-2">
         {!loading && list.map((h) => <FacilityCard key={h.id} h={h} hasCoords={!!coords} />)}
-        {!loading && list.length === 0 && <Card className="text-center text-sm text-neutral-500">No matching facilities.</Card>}
+        {!loading && list.length === 0 && live
+          ? <Card className="text-center text-sm text-neutral-500">{tr('No matching places.')}</Card>
+          : <Card className="space-y-2 text-center">
+              <a href="tel:119" className="block min-h-[44px] rounded-xl bg-red-50 px-4 py-3 text-sm font-bold text-accent">{tr('Emergency')}: 119</a>
+              <a href="https://www.google.com/maps/search/?api=1&query=rumah+sakit+terdekat" target="_blank" rel="noreferrer" className="block min-h-[44px] rounded-xl border border-neutral-200 px-4 py-3 text-sm font-bold">{tr('Open Google Maps')}</a>
+            </Card>}
       </div>
       </>
       )}
