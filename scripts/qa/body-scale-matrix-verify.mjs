@@ -68,6 +68,25 @@ const JOURNEYS = [
   { cell: 'musculoskeletal/dna-rna', query: 'Soleus', pick: /^Soleus muscle/i, level: 'molecule', chip: 'dna-mef2a', expectSpecimen: 'dna-mef2a', checkScientificCard: true },
   // Lens (sensory-ent: dna-rna)
   { cell: 'sensory-ent/dna-rna', query: 'Lens', pick: /^Lens/i, level: 'molecule', chip: 'dna-pax6', expectSpecimen: 'dna-pax6', checkScientificCard: true },
+  // Cells, organelles and proteins that no other browser check opened.
+  { cell: 'cardiovascular/sel', query: 'Left ventricle', pick: /^Left ventricle(?!.*lateral)/i, level: 'cell', expectSpecimen: 'cell-ventricular-315' },
+  { cell: 'digestive/sel', query: 'Liver', pick: /^Liver(?!.*(duct|arter|vein|impres))/i, level: 'cell', expectSpecimen: 'cell-hepatocyte-lean-6461' },
+  { cell: 'digestive/protein', query: 'Pancreas', pick: /^Pancreas(?!.*(duct|arter))/i, level: 'molecule', chip: 'amylase', expectSpecimen: 'amylase' },
+  { cell: 'urinary/sel', query: 'Kidney', pick: /Kidney.*left/i, level: 'cell', expectSpecimen: 'cell-podocyte-hra' },
+  { cell: 'urinary/protein', query: 'Kidney', pick: /Kidney.*left/i, level: 'molecule', chip: 'renin', expectSpecimen: 'renin' },
+  { cell: 'endocrine/sel', query: 'Pancreas', pick: /^Pancreas(?!.*(duct|arter))/i, level: 'cell', expectSpecimen: 'cell-beta-pancreas' },
+  { cell: 'endocrine/organel', query: 'Pancreas', pick: /^Pancreas(?!.*(duct|arter))/i, level: 'organelle', expectSpecimen: 'organelle-beta-granules' },
+  { cell: 'respiratory/organel', query: 'Superior lobe of left lung', pick: /Superior lobe of left lung/i, level: 'organelle', expectSpecimen: 'organelle-airway-nuclei' },
+  { cell: 'reproductive/organel', query: 'Epididymis', pick: /^Epididymis/i, level: 'organelle', expectSpecimen: 'organelle-epididymis-nuclei' },
+  { cell: 'musculoskeletal/jaringan', query: 'Soleus', pick: /^Soleus muscle/i, level: 'tissue', expectSpecimen: 'tissue-skeletal-muscle' },
+  { cell: 'musculoskeletal/organel', query: 'Soleus', pick: /^Soleus muscle/i, level: 'organelle', expectSpecimen: 'organelle-muscle-human' },
+  { cell: 'musculoskeletal/protein', query: 'Soleus', pick: /^Soleus muscle/i, level: 'molecule', chip: 'myoglobin', expectSpecimen: 'myoglobin' },
+  { cell: 'musculoskeletal/sel', query: 'Femur', pick: /^Femur/i, level: 'cell', expectSpecimen: 'cell-chondrocyte-sibole' },
+  { cell: 'sensory-ent/sel', query: 'Palm', pick: /^Palm/i, level: 'cell', expectSpecimen: 'cell-lamellar' },
+  { cell: 'sensory-ent/organel', query: 'Palm', pick: /^Palm/i, level: 'organelle', expectSpecimen: 'organelle-meissner-nuclei' },
+  { cell: 'sensory-ent/protein', query: 'Lens', pick: /^Lens/i, level: 'molecule', chip: 'crystallin', expectSpecimen: 'crystallin' },
+  { cell: 'integumentary-surface/sel', query: 'Epigastric region', pick: /^Epigastric region/i, level: 'cell', expectSpecimen: 'cell-csc' },
+  { cell: 'integumentary-surface/organel', query: 'Epigastric region', pick: /^Epigastric region/i, level: 'organelle', expectSpecimen: 'organelle-skin-nuclei' },
 ]
 
 const FILTER = process.env.CELL_FILTER ? new Set(process.env.CELL_FILTER.split(',')) : null

@@ -167,7 +167,7 @@ const CHECKED: Partial<Record<BodySystemId, Partial<Record<BodyScaleColumn, Over
       note: 'Limfosit T sitotoksik CD8+ OT-I primer tikus WT utuh (cell_seg #2, FIB-SEM 8 nm isotropik, 106.676 segitiga, nm=0, 1,93 MB, 0 pemotongan tepi pada seluruh 6 sisi, 13,87 × 7,49 × 18,59 µm; sel target kanker ID8 #1 dikeluarkan ketat, 0 voksel target tersimpan): pm_seg (593,11 vs 601,96 µm³, −1,5%), selubung nukleus s3 tanpa pengisian buatan (14,34 vs 12,70 µm³, +12,9%), mitokondria (12,87 vs 13,50 µm³, −4,6%), Golgi s3 (1,17 vs 1,54 µm³, −23,7%), lisosom/granula litik (26,64 vs 26,66 µm³, −0,1%). Bukan jaringan manusia dan keadaan efektor; arsip THP-1 dipertahankan terpisah. Uji browser 7a84c1be (1440x900 dan 390x844); .panacea/scientia-terminus-verify/results.json 8/8 PASS.',
     },
     organel: {
-      status: 'teruji',
+      status: 'belum-teruji',
       assets: ['public/scale/organelle-macrophage-human.glb', 'public/scale/mitochondrion.glb'],
       reference: 'manusia primer kontrol (makrofag turunan monosit primer, EBI EMPIAR-13420, 240801_HumanMP_Control, CC0 1.0; Szkalisity Á et al., EMBO J 2025, PMID 40195500); arsip THP-1 mitochondrion.glb terpisah',
       note: 'Organel makrofag primer manusia media kontrol: nukleus (1/1, 284,29 vs 275,71 µm³), Golgi (8/10, 11,64 vs 11,97 µm³), mitokondria (63/136, 22,72 vs 33,47 µm³), dan lipid droplet (138/166, 5,48 vs 8,08 µm³); FIB-SEM 6×6×12 nm → 144 nm iso, 134.126 segitiga, nm=0, 2,42 MB, CC0 1.0. Kelas 6 ER2 sel lain dikecualikan; ER (kelas 3) dihilangkan demi anggaran render. Filter fragmen kecil menurunkan volume mito/LD ~32%. Tanpa membran plasma sel utuh (lymphatic-immune/sel tetap ditahan); arsip THP-1 dipertahankan terpisah. Uji browser 3ab814ee (1440x900 dan 390x844).',
@@ -373,7 +373,7 @@ const CHECKED: Partial<Record<BodySystemId, Partial<Record<BodyScaleColumn, Over
     },
     jaringan: { status: 'teruji', assets: ['public/scale/tissue-epididymis.glb'], reference: 'tikus jantan (jrc_mus-epididymis-1); umur tidak dinyatakan sumber (khusus organ laki-laki)', note: 'Nukleus jaringan epididimis tikus jantan (20 segmen FIB-SEM, 7,0 × 20,1 × 20,0 µm, desimasi kasar 12–28 vert/nukleus, CC BY 4.0); bukan jaringan manusia dan bukan organ perempuan. Uji browser 1a57b1f3 (1440x900 dan 390x844).' },
     sel: {
-      status: 'teruji',
+      status: 'belum-teruji',
       assets: ['public/scale/cell-cytotrophoblast-human.glb'],
       reference: 'manusia sehat cukup bulan genotipe janin (Homo sapiens, sitotrofoblas plasenta normal; BioImage Archive S-BIAD3408, CC BY 4.0; Acharya et al., Nat Commun 2026, PMID 42420306)',
       note: 'Sitotrofoblas villous plasenta manusia normal genotipe janin (array tomography 24 × 24 × 80 nm; 12,44 × 12,52 × 6,56 µm; extras.unit=micrometre ditambahkan; pemotongan Z datar pada ketiga lapisan di maxZ=+3,28 µm, z=187,5/189; khusus plasenta — tidak lagi dirutekan ke organ laki-laki atau uterus/ovarium non-hamil; cell-hela.glb diarsipkan terpisah sebagai referensi karsinoma serviks). Uji browser 748133b9 (1440x900 dan 390x844), koeksisten dengan FTU prostat HRA 2D ftu-prostate-glandular-acinus.png.',

@@ -59,7 +59,7 @@ const SUBORGANS = [
   { cell: 'digestive/suborgan', group: 'Liver · GI · Kidney · Urinary', label: 'Lambung & Saluran Cerna (GI)', file: 'atlas/gastro.glb' },
   { cell: 'lymphatic-immune/suborgan', group: 'Brain · Spine · Immune · Endocrine', label: 'Sistem Imun, Limpa & Limfe', file: 'atlas/imunologi.glb' },
   { cell: 'cardiovascular/suborgan', group: 'Heart · Lungs · Airway', label: 'Jantung (Heart · Cor)', file: 'atlas/jantung-ruang.glb' },
-  { cell: 'respiratory/suborgan', group: 'Heart · Lungs · Airway', label: 'Paru-paru (Lungs · Pulmo)', file: 'atlas/paru.glb' },
+  { cell: 'respiratory/suborgan', group: 'Heart · Lungs · Airway', label: 'Paru · HRA perempuan', file: 'atlas/paru-hra-female.glb' },
   { cell: 'nervous/suborgan', group: 'Brain · Spine · Immune · Endocrine', label: 'Otak & Saraf Kranial (Brain)', file: 'atlas/neurologi.glb' },
   { cell: 'musculoskeletal/suborgan', group: 'Skin · Ortho · Reproductive', label: 'Rangka & Sendi (Orthopedics)', file: 'atlas/ortopedi.glb' },
   { cell: 'endocrine/suborgan', group: 'Head · Eye · Ear · ENT · Thyroid', label: 'Kelenjar Tiroid (Thyroid)', file: 'atlas/tiroid.glb' },
@@ -72,7 +72,7 @@ const PROTEINS = [
   { cell: 'lymphatic-immune/protein', kind: 'tab', name: 'Lysozyme', file: 'struktur/1rex.pdb' },
   { cell: 'nervous/protein', kind: 'gene', name: 'HTT', file: 'struktur/htt.pdb', also: { kind: 'gene', name: 'APOE', file: 'struktur/apoe.pdb' } },
   { cell: 'reproductive/protein', kind: 'gene', name: 'BRCA1', file: 'struktur/brca1.pdb' },
-  { cell: 'integumentary-surface/protein', kind: 'tab', name: 'Keratin', file: 'struktur/4zry.pdb' },
+  { cell: 'integumentary-surface/protein', kind: 'tab', name: 'Keratin (4ZRY, arch.)', file: 'struktur/4zry.pdb' },
 ]
 
 const MOLECULES = [
@@ -84,7 +84,7 @@ const MOLECULES = [
   { cell: 'musculoskeletal/molekul', id: 'lactate', label: 'L-Lactate', file: 'molecules/lactate.sdf' },
   { cell: 'endocrine/molekul', id: 'cortisol', label: 'Cortisol', file: 'molecules/cortisol.sdf' },
   { cell: 'reproductive/molekul', id: 'estradiol', label: 'Estradiol', file: 'molecules/estradiol.sdf' },
-  { cell: 'sensory-ent/molekul', id: 'retinal', label: 'Retinal', file: 'molecules/retinal.sdf' },
+  { cell: 'sensory-ent/molekul', id: 'retinal', label: 'all-trans-Retinal', file: 'molecules/retinal.sdf' },
   { cell: 'integumentary-surface/molekul', id: 'cholecalciferol', label: 'Vitamin D₃', file: 'molecules/cholecalciferol.sdf' },
 ]
 
