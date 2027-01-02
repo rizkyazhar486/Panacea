@@ -9,6 +9,31 @@
 > Before any architectural design, shader work, EMR change, or UI commit, read and enforce [`docs/PANACEAMED_OS_CONSTITUTION.md`](docs/PANACEAMED_OS_CONSTITUTION.md). Never violate the Seven Immutable Constitutional Laws or the 5 Verification Gates.
 
 
+## One OS, one repository, no duplicate work (owner, 2027-01-02)
+
+Claude, ChatGPT (including Astra and Codex), Gemini and every other agent build one unified, simple system in this repository. Work that already exists is never done again.
+
+**Before you write anything**, run these three checks and put the result in your pull request:
+
+```sh
+git fetch origin && git grep -il "<capability>" origin/main -- src server scripts   # already in main?
+gh pr list --state all --search "<capability>"                                      # open, merged or closed already?
+grep -i "<capability>" docs/governance/TASK_BOARD.md                                # claimed by another agent?
+```
+
+| What you find | What you do |
+|---|---|
+| It is in `main` | Improve it in place. Do not add a second page, engine, store or test for the same job. |
+| It is in an open pull request | Continue or review that one. Do not start a parallel version. |
+| It was closed as superseded | Use what replaced it. |
+| Nothing | Open a draft pull request first, so others can see it is taken. Then build. |
+
+**While you work**
+
+1. Work on GitHub: commit to a branch here and let CI build and test. Keep no clones, worktrees, builds or unsent commits on the owner's laptop. Local storage is only for when GitHub is at its limit; afterwards move the work here and delete the local copy once its commit is confirmed on GitHub.
+2. If you find two things that do the same job, keep the better one, move what is missing into it, and delete the other in the same pull request.
+3. This repository is public. Never upload secrets, patient data or assets without a clear licence.
+
 ## Frontier biomedical discovery directive — mandatory (owner, 2026-10-13)
 
 Every current and future agent must read and apply [`PANACEA_FRONTIER_BIOMEDICAL_DISCOVERY_DIRECTIVE.md`](PANACEA_FRONTIER_BIOMEDICAL_DISCOVERY_DIRECTIVE.md) for long-horizon strategy, scientific research, physiology modeling, vision restoration, neurotechnology, regenerative medicine, AI discovery, and broad autonomous continuation. PanaceaMed's ambition is **verified clinical outcome delivery today plus original, independently validated biomedical science tomorrow**. Its scientific discovery mission is an evidence-gated parallel lane, **not** permission to destabilize the clinical wedge, perform unapproved experiments, claim treatment efficacy, or multiply shallow features. Follow its falsifiable-hypothesis, permissioned-data, reproducibility, external-validation, partnership and translational stage gates. Preserve all Constitution and exact-head CI/review requirements.

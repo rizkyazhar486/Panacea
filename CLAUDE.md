@@ -1,5 +1,7 @@
 # Panaceamed.id — Standar Proyek untuk AI Agent (v2)
 
+> **No duplicate work (owner, 2027-01-02):** before you write anything, do the three checks in [`AGENTS.md`](AGENTS.md#one-os-one-repository-no-duplicate-work-owner-2027-01-02): is it in `main`, in a pull request, or on the task board? Improve what exists; never build it twice. Work on GitHub, not on the owner's laptop.
+
 > **North Star (owner, 2026-12-04), for every AI model:** read [`docs/governance/NORTH_STAR_PROTOCOL.md`](docs/governance/NORTH_STAR_PROTOCOL.md) before picking work. It defines the superpages, the wearable → longitudinal state → body system → superpage data spine, the 10-step workflow and the zero-fabrication rules that every feature must serve.
 
 > **Governance v2 (read first):** work selection, acceptance, verification, stabilization and roles are defined in
