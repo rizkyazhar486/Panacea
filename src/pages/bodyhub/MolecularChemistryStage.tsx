@@ -317,7 +317,7 @@ export default function MolecularChemistryStage({ selectedSystemId, onOpenGenome
                 href={`https://www.ebi.ac.uk/chebi/searchId.do?chebiId=${encodeURIComponent(entry.physiologicalPh74.chebiId)}`}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex min-h-6 items-center whitespace-nowrap rounded-full border border-white/[.12] bg-white/[.04] px-2 font-mono text-[9px] font-bold text-cyan-200/90 hover:text-white"
+                className="inline-flex min-h-6 items-center whitespace-nowrap rounded-full border border-white/[.12] bg-white/[.04] px-2 font-mono text-[9px] font-bold text-cyan-200 hover:text-white"
               >
                 {entry.physiologicalPh74.chebiId}
               </a>
