@@ -32,7 +32,7 @@ export function InstitutionInvoices() {
       {billing.payment ? (
         <div className="mt-4 flex flex-wrap items-center gap-4">
           <QrCode text={billing.payment.payload} label={`QRIS ${billing.payment.merchantName}`} />
-          <div className="min-w-0 flex-1 basis-48 text-sm">
+          <div className="min-w-0 text-sm" style={{ flex: '1 1 12rem' }}>
             <p>Pindai dengan aplikasi bank atau dompet digital, lalu ketik jumlah persis seperti di atas.</p>
             <p className="mt-2">Pastikan nama penerima: <b>{billing.payment.merchantName}</b></p>
             <p className="mt-2 text-neutral-600 dark:text-neutral-400">Paket aktif setelah pembayaran kami cocokkan.</p>
