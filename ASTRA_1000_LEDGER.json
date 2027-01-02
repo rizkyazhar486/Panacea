@@ -1,0 +1,27 @@
+{
+  "baseMain": "5c1c1ae83e67f4f0d083b19b5207fe98ef446570",
+  "manifest": "registry/capabilities-1000.manifest.json",
+  "source": "Owner execution prompt, Section 3 ranges only",
+  "spec": "docs/PANACEA_1000_IDEAS_SPEC.md",
+  "specStatus": "MISSING_ON_BASE_MAIN",
+  "clusterCount": 48,
+  "discrepancy": "Section 3 enumerates 48 clusters. The summary states 37.",
+  "pendingCount": 1000,
+  "implementedCount": 0,
+  "uniqueVerifiedIds": 0,
+  "audit": {"status":"NOT_RUN","stubCount":null,"zeroTodoCount":null,"failedTests":null},
+  "sprints": [
+    {"sprint":0,"status":"BLOCKED_SPEC_INGESTION","inventoryTests":{"passed":3,"failed":0}},
+    {"sprint":1,"status":"NOT_STARTED"},
+    {"sprint":2,"status":"NOT_STARTED"},
+    {"sprint":3,"status":"NOT_STARTED"},
+    {"sprint":4,"status":"NOT_STARTED"},
+    {"sprint":5,"status":"NOT_STARTED"},
+    {"sprint":6,"status":"NOT_STARTED"},
+    {"sprint":7,"status":"NOT_STARTED"},
+    {"sprint":8,"status":"NOT_STARTED"},
+    {"sprint":9,"status":"NOT_STARTED"},
+    {"sprint":10,"status":"NOT_STARTED"}
+  ],
+  "resume": "Sprint 0. Reconcile each PM ID with the supplied specification and retain source anchors before starting Sprint 1. Do not substitute the unrelated Feature Factory queue."
+}
