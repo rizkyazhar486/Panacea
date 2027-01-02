@@ -214,6 +214,8 @@ import {
   type ServerBedTransitionAction,
 } from './domains/facility-architect/facilityStore.js'
 import { pasangRuteReviewManusia } from './modules/humanReview/http/routes.js'
+import { pasangRuteDataAkun } from './modules/accountData/http/routes.js'
+import { batalkanPermintaanData, catatPermintaanData, dataDitahan, eksporDataAkun, jalankanPenghapusanData, permintaanData } from './store.js'
 import { parseMeetCoordinates } from './modules/meets/domain/coordinates.js'
 import { repoHasilLab, repoRujukan, pasienDitugaskan, tugaskanStaf, cabutStaf, setStaffRole, STAFF_ROLES, CARE_TEAM_ROLES, dalamTimPerawatan, isiAwalTimPerawatan, riwayatAksesDarurat, simpanAksesDarurat, daftarStaf, getUser } from './store.js'
 import { aksesSeluruhPasien, bolehAksesPasien, idPasienDiri, idPasienDicadangkan, klinisiAtauPemilik, saringKlinis, statusTautanPasien, terbitkanKodeTaut, tebusKodeTaut, tertautKe, timDariJejakKlinis, bukaAksesDarurat, aksesDaruratBerlaku } from './domains/clinical-records/aksesKlinis.js'
@@ -314,14 +316,18 @@ app.use(
 // so uptime monitors don't get throttled.
 const globalLimiter = rateLimit({
   windowMs: 60_000, max: 300, standardHeaders: true, legacyHeaders: false,
-  skip: (req) => req.path === '/api/health',
+  // Dipasang di '/api', jadi req.path sudah tanpa awalan itu.
+  skip: (req) => req.baseUrl === '/api' && req.path === '/health',
   message: { error: 'rate_limited' },
 })
 const authLimiter = rateLimit({
   windowMs: 15 * 60_000, max: 30, standardHeaders: true, legacyHeaders: false,
   // Ending a session must always be possible: a logout refused with 429 would leave the token valid while the app
   // already shows the person signed out. Logout is not a credential attempt; the global limiter still caps it.
-  skip: (req) => req.method === 'POST' && req.baseUrl === '/api/auth' && req.path === '/logout',
+  // Reading who is signed in is not a credential attempt either: every app start asks it, and counting it locked a whole clinic
+  // address out of signing in after 30 starts.
+  skip: (req) => req.baseUrl === '/api/auth'
+    && ((req.method === 'POST' && req.path === '/logout') || (req.method === 'GET' && req.path === '/me')),
   message: { error: 'rate_limited' },
 })
 app.use('/api', globalLimiter)
@@ -336,6 +342,24 @@ mountOrchestrationRoutes(app)
 mountScientificFoundationModelRoutes(app)
 mountSpatialFindingRoutes(app)
 app.use(['/api/auth', '/api/login', '/api/dev-login'], authLimiter)
+
+// Salinan data, hapus akun, dan penarikan persetujuan (E4). Harus sebelum rute data kesehatan: penjaganya ada di sini.
+pasangRuteDataAkun(app, {
+  requireAuth, currentUser, isOwner,
+  limiter: rateLimit({ windowMs: 60_000, max: 10, standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' } }),
+  profilInstitusi: () => (process.env.PANACEA_DEPLOYMENT_PROFILE ?? 'public') !== 'public',
+  permintaan: permintaanData, catat: catatPermintaanData, batalkan: batalkanPermintaanData, ditahan: dataDitahan, ekspor: eksporDataAkun,
+  eksporTambahan: (u) => ({
+    // Hanya rekam milik pemanggil sebagai pasien, dan selalu lewat penyaring draf yang sama dengan layar pasien.
+    rekamMedis: klinisUntukPasien(saringKlinis(getClinical(), (pid) => rekamMilikSendiri(u, pid)), u.id, () => true, (pid) => findUserBySelfPatientId(pid)?.id === u.id),
+    rencanaPerawatan: listSignedCarePlans().filter((p) => p.pasienEmail === u.email),
+    tinjauanLab: listLabReviews(u.email),
+    connect: ringkasanSaya(u.email),
+  }),
+  catatAudit: (u, aksi) => addAudit(u, aksi),
+  kabari: (u, title, body) => { void notify(u.id, { title, body, url: '/settings' }).catch((e) => console.warn('[account] notify failed', (e as Error).message)) },
+  now: () => new Date(),
+})
 
 // --- health / capability discovery ---
 pasangHealthRingan(app) // probe 2 byte untuk healthCheckPath Render; /api/health di bawah tetap penuh
@@ -3282,6 +3306,17 @@ setInterval(() => {
     console.log('[connect] akun dihapus karena kredit di bawah ambang:', penandaLog(config.jwtSecret, email))
   }
 }, 3600_000)
+
+// Hapus akun dan penarikan persetujuan yang masa tunggunya lewat (E4). Tidak menghapus apa pun selama MASA_TUNGGU.active = false.
+// Dijalankan juga saat boot: server yang sering
+// dinyalakan ulang tidak boleh menunda penghapusan tanpa batas.
+function sapuPenghapusanData() {
+  try {
+    for (const h of jalankanPenghapusanData(new Date())) console.log(`[account] ${h.jenis} dihapus:`, penandaLog(config.jwtSecret, h.userId), `koleksi=${Object.keys(h.dihapus).length}`)
+  } catch (e) { alertOwner('Account data deletion failed', (e as Error).message) }
+}
+sapuPenghapusanData()
+setInterval(sapuPenghapusanData, 3600_000)
 
 setInterval(() => { pollSportsFavorites().catch((e) => console.log('[sports] poll error:', (e as Error).message)) }, 90_000)
 // Medication reminder scheduler — checked every minute; a reminder is due

@@ -104,9 +104,21 @@ await withServer('development', async base => {
   assert.equal(first.headers.get('ratelimit-policy'), '30;w=900', 'a credential attempt is counted by the auth limiter')
   let remaining = Number(first.headers.get('ratelimit-remaining'))
   assert.ok(Number.isInteger(remaining) && remaining > 0 && remaining < 30, `auth limiter budget is reported (${first.headers.get('ratelimit-remaining')})`)
+  // Reading who is signed in is not a credential attempt: every app start asks it, so 30 starts behind one clinic address used
+  // to lock the whole address out of signing in for 15 minutes.
+  for (let i = 0; i < 31; i++) {
+    const me = await get('/api/auth/me', bearer)
+    assert.equal(me.status, 200, `identity read ${i + 1} is answered`)
+    assert.equal(me.headers.get('ratelimit-policy'), '300;w=60', 'an identity read is counted by the global limiter only')
+  }
+  // The health probe is exempt from the global limiter, so a monitor is never throttled and never uses a user's allowance.
+  const beforeHealth = Number((await get('/api/auth/me', bearer)).headers.get('ratelimit-remaining'))
+  for (let i = 0; i < 5; i++) assert.equal((await get('/api/health', {})).status, 200)
+  assert.equal(Number((await get('/api/auth/me', bearer)).headers.get('ratelimit-remaining')), beforeHealth - 1, 'five health probes cost nothing')
+  // A sign-in attempt spends the budget even when it is refused.
   for (let spent = 0; remaining > 0 && spent < 30; spent++) {
-    const r = await get('/api/auth/me', bearer)
-    assert.equal(r.status, 200, 'spending the auth budget on a valid session')
+    const r = await post('/api/auth/dev-login', { email: '' })
+    assert.equal(r.status, 400, 'a sign-in without an address is refused')
     remaining = Number(r.headers.get('ratelimit-remaining'))
   }
   assert.equal(remaining, 0, 'the auth budget is spent')
