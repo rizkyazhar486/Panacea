@@ -20,7 +20,7 @@ const RED = '#b91c1c', GREEN = '#15803d', BLUE = '#1d4ed8', PURPLE = '#7e22ce'
 export const SIMPLE_ACTIONS: readonly SimpleAction[] = [
   { id: 'help', to: '/emergency', icon: 'alert', label: 'I need help', hint: 'Call for help, show my emergency card', background: RED },
   { id: 'medicine', to: '/med-reminders', icon: 'pill', label: 'My medicines', hint: 'See what to take and when', background: GREEN },
-  { id: 'body', to: '/tubuh', icon: 'heart', label: 'My body', hint: 'Touch the part you want to know about', background: PURPLE },
+  { id: 'body', to: '/tubuh', icon: 'heart', label: 'My body', hint: 'Touch where it hurts, then ask', background: PURPLE },
   { id: 'family', to: '/family-health', icon: 'family', label: 'My family', hint: 'Look after parents and children', background: BLUE },
 ]
 

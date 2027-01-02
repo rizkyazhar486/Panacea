@@ -11,13 +11,26 @@ import { BodyTimeline } from '../domains/body-exposure/ui/BodyTimeline.tsx'
 import { parseSystemParam } from '../domains/body-exposure/engine/systemBoard.ts'
 import type { BodySystemId } from '../domains/body-exposure/data/bodySystems'
 import { PusatTubuh } from '../pages/PusatTubuh'
+import { CalmBreath } from '../components/body/CalmBreath'
+import { TouchBody } from '../components/body/TouchBody'
+import { usesSimpleView } from '../domains/simple-mode'
+import { useStore } from '../lib/store'
 import { WhenOpened } from '../shared/ui/WhenOpened'
 
 const BodyExposureLocalHub = lazy(() =>
   import('../domains/body-exposure/ui/BodyExposureLocalHub.tsx').then((m) => ({ default: m.BodyExposureLocalHub })),
 )
 
+/** Tampilan sederhana: sentuh gambar, atau langsung alat yang diminta alamatnya (?t=napas). */
 export default function BodyAnalyzerPage() {
+  const [params] = useSearchParams()
+  const { account } = useStore()
+  if (!usesSimpleView(account)) return <BodyAnalyzer />
+  if (params.get('t') === 'napas') return <CalmBreath />
+  return params.has('t') ? <PusatTubuh tanpaTubuh /> : <TouchBody />
+}
+
+function BodyAnalyzer() {
   const [params, setParams] = useSearchParams()
   const system = parseSystemParam(params.get('system'))
   const stageRef = useRef<HTMLDivElement | null>(null)
