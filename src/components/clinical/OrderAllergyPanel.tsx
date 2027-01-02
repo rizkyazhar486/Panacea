@@ -15,7 +15,7 @@ export function OrderAllergyPanel({ state, onChange }: { state: OrderAllergyStat
   const known = state.refusal?.known ?? []
   const choose = (statement: AllergyStatement | '') => onChange({ ...state, statement })
   return (
-    <div className="space-y-3 rounded-xl border border-amber-500/40 bg-amber-50 p-3.5 text-amber-950 dark:bg-amber-950/40 dark:text-amber-50" role="group" aria-label="Medicine and allergy check">
+    <div className="space-y-3 rounded-xl border border-amber-500/40 bg-amber-50 p-3.5 text-amber-950 dark:bg-amber-950/50 dark:text-amber-100" role="group" aria-label="Medicine and allergy check">
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-xs font-bold">
           Medicine (generic name)
