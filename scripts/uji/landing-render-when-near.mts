@@ -3,6 +3,7 @@
 //   - the wrapper's exact style and rounding; the phone height below Tailwind's `lg` breakpoint, the desktop height at
 //     and above it (and the phone height when the viewport cannot be queried);
 //   - an invalid estimate for the current viewport renders the block unwrapped;
+//   - a wrapped block is skipped until the page's first frame is painted, then always returned to `auto`;
 //   - the first two screens (header, hero, four doors) are never deferred; the pricing block below them is.
 import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -15,13 +16,13 @@ const gagal = (nama: string, f: () => void) => { try { f() } catch (e) { throw n
 
 const { build } = await import('esbuild')
 const out = await build({
-  stdin: { contents: "export { RenderWhenNear } from './src/pages/landing/components/RenderWhenNear.tsx'", resolveDir: process.cwd(), loader: 'ts' },
+  stdin: { contents: "export { RenderWhenNear, holdUntilPainted } from './src/pages/landing/components/RenderWhenNear.tsx'", resolveDir: process.cwd(), loader: 'ts' },
   bundle: true, write: false, format: 'esm', platform: 'node', jsx: 'automatic',
   external: ['react', 'react/jsx-runtime', 'react-dom'], logLevel: 'silent',
 })
 mkdirSync('node_modules/.cache', { recursive: true })
 writeFileSync('node_modules/.cache/landing-render-when-near.uji.mjs', out.outputFiles[0]!.text)
-const { RenderWhenNear } = await import(pathToFileURL(resolve('node_modules/.cache/landing-render-when-near.uji.mjs')).href)
+const { RenderWhenNear, holdUntilPainted } = await import(pathToFileURL(resolve('node_modules/.cache/landing-render-when-near.uji.mjs')).href)
 
 const g = globalThis as { window?: unknown }
 /** Renders under a stubbed viewport: `query` is what matchMedia answers true to; `null` stubs no window at all. */
@@ -65,6 +66,46 @@ gagal('perkiraan_tidak_sah_untuk_layar_ini_merender_tanpa_pembungkus', () => {
   assert.equal(html(Number.NaN, 1117, WIDE), wrapped(1117))
   assert.equal(html(1144, Number.NaN, NARROW), wrapped(1144))
   assert.equal(html(1, 1117, NARROW), wrapped(1))
+})
+
+/** A window whose frame and timer queues are run by hand. */
+function antrean() {
+  const frames = new Map<number, () => void>(), timers = new Map<number, () => void>()
+  let id = 0
+  const run = (q: Map<number, () => void>) => { const now = [...q.values()]; q.clear(); now.forEach((f) => f()) }
+  return {
+    win: {
+      requestAnimationFrame: (f: () => void) => { frames.set(++id, f); return id },
+      cancelAnimationFrame: (n: number) => { frames.delete(n) },
+      setTimeout: (f: () => void) => { timers.set(++id, f); return id },
+      clearTimeout: (n: number) => { timers.delete(n) },
+    },
+    frame: () => run(frames), timer: () => run(timers), pending: () => frames.size + timers.size,
+  }
+}
+
+gagal('blok_ditahan_sampai_sesudah_bingkai_pertama_lalu_dilepas', () => {
+  const q = antrean(), el = { style: { contentVisibility: 'auto' } }
+  holdUntilPainted(el, q.win)
+  assert.equal(el.style.contentVisibility, 'hidden', 'skipped at once')
+  q.timer()
+  assert.equal(el.style.contentVisibility, 'hidden', 'a timer alone does not release it')
+  q.frame()
+  assert.equal(el.style.contentVisibility, 'hidden', 'still skipped while that frame is laid out and painted')
+  q.timer()
+  assert.equal(el.style.contentVisibility, 'auto', 'released after the paint')
+  assert.equal(q.pending(), 0)
+})
+
+gagal('pembatalan_tidak_pernah_meninggalkan_blok_tersembunyi', () => {
+  for (const steps of [0, 1]) {
+    const q = antrean(), el = { style: { contentVisibility: 'auto' } }
+    const stop = holdUntilPainted(el, q.win)
+    if (steps) q.frame()
+    stop()
+    assert.equal(el.style.contentVisibility, 'auto', `released when stopped after ${steps} frames`)
+    assert.equal(q.pending(), 0, 'nothing is left scheduled')
+  }
 })
 
 gagal('layar_pertama_tidak_ditunda_hanya_tarif_ditunda', () => {

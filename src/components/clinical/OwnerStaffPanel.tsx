@@ -1,18 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, GalatApi } from '../../lib/api'
 import type { Role } from '../../lib/types'
+import { HospitalField } from './HospitalField'
 
-type Staf = { id: string; name: string; email: string; role: Role; patientIds: string[] }
+type Staf = { id: string; name: string; email: string; role: Role; hospital?: string | null; patientIds: string[] }
+type Doctor = { id: string; name: string; hospital: string | null }
 const ALASAN: Record<string, string> = {
   'not-eligible': 'This account cannot be changed (clinician, admin or owner accounts are never converted).',
   'not-found': 'Account not found.',
   'invalid-input': 'Check the values you entered.',
+  'other-hospital': 'This patient belongs to another hospital, or the team works for a different one.',
   forbidden: 'Only the owner can manage staff access.',
 }
 
 // Owner-only: memberi/mencabut peran perawat atau lab dan menugaskan pasien (hak akses minimum). Server menegakkan semua aturan.
 export function OwnerStaffPanel() {
   const [staff, setStaff] = useState<Staf[] | null>(null)
+  const [doctors, setDoctors] = useState<Doctor[]>([])
   const [loadError, setLoadError] = useState(false)
   const [query, setQuery] = useState('')
   const [found, setFound] = useState<{ id: string; name: string; role: Role }[] | null>(null)
@@ -22,7 +26,7 @@ export function OwnerStaffPanel() {
   const inFlight = useRef(false)
 
   const load = useCallback(async () => {
-    try { setStaff(await api.ownerStaff()); setLoadError(false) } catch { setLoadError(true) }
+    try { const r = await api.ownerStaff(); setStaff(r.staff); setDoctors(r.doctors ?? []); setLoadError(false) } catch { setLoadError(true) }
   }, [])
   useEffect(() => { void load() }, [load])
 
@@ -67,6 +71,13 @@ export function OwnerStaffPanel() {
     await load()
   })
 
+  const saveHospital = (id: string, name: string, hospital: string | null) => run(async () => {
+    const saved = await api.ownerStaffHospital(id, hospital)
+    setMsg({ kind: 'ok', text: saved.hospital ? `${name} now works for ${saved.hospital} and sees only its patients.` : `${name} no longer belongs to a hospital.` })
+    await load()
+  })
+  const known = [...new Set([...doctors, ...(staff ?? [])].flatMap((x) => x.hospital ?? []))].sort()
+
   return (
     <section
       aria-label="Manage lab staff"
@@ -82,6 +93,14 @@ export function OwnerStaffPanel() {
       </div>
 
       {loadError && <p role="alert" className="text-xs font-medium text-rose-600 dark:text-rose-300">Could not load staff accounts.</p>}
+      {doctors.length > 0 && (
+        <details>
+          <summary className="min-h-[44px] cursor-pointer text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>Doctors and their hospitals ({doctors.length})</summary>
+          <ul className="m-0 mt-2 list-none space-y-3 p-0">
+            {doctors.map((d) => <li key={`${d.id}:${d.hospital}`} className="list-none"><HospitalField name={d.name} hospital={d.hospital} known={known} busy={busy} onSave={(h) => void saveHospital(d.id, d.name, h)} /></li>)}
+          </ul>
+        </details>
+      )}
       {staff !== null && staff.length === 0 && (
         <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>No nurse or lab accounts yet.</p>
       )}
@@ -103,6 +122,7 @@ export function OwnerStaffPanel() {
                   {s.patientIds.join(', ')}
                 </p>
               )}
+              <HospitalField key={`${s.id}:${s.hospital}`} name={s.name} hospital={s.hospital ?? null} known={known} busy={busy} onSave={(h) => void saveHospital(s.id, s.name, h)} />
               <label className="block text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
                 Patient ID for {s.name}
                 <input

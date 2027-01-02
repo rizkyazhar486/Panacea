@@ -29,8 +29,8 @@ try {
   // 2. Rute pemilik: hanya owner. Anonim 401; pasien, dokter terverifikasi, dan calon staf 403.
   const source = readFileSync(join(serverRoot, 'src/index.ts'), 'utf8')
   const registered = [...source.matchAll(/app\.(get|post|put|patch|delete)\('(\/api\/owner\/staff[^']*)'/g)].map((m) => `${m[1]!.toUpperCase()} ${m[2]}`).sort()
-  assert.deepEqual(registered, ['GET /api/owner/staff', 'POST /api/owner/staff-assignments', 'POST /api/owner/staff-role'], 'every staff route needs an authorization decision here')
-  const ownerCalls: [string, string, unknown][] = [['GET', '/api/owner/staff', undefined], ['POST', '/api/owner/staff-role', { userId: nurse.user.id, role: 'perawat' }], ['POST', '/api/owner/staff-assignments', { userId: nurse.user.id, patientId: 'x' }]]
+  assert.deepEqual(registered, ['GET /api/owner/staff', 'POST /api/owner/staff-assignments', 'POST /api/owner/staff-hospital', 'POST /api/owner/staff-role'], 'every staff route needs an authorization decision here')
+  const ownerCalls: [string, string, unknown][] = [['GET', '/api/owner/staff', undefined], ['POST', '/api/owner/staff-role', { userId: nurse.user.id, role: 'perawat' }], ['POST', '/api/owner/staff-assignments', { userId: nurse.user.id, patientId: 'x' }], ['POST', '/api/owner/staff-hospital', { userId: nurse.user.id, hospital: 'RS Uji' }]]
   for (const [m, p, b] of ownerCalls) {
     assert.equal((await call(m, p, undefined, b)).status, 401, `anonymous ${m} ${p}`)
     for (const [who, t] of [['patient', alice.token], ['verified doctor', doctor.token], ['would-be nurse', nurse.token]] as const) assert.equal((await call(m, p, t, b)).status, 403, `${who} ${m} ${p}`)
