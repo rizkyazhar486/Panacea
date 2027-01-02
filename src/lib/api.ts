@@ -184,7 +184,7 @@ export const apiBaseUrl = API
 
 export interface Health {
   ok: boolean
-  features: { google: boolean; payments: boolean; ai?: boolean; push?: boolean; email?: boolean; payout?: boolean; otpEmail?: boolean }
+  features: { google: boolean; payments: boolean; ai?: boolean; clinicalAi?: boolean; push?: boolean; email?: boolean; payout?: boolean; otpEmail?: boolean }
   /**
    * Kemampuan server yang terpasang. TIDAK ADA pada server versi lama, dan
    * ketiadaannya itulah keterangannya — dari situ aplikasi tahu membedakan
@@ -338,6 +338,17 @@ function toAccount(u: BackendUser): Account {
     patientId: u.role === 'pasien' || u.role === 'dokter' ? 'p1' : undefined,
     loggedAt: new Date().toISOString(),
   }
+}
+
+/**
+ * Nothing that may describe a person's health leaves this browser unless the server says, now, that its clinical AI
+ * runs locally. The server refuses on its own as well; this also covers an older server that did not.
+ */
+async function clinicalAi(): Promise<void> {
+  const identity = requestIdentity()
+  const { features } = await req<Health>('/api/health')
+  if (requestIdentity() !== identity) throw new SesiBerubah('Session changed; reload before retrying.')
+  if (features?.clinicalAi !== true) throw new Error('ai_not_configured')
 }
 
 export const api = {
@@ -564,13 +575,13 @@ export const api = {
   removeReminder: (id: string) => req<{ ok: boolean }>(`/api/reminders/${id}`, { method: 'DELETE' }),
   // server-side Claude proxy — AI works without the user supplying a key
   aiVision: (image: string, prompt?: string) =>
-    req<{ text: string }>('/api/ai/vision', { method: 'POST', body: JSON.stringify({ image, prompt }) }),
+    clinicalAi().then(() => req<{ text: string }>('/api/ai/vision', { method: 'POST', body: JSON.stringify({ image, prompt }) })),
   aiConsult: (messages: { role: 'user' | 'assistant'; content: string }[], idempotencyKey?: string) =>
-    req<{ text: string; charged: number; balance: number; consultId?: string; replayed?: boolean }>('/api/ai/consult', {
+    clinicalAi().then(() => req<{ text: string; charged: number; balance: number; consultId?: string; replayed?: boolean }>('/api/ai/consult', {
       method: 'POST',
       ...(idempotencyKey ? { headers: { 'Idempotency-Key': idempotencyKey } } : {}),
       body: JSON.stringify({ messages, ...(idempotencyKey ? { idempotencyKey } : {}) }),
-    }),
+    })),
   aiMessages: (payload: {
     model: string
     system: string
@@ -581,7 +592,7 @@ export const api = {
     clinical_knowledge_purpose?: 'chatbot' | 'ai-emr'
     /** Reply will be machine-parsed — ask the provider for a bare JSON object. */
     json?: boolean
-  }) => req<{
+  }) => clinicalAi().then(() => req<{
     text: string
     knowledge?: {
       sourceId: string
@@ -591,7 +602,7 @@ export const api = {
       hitCount: number
       hits: { name: string; icd10: string; score: number }[]
     }
-  }>('/api/ai/messages', { method: 'POST', body: JSON.stringify(payload) }),
+  }>('/api/ai/messages', { method: 'POST', body: JSON.stringify(payload) })),
   aiOperator: (mode: 'briefing' | 'content' | 'social' | 'seo' | 'ads' | 'ops') =>
     req<{ text: string; mode: string; pending?: { topups: number; topupIdr: number; doctors: number } }>(
       '/api/ai/operator',
@@ -831,10 +842,10 @@ export const api = {
   translateLanguages: () =>
     req<{ languages: TranslateLanguage[]; registers: { key: string; label: string }[] }>('/api/translate/languages'),
   translate: (text: string, from: string, to: string, register: string, terms: string[] = []) =>
-    req<TranslateResult>('/api/translate', {
+    clinicalAi().then(() => req<TranslateResult>('/api/translate', {
       method: 'POST',
       body: JSON.stringify({ text, from, to, register, terms }),
-    }),
+    })),
 
   searchPubmed: (q: string) => req<{ articles: { pmid: string; title: string; authors: string; journal: string; year: string; url: string }[]; error?: string }>(`/api/evidence/pubmed?q=${encodeURIComponent(q)}`),
   searchTrials: (q: string, recruiting: boolean, country: string) => req<{ trials: { nctId: string; title: string; status: string; conditions: string; phase: string; locations: string; url: string }[]; error?: string }>(`/api/trials?q=${encodeURIComponent(q)}${recruiting ? '&recruiting=1' : ''}${country ? `&country=${encodeURIComponent(country)}` : ''}`),

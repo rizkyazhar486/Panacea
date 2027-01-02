@@ -1,19 +1,20 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { simpanTeks } from '../../lib/unduh'
 import { hariIni } from '../../lib/tanggal'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useStore, uid } from '../../lib/store'
 import { ASK_SESSION_KEY, askDraftBuffer, askDraftScope, currentAskDraftSession, removeLegacyAskDraft } from '../../shared/hooks/askPanaceaDraft'
 import { Card, Button, Badge } from '../../components/ui'
 import { IconSend, IconSparkle, IconChat } from '../../components/icons'
 import { LogoMark } from '../../components/Logo'
 import { ThinkingOrb } from '../../components/ThinkingOrb'
-import { sendChat, draftEMR, aiAvailable, type PatientContext } from '../../lib/ai'
+import { sendChat, draftEMR, MISSING_CLINICAL_DATA, type PatientContext } from '../../lib/ai'
+import { mergeConsultDraft } from '../../domains/voice/engine/consultTranscript.ts'
 import { api, backendEnabled } from '../../lib/api'
 import { compressImage, readAsDataUrl } from '../../lib/upload'
 import { Portal } from '../../components/Portal'
 import { speechLanguage, speechMessage, startSpeech, type SpeechSession } from '../../domains/voice/index.ts'
-import { getLang } from '../../lib/i18n'
+import { getLang, tr } from '../../lib/i18n'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 import { clinicalClaimDisclosure, clinicalClaimLabel, clinicalClaimMaturity } from '../../lib/clinicalClaimMaturity'
 import type { ChatMessage, EMRRecord, PlanItem } from '../../lib/types'
@@ -179,6 +180,10 @@ function autoObjective(messages: ChatMessage[], latest?: PatientContext['latestV
 }
 
 const EMPTY_CHAT: ChatMessage[] = []
+/** Well under the server's limit for one request, so a long dictation is never refused after it was spoken. */
+const MAX_SPOKEN_CHARS = 8_000
+
+const SIGNED_RECORD = 'This record is signed, so no AI draft may change it. Start a new note instead.'
 
 const QUICK_REPLIES = ['Explain in more detail', 'Provide alternative management options', 'What supporting tests are recommended?', 'What red flags should I watch for?']
 
@@ -223,9 +228,24 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
   const [analyzing, setAnalyzing] = useState(false)
   const [listening, setListening] = useState(false)
   const [voiceOut, setVoiceOut] = useState(false)
+  const [clinicalAi, setClinicalAi] = useState<boolean | null>(backendEnabled ? null : false)
   const [showAttach, setShowAttach] = useState(false)
   const speechRef = useRef<SpeechSession | null>(null)
-  useEffect(() => () => speechRef.current?.stop(), [])
+  /**
+   * An answer belongs to the account and patient it was asked for. After a change of either, or after leaving, it is
+   * dropped; otherwise it joins the conversation as it is now, not as it was when the question was sent.
+   */
+  const open = useRef({ scope: askScope, messages, records: state.records })
+  open.current = { scope: askScope, messages, records: state.records }
+  const here = useRef(true)
+  useEffect(() => { here.current = true; return () => { here.current = false } }, [])
+  const stillFor = (scope: typeof askScope) => here.current && open.current.scope === scope
+  function addAnswer(scope: typeof askScope, content: string): boolean {
+    if (!stillFor(scope)) return false
+    setChat(activePatient.id, [...open.current.messages, { id: uid(), role: 'assistant', content, at: new Date().toISOString() }])
+    return true
+  }
+  useEffect(() => () => { speechRef.current?.abort(); window.speechSynthesis?.cancel() }, [askScope])
   const scrollRef = useRef<HTMLDivElement>(null)
   const attachRef = useRef<HTMLDivElement>(null)
   const imageRef = useRef<HTMLInputElement>(null)
@@ -252,8 +272,7 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
     }
     el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
   }, [activePatient.id, messages, busy, consulting])
-  useEffect(() => { if (backendEnabled) api.health().then((h) => h.aiConsultPnc && setPrice(h.aiConsultPnc)).catch(() => {}) }, [])
-  useEffect(() => { return () => { window.speechSynthesis?.cancel() } }, [])
+  useEffect(() => { if (backendEnabled) api.health().then((h) => { if (h.aiConsultPnc) setPrice(h.aiConsultPnc); setClinicalAi(h.features?.clinicalAi === true) }).catch(() => setClinicalAi(false)) }, [])
   useEffect(() => {
     function clickOutside(e: MouseEvent) { if (showAttach && attachRef.current && !attachRef.current.contains(e.target as Node)) setShowAttach(false) }
     document.addEventListener('mousedown', clickOutside)
@@ -264,18 +283,20 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
 
   function speak(text: string) {
     if (!voiceOut || typeof window === 'undefined' || !window.speechSynthesis) return
-    const clean = text.replace(/[*_#>`~]/g, '')
-    const u = new SpeechSynthesisUtterance(clean); u.lang = 'en-US'; window.speechSynthesis.cancel(); window.speechSynthesis.speak(u)
+    // Some browser voices are spoken by a server; only a voice on this device may read a health answer aloud.
+    const voice = window.speechSynthesis.getVoices().find((v) => v.localService && v.lang.startsWith('en'))
+    if (!voice) { setError('This device has no voice of its own, so the answer is not read aloud.'); return }
+    const u = new SpeechSynthesisUtterance(text.replace(/[*_#>`~]/g, ''))
+    u.voice = voice; u.lang = voice.lang
+    window.speechSynthesis.cancel(); window.speechSynthesis.speak(u)
   }
 
   function toggleMic() {
     if (listening) { speechRef.current?.stop(); return }
     setError('')
     const lang = getLang()
-    // A clinician's chat can carry a patient's voice, so it may only be recognized on this device.
-    const deviceOnly = state.account?.role !== 'pasien' || modeRumahSakit()
-    speechRef.current = startSpeech({ lang: speechLanguage(lang), deviceOnly }, {
-      onText: (text) => setInput((p) => (p ? `${p} ${text}` : text)),
+    speechRef.current = startSpeech({ lang: speechLanguage(lang) }, {
+      onText: (text) => setInput((p) => (p ? `${p} ${text}` : text).slice(0, MAX_SPOKEN_CHARS)),
       onState: (next) => setListening(next !== 'stopped'),
       onProblem: (problem) => setError(speechMessage(problem, lang)),
     })
@@ -283,28 +304,33 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
 
   async function analyzeImage(file?: File) {
     if (!file) return; setShowAttach(false); setAnalyzing(true); setError('')
+    const scope = askScope
     try {
       const dataUrl = await readAsDataUrl(await compressImage(file, 1280, 0.85))
+      if (!stillFor(scope)) return
       setChat(activePatient.id, [...messages, { id: uid(), role: 'user', content: uploadChatLine('image', file.type), at: new Date().toISOString() }])
       const r = await api.aiVision(dataUrl, 'Describe visible structures in this medical teaching image for education only. Describe only visible/objective features. Do not diagnose, stage, measure lesions, give a differential, or give treatment advice. Do not invent palpation findings, vital signs, laboratory values, lymph-node findings, or other unseen data. If the image is unclear, say so.')
-      setChat(activePatient.id, (state.chats[activePatient.id] ?? messages).concat({ id: uid(), role: 'assistant', content: `🖼️ **Image description (educational draft)**\n\n${r.text}\n\n_Technical output — not clinician-reviewed or clinically validated._`, at: new Date().toISOString() }))
-    } catch { setError('Failed to analyze the image.') } finally { setAnalyzing(false) }
+      addAnswer(scope, `🖼️ **Image description (educational draft)**\n\n${r.text}\n\n_Technical output — not clinician-reviewed or clinically validated._`)
+    } catch { if (stillFor(scope)) setError('Failed to analyze the image.') } finally { setAnalyzing(false) }
   }
 
   async function uploadFile(file?: File) {
     if (!file) return; setShowAttach(false); setAnalyzing(true); setError('')
+    const scope = askScope
     try {
       const dataUrl = await readAsDataUrl(file)
+      if (!stillFor(scope)) return
       setChat(activePatient.id, [...messages, { id: uid(), role: 'user', content: uploadChatLine('file', file.type), at: new Date().toISOString() }])
       const r = await api.aiVision(dataUrl, uploadVisionPrompt(file.type))
-      setChat(activePatient.id, (state.chats[activePatient.id] ?? messages).concat({ id: uid(), role: 'assistant', content: fileAnalysisMessage(r.text), at: new Date().toISOString() }))
-    } catch { setError('Failed to analyze the file.') } finally { setAnalyzing(false) }
+      addAnswer(scope, fileAnalysisMessage(r.text))
+    } catch { if (stillFor(scope)) setError('Failed to analyze the file.') } finally { setAnalyzing(false) }
   }
 
   const consultKeyRef = useRef<{ sig: string; key: string } | null>(null)
   async function deepConsult() {
     if (consulting || messages.length === 0) return
     setConsulting(true); setError(''); setTopup(false)
+    const scope = askScope
     const payload = messages.map((m) => ({ role: m.role, content: m.content }))
     const sig = JSON.stringify(payload)
     let idemKey = consultKeyRef.current?.sig === sig ? consultKeyRef.current.key : ''
@@ -317,9 +343,9 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
     try {
       const r = await api.aiConsult(payload, idemKey)
       consultKeyRef.current = null
-      store.syncWalletBalance(r.balance)
-      setChat(activePatient.id, [...messages, { id: uid(), role: 'assistant', content: `🩺 **In-Depth Consultation** _(−${r.charged} PNC · ${r.balance} remaining)_\n\n${r.text}`, at: new Date().toISOString() }])
+      if (addAnswer(scope, `🩺 **In-Depth Consultation** _(−${r.charged} PNC · ${r.balance} remaining)_\n\n${r.text}`)) store.syncWalletBalance(r.balance)
     } catch (e) {
+      if (!stillFor(scope)) return
       const m = String(e instanceof Error ? e.message : e)
       if (m.includes('insufficient_balance')) { consultKeyRef.current = null; setTopup(true) }
       else if (m.includes('consult_in_progress')) setError('An in-depth consultation is already in progress. Please wait a moment.')
@@ -332,8 +358,9 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
     const text = input.trim(); if (!text || busy) return; setError('')
     const userMsg: ChatMessage = { id: uid(), role: 'user', content: text, at: new Date().toISOString() }
     const next = [...messages, userMsg]; setChat(activePatient.id, next); setInput(''); setBusy(true)
-    try { const reply = await sendChat(state.settings, next, ctxOf(store)); setChat(activePatient.id, [...next, { id: uid(), role: 'assistant', content: reply, at: new Date().toISOString() }]); speak(reply) }
-    catch (e) { setError(e instanceof Error ? e.message : 'Failed to reach the AI.') } finally { setBusy(false) }
+    const scope = askScope
+    try { const reply = await sendChat(state.settings, next, ctxOf(store)); if (addAnswer(scope, reply)) speak(reply) }
+    catch (e) { if (stillFor(scope)) setError(e instanceof Error ? e.message : 'Failed to reach the AI.') } finally { setBusy(false) }
   }
 
   async function regenerate() {
@@ -342,18 +369,27 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
     if (lastAiIdx === -1) return
     const cutAt = messages.length - 1 - lastAiIdx; const context = messages.slice(0, cutAt)
     setChat(activePatient.id, context); setBusy(true); setError('')
-    try { const reply = await sendChat(state.settings, context, ctxOf(store)); setChat(activePatient.id, [...context, { id: uid(), role: 'assistant', content: reply, at: new Date().toISOString() }]); speak(reply) }
-    catch (e) { setError(e instanceof Error ? e.message : 'Failed to reach the AI.') } finally { setBusy(false) }
+    const scope = askScope
+    try { const reply = await sendChat(state.settings, context, ctxOf(store)); if (addAnswer(scope, reply)) speak(reply) }
+    catch (e) { if (stillFor(scope)) setError(e instanceof Error ? e.message : 'Failed to reach the AI.') } finally { setBusy(false) }
   }
 
   async function makeDraft() {
-    if (drafting) return; setError(''); setDrafting(true)
+    if (drafting) return; setError('')
+    const scope = askScope
+    const signed = () => Boolean(open.current.records[activePatient.id]?.signedAt)
+    if (signed()) { setError(SIGNED_RECORD); return }
+    setDrafting(true)
     try {
       const d = await draftEMR(state.settings, messages, ctxOf(store)); const now = new Date().toISOString()
+      if (!stillFor(scope)) return
+      if (signed()) { setError(SIGNED_RECORD); return }
       const plan: PlanItem[] = d.draftPlan.map((pi) => ({ id: uid(), category: pi.category as PlanItem['category'], text: pi.text, source: 'AI', status: 'usulan' }))
-      const existing = state.records[activePatient.id]
+      const existing = open.current.records[activePatient.id]
+      // An open note keeps every word a person wrote; the draft only fills what is empty or was AI before.
+      if (existing) { saveRecord(mergeConsultDraft(existing, d, MISSING_CLINICAL_DATA, now, uid).record); nav('/emr'); return }
       const record: EMRRecord = {
-        id: existing?.id ?? uid(), patientId: activePatient.id, createdAt: existing?.createdAt ?? now, updatedAt: now,
+        id: uid(), patientId: activePatient.id, createdAt: now, updatedAt: now,
         anamnesis: {
           keluhanUtama: d.keluhanUtama,
           rps: d.rps,
@@ -367,7 +403,7 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
           riwayatImunisasi: d.riwayatImunisasi,
           riwayatSosialEkonomi: d.riwayatSosialEkonomi,
         },
-        physicalExam: existing?.physicalExam ?? {
+        physicalExam: {
           general: '', vitalsNote: '', perSystem: '', doctorVerified: false,
         },
         aiExamDraft: {
@@ -376,7 +412,7 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
         },
         // Every AI-written field stays provenance-tagged as AI until a clinician
         // edits/verifies it; missing history is explicit rather than silently blank.
-        asalIsian: { ...(existing?.asalIsian ?? {}),
+        asalIsian: {
           ...Object.fromEntries([
             'keluhanUtama', 'rps', 'rpd', 'rpk', 'riwayatKehamilan',
             'riwayatPengobatan', 'riwayatAlergi', 'riwayatTumbuhKembang',
@@ -428,7 +464,7 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
   function loadSession(session: ChatSession) { setChat(activePatient.id, session.messages); setShowHistory(false) }
   function deleteSession(sid: string, e: React.MouseEvent) { e.stopPropagation(); const updated = getHistory(activePatient.id).filter(s => s.id !== sid); saveHistory(activePatient.id, updated); setHistory(updated) }
 
-  const keyed = aiAvailable()
+  const keyed = clinicalAi === true
   const lastMsgIsAi = messages.length > 0 && messages[messages.length - 1].role === 'assistant'
 
   return (
@@ -438,6 +474,12 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
         <span><b>Important:</b> This AI is <b>educational &amp; supportive</b>, not a replacement for a doctor. In an emergency, use <b>Emergency SOS</b> immediately.</span>
       </div>
       <BatasKlaimKesehatan permukaan="care.ai-chat" />
+      {clinicalAi === false && (
+        <p role="status" data-clinical-ai-off style={{ margin: 0, padding: '12px 16px', borderRadius: 16, background: '#0b1016', color: '#fff', fontSize: 16, lineHeight: 1.5 }}>
+          {tr('AI answers are off. What you tell us about your health is not sent to outside AI companies.')}{' '}
+          <Link to="/consult" style={{ color: '#93c5fd', textDecoration: 'underline' }}>{tr('Ask a doctor')}</Link>
+        </p>
+      )}
       {topup && (
         <div className="flex items-center justify-between gap-2 rounded-2xl border border-accent/30 bg-accent/5 px-4 py-3 text-sm">
           <span className="text-accent">Insufficient PNC balance ({price} PNC).</span>
@@ -466,13 +508,13 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
             <Badge tone={keyed ? 'brand' : 'high'}>{keyed ? 'AI Active' : 'AI Limited'}</Badge>
             <Button variant="outline" onClick={startNewChat} disabled={messages.length === 0}>➕ New Chat</Button>
             {!rs && <Button variant="outline" onClick={exportChat} disabled={messages.length === 0}>📥 Export</Button>}
-            {backendEnabled && (
+            {keyed && (
               <Button variant="outline" onClick={deepConsult} disabled={consulting || messages.length === 0}>
                 <IconSparkle size={16} />{consulting ? 'Analyzing…' : `${price} PNC`}
               </Button>
             )}
             {store.account?.role === 'dokter' ? (
-              <Button onClick={makeDraft} disabled={drafting || messages.length === 0}>
+              <Button onClick={makeDraft} disabled={!keyed || drafting || messages.length === 0}>
                 <IconSparkle size={16} />{drafting ? 'Composing…' : 'Compose AI-EMR Draft'}
               </Button>
             ) : (
