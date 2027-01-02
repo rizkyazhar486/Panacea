@@ -15,6 +15,7 @@ try {
   await page.goto(origin, { waitUntil: 'domcontentloaded' })
   await page.evaluate(s => {
     localStorage.clear()
+    localStorage.setItem('panacea.simpleStart.v1', '0')
     localStorage.setItem('panaceamed.session.v1', JSON.stringify(s))
     localStorage.setItem('panacea_onboarded_v1', '1')
     localStorage.setItem('panacea_assessment_prompt_v1', '1')
