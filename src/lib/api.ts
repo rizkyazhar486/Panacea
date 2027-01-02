@@ -104,7 +104,7 @@ export interface MarketQuote {
 
 import type { Role, Account, Patient, VitalSign, SupportiveResult, EMRRecord, EducationSheet, MedReminder } from './types'
 
-import { galatDariRespons } from './galatApi'
+import { galatDariRespons, SesiBerubah } from './galatApi'
 import { resolveApiOrigin } from '../domains/identity/apiOrigin'
 export { GalatApi, galatDariRespons } from './galatApi'
 
@@ -230,8 +230,11 @@ let authToken: string | null = (() => {
   }
 })()
 let authGeneration = 0
-/** Berubah pada tiap login/logout; dipakai pengirim antrean untuk berhenti saat akun berganti. */
-export const penandaLogin = () => authGeneration
+const authSessionListeners = new Set<() => void>()
+export function subscribeAuthSessionChanges(listener: () => void): () => void {
+  authSessionListeners.add(listener)
+  return () => { authSessionListeners.delete(listener) }
+}
 export function setAuthToken(token: string | null) {
   authGeneration += 1
   authToken = token
@@ -241,6 +244,7 @@ export function setAuthToken(token: string | null) {
   } catch {
     /* ignore */
   }
+  for (const listener of authSessionListeners) { try { listener() } catch { /* independent UI observer */ } }
 }
 
 // A tab must never send its old bearer under a replacement remembered login.
@@ -248,17 +252,59 @@ export function setAuthToken(token: string | null) {
 function requestIdentity(): string {
   try {
     const rememberedToken = localStorage.getItem(TOKEN_KEY)
-    if (rememberedToken !== authToken) throw new Error('Session changed; reload before retrying.')
+    if (rememberedToken !== authToken) throw new SesiBerubah('Session changed; reload before retrying.')
     return JSON.stringify([authGeneration, authToken, localStorage.getItem('panaceamed.session.v1')])
   } catch {
-    throw new Error('Session changed or unavailable; reload before retrying.')
+    throw new SesiBerubah('Session changed or unavailable; reload before retrying.')
+  }
+}
+
+/**
+ * Ikat pengiriman yang ditunda ke sesi `akun` SAAT INI. Token dibaca saat permintaan berangkat, jadi antrean milik dokter A
+ * yang baru mendapat giliran setelah dokter B masuk akan berangkat dengan token B. Panggil hasilnya tepat sebelum setiap
+ * permintaan; ia melempar SesiBerubah (sementara, tulisan tetap diantre) bila sesinya bukan lagi sesi itu.
+ */
+export function ikatSesi(akun: string | undefined): () => void {
+  const identitasAkun = () => {
+    const identitas = requestIdentity()
+    let masuk: unknown
+    try { masuk = JSON.parse(localStorage.getItem('panaceamed.session.v1') ?? 'null')?.account?.id } catch { /* tidak terbaca: bukan sesi akun ini */ }
+    if (!akun || masuk !== akun) throw new SesiBerubah('Another account is signed in; this change waits for its author.')
+    return identitas
+  }
+  let awal: string | null = null
+  try { awal = identitasAkun() } catch { /* sesi sudah berganti: pengiriman ini tidak pernah berangkat */ }
+  return () => {
+    if (identitasAkun() !== awal) throw new SesiBerubah('Session changed; this change waits for its author.')
+  }
+}
+
+/** Pengirim antrean yang terikat ke sesi penulisnya: sesi diikat sekarang dan diperiksa tepat sebelum setiap kiriman. */
+export function kirimDalamSesi<A, H>(akun: string | undefined, kirim: (a: A) => Promise<H>): (a: A) => Promise<H> {
+  const pastikanSesi = ikatSesi(akun)
+  let terverifikasi = false
+  return async (a) => {
+    pastikanSesi()
+    if (!terverifikasi) {
+      // Local account/token metadata alone is not proof of the server principal.
+      // An unavailable identity check must keep the clinical write pending, not
+      // classify its clinical contents as rejected or attribute it to another account.
+      try {
+        const principal = await api.me()
+        pastikanSesi()
+        if (!akun || principal.id !== akun) throw new SesiBerubah('Server account does not match the clinical author.')
+        terverifikasi = true
+      } catch { throw new SesiBerubah('Clinical author could not be verified; the change waits for its author.') }
+    }
+    pastikanSesi()
+    return kirim(a)
   }
 }
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const identity = requestIdentity()
   const ensureCurrent = () => {
-    if (requestIdentity() !== identity) throw new Error('Session changed; reload before retrying.')
+    if (requestIdentity() !== identity) throw new SesiBerubah('Session changed; reload before retrying.')
   }
   const publicConsult = path.startsWith('/api/visual-consult/shared/')
   const res = await fetch(API + path, {
