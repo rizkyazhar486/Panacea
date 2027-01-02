@@ -1,7 +1,8 @@
+import { isValidIsoTimestamp } from "../../../shared/kernel/isoTimestamp.ts";
 import { generatePanaceaLhidEnvelope, buildFhirBundleForSepsisCare, computeRealSha256Hex } from "../model/downstreamHilirisasiFhirPacsBridge.ts";
 
 export class CanonicalLongitudinalClinicalStore {
-  private readonly byKey = new Map<string, Record<string, unknown>>();
+  private readonly byKey = new Map<string, { digest: string; record: Record<string, unknown> }>();
   private readonly byLhid = new Map<string, Array<Record<string, unknown>>>();
 
   public executeEncounterToLongitudinalHistory(req: {
@@ -15,18 +16,36 @@ export class CanonicalLongitudinalClinicalStore {
     readonly observedMapMmHg: number | null;
     readonly authorizeCarePlanOrder: boolean;
   }) {
+    if (typeof req.encounterId !== "string" || !req.encounterId.trim() ||
+        typeof req.actorId !== "string" || !req.actorId.trim() ||
+        !isValidIsoTimestamp(req.timestampIso)) {
+      throw new Error("INVALID_ENCOUNTER: Missing identity or timestamp with timezone.");
+    }
+    if (!["ATTENDING_PHYSICIAN", "RESIDENT_PHYSICIAN", "CLINICAL_CLERK_UNSUPERVISED"].includes(req.actorRole) ||
+        typeof req.authorizeCarePlanOrder !== "boolean") {
+      throw new Error("UNAUTHORIZED_CLINICAL_ACTION: Invalid author role or authorization flag.");
+    }
     if (req.authorizeCarePlanOrder && req.actorRole === "CLINICAL_CLERK_UNSUPERVISED") {
       throw new Error("UNAUTHORIZED_CLINICAL_ACTION: Unsupervised clinical clerk cannot authorize active clinical orders.");
     }
     const lhid = generatePanaceaLhidEnvelope({
       canonicalPatientId: req.canonicalPatientId,
       hmacSecretKey: req.hmacSecretKey,
-      clinicalPayload: { encounterId: req.encounterId, observedLactateMmolL: req.observedLactateMmolL, observedMapMmHg: req.observedMapMmHg },
+      clinicalPayload: {
+        encounterId: req.encounterId, observedLactateMmolL: req.observedLactateMmolL,
+        observedMapMmHg: req.observedMapMmHg, actorId: req.actorId,
+        actorRole: req.actorRole, authorizedOrder: req.authorizeCarePlanOrder
+      },
       issuedAtIso: req.timestampIso
     });
-    const key = lhid.publicLongitudinalId + "::" + req.encounterId + "::" + lhid.payloadSha256Digest;
-    const existing = this.byKey.get(key);
-    if (existing) return { ...existing, idempotentReplay: true as const };
+    // A repeated measurement at a later instant is a new event. Corrections at
+    // the same instant require reconciliation, even when only the author changed.
+    // Date.parse discards sub-millisecond precision. Preserve those digits
+    // while treating timezone aliases and trailing fractional zeros alike.
+    const fraction = req.timestampIso.match(/\.(\d+)/)?.[1] ?? "";
+    const key = computeRealSha256Hex(JSON.stringify([
+      lhid.publicLongitudinalId, req.encounterId, Date.parse(req.timestampIso), fraction.padEnd(9, "0").slice(3)
+    ]));
 
     const fhirBundle = buildFhirBundleForSepsisCare({
       canonicalPatientId: req.canonicalPatientId,
@@ -38,6 +57,13 @@ export class CanonicalLongitudinalClinicalStore {
       clinicianAuthorizedCarePlan: req.authorizeCarePlanOrder
     });
 
+    const existing = this.byKey.get(key);
+    if (existing) {
+      if (existing.digest !== lhid.payloadSha256Digest) {
+        throw new Error("RECONCILIATION_REQUIRED: Conflicting encounter event.");
+      }
+      return { ...structuredClone(existing.record), idempotentReplay: true as const };
+    }
     const rec = {
       idempotencyKey: key,
       idempotentReplay: false as const,
@@ -52,15 +78,15 @@ export class CanonicalLongitudinalClinicalStore {
         bundleSha256: computeRealSha256Hex(JSON.stringify(fhirBundle))
       }
     };
-    this.byKey.set(key, rec);
+    this.byKey.set(key, { digest: lhid.payloadSha256Digest, record: rec });
     const list = this.byLhid.get(lhid.publicLongitudinalId) ?? [];
     list.push(rec);
     this.byLhid.set(lhid.publicLongitudinalId, list);
-    return rec;
+    return structuredClone(rec);
   }
 
   public getLongitudinalHistory(publicLhid: string) {
-    return this.byLhid.get(publicLhid) ?? [];
+    return structuredClone(this.byLhid.get(publicLhid) ?? []);
   }
 }
 
