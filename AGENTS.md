@@ -11,12 +11,28 @@
 
 ## One OS, one repository, no duplicate work (owner, 2027-01-02)
 
-Claude, ChatGPT/Codex, Gemini and every other agent build the same unified, simple system in this repository.
+Claude, ChatGPT (including Astra and Codex), Gemini and every other agent build one unified, simple system in this repository. Work that already exists is never done again.
 
-1. **Look before you build.** Search `main`, the open pull requests and the feature catalog for the same capability first. If it exists, improve it in place. Never add a second page, engine or store for the same job.
-2. **Work on GitHub.** Commit to a branch here and let CI build and test. Do not keep clones, worktrees, builds or unsent commits on the owner's laptop. Use local storage only while GitHub is at its limit; afterwards move the work here and delete the local copy once the commit is confirmed on GitHub.
-3. **Say what you are working on.** Open a draft pull request at the start, so no other agent does the same work.
-4. **This repository is public.** Never upload secrets, patient data or assets without a clear licence.
+**Before you write anything**, run these three checks and put the result in your pull request:
+
+```sh
+git fetch origin && git grep -il "<capability>" origin/main -- src server scripts   # already in main?
+gh pr list --state all --search "<capability>"                                      # open, merged or closed already?
+grep -i "<capability>" docs/governance/TASK_BOARD.md                                # claimed by another agent?
+```
+
+| What you find | What you do |
+|---|---|
+| It is in `main` | Improve it in place. Do not add a second page, engine, store or test for the same job. |
+| It is in an open pull request | Continue or review that one. Do not start a parallel version. |
+| It was closed as superseded | Use what replaced it. |
+| Nothing | Open a draft pull request first, so others can see it is taken. Then build. |
+
+**While you work**
+
+1. Work on GitHub: commit to a branch here and let CI build and test. Keep no clones, worktrees, builds or unsent commits on the owner's laptop. Local storage is only for when GitHub is at its limit; afterwards move the work here and delete the local copy once its commit is confirmed on GitHub.
+2. If you find two things that do the same job, keep the better one, move what is missing into it, and delete the other in the same pull request.
+3. This repository is public. Never upload secrets, patient data or assets without a clear licence.
 
 ## Frontier biomedical discovery directive — mandatory (owner, 2026-10-13)
 
