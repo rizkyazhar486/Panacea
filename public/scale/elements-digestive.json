@@ -1,0 +1,51 @@
+{
+  "schema": "panacea.scale.elements.v1",
+  "system": "digestive",
+  "label": "Digestive",
+  "licence": "Public domain / CC0 1.0 reference data (PubChem/NIST) with cited literature",
+  "evidenceClass": "reference-elemental-context",
+  "limitation": "Reference physiological elemental context from PubChem/NIST reference data and cited literature — NOT a patient serum electrolyte measurement.",
+  "reference": "Engevik AC et al., Physiol Rev 2020 (PMID 31670611); Kalra A et al., StatPearls (PMID 30571059)",
+  "elements": [
+    {
+      "symbol": "H",
+      "atomicNumber": 1,
+      "name": "Hydrogen",
+      "standardWeight": 1.008,
+      "cpkColor": "#FFFFFF",
+      "state": "H+ (proton)",
+      "coordinatingContext": "Gastric parietal-cell H+/K+-ATPase",
+      "physiologicalRole": "Sustains luminal gastric acidity (pH ~1–2) for pepsin activation (Engevik AC et al., PMID 31670611)."
+    },
+    {
+      "symbol": "Cl",
+      "atomicNumber": 17,
+      "name": "Chlorine",
+      "standardWeight": 35.45,
+      "cpkColor": "#1FF01F",
+      "state": "Cl- (ion)",
+      "coordinatingContext": "Gastric apical Cl- secretion & bile",
+      "physiologicalRole": "Pairs with H+ secretion to form gastric HCl."
+    },
+    {
+      "symbol": "P",
+      "atomicNumber": 15,
+      "name": "Phosphorus",
+      "standardWeight": 30.973762,
+      "cpkColor": "#FF8000",
+      "state": "PO4^3- / ATP",
+      "coordinatingContext": "Hepatocyte oxidative metabolism",
+      "physiologicalRole": "Drives energy storage, gluconeogenesis, and bile transport."
+    },
+    {
+      "symbol": "Zn",
+      "atomicNumber": 30,
+      "name": "Zinc",
+      "standardWeight": 65.4,
+      "cpkColor": "#7D80B0",
+      "state": "Zn2+ (cofactor)",
+      "coordinatingContext": "Pancreatic/hepatic metalloenzymes (HNF4a, ADH)",
+      "physiologicalRole": "Stabilizes catalytic sites and zinc-finger DNA binding (Lu P et al., PMID 18829458)."
+    }
+  ]
+}

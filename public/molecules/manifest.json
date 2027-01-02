@@ -7,14 +7,29 @@
       "cid": 5793,
       "title": "D-Glucose",
       "conformer": "glucose.sdf",
-      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/5793/SDF?record_type=3d"
+      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/5793/SDF?record_type=3d",
+      "physiologicalPh74": {
+        "source": "EBI ChEBI 2.0 API (verified 2026-12-29)",
+        "chebiId": "CHEBI:4167",
+        "species": "D-glucopyranose (neutral)",
+        "netCharge": 0,
+        "formula": "C6H12O6"
+      }
     },
     "pyruvate": {
       "query": "pyruvate",
       "cid": 107735,
       "title": "Pyruvate",
       "conformer": "pyruvate.sdf",
-      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/107735/SDF?record_type=3d"
+      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/107735/SDF?record_type=3d",
+      "physiologicalPh74": {
+        "source": "EBI ChEBI 2.0 API (verified 2026-12-29)",
+        "chebiId": "CHEBI:15361",
+        "species": "pyruvate(1⁻)",
+        "netCharge": -1,
+        "formula": "C3H3O3",
+        "note": "Deprotonated carboxylate anion at pH 7.4; shipped PubChem 3D SDF is already pyruvate(1⁻) (C3H3O3⁻, M CHG −1)."
+      }
     },
     "acetyl-coa": {
       "query": "acetyl-CoA",
@@ -27,14 +42,30 @@
       "cid": 5893,
       "title": "Nadide (JAN/USAN/INN)",
       "conformer": "nad-plus.sdf",
-      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/5893/SDF?record_type=3d"
+      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/5893/SDF?record_type=3d",
+      "physiologicalPh74": {
+        "source": "EBI ChEBI 2.0 API (verified 2026-12-29)",
+        "chebiId": "CHEBI:57540",
+        "species": "NAD(1⁻)",
+        "netCharge": -1,
+        "formula": "C21H26N7O14P2",
+        "note": "Net −1 at pH 7.4 (+1 nicotinamide, −2 pyrophosphate); shipped PubChem 3D SDF is C21H28N7O14P2⁺ (M CHG +1, protonated pyrophosphate)."
+      }
     },
     "nadh": {
       "query": 439153,
       "cid": 439153,
       "title": "Nadh",
       "conformer": "nadh.sdf",
-      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/439153/SDF?record_type=3d"
+      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/439153/SDF?record_type=3d",
+      "physiologicalPh74": {
+        "source": "EBI ChEBI 2.0 API (verified 2026-12-29)",
+        "chebiId": "CHEBI:57945",
+        "species": "NADH(2⁻)",
+        "netCharge": -2,
+        "formula": "C21H27N7O14P2",
+        "note": "Net −2 at pH 7.4 (neutral dihydropyridine, −2 pyrophosphate)."
+      }
     },
     "fad": {
       "query": "flavin adenine dinucleotide",
@@ -53,140 +84,311 @@
       "cid": 6022,
       "title": "5'-Adp",
       "conformer": "adp.sdf",
-      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/6022/SDF?record_type=3d"
+      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/6022/SDF?record_type=3d",
+      "physiologicalPh74": {
+        "source": "EBI ChEBI 2.0 API (verified 2026-12-29)",
+        "chebiId": "CHEBI:456216",
+        "species": "ADP(3⁻)",
+        "netCharge": -3,
+        "formula": "C10H12N5O10P2",
+        "note": "Dominant cytosolic polyanion at pH 7.4 (Mg·ADP⁻ / ADP³⁻); 3D SDF is neutral vacuum conformer."
+      }
     },
     "atp": {
       "query": 5957,
       "cid": 5957,
       "title": "5'-Atp",
       "conformer": "atp.sdf",
-      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/5957/SDF?record_type=3d"
+      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/5957/SDF?record_type=3d",
+      "physiologicalPh74": {
+        "source": "EBI ChEBI 2.0 API (verified 2026-12-29)",
+        "chebiId": "CHEBI:30616",
+        "species": "ATP(4⁻)",
+        "netCharge": -4,
+        "formula": "C10H12N5O13P3",
+        "note": "Dominant cytosolic Mg²⁺-complexed/free polyanion at pH 7.4 (Mg·ATP²⁻ / ATP⁴⁻); 3D SDF is neutral vacuum conformer."
+      }
     },
     "oxygen": {
       "query": "oxygen",
       "cid": 977,
       "title": "Oxygen",
       "conformer": "oxygen.sdf",
-      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/977/SDF?record_type=3d"
+      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/977/SDF?record_type=3d",
+      "physiologicalPh74": {
+        "source": "EBI ChEBI 2.0 API (verified 2026-12-29)",
+        "chebiId": "CHEBI:15379",
+        "species": "dioxygen (neutral)",
+        "netCharge": 0,
+        "formula": "O2"
+      }
     },
     "co2": {
       "query": "carbon dioxide",
       "cid": 280,
       "title": "Carbon Dioxide",
       "conformer": "co2.sdf",
-      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/280/SDF?record_type=3d"
+      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/280/SDF?record_type=3d",
+      "physiologicalPh74": {
+        "source": "EBI ChEBI 2.0 API (verified 2026-12-29)",
+        "chebiId": "CHEBI:16526",
+        "species": "carbon dioxide (neutral)",
+        "netCharge": 0,
+        "formula": "CO2",
+        "note": "Dissolved CO2 equilibrates with H2CO3 / HCO3⁻ (~95% bicarbonate at arterial pH 7.4, Henderson-Hasselbalch pKa 6.1, ~20:1)."
+      }
     },
     "lactate": {
       "query": 107689,
       "cid": 107689,
       "title": "L-Lactic Acid",
       "conformer": "lactate.sdf",
-      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/107689/SDF?record_type=3d"
+      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/107689/SDF?record_type=3d",
+      "physiologicalPh74": {
+        "source": "EBI ChEBI 2.0 API (verified 2026-12-29)",
+        "chebiId": "CHEBI:16651",
+        "species": "(S)-lactate(1⁻)",
+        "netCharge": -1,
+        "formula": "C3H5O3",
+        "note": "Deprotonated L-lactate anion at pH 7.4 (pKa ~3.86); 3D SDF is neutral vacuum lactic acid."
+      }
     },
     "citrate": {
       "query": 311,
       "cid": 311,
       "title": "Citric Acid",
       "conformer": "citrate.sdf",
-      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/311/SDF?record_type=3d"
+      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/311/SDF?record_type=3d",
+      "physiologicalPh74": {
+        "source": "EBI ChEBI 2.0 API (verified 2026-12-29)",
+        "chebiId": "CHEBI:16947",
+        "species": "citrate(3⁻)",
+        "netCharge": -3,
+        "formula": "C6H5O7",
+        "note": "Triply deprotonated tricarboxylate at pH 7.4; 3D SDF is neutral vacuum citric acid."
+      }
     },
     "dopamine": {
       "query": 681,
       "cid": 681,
       "title": "Dopamine",
       "conformer": "dopamine.sdf",
-      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/681/SDF?record_type=3d"
+      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/681/SDF?record_type=3d",
+      "physiologicalPh74": {
+        "source": "EBI ChEBI 2.0 API (verified 2026-12-29)",
+        "chebiId": "CHEBI:59905",
+        "species": "dopaminium(1+)",
+        "netCharge": 1,
+        "formula": "C8H12NO2",
+        "note": "Protonated primary amine cation at pH 7.4; 3D SDF is neutral vacuum conformer."
+      }
     },
     "serotonin": {
       "query": 5202,
       "cid": 5202,
       "title": "Serotonin",
       "conformer": "serotonin.sdf",
-      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/5202/SDF?record_type=3d"
+      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/5202/SDF?record_type=3d",
+      "physiologicalPh74": {
+        "source": "EBI ChEBI 2.0 API (verified 2026-12-29)",
+        "chebiId": "CHEBI:350546",
+        "species": "serotonin(1+)",
+        "netCharge": 1,
+        "formula": "C10H13N2O",
+        "note": "Protonated primary amine cation at pH 7.4; 3D SDF is neutral vacuum conformer."
+      }
     },
     "acetylcholine": {
       "query": 187,
       "cid": 187,
       "title": "Acetylcholine",
       "conformer": "acetylcholine.sdf",
-      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/187/SDF?record_type=3d"
+      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/187/SDF?record_type=3d",
+      "physiologicalPh74": {
+        "source": "EBI ChEBI 2.0 API (verified 2026-12-29)",
+        "chebiId": "CHEBI:15355",
+        "species": "acetylcholine(1+)",
+        "netCharge": 1,
+        "formula": "C7H16NO2",
+        "note": "Permanent quaternary ammonium cation (pH-independent)."
+      }
     },
     "epinephrine": {
       "query": 5816,
       "cid": 5816,
       "title": "Epinephrine",
       "conformer": "epinephrine.sdf",
-      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/5816/SDF?record_type=3d"
+      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/5816/SDF?record_type=3d",
+      "physiologicalPh74": {
+        "source": "EBI ChEBI 2.0 API (verified 2026-12-29)",
+        "chebiId": "CHEBI:71406",
+        "species": "(R)-adrenaline(1+)",
+        "netCharge": 1,
+        "formula": "C9H14NO3",
+        "note": "Protonated secondary amine cation at pH 7.4; 3D SDF is neutral vacuum conformer."
+      }
     },
     "norepinephrine": {
       "query": 439260,
       "cid": 439260,
       "title": "Norepinephrine",
       "conformer": "norepinephrine.sdf",
-      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/439260/SDF?record_type=3d"
+      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/439260/SDF?record_type=3d",
+      "physiologicalPh74": {
+        "source": "EBI ChEBI 2.0 API (verified 2026-12-29)",
+        "chebiId": "CHEBI:72587",
+        "species": "(R)-noradrenaline(1+)",
+        "netCharge": 1,
+        "formula": "C8H12NO3",
+        "note": "Protonated primary amine cation at pH 7.4; 3D SDF is neutral vacuum conformer."
+      }
     },
     "gaba": {
       "query": 119,
       "cid": 119,
       "title": "Gamma-Aminobutyric Acid",
       "conformer": "gaba.sdf",
-      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/119/SDF?record_type=3d"
+      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/119/SDF?record_type=3d",
+      "physiologicalPh74": {
+        "source": "EBI ChEBI 2.0 API (verified 2026-12-29)",
+        "chebiId": "CHEBI:59888",
+        "species": "GABA zwitterion (0)",
+        "netCharge": 0,
+        "formula": "C4H9NO2",
+        "note": "Predominant zwitterion (+NH3 / −COO⁻) at pH 7.4; 3D SDF is neutral vacuum conformer."
+      }
     },
     "glutamate": {
       "query": 33032,
       "cid": 33032,
       "title": "L-Glutamic Acid",
       "conformer": "glutamate.sdf",
-      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/33032/SDF?record_type=3d"
+      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/33032/SDF?record_type=3d",
+      "physiologicalPh74": {
+        "source": "EBI ChEBI 2.0 API (verified 2026-12-29)",
+        "chebiId": "CHEBI:29985",
+        "species": "L-glutamate(1⁻)",
+        "netCharge": -1,
+        "formula": "C5H8NO4",
+        "note": "Net −1 (+NH3, two −COO⁻) at pH 7.4; 3D SDF is neutral vacuum L-glutamic acid."
+      }
     },
     "histamine": {
       "query": 774,
       "cid": 774,
       "title": "Histamine",
       "conformer": "histamine.sdf",
-      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/774/SDF?record_type=3d"
+      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/774/SDF?record_type=3d",
+      "physiologicalPh74": {
+        "source": "EBI ChEBI 2.0 API (verified 2026-12-29)",
+        "chebiId": "CHEBI:58432",
+        "species": "histaminium(1+)",
+        "netCharge": 1,
+        "formula": "C5H10N3",
+        "note": "Monoprotonated aliphatic amine cation dominant at pH 7.4; 3D SDF is neutral vacuum conformer."
+      }
     },
     "cortisol": {
       "query": 5754,
       "cid": 5754,
       "title": "Cortisol",
       "conformer": "cortisol.sdf",
-      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/5754/SDF?record_type=3d"
+      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/5754/SDF?record_type=3d",
+      "physiologicalPh74": {
+        "source": "EBI ChEBI 2.0 API (verified 2026-12-29)",
+        "chebiId": "CHEBI:17650",
+        "species": "cortisol (neutral)",
+        "netCharge": 0,
+        "formula": "C21H30O5"
+      }
     },
     "estradiol": {
       "query": 5757,
       "cid": 5757,
       "title": "Estradiol",
       "conformer": "estradiol.sdf",
-      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/5757/SDF?record_type=3d"
+      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/5757/SDF?record_type=3d",
+      "physiologicalPh74": {
+        "source": "EBI ChEBI 2.0 API (verified 2026-12-29)",
+        "chebiId": "CHEBI:16469",
+        "species": "17β-estradiol (neutral)",
+        "netCharge": 0,
+        "formula": "C18H24O2"
+      }
     },
     "melatonin": {
       "query": 896,
       "cid": 896,
       "title": "Melatonin",
       "conformer": "melatonin.sdf",
-      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/896/SDF?record_type=3d"
+      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/896/SDF?record_type=3d",
+      "physiologicalPh74": {
+        "source": "EBI ChEBI 2.0 API (verified 2026-12-29)",
+        "chebiId": "CHEBI:16796",
+        "species": "melatonin (neutral)",
+        "netCharge": 0,
+        "formula": "C13H16N2O2"
+      }
     },
     "cholesterol": {
       "query": 5997,
       "cid": 5997,
       "title": "Cholesterol",
       "conformer": "cholesterol.sdf",
-      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/5997/SDF?record_type=3d"
+      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/5997/SDF?record_type=3d",
+      "physiologicalPh74": {
+        "source": "EBI ChEBI 2.0 API (verified 2026-12-29)",
+        "chebiId": "CHEBI:16113",
+        "species": "cholesterol (neutral)",
+        "netCharge": 0,
+        "formula": "C27H46O"
+      }
     },
     "retinal": {
       "query": 638015,
       "cid": 638015,
-      "title": "Retinal",
+      "title": "all-trans-Retinal",
       "conformer": "retinal.sdf",
-      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/638015/SDF?record_type=3d"
+      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/638015/SDF?record_type=3d",
+      "physiologicalPh74": {
+        "source": "EBI ChEBI 2.0 API (verified 2026-12-29)",
+        "chebiId": "CHEBI:17898",
+        "species": "all-trans-retinal (neutral)",
+        "netCharge": 0,
+        "formula": "C20H28O"
+      }
+    },
+    "retinal-11-cis": {
+      "query": 5280490,
+      "cid": 5280490,
+      "title": "11-cis-Retinal",
+      "conformer": "retinal-11-cis.sdf",
+      "fetchedAt": "2026-12-29T04:38:00Z",
+      "note": "Computed vacuum MMFF94 conformer (-OEChem-12292604383D); free neutral aldehyde (not protonated Lys296 Schiff base), IUPAC C11=C12 dihedral (SDF 1-based 16=17) = 0.00 deg, 12-s twist = -40.00 deg, 6-s = 40.00 deg.",
+      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/5280490/SDF?record_type=3d",
+      "physiologicalPh74": {
+        "source": "EBI ChEBI 2.0 API (verified 2026-12-29)",
+        "chebiId": "CHEBI:16066",
+        "species": "11-cis-retinal (neutral)",
+        "netCharge": 0,
+        "formula": "C20H28O",
+        "note": "Free neutral aldehyde; in dark-state rhodopsin forms a protonated Schiff base with Lys296."
+      }
     },
     "cholecalciferol": {
       "query": 5280795,
       "cid": 5280795,
       "title": "Vitamin D3",
       "conformer": "cholecalciferol.sdf",
-      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/5280795/SDF?record_type=3d"
+      "sourceUrl": "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/5280795/SDF?record_type=3d",
+      "physiologicalPh74": {
+        "source": "EBI ChEBI 2.0 API (verified 2026-12-29)",
+        "chebiId": "CHEBI:28940",
+        "species": "calciol / vitamin D3 (neutral)",
+        "netCharge": 0,
+        "formula": "C27H44O"
+      }
     }
-  }
+  },
+  "physiologicalPh74Source": "https://www.ebi.ac.uk/chebi/ (CC BY 4.0); verified 2026-12-29"
 }

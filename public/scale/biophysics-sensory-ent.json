@@ -1,0 +1,33 @@
+{
+  "schema": "panacea.scale.biophysics.v1",
+  "system": "sensory-ent",
+  "label": "Sensory / ENT",
+  "licence": "Factual reference spectroscopic/biophysical constants with cited literature",
+  "limitation": "Reference physical-chemistry / spectroscopic model grounded in cited experimental literature — NOT a measured patient quantum state.",
+  "title": "11-cis -> all-trans retinal photoisomerization in rhodopsin",
+  "mechanism": "Absorption of one visible photon (lambda_max ≈ 498 nm, ≈2.49 eV) promotes a conjugated polyene pi -> pi* excitation in 11-cis-retinal, triggering ultrafast (~200 fs) isomerization to all-trans-retinal and activating transducin signaling.",
+  "evidenceClass": "reference-spectroscopic-model",
+  "unit": "nm",
+  "bands": [
+    {
+      "state": "Rod rhodopsin (11-cis-retinal)",
+      "label": "Visible absorption peak",
+      "wavelengthNm": 498,
+      "energyEv": 2.49
+    },
+    {
+      "state": "Free retinal in ethanol",
+      "label": "Untuned UV absorption",
+      "wavelengthNm": 380,
+      "energyEv": 3.26
+    },
+    {
+      "state": "Bathorhodopsin (77 K trapped)",
+      "label": "Primary photoproduct (~200 fs)",
+      "wavelengthNm": 543,
+      "energyEv": 2.28,
+      "note": "543 nm measured at 77 K cryogenic trapping; room-temperature peak ≈535 nm"
+    }
+  ],
+  "citation": "Palczewski K et al., Science 2000 (PMID 10926528); Mannu GS, Neurosciences 2014 (PMID 25274585)"
+}

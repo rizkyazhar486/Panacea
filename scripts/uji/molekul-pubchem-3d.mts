@@ -28,6 +28,8 @@ const EXPECTED: Record<string, string> = {
   estradiol: 'C18H24O2',
   melatonin: 'C13H16N2O2',
   cholesterol: 'C27H46O',
+  retinal: 'C20H28O',
+  cholecalciferol: 'C27H44O',
 }
 
 for (const [id, formula] of Object.entries(EXPECTED)) {
@@ -70,4 +72,4 @@ assert.match(viewer, /space-filling/, 'Molecule3DViewer must support space-filli
 assert.match(viewer, /polarity-shell/, 'Molecule3DViewer must support Pauling electronegativity polarity-shell representation')
 assert.match(stage, /not a measured patient flux/)
 assert.match(stage, /must bind to verified chemical\/protein identifiers before they are rendered as source-backed 3D/)
-console.log('PubChem 3D conformers (22 verified molecules + IUPAC molar mass + polarity-shell): PASS')
+console.log('PubChem 3D conformers (24 verified molecules + IUPAC molar mass + polarity-shell): PASS')

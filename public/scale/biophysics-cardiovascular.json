@@ -1,0 +1,44 @@
+{
+  "schema": "panacea.scale.biophysics.v1",
+  "system": "cardiovascular",
+  "label": "Cardiovascular",
+  "licence": "Factual reference spectroscopic/biophysical constants with cited literature",
+  "limitation": "Reference physical-chemistry / spectroscopic model grounded in cited experimental literature — NOT a measured patient quantum state.",
+  "title": "Heme Fe(II) spin-state & optical absorption transitions (oximetry)",
+  "mechanism": "Oxygen binding converts high-spin Fe(II) deoxyhemoglobin (S = 2) to diamagnetic oxyhemoglobin (total S = 0; modeled in Weiss notation as an antiferromagnetically coupled open-shell singlet of Fe(III) S=1/2 and O2.- S=1/2), shifting porphyrin pi -> pi* Soret and Q-band absorption.",
+  "evidenceClass": "reference-spectroscopic-model",
+  "unit": "nm",
+  "bands": [
+    {
+      "state": "Deoxyhemoglobin (Hb)",
+      "label": "Soret peak",
+      "wavelengthNm": 430,
+      "energyEv": 2.88
+    },
+    {
+      "state": "Oxyhemoglobin (HbO2)",
+      "label": "Soret peak",
+      "wavelengthNm": 415,
+      "energyEv": 2.99
+    },
+    {
+      "state": "Deoxyhemoglobin (Hb)",
+      "label": "Q-band",
+      "wavelengthNm": 555,
+      "energyEv": 2.23
+    },
+    {
+      "state": "Oxyhemoglobin (HbO2)",
+      "label": "Q-band (beta)",
+      "wavelengthNm": 542,
+      "energyEv": 2.29
+    },
+    {
+      "state": "Oxyhemoglobin (HbO2)",
+      "label": "Q-band (alpha)",
+      "wavelengthNm": 577,
+      "energyEv": 2.15
+    }
+  ],
+  "citation": "Brunelle JA et al., Scand J Clin Lab Invest Suppl 1996 (PMID 8865420); Nitzan M et al., Sensors 2020 (PMID 32867184)"
+}

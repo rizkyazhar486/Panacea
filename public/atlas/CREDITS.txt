@@ -1,7 +1,7 @@
 Specialty anatomy modules
 =========================
 
-Twelve modules, 497 individually named structures, cut from:
+Twelve modules, 490 individually named structures (699+ total across 38 GLB files: 490 BP3D across 12 modules, 44 Z-Anatomy across 3 modules, 136 HRA-Female across 6 v1.2/v1.3 modules, 26 HRA-Male prostat, 2 standalone renal cortex meshes, 1 standalone HRA-Female v1.5 whole-body skin shell VH_F_skin, 3 unmodified HRA adult lymphoid/hematopoietic organs [lymph-node-male v1.4, tonsil-left-male v1.2, sternum-female v1.0], plus 10 additional HRA-Female v1.1-v1.4 reference organs), cut from:
 
   BodyParts3D 4.0
   (c) The Database Center for Life Science (DBCLS)
@@ -50,6 +50,8 @@ guess in an anatomical atlas is a lie that looks tidy.
     (see public/anatomy/CREDITS.txt).
 
   obgin    (Female pelvis)           HuBMAP HRA, CC BY 4.0
+  jantung-ruang, medula-spinalis, bilier, lutut, payudara — HuBMAP HRA VH_Female v1.2, CC BY 4.0
+  prostat  (Prostate zones)          HuBMAP HRA VH_Male v1.2, CC BY 4.0
 
     HuBMAP Consortium / Human Reference Atlas,
     CCF 3D Reference Object Library, VH_Female v1.2
@@ -85,3 +87,51 @@ SHA-256:
 Anatomy reference: https://openstax.org/books/anatomy-and-physiology-2e/pages/25-3-gross-anatomy-of-the-kidney
 The cortical meshes stay in their own coordinate space. No nephron geometry,
 no cross-reference registration, no patient reconstruction.
+
+COMPLETE 38-FILE INVENTORY (SHA-256 & AUTHORITATIVE SOURCE)
+============================================================
+BodyParts3D 4.0 (DBCLS, adult male, CC BY 4.0; separate coordinate space):
+  endokrin.glb     42961a5cd93b27252e6a13d5a34c7cd60954b5d847fc39afc3bb39fbfcb75496
+  gastro.glb       5d59144b5b2b6a84fe849e7f3d06f8c2707ae6ccd5f1f1acb9686c29f12a9f59
+  imunologi.glb    10aa6066cc095acafa419e86c7cd3417601a36a2dc4db2921c1a40b3c6299b5c  (7 nodes; lacks lymph nodes/tonsils/sternum)
+  kulit.glb        3bb1c2d2d17bd1c886802d3eb792c80e9e604bce44d4391359b135615dbbb069
+  mata.glb         85663166548c3e1de929dabafa43e75d8e5acb57eed619befd60366ee6241a5b
+  nefrologi.glb    51f1713db106b995cdea404a4763b4388fa5f2e8298bceccfece4ba1ab81a865
+  neurologi.glb    d9b2f01c19c394275ee2601da18a04dfa58ee9449e425000f7d292457b1faeb0
+  obstetri.glb     82eb47d3352c72f4f171fa035efdd318f8e33e8345b78867bd18a796a435a58c
+  ortopedi.glb     32e67ee9a6c41e4f66e863ea6af51ac4bdaef8da6924b66b7e251a4988b5c603
+  respirasi.glb    3a17e35c83146f10dd7cb675573a439754df4ff8f4f5cb10b4e41fcbd960c23c
+  tht.glb          969187af7b20043cab1847a696a4bdd72d7b7f06f10571054881e852ca48fae1
+  urogenital.glb   57b362a2d9ad68a4cd6db4890b0f9731ac4b0fa239f38ad9df6d1afff2d7d2a9
+
+Z-Anatomy (derived from BodyParts3D, CC BY-SA 4.0; separate coordinate space):
+  paru.glb         bbf2f32ec218422c58a27df941f4e5a00f5fdd5246bc56a5cb057f98811fdcf2
+  telinga.glb      cd7d6ca78ff8e3d4e7e215f85cb53c04747554318b6a5f46f426df45e7a5ed0d
+  tiroid.glb       7c85e9d8e73c1f6a01c7e1f85625bdde84acef74e8adbe6d4caf62e9294d81c9
+
+HuBMAP HRA 3D Reference Object Library (CC BY 4.0; separate coordinate space):
+  bilier.glb                   040d340021f6fe8791039de46f916af0737ceb87727958672f5cc1eff6a031f9  (VH_Female v1.2)
+  jantung-ruang.glb            fc0f9b9d07afb669e1196667fd3667e1295b68af61288a81b755e7d723b15260  (VH_Female v1.2)
+  kulit-hra-vh-female.glb      a632fab4059ea1374aa335bc001937ccf51a4f194e036e2ba9c639aae85b2945  (VH_Female v1.5, skin-female, UBERON:0002097, DOI 10.48539/hbm453.mvpl.398; creators Kristen Browne & Heidi Schlehlein; source https://cdn.humanatlas.io/digital-objects/ref-organ/skin-female/v1.5/assets/3d-vh-f-skin.glb sha256 b7dc8b3e5bae070f22f2619b10194b012a6f3cf930836d251828d5893e69594c; welded 133,350 verts -> 45,000 tris via scripts/bangun/ekstrak-kulit-hra.py; 1 clean node VH_F_skin, 0 template/unnamed/mirrored midline nodes)
+  lutut.glb                    7621453c4ace1ed0f7cb1aae23e84e8076aa4c58f4a7e9c17046898a811401cb  (VH_Female v1.2)
+  medula-spinalis.glb          afdeabb408fa523b19c18c572147781ced500806112257910f48c99c0fd6f875  (VH_Female v1.2; 29/31 segments, S5 & Co1 absent)
+  obgin.glb                    8a179203a45a1f890699a1b3f79b18d8a7d0334e519b0781fb2bdb5015ee3894  (VH_Female v1.2)
+  payudara.glb                 32c600dd134cfff21a1cc632c02a5e5810d5299eff8a2f7ed1e1b2da8badb757  (VH_Female v1.3)
+  prostat.glb                  ab9815f0b62cddf2055348246a0e625c200fe6126ab77ec36b7f4a001febb73d  (VH_Male v1.2; embedded copyright fixed Female->Male)
+  renal-cortex-left-female.glb 8ac1228e4db8c07cbf9f6c6dc7ca522c5b8d61f641927233a29ae6609b577403  (VH_Female v1.2, unmodified)
+  renal-cortex-left-male.glb   733eef9ec169796196470e538dc248c4397bce0ff7ed679f7b7eb0bb9f185612  (VH_Male v1.2, unmodified)
+  lymph-node-male.glb          b3b21442de6efc5f6db7d905e80af333df4d07f10d121c16c4475313730ca6f8  (HRA lymph-node-male v1.4, UBERON:0002509, CC BY 4.0, unmodified; https://cdn.humanatlas.io/digital-objects/ref-organ/lymph-node-male/v1.4/assets/3d-nih-m-lymph-node.glb; 8 glTF nodes = 1 root group Yao_lymph_node + 7 mesh compartments: afferent/efferent, capsule, follicles, paracortex, medulla, blood_vasculature; 254,663 tris; upstream anomaly preserved unmodified: node[7] Yao_blood_vasculature has extras.label "Lymph vasculature" / UBERON:0004536 and 76 zero-length normals [16 medulla, 60 blood_vasculature])
+  tonsil-left-male.glb         6bacedee00b821f05f24a06a434f867814ca233d2ec1b898bc8344c56aa7be80  (HRA palatine-tonsil-male-left v1.2, FMA:54974, CC BY 4.0, unmodified; https://cdn.humanatlas.io/digital-objects/ref-organ/palatine-tonsil-male-left/v1.2/assets/3d-vh-m-palatine-tonsil-l.glb; 1 node VH_M_palatine_tonsil_L; 17,202 tris)
+  sternum-female.glb           530d45a6f7919b29fead3e66e8fa95dd18380e3069d5fbdcd0fd18a8cc230535  (HRA sternum-female v1.0, UBERON:0000975, CC BY 4.0, unmodified; https://cdn.humanatlas.io/digital-objects/ref-organ/sternum-female/v1.0/assets/3d-vh-f-sternum.glb; 2 glTF nodes: VH_F_skeletal_system group + VH_F_sternum mesh; 8,526 tris)
+
+ADDITIONAL HUBMAP HRA v1.1-v1.4 3D REFERENCE ORGANS (CC BY 4.0; separate coordinate spaces; built with scripts/bangun/siapkan-hra-organs.py):
+  uterus-hra-female.glb               aaf14d6e5c1b9acce0abc7e7f9e6705c8bdc926f7f6f89dbfaa1eba3c0bb0032  (uterus-female/v1.2, UBERON:0000995, 12 nodes, 40,950 tris, 980,652 B)
+  ovary-hra-female-left.glb           8499d018081821cd780c85ff5ac8894e72ca13c059c5c9550fbbd35d5b1e8067  (ovary-female-left/v1.3, UBERON:0002119, 1 node, 424 tris, 9,256 B)
+  ovary-hra-female-right.glb          99babf717f200c8ed74ffb95876472264e1bacb56b6f8a1b609b1c23f040623a  (ovary-female-right/v1.3, UBERON:0002118, 1 node, 410 tris, 9,016 B)
+  fallopian-tube-hra-female-left.glb  3d027d9464b19f4c85ea56abb5fdd8901bc4bd28c4cde8fe15e321cd316e7107  (fallopian-tube-female-left/v1.2, UBERON:0001303, 5 nodes, 18,281 tris, 337,008 B)
+  lymph-node-hra-female.glb           df59691e2623f8ab5b6cdcc86e3cf02e1c013ebaa1716573a7ca355ce6b82853  (lymph-node-female/v1.4, UBERON:0002509, 8 nodes, 254,663->39,995 tris, 966,300 B)
+  thymus-hra-female.glb               dfb24afc3e12e6236f688f9c58b18cd9deb1dbf3543278c371911a8479a5a960  (thymus-female/v1.3, UBERON:0002370, 3 nodes, 3,864 tris, 72,208 B)
+  spleen-hra-female.glb               791a1ae33cd2df89ad1e84c8e9118facb92781425e00e83ed1b113be4cdce9bf  (spleen-female/v1.3, UBERON:0002106, 6 nodes, 8,544 tris, 277,064 B)
+  paru-hra-female.glb                 42b67df45eef9cd28a19890dcfe9aea3d83464f0c206056513491671b4ef4037  (lung-female/v1.4, VH_F_respiratory_system, UBERON:0001004=respiratory system: lung lobes + bronchi/cartilages, 75 nodes, 297,097->59,969 tris with open boundary edges on simplified cartilage meshes, 3,411,920 B)
+  trakea-hra-female.glb               435db557f05565774f6144730dda038653d57dd62f3e60c56cf45a7857799cf2  (trachea-female/v1.1, UBERON:0003126, 3 nodes, 27,720 tris, 729,852 B)
+  laring-hra-female.glb               c3b51e6e46766d7e4af34d18de4eb974270e3404348a1aeb2f51a94b8bd56348  (larynx-female/v1.1, UBERON:0001737, 11 nodes, 17,491 tris, 463,560 B)

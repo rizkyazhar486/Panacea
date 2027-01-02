@@ -1,0 +1,51 @@
+{
+  "schema": "panacea.scale.elements.v1",
+  "system": "lymphatic-immune",
+  "label": "Lymphatic / Immune",
+  "licence": "Public domain / CC0 1.0 reference data (PubChem/NIST) with cited literature",
+  "evidenceClass": "reference-elemental-context",
+  "limitation": "Reference physiological elemental context from PubChem/NIST reference data and cited literature — NOT a patient serum electrolyte measurement.",
+  "reference": "Furtmüller PG et al., Biochemistry 1998 (PMID 9922160); Murphy MP, Biochem J 2009 (PMID 19061483)",
+  "elements": [
+    {
+      "symbol": "Fe",
+      "atomicNumber": 26,
+      "name": "Iron",
+      "standardWeight": 55.84,
+      "cpkColor": "#E06633",
+      "state": "Fe3+ / Fe(IV)=O (heme)",
+      "coordinatingContext": "Myeloperoxidase (MPO) in neutrophils",
+      "physiologicalRole": "Cycles through high-valent Compound I radical intermediate generating antimicrobial HOCl (Furtmüller PG et al., PMID 9922160)."
+    },
+    {
+      "symbol": "Cl",
+      "atomicNumber": 17,
+      "name": "Chlorine",
+      "standardWeight": 35.45,
+      "cpkColor": "#1FF01F",
+      "state": "Cl- (halide)",
+      "coordinatingContext": "MPO substrate",
+      "physiologicalRole": "Two-electron oxidation produces hypochlorous acid (HOCl) inside phagosomes."
+    },
+    {
+      "symbol": "Zn",
+      "atomicNumber": 30,
+      "name": "Zinc",
+      "standardWeight": 65.4,
+      "cpkColor": "#7D80B0",
+      "state": "Zn2+ (ion)",
+      "coordinatingContext": "Thymulin & NF-kappaB signaling regulation",
+      "physiologicalRole": "Supports T-lymphocyte maturation and innate immune enzyme stability."
+    },
+    {
+      "symbol": "Cu",
+      "atomicNumber": 29,
+      "name": "Copper",
+      "standardWeight": 63.55,
+      "cpkColor": "#C88033",
+      "state": "Cu2+ ↔ Cu+ (redox cycling)",
+      "coordinatingContext": "Superoxide dismutase (SOD1)",
+      "physiologicalRole": "Disproportionates reactive superoxide radicals during immune respiratory burst."
+    }
+  ]
+}

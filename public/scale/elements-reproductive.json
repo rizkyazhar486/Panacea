@@ -1,0 +1,51 @@
+{
+  "schema": "panacea.scale.elements.v1",
+  "system": "reproductive",
+  "label": "Reproductive",
+  "licence": "Public domain / CC0 1.0 reference data (PubChem/NIST) with cited literature",
+  "evidenceClass": "reference-elemental-context",
+  "limitation": "Reference physiological elemental context from PubChem/NIST reference data and cited literature — NOT a patient serum electrolyte measurement.",
+  "reference": "Schwabe JW et al., Cell 1993 (PMID 8221895); Anstead GM et al., Steroids 1997 (PMID 9071738)",
+  "elements": [
+    {
+      "symbol": "Zn",
+      "atomicNumber": 30,
+      "name": "Zinc",
+      "standardWeight": 65.4,
+      "cpkColor": "#7D80B0",
+      "state": "Zn2+ (ion)",
+      "coordinatingContext": "Estrogen receptor DBD zinc fingers (PDB 1HCQ)",
+      "physiologicalRole": "Two Cys4 zinc-finger motifs stabilize DNA recognition helices binding ERE half-sites (Schwabe JW et al., PMID 8221895)."
+    },
+    {
+      "symbol": "C",
+      "atomicNumber": 6,
+      "name": "Carbon",
+      "standardWeight": 12.011,
+      "cpkColor": "#909090",
+      "state": "C (steroid scaffold)",
+      "coordinatingContext": "Estradiol (PubChem CID 5757)",
+      "physiologicalRole": "18-carbon aromatic A-ring steroid hormone."
+    },
+    {
+      "symbol": "O",
+      "atomicNumber": 8,
+      "name": "Oxygen",
+      "standardWeight": 15.999,
+      "cpkColor": "#FF0D0D",
+      "state": "O (hydroxyl H-bond)",
+      "coordinatingContext": "Estradiol C3-OH / C17-OH",
+      "physiologicalRole": "Forms critical H-bonds anchoring estradiol in the ERalpha ligand-binding pocket (Anstead GM et al., PMID 9071738)."
+    },
+    {
+      "symbol": "Ca",
+      "atomicNumber": 20,
+      "name": "Calcium",
+      "standardWeight": 40.08,
+      "cpkColor": "#3DFF00",
+      "state": "Ca2+ (ion)",
+      "coordinatingContext": "Gamete signaling & myometrial contraction",
+      "physiologicalRole": "Regulates oocyte activation and uterine smooth-muscle tone."
+    }
+  ]
+}
