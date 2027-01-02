@@ -19,6 +19,14 @@ export interface FacilityPriceSubmission {
   at: string
 }
 
+/** Tanda tangan klinisi (server/src/modules/humanReview). Nomor izin sudah disamarkan server. */
+export interface ClinicalAttestations {
+  attestations: { id: string; version: string; decision: 'approve' | 'reject'; reviewer: { name: string; role: string }; createdAt: string }[]
+}
+export interface AttestationDraft {
+  featureId: string; version: string; decision: 'approve' | 'reject'; transcript: string; termsAccepted: boolean
+  reviewer: { name: string; role: string }; credential: { type: 'STR' | 'SIP'; number: string }; checklist: { item: string; checked: boolean }[]
+}
 /** Hak pemilik atas datanya (server/src/modules/accountData). Semua tanggal dan jumlah berasal dari server. */
 export interface PermintaanDataAkun { dimintaPada: string; jatuhTempo: string; dijalankanPada?: string }
 export interface AccountDataStatus {
@@ -649,6 +657,8 @@ export const api = {
   getSettings: () => req<{ settings: Record<string, unknown> }>('/api/settings').then((r) => r.settings),
   saveSettings: (settings: Record<string, unknown>) =>
     req<{ ok: boolean }>('/api/settings', { method: 'PUT', body: JSON.stringify({ settings }) }),
+  clinicalAttestations: (featureId: string, version: string) => req<ClinicalAttestations>(`/api/clinical-attestations/${encodeURIComponent(featureId)}?version=${version}`),
+  signClinicalAttestation: (draft: AttestationDraft) => req<unknown>('/api/clinical-attestations', { method: 'POST', body: JSON.stringify(draft) }),
   accountData: () => req<AccountDataStatus>('/api/account/data'),
   accountExport: () => req<Record<string, unknown>>('/api/account/export'),
   requestAccountDeletion: () => req<unknown>('/api/account/deletion', { method: 'POST', body: JSON.stringify({ konfirmasi: 'HAPUS' }) }),

@@ -38,3 +38,11 @@
 - Referenced in: `public/bodyexposure/provenance.html` and `public/media/ASSET_SOURCES.md`.
 - Closes the lacuna noted in `docs/alpha/D8_OWNER_ATTESTATION_REQUESTS.md` for `public/logo-mark.png`.
 - Status: **PREPARED (DEFERRED_FINAL_STAGE — cryptographic SHA-256 asset provenance enforced in CI; formal signed legal attestation deferred to final release stage)**.
+
+---
+
+## Owner decision, 2027-01-02
+
+The product owner confirms that the logo used on the website was made for PanaceaMed and is used as the brand mark. The file is the one identified by the SHA-256 above.
+
+- Status: **DECIDED (product owner)**. Where this section differs from the text above, this section applies.

@@ -215,6 +215,7 @@ import {
 } from './domains/facility-architect/facilityStore.js'
 import { pasangRuteReviewManusia } from './modules/humanReview/http/routes.js'
 import { pasangRuteDataAkun } from './modules/accountData/http/routes.js'
+import { kabarDataDihapus } from './modules/accountData/domain/jadwal.js'
 import { batalkanPermintaanData, catatPermintaanData, dataDitahan, eksporDataAkun, jalankanPenghapusanData, permintaanData } from './store.js'
 import { parseMeetCoordinates } from './modules/meets/domain/coordinates.js'
 import { repoHasilLab, repoRujukan, kunciRumahSakit, daftarDokter, pasienRumahSakitLain, setRumahSakitStaf, pasienDitugaskan, tugaskanStaf, cabutStaf, setStaffRole, STAFF_ROLES, CARE_TEAM_ROLES, dalamTimPerawatan, isiAwalTimPerawatan, riwayatAksesDarurat, simpanAksesDarurat, daftarStaf, getUser } from './store.js'
@@ -3327,12 +3328,18 @@ setInterval(() => {
   }
 }, 3600_000)
 
-// Hapus akun dan penarikan persetujuan yang masa tunggunya lewat (E4). Tidak menghapus apa pun selama MASA_TUNGGU.active = false.
+// Hapus akun dan penarikan persetujuan yang masa tunggunya lewat (E4). Hanya untuk orang yang memintanya sendiri.
 // Dijalankan juga saat boot: server yang sering
 // dinyalakan ulang tidak boleh menunda penghapusan tanpa batas.
 function sapuPenghapusanData() {
   try {
-    for (const h of jalankanPenghapusanData(new Date())) console.log(`[account] ${h.jenis} dihapus:`, penandaLog(config.jwtSecret, h.userId), `koleksi=${Object.keys(h.dihapus).length}`)
+    for (const h of jalankanPenghapusanData(new Date())) {
+      console.log(`[account] ${h.jenis} dihapus:`, penandaLog(config.jwtSecret, h.userId), `koleksi=${Object.keys(h.dihapus).length}`)
+      const kabar = kabarDataDihapus(h.jenis)
+      void sendEmail(h.email, kabar.judul, `<p>${kabar.isi}</p>`)
+      // Akun yang dihapus tidak punya kotak notifikasi lagi; penarikan persetujuan masih punya.
+      if (h.jenis === 'kesehatan') notify(h.userId, { title: kabar.judul, body: kabar.isi, url: '/settings' }).catch(() => {})
+    }
   } catch (e) { alertOwner('Account data deletion failed', (e as Error).message) }
 }
 sapuPenghapusanData()

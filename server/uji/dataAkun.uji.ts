@@ -1,21 +1,21 @@
 // E4: hapus akun, salinan data, dan penarikan persetujuan. Data sintetis; server nyata pada berkas terpisah.
 // Bagian 1 aturan murni, bagian 2 penyimpanan MongoDB tiruan, bagian 3 HTTP dengan restart dan waktu yang dimundurkan di berkas.
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { hapusDataAkun, hapusDataKesehatan, hitungDitahan, KOLEKSI_KESEHATAN, kumpulkanEkspor, perluIdentitas, PETA_DATA_AKUN } from '../src/modules/accountData/domain/petaData.js'
-import { jatuhTempo, MASA_TUNGGU, yangJatuhTempo } from '../src/modules/accountData/domain/jadwal.js'
+import { jatuhTempo, kabarDataDihapus, MASA_TUNGGU, yangJatuhTempo } from '../src/modules/accountData/domain/jadwal.js'
 import { menambahDataKesehatan } from '../src/modules/accountData/http/routes.js'
 import { DAY_MS, validatePolicy } from '../src/modules/retention/domain/retentionPolicy.js'
 import { simpanIrisan } from '../src/irisanPenyimpanan.js'
-import { serverRoot, startIsolatedServer } from './support/isolatedServer.ts'
+import { startIsolatedServer } from './support/isolatedServer.ts'
 
 // ── 1. Gerbang kebijakan dan kelengkapan ────────────────────────────────────
 {
   const kebijakan = JSON.parse(readFileSync(new URL('../../governance/RETENTION_POLICY.json', import.meta.url), 'utf8'))
   assert.ok(validatePolicy(kebijakan).ok)
   assert.deepEqual({ ...MASA_TUNGGU }, kebijakan.accountDeletion, 'angka di kode harus sama persis dengan berkas kebijakan')
-  assert.equal(kebijakan.status, 'unset', 'masa simpan rekam klinis belum diputuskan: status umum tetap unset')
+  assert.equal(kebijakan.status, 'approved')
+  for (const k of ['clinical-records', 'self-recorded-health', 'account-data', 'financial-records']) assert.equal(kebijakan.rules[k].maxAgeDays, null, `${k} disimpan tanpa batas waktu`)
 
   // Setiap koleksi di `interface DB` wajib punya keputusan; koleksi baru tanpa keputusan menggagalkan uji ini.
   const store = readFileSync(new URL('../src/store.ts', import.meta.url), 'utf8')
@@ -114,6 +114,10 @@ const sebut = (x: unknown, p: { id: string; email: string }) => { const t = JSON
   for (const [m, j] of [['GET', '/api/health-profile'], ['DELETE', '/api/health-series'], ['GET', '/api/lab-log/fhir'], ['PUT', '/api/health-profilex'], ['PUT', '/api/settings']] as const) assert.equal(menambahDataKesehatan(m, j), false, `${m} ${j}`)
 }
 
+{
+  for (const jenis of ['akun', 'kesehatan'] as const) assert.match(kabarDataDihapus(jenis).isi, /Rekam medis.*tetap disimpan/)
+}
+
 // ── 2. MongoDB: yang dihapus dari memori juga hilang dari koleksi ────────────
 {
   const koleksi = new Map<string, Map<string, any>>()
@@ -184,16 +188,8 @@ try {
   })
   await mundurkan(29)
   assert.equal((await s.call('GET', '/api/account/data', a.token)).status, 200, 'hari ke-29 akun masih ada')
+  // Lewat 30 hari: server nyata menjalankannya sendiri saat menyala, tanpa campur tangan uji.
   await mundurkan(30)
-  assert.equal((await s.call('GET', '/api/account/data', a.token)).body.penghapusanAktif, false)
-  assert.equal((await s.call('GET', '/api/health-profile', a.token)).body.profile.catatan, 'lanjut', 'selama kebijakan mati, lewat 30 hari pun tidak ada yang dihapus')
-
-  // Mesin penghapusan dibuktikan dengan saklar dinyalakan di proses uji terpisah pada berkas yang sama; server tidak punya jalan untuk menyalakannya.
-  await s.restartWithStoreOffline((berkas) => {
-    execFileSync(process.execPath, ['--import', 'tsx', '--input-type=module', '-e', "const m = await import('./src/store.ts'); await m.initStore(); const h = m.jalankanPenghapusanData(new Date(), true); if (h.length !== 1) throw new Error('jumlah ' + h.length); await m.flushStore(); process.exit(0)"], {
-      cwd: serverRoot, env: { ...process.env, NODE_ENV: 'development', PANACEA_DATA_FILE: berkas, MONGODB_URI: '' }, stdio: 'pipe',
-    })
-  })
   assert.equal((await s.call('GET', '/api/auth/me', a.token)).body.user ?? null, null, 'sesi lama tidak berlaku lagi')
   assert.equal((await s.call('GET', '/api/health-profile', a.token)).status, 401)
   const disk = JSON.parse(readFileSync(s.dataFile, 'utf8')) as any
@@ -209,6 +205,15 @@ try {
   const lagi = await masuk(A.email)
   assert.notEqual(lagi.user.id, a.user.id)
   assert.deepEqual((await s.call('GET', '/api/health-profile', lagi.token)).body.profile, {})
+
+  // Menarik persetujuan saja: data kesehatan hilang setelah 30 hari, akun tetap ada, dan orangnya diberi tahu.
+  assert.equal((await s.call('POST', '/api/account/health-consent/withdraw', b.token, {})).status, 202)
+  await s.restart((db: any) => { db.penghapusanAkun[b.user.id].kesehatan.dimintaPada = new Date(Date.now() - 31 * DAY_MS).toISOString() })
+  assert.deepEqual((await s.call('GET', '/api/health-profile', b.token)).body.profile, {})
+  const milikB = (await s.call('GET', '/api/account/data', b.token)).body
+  assert.equal(milikB.penghapusanAktif, true)
+  assert.ok(milikB.persetujuanKesehatanDitarik.dijalankanPada)
+  assert.ok(JSON.stringify((await s.call('GET', '/api/notifications', b.token)).body).includes(kabarDataDihapus('kesehatan').judul), 'kabar setelah penghapusan')
   assert.ok(!s.logs().includes(A.email), 'log tidak memuat surel')
 } finally { await s.stop() }
 console.log('dataAkun.uji: ok')

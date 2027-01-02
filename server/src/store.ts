@@ -2076,7 +2076,7 @@ export function batalkanPermintaanData(u: User, jenis: JenisPermintaan): boolean
 export const dataDitahan = (u: User) => hitungDitahan(db, u)
 export const eksporDataAkun = (u: User) => kumpulkanEkspor(db, u)
 /** Jalankan yang masa tunggunya lewat. Jejak ditulis sebelum data dihapus; aman diulang bila proses mati di tengah jalan. */
-export function jalankanPenghapusanData(now: Date, aktif = MASA_TUNGGU.active): { userId: string; jenis: JenisPermintaan; dihapus: Record<string, number> }[] {
+export function jalankanPenghapusanData(now: Date, aktif = MASA_TUNGGU.active): { userId: string; email: string; jenis: JenisPermintaan; dihapus: Record<string, number> }[] {
   const hasil: ReturnType<typeof jalankanPenghapusanData> = []
   if (!aktif) return hasil
   for (const { userId, jenis } of yangJatuhTempo(db.penghapusanAkun ?? {}, now)) {
@@ -2089,7 +2089,7 @@ export function jalankanPenghapusanData(now: Date, aktif = MASA_TUNGGU.active): 
       if (akun) addAudit(akun, 'consent.health_data_deleted')
       const dihapus = milikSurel ? hapusDataKesehatan(db, milik) : {}
       minta.dijalankanPada = now.toISOString()
-      hasil.push({ userId, jenis, dihapus })
+      hasil.push({ userId, email: milik.email, jenis, dihapus })
     } else {
       if (akun) addAudit(akun, 'account.deleted')
       const ditahan = hitungDitahan(db, milik)
@@ -2100,7 +2100,7 @@ export function jalankanPenghapusanData(now: Date, aktif = MASA_TUNGGU.active): 
       ;(db.akunDihapus ??= []).push({ userId, dimintaPada: minta.dimintaPada, dihapusPada: now.toISOString(), dihapus, ditahan,
         ...(simpanIdentitas ? { identitas: { email: milik.email, nama: akun?.name ?? '' } } : {}) })
       delete db.penghapusanAkun![userId]
-      hasil.push({ userId, jenis, dihapus })
+      hasil.push({ userId, email: milik.email, jenis, dihapus })
     }
   }
   if (hasil.length) save()

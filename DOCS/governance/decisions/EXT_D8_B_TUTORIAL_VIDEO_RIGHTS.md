@@ -41,3 +41,11 @@
 - Closes the lacuna noted in `docs/alpha/D8_OWNER_ATTESTATION_REQUESTS.md`.
 - Recorded in `public/media/ASSET_SOURCES.md`.
 - Status: **PREPARED (DEFERRED_FINAL_STAGE — cryptographic SHA-256 asset provenance enforced in CI; formal signed media rights attestation deferred to final release stage)**.
+
+---
+
+## Owner decision, 2027-01-02
+
+The product owner confirms the current tutorial video: the silent screen recording of the product itself, listed in `public/media/ASSET_SOURCES.md`. It has no music, voice or third-party footage.
+
+- Status: **DECIDED (product owner)**. Where this section differs from the text above, this section applies.

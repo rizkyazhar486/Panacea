@@ -27,3 +27,11 @@
    - The Product Owner's formal statement of research redistribution coupled with explicit primary attribution satisfies the project's Alpha open-research distribution requirements.
    - For eventual commercial enterprise distribution or hardware integration, formal institutional liaison with ICRP committee secretariat will be executed during the enterprise release phase.
    - Status: **PREPARED (DEFERRED_FINAL_STAGE — ICRP 145/156 basis recorded as owner research statement in `governance/LICENCE_PRIMARY_SOURCES.json` and `public/bodyexposure/provenance.html`; formal commercial legal liaison deferred to final stage)**.
+
+---
+
+## Owner decision, 2027-01-02
+
+The product owner decided not to seek ICRP permission and to replace the ICRP-derived models with our own. A replacement must be built from sources whose licence allows it; tracing or remeshing the ICRP meshes would still derive from them. Until the replacement ships, the ICRP-derived structures stay listed as resting on an owner statement only.
+
+- Status: **DEFERRED_FINAL_STAGE (no ICRP permission and no counsel note exist)**. Where this section differs from the text above, this section applies.

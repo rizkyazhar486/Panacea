@@ -1,4 +1,4 @@
-// ENG-E4-03: harness retensi diparameterkan berkas kebijakan. Semua angka di sini sintetis; kebijakan produksi (governance/RETENTION_POLICY.json) tetap unset sampai EXT-E4-A.
+// ENG-E4-03: harness retensi diparameterkan berkas kebijakan. Semua angka di sini sintetis; kebijakan produksi (governance/RETENTION_POLICY.json) menyimpan tanpa batas waktu; lihat EXT-E4-A.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { applyRetention, DAY_MS, MAX_DAYS, planRetention, validatePolicy } from '../src/modules/retention/domain/retentionPolicy.js'
@@ -161,17 +161,24 @@ for (const now of [new Date('x'), 'now' as unknown as Date]) {
   assert.deepEqual(a, b)
 }
 
-// kebijakan produksi: sah, unset, tidak menghapus apa pun
+// kebijakan produksi: disetujui pemilik, tanpa batas waktu, tidak menghapus apa pun karena umur
 {
   const prod = JSON.parse(readFileSync(new URL('../../governance/RETENTION_POLICY.json', import.meta.url), 'utf8'))
   const v = validatePolicy(prod)
   assert.ok(v.ok)
-  assert.equal(prod.status, 'unset')
-  assert.equal(prod.accountDeletion.active, false, 'penghapusan nyata tetap mati sampai diaktifkan dengan sadar')
+  assert.equal(prod.status, 'approved')
+  assert.ok(Object.keys(prod.rules).length >= 4)
+  for (const [nama, aturan] of Object.entries(prod.rules)) assert.deepEqual(aturan, { maxAgeDays: null }, `${nama} tidak boleh dihapus karena umur`)
+  assert.equal(prod.audit.maxAgeDays, null)
   const m = fresh()
   const r = applyRetention(m.store, prod, NOW)
   assert.ok(r.ok && r.deleted === 0 && m.audit.length === 0)
-  // pasangan: berkas produksi yang diisi angka tanpa persetujuan ditolak
-  assert.equal(validatePolicy({ ...prod, rules: { 'synthetic-notes': { maxAgeDays: 30 } } }).ok, false)
+  // rekaman yang sangat tua pun tetap ada di bawah aturan produksi
+  const tua = fresh()
+  const jumlah = tua.data['synthetic-notes'].length
+  assert.ok(applyRetention(tua.store, { ...prod, rules: { 'synthetic-notes': prod.rules['clinical-records'] } }, new Date(NOW.getTime() + 100 * 365 * DAY_MS)).ok)
+  assert.equal(tua.data['synthetic-notes'].length, jumlah)
+  // pasangan: persetujuan yang dicabut dari berkas produksi membuatnya ditolak
+  assert.equal(validatePolicy({ ...prod, approvedBy: '' }).ok, false)
 }
 console.log('retention.uji: ok')

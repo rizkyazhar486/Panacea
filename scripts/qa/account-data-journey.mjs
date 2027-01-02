@@ -55,13 +55,13 @@ try {
     await tombol(/^(Tarik persetujuan|Withdraw consent)$/).waitFor({ timeout: 30000 })
     assert.ok((await call('PUT', '/api/health-profile', A.token, { profile: { catatan: 'sintetis-data-akun-a' } })).status < 300)
   })
-  await langkah('permintaan hapus akun butuh ketikan HAPUS, tercatat, dan tidak menghapus apa pun', async () => {
+  await langkah('permintaan hapus akun butuh ketikan HAPUS, tercatat, dan tidak langsung menghapus', async () => {
     await tombol(/^(Hapus akun|Delete account)$/).click()
     const kirim = tombol(/^(Kirim permintaan|Send request)$/)
     assert.ok(await kirim.isDisabled()); await kartu.locator('input').fill('HAPUS'); await kirim.click()
     await tombol(/^(Batalkan penghapusan|Cancel deletion)$/).waitFor({ timeout: 30000 })
-    await kartu.getByText(/Penghapusan otomatis belum berjalan|Automatic deletion is not running yet/).first().waitFor()
-    const s = await status(); assert.ok(s.hapusAkun); assert.equal(s.penghapusanAktif, false)
+    await kartu.getByText(/Akun dijadwalkan dihapus pada|Account deletion is scheduled for/).first().waitFor()
+    const s = await status(); assert.ok(s.hapusAkun); assert.equal(s.penghapusanAktif, true)
   })
   await langkah('permintaan itu masih ada setelah aplikasi dimuat ulang dan dapat dibatalkan', async () => {
     await buka()

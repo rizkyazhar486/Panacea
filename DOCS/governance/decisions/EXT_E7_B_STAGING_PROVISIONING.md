@@ -28,3 +28,11 @@
 3. **Status:**
    - Staging environment topology and automated smoke validation configured.
    - Status: **PREPARED (DEFERRED_FINAL_STAGE — staging gate workflow `.github/workflows/staging-gate.yml` and fail-closed credential verifier `scripts/qa/staging-credentials.mjs` enforced; live staging secret provisioning deferred to infra owner)**.
+
+---
+
+## Owner decision, 2027-01-02
+
+The product owner decided not to set up staging. After CI passes, the latest version is tested directly on the live site with read-only checks and synthetic accounts, never with real patient data.
+
+- Status: **DECIDED (product owner): no staging environment**. Where this section differs from the text above, this section applies.

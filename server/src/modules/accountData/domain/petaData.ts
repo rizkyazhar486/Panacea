@@ -3,7 +3,7 @@
 //
 //   hapus    data milik akun, dihapus setelah masa tunggu
 //   anonim   entri milik bersama tetap ada, identitas akun dilepas
-//   tahan    TIDAK dihapus: rekam klinis, bukti klinis, keuangan, dan jejak audit menunggu keputusan penasihat hukum (EXT-E4-A)
+//   tahan    TIDAK dihapus: rekam klinis, bukti klinis, keuangan, dan jejak audit disimpan tanpa batas waktu (keputusan pemilik 2027-01-02)
 //   teknis   bukan data pribadi, atau dikelola mekanisme lain
 //
 // Yang ragu selalu 'tahan': data yang salah terhapus tidak dapat dikembalikan, data yang tertahan masih dapat dihapus kemudian.
@@ -35,7 +35,7 @@ export const PETA_DATA_AKUN: Readonly<Record<string, KeputusanKoleksi>> = {
   meets: { nasib: 'anonim', alasan: 'pertemuan milik bersama; keikutsertaan dan nama penyelenggara dilepas' },
   clubs: { nasib: 'anonim', alasan: 'klub milik bersama; keanggotaan dan nama penyelenggara dilepas' },
   facilityPrices: { nasib: 'anonim', alasan: 'papan harga bersama; nama pengirim dilepas' },
-  // Ditahan sampai penasihat hukum memutuskan
+  // Disimpan tanpa batas waktu
   clinical: { nasib: 'tahan', alasan: 'rekam medis' },
   labShares: { nasib: 'tahan', alasan: 'bukti izin pasien ke dokter' },
   labReviews: { nasib: 'tahan', alasan: 'tinjauan dokter' },

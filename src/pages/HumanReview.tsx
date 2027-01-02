@@ -15,9 +15,18 @@ import {
 } from '../domains/human-review/humanReviewClient'
 import { getTaskCatalogItem, KNOWN_TASKS, DEFAULT_CHECKLIST } from '../domains/human-review/humanReviewCatalog'
 
+import { ClinicianSignature } from '../components/clinical/ClinicianSignature'
+import { GAIT_REVIEW } from '../domains/human-review/gaitReview'
+
 const DEFAULT_COMMIT_SHA = 'b3b3f510762a6e3f74113e972f057cff85717090'
 
+/** Tugas klinisi punya lembar tanda tangan sendiri; tugas lain memakai formulir tinjauan sukarela. */
 export function HumanReview() {
+  const { taskId } = useParams<{ taskId?: string }>()
+  return taskId?.trim().toUpperCase() === GAIT_REVIEW.featureId ? <ClinicianSignature /> : <VoluntaryReview />
+}
+
+function VoluntaryReview() {
   const { taskId: paramTaskId } = useParams<{ taskId?: string }>()
   const navigate = useNavigate()
 
