@@ -12,6 +12,17 @@ export function readSimpleStart(): boolean {
 }
 
 /**
+ * Pasien mendapat tampilan sederhana sampai ia memilih tampilan lengkap; peran lain hanya bila memilihnya.
+ * Ukuran teks tidak ikut diubah oleh bawaan ini, hanya oleh pilihan sadar (writeSimpleStart).
+ */
+export function usesSimpleView(account: { role: string; isOwner?: boolean } | null | undefined): boolean {
+  let saved: string | null
+  try { saved = localStorage.getItem(SIMPLE_MODE_STORAGE_KEY) } catch { saved = null }
+  if (saved !== null) return parseSimpleStart(saved)
+  return account?.role === 'pasien' && !account.isOwner
+}
+
+/**
  * true bila KEDUANYA tersimpan; false bila penyimpanan menolak. Saat gagal, keadaan sebelumnya dipulihkan
  * (kelas di <html> dan kedua kunci): UI tidak boleh berpura-pura berhasil, dan tidak boleh meninggalkan separuh pilihan.
  */

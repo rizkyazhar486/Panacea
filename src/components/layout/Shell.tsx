@@ -72,6 +72,7 @@ import { ambilTersembunyi, saring, langgananFitur } from '../../lib/fiturTersemb
 import { autoIsiDariPerangkat } from '../../lib/autoIsi'
 import { useCommandBar } from '../useCommandBar'
 import { SUPER_PAGES, activeSuperPageForLocation, isSpatialSurface, navigationHierarchyForRoute, type SuperPageId } from '../../lib/superPages'
+import { usesSimpleView } from '../../domains/simple-mode/adapters/simpleModeStorage'
 import { edenAvailableOn } from '../../domains/one-os/engine/edenAvailability'
 import { judulRute } from '../../lib/judulRute'
 import '../../styles/command-bar.css'
@@ -338,6 +339,9 @@ const SUPERPAGE_ICONS = {
   clinical: IconStethoscope,
   'for-you': IconUser,
 } satisfies Record<SuperPageId, typeof IconHome>
+
+// Nama yang sama dengan kata sehari-hari, untuk tampilan sederhana.
+const SIMPLE_PAGE_LABEL = { home: 'Home', body: 'My body', clinical: 'Doctor', 'for-you': 'Calm' } satisfies Record<SuperPageId, string>
 
 export function Shell({ children, edenChat }: { children: ReactNode; edenChat?: ComponentType }) {
   useBahasa() // menggambar ulang saat bahasanya berganti
@@ -622,12 +626,15 @@ export function Shell({ children, edenChat }: { children: ReactNode; edenChat?: 
 
   if (!account) return <PublicEntry />
   const items = itemsNav
-  const judul = judulHalaman
+  const simpleView = usesSimpleView(account)
+  // Tampilan sederhana: di keempat halaman utama cukup nama sehari-harinya, tanpa jejak jalur.
+  const simplePage = simpleView ? SUPER_PAGES.find((page) => page.to === loc.pathname + loc.search) : undefined
+  const judul = simplePage ? tr(SIMPLE_PAGE_LABEL[simplePage.id]) : judulHalaman
   const ruteAktif = ruteNavAktif
-  const judulBilah = loc.pathname === '/'
+  const judulBilah = simplePage || loc.pathname === '/'
     ? judul
     : navigationHierarchyForRoute(loc.pathname, ruteAktif?.group ?? '', judul).join(' › ')
-  const hierarkiPonsel = loc.pathname === '/'
+  const hierarkiPonsel = simplePage || loc.pathname === '/'
     ? [judul]
     : navigationHierarchyForRoute(
         loc.pathname,
@@ -733,7 +740,7 @@ export function Shell({ children, edenChat }: { children: ReactNode; edenChat?: 
                       : 'text-neutral-700 hover:bg-black/5 hover:text-ink dark:text-slate-200 dark:hover:bg-white/10 dark:hover:text-white'
                   }`}
                 >
-                  {page.label}
+                  {tr(simpleView ? SIMPLE_PAGE_LABEL[page.id] : page.label)}
                 </Link>
               )
             })}
@@ -752,7 +759,7 @@ export function Shell({ children, edenChat }: { children: ReactNode; edenChat?: 
                     data-superpage-active={active ? 'true' : 'false'}
                     onClick={() => setSpacesOpen(false)}
                   >
-                    <span>{space.label}</span><span aria-hidden>↗</span>
+                    <span>{tr(simpleView ? SIMPLE_PAGE_LABEL[space.id] : space.label)}</span><span aria-hidden>↗</span>
                   </Link>
                 )
               })}
@@ -1097,7 +1104,7 @@ export function Shell({ children, edenChat }: { children: ReactNode; edenChat?: 
         )}
 
         {/* Loaded with Home, not lazily: a card that arrives later pushes the whole page down. */}
-        {onHome && <DailyQuoteBanner />}
+        {onHome && !simpleView && <DailyQuoteBanner />}
 
         {/* Isi halaman mengikuti jari saat digeser, lalu memantul pulih. Kelas
             transisi hanya dipasang SETELAH jari diangkat — bila dipasang selagi
@@ -1179,7 +1186,7 @@ export function Shell({ children, edenChat }: { children: ReactNode; edenChat?: 
       {onHome && ['pasien', 'dokter', 'owner'].includes(account.role) && (
         <Suspense fallback={null}>
           <OnboardingTour />
-          <AssessmentPrompt />
+          {!simpleView && <AssessmentPrompt />}
         </Suspense>
       )}
 
@@ -1235,7 +1242,7 @@ export function Shell({ children, edenChat }: { children: ReactNode; edenChat?: 
                   }
                 >
                   <Icon size={17} />
-                  <span className="truncate">{page.shortLabel}</span>
+                  <span className="truncate">{tr(simpleView ? SIMPLE_PAGE_LABEL[page.id] : page.shortLabel)}</span>
                 </Link>
               )
             })}

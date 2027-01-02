@@ -3,15 +3,11 @@ import { Prosa } from '../../components/Prosa'
 import { kunciHari } from '../../lib/tanggal'
 import { Card, SectionTitle, Button, Badge, SkeletonRows } from '../../components/ui'
 import { IconHeart, IconUsers, IconHospital, IconShield } from '../../components/icons'
-import { HOSPITALS, fetchNearbyFacilities, type NearbyFacility } from '../../lib/hospitals'
+import { fetchNearbyFacilities, type NearbyFacility } from '../../lib/hospitals'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 
 type Coords = { lat: number; lng: number }
 
-const DEMO: NearbyFacility[] = HOSPITALS.filter((h) => h.kind !== 'Apotek').map((h) => ({
-  id: h.id, name: h.name, kind: h.kind, type: h.type, city: h.city, phone: h.phone,
-  lat: h.lat, lng: h.lng, dist: h.distanceKm, services: h.services, rating: h.rating, emergency: h.emergency,
-}))
 
 interface KbMethod { name: string; efektivitas: string; durasi: string; cara: string; catatan: string }
 const KB_METHODS: KbMethod[] = [
@@ -243,7 +239,7 @@ export function SexualHealth() {
     )
   }
 
-  const source = useMemo(() => (live ?? DEMO).slice().sort((a, b) => a.dist - b.dist), [live])
+  const source = useMemo(() => (live ?? []).slice().sort((a, b) => a.dist - b.dist), [live])
 
   return (
     <div className="mx-auto max-w-2xl space-y-5 pb-24">
@@ -289,7 +285,7 @@ export function SexualHealth() {
           {geoState === 'granted' && coords && live
             ? `📍 ${live.length} real facilities near you (OpenStreetMap data) — check for family planning/OB-GYN services by phone.`
             : geoState === 'asking' ? 'Requesting location permission…'
-            : geoState === 'denied' ? 'Location permission denied / unavailable — showing sample facilities.'
+            : geoState === 'denied' ? 'Location permission denied / unavailable. Open Google Maps or call 119 in an emergency.'
             : 'Enable GPS to find real nearby family planning/OB-GYN clinics with phone numbers.'}
         </div>
         {loading ? (

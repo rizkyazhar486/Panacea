@@ -11,6 +11,7 @@ import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 import { askDraftScope } from '../../shared/hooks/askPanaceaDraft'
 import { useAskPanacea } from '../../shared/hooks/useAskPanacea'
 import { readUnifiedLocalVitals } from '../../domains/identity/localRecovery'
+import { CARE_ACTIONS, SimplePage, usesSimpleView } from '../../domains/simple-mode'
 import './ClinicalHub.css'
 
 // The 3D body brings three.js and its model loaders. Imported directly, the whole page stayed empty until they arrived.
@@ -91,7 +92,13 @@ const REFERENCE_LINKS = [
   { to: '/med-study', label: 'Library' },
 ] as const
 
+/** Pasien melihat urusannya sendiri; alat kerja klinis tetap untuk tampilan lengkap. */
 export function ClinicalHub() {
+  const { account } = useStore()
+  return usesSimpleView(account) ? <SimplePage title="Records and doctor" actions={CARE_ACTIONS} /> : <ClinicalWorkspace />
+}
+
+function ClinicalWorkspace() {
   const { account, activePatient, state } = useStore()
   const [calculator, setCalculator] = useState<Calculator>('bmi')
   const ask = useAskPanacea(askDraftScope(account, activePatient?.id))
