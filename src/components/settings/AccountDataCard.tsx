@@ -6,7 +6,7 @@ import type { Lang } from '../../lib/i18n'
 
 const TEKS = {
   id: {
-    judul: 'Data dan akun saya', muat: 'Memuat status data…', gagal: 'Status data belum dapat dimuat. Coba lagi.', cobaLagi: 'Coba lagi', galat: 'Permintaan gagal. Tidak ada yang berubah.',
+    judul: 'Data dan akun saya', simpan: 'Data Anda disimpan selamanya, kecuali Anda memilih lain di bawah ini.', muat: 'Memuat status data…', gagal: 'Status data belum dapat dimuat. Coba lagi.', cobaLagi: 'Coba lagi', galat: 'Permintaan gagal. Tidak ada yang berubah.',
     unduh: 'Unduh data saya', unduhKet: 'Berkas JSON dari server: profil, catatan kesehatan, rekam yang boleh Anda lihat, pos, dan transaksi.', terunduh: 'Data Anda terunduh.',
     izin: 'Data kesehatan mandiri', izinKet: 'Bila persetujuan ditarik, kiriman perangkat dan akses dokter ke riwayat lab pribadi berhenti saat itu juga.', izinHapus: (h: number) => ` Data yang tersimpan dihapus setelah ${h} hari.`,
     tarik: 'Tarik persetujuan', pulih: 'Beri persetujuan lagi', ditarik: (t: string) => `Persetujuan sudah ditarik. Data dihapus pada ${t}.`, sudahHapus: 'Persetujuan sudah ditarik dan datanya sudah dihapus dari server.',
@@ -18,7 +18,7 @@ const TEKS = {
     owner: 'Akun pemilik platform tidak dapat dihapus dari sini.', institusi: 'Akun ini dikelola oleh institusi Anda. Hubungi administratornya.',
   },
   en: {
-    judul: 'My data and account', muat: 'Loading data status…', gagal: 'Data status could not be loaded. Try again.', cobaLagi: 'Try again', galat: 'The request failed. Nothing was changed.',
+    judul: 'My data and account', simpan: 'Your data is kept forever unless you choose otherwise below.', muat: 'Loading data status…', gagal: 'Data status could not be loaded. Try again.', cobaLagi: 'Try again', galat: 'The request failed. Nothing was changed.',
     unduh: 'Download my data', unduhKet: 'A JSON file from the server: profile, health entries, records you may view, posts and transactions.', terunduh: 'Your data was downloaded.',
     izin: 'Self-recorded health data', izinKet: "If you withdraw consent, device uploads and doctors' access to your personal lab history stop at once.", izinHapus: (h: number) => ` Stored data is deleted after ${h} days.`,
     tarik: 'Withdraw consent', pulih: 'Give consent again', ditarik: (t: string) => `Consent withdrawn. Data will be deleted on ${t}.`, sudahHapus: 'Consent withdrawn, and the data has been deleted from the server.',
@@ -87,6 +87,7 @@ export function AccountDataCard({ lang }: { lang: Lang }) {
   return (
     <div className="space-y-3" data-testid="account-data">
       <h3 className="text-[14px] font-semibold text-slate-900 dark:text-white">{T.judul}</h3>
+      <p className={KET}>{T.simpan}</p>
       <div className={KOTAK}>
         <p className={KET}>{T.unduhKet}</p>
         <button type="button" data-pmd-native="true" disabled={sibuk} className={NETRAL} onClick={() => void jalankan(async () => unduhJson(await api.accountExport()), T.terunduh)}>{T.unduh}</button>

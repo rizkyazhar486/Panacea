@@ -43,3 +43,15 @@
 
 - References: `CLAUDE.md` §5–§6, `docs/alpha/E7_DEPLOYMENT_EVIDENCE.md`.
 - Status: **PREPARED (DEFERRED_FINAL_STAGE — automated deployed SHA equivalence check `scripts/qa/verify-deployed-sha.mjs` enforced; formal release tag sign-off deferred to final stage)**.
+
+---
+
+## Owner decision, 2027-01-02
+
+- The released version is the latest commit on `main`. Tags are optional labels.
+- A change reaches `main` only through a pull request whose exact head passed all CI checks.
+- `node scripts/qa/verify-deployed-sha.mjs <sha>` must show that the live site runs that commit.
+- Rollback: revert the pull request on `main`, or restore the previous deployment.
+- A release is a software release. It does not approve any clinical function; those stay behind their own signed review.
+
+- Status: **DECIDED (product owner)**. Where this section differs from the text above, this section applies.

@@ -36,6 +36,12 @@ const fails = (d: unknown, pattern: RegExp, why: string, opts: Record<string, un
 { const d = clone(); d.externalGates[0].status = 'BLOCKED_EXTERNAL'; fails(d, /status BLOCKED_EXTERNAL not allowed/, 'old blocking status is no longer a working state') }
 { const d = clone(); delete d.externalGates[1].activatesWhen; fails(d, /deferred gate needs activatesWhen/, 'deferred gate without activation condition') }
 { const d = clone(); d.statuses.push('DEFERRED_FINAL_STAGE'); fails(d, /must not include DEFERRED_FINAL_STAGE/, 'deferred state inside engineering denominator') }
-assert.ok(doc.externalGates.every((g: { status: string }) => g.status === 'DEFERRED_FINAL_STAGE'), 'no human gate is requested now: all deferred to the final stage')
+// Hanya keputusan pemilik produk yang benar-benar tercatat yang boleh DECIDED; gerbang klinisi, ahli hukum, dan QA manusia tetap ditunda.
+const decided = doc.externalGates.filter((g: { status: string }) => g.status !== 'DEFERRED_FINAL_STAGE')
+assert.deepEqual(decided.map((g: { id: string }) => g.id), ['EXT-D8-A', 'EXT-D8-B', 'EXT-E7-A', 'EXT-E7-B'])
+for (const g of decided) {
+  assert.equal(g.status, 'DECIDED')
+  assert.match(await readFile(new URL(`../../${g.decisionRef}`, import.meta.url), 'utf8'), /## Owner decision, 2027-01-02/, `${g.id}: keputusan tertulis di dokumennya`)
+}
 
 console.log(`acceptance-v2: ${real.summary.engineeringTotal} engineering criteria runnable by AI, ${real.summary.externalDeferred} human gates deferred to the final stage and kept separate, 45/45 legacy mapped`)

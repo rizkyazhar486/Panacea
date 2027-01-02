@@ -1090,8 +1090,8 @@
       "question": "Who made public/logo-mark.png and on what rights basis is it used?",
       "impact": "Asset stays listed as rights-unknown.",
       "artifact": "Signed authorship/rights statement.",
-      "status": "DEFERRED_FINAL_STAGE",
-      "activatesWhen": "Final stage (H3): after Alpha engineering is complete AND a qualified human holds this role. Not requested now."
+      "status": "DECIDED",
+      "decisionRef": "DOCS/governance/decisions/EXT_D8_A_LOGO_AUTHORSHIP_STATEMENT.md"
     },
     {
       "id": "EXT-D8-B",
@@ -1102,8 +1102,8 @@
       "question": "Source, author and media rights (music, voice, footage) of public/media/tutorial-video.mp4?",
       "impact": "Asset stays listed as rights-unknown.",
       "artifact": "Source + licence/permission evidence.",
-      "status": "DEFERRED_FINAL_STAGE",
-      "activatesWhen": "Final stage (H3): after Alpha engineering is complete AND a qualified human holds this role. Not requested now."
+      "status": "DECIDED",
+      "decisionRef": "DOCS/governance/decisions/EXT_D8_B_TUTORIAL_VIDEO_RIGHTS.md"
     },
     {
       "id": "EXT-D8-C",
@@ -1150,8 +1150,8 @@
       "question": "Which SHA counts as 'released' (latest main, last release tag, per-artifact last change), and who may release and roll back?",
       "impact": "'Running SHA equals main' has no agreed meaning.",
       "artifact": "Release policy document.",
-      "status": "DEFERRED_FINAL_STAGE",
-      "activatesWhen": "Final stage (H3): after Alpha engineering is complete AND a qualified human holds this role. Not requested now."
+      "status": "DECIDED",
+      "decisionRef": "DOCS/governance/decisions/EXT_E7_A_RELEASE_POLICY.md"
     },
     {
       "id": "EXT-E7-B",
@@ -1162,8 +1162,8 @@
       "question": "Provision staging (Vercel preview project + Render service) and add its secrets to CI.",
       "impact": "No staging gate exists.",
       "artifact": "Staging URLs + CI secrets present.",
-      "status": "DEFERRED_FINAL_STAGE",
-      "activatesWhen": "Final stage (H3): after Alpha engineering is complete AND a qualified human holds this role. Not requested now."
+      "status": "DECIDED",
+      "decisionRef": "DOCS/governance/decisions/EXT_E7_B_STAGING_PROVISIONING.md"
     },
     {
       "id": "EXT-E7-C",

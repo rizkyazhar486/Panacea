@@ -41,3 +41,14 @@
 
 - References: `docs/alpha/E4_RETENTION_CONSENT_POLICY_DRAFT.md`, `scripts/uji/privacy-*.mts`.
 - Status: **PREPARED (DEFERRED_FINAL_STAGE — parameterized retention harness `server/src/modules/retention/domain/retentionPolicy.ts` verified; `governance/RETENTION_POLICY.json` remains `unset` until external legal counsel sign-off)**.
+
+---
+
+## Owner decision, 2027-01-02
+
+- Data that PanaceaMed asks for is kept with no automatic expiry, and this is stated in the terms and in Settings.
+- The patient chooses: they can download their data and ask for deletion. An account is deleted 30 days after the request and can be restored until then.
+- The periods of 25 years, 90 days and 30 days above are withdrawn as automatic rules. The machine-readable policy is `governance/RETENTION_POLICY.json`.
+- The owner approved this policy. Counsel has not reviewed it; the owner deferred that cost until there is revenue.
+
+- Status: **Owner decision recorded; gate stays DEFERRED_FINAL_STAGE until a legal counsel reviews it**. Where this section differs from the text above, this section applies.

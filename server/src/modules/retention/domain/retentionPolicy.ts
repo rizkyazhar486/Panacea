@@ -1,6 +1,6 @@
 // Harness retensi dan penghapusan (ENG-E4-03). Murni dan deterministik: waktu disuntik, penyimpanan disuntik, tidak ada jadwal produksi.
-// Angka masa simpan TIDAK ditetapkan di kode: semuanya datang dari berkas kebijakan. Berkas produksi berstatus `unset` dengan semua nilai
-// null sampai pemilik memutuskan (EXT-E4-A); harness gagal-tertutup pada kebijakan yang tidak sah dan tidak pernah menghapus karena angka
+// Angka masa simpan TIDAK ditetapkan di kode: semuanya datang dari berkas kebijakan. Berkas produksi bernilai null untuk semua
+// koleksi = disimpan tanpa batas waktu (keputusan pemilik 2027-01-02); harness gagal-tertutup pada kebijakan yang tidak sah dan tidak pernah menghapus karena angka
 // yang hilang. Ini alat penegak, bukan keputusan: tidak ada angka hukum atau klinis di sini.
 
 export type PolicyStatus = 'unset' | 'test' | 'approved'
