@@ -64,8 +64,8 @@ assert.deepEqual(insertSpoken('nyeri perut', 5, 5, 'hebat'), { value: 'nyeri heb
 assert.deepEqual(insertSpoken('a salah b', 2, 7, 'benar'), { value: 'a benar b', caret: 7 })
 
 // Penyamaran: nama pasien sendiri, email, nomor panjang. Angka klinis dan kata yang mirip nama tetap utuh.
-const said = redactTranscript('Ibu Siti Aminah, SITI, nomor 0812 3456 7890, NIK 3173054501900001, siti@contoh.id. Tensi 120/80, suhu 38,5, sitiran tetap.', 'Siti Aminah')
-assert.doesNotMatch(said, /siti\b|aminah|0812|3173|contoh\.id/i); assert.match(said, /120\/80, suhu 38,5, sitiran tetap/)
+const said = redactTranscript('Ibu Siti Aminah, SITI, nomor 0000 1111 2222, NIK 9999000011112222, siti@example.test. Tensi 120/80, suhu 38,5, sitiran tetap.', 'Siti Aminah')
+assert.doesNotMatch(said, /siti\b|aminah|0000|9999|example/i); assert.match(said, /120\/80, suhu 38,5, sitiran tetap/)
 assert.equal(redactTranscript('tetap', ''), 'tetap')
 
 // Penggabungan draf.

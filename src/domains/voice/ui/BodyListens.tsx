@@ -39,8 +39,8 @@ export function BodyListens({ transcript, lang }: { transcript: string; lang: 'i
   const wholeBody = said.some((h) => h.region === 'whole')
 
   return (
-    <div data-body-listens className="dark mt-3 grid gap-4 rounded-2xl p-4 text-white sm:grid-cols-[minmax(0,220px)_minmax(0,1fr)]" style={{ background: '#0b1016' }}>
-      <div className="relative mx-auto w-full" style={{ maxWidth: 220, aspectRatio: '640 / 1251' }}>
+    <div data-body-listens className="dark mt-3 flex flex-wrap gap-4 rounded-2xl p-4 text-white" style={{ background: '#0b1016' }}>
+      <div className="relative mx-auto w-full" style={{ flex: '0 1 220px', maxWidth: 220, aspectRatio: '640 / 1251' }}>
         {wholeBody && <div aria-hidden="true" ref={arrive} className="absolute inset-0" style={{ background: 'radial-gradient(ellipse 46% 50% at 50% 46%, rgba(255,150,90,.34), transparent 100%)' }} />}
         <img src="/landing/body-skeleton.webp" alt="" width={640} height={1251} decoding="async" className="absolute inset-0 h-full w-full object-contain"
           style={{ opacity: 0.85, mixBlendMode: 'screen', WebkitMaskImage: FADE, maskImage: FADE }} />
@@ -63,7 +63,7 @@ export function BodyListens({ transcript, lang }: { transcript: string; lang: 'i
           )
         }))}
       </div>
-      <div className="min-w-0">
+      <div className="min-w-0" style={{ flex: '1 1 240px' }}>
         <div aria-live="polite">
           {shown ? (
             <>
