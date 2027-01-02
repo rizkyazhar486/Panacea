@@ -78,8 +78,8 @@ export function GtaCharacterPersonaCard() {
   const [selectedInterventions, setSelectedInterventions] = useState<LongeviumInterventionId[]>(['sleep_lock', 'zone2_resistance'])
   const [queuedNotice, setQueuedNotice] = useState('')
 
-  const profileKey = account?.email ? account.email.split('@')[0] : 'rizkyazhar486'
-  const mrn = patient?.mrn || 'PMD-000486'
+  const profileKey = account?.email ? account.email.split('@')[0] : 'guest'
+  const mrn = patient?.mrn || 'UNASSIGNED'
 
   const persona = useMemo(
     () =>

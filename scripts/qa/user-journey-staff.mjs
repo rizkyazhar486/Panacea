@@ -114,6 +114,7 @@ try {
       const sesi = async (ctx, akun, token) => ctx.addInitScript(([s, t, k1, k2]) => {
         if (sessionStorage.getItem('__f1_staff_init')) return
         sessionStorage.setItem('__f1_staff_init', '1')
+        localStorage.setItem('panacea.simpleStart.v1', '0')
         localStorage.setItem(k1, s); localStorage.setItem(k2, t); localStorage.setItem('panacea_onboarded_v1', '1'); localStorage.setItem('panacea_assessment_prompt_v1', '1')
       },
         [JSON.stringify({ loginAt: Date.now(), account: { isOwner: false, isSubscriber: false, ...akun, loggedAt: new Date().toISOString() } }), token, SESSION_KEY, TOKEN_KEY])

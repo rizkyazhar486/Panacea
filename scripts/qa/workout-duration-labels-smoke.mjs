@@ -10,6 +10,7 @@ try {
   await page.evaluate(() => {
     localStorage.clear()
     const id = 'duration-label-test', subject = 'self-duration-label-test', now = new Date().toISOString()
+    localStorage.setItem('panacea.simpleStart.v1', '0')
     localStorage.setItem('panaceamed.session.v1', JSON.stringify({ account: { id, patientId: subject, email: 'labels@localhost.test', name: 'Synthetic Labels', role: 'pasien' }, loginAt: Date.now() }))
     localStorage.setItem(`pmd_workouts_v1:scope_v1:${encodeURIComponent(JSON.stringify([id,subject]))}`, JSON.stringify({ version: 1, ownerAccountId: id, subjectId: subject, items: [
       { id: 'unknown', nama: 'Unknown duration detail', mulai: now, selesai: now, durasi: 0, durationSource: 'unknown', hr: [], pemulihan: [] },

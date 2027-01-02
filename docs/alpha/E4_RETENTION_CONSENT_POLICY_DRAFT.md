@@ -1,8 +1,9 @@
 # E4 — Perlindungan data pasien: draf keputusan retensi, penghapusan, dan consent
 
 **Status: DRAF UNTUK PERSETUJUAN PEMILIK. Belum disetujui, belum berlaku.**
-Dokumen ini bukan nasihat hukum dan tidak menyatakan kepatuhan terhadap regulasi mana pun. Penerapan UU Pelindungan Data Pribadi dan aturan data kesehatan Indonesia pada Panacea harus dikonfirmasi penasihat hukum; tidak ada pasal yang dikutip di sini karena tidak diverifikasi dari sumber primer dalam sesi ini.
-Kriteria E4 (`governance/ALPHA_ACCEPTANCE_LEDGER.json`): "Tidak ada PHI di log/repo; retensi dan consent sesuai kebijakan". Status ledger: **NOT_CHECKED — tidak diubah oleh dokumen ini.**
+Dokumen ini bukan nasihat hukum dan tidak menyatakan kepatuhan terhadap regulasi mana pun. Penerapan UU Pelindungan Data Pribadi dan aturan data kesehatan Indonesia pada Panacea harus dikonfirmasi penasihat hukum. Pasal di bagian 6 dibaca dari salinan naskah peraturan pada 2026-12-28 dan tetap perlu dicocokkan penasihat hukum.
+**Pemilik menyetujui satu hal (2026-12-22, "E4 setuju"): masa tunggu 30 hari setelah akun dihapus atau persetujuan ditarik, tidak termasuk rekam klinis.** Penghapusan otomatisnya tetap dimatikan.
+Kriteria E4 (`governance/ALPHA_ACCEPTANCE_LEDGER.json`): "Tidak ada PHI di log/repo; retensi dan consent sesuai kebijakan". Status ledger: **REPORTED — tidak diubah oleh dokumen ini.**
 
 ## 1. Yang sudah ada dan terbukti (fakta dari kode dan gerbang CI)
 
@@ -15,14 +16,18 @@ Kriteria E4 (`governance/ALPHA_ACCEPTANCE_LEDGER.json`): "Tidak ada PHI di log/r
 | Token sesi dicabut saat logout | `server/src/store.ts` `cabutToken`: hanya hash disimpan, dipangkas setelah token kedaluwarsa | — |
 | Audit lab/perawatan tidak dibuang saat melewati batas ukuran | `server/src/store.ts` `arsipkan()`: `labAudit`, `labReviews`, `careReports` yang tergeser dipindah append-only ke `PANACEA_ARCHIVE_DIR/*.jsonl` atau koleksi `arsip_*` (uji `server/uji/arsipKlinis.uji.ts`) | Hanya tiga koleksi itu; audit umum tidak diarsipkan (lihat 2.2) |
 
-## 2. Celah yang ditemukan (belum ada kebijakan atau mekanisme)
+## 2. Celah dan keadaannya (diperbarui 2026-12-28)
 
-1. **Tidak ada jalur penghapusan akun/data oleh pemilik data.** Rute `DELETE` yang ada hanya untuk entitas tertentu (`posts`, `meets`, `clubs`, `clinical/link/:id`, `lab-log/shares/:id`, `health-series`, `reminders`). Tidak ada `/api/account` hapus/ekspor. Hak penghapusan dan portabilitas belum terpenuhi secara teknis.
-2. **Audit umum (`addAudit`) dibatasi 5000 entri dan entri tertua dibuang tanpa arsip** (`store.ts`), sedangkan `labAudit`/`labReviews`/`careReports` diarsipkan append-only tanpa aturan masa simpan. Tidak ada keputusan berapa lama masing-masing disimpan.
-3. **Pencabutan = penandaan** (`dicabut`), bukan penghapusan: izin lab, rencana perawatan, dan laporan harian tetap tersimpan setelah dicabut atau kedaluwarsa tanpa jadwal penghapusan.
-4. **Tidak ada pekerjaan retensi terjadwal** untuk data kesehatan (seri kesehatan, lab, anamnesis, laporan harian, rekam klinis, arsip audit).
-5. **Cadangan dan arsip** (`PANACEA_ARCHIVE_DIR`, penyimpanan berkas/Mongo) belum punya aturan masa simpan atau penghapusan yang disepakati.
-6. **Consent eksplisit** hanya terdokumentasi untuk modul Connect dan izin lab; belum ada inventaris tujuan pemrosesan lain (AI, analitik, notifikasi) beserta dasar pemrosesannya.
+| # | Celah | Keadaan |
+|---|---|---|
+| 1 | Hapus akun dan ekspor data oleh pemilik data | **Ada kodenya, penghapusan dimatikan.** `server/src/modules/accountData`: ekspor, permintaan hapus, batal, tarik dan pulihkan persetujuan. Mesin penghapusan menolak bekerja selama `accountDeletion.active` di `governance/RETENTION_POLICY.json` bernilai `false`. Uji: `server/uji/dataAkun.uji.ts` |
+| 2 | Audit umum dibuang setelah 5000 entri | **Tertutup di #3544:** entri yang tergeser diarsipkan. Masa simpannya belum diputuskan (D4) |
+| 3 | Pencabutan hanya penandaan | **Sebagian.** Menarik persetujuan data kesehatan langsung memutus izin lab dan token perangkat serta menolak data baru. Penghapusan isinya menunggu D6 |
+| 4 | Tidak ada pekerjaan retensi terjadwal | **Sebagian.** Hanya untuk penghapusan akun, dan tidak aktif. Rekam klinis tidak disentuh |
+| 5 | Cadangan dan arsip tanpa masa simpan | **Terbuka** (D8) |
+| 6 | Inventaris tujuan pemrosesan | **Terbuka** (D7). Peta koleksi data ada di `server/src/modules/accountData/domain/petaData.ts`; tujuan dan dasar pemrosesannya belum |
+| 7 | Pemberitahuan setelah data dihapus | **Terbuka.** Aplikasi memberi tahu saat permintaan dicatat, tetapi belum mengirim pemberitahuan setelah penghapusan selesai. Wajib ada sebelum penghapusan diaktifkan |
+| 8 | Akun anak dan persetujuan orang tua | **Terbuka.** Belum diperiksa di kode |
 
 ## 3. Keputusan yang dibutuhkan dari pemilik
 
@@ -39,12 +44,12 @@ Setiap baris menyebut opsi dan usulan bawaan yang **belum berlaku sampai disetuj
 | D7 | Inventaris tujuan pemrosesan dan dasar pemrosesan | daftar tujuan + consent terpisah per tujuan | consent terpisah, dapat ditarik, tanpa menahan layanan inti | daftar tujuan disetujui |
 | D8 | Cadangan | masa simpan, penghapusan ikut jadwal retensi | cadangan mengikuti D2/D3 | aturan disetujui |
 
-## 4. Pekerjaan teknis yang menyusul SETELAH keputusan (tidak dikerjakan di sini)
+## 4. Pekerjaan teknis
 
-- Rute hapus akun dan ekspor data dengan uji positif dan negatif (identitas, otorisasi, tanpa efek samping pada penolakan, tidak menyentuh data pasien lain).
-- Pekerjaan retensi yang deterministik (jam disuntik) dengan uji batas tepat di ambang.
-- Arsip audit berbasis waktu menggantikan batas 5000 entri.
-- Gerbang CI yang membaca angka retensi dari satu berkas kebijakan dan gagal bila kode menyimpang.
+Selesai secara lokal dan teruji: rute hapus dan ekspor akun, penegakan penarikan persetujuan, penghapusan berjadwal dengan jam yang disuntikkan, uji batas 30 hari, dan satu berkas kebijakan yang dicocokkan dengan kode.
+Belum: masa simpan arsip audit berbasis waktu, cadangan, pemberitahuan setelah penghapusan, dan persetujuan orang tua. Semuanya menunggu D2, D4, D7, dan D8.
+
+**Mengaktifkan penghapusan** berarti mengubah `active` menjadi `true` di berkas kebijakan dan di `MASA_TUNGGU` (`server/src/modules/accountData/domain/jadwal.ts`), hanya setelah pemilik dan penasihat hukum menyetujui.
 
 ## 5. Syarat sebelum E4 boleh berstatus VERIFIED
 
@@ -53,4 +58,14 @@ Setiap baris menyebut opsi dan usulan bawaan yang **belum berlaku sampai disetuj
 3. Mekanisme pada bagian 4 ada, diuji, dan hijau di CI pada SHA yang sama.
 4. Gerbang PHI log/repo tetap hijau.
 
-Sampai semuanya terpenuhi E4 tetap **NOT_CHECKED**; mengisi bukti sebelum itu akan menjadi klaim tanpa dasar.
+Sampai semuanya terpenuhi E4 tetap **REPORTED**; mengisi bukti sebelum itu akan menjadi klaim tanpa dasar.
+
+## 6. Peraturan yang dibaca (bukan nasihat hukum)
+
+| Peraturan | Isi yang relevan |
+|---|---|
+| UU 27/2022 | Pasal 4 ayat (2): data kesehatan bersifat spesifik. Pasal 7, 8, 9: hak akses dan salinan, penghapusan, penarikan persetujuan. Pasal 40: pemrosesan dihentikan paling lambat 3 x 24 jam sejak penarikan. Pasal 43 sampai 45: penghapusan, pemusnahan, pemberitahuan |
+| PP 33/2026 (pelaksana UU 27/2022), berlaku pertengahan Januari 2027 | Pasal 38: data anak. Pasal 74 dan 75: catatan pemrosesan dan dokumen masa retensi. Pasal 77 dan 78: akses dan salinan. Pasal 82 dan 84: penghapusan dan pemusnahan. Pasal 87 ayat (5): pemberitahuan penghapusan, 3 x 24 jam. Pasal 92: penghentian, 3 x 24 jam. Pasal 120: penilaian dampak |
+| Permenkes 24/2022 | Pasal 3: berlaku bagi fasilitas pelayanan kesehatan. Pasal 39 ayat (1): rekam medis elektronik disimpan paling singkat 25 tahun sejak kunjungan terakhir |
+
+PP 33/2026 tidak menyebut batas hari untuk penghapusan itu sendiri dalam bagian yang terbaca. Angka 30 hari adalah keputusan pemilik, bukan angka dari peraturan.

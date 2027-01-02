@@ -54,7 +54,7 @@ try {
       const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, reducedMotion: 'no-preference' })
       try {
         await ctx.addInitScript({ content: KOLEKTOR })
-        if (h.masuk) await ctx.addInitScript(([s, t, k1, k2]) => { localStorage.setItem(k1, s); localStorage.setItem(k2, t); localStorage.setItem('panacea_onboarded_v1', '1'); localStorage.setItem('panacea_assessment_prompt_v1', '1') }, [sesi, login.token, SESSION_KEY, TOKEN_KEY])
+        if (h.masuk) await ctx.addInitScript(([s, t, k1, k2]) => { localStorage.setItem('panacea.simpleStart.v1', '0'); localStorage.setItem(k1, s); localStorage.setItem(k2, t); localStorage.setItem('panacea_onboarded_v1', '1'); localStorage.setItem('panacea_assessment_prompt_v1', '1') }, [sesi, login.token, SESSION_KEY, TOKEN_KEY])
         const page = await ctx.newPage()
         if (vp.cpu > 1) { const cdp = await ctx.newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: vp.cpu }) }
         const response = await page.goto(APP + h.rute, { waitUntil: 'load', timeout: 120000 })

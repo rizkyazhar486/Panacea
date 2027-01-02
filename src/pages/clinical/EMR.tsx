@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { StatusSinkronKlinis } from '../../components/StatusSinkronKlinis'
 import { Prosa } from '../../components/Prosa'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
@@ -20,7 +20,9 @@ import { EmrTimelineLens } from '../../components/EmrTimelineLens'
 import { VisitCommandCenter } from '../../components/VisitCommandCenter'
 import { GrowthChart } from '../../components/GrowthChart'
 import { ageFromDob } from '../../lib/anthro'
-import { generateEducation } from '../../lib/ai'
+import { generateEducation, MISSING_CLINICAL_DATA, type EMRDraft } from '../../lib/ai'
+import { ConsultRecorder } from '../../components/voice/ConsultRecorder'
+import { mergeConsultDraft } from '../../domains/voice/engine/consultTranscript.ts'
 import { api, backendEnabled } from '../../lib/api'
 import { searchICD, matchICD, icd11, type ICDCode } from '../../lib/icd'
 import { evaluateVitals, overallStatus, STATUS_COLOR, STATUS_LABEL } from '../../lib/chronic'
@@ -173,6 +175,8 @@ export function EMR() {
   const canEditExam = acc?.role === 'dokter' && acc.strStatus === 'verified' && !acc.isOwner
   const record = state.records[activePatient.id]
   const [draft, setDraft] = useState<EMRRecord | null>(record ?? null)
+  const latestDraft = useRef(draft)
+  latestDraft.current = draft
   const [dirty, setDirty] = useState(false)
   const [encounters, setEncounters] = useState<EMRRecord[]>(record ? [record] : [])
   const [encounterLoading, setEncounterLoading] = useState(false)
@@ -402,6 +406,14 @@ export function EMR() {
     if (historicalReadOnly) return
     setDraft((d) => (d ? fn(d) : d))
     setDirty(true)
+  }
+
+  function applyConsultDraft(ai: EMRDraft): { filled: number; kept: number } {
+    const open = latestDraft.current
+    if (!open || historicalReadOnly) return { filled: 0, kept: 0 }
+    const { record: next, filled, kept } = mergeConsultDraft(open, ai, MISSING_CLINICAL_DATA, new Date().toISOString(), () => crypto.randomUUID())
+    patch(() => next)
+    return { filled, kept }
   }
 
   function setAnamnesis(key: keyof Anamnesis, value: string) {
@@ -831,6 +843,14 @@ export function EMR() {
       {/* S — Subjective */}
       <Card>
         <SectionTitle title="S · Subjective — History" subtitle="Drafted by AI, editable by the doctor" />
+        {!historicalReadOnly && !draft.signedAt && acc?.role !== 'pasien' && (
+          <ConsultRecorder
+            key={`${activePatient.id}:${draft.id}`}
+            settings={state.settings}
+            context={{ patient: activePatient, latestVitals: (state.vitals[activePatient.id] ?? []).slice(-1)[0], supportive: state.supportive[activePatient.id] ?? [] }}
+            onDraft={applyConsultDraft}
+          />
+        )}
         <div className="grid gap-4 md:grid-cols-2">
           {ANAMNESIS_FIELDS.map((f) => (
             <div key={f.key} className={f.key === 'rps' ? 'md:col-span-2' : ''}>

@@ -19,6 +19,18 @@ export interface FacilityPriceSubmission {
   at: string
 }
 
+/** Hak pemilik atas datanya (server/src/modules/accountData). Semua tanggal dan jumlah berasal dari server. */
+export interface PermintaanDataAkun { dimintaPada: string; jatuhTempo: string; dijalankanPada?: string }
+export interface AccountDataStatus {
+  /** false = permintaan dicatat, tetapi server belum menghapus apa pun. */
+  penghapusanAktif: boolean
+  masaTungguHari: number
+  hapusAkun: PermintaanDataAkun | null
+  persetujuanKesehatanDitarik: PermintaanDataAkun | null
+  ditahan: Record<string, number>
+  tidakDapatDihapusSendiri: 'owner_account' | 'account_managed_by_institution' | null
+}
+
 export interface MarketInstrument { symbol: string; label: string; group: string; unggulan?: boolean }
 export interface KatalogMetrik { kunci: string; label: string; kategori: string; satuan: string }
 export interface SyncFinding { level: 'error' | 'warn' | 'ok'; judul: string; detail: string; setelan?: string; ubahKe?: string }
@@ -420,6 +432,7 @@ export const api = {
     req<{ ok: boolean }>('/api/payments/confirm', { method: 'POST', body: JSON.stringify({ orderId }) }),
   paymentStatus: (orderId: string) =>
     req<{ status: 'pending' | 'paid' | 'failed' }>(`/api/payments/status/${orderId}`),
+  myInstitutions: () => req<InstitutionBilling>('/api/institutions/mine'),
   topupRequest: (amountPnc: number) =>
     req<{ ok: boolean; request: ManualTopup }>('/api/wallet/topup-request', { method: 'POST', body: JSON.stringify({ amountPnc }) }),
   listTopups: () => req<{ requests: ManualTopup[] }>('/api/wallet/topups').then((r) => r.requests),
@@ -623,6 +636,12 @@ export const api = {
   getSettings: () => req<{ settings: Record<string, unknown> }>('/api/settings').then((r) => r.settings),
   saveSettings: (settings: Record<string, unknown>) =>
     req<{ ok: boolean }>('/api/settings', { method: 'PUT', body: JSON.stringify({ settings }) }),
+  accountData: () => req<AccountDataStatus>('/api/account/data'),
+  accountExport: () => req<Record<string, unknown>>('/api/account/export'),
+  requestAccountDeletion: () => req<unknown>('/api/account/deletion', { method: 'POST', body: JSON.stringify({ konfirmasi: 'HAPUS' }) }),
+  cancelAccountDeletion: () => req<unknown>('/api/account/deletion', { method: 'DELETE' }),
+  withdrawHealthConsent: () => req<unknown>('/api/account/health-consent/withdraw', { method: 'POST', body: '{}' }),
+  restoreHealthConsent: () => req<unknown>('/api/account/health-consent/restore', { method: 'POST', body: '{}' }),
   posts: () => req<{ posts: BackendPost[] }>('/api/posts').then((r) => r.posts),
   // Shared provider price board — see FacilityPriceSubmission above.
   facilityPrices: (facilityId: string, diagnosisCode?: string) =>
@@ -1006,6 +1025,12 @@ export interface AuditEntry {
   userEmail: string
   action: string
   target?: string
+}
+
+export interface InstitutionBilling {
+  institutions: { id: string; name: string; invoices: { number: string; status: 'issued' | 'paid' | 'void'; totalIdr: number; seats: number; months: number; dueAt: string }[] }[]
+  /** The owner's merchant QR; only sent while an invoice is waiting to be paid. */
+  payment: { method: 'qris'; payload: string; merchantName: string } | null
 }
 
 export interface ManualTopup {

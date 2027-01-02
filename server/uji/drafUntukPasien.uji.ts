@@ -135,7 +135,13 @@ const kunjunganLain = { ...ttd, id: 'lain', signedAt: '2026-12-23T00:00:00Z' }
 assert.deepEqual(rekamYangDitunggu([draf, kunjunganLain]), [draf.id])
 assert.equal(edukasiBolehDilihatPasien(lembar('d1'), [kunjunganLain, draf], [], 'p1', true), false, 'penunjuk rekam terakhir pindah')
 assert.equal(edukasiBolehDilihatPasien(lembar('d1'), [{ id: 'baru' }], [{ ...ttd, encounterId: ttd.id }], 'p1', true), true, 'kunjungan sudah ditutup')
-assert.equal(edukasiBolehDilihatPasien(lembar('d1', undefined, []), [{ id: 'baru' }], [], 'p1', true), true, 'dibuat saat semua rekam bertanda tangan')
+assert.equal(edukasiBolehDilihatPasien(lembar('d1', undefined, []), [{ id: 'baru' }], [{ ...ttd, encounterId: ttd.id }], 'p1', true), true, 'dibuat saat semua rekam bertanda tangan')
+// Tidak ada rekam yang ditunggu BUKAN berarti sudah ditandatangani: tanpa satu pun tanda tangan dokter, lembar tetap ditahan.
+assert.deepEqual(rekamYangDitunggu([]), [])
+assert.equal(edukasiBolehDilihatPasien(lembar('d1', undefined, []), [], [], 'p1', true), false, 'dibuat sebelum ada rekam')
+assert.equal(edukasiBolehDilihatPasien(lembar('d1', undefined, []), [draf], [], 'p1', true), false, 'draf menyusul setelah lembar')
+assert.equal(edukasiBolehDilihatPasien(lembar('d1', undefined, []), [ttd], [], 'p1', true), true, 'terlihat setelah dokter menandatangani')
+assert.equal(edukasiBolehDilihatPasien(lembar('p1', undefined, []), [], [], 'p1', true), true, 'buatan pasien sendiri')
 // Judul rujukan bisa membuka diagnosis: ditahan sebagai daftar kosong, dan daftar kosong tidak memicu tanda tunggu.
 const berujukan = rekamUntukPasien({ ...draf, references: ['Pedoman TB 2026'], asalIsian: { ...draf.asalIsian, references: { olehId: 'd1' } } }, 'p1')
 assert.deepEqual(berujukan.references, []); assert.ok(berujukan.menungguTandaTangan.includes('references'))
