@@ -32,11 +32,12 @@ export function getLang(): Lang {
     // Hanya bahasa yang kamusnya siap. Preferensi lama yang tersimpan sebelum
     // sebuah bahasa dikunci tidak boleh menghidupkannya kembali diam-diam.
     if (v && bahasaSiap(v as Lang)) return v as Lang
+    // Belum pernah memilih: ikuti bahasa perangkatnya.
+    if (v === null && navigator.language.toLowerCase().startsWith('id')) return 'id'
   } catch {
     /* ignore */
   }
-  // English is the app's primary language; Indonesian (and others) remain
-  // selectable in Settings. New users default to English for a consistent UI.
+  // English is the app's primary language everywhere else.
   return 'en'
 }
 
