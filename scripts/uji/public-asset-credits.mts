@@ -1,6 +1,7 @@
 // D8: Public page is an accessible inventory, not a fabricated licence approval.
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join, relative, sep } from 'node:path'
 const page = readFileSync('public/asset-credits.html', 'utf8')
 const body = readFileSync('public/bodyexposure/provenance.html', 'utf8')
 const fetalBase = 'https://gin.g-node.org/kcl_cdb/fetal_body_mri_atlas/src/74f11a186c709078d712bb2fd827bfa2b36e3407/'
@@ -66,5 +67,41 @@ for (const path of [
 for (const removed of [...fetalEvidence, 'logo-mark.png', 'bodyexposure/software-notices.html', 'https://www.icrp.org/page.asp?id=5', 'not a blanket licence']) {
   assert.ok(inspect(page.replace(removed, '')).includes(removed), `Negative control detects omitted ${removed}`)
 }
-console.log('D8 public asset credits: source links, accessible markup, legal boundaries and negative controls pass')
+const CREDIT_FILE_RE = /^(credits?|provenance|licen[cs]es?|notice|asset[-_]sources?)(\.|$)/i
+function discoverCreditFiles(rootDir: string): string[] {
+  const found: string[] = []
+  function walk(dir: string) {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name)
+      if (entry.isDirectory()) walk(full)
+      else if (CREDIT_FILE_RE.test(entry.name)) {
+        found.push(relative(rootDir, full).split(sep).join('/'))
+      }
+    }
+  }
+  walk(rootDir)
+  return found.sort()
+}
+function missingCreditLinks(p: string, creditFiles: readonly string[]): string[] {
+  return creditFiles.filter((rel) => !p.includes(`href="./${rel}"`))
+}
+const discoveredCredits = discoverCreditFiles('public')
+assert.ok(discoveredCredits.length >= 21, `Expected all published credit/provenance/license files, found ${discoveredCredits.length}`)
+assert.deepEqual(missingCreditLinks(page, discoveredCredits), [], 'Every published credit/provenance/license file under public/ must be linked from public/asset-credits.html')
+for (const rel of discoveredCredits) {
+  assert.ok(existsSync(join('public', rel)), `Discovered credit file must exist: public/${rel}`)
+}
+for (const rel of discoveredCredits) {
+  assert.deepEqual(
+    missingCreditLinks(page.replace(`href="./${rel}"`, ''), [rel]),
+    [rel],
+    `Negative control detects omitted link for ${rel}`,
+  )
+}
+assert.deepEqual(
+  missingCreditLinks(page, ['synthetic/UNLINKED_CREDITS.txt']),
+  ['synthetic/UNLINKED_CREDITS.txt'],
+  'Negative control detects a newly added unlinked credit file',
+)
+console.log(`D8 public asset credits: ${discoveredCredits.length} published credit/provenance/license files linked, accessible markup, legal boundaries and negative controls pass`)
 
