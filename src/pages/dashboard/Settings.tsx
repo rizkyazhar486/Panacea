@@ -113,8 +113,13 @@ function SettingsSectionHeader({
 function TutorialVideoCard() {
   const [view, setView] = useState<'still' | 'video' | 'failed'>('still')
   const video = useRef<HTMLVideoElement>(null)
-  // The pressed button is replaced by the video, so the keyboard focus moves there instead of getting lost.
-  useEffect(() => { if (view === 'video') video.current?.focus() }, [view])
+  // The pressed button is replaced by the video, so the keyboard focus moves there instead of getting lost. Centred, so the
+  // bottom menu on a phone does not cover the player's controls.
+  useEffect(() => {
+    if (view !== 'video') return
+    video.current?.focus({ preventScroll: true })
+    video.current?.scrollIntoView({ block: 'center' })
+  }, [view])
   const poster = `${import.meta.env.BASE_URL}media/tutorial-video-poster.webp`
   return (
     <div className="pmd-surface-card rounded-[20px] border border-black/[0.06] bg-white p-4 shadow-2xs dark:border-white/10 dark:bg-[#15171b] sm:p-5">
@@ -136,7 +141,7 @@ function TutorialVideoCard() {
           tabIndex={0}
           aria-label="Tutorial video: how to use PanaceaMed"
           onError={() => setView('failed')}
-          className="mx-auto mb-3 block aspect-[9/16] max-h-[70vh] max-w-full rounded-2xl bg-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="mx-auto mb-3 block aspect-[9/16] max-h-[55vh] max-w-full rounded-2xl bg-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
         />
       )}
       {view === 'failed' && (
@@ -160,7 +165,7 @@ function TutorialVideoCard() {
           </button>
         )}
         <div className="min-w-0">
-          <p className="text-[12px] leading-snug text-slate-500 dark:text-slate-400">
+          <p data-pmd-unclamped="true" className="text-[12px] leading-snug text-slate-500 dark:text-slate-400">
             All accounts and data shown are examples. The sign-in part is a demonstration.
           </p>
           <Link to="/tutorial" className="mt-1 inline-flex min-h-[44px] items-center text-[13px] font-semibold text-emerald-700 dark:text-emerald-300">

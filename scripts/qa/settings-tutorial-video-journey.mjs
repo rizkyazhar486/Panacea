@@ -52,10 +52,12 @@ try {
     await page.waitForFunction(() => document.querySelector('#settings-tutorial video')?.currentTime > 3.5, null, { timeout: 30_000 })
     const seen = await video.evaluate((v) => ({ seconds: v.duration, width: v.videoWidth, height: v.videoHeight }))
     assert.ok(seen.seconds > 55 && seen.width === 1080 && seen.height === 1920, `${name}: ${JSON.stringify(seen)}`)
-    await picture(section, `${name}-playing`)
+    // Whatever lies on top of the lowest 40 px of the player would also lie on top of its controls.
+    assert.ok(await video.evaluate((v) => { const b = v.getBoundingClientRect(); return [20, 40].every((up) => document.elementFromPoint(b.x + b.width / 2, b.bottom - up) === v) }), `${name}: the player's controls are covered`)
+    await picture(page, `${name}-playing`)
     console.log(`${name}: plays, ${seen.seconds.toFixed(1)} s, box ${Math.round(box.width)}x${Math.round(box.height)}`)
     await section.getByRole('link', { name: 'Open the written guide' }).click()
-    await page.getByRole('heading', { name: 'How to Use' }).waitFor({ timeout: 30_000 })
+    await page.getByRole('heading', { name: 'How to Use', exact: true }).waitFor({ timeout: 30_000 })
     await ctx.close()
   }
   const { ctx, section, video } = await card({ width: 390, height: 844 }, { blocked: true })
