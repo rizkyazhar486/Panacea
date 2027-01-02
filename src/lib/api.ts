@@ -378,7 +378,9 @@ export const api = {
   labResultCreate: (body: { patientId: string; item: { name: string; value: number; unit?: string; collectedAt: string }; source: 'lab-intake' | 'manual-entry' }) =>
     req<unknown>('/api/lab-results', { method: 'POST', body: JSON.stringify(body) }),
   staffMine: () => req<{ patientIds: string[] }>('/api/staff/assignments').then((r) => r.patientIds),
-  ownerStaff: () => req<{ staff: { id: string; name: string; email: string; role: Role; patientIds: string[] }[] }>('/api/owner/staff').then((r) => r.staff),
+  ownerStaff: () => req<{ staff: { id: string; name: string; email: string; role: Role; hospital?: string | null; patientIds: string[] }[]; doctors?: { id: string; name: string; hospital: string | null }[] }>('/api/owner/staff'),
+  ownerStaffHospital: (userId: string, hospital: string | null) =>
+    req<{ hospital: string | null }>('/api/owner/staff-hospital', { method: 'POST', body: JSON.stringify({ userId, hospital }) }),
   ownerStaffRole: (userId: string, role: 'perawat' | 'lab' | 'pasien') =>
     req<unknown>('/api/owner/staff-role', { method: 'POST', body: JSON.stringify({ userId, role }) }),
   ownerStaffAssign: (userId: string, patientId: string, revoke = false) =>
