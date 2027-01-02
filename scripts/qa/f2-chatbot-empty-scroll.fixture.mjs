@@ -16,6 +16,8 @@ try{for(const width of [390,1440])for(const theme of ['light','dark']){
  const p=await c.newPage();p.on('pageerror',()=>errors.push('pageerror'));await openF2AuditRoute(p,APP,'#/chatbot',a.user.email,a.token,1800);assert.equal(await p.evaluate(()=>document.documentElement.classList.contains('dark')),theme==='dark')
  const h=p.getByRole('heading',{name:/^Welcome,/});assert.equal(await h.count(),1)
  const d=await h.evaluate(e=>{const sc=e.closest('div.overflow-y-auto');const para=e.parentElement.querySelector('p');const rect=sc.getBoundingClientRect();const hits=[e,para].map(el=>{const r=el.getBoundingClientRect();return {top:r.top,bottom:r.bottom,inside:r.top>=rect.top-1&&r.bottom<=rect.bottom+1,hit:el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}});return {scrollTop:sc.scrollTop,scrollHeight:sc.scrollHeight,clientHeight:sc.clientHeight,hits}})
+ // Tanpa model lokal, kabar 'AI mati' dan jalan ke dokter terlihat di kalimat pembuka itu sendiri, satu kali.
+ const off=p.locator('[data-clinical-ai-off]');assert.equal(await off.count(),1);assert.equal(await off.getByRole('link').getAttribute('href'),'#/consult');assert.equal(await h.evaluate(e=>e.parentElement.querySelector('p').hasAttribute('data-clinical-ai-off')),true)
  // Manual top as positive visibility control, does not execute any chat actions.
  await h.evaluate(e=>e.closest('div.overflow-y-auto').scrollTo({top:0,behavior:'instant'}))
  await p.waitForTimeout(100)

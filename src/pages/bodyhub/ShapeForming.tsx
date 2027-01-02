@@ -67,34 +67,8 @@ function extractJson(raw: string): ShapeAnalysis | null {
   try { return JSON.parse(match[0]) } catch { return null }
 }
 
-function demoAnalysis(): ShapeAnalysis {
-  return {
-    bodyAssessment: '⚠️ Demo Mode. Posture appears proportional with even muscle distribution; there is potential for more definitive shaping in the core and shoulder areas for better visual symmetry.',
-    bodyType: 'Mesomorph-Ectomorph (mixed)',
-    workoutFocus: ['Core & Posture', 'Shoulders & Upper Back', 'Cardiovascular Conditioning', 'Hip Mobility'],
-    weeklyPlan: [
-      { day: 'Monday', focus: 'Strength — Push (chest, shoulders, triceps)' },
-      { day: 'Tuesday', focus: 'Moderate cardio 30-40 minutes + mobility flow' },
-      { day: 'Wednesday', focus: 'Strength — Pull (back, biceps) + core' },
-      { day: 'Thursday', focus: 'HIIT/battling ropes 20 minutes (low impact)' },
-      { day: 'Friday', focus: 'Strength — Legs & glutes' },
-      { day: 'Saturday', focus: 'Light activity — walk/yoga/stretching' },
-      { day: 'Sunday', focus: 'Full rest / recovery' },
-    ],
-    nutritionSummary: 'Focus on a light-to-moderate calorie deficit with high protein for shape forming, plus antioxidants & omega-3s for longevity and skin quality.',
-    foodsRecommended: ['Chicken breast/fish', 'Eggs', 'Dark leafy greens', 'Berries (antioxidants)', 'Avocado', 'Almonds/walnuts', 'Greek yogurt', 'Olive oil', 'Water 2.5-3L/day'],
-    foodsAvoid: ['Excess added sugar', 'Fried food/trans fats', 'Alcoholic beverages', 'Ultra-processed foods high in sodium'],
-    skinAssessment: '⚠️ Demo Mode. Skin texture appears fairly good but needs attention to hydration and UV protection to prevent premature aging (photoaging).',
-    skinAdvice: [
-      'Use SPF 30+ sunscreen daily, reapply every 2-3 hours during direct sun exposure',
-      'Adequate hydration (water + hyaluronic acid moisturizer) for skin elasticity',
-      'Vitamin C & E intake from fruits and vegetables supports collagen production & fights free radicals',
-      'Sleep 7-8 hours to support skin cell regeneration (repair processes are optimal during deep sleep)',
-      'Avoid smoking — it accelerates collagen & elastin degradation',
-      'Regular exercise improves blood circulation to the skin, supporting a healthier skin tone',
-    ],
-  }
-}
+/** An unread photo gives no assessment at all: a sample would read as a finding about this person. */
+const UNREAD = 'This photo could not be read, so there is no result. Nothing was saved.'
 
 export function ShapeForming() {
   const [preview, setPreview] = useState<string | null>(null)
@@ -121,11 +95,10 @@ export function ShapeForming() {
         // the uploaded body photo itself is not persisted here.
         saveBodyCharacter({ bodyType: parsed.bodyType, bodyAssessment: parsed.bodyAssessment })
       } else {
-        setResult(demoAnalysis())
+        setError(UNREAD)
       }
     } catch {
-      setError('Failed to analyze photo. Showing sample recommendations.')
-      setResult(demoAnalysis())
+      setError(UNREAD)
     } finally {
       setBusy(false)
     }

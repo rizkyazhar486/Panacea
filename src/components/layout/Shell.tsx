@@ -1142,7 +1142,7 @@ export function Shell({ children, edenChat }: { children: ReactNode; edenChat?: 
       </div>
 
       <Suspense fallback={null}>
-        <DictationButton deviceOnly={account.role !== 'pasien' || modeRumahSakit()} />
+        <DictationButton scope={`${account.id}:${activePatient.id}`} />
       </Suspense>
 
       {/* Navigasi: satu tombol melayang yang dapat dipindah, menggantikan bilah

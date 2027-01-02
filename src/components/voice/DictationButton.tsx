@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Portal } from '../Portal'
 import { useBahasa } from '../../lib/useBahasa'
-import { recognitionClass, speechLanguage, speechMessage, startSpeech, type SpeechSession, type SpeechState } from '../../domains/voice/engine/speech.ts'
+import { hearsOnDevice, recognitionClass, speechLanguage, speechMessage, startSpeech, type SpeechSession, type SpeechState } from '../../domains/voice/engine/speech.ts'
 import { acceptsDictation, typeInto, type TextField } from '../../domains/voice/engine/textField.ts'
 
 const SIZE = 36
-const NOTICE_KEY = 'pmd_dictation_notice_v1'
 
 interface Place { top: number; left: number }
 
@@ -18,9 +17,10 @@ function placeIn(field: TextField): Place | null {
 
 /**
  * One microphone for every text field in the app: it appears in the field being typed in.
- * Clinicians' speech can carry patient data, so for them recognition must run on the device.
+ * It is offered only where recognition runs on the device. `scope` names whose screen this is: when it changes,
+ * listening ends and words still on their way are dropped.
  */
-export function DictationButton({ deviceOnly }: { deviceOnly: boolean }) {
+export function DictationButton({ scope }: { scope: string }) {
   const lang = useBahasa()
   const [field, setField] = useState<TextField | null>(null)
   const [place, setPlace] = useState<Place | null>(null)
@@ -28,15 +28,16 @@ export function DictationButton({ deviceOnly }: { deviceOnly: boolean }) {
   const [message, setMessage] = useState('')
   const session = useRef<SpeechSession | null>(null)
 
-  const stop = useCallback(() => { session.current?.stop(); session.current = null }, [])
+  const abort = useCallback(() => { session.current?.abort(); session.current = null }, [])
+  useEffect(() => abort, [abort, scope])
 
   useEffect(() => {
-    if (!recognitionClass()) return
+    if (!hearsOnDevice(recognitionClass())) return
     const follow = () => {
       const el = document.activeElement as HTMLElement | null
       const next = acceptsDictation(el as never) ? el as TextField : null
       setField((previous) => {
-        if (previous !== next) { stop(); setMessage('') }
+        if (previous !== next) { abort(); setMessage('') }
         return next
       })
     }
@@ -47,9 +48,9 @@ export function DictationButton({ deviceOnly }: { deviceOnly: boolean }) {
     return () => {
       document.removeEventListener('focusin', follow)
       document.removeEventListener('focusout', left)
-      stop()
+      abort()
     }
-  }, [stop])
+  }, [abort])
 
   useEffect(() => {
     if (!field) { setPlace(null); return }
@@ -68,21 +69,11 @@ export function DictationButton({ deviceOnly }: { deviceOnly: boolean }) {
 
   function toggle(): void {
     if (!field) return
-    if (state !== 'stopped') return stop()
+    if (state !== 'stopped') return session.current?.stop()
     setMessage('')
-    if (!deviceOnly) {
-      try {
-        if (!localStorage.getItem(NOTICE_KEY)) {
-          localStorage.setItem(NOTICE_KEY, '1')
-          setMessage(lang === 'id'
-            ? 'Suara diubah menjadi teks oleh layanan peramban Anda. Panaceamed tidak menyimpan rekamannya.'
-            : 'Your browser’s own service turns speech into text. Panaceamed keeps no recording.')
-        }
-      } catch { /* storage blocked: dictation still works */ }
-    }
     const target = field
-    session.current = startSpeech({ lang: speechLanguage(lang), deviceOnly }, {
-      onText: (text) => { if (target.isConnected) typeInto(target, text); else stop() },
+    session.current = startSpeech({ lang: speechLanguage(lang) }, {
+      onText: (text) => { if (document.activeElement === target) typeInto(target, text); else abort() },
       onState: setState,
       onProblem: (problem) => setMessage(speechMessage(problem, lang)),
     })

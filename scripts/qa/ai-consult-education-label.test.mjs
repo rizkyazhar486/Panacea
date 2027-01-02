@@ -29,6 +29,6 @@ test('the server labels both the new and the replayed answer', () => {
 test('file analysis and every AI bubble carry the label', () => {
   assert.ok(fileAnalysisMessage('sintetis').includes(AI_EDUCATION_LABEL))
   const chat = read('src/pages/clinical/Chatbot.tsx')
-  assert.match(chat, /content: fileAnalysisMessage\(r\.text\)/)
+  assert.match(chat, /addAnswer\(scope, fileAnalysisMessage\(r\.text\)\)/)
   assert.match(chat, /data-ai-education-label="v1">\{AI_EDUCATION_LABEL\}/)
 })

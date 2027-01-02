@@ -53,3 +53,30 @@ export function parseDetectedFoods(mentah: unknown): { items: DetectedFoodDraft[
   }
   return { items, skipped }
 }
+
+/**
+ * Hasil satu foto makanan. Dipisahkan dari komponennya supaya keputusannya bisa diuji tanpa peramban:
+ * hanya `journal` yang boleh menulis ke jurnal makan, dan tiga sisanya meminta pengguna mengisi sendiri.
+ *
+ * Dahulu jalur luring dan jalur gagal memanggil mesin gizi dengan tiga kunci hidangan tetap
+ * (tempe bakar, sayur bening bayam jagung, dada ayam panggang) lalu menulis hasilnya ke jurnal sebagai
+ * makanan "dikenali", dengan gram dipatok 150, padahal tidak ada pengenalan gambar yang terjadi sama
+ * sekali — satu-satunya masukan dari fotonya adalah nama berkasnya. Itu data klinis karangan di riwayat
+ * makan pasien, jadi keduanya dihapus dan hanya keluaran model yang lulus parseDetectedFoods yang tercatat.
+ */
+export type FoodPhotoOutcome =
+  | { kind: 'manual'; reason: 'offline' | 'unavailable' | 'invalid' }
+  | { kind: 'journal'; items: DetectedFoodDraft[]; skipped: number }
+
+export function foodPhotoOutcome(masukan: { backendEnabled: boolean; gagal?: boolean; modelText?: string | null }): FoodPhotoOutcome {
+  if (!masukan.backendEnabled) return { kind: 'manual', reason: 'offline' }
+  if (masukan.gagal || typeof masukan.modelText !== 'string') return { kind: 'manual', reason: 'unavailable' }
+  const teks = masukan.modelText
+  const mulai = teks.indexOf('['), akhir = teks.lastIndexOf(']')
+  if (mulai < 0 || akhir < mulai) return { kind: 'manual', reason: 'invalid' }
+  let mentah: unknown
+  try { mentah = JSON.parse(teks.slice(mulai, akhir + 1)) } catch { return { kind: 'manual', reason: 'invalid' } }
+  const { items, skipped } = parseDetectedFoods(mentah)
+  if (items.length === 0) return { kind: 'manual', reason: 'invalid' }
+  return { kind: 'journal', items, skipped }
+}
