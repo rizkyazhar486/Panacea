@@ -165,6 +165,19 @@ try {
       await step(vp.name, J, 'tidak ada overflow horizontal di dashboard', async () => {
         const o = await overflowX(page); assert.ok(o <= 1, `overflow horizontal ${o}px`); return { overflowPx: o }
       })
+      await step(vp.name, J, 'beranda sederhana: pertanyaan dibawa ke halaman tanya, lalu tampilan lengkap dipilih lewat tombolnya', async () => {
+        const rumah = page.getByRole('main', { name: 'What do you need?' })
+        await rumah.waitFor({ timeout: 30000 })
+        await rumah.getByLabel('What do you feel?').fill('Uji sintetis: pusing dua hari')
+        await rumah.getByRole('button', { name: 'Ask Panacea', exact: true }).click()
+        await page.waitForFunction(() => location.hash.startsWith('#/chatbot'), null, { timeout: 30000 })
+        await page.waitForFunction(() => [...document.querySelectorAll('textarea')].some((t) => t.value.includes('pusing dua hari')), null, { timeout: 30000 })
+        await page.goBack()
+        await rumah.waitFor({ timeout: 30000 })
+        await rumah.getByText('Language and display', { exact: true }).click()
+        await rumah.getByTestId('simple-start-toggle').click()
+        await page.locator('nav[aria-label="Home sections"]').waitFor({ timeout: 60000 })
+      })
       await step(vp.name, J, 'navigasi ke tujuan fitur lewat tautan shell', async () => {
         await page.locator('a[href="#/chatbot"]').first().click()
         await page.waitForFunction(() => location.hash.startsWith('#/chatbot'), null, { timeout: 30000 })
@@ -393,6 +406,7 @@ try {
       await ctx.addInitScript(([s, t, k1, k2]) => {
         if (sessionStorage.getItem('__f1_dokter_init')) return
         sessionStorage.setItem('__f1_dokter_init', '1')
+        localStorage.setItem('panacea.simpleStart.v1', '0')
         localStorage.setItem(k1, s); localStorage.setItem(k2, t)
         localStorage.setItem('panacea_onboarded_v1', '1'); localStorage.setItem('panacea_assessment_prompt_v1', '1')
       }, [

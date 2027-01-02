@@ -22,6 +22,13 @@ export function usesSimpleView(account: { role: string; isOwner?: boolean } | nu
   return account?.role === 'pasien' && !account.isOwner
 }
 
+const pendengar = new Set<() => void>()
+/** Dipanggil setiap kali pilihan tampilan tersimpan, agar layar yang sedang terbuka ikut berganti. */
+export function onSimpleStartChange(panggil: () => void): () => void {
+  pendengar.add(panggil)
+  return () => { pendengar.delete(panggil) }
+}
+
 /**
  * true bila KEDUANYA tersimpan; false bila penyimpanan menolak. Saat gagal, keadaan sebelumnya dipulihkan
  * (kelas di <html> dan kedua kunci): UI tidak boleh berpura-pura berhasil, dan tidak boleh meninggalkan separuh pilihan.
@@ -32,7 +39,10 @@ export function writeSimpleStart(on: boolean): boolean {
   try {
     localStorage.setItem(SIMPLE_MODE_STORAGE_KEY, serializeSimpleStart(on))
     setSimpleMode(on)
-    if (readSimpleStart() === on && getSimpleMode() === on) return true
+    if (readSimpleStart() === on && getSimpleMode() === on) {
+      pendengar.forEach((panggil) => panggil())
+      return true
+    }
   } catch { /* jatuh ke pemulihan */ }
   try { localStorage.setItem(SIMPLE_MODE_STORAGE_KEY, serializeSimpleStart(sebelumnyaMulai)) } catch { /* ignore */ }
   setSimpleMode(sebelumnyaBesar)

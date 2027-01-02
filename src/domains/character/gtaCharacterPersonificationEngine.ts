@@ -183,8 +183,8 @@ export function evaluateGtaCharacterPersonification(input: GtaCharacterInput): G
     zAnatomyLayerMask: layerMask,
   })
 
-  const keyToken = sanitizeToken(input.profileKey, 'rizkyazhar486')
-  const mrnToken = sanitizeToken(input.mrn ?? 'PMD-000486', 'PMD-000486')
+  const keyToken = sanitizeToken(input.profileKey, 'guest')
+  const mrnToken = sanitizeToken(input.mrn ?? 'UNASSIGNED', 'UNASSIGNED')
   const rawBody = `PANACEA-PASS-V1|${mrnToken}|${keyToken}|R${readinessScore}`
   const sig = deterministicChecksumHex(rawBody)
   const qrPassPayload = `${rawBody}|${sig}`
@@ -298,7 +298,7 @@ export function buildNeonOutboxEvent(params: {
   readonly payload: Readonly<Record<string, unknown>>
   readonly createdAtIso: string
 }): NeonOutboxEvent {
-  const cleanKey = sanitizeToken(params.profileKey, 'rizkyazhar486')
+  const cleanKey = sanitizeToken(params.profileKey, 'guest')
   const digest = deterministicChecksumHex(`${cleanKey}|${params.entityType}|${JSON.stringify(params.payload)}|${params.createdAtIso}`)
   return Object.freeze({
     eventId: `NEON-${digest}`,

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { StatusSinkronKlinis } from '../../components/StatusSinkronKlinis'
 import { Prosa } from '../../components/Prosa'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
@@ -21,6 +21,7 @@ import { VisitCommandCenter } from '../../components/VisitCommandCenter'
 import { GrowthChart } from '../../components/GrowthChart'
 import { ageFromDob } from '../../lib/anthro'
 import { generateEducation } from '../../lib/ai'
+import { ConsultRecorder } from '../../components/voice/ConsultRecorder'
 import { api, backendEnabled } from '../../lib/api'
 import { searchICD, matchICD, icd11, type ICDCode } from '../../lib/icd'
 import { evaluateVitals, overallStatus, STATUS_COLOR, STATUS_LABEL } from '../../lib/chronic'
@@ -831,6 +832,11 @@ export function EMR() {
       {/* S — Subjective */}
       <Card>
         <SectionTitle title="S · Subjective — History" subtitle="Drafted by AI, editable by the doctor" />
+        {!historicalReadOnly && !draft.signedAt && acc?.role !== 'pasien' && (
+          <ConsultRecorder
+            key={`${acc?.id}:${activePatient.id}:${draft.id}`}
+          />
+        )}
         <div className="grid gap-4 md:grid-cols-2">
           {ANAMNESIS_FIELDS.map((f) => (
             <div key={f.key} className={f.key === 'rps' ? 'md:col-span-2' : ''}>

@@ -16,7 +16,7 @@ import { JENIS_OLAHRAGA, type JenisOlahraga } from '../../lib/olahraga'
 import { getVitals } from '../../lib/healthVitals'
 import { denyutMaksPerkiraan, vo2DariDenyut } from '../../lib/bugarIlmiah'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
-import { parseDetectedFoods } from '../../domains/personal-health/engine/foodEntryInputs'
+import { foodPhotoOutcome, type FoodPhotoOutcome } from '../../domains/personal-health/engine/foodEntryInputs'
 import { proyeksikanNilaiNutrisiKeLabKanonic, gabungLabNutrisiDenganKanonic } from '../../lib/lab'
 
 // Real map (Leaflet + OpenStreetMap) — same live map as the Beranda tracker.
@@ -838,72 +838,51 @@ function BodyCard({ intakeKcal }: { intakeKcal: number }) {
    Food photo → AI vision (server) estimates name, portion &
    macros, then adds it straight into the daily journal.   */
 interface DetectedFood { name: string; grams: number; kcal: number; carbs: number; protein: number; fat: number }
+// Pesan untuk tiap sebab gagal. Tidak satu pun menulis ke jurnal: pengguna mengisinya sendiri.
+const PESAN_FOTO = {
+  offline: 'Photo recognition needs a connection. Please add this meal with the manual entry below.',
+  unavailable: 'AI could not read this photo \u2014 try again, or add the meal manually below.',
+  invalid: 'AI could not read this photo \u2014 try a clearer photo, or add the meal manually below.',
+} as const
+
 function FoodPhotoAI({ onDetect }: { onDetect: (items: DetectedFood[]) => void }) {
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
+  // Satu-satunya tempat hasil foto menyentuh jurnal. Keputusannya ada di foodPhotoOutcome supaya bisa
+  // diuji tanpa peramban; di sini hanya efeknya: tulis ke jurnal, atau minta pengguna mengisi sendiri.
+  function terapkan(h: FoodPhotoOutcome) {
+    if (h.kind === 'journal') {
+      onDetect(h.items)
+      setMsg(`\u2713 ${h.items.length} food item(s) detected & added to journal: ${h.items.map((i) => i.name).join(', ')}${h.skipped > 0 ? ` \u00b7 ${h.skipped} skipped (incomplete values)` : ''}`)
+      return
+    }
+    setMsg(PESAN_FOTO[h.reason])
+  }
   async function pick(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     e.target.value = ''
     if (!file) return
-    if (!backendEnabled) {
-      setBusy(true); setMsg('')
-      try {
-        const { analyzeFoodPhotoAndGenerateNutritionPlan } = await import('../../domains/personal-health/engine/gpsPaceCalorieAndFoodAiEngine')
-        const plan = analyzeFoodPhotoAndGenerateNutritionPlan({
-          imageId: file.name,
-          detectedDishKeys: ['TEMPE_BAKAR_100G', 'SAYUR_BENING_BAYAM_JAGUNG_200G', 'CHICKEN_BREAST_GRILLED_200G'],
-        })
-        const items = plan.items.map((i) => ({
-          name: i.displayName,
-          grams: 150,
-          kcal: i.caloriesKcal,
-          carbs: i.carbsGrams,
-          protein: i.proteinGrams,
-          fat: i.fatGrams,
-        }))
-        onDetect(items)
-        setMsg(`✓ Longevity Nutrition Engine parsed meal (${items.length} items): ${items.map((i) => i.name).join(', ')}`)
-      } catch {
-        setMsg('Could not analyze photo offline.')
-      } finally {
-        setBusy(false)
-      }
-      return
-    }
+    // Tanpa backend tidak ada pengenalan gambar sama sekali, jadi tidak ada yang boleh masuk jurnal.
+    // Jalur ini dahulu memanggil mesin gizi dengan TIGA kunci hidangan tetap dan menulis hasilnya ke
+    // jurnal sebagai makanan "dikenali": foto apa pun menjadi tempe bakar + sayur bening + dada ayam,
+    // dengan gram dipatok 150 dan hanya nama berkas yang diambil dari fotonya. Jalur gagalnya dahulu
+    // melakukan hal yang sama. Keduanya data klinis karangan di riwayat makan pasien, jadi dihapus.
+    if (!backendEnabled) { terapkan(foodPhotoOutcome({ backendEnabled: false })); return }
     setBusy(true); setMsg('')
+    let hasil: FoodPhotoOutcome
     try {
       const dataUrl: string = await new Promise((res, rej) => {
         const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = rej; r.readAsDataURL(file)
       })
       const prompt = 'Identify the food in this photo. Reply with ONLY a JSON array: [{"name":"...","grams":n,"kcal":n,"carbs":n,"protein":n,"fat":n}] with realistic portion estimates. No other text.'
-      const out = (await api.aiVision(dataUrl, prompt)).text
-      const jsonStr = out.slice(out.indexOf('['), out.lastIndexOf(']') + 1)
       // Keluaran model tidak tepercaya: butir tanpa porsi/kalori/gizi yang sah dilewati, bukan diisi 0 atau 100 g.
-      const { items, skipped } = parseDetectedFoods(JSON.parse(jsonStr))
-      if (items.length === 0) throw new Error('empty')
-      onDetect(items)
-      setMsg(`✓ ${items.length} food item(s) detected & added to journal: ${items.map((i) => i.name).join(', ')}${skipped > 0 ? ` · ${skipped} skipped (incomplete values)` : ''}`)
+      hasil = foodPhotoOutcome({ backendEnabled: true, modelText: (await api.aiVision(dataUrl, prompt)).text })
     } catch {
-      try {
-        const { analyzeFoodPhotoAndGenerateNutritionPlan } = await import('../../domains/personal-health/engine/gpsPaceCalorieAndFoodAiEngine')
-        const plan = analyzeFoodPhotoAndGenerateNutritionPlan({
-          imageId: file.name,
-          detectedDishKeys: ['TEMPE_BAKAR_100G', 'SAYUR_BENING_BAYAM_JAGUNG_200G', 'CHICKEN_BREAST_GRILLED_200G'],
-        })
-        const fallbackItems = plan.items.map((i) => ({
-          name: i.displayName,
-          grams: 150,
-          kcal: i.caloriesKcal,
-          carbs: i.carbsGrams,
-          protein: i.proteinGrams,
-          fat: i.fatGrams,
-        }))
-        onDetect(fallbackItems)
-        setMsg(`✓ Longevity Engine fallback recognized ${fallbackItems.length} items: ${fallbackItems.map((i) => i.name).join(', ')}`)
-      } catch {
-        setMsg('AI is not confident about this photo — try a clearer photo or enter manually.')
-      }
-    } finally { setBusy(false) }
+      hasil = foodPhotoOutcome({ backendEnabled: true, gagal: true })
+    } finally {
+      setBusy(false)
+    }
+    terapkan(hasil)
   }
   return (
     <div className="mt-4 rounded-2xl border border-dashed border-brand/40 bg-brand-50/50 p-3">

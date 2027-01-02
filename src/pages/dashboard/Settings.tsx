@@ -1,6 +1,6 @@
 import { bolehKeluar } from '../../components/clinical/konfirmasiKeluar'
-import { useEffect, useState, type ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { useStore } from '../../lib/store'
 import { readUnifiedLocalVitals } from '../../domains/identity/localRecovery'
 import type { AutoExportMode, ExportFormat } from '../../lib/export/autoExportEngine'
@@ -24,6 +24,7 @@ import {
   IconChevronRight,
   IconLogout,
   IconChat,
+  IconVideo,
 } from '../../components/icons'
 import {
   getThemePref,
@@ -42,6 +43,7 @@ import { enablePush, disablePush, pushStatus, resyncPush, type PushStatus } from
 import { InstallApp } from '../../components/InstallApp'
 import { OfflineReady, type OfflinePage } from '../../components/OfflineReady'
 import { api, backendEnabled } from '../../lib/api'
+import { AccountDataCard } from '../../components/settings/AccountDataCard'
 import { SearchableSelect } from '../../components/ui/SearchableSelect'
 
 const OFFLINE_PAGES: OfflinePage[] = [
@@ -58,6 +60,7 @@ const OFFLINE_PAGES: OfflinePage[] = [
 type SettingsSectionId =
   | 'general'
   | 'appearance'
+  | 'tutorial'
   | 'language'
   | 'notifications'
   | 'security'
@@ -102,6 +105,76 @@ function SettingsSectionHeader({
             {subtitle}
           </p>
         )}
+      </div>
+    </div>
+  )
+}
+
+// The file is about 4 MB, so only its small still loads until the person presses play.
+function TutorialVideoCard() {
+  const [view, setView] = useState<'still' | 'video' | 'failed'>('still')
+  const video = useRef<HTMLVideoElement>(null)
+  // The pressed button is replaced by the video, so the keyboard focus moves there instead of getting lost. Centred, so the
+  // bottom menu on a phone does not cover the player's controls. That needs the fixed height below: until the file has
+  // loaded, a video without one is 0 px high and would grow past the edge of the screen after the scroll.
+  useEffect(() => {
+    if (view !== 'video') return
+    video.current?.focus({ preventScroll: true })
+    video.current?.scrollIntoView({ block: 'center' })
+  }, [view])
+  const poster = `${import.meta.env.BASE_URL}media/tutorial-video-poster.webp`
+  return (
+    <div className="pmd-surface-card rounded-[20px] border border-black/[0.06] bg-white p-4 shadow-2xs dark:border-white/10 dark:bg-[#15171b] sm:p-5">
+      <SettingsSectionHeader
+        icon={<IconVideo size={18} />}
+        title="Tutorial video"
+        subtitle="One minute, no sound, captions in Indonesian"
+        iconBg="bg-emerald-500/12 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300"
+      />
+      {view === 'video' && (
+        <video
+          ref={video}
+          src={`${import.meta.env.BASE_URL}media/tutorial-video.mp4`}
+          poster={poster}
+          controls
+          autoPlay
+          muted
+          playsInline
+          tabIndex={0}
+          aria-label="Tutorial video: how to use PanaceaMed"
+          onError={() => setView('failed')}
+          style={{ height: '55vh' }}
+          className="mx-auto mb-3 block aspect-[9/16] max-w-full rounded-2xl bg-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+        />
+      )}
+      {view === 'failed' && (
+        <p role="alert" className="mb-3 rounded-2xl bg-slate-100 px-4 py-3 text-[13px] text-slate-700 dark:bg-white/[0.06] dark:text-slate-200">
+          The video could not be loaded. Check your connection and try again, or open the written guide.
+        </p>
+      )}
+      <div className="flex items-center gap-4">
+        {view !== 'video' && (
+          <button
+            type="button"
+            data-pmd-native="true"
+            aria-label="Play the tutorial video"
+            onClick={() => setView('video')}
+            className="relative h-32 w-[72px] shrink-0 cursor-pointer overflow-hidden rounded-xl bg-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+          >
+            <img src={poster} alt="" width={540} height={960} loading="lazy" className="h-full w-full object-cover" />
+            <span aria-hidden="true" className="absolute inset-0 grid place-items-center bg-black/25 text-white">
+              <svg viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
+            </span>
+          </button>
+        )}
+        <div className="min-w-0">
+          <p data-pmd-unclamped="true" className="text-[12px] leading-snug text-slate-500 dark:text-slate-400">
+            All accounts and data shown are examples. The sign-in part is a demonstration.
+          </p>
+          <Link to="/tutorial" className="mt-1 inline-flex min-h-[44px] items-center text-[13px] font-semibold text-emerald-700 dark:text-emerald-300">
+            Open the written guide
+          </Link>
+        </div>
       </div>
     </div>
   )
@@ -181,18 +254,16 @@ export function Settings() {
   function exportData(format: ExportFormat = 'json') {
     const vitals = readUnifiedLocalVitals(state.account, { patient: store.activePatient })
     const nowIso = new Date().toISOString()
-    const profileKey = state.account?.email ? state.account.email.split('@')[0] : 'rizkyazhar486'
-    const fullName =
-      state.account?.isOwner || profileKey.toLowerCase().includes('rizky')
-        ? 'dr. Rizky Muhammad Azrissal'
-        : state.account?.name || 'dr. Rizky Muhammad Azrissal'
+    // Identitas berkas hanya dari akun yang sedang masuk; tanpa nama atau nomor rekam medis, katakan apa adanya.
+    const profileKey = state.account?.email ? state.account.email.split('@')[0] : 'guest'
+    const fullName = state.account?.name?.trim() || 'Guest'
     const res = exportArtifactNow(format, {
       exportedAtIso: nowIso,
       owner: {
         profileKey,
         fullName,
-        username: `@${profileKey.replace(/[^a-zA-Z0-9_]/g, '') || 'rizkyazhar486'}`,
-        mrn: store.activePatient?.mrn || 'PMD-000486',
+        username: `@${profileKey.replace(/[^a-zA-Z0-9_]/g, '') || 'guest'}`,
+        mrn: store.activePatient?.mrn || 'UNASSIGNED',
       },
       vitals: {
         heightCm: vitals.heightCm ?? null,
@@ -242,6 +313,7 @@ export function Settings() {
   const navItems: { id: SettingsSectionId; label: string; icon: ReactNode }[] = [
     { id: 'general', label: 'General & Offline', icon: <IconDownload size={16} /> },
     { id: 'appearance', label: t('appearance', lang), icon: <IconSun size={16} /> },
+    { id: 'tutorial', label: 'Tutorial video', icon: <IconVideo size={16} /> },
     { id: 'language', label: t('language', lang), icon: <IconGlobe size={16} /> },
     { id: 'notifications', label: t('notifications', lang), icon: <IconBell size={16} /> },
     { id: 'security', label: t('security', lang), icon: <IconShield size={16} /> },
@@ -396,6 +468,11 @@ export function Settings() {
                 />
               </div>
             </div>
+          </section>
+
+          {/* ── Tutorial video ──────────────────────────────────── */}
+          <section id="settings-tutorial" className="scroll-mt-24">
+            <TutorialVideoCard />
           </section>
 
           {/* ── Language ────────────────────────────────────────── */}
@@ -645,6 +722,7 @@ export function Settings() {
                   Reset
                 </button>
               </div>
+              <AccountDataCard lang={lang} />
             </div>
           </section>
 

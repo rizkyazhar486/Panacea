@@ -1,7 +1,7 @@
 // Gerbang CI untuk Alpha B7: menjalankan qa/lab-result-review-clinician-e2e.mjs terhadap server NYATA + Chromium 390x844.
 // E2E itu sebelumnya hanya dijalankan manual. Skrip ini menyalakan server (data sementara, status verifikasi dokter bersih)
 // dan Vite untuk halaman QA, menjalankan E2E, lalu mematikan keduanya. Gagal dengan nama langkah: SERVER_TIDAK_SIAP,
-// VITE_TIDAK_SIAP, atau E2E_GAGAL.
+// VITE_TIDAK_SIAP, atau E2E_GAGAL. Sesudahnya formulir pesanan obat (qa/service-orders-e2e.mjs) diuji terhadap server yang sama.
 import { spawn } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -45,11 +45,16 @@ try {
   await waitFor(`${API}/api/health`, 'SERVER_TIDAK_SIAP').catch((e) => { throw Object.assign(e, { label: 'SERVER_TIDAK_SIAP', log: tail('server') }) })
   start('vite', 'npx', ['vite', '--port', WEB_PORT, '--strictPort'], root, { VITE_API_URL: API })
   await waitFor(`${WEB}/qa/lab-result-review.html`, 'VITE_TIDAK_SIAP').catch((e) => { throw Object.assign(e, { label: 'VITE_TIDAK_SIAP', log: tail('vite') }) })
-  kode = await new Promise((done) => {
-    const e2e = spawn('node', ['qa/lab-result-review-clinician-e2e.mjs'], { cwd: root, stdio: 'inherit', env: { ...process.env, QA_API: API, QA_URL: `${WEB}/qa/lab-result-review.html` } })
-    e2e.on('exit', (c) => done(c ?? 1))
-  })
-  if (kode !== 0) console.error(`E2E_GAGAL: lab-result-review-clinician-e2e.mjs keluar dengan kode ${kode}\n--- server ---\n${tail('server')}`)
+  // Satu server untuk kedua E2E; berhenti pada kegagalan pertama.
+  for (const [skrip, halaman] of [['lab-result-review-clinician-e2e.mjs', 'lab-result-review.html'], ['service-orders-e2e.mjs', 'service-orders.html']]) {
+    kode = await new Promise((done) => {
+      const e2e = spawn('node', [`qa/${skrip}`], { cwd: root, stdio: 'inherit', env: { ...process.env, QA_API: API, QA_URL: `${WEB}/qa/${halaman}` } })
+      e2e.on('exit', (c) => done(c ?? 1))
+    })
+    if (kode === 0) continue
+    console.error(`E2E_GAGAL: ${skrip} keluar dengan kode ${kode}\n--- server ---\n${tail('server')}`)
+    break
+  }
 } catch (e) {
   console.error(`${e.label ?? 'GATE_ERROR'}: ${e.message}\n${e.log ?? ''}`)
 } finally {

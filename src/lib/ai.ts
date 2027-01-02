@@ -28,7 +28,7 @@ function ageFromDob(dob: string): number {
   return Math.floor(diff / (365.25 * 24 * 3600 * 1000))
 }
 
-// Identifiers never go to the external model; see aiPatientContext.ts.
+// Identifiers never go into a model request, not even to the local one; see aiPatientContext.ts.
 function contextBlock(ctx: PatientContext): string {
   return buildAiPatientContext({
     patient: ctx.patient,
@@ -38,9 +38,9 @@ function contextBlock(ctx: PatientContext): string {
   })
 }
 
-// AI is "real" when the backend (with its server-side OpenRouter/Anthropic
-// key) is configured — every request routes through it, never a key typed
-// into the browser, so the provider (OpenRouter → Gemini/GLM) stays uniform.
+// A backend is needed before anything is asked. Whether clinical AI runs is the
+// server's answer, checked before every request (clinicalAi in api.ts): only a
+// model inside the hospital may read health data, never an outside provider.
 export function aiAvailable(): boolean {
   return backendEnabled
 }
@@ -128,7 +128,7 @@ export interface EMRDraft {
   references: string[]
 }
 
-const MISSING_CLINICAL_DATA = 'Belum ada data / perlu dikonfirmasi.'
+export const MISSING_CLINICAL_DATA = 'Belum ada data / perlu dikonfirmasi.'
 
 function normalizeEMRDraft(value: unknown): EMRDraft {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('invalid_emr_draft')
@@ -207,24 +207,28 @@ export async function draftEMR(
   history: ChatMessage[],
   ctx: PatientContext,
 ): Promise<EMRDraft> {
-  const unavailable = 'AI draft unavailable. Continue with manual clinical documentation; no AI draft was generated.'
-  if (!aiAvailable()) throw new Error(unavailable)
   const transcript = history
     .map((m) => `${m.role === 'user' ? 'Patient' : 'AI'}: ${m.content}`)
     .join('\n')
+  const knowledgeQuery = history
+    .filter((m) => m.role === 'user')
+    .slice(-4)
+    .map((m) => m.content)
+    .join('\n')
+    .slice(-2000)
+  return requestEMRDraft(settings, `HISTORY-TAKING TRANSCRIPT:\n${transcript}`, knowledgeQuery, ctx)
+}
+
+async function requestEMRDraft(settings: AISettings, source: string, knowledgeQuery: string, ctx: PatientContext): Promise<EMRDraft> {
+  const unavailable = 'AI draft unavailable. Continue with manual clinical documentation; no AI draft was generated.'
+  if (!aiAvailable()) throw new Error(unavailable)
   const msgs = [
     {
       role: 'user' as const,
-      content: `${contextBlock(ctx)}\n\nHISTORY-TAKING TRANSCRIPT:\n${transcript}\n\n${EMR_DRAFT_INSTRUCTION}`,
+      content: `${contextBlock(ctx)}\n\n${source}\n\n${EMR_DRAFT_INSTRUCTION}`,
     },
   ]
   try {
-    const knowledgeQuery = history
-      .filter((m) => m.role === 'user')
-      .slice(-4)
-      .map((m) => m.content)
-      .join('\n')
-      .slice(-2000)
     const raw = await callClaude(
       settings,
       msgs,

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { PanaceaZoneNav } from '../../components/PanaceaZoneNav'
 import { SuperPageCapabilityRail } from '../../components/SuperPageCapabilityRail'
 import { SurfaceDepthNavigator } from '../../components/SurfaceDepthNavigator'
@@ -11,7 +11,7 @@ import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 import { askDraftScope } from '../../shared/hooks/askPanaceaDraft'
 import { useAskPanacea } from '../../shared/hooks/useAskPanacea'
 import { readUnifiedLocalVitals } from '../../domains/identity/localRecovery'
-import { CARE_ACTIONS, SimplePage, usesSimpleView } from '../../domains/simple-mode'
+import { CARE_ACTIONS, SimplePage, useSimpleView } from '../../domains/simple-mode'
 import './ClinicalHub.css'
 
 // The 3D body brings three.js and its model loaders. Imported directly, the whole page stayed empty until they arrived.
@@ -20,6 +20,7 @@ const ClinicalPatientContext = lazy(() => import('../../components/ClinicalPatie
 const LabPasienUntukDokter = lazy(() => import('../../components/LabPasienUntukDokter').then((m) => ({ default: m.LabPasienUntukDokter })))
 const StudiValidasiKlinis = lazy(() => import('../../components/StudiValidasiKlinis').then((m) => ({ default: m.StudiValidasiKlinis })))
 const MentalHealthClinicalResearchLab = lazy(() => import('../../components/MentalHealthClinicalResearchLab').then((m) => ({ default: m.MentalHealthClinicalResearchLab })))
+const HospitalDesk = lazy(() => import('./HospitalDeskView'))
 const ClinicalInteropSection = lazy(() => import('./ClinicalInteropSection'))
 const ClinicalToClaimShieldWorkbench = lazy(() => import('../../components/clinical/ClinicalToClaimShieldWorkbench'))
 const ClinicalMedSciStudyStudio = lazy(() => import('../../components/clinical/ClinicalMedSciStudyStudio'))
@@ -92,10 +93,20 @@ const REFERENCE_LINKS = [
   { to: '/med-study', label: 'Library' },
 ] as const
 
-/** Pasien melihat urusannya sendiri; alat kerja klinis tetap untuk tampilan lengkap. */
+/** Meja kerja rumah sakit adalah tampilan di dalam Clinical, bukan halaman utama baru. Pasien melihat urusannya sendiri. */
 export function ClinicalHub() {
   const { account } = useStore()
-  return usesSimpleView(account) ? <SimplePage title="Records and doctor" actions={CARE_ACTIONS} /> : <ClinicalWorkspace />
+  const [params] = useSearchParams()
+  const simple = useSimpleView(account)
+  if (params.get('view') === 'hospital') {
+    return (
+      <div className="mx-auto w-full max-w-[1380px] space-y-4">
+        <PanaceaZoneNav />
+        <Suspense fallback={<p role="status">Memuat meja kerja…</p>}><HospitalDesk /></Suspense>
+      </div>
+    )
+  }
+  return simple ? <SimplePage title="Records and doctor" actions={CARE_ACTIONS} /> : <ClinicalWorkspace />
 }
 
 function ClinicalWorkspace() {
@@ -216,6 +227,13 @@ function ClinicalWorkspace() {
               </Link>
             ))}
           </nav>
+          <Link
+            to="/clinical-hub?view=hospital"
+            className="mt-4 flex min-h-[48px] items-center justify-between border-y border-white/10 text-sm font-black text-emerald-200 transition hover:text-emerald-100"
+          >
+            <span>Meja kerja rumah sakit</span>
+            <span aria-hidden>→</span>
+          </Link>
           {(account?.role === 'dokter' || account?.isOwner) && (
             <Link
               to="/doctor-review"

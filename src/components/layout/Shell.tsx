@@ -7,6 +7,7 @@ import { buatAlurKembali } from '../../lib/alurHalaman'
 import { tr } from '../../lib/i18n'
 import { useBahasa } from '../../lib/useBahasa'
 import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef, lazy, Suspense, type ComponentType, type ReactNode } from 'react'
+import { modeRumahSakit } from '../../lib/governance/transkripKlinisBrowser'
 import { DailyQuoteBanner } from '../DailyQuoteBanner'
 import { createPortal } from 'react-dom'
 import { LogoMark } from '../Logo'
@@ -72,12 +73,13 @@ import { ambilTersembunyi, saring, langgananFitur } from '../../lib/fiturTersemb
 import { autoIsiDariPerangkat } from '../../lib/autoIsi'
 import { useCommandBar } from '../useCommandBar'
 import { SUPER_PAGES, activeSuperPageForLocation, isSpatialSurface, navigationHierarchyForRoute, type SuperPageId } from '../../lib/superPages'
-import { usesSimpleView } from '../../domains/simple-mode/adapters/simpleModeStorage'
+import { useSimpleView } from '../../domains/simple-mode/adapters/useSimpleView'
 import { edenAvailableOn } from '../../domains/one-os/engine/edenAvailability'
 import { judulRute } from '../../lib/judulRute'
 import '../../styles/command-bar.css'
 import '../../styles/superpage-convergence.css'
 
+const DictationButton = lazy(() => import('../voice/DictationButton').then((m) => ({ default: m.DictationButton })))
 const QrHealthPassModal = lazy(() =>
   import('../QrHealthPassModal').then((m) => ({ default: m.QrHealthPassModal })),
 )
@@ -626,7 +628,7 @@ export function Shell({ children, edenChat }: { children: ReactNode; edenChat?: 
 
   if (!account) return <PublicEntry />
   const items = itemsNav
-  const simpleView = usesSimpleView(account)
+  const simpleView = useSimpleView(account)
   // Tampilan sederhana: di keempat halaman utama cukup nama sehari-harinya, tanpa jejak jalur.
   const simplePage = simpleView ? SUPER_PAGES.find((page) => page.to === loc.pathname + loc.search) : undefined
   const judul = simplePage ? tr(SIMPLE_PAGE_LABEL[simplePage.id]) : judulHalaman
@@ -1145,6 +1147,10 @@ export function Shell({ children, edenChat }: { children: ReactNode; edenChat?: 
           </div>
         </main>
       </div>
+
+      <Suspense fallback={null}>
+        <DictationButton scope={`${account.id}:${activePatient.id}`} />
+      </Suspense>
 
       {/* Navigasi: satu tombol melayang yang dapat dipindah, menggantikan bilah
           selebar layar.

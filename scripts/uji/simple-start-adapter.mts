@@ -17,7 +17,7 @@ const kelas = new Set<string>()
 ;(globalThis as unknown as { document: unknown }).document = { documentElement: { style: { fontSize: '' }, classList: { toggle: (n: string, f?: boolean) => { const on = f ?? !kelas.has(n); if (on) kelas.add(n); else kelas.delete(n); return on }, contains: (n: string) => kelas.has(n) } } }
 const reset = () => { data = new Map(); gagalTulis = new Set(); gagalBaca = false; kelas.clear() }
 
-const { readSimpleStart, usesSimpleView, writeSimpleStart } = await import('../../src/domains/simple-mode/adapters/simpleModeStorage.ts')
+const { onSimpleStartChange, readSimpleStart, usesSimpleView, writeSimpleStart } = await import('../../src/domains/simple-mode/adapters/simpleModeStorage.ts')
 const START = 'panacea.simpleStart.v1'
 const BESAR = 'pmd-simple-mode'
 
@@ -26,6 +26,7 @@ const pasien = { role: 'pasien' }, dokter = { role: 'dokter' }
 gagal('pasien-baru-sederhana', () => { reset(); assert.equal(usesSimpleView(pasien), true); assert.equal(kelas.size, 0) })
 gagal('pasien-memilih-lengkap', () => { reset(); writeSimpleStart(false); assert.equal(usesSimpleView(pasien), false) })
 gagal('dokter-dan-pemilik-lengkap', () => { reset(); assert.equal(usesSimpleView(dokter), false); assert.equal(usesSimpleView({ role: 'pasien', isOwner: true }), false); assert.equal(usesSimpleView(null), false) })
+gagal('layar-terbuka-diberi-tahu', () => { reset(); let n = 0; const lepas = onSimpleStartChange(() => { n++ }); writeSimpleStart(false); assert.equal(n, 1); lepas(); writeSimpleStart(true); assert.equal(n, 1) })
 gagal('dokter-boleh-memilih', () => { reset(); writeSimpleStart(true); assert.equal(usesSimpleView(dokter), true) })
 gagal('penyimpanan-tertutup-pasien-tetap-sederhana', () => { reset(); gagalBaca = true; assert.equal(usesSimpleView(pasien), true); gagalBaca = false })
 

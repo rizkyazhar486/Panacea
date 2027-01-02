@@ -10,10 +10,10 @@ import {
   groupOrgansBySystem,
   parseMedicationLines,
   parseProcedureLines,
-  qrPath,
   visualConsultErrorText,
   visualConsultShareUrl,
 } from '../../lib/clinical/visualConsultUi'
+import { QrCode } from '../QrCode'
 
 // Visual Consultation, doctor side. The doctor writes the explanation, approves
 // it (the MD gate), and only then gets a 30-day link and QR for the patient.
@@ -21,33 +21,6 @@ import {
 
 const FIELD = 'mt-1 min-h-[44px] w-full rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-sm text-white outline-none focus:border-emerald-400'
 const BUTTON = 'min-h-[44px] rounded-full px-4 text-xs font-extrabold transition disabled:opacity-50'
-
-function ShareQr({ url }: { url: string }) {
-  const [grid, setGrid] = useState<{ size: number; d: string } | null>(null)
-  useEffect(() => {
-    let live = true
-    void import('qrcode-generator').then(({ default: qrcode }) => {
-      const qr = qrcode(0, 'M')
-      qr.addData(url)
-      qr.make()
-      const size = qr.getModuleCount()
-      if (live) setGrid({ size, d: qrPath((r, c) => qr.isDark(r, c), size) })
-    })
-    return () => { live = false }
-  }, [url])
-  if (!grid) return <div className="h-40 w-40 rounded-xl bg-white/10" aria-hidden="true" />
-  return (
-    <svg
-      role="img"
-      aria-label="Kode QR tautan pasien"
-      viewBox={`-2 -2 ${grid.size + 4} ${grid.size + 4}`}
-      className="h-40 w-40 rounded-xl bg-white"
-      shapeRendering="crispEdges"
-    >
-      <path d={grid.d} fill="#000" />
-    </svg>
-  )
-}
 
 function SessionCard({
   session,
@@ -114,7 +87,7 @@ function SessionCard({
 
       {url && !expired && (
         <div className="mt-3 flex flex-wrap items-start gap-4">
-          <ShareQr url={url} />
+          <QrCode text={url} label="Kode QR tautan pasien" />
           <div className="min-w-0 flex-1 space-y-2">
             <p className="break-all rounded-lg bg-black/30 px-2 py-1 font-mono text-[11px] text-emerald-300">{url}</p>
             <div className="flex flex-wrap gap-2">

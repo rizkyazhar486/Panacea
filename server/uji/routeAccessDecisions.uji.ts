@@ -155,6 +155,9 @@ const SESSION: readonly string[] = [
   'POST /api/second-opinion',
   'POST /api/translate',
   'POST /api/wallet/topup-request',
+  'POST /api/institutions',
+  'GET /api/institutions/mine',
+  'PUT /api/institutions/:id/members',
   'POST /api/wallet/withdraw',
   'PUT /api/health-profile',
   'PUT /api/health-series/diary',
@@ -223,11 +226,18 @@ const OWNER: readonly string[] = [
   'POST /api/doctors/:id/verify',
   'POST /api/owner/staff-assignments',
   'POST /api/owner/staff-role',
+  'POST /api/owner/staff-hospital',
   'POST /api/feedback/:id/read',
   'POST /api/notify/user',
   'POST /api/push/broadcast',
   'POST /api/wallet/topups/decide',
   'POST /api/wallet/withdrawals/:id/reconcile',
+  'GET /api/institutions',
+  'POST /api/institutions/:id/invoice',
+  'POST /api/institutions/:id/reject',
+  'POST /api/institutions/:id/invoices/:number/void',
+  'POST /api/institutions/:id/invoices/:number/reconcile',
+  'POST /api/institutions/:id/sync',
 ]
 
 const DATA_GATED: readonly string[] = [
