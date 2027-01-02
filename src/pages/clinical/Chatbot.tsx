@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useAfterFirstPaint } from '../../shared/hooks/useAfterFirstPaint'
 import { simpanTeks } from '../../lib/unduh'
 import { hariIni } from '../../lib/tanggal'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -261,6 +262,9 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
   const [salinanLama] = useState(() => (rs ? hitungSalinanLama() : 0))
 
   useEffect(() => { setHistory(getHistory(activePatient.id)) }, [activePatient.id])
+  // Opening the page in one go made one long task: first the page frame, then the card header, then the conversation.
+  const headerReady = useAfterFirstPaint()
+  const chatReady = useAfterFirstPaint(headerReady)
   const scrollReady = useRef(false)
   useEffect(() => {
     const el = scrollRef.current
@@ -276,7 +280,7 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
       return
     }
     el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' })
-  }, [activePatient.id, messages, busy, consulting])
+  }, [activePatient.id, messages, busy, consulting, chatReady])
   useEffect(() => { if (backendEnabled) api.health().then((h) => { if (h.aiConsultPnc) setPrice(h.aiConsultPnc); setClinicalAi(h.features?.clinicalAi === true) }).catch(() => setClinicalAi(false)) }, [])
   useEffect(() => {
     function clickOutside(e: MouseEvent) { if (showAttach && attachRef.current && !attachRef.current.contains(e.target as Node)) setShowAttach(false) }
@@ -493,7 +497,7 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
 
       <Card pad={false} className="flex flex-1 flex-col overflow-hidden">
         {/* Header */}
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-black/5 px-5 py-3">
+        {headerReady && <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-black/5 px-5 py-3">
           <div className="flex items-center gap-2.5">
             {!rs && <button onClick={() => setShowHistory(true)} title="Chat history" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-neutral-200 text-neutral-500 transition hover:border-brand hover:text-brand-dark">📜</button>}
             <IconChat className="text-brand" size={20} />
@@ -525,13 +529,13 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
               <Badge tone="neutral">Forwarded to physician</Badge>
             )}
           </div>
-        </div>
+        </div>}
 
         {/* Chat Area */}
         <div className="relative min-h-0 flex-1">
           <div ref={scrollRef} onScroll={handleScroll} className="h-full space-y-5 overflow-y-auto px-5 py-6">
-            {messages.length === 0 && <Welcome name={activePatient.name} keyed={keyed} aiOff={clinicalAi === false} onPick={(s) => setInput(s)} />}
-            {messages.map((m, idx) => {
+            {chatReady && messages.length === 0 && <Welcome name={activePatient.name} keyed={keyed} aiOff={clinicalAi === false} onPick={(s) => setInput(s)} />}
+            {chatReady && messages.map((m, idx) => {
               const isLastAi = m.role === 'assistant' && !messages.slice(idx + 1).some(mm => mm.role === 'assistant')
               return (<Bubble key={m.id} msg={m} isLastAi={isLastAi} copiedId={copiedId} feedback={feedbackMap[m.id]} onCopy={copyText} onFeedback={toggleFeedback} onRegenerate={regenerate} />)
             })}
@@ -569,7 +573,7 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
         )}
 
         {/* Input Bar */}
-        <div className="shrink-0 border-t border-black/5 bg-white p-3">
+        {chatReady && <div className="shrink-0 border-t border-black/5 bg-white p-3">
           <div className="mx-auto flex max-w-3xl items-end gap-1.5 rounded-2xl border border-neutral-200 bg-neutral-50 px-3 py-2 shadow-sm focus-within:border-brand/40 focus-within:ring-2 focus-within:ring-brand/10 transition">
             {/* Tombol + */}
             <div className="relative" ref={attachRef}>
@@ -646,7 +650,7 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
             </button>
           </div>
           <p className="mt-2 text-center text-[10px] text-neutral-500">⚕️ AI supports, but does not replace, a licensed clinician.</p>
-        </div>
+        </div>}
       </Card>
 
       {showHistory && (
