@@ -60,6 +60,10 @@ jobs:
       # tetap ke sana sebagai makanan "dikenali" tanpa pengenalan gambar apa pun. Tanpa peramban.
       - name: Food photo never journals sample dishes
         run: node --test scripts/qa/food-photo-no-sample-journal.test.mjs
+      # Tanda kutip rantai `uji` melewati dua lapis escape (shell di dalam JSON). Sebuah penggabungan
+      # pernah menulisnya ter-escape dua kali, dan uji JSON tetap lolos. Ini memeriksa jalur efektifnya.
+      - name: Server uji datastore path keeps its shell quoting
+        run: node --test scripts/qa/uji-datastore-path.test.mjs
 
   server-validate:
     runs-on: ubuntu-24.04
