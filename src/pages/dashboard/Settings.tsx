@@ -1,6 +1,6 @@
 import { bolehKeluar } from '../../components/clinical/konfirmasiKeluar'
 import { useEffect, useState, type ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useStore } from '../../lib/store'
 import { readUnifiedLocalVitals } from '../../domains/identity/localRecovery'
 import type { AutoExportMode, ExportFormat } from '../../lib/export/autoExportEngine'
@@ -24,6 +24,7 @@ import {
   IconChevronRight,
   IconLogout,
   IconChat,
+  IconVideo,
 } from '../../components/icons'
 import {
   getThemePref,
@@ -57,6 +58,7 @@ const OFFLINE_PAGES: OfflinePage[] = [
 
 type SettingsSectionId =
   | 'general'
+  | 'tutorial'
   | 'appearance'
   | 'language'
   | 'notifications'
@@ -103,6 +105,45 @@ function SettingsSectionHeader({
           </p>
         )}
       </div>
+    </div>
+  )
+}
+
+// The file is about 4 MB, so nothing but the small poster loads until the person presses play.
+function TutorialVideoCard() {
+  const [failed, setFailed] = useState(false)
+  return (
+    <div className="pmd-surface-card rounded-[20px] border border-black/[0.06] bg-white p-4 shadow-2xs dark:border-white/10 dark:bg-[#15171b] sm:p-5">
+      <SettingsSectionHeader
+        icon={<IconVideo size={18} />}
+        title="Tutorial video"
+        subtitle="One minute, no sound, captions in Indonesian"
+        iconBg="bg-emerald-500/12 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300"
+      />
+      {failed ? (
+        <p role="alert" className="rounded-2xl bg-slate-100 px-4 py-3 text-[13px] text-slate-700 dark:bg-white/[0.06] dark:text-slate-200">
+          The video could not be loaded. Check your connection, or use the written guide below.
+        </p>
+      ) : (
+        <video
+          src={`${import.meta.env.BASE_URL}media/tutorial-video.mp4`}
+          poster={`${import.meta.env.BASE_URL}media/tutorial-video-poster.webp`}
+          controls
+          playsInline
+          preload="none"
+          width={1080}
+          height={1920}
+          aria-label="Tutorial video: how to use PanaceaMed"
+          onError={() => setFailed(true)}
+          className="mx-auto block aspect-[9/16] h-auto max-h-[70vh] w-auto max-w-full rounded-2xl bg-black"
+        />
+      )}
+      <p className="mt-3 text-[12px] leading-snug text-slate-500 dark:text-slate-400">
+        All accounts and data shown are examples. The sign-in part is a demonstration.
+      </p>
+      <Link to="/tutorial" className="mt-1 inline-flex min-h-[44px] items-center text-[13px] font-semibold text-emerald-700 dark:text-emerald-300">
+        Open the written guide
+      </Link>
     </div>
   )
 }
@@ -241,6 +282,7 @@ export function Settings() {
 
   const navItems: { id: SettingsSectionId; label: string; icon: ReactNode }[] = [
     { id: 'general', label: 'General & Offline', icon: <IconDownload size={16} /> },
+    { id: 'tutorial', label: 'Tutorial video', icon: <IconVideo size={16} /> },
     { id: 'appearance', label: t('appearance', lang), icon: <IconSun size={16} /> },
     { id: 'language', label: t('language', lang), icon: <IconGlobe size={16} /> },
     { id: 'notifications', label: t('notifications', lang), icon: <IconBell size={16} /> },
@@ -340,6 +382,11 @@ export function Settings() {
           <section id="settings-general" className="scroll-mt-24 space-y-4">
             <InstallApp />
             <OfflineReady pages={OFFLINE_PAGES} />
+          </section>
+
+          {/* ── Tutorial video ──────────────────────────────────── */}
+          <section id="settings-tutorial" className="scroll-mt-24">
+            <TutorialVideoCard />
           </section>
 
           {/* ── Appearance ──────────────────────────────────────── */}
