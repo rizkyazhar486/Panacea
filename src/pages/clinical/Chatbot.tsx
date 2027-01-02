@@ -12,6 +12,8 @@ import { sendChat, draftEMR, aiAvailable, type PatientContext } from '../../lib/
 import { api, backendEnabled } from '../../lib/api'
 import { compressImage, readAsDataUrl } from '../../lib/upload'
 import { Portal } from '../../components/Portal'
+import { speechLanguage, speechMessage, startSpeech, type SpeechSession } from '../../domains/voice/index.ts'
+import { getLang } from '../../lib/i18n'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 import { clinicalClaimDisclosure, clinicalClaimLabel, clinicalClaimMaturity } from '../../lib/clinicalClaimMaturity'
 import type { ChatMessage, EMRRecord, PlanItem } from '../../lib/types'
@@ -222,7 +224,8 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
   const [listening, setListening] = useState(false)
   const [voiceOut, setVoiceOut] = useState(false)
   const [showAttach, setShowAttach] = useState(false)
-  const recogRef = useRef<any>(null)
+  const speechRef = useRef<SpeechSession | null>(null)
+  useEffect(() => () => speechRef.current?.stop(), [])
   const scrollRef = useRef<HTMLDivElement>(null)
   const attachRef = useRef<HTMLDivElement>(null)
   const imageRef = useRef<HTMLInputElement>(null)
@@ -266,28 +269,16 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
   }
 
   function toggleMic() {
-    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
-    if (!SR) { setError('Your browser does not support voice input. Try Chrome or Edge.'); return }
-    if (listening) { recogRef.current?.stop(); return }
+    if (listening) { speechRef.current?.stop(); return }
     setError('')
-    const r = new SR(); r.lang = 'en-US'; r.interimResults = false; r.continuous = false
-    r.onresult = (e: any) => setInput((p) => (p ? p + ' ' : '') + e.results[0][0].transcript)
-    r.onend = () => setListening(false)
-    r.onerror = (e: any) => {
-      setListening(false)
-      const msgs: Record<string, string> = {
-        'not-allowed': 'Microphone access was denied. Allow mic permission in your browser settings and try again.',
-        'permission-denied': 'Microphone access was denied. Allow mic permission in your browser settings and try again.',
-        'no-speech': 'No speech detected. Try again and speak right after tapping the mic.',
-        'audio-capture': 'No microphone was found on this device.',
-        network: 'A network error interrupted voice recognition. Check your connection and try again.',
-        aborted: '',
-      }
-      const text = msgs[e?.error] ?? 'Voice recording failed. Please try again.'
-      if (text) setError(text)
-    }
-    recogRef.current = r; setListening(true)
-    try { r.start() } catch { setListening(false); setError('Voice recording failed to start. Please try again.') }
+    const lang = getLang()
+    // A clinician's chat can carry a patient's voice, so it may only be recognized on this device.
+    const deviceOnly = state.account?.role !== 'pasien' || modeRumahSakit()
+    speechRef.current = startSpeech({ lang: speechLanguage(lang), deviceOnly }, {
+      onText: (text) => setInput((p) => (p ? `${p} ${text}` : text)),
+      onState: (next) => setListening(next !== 'stopped'),
+      onProblem: (problem) => setError(speechMessage(problem, lang)),
+    })
   }
 
   async function analyzeImage(file?: File) {
@@ -572,6 +563,7 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
             </div>
 
             <textarea
+              data-no-dictation
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}
@@ -583,6 +575,8 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
             <button
               onClick={toggleMic}
               title="Voice input"
+              aria-label="Voice input"
+              aria-pressed={listening}
               className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl text-base transition ${listening ? 'animate-pulse text-accent' : 'text-neutral-500 hover:bg-neutral-200 hover:text-neutral-600'}`}
             >
               🎤
