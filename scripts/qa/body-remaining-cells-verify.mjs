@@ -260,11 +260,11 @@ try {
           try {
             const gTab = atlas.getByRole('tab', { name: item.group, exact: true })
             await gTab.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }))
-            await gTab.click({ force: true })
+            await gTab.click()
             await page.waitForTimeout(250)
             const oBtn = atlas.getByRole('button', { name: item.label, exact: true })
             await oBtn.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'center' }))
-            await oBtn.click({ force: true })
+            await oBtn.click()
             await page.waitForFunction(
               (f) => performance.getEntriesByType('resource').some((r) => r.name.includes(f) && (r.responseStatus === 200 || r.responseStatus === undefined || r.responseStatus === 0)),
               item.file,
