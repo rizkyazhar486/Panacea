@@ -226,6 +226,7 @@ const OWNER: readonly string[] = [
   'POST /api/doctors/:id/verify',
   'POST /api/owner/staff-assignments',
   'POST /api/owner/staff-role',
+  'POST /api/owner/staff-hospital',
   'POST /api/feedback/:id/read',
   'POST /api/notify/user',
   'POST /api/push/broadcast',

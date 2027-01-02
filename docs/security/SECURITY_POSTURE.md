@@ -68,6 +68,7 @@ Services named in the directive but **not** found as active data stores in this 
 | Backup and tested restore | Partial (#3344) | `uji/simpanAman.uji.ts` verifies synthetic file-store recovery; MongoDB PITR & scheduled ops drills remain infra scope |
 | Break-glass emergency access (incl. orchestration & visits) | Enforced (#3329 + this PR) | `uji/breakGlassHttp.uji.ts`, `uji/orchestrationPersistenceAndSecurity.uji.ts`, `DOCS/governance/decisions/EXT_F1_A_RBAC_DECISION.md` |
 | Separation of platform operator from clinical data | Missing | Owner sees all, audited |
+| Hospital boundary between staff and patients | Partial | `uji/batasRumahSakitHttp.uji.ts`: read, write, assignment, emergency access, queues and orders refused across hospitals. One shared database remains |
 | Retention policy | Partial | `governance/RETENTION_POLICY.json`, `server/src/modules/retention` |
 | Independent penetration test | Not done | [`PENTEST_SCOPE.md`](PENTEST_SCOPE.md) |
 

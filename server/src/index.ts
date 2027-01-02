@@ -215,7 +215,7 @@ import {
 } from './domains/facility-architect/facilityStore.js'
 import { pasangRuteReviewManusia } from './modules/humanReview/http/routes.js'
 import { parseMeetCoordinates } from './modules/meets/domain/coordinates.js'
-import { repoHasilLab, repoRujukan, pasienDitugaskan, tugaskanStaf, cabutStaf, setStaffRole, STAFF_ROLES, CARE_TEAM_ROLES, dalamTimPerawatan, isiAwalTimPerawatan, riwayatAksesDarurat, simpanAksesDarurat, daftarStaf, getUser } from './store.js'
+import { repoHasilLab, repoRujukan, kunciRumahSakit, daftarDokter, pasienRumahSakitLain, setRumahSakitStaf, pasienDitugaskan, tugaskanStaf, cabutStaf, setStaffRole, STAFF_ROLES, CARE_TEAM_ROLES, dalamTimPerawatan, isiAwalTimPerawatan, riwayatAksesDarurat, simpanAksesDarurat, daftarStaf, getUser } from './store.js'
 import { aksesSeluruhPasien, bolehAksesPasien, idPasienDiri, idPasienDicadangkan, klinisiAtauPemilik, saringKlinis, statusTautanPasien, terbitkanKodeTaut, tebusKodeTaut, tertautKe, timDariJejakKlinis, bukaAksesDarurat, aksesDaruratBerlaku } from './domains/clinical-records/aksesKlinis.js'
 import { pemeriksaanTetapSama, persetujuanDitolak, terapkanSimpanRekam, tandaTanganDitolak, tutupKunjungan } from './domains/clinical-records/rekamKlinis.js'
 import { edukasiBolehDilihatPasien, klinisUntukPasien, pulihkanYangDitahan, rekamBertandaTangan, rekamUntukPasien, rekamYangDitunggu } from './domains/clinical-records/drafUntukPasien.js'
@@ -1486,12 +1486,13 @@ app.post('/api/second-opinion/:id/complete', requireAuth, requireVerifiedDoctor,
 // --- clinical (patients + EMR + vitals/supportive + education) ---
 // Siapa boleh membaca/menulis rekam klinis pasien tertentu (lihat domains/clinical-records/aksesKlinis.ts).
 // Klinisi hanya melihat pasien dalam tim perawatannya (penugasan eksplisit); pemilik melihat semua, setiap akses diaudit.
-const bolehPasien = (u: User, patientId: string) => bolehAksesPasien(u, patientId, isOwner(u), findUserBySelfPatientId, (pid) => tertautKe(u, pid, getTautan()), (pid) => dalamTimPerawatan(pid, u.id) || aksesDaruratBerlaku(riwayatAksesDarurat(), pid, u.id, new Date()))
+const aksesDaruratAktif = (u: User, pid: string) => !pasienRumahSakitLain(pid, u.id) && aksesDaruratBerlaku(riwayatAksesDarurat(), pid, u.id, new Date())
+const bolehPasien = (u: User, patientId: string) => bolehAksesPasien(u, patientId, isOwner(u), findUserBySelfPatientId, (pid) => tertautKe(u, pid, getTautan()), (pid) => dalamTimPerawatan(pid, u.id) || aksesDaruratAktif(u, pid))
 // Pembaca pasien = akses lewat rekam diri/tautan, bukan lewat tim perawatan atau akses darurat. Draf yang belum
 // ditandatangani ditahan dari sesi ini di SEMUA jalur baca (lihat domains/clinical-records/drafUntukPasien.ts).
 const rekamMilikSendiri = (u: User, pid: string) => tertautKe(u, pid, getTautan()) || findUserBySelfPatientId(pid)?.id === u.id
 const dibacaSebagaiPasien = (u: User, pid: string) => !aksesSeluruhPasien(u, isOwner(u))
-  && !(u.role === 'dokter' && (dalamTimPerawatan(pid, u.id) || aksesDaruratBerlaku(riwayatAksesDarurat(), pid, u.id, new Date())))
+  && !(u.role === 'dokter' && (dalamTimPerawatan(pid, u.id) || aksesDaruratAktif(u, pid)))
 const untukPembaca = <R,>(u: User, pid: string, rekam: R): R => dibacaSebagaiPasien(u, pid) ? rekamUntukPasien(rekam, u.id, getRecordHistory(pid), findUserBySelfPatientId(pid)?.id === u.id) : rekam
 app.get('/api/clinical', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
@@ -1665,7 +1666,8 @@ app.post('/api/clinical/break-glass', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
   const c = getClinical()
   const h = bukaAksesDarurat((req.body ?? {}) as Record<string, unknown>, u, new Date(), riwayatAksesDarurat(),
-    (pid) => c.patients.some((p) => p?.id === pid) || Object.prototype.hasOwnProperty.call(c.records, pid))
+    // Pasien rumah sakit lain dijawab sama dengan pasien yang tidak ada: keberadaannya pun tidak dibocorkan.
+    (pid) => !pasienRumahSakitLain(pid, u.id) && (c.patients.some((p) => p?.id === pid) || Object.prototype.hasOwnProperty.call(c.records, pid)))
   if (!h.ok) { addAudit(u, `emr.break_glass.rejected:${h.alasan}`, typeof req.body?.patientId === 'string' ? req.body.patientId.slice(0, 96) : undefined); return res.status(h.status).json({ error: h.alasan }) }
   simpanAksesDarurat(h.akses)
   addAudit(u, `emr.break_glass:${h.akses.alasan}`, h.akses.patientId)
@@ -3072,7 +3074,8 @@ const idStaf = (v: unknown) => (typeof v === 'string' && v.length > 0 && v.lengt
 app.get('/api/owner/staff', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
   if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
-  res.json({ staff: daftarStaf().map((x) => ({ id: x.id, name: x.name, email: x.email, role: x.role, patientIds: pasienDitugaskan(x.id) })) })
+  res.json({ staff: daftarStaf().map((x) => ({ id: x.id, name: x.name, email: x.email, role: x.role, hospital: x.rumahSakit ?? null, patientIds: pasienDitugaskan(x.id) })),
+    doctors: daftarDokter().map((x) => ({ id: x.id, name: x.name, email: x.email, hospital: x.rumahSakit ?? null })) })
 })
 app.post('/api/owner/staff-role', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
@@ -3087,6 +3090,19 @@ app.post('/api/owner/staff-role', requireAuth, (req, res) => {
   addAudit(u, `staff.role:${b.role}`, userId)
   res.json({ ok: true, id: userId, role: b.role })
 })
+// Batas antar rumah sakit: pemilik menetapkan tempat kerja dokter, perawat, atau lab. null = tanpa rumah sakit.
+app.post('/api/owner/staff-hospital', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
+  const b = (req.body ?? {}) as { userId?: unknown; hospital?: unknown }
+  const userId = idStaf(b.userId)
+  const hospital = b.hospital === null ? null : typeof b.hospital === 'string' ? kunciRumahSakit(b.hospital) : ''
+  // 'default' adalah antrean bersama tanpa rumah sakit, jadi bukan nama rumah sakit yang sah.
+  if (!userId || hospital === '' || (hospital && (hospital.length > 60 || hospital === 'default'))) return res.status(400).json({ error: 'invalid-input' })
+  if (!setRumahSakitStaf(userId, hospital)) return res.status(404).json({ error: 'not-found' })
+  addAudit(u, `staff.hospital:${hospital ?? 'none'}`, userId)
+  res.json({ ok: true, id: userId, hospital })
+})
 app.post('/api/owner/staff-assignments', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
   if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
@@ -3096,6 +3112,7 @@ app.post('/api/owner/staff-assignments', requireAuth, (req, res) => {
   const target = getUser(userId)
   if (!target || !CARE_TEAM_ROLES.includes(target.role)) return res.status(404).json({ error: 'not-found' })
   const changed = b.revoke === true ? cabutStaf(patientId, userId) : tugaskanStaf(patientId, userId)
+  if (b.revoke !== true && !changed && !dalamTimPerawatan(patientId, userId)) { addAudit(u, 'staff.assign.rejected:other-hospital', `${userId}:${patientId}`); return res.status(409).json({ error: 'other-hospital' }) }
   addAudit(u, b.revoke === true ? 'staff.unassign' : 'staff.assign', `${userId}:${patientId}`)
   res.json({ ok: true, changed })
 })

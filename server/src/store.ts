@@ -82,6 +82,8 @@ export interface User {
   role: Role
   picture?: string
   createdAt: string
+  /** Rumah sakit tempat akun staf bekerja; hanya diatur pemilik. Kosong = praktik biasa tanpa rumah sakit. */
+  rumahSakit?: string
 }
 
 export type TxType = 'deposit' | 'withdraw' | 'purchase' | 'payout'
@@ -160,6 +162,8 @@ export interface Clinical {
   rujukanKlinis?: Record<string, import('./modules/labResults/service/labResultsService.js').RujukanRekam>
   /** Penugasan staf (perawat/lab) per pasien: patientId -> id akun staf. Tanpa penugasan, staf tidak melihat data pasien mana pun. */
   penugasanStaf?: Record<string, string[]>
+  /** patientId -> rumah sakit pemilik rekamnya. Staf rumah sakit lain tidak pernah mendapat akses, termasuk darurat. */
+  rumahSakitPasien?: Record<string, string>
   /** Kapan tim perawatan klinisi diisi awal dari jejak klinis (sekali saja; setelah itu hanya penugasan eksplisit). */
   timPerawatanDiisiPada?: string
   /** Akses darurat (break-glass) klinisi: append-only, terbatas waktu; lihat aksesKlinis.ts. */
@@ -1802,9 +1806,10 @@ export function hapusTautan(patientId: string) { const c = ensureClinical(); if 
 export const STAFF_ROLES: readonly Role[] = ['perawat', 'lab']
 export function pasienDitugaskan(userId: string): string[] {
   const p = ensureClinical().penugasanStaf ?? {}
-  return Object.keys(p).filter((pid) => p[pid]?.includes(userId)).sort()
+  return Object.keys(p).filter((pid) => dalamTimPerawatan(pid, userId)).sort()
 }
 export function daftarStaf(): User[] { return db.users.filter((x) => STAFF_ROLES.includes(x.role)) }
+export function daftarDokter(): User[] { return db.users.filter((x) => x.role === 'dokter') }
 /** Peran yang boleh masuk tim perawatan pasien lewat penugasan pemilik: klinisi (dokter) dan staf perawat/lab. */
 export const CARE_TEAM_ROLES: readonly Role[] = ['dokter', ...STAFF_ROLES]
 export function riwayatAksesDarurat() { return ensureClinical().aksesDarurat ?? [] }
@@ -1812,6 +1817,37 @@ export function simpanAksesDarurat(a: import('./domains/clinical-records/aksesKl
 export function dalamTimPerawatan(patientId: string, userId: string): boolean {
   const p = ensureClinical().penugasanStaf ?? {}
   return Object.prototype.hasOwnProperty.call(p, patientId) && Boolean(p[patientId]?.includes(userId))
+    && rumahSakitPasien(patientId) === rumahSakitStaf(userId)
+}
+
+// --- Batas antar rumah sakit (SEC-AC-05): label melekat pada akun dan pasien di server, tidak pernah dari permintaan ---
+export const rumahSakitStaf = (userId: string): string | undefined => db.users.find((x) => x.id === userId)?.rumahSakit
+export function rumahSakitPasien(patientId: string): string | undefined {
+  const p = ensureClinical().rumahSakitPasien ?? {}
+  return Object.prototype.hasOwnProperty.call(p, patientId) ? p[patientId] : undefined
+}
+/** Pasien milik rumah sakit lain: penugasan dan akses darurat sama-sama ditolak. */
+export function pasienRumahSakitLain(patientId: string, userId: string): boolean {
+  const rs = rumahSakitPasien(patientId)
+  return rs !== undefined && rs !== rumahSakitStaf(userId)
+}
+export const rumahSakitTerdaftar = (rs: string): boolean =>
+  db.users.some((x) => x.rumahSakit === rs) || Object.values(ensureClinical().rumahSakitPasien ?? {}).includes(rs)
+/** Nama rumah sakit menjadi satu bentuk kunci, agar "RS Sehat" dan "rs sehat" tidak menjadi dua rumah sakit. */
+export const kunciRumahSakit = (nama: string): string => nama.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+const timMentah = (patientId: string): string[] => ensureClinical().penugasanStaf?.[patientId] ?? []
+/** Beri label pasien tanpa rumah sakit bila seluruh timnya bekerja di rumah sakit yang sama. */
+function labeliPasien(patientId: string) {
+  if (rumahSakitPasien(patientId) !== undefined) return
+  const rs = new Set(timMentah(patientId).map(rumahSakitStaf)); const satu = rs.size === 1 ? [...rs][0] : undefined
+  if (satu) (ensureClinical().rumahSakitPasien ??= {})[patientId] = satu
+}
+/** Pindah rumah sakit memutus akses ke pasien rumah sakit lama; label pasien lama tidak ikut pindah. */
+export function setRumahSakitStaf(userId: string, rs: string | null): boolean {
+  const u = db.users.find((x) => x.id === userId); if (!u || !CARE_TEAM_ROLES.includes(u.role)) return false
+  if (rs) u.rumahSakit = rs; else delete u.rumahSakit
+  for (const pid of Object.keys(ensureClinical().penugasanStaf ?? {})) if (timMentah(pid).includes(userId)) labeliPasien(pid)
+  save(); return true
 }
 /**
  * Sekali saja: klinisi yang terbukti merawat pasien lama dimasukkan ke tim perawatannya
@@ -1829,9 +1865,11 @@ export function isiAwalTimPerawatan(kini: Date, timDariJejak: (c: Clinical, adal
 }
 export function tugaskanStaf(patientId: string, userId: string): boolean {
   if (patientId in Object.prototype) return false // id warisan objek (__proto__, constructor, ...) bukan id pasien
+  // Rumah sakit lain, atau rekan satu tim dari rumah sakit berbeda: ditolak, bukan dicampur.
+  if (pasienRumahSakitLain(patientId, userId) || timMentah(patientId).some((x) => rumahSakitStaf(x) !== rumahSakitStaf(userId))) return false
   const c = ensureClinical(); const list = ((c.penugasanStaf ??= {})[patientId] ??= [])
   if (list.includes(userId)) return false
-  list.push(userId); save(); return true
+  list.push(userId); labeliPasien(patientId); save(); return true
 }
 export function cabutStaf(patientId: string, userId: string): boolean {
   const c = ensureClinical(); const list = c.penugasanStaf?.[patientId]; if (!list || !list.includes(userId)) return false
@@ -1843,7 +1881,7 @@ export function setStaffRole(userId: string, role: 'perawat' | 'lab' | 'pasien')
   const u = db.users.find((x) => x.id === userId); if (!u) return { ok: false, reason: 'not-found' }
   if (u.role !== 'pasien' && !STAFF_ROLES.includes(u.role)) return { ok: false, reason: 'not-eligible' }
   u.role = role
-  if (role === 'pasien') { const c = ensureClinical(); for (const pid of Object.keys(c.penugasanStaf ?? {})) cabutStaf(pid, userId) }
+  if (role === 'pasien') { delete u.rumahSakit; const c = ensureClinical(); for (const pid of Object.keys(c.penugasanStaf ?? {})) cabutStaf(pid, userId) }
   save(); return { ok: true, user: u }
 }
 /** Port penyimpanan modul labResults: tulis lewat save() sehingga ikut berkas/Mongo yang sama. */
