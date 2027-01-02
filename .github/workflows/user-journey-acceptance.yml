@@ -132,6 +132,7 @@ jobs:
           # Ganti akun di peramban yang sama: data pribadi A tidak terbaca, tersalin, atau terkirim oleh B, dan kembali untuk A.
           fresh_server account-switch
           QA_OUT="$RUNNER_TEMP/account-switch-evidence.json" QA_URL=http://localhost:5190/ node scripts/qa/account-switch-smoke.mjs || rc=1
+          QA_URL=http://localhost:5190/ node scripts/qa/first-render-navigation-smoke.mjs || rc=1
           # Catatan yang ditulis offline lalu aplikasi dibuka ulang: hanya dokter penulisnya yang dapat membaca dan mengirimnya.
           fresh_server held-notes
           QA_OUT="$RUNNER_TEMP/held-clinical-notes-evidence.json" QA_URL=http://localhost:5190/ OWNER_EMAIL=owner-f1@example.com node scripts/qa/held-clinical-notes-journey.mjs || rc=1
