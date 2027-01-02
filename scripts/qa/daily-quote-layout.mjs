@@ -22,6 +22,7 @@ try {
     const ctx = await browser.newContext({ viewport, colorScheme: theme, reducedMotion: 'reduce', timezoneId: 'UTC' })
     try {
       await ctx.addInitScript(({ token, theme }) => {
+        localStorage.setItem('panacea.simpleStart.v1', '0')
         localStorage.setItem('panaceamed.session.v1', JSON.stringify({ loginAt: Date.now(), account: { email: 'quote-layout@example.com', name: 'Quote Layout', role: 'pasien', isOwner: false, isSubscriber: false, loggedAt: new Date().toISOString() } }))
         localStorage.setItem('pmd-token', token)
         localStorage.setItem('panacea_onboarded_v1', '1')

@@ -15,6 +15,7 @@ try {
     ? r.fulfill({ contentType: 'text/html', body: '<!doctype html><button aria-label="Notifications">Notifications</button><button aria-label="Menu akun dan keluar">Account</button><main class="pmd-page-stage" style="min-height:100px"><h1>Unrelated shell content</h1></main>' })
     : r.abort())
   await ctx.addInitScript(([email, token]) => {
+    localStorage.setItem('panacea.simpleStart.v1', '0')
     localStorage.setItem('panaceamed.session.v1', JSON.stringify({ account: { email, role: 'pasien' } }))
     localStorage.setItem('pmd-token', token)
   }, [email, token])

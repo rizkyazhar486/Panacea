@@ -30,6 +30,7 @@ try {
         return [app.origin, api.origin].includes(url.origin) || ['data:', 'blob:'].includes(url.protocol) ? route.continue() : route.abort()
       })
       await ctx.addInitScript(([email, token]) => {
+        localStorage.setItem('panacea.simpleStart.v1', '0')
         localStorage.setItem('panaceamed.session.v1', JSON.stringify({ loginAt: Date.now(), account: {
           email, name: 'Home Hero QA', role: 'pasien', isOwner: false, isSubscriber: false, loggedAt: new Date().toISOString(),
         } }))

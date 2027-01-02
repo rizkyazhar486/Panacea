@@ -724,6 +724,14 @@ export function hapusAkunConnect(email: string) {
   ubah()
 }
 
+/** Pemilik akun menghapus akunnya: profil dan data verifikasi hilang, laporan pelanggaran tetap ada sebagai bukti penanganan. */
+export function hapusProfilConnect(email: string): boolean {
+  if (!db.akun[email]) return false
+  delete db.akun[email]
+  ubah()
+  return true
+}
+
 export function bolehDilihat(pelihatEmail: string, targetEmail: string): boolean {
   if (terblokir(pelihatEmail, targetEmail)) return false
   const t = db.akun[targetEmail]

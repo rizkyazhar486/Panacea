@@ -101,6 +101,7 @@ try {
   const pasangSesi = async (d, name) => {
     await keStatis()
     await page.evaluate(([s, t]) => {
+      localStorage.setItem('panacea.simpleStart.v1', '0')
       localStorage.setItem('panaceamed.session.v1', s); localStorage.setItem('pmd-token', t)
       localStorage.setItem('panacea_onboarded_v1', '1'); localStorage.setItem('panacea_assessment_prompt_v1', '1')
     }, [JSON.stringify({ loginAt: Date.now(), account: { id: d.user.id, email: d.user.email, name, role: 'dokter', strStatus: 'verified', isOwner: false, isSubscriber: false, loggedAt: new Date().toISOString() } }), d.token])
