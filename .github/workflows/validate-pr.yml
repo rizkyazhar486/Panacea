@@ -56,6 +56,10 @@ jobs:
       # tidak menjaga apa pun, lihat scripts/uji/gerbang-qa-terdaftar.mts). Hanya shim curl/sleep: tanpa jaringan.
       - name: Render ops scripts (wake, live smoke, deployment provenance)
         run: node --test scripts/qa/wake-server.test.mjs scripts/qa/render-live-smoke.test.mjs scripts/qa/render-live-provenance.test.mjs
+      # Jurnal makan adalah catatan klinis: dua jalur FoodPhotoAI dahulu menulis tiga hidangan contoh
+      # tetap ke sana sebagai makanan "dikenali" tanpa pengenalan gambar apa pun. Tanpa peramban.
+      - name: Food photo never journals sample dishes
+        run: node --test scripts/qa/food-photo-no-sample-journal.test.mjs
       # Tanda kutip rantai `uji` melewati dua lapis escape (shell di dalam JSON). Sebuah penggabungan
       # pernah menulisnya ter-escape dua kali, dan uji JSON tetap lolos. Ini memeriksa jalur efektifnya.
       - name: Server uji datastore path keeps its shell quoting
