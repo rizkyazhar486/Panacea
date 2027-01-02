@@ -38,6 +38,20 @@ export function OrderAllergyPanel({ state, onChange }: { state: OrderAllergyStat
           <span>I checked these allergies and this medicine can be given</span>
         </label>
       )}
+      {question === 'override' && (
+        <div>
+          <label className={CHOICE}>
+            <input type="checkbox" checked={state.statement === 'doctor-override'} onChange={(e) => choose(e.target.checked ? 'doctor-override' : '')} />
+            <span>I examined this patient, I know this allergy is on record, and I still want to give this medicine</span>
+          </label>
+          {state.statement === 'doctor-override' && (
+            <label className="block text-xs font-bold">
+              Why this patient should still have it
+              <input type="text" value={state.note} onChange={(e) => onChange({ ...state, note: e.target.value })} className={FIELD} />
+            </label>
+          )}
+        </div>
+      )}
       {question === 'unknown' && (
         <fieldset>
           <legend className="text-sm font-bold">What is known about this patient’s allergies?</legend>

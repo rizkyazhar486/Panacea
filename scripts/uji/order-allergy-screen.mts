@@ -21,7 +21,10 @@ assert.equal(withRefusal(s, 'allergy_review_required', ['Amoxicillin', 'Aspirin'
 assert.equal(withMedicine(s, 'ceftriaxone').statement, '', 'another medicine drops the statement')
 assert.equal(withReported(s, 'latex').statement, '', 'a newly reported allergy drops the statement')
 assert.deepEqual(orderAllergyFields(withReported(s, ' latex, , aspirin ')).patientAllergies, ['latex', 'aspirin'])
-assert.equal(orderAllergyQuestion(withRefusal(s, 'medication_allergy_contraindication', ['x'])), 'stopped')
+const matched = withRefusal(s, 'medication_allergy_contraindication', ['x'])
+assert.equal(orderAllergyQuestion(matched), 'override', 'the treating doctor can decide')
+assert.equal(matched.statement, '', 'the override is never preselected')
+assert.equal(withMedicine({ ...matched, statement: 'doctor-override', note: 'why' }, 'ibuprofen').note, '', 'a reason never follows to another medicine')
 assert.match(orderRefusalText('allergy_status_unknown'), /No allergy information is on record/)
 
 const hub = readFileSync('src/pages/clinical/ServiceOrchestrationHub.tsx', 'utf8')
