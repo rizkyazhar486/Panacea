@@ -42,6 +42,10 @@
     {
       "pathPrefix": "public/vendor/rdkit/",
       "generatorScript": "scripts/bangun/ambil-rdkit.mjs"
+    },
+    {
+      "pathPrefix": "src/domains/multispecies-research/data/ncrmpFgb.generated.ts",
+      "generatorScript": "scripts/bangun/ambil-terumbu-fgb.py"
     }
   ]
 }

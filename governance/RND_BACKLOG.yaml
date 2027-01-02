@@ -59,6 +59,54 @@ items:
     engineering_evidence: DOCS/body-exposure/FETAL_PARCEL_QA.md
     clinical_validation: pending
 
+  - id: rnd.genesis_vitae_coral_reef
+    title: Multispecies research lane, coral reef first (owner directive 2026-12-25, issue 3547)
+    type: research
+    status: draft_slice_built
+    priority: after_patient_safety
+    reason: One reusable foundation for nonhuman research subjects. The next species adds data, not a second schema or 3D engine.
+    lane_rules: [merge_only_after_patient_safety_prs_and_owner_yes, no_alpha_scope_change, no_new_top_level_page, no_spending, never_joins_clinical_records]
+    issue_difference: The issue has a 6-point contract and says to defer the build until lane capacity and priority are set. The later owner message has the 14 items below and allows building when repository priorities permit.
+    inventory:
+      verified_and_reused:
+        - shared environment observation type, src/lib/wearableEnvironmentOS.ts
+        - WebGL fallback, on-demand mounting and SHA-256, src/lib/rendererAman.ts, src/shared/ui/WhenOpened.tsx, src/shared/kernel/sha256.ts
+        - source registry and its validator, data/source-registry
+        - Discovery workbench on the existing frontier-health page
+      related_not_merged_yet:
+        - dive field notes with reef observations, src/lib/diveExpeditionFieldScienceOS.ts (no screen imports it)
+      incomplete:
+        - current acceptance of species names in WoRMS has not been checked
+        - no subject below population level, because the survey did not follow single colonies
+      architecture_conflicts:
+        - biological-concept-graph starts at the human body, and open PRs 3530 and 3534 change its types, so taxa stay a flat list keyed by WoRMS id until those merge
+      science_gaps: [independently_annotated_reef_images_or_surveys, coral_ecologist_review, temperature_and_heat_stress_series, observer_error]
+      asset_gaps: [no_measured_reef_3d_scan_with_a_clear_licence]
+      source_gaps: [NOAA_CC0_statement_does_not_say_which_years, 2026_archive_status, no_Indonesian_reef_dataset_yet]
+      outside_permission: [NOAA_terms_for_commercial_use, permits_and_partner_institution_for_any_field_work, ethics_review_for_any_animal_handling]
+      compute_and_money: No server, paid API, purchase or model training. The table is 38 kB and loads only when the panel is opened.
+    acceptance_contract:
+      - { n: 1, item: canonical taxonomic identity, pass: every listed species has one WoRMS id read from the source and a missing id stays empty, status: built, evidence: [src/domains/multispecies-research/model/subject.ts, scripts/qa/multispecies-coral-reef.test.mjs] }
+      - { n: 2, item: "subject schema for individual, colony, population and ecosystem", pass: broken or mixed-species links are rejected, status: built, evidence: [src/domains/multispecies-research/model/subject.ts, scripts/qa/multispecies-coral-reef.test.mjs] }
+      - { n: 3, item: longitudinal environmental observation schema, pass: the shared app type is reused with dated values, status: partial, evidence: [src/domains/multispecies-research/model/survey.ts] }
+      - { n: 4, item: provenance and licensing manifest, pass: no empty field and the version is pinned with a SHA-256 per file, status: built, evidence: [src/domains/multispecies-research/data/ncrmpFgbManifest.ts, data/source-registry/environment/noaa-ncrmp-fgb.json] }
+      - { n: 5, item: measured versus simulated classification, pass: every shown value and drawing carries one of six classes, status: built, evidence: [src/domains/multispecies-research/model/subject.ts, src/domains/multispecies-research/ui/ReefResearchPanel.tsx] }
+      - { n: 6, item: licensed public or clearly synthetic reef dataset, pass: real survey rebuilt from a pinned public commit, status: partial, evidence: [scripts/bangun/ambil-terumbu-fgb.py, src/domains/multispecies-research/data/ncrmpFgb.generated.ts] }
+      - { n: 7, item: reproducible 3D reef view, pass: cells per cover type equal the surveyed share and the same input gives the same drawing, status: built, evidence: [src/domains/multispecies-research/engine/reefPlot.ts, src/domains/multispecies-research/ui/ReefPlotViewer.tsx] }
+      - { n: 8, item: time-indexed playback, pass: years without a survey stay empty and are never filled in, status: built, evidence: [src/domains/multispecies-research/engine/surveyTimeline.ts] }
+      - { n: 9, item: coral cover with open assumptions, pass: all 54 published NOAA means and standard errors are repeated within 0.01 points, status: built, evidence: [src/domains/multispecies-research/engine/coverage.ts, scripts/qa/multispecies-coral-reef.test.mjs] }
+      - { n: 10, item: missing data and uncertainty, pass: every missing value states a reason and every mean has a 95% range or says why not, status: built, evidence: [src/domains/multispecies-research/engine/surveyTimeline.ts, src/domains/multispecies-research/ui/ReefCoverChart.tsx] }
+      - { n: 11, item: evidence record anyone can inspect, pass: one file holds the claim with its rows, formula, source, limits and digest, status: built, evidence: [src/domains/multispecies-research/engine/evidence.ts] }
+      - { n: 12, item: "unit, integration and regression tests", pass: tests run in the repository build, status: built, evidence: [scripts/qa/multispecies-coral-reef.test.mjs] }
+      - { n: 13, item: phone and desktop speed, pass: the browser check passes on both and a real phone holds a smooth turn, status: partial, evidence: [scripts/qa/reef-panel-journey.mjs, .github/workflows/reef-panel-journey.yml] }
+      - { n: 14, item: research access and clinical separation, pass: no import joins the lane to clinical code and person fields are refused, status: partial, evidence: [src/domains/multispecies-research/engine/separation.ts, scripts/qa/multispecies-coral-reef.test.mjs] }
+    open_in_contract:
+      item_3: Water temperature and other water variables are declared missing. A dated series for the same reef is still needed.
+      item_6: NOAA must confirm which survey years its public-domain statement covers.
+      item_13: A real phone has not been tried.
+      item_14: The data is public, so the panel has no role check of its own. A per-researcher permission is needed before any restricted dataset is added.
+    maturity: { engineering: draft, computation: checked_against_published_estimates, field_validation: none, regulatory: none, operation: none }
+
   - id: rnd.external_evidence_scan
     title: Evidence and technology refresh
     type: research
