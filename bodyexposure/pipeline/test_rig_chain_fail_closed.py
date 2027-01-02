@@ -42,6 +42,76 @@ class RigChainFailure(unittest.TestCase):
                 self.assertIn("--python-exit-code 1", invocations[0])
                 self.assertIn("synthetic Blender failure", result.stderr)
 
+    def run_chain(self, chain, tmp, skip_step=0, skip_packer=False):
+        """Run a real chain with a stub Blender that writes every declared output, except at step `skip_step`,
+        where it exits 0 and writes nothing. All outputs already exist with stale content."""
+        root = Path(tmp); name = {"rig_chain.sh": "adult_male", "rig_chain_female.sh": "vhf_denver_ct_adult_female"}[chain]
+        public = root / "public/bodyexposure"
+        for d in (public, root / "bodyexposure/manifest", root / "bodyexposure/qa_reports", root / "bodies", root / "bin", root / "tmp"):
+            d.mkdir(parents=True)
+        rig = {"adult_male": "PANACEA_RIG_ADULT_MALE", "vhf_denver_ct_adult_female": "PANACEA_RIG_VHF_DENVER_CT"}[name]
+        for suffix in ("", "_ROM", "_GAIT"):
+            (root / "bodies" / f"{rig}{suffix}.blend").write_text("STALE")
+        for f in ("rig_adult_male", "rig_hinge_refinement", "rig_vhf_denver_ct"):
+            (root / "bodyexposure/manifest" / f"{f}.json").write_text("{}")
+        for f in ("rig_pose_adult_male", "rig_rom_animation", "rig_gait", "rig_vhf_denver_ct_rom", "rig_vhf_denver_ct_gait"):
+            (root / "bodyexposure/qa_reports" / f"{f}.json").write_text("{}")
+        for f in (f"{name}.rig_rom.glb", f"{name}.rig_motion.json"):
+            (public / f).write_text("OLD")
+        # Writes the value after --out/--report/--timeline-out. Fresh JSON is a valid ISB manifest.
+        (root / "blender-stub").write_text("""#!/bin/sh
+echo step >> "$RIG_TEST_LOG"
+n=$(wc -l < "$RIG_TEST_LOG")
+[ "$n" -eq "$RIG_TEST_SKIP" ] && exit 0
+sleep 0.05
+while [ $# -gt 0 ]; do
+  case "$1" in --out|--report|--timeline-out) echo '{"fresh": true}' > "$2"; shift;; esac
+  shift
+done
+""")
+        (root / "bin/npx").write_text("""#!/bin/sh
+[ -n "$RIG_TEST_SKIP_PACKER" ] && exit 0
+while [ $# -gt 0 ]; do [ "$1" = -o ] && echo NEW > "$2"; shift; done
+""")
+        (root / "bin/node").write_text("#!/bin/sh\nexit 0\n")
+        for f in ("blender-stub", "bin/npx", "bin/node"):
+            (root / f).chmod(0o755)
+        env = {**os.environ, "BLENDER": str(root / "blender-stub"), "PANACEA_BE_ROOT": str(root), "RIG_TEST_LOG": str(root / "log"),
+               "RIG_TEST_SKIP": str(skip_step), "RIG_TEST_SKIP_PACKER": "1" if skip_packer else "",
+               "PATH": f"{root}/bin:{os.environ['PATH']}", "TMPDIR": str(root / "tmp")}
+        result = subprocess.run(["zsh", "-f", str(PIPELINE / chain)], cwd=root, env=env, capture_output=True, text=True, timeout=30)
+        steps = len((root / "log").read_text().splitlines())
+        self.assertEqual(list((root / "tmp").iterdir()), [], "temporary build directory must be removed")
+        return result, steps, [(public / f"{name}.{f}").read_text().strip() for f in ("rig_rom.glb", "rig_motion.json")]
+
+    CHAINS = {"rig_chain.sh": 7, "rig_chain_female.sh": 4}
+
+    def test_complete_run_publishes_the_new_glb_and_timeline(self):
+        for chain, count in self.CHAINS.items():
+            with self.subTest(chain=chain), tempfile.TemporaryDirectory() as tmp:
+                result, steps, public = self.run_chain(chain, tmp)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(steps, count)
+                self.assertEqual(public, ["NEW", '{"fresh": true}'])
+
+    def test_blender_success_without_output_stops_at_that_step(self):
+        for chain, count in self.CHAINS.items():
+            for skip in range(1, count + 1):
+                with self.subTest(chain=chain, step=skip), tempfile.TemporaryDirectory() as tmp:
+                    result, steps, public = self.run_chain(chain, tmp, skip_step=skip)
+                    self.assertEqual(result.returncode, 65, result.stdout + result.stderr)
+                    self.assertEqual(steps, skip, "no later step may read the stale file")
+                    self.assertIn("was not written by this step", result.stderr)
+                    self.assertNotIn("CHAIN done", result.stdout)
+                    self.assertEqual(public, ["OLD", "OLD"])
+
+    def test_packer_success_without_output_keeps_public_assets(self):
+        for chain in self.CHAINS:
+            with self.subTest(chain=chain), tempfile.TemporaryDirectory() as tmp:
+                result, _, public = self.run_chain(chain, tmp, skip_packer=True)
+                self.assertEqual(result.returncode, 65, result.stdout + result.stderr)
+                self.assertEqual(public, ["OLD", "OLD"])
+
 
 if __name__ == "__main__":
     unittest.main()
