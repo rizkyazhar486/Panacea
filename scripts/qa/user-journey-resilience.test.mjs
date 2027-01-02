@@ -74,6 +74,11 @@ test('ENG-F1-03 crash render: QA build must contain every page crash, and the no
   assert.ok(workflow.includes('user-journey-resilience-negatif-crash.json') && workflow.includes('user-journey-resilience-crash.json'), 'crash evidence is uploaded')
 })
 
+test('every page is opened in a fresh document, so text from the previous page cannot satisfy readiness', () => {
+  const buka = script.split('\n').find((l) => l.includes('const buka = async'))
+  assert.match(buka ?? '', /page\.goto\(APP \+ rute,[\s\S]*?await page\.reload\([\s\S]*?await cangkang\(page\)/, 'a hash-only goto keeps the old page on screen while the new one loads')
+})
+
 // Keep the existing negative-control inventory synchronized with every patient route.
 test('patient resilience covers the canonical Body, For You, Explore, Simulate and Notifications routes', () => {
   const patient = coverageFromScript(script).pasien
