@@ -28,6 +28,7 @@ const DOI = /\b10\.\d{4,9}\/[^\s'"`,)\]]+/g
 const ISBN = /\b97[89][\d-]{10,}\b/g
 const PMCID = /\bPMC\d{4,9}\b/g
 const NBK = /\bNBK\d{3,7}\b/g
+const EMPIAR = /\bEMPIAR-\d+/gi
 const MENTIONS_PUBMED = /pmid|pubmed/i
 const BARE_NUMBER = /(?<![\w.])\d{5,8}(?![\w])/g
 
@@ -41,7 +42,7 @@ export function identifiersOnLine(line) {
   for (const id of line.match(PMCID) ?? []) found.push({ kind: 'pmcid', id })
   for (const id of line.match(NBK) ?? []) found.push({ kind: 'nbk', id })
   if (MENTIONS_PUBMED.test(line)) {
-    const bare = line.replace(DOI, ' ').replace(ISBN, ' ').replace(PMCID, ' ').replace(NBK, ' ')
+    const bare = line.replace(DOI, ' ').replace(ISBN, ' ').replace(PMCID, ' ').replace(NBK, ' ').replace(EMPIAR, ' ')
     for (const id of bare.match(BARE_NUMBER) ?? []) found.push({ kind: 'pmid', id })
   }
   return found
@@ -159,6 +160,19 @@ export function validateLedger(ledger, { today } = {}) {
     if (Number(entry.pmid) <= previous) fail('ledger-urutan', `${label} is out of ascending PMID order`)
     previous = Number(entry.pmid)
   }
+  const bookIds = new Set()
+  if (ledger.bookshelf !== undefined && !Array.isArray(ledger.bookshelf)) fail('ledger-skema', 'bookshelf must be an array')
+  for (const b of Array.isArray(ledger.bookshelf) ? ledger.bookshelf : []) {
+    if (!b || !/^NBK\d{3,9}$/.test(b.nbk) || !/^NBK\d{3,9}$/.test(b.bookAccession) ||
+        typeof b.booksUid !== 'string' || !/^[1-9]\d*$/.test(b.booksUid) || !filled(b.title) ||
+        !realDate(b.verifiedOn) || b.verifiedOn > today || b.pmid !== undefined) {
+      fail('ledger-format-id', 'invalid Bookshelf record')
+      continue
+    }
+    if (seen.nbk.has(b.nbk) || bookIds.has(b.booksUid)) fail('ledger-duplikat', b.nbk)
+    seen.nbk.add(b.nbk)
+    bookIds.add(b.booksUid)
+  }
   return violations
 }
 
@@ -172,6 +186,9 @@ export function auditCitations({ sources, ledger, debt }) {
   const index = { pmid: new Map(), pmcid: new Map(), nbk: new Map() }
   for (const entry of ledger?.entries ?? []) {
     for (const kind of ['pmid', 'pmcid', 'nbk']) if (typeof entry?.[kind] === 'string') index[kind].set(entry[kind], entry)
+  }
+  for (const book of Array.isArray(ledger?.bookshelf) ? ledger.bookshelf : []) {
+    if (book?.nbk) index.nbk.set(book.nbk, book)
   }
   const cited = new Set()
   const unlisted = new Map()
@@ -190,20 +207,26 @@ export function auditCitations({ sources, ledger, debt }) {
           if (!unlisted.has(key)) unlisted.set(key, `${path}:${i + 1}`)
           continue
         }
-        cited.add(entry.pmid)
-        const seen = inFile.get(entry.pmid) ?? { entry, key, line: i + 1, introduced: false }
+        const identity = entry.pmid ?? entry.nbk
+        cited.add(identity)
+        const seen = inFile.get(identity) ?? { entry, key, line: i + 1, introduced: false }
         if (!seen.introduced) {
           const context = lines.slice(Math.max(0, i - CONTEXT_BEFORE), i + CONTEXT_AFTER + 1).join('\n')
-          seen.introduced = bindingOf(entry, context).ok
+          seen.introduced = entry.booksUid || entry.publicationType === 'News'
+            ? fold(context).includes(fold(entry.title))
+            : bindingOf(entry, context).ok
         }
-        inFile.set(entry.pmid, seen)
+        inFile.set(identity, seen)
       }
     }
     for (const { entry, key, line, introduced } of inFile.values()) {
       if (!introduced) {
-        fail('sitasi-tidak-cocok-konteks', `${path}:${line} cites ${key}, which the ledger records as "${entry.title}" by ${entry.authors} — no citation of it in this file names that work`, { path, line, id: key })
+        fail('sitasi-tidak-cocok-konteks', `${path}:${line} cites ${key}, which the ledger records as "${entry.title}" (${entry.authors ?? entry.bookAccession}) — no citation of it in this file names that work`, { path, line, id: key })
       }
     }
+  }
+  for (const book of Array.isArray(ledger?.bookshelf) ? ledger.bookshelf : []) {
+    if (book?.nbk && !cited.has(book.nbk)) fail('ledger-entri-yatim', book.nbk)
   }
   const owed = Array.isArray(debt?.identifiers) ? debt.identifiers : null
   if (owed === null) fail('utang-sitasi-skema', 'the debt file must hold an identifiers array')
@@ -216,7 +239,7 @@ export function auditCitations({ sources, ledger, debt }) {
   }
   if (owed && [...owed].sort().join('\n') !== owed.join('\n')) fail('utang-sitasi-skema', 'the debt list must be sorted and free of duplicates')
   for (const entry of ledger?.entries ?? []) {
-    if (!cited.has(entry.pmid)) fail('ledger-entri-yatim', `PMID ${entry.pmid} is in the ledger but nothing under src/ cites it — remove the entry`, { id: `pmid:${entry.pmid}` })
+    if (!cited.has(entry.pmid)) fail('ledger-entri-yatim', `PMID ${entry.pmid} is in the ledger but no scanned source cites it — remove the entry`, { id: `pmid:${entry.pmid}` })
   }
   return { violations, occurrences, cited: cited.size, unlisted: [...unlisted.keys()].sort() }
 }
@@ -232,6 +255,12 @@ export function readSources(root) {
     }
   }
   walk(join(root, 'src'))
+  // Published biological references are fetched at runtime, outside the TS graph.
+  for (const name of readdirSync(join(root, 'public/scale'))) {
+    if (!/^(micro|elements|biophysics)-.*\.json$/.test(name)) continue
+    const path = 'public/scale/' + name
+    out.push({ path, text: readFileSync(join(root, path), 'utf8') })
+  }
   return out.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
 }
 
@@ -255,7 +284,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     const result = auditCitations({ sources, ledger, debt })
     const violations = [...validateLedger(ledger, { today }), ...result.violations]
     for (const v of violations) console.error(v.message)
-    console.log(`citation-ledger: ${ledger.entries.length} verified works, ${result.occurrences} citations read, ${result.unlisted.length} identifiers still unverified, ${violations.length} violations`)
+    console.log(`citation-ledger: ${ledger.entries.length} PubMed records, ${ledger.bookshelf?.length ?? 0} Bookshelf records, ${result.occurrences} citations read, ${result.unlisted.length} identifiers still unverified, ${violations.length} violations`)
     process.exit(violations.length > 0 ? 1 : 0)
   }
 }
