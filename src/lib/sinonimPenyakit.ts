@@ -274,6 +274,70 @@ export const SINONIM_PENYAKIT: Record<string, string[]> = {
   pid: ['pelvic inflammatory'],
   'radang panggul': ['pelvic inflammatory', 'pid'],
 
+  // English names: the app is in English, the disease list in Indonesian.
+  hypertension: ['hipertensi'],
+  'high blood pressure': ['hipertensi'],
+  'heart failure': ['gagal jantung'],
+  'heart attack': ['infark miokard'],
+  'myocardial infarction': ['infark miokard'],
+  'atrial fibrillation': ['fibrilasi atrial'],
+  'ventricular fibrillation': ['fibrilasi ventrikular'],
+  cardiomyopathy: ['kardiomiopati'],
+  'deep vein thrombosis': ['trombosis vena dalam'],
+  'pulmonary embolism': ['emboli paru'],
+  'pulmonary edema': ['edema paru'],
+  'pleural effusion': ['efusi pleura'],
+  asthma: ['asma'],
+  tuberculosis: ['tuberkulosis'],
+  emphysema: ['emfisema'],
+  bronchitis: ['bronkitis'],
+  'lung cancer': ['karsinoma paru'],
+  epilepsy: ['epilepsi'],
+  schizophrenia: ['skizofrenia'],
+  depression: ['depresi'],
+  'multiple sclerosis': ['sklerosis multipel'],
+  'myasthenia gravis': ['miastenia gravis'],
+  'subarachnoid hemorrhage': ['perdarahan subarakhnoid'],
+  appendicitis: ['apendisitis'],
+  gallstones: ['litiasis'],
+  pancreatitis: ['pankreatitis'],
+  cirrhosis: ['sirosis'],
+  'liver failure': ['gagal hepar'],
+  hemorrhoids: ['hemoroid'],
+  'food poisoning': ['keracunan makanan'],
+  'colon cancer': ['karsinoma kolon'],
+  'peptic ulcer': ['ulkus (gaster'],
+  'urinary tract infection': ['infeksi saluran kemih'],
+  'chronic kidney disease': ['penyakit ginjal kronik'],
+  glomerulonephritis: ['glomerulonefritis'],
+  'prostate cancer': ['karsinoma prostat'],
+  'type 1 diabetes': ['diabetes melitus tipe 1'],
+  'type 2 diabetes': ['diabetes melitus tipe 2'],
+  'diabetic ketoacidosis': ['ketoasidosis diabetikum'],
+  hypoglycemia: ['hipoglikemia'],
+  hyperthyroidism: ['hipertiroid', 'tirotoksikosis'],
+  hypothyroidism: ['hipotiroid'],
+  obesity: ['obesitas'],
+  'metabolic syndrome': ['sindrom metabolik'],
+  'rheumatoid arthritis': ['artritis reumatoid'],
+  osteomyelitis: ['osteomielitis'],
+  leprosy: ['lepra'],
+  chickenpox: ['varisela'],
+  measles: ['morbili'],
+  syphilis: ['sifilis'],
+  lice: ['pedikulosis'],
+  ringworm: ['tinea'],
+  toxoplasmosis: ['toksoplasmosis'],
+  polio: ['poliomielitis'],
+  anaphylaxis: ['anafilaktik'],
+  malnutrition: ['malnutrisi'],
+  preeclampsia: ['preeklampsia', 'preeklamsia'],
+  'ectopic pregnancy': ['kehamilan ektopik'],
+  typhoid: ['tifoid'],
+  'kidney stone': ['kolik renal', 'urolitiasis', 'nefrolitiasis', 'batu ginjal', 'batu saluran kemih'],
+  'kidney stones': ['kolik renal', 'urolitiasis', 'nefrolitiasis', 'batu ginjal', 'batu saluran kemih'],
+  // End of English names
+
   'inverted nipple': ['kelainan puting'],
   'cracked nipple': ['kelainan puting'],
 }
@@ -292,6 +356,16 @@ export function sinonimUntuk(ketikan: string): string[] {
     if (q === kata || mengandungKata(q, kata)) padanan.forEach((p) => keluar.add(p))
   }
   return [...keluar]
+}
+
+/**
+ * Names that the person is still typing: "hypert" already leads where "hypertension" leads. Only from the start of a name,
+ * from four letters, and never once the typed text is itself a full name.
+ */
+export function sinonimSedangDiketik(ketikan: string): string[] {
+  const q = ketikan.toLowerCase().trimStart()
+  if (q.trim().length < 4 || q.trim() in SINONIM_PENYAKIT) return []
+  return [...new Set(Object.entries(SINONIM_PENYAKIT).flatMap(([kata, padanan]) => (kata.startsWith(q) ? padanan : [])))]
 }
 
 /**

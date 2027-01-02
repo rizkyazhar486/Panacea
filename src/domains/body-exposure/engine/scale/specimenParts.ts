@@ -56,12 +56,14 @@ export interface AtomRecord {
   chain: string
   residue: string[]
   resSeq?: number[]
+  /** Insertion code per atom (one character each), present only when the deposited numbering uses them (renin 159, 159A). */
+  iCode?: string
   atomName?: string[]
 }
 
 /** Chain + residue number: the identity of a residue in a deposited structure. */
 export function residueKey(m: AtomRecord, i: number): string {
-  return `${m.chain[i]}:${m.resSeq?.[i] ?? m.residue[i]}`
+  return `${m.chain[i]}:${m.resSeq?.[i] ?? m.residue[i]}${m.iCode?.[i].trim() ?? ''}`
 }
 
 /** Atom indices grouped by residue, so picking one atom can light the whole residue it belongs to. */
@@ -80,7 +82,7 @@ export function describeAtom(m: AtomRecord, i: number, elementName: string): { t
   const code = m.residue[i]
   const seq = m.resSeq?.[i]
   return {
-    title: `${residueName(code)}${seq === undefined ? '' : ` ${seq}`} · chain ${m.chain[i]}`,
+    title: `${residueName(code)}${seq === undefined ? '' : ` ${seq}${m.iCode?.[i].trim() ?? ''}`} · chain ${m.chain[i]}`,
     detail: `${elementName} atom${m.atomName?.[i] ? ` ${m.atomName[i]}` : ''} · ${code}`,
   }
 }
