@@ -29,6 +29,7 @@ await context.addInitScript(() => {
   // loginAt HARUS waktu sekarang: store.tsx membuang sesi yang lebih tua dari
   // tujuh hari, dan sesi kedaluwarsa mendaratkan pemeriksaan ini di halaman
   // masuk -- tempat semuanya "lulus" karena tidak ada yang diperiksa.
+  localStorage.setItem('panacea.simpleStart.v1', '0')
   localStorage.setItem('panaceamed.session.v1', JSON.stringify({ account, loginAt: Date.now() }))
   localStorage.setItem('panacea_onboarded_v1', '1')
   localStorage.setItem('panacea_assessment_prompt_v1', '1')

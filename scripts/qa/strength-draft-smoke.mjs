@@ -8,7 +8,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' })
   const errors=[];page.on('pageerror', e=>errors.push(e.message))
   await page.goto(origin,{waitUntil:'domcontentloaded'})
-  await page.evaluate(()=>{localStorage.clear();localStorage.setItem('panaceamed.session.v1',JSON.stringify({account:{id:'strength-test',patientId:'self-strength-test',email:'strength@localhost.test',name:'Synthetic Strength',role:'pasien',isSubscriber:false},loginAt:Date.now()}));localStorage.setItem('panacea_onboarded_v1','1');localStorage.setItem('panacea_assessment_prompt_v1','1')})
+  await page.evaluate(()=>{localStorage.clear();localStorage.setItem('panacea.simpleStart.v1', '0'); localStorage.setItem('panaceamed.session.v1',JSON.stringify({account:{id:'strength-test',patientId:'self-strength-test',email:'strength@localhost.test',name:'Synthetic Strength',role:'pasien',isSubscriber:false},loginAt:Date.now()}));localStorage.setItem('panacea_onboarded_v1','1');localStorage.setItem('panacea_assessment_prompt_v1','1')})
   await page.goto(`${origin}/#/latihan?t=beban`,{waitUntil:'domcontentloaded'});await page.reload({waitUntil:'domcontentloaded'})
   const reps=page.getByLabel('Reps for set 1',{exact:true});const kg=page.getByLabel('Weight for set 1 in kilograms',{exact:true});const save=page.getByRole('button',{name:'Save session',exact:true})
   await reps.waitFor();assert.equal(await reps.inputValue(),'');assert.equal(await kg.inputValue(),'')

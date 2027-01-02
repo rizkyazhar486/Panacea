@@ -47,6 +47,7 @@ await context.addInitScript(() => {
     sex: 'L',
     dob: '1990-01-01',
   }
+  localStorage.setItem('panacea.simpleStart.v1', '0')
   localStorage.setItem('panaceamed.session.v1', JSON.stringify({ account, loginAt: Date.now() }))
   localStorage.setItem('panacea_onboarded_v1', '1')
   localStorage.setItem('panacea_assessment_prompt_v1', '1')

@@ -11,6 +11,7 @@ try {
     await page.evaluate(rows => {
       localStorage.clear()
       const id = 'duration-test', subject = 'self-duration-test', now = Date.now() - 60000
+      localStorage.setItem('panacea.simpleStart.v1', '0')
       localStorage.setItem('panaceamed.session.v1', JSON.stringify({ account: { id, patientId: subject, email: 'duration@localhost.test', role: 'pasien', name: 'Synthetic Duration' }, loginAt: Date.now() }))
       const items = rows.map((row,i) => {
         const start = now - (row.daysAgo || 0) * 864e5
