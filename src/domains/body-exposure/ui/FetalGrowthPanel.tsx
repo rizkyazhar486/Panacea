@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { assessMeasurement, parseFetalTables, type FetalTables, type MeasureId, type ReferenceId } from '../engine/fetalBiometry'
+import { evaluateHadlockFetalGrowth } from '../engine/fetalGrowthEngine'
 
 // Biometri janin terhadap acuan WHO 2017 / INTERGROWTH-21st. Dimuat malas saat dibuka; keluaran hanya posisi terhadap acuan terbit beserta sumbernya.
 const MEASURES: { id: MeasureId; label: string; hint: string }[] = [
@@ -18,6 +19,12 @@ export function FetalGrowthPanel({ baseUrl }: { baseUrl: string }) {
   const [weeks, setWeeks] = useState('28')
   const [days, setDays] = useState('0')
   const [value, setValue] = useState('')
+  const [bpd, setBpd] = useState('')
+  const [hc, setHc] = useState('')
+  const [ac, setAc] = useState('')
+  const [fl, setFl] = useState('')
+  const [efwFrom, setEfwFrom] = useState<{ ok: true; grams: number; sdGrams: number; formula: string; note: string } | { ok: false; detail: string } | null>(null)
+
 
   useEffect(() => {
     if (!open || tables || error) return
@@ -33,6 +40,17 @@ export function FetalGrowthPanel({ baseUrl }: { baseUrl: string }) {
     if (!tables || value.trim() === '') return null
     return assessMeasurement(tables, { reference, measure, weeks: Number(weeks), days: Number(days), value: Number(value) })
   }, [tables, reference, measure, weeks, days, value])
+  // mm pada formulir -> cm yang diminta Hadlock; kolom kosong tetap kosong, bukan 0.
+  const mmToCm = (raw: string) => { const t = raw.trim(); return t === '' ? Number.NaN : Number(t) / 10 }
+  const hitungEfw = () => {
+    const ga = Number(weeks) + Number(days) / 7
+    const r = evaluateHadlockFetalGrowth({ gestationalAgeWeeks: ga, bpdCm: mmToCm(bpd), hcCm: mmToCm(hc), acCm: mmToCm(ac), flCm: mmToCm(fl) })
+    if (!r.ok) { setEfwFrom({ ok: false, detail: r.detail }); return }
+    setEfwFrom({ ok: true, grams: r.efwGrams, sdGrams: r.oneSdGrams, formula: r.formula, note: r.referenceFormulaNote })
+    setMeasure('efw')
+    setValue(String(r.efwGrams))
+  }
+
   const unit = MEASURES.find((m) => m.id === measure)?.hint ?? ''
 
   return (
@@ -64,6 +82,34 @@ export function FetalGrowthPanel({ baseUrl }: { baseUrl: string }) {
             <label className="col-span-2 text-[13px] font-bold">Value ({unit})
               <input inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} aria-label="Measured value" className="mt-1 min-h-[44px] w-full rounded-xl border border-neutral-300 bg-white px-3 dark:border-white/15 dark:bg-white/5" />
             </label>
+          </div>
+          <div className="space-y-2 rounded-xl border border-neutral-200 p-2 dark:border-white/10" data-testid="hadlock-efw">
+            <p className="text-[13px] font-bold">No weight to hand? Compute it from the four biometric measurements.</p>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="text-[13px] font-bold">BPD (mm)
+                <input inputMode="decimal" value={bpd} onChange={(e) => setBpd(e.target.value)} aria-label="Biparietal diameter in millimetres" className="mt-1 min-h-[44px] w-full rounded-xl border border-neutral-300 bg-white px-3 dark:border-white/15 dark:bg-white/5" />
+              </label>
+              <label className="text-[13px] font-bold">HC (mm)
+                <input inputMode="decimal" value={hc} onChange={(e) => setHc(e.target.value)} aria-label="Head circumference in millimetres" className="mt-1 min-h-[44px] w-full rounded-xl border border-neutral-300 bg-white px-3 dark:border-white/15 dark:bg-white/5" />
+              </label>
+              <label className="text-[13px] font-bold">AC (mm)
+                <input inputMode="decimal" value={ac} onChange={(e) => setAc(e.target.value)} aria-label="Abdominal circumference in millimetres" className="mt-1 min-h-[44px] w-full rounded-xl border border-neutral-300 bg-white px-3 dark:border-white/15 dark:bg-white/5" />
+              </label>
+              <label className="text-[13px] font-bold">FL (mm)
+                <input inputMode="decimal" value={fl} onChange={(e) => setFl(e.target.value)} aria-label="Femur length in millimetres" className="mt-1 min-h-[44px] w-full rounded-xl border border-neutral-300 bg-white px-3 dark:border-white/15 dark:bg-white/5" />
+              </label>
+            </div>
+            <button type="button" onClick={hitungEfw} className="min-h-[44px] w-full rounded-xl border border-brand bg-brand-100 px-3 text-[13px] font-bold text-brand-dark dark:bg-emerald-400/15 dark:text-emerald-200">Compute estimated fetal weight</button>
+            {efwFrom?.ok === false && <p className="text-[13px] text-amber-800 dark:text-amber-200" role="alert" data-testid="hadlock-refused">Not computed: {efwFrom.detail}</p>}
+            {efwFrom?.ok === true && (
+              <div className="space-y-1" data-testid="hadlock-result" role="status">
+                <p className="text-[13px] font-bold">Estimated fetal weight {efwFrom.grams} g, 1 SD {efwFrom.sdGrams} g.</p>
+                <p className="text-[12px] text-neutral-600 dark:text-neutral-300">It has been put in the value field above, where the published tables place it.</p>
+                <p className="text-[11px] leading-snug text-neutral-500">{efwFrom.formula}</p>
+                <p className="text-[11px] leading-snug text-neutral-500">{efwFrom.note}</p>
+                <p className="text-[11px] leading-snug text-neutral-500">Source: Hadlock FP et al. Am J Obstet Gynecol. 1985;151(3):333-337 (PMID 3881966), which reports 1 SD = 7.5%.</p>
+              </div>
+            )}
           </div>
           {result?.status === 'unavailable' && <p className="rounded-xl border border-amber-500/40 p-2 text-[13px]" data-testid="fetal-unavailable" role="status">Not available: {result.message}</p>}
           {result?.status === 'ok' && (
