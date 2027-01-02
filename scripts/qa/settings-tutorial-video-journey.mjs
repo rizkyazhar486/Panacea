@@ -52,9 +52,14 @@ try {
     await page.waitForFunction(() => document.querySelector('#settings-tutorial video')?.currentTime > 3.5, null, { timeout: 30_000 })
     const seen = await video.evaluate((v) => ({ seconds: v.duration, width: v.videoWidth, height: v.videoHeight }))
     assert.ok(seen.seconds > 55 && seen.width === 1080 && seen.height === 1920, `${name}: ${JSON.stringify(seen)}`)
-    // Whatever lies on top of the lowest 40 px of the player would also lie on top of its controls.
-    assert.ok(await video.evaluate((v) => { const b = v.getBoundingClientRect(); return [20, 40].every((up) => document.elementFromPoint(b.x + b.width / 2, b.bottom - up) === v) }), `${name}: the player's controls are covered`)
     await picture(page, `${name}-playing`)
+    // Whatever lies on top of the lowest 40 px of the player would also lie on top of its controls.
+    const covered = await video.evaluate((v) => {
+      const b = v.getBoundingClientRect()
+      const over = [20, 40].map((up) => document.elementFromPoint(b.x + b.width / 2, b.bottom - up)).filter((e) => e !== v)
+      return over.length ? { player: [Math.round(b.top), Math.round(b.bottom)], screen: innerHeight, scrolled: Math.round(scrollY), by: over.map((e) => e ? `${e.tagName} ${e.getAttribute('aria-label') ?? ''} ${String(e.className).slice(0, 90)}` : 'outside the screen') } : null
+    })
+    assert.equal(covered, null, `${name}: the player's controls are covered ${JSON.stringify(covered)}`)
     console.log(`${name}: plays, ${seen.seconds.toFixed(1)} s, box ${Math.round(box.width)}x${Math.round(box.height)}`)
     await section.getByRole('link', { name: 'Open the written guide' }).click()
     await page.getByRole('heading', { name: 'How to Use', exact: true }).waitFor({ timeout: 30_000 })
