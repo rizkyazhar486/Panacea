@@ -168,7 +168,7 @@ import { isVerifiedDoctor } from './domains/identity/accessControl.js'
 import { googleLogin, devLogin, currentUser, clearSession, revokeSessionToken, requireAuth, requireVerifiedDoctor, SESSION_COOKIE_NAME } from './auth.js'
 import { emailOtpStart, emailOtpVerify, emailOtpLive } from './domains/identity/otp.js'
 import { putusanPengingat } from './domains/lifestyle/jadwal.js'
-import { aiMessages, aiConsult, aiVision, aiOperator, reviewApplicationText, draftSecondOpinion, generateOperatorBriefing, aiConfigured, aiStatus, aiRuntimeModelLabel } from './ai.js'
+import { aiMessages, aiConsult, aiVision, aiOperator, reviewApplicationText, draftSecondOpinion, generateOperatorBriefing, aiConfigured, clinicalAiConfigured, aiStatus, aiRuntimeModelLabel } from './ai.js'
 import { allowsSecondOpinionMarketplace } from './domains/clinical-records/secondOpinionPolicy.js'
 import { anatomyOntologyLookup, anatomyStructureLookup } from './domains/anatomy/anatomyOntology.js'
 import { anatomyImageLookup, pathologyImageLookup, histologyImageLookup, xrayImageLookup, ctImageLookup, mriImageLookup, exerciseImageLookup } from './domains/anatomy/anatomyImages.js'
@@ -217,7 +217,7 @@ import { pasangRuteReviewManusia } from './modules/humanReview/http/routes.js'
 import { pasangRuteDataAkun } from './modules/accountData/http/routes.js'
 import { batalkanPermintaanData, catatPermintaanData, dataDitahan, eksporDataAkun, jalankanPenghapusanData, permintaanData } from './store.js'
 import { parseMeetCoordinates } from './modules/meets/domain/coordinates.js'
-import { repoHasilLab, repoRujukan, pasienDitugaskan, tugaskanStaf, cabutStaf, setStaffRole, STAFF_ROLES, CARE_TEAM_ROLES, dalamTimPerawatan, isiAwalTimPerawatan, riwayatAksesDarurat, simpanAksesDarurat, daftarStaf, getUser } from './store.js'
+import { repoHasilLab, repoRujukan, kunciRumahSakit, daftarDokter, pasienRumahSakitLain, setRumahSakitStaf, pasienDitugaskan, tugaskanStaf, cabutStaf, setStaffRole, STAFF_ROLES, CARE_TEAM_ROLES, dalamTimPerawatan, isiAwalTimPerawatan, riwayatAksesDarurat, simpanAksesDarurat, daftarStaf, getUser } from './store.js'
 import { aksesSeluruhPasien, bolehAksesPasien, idPasienDiri, idPasienDicadangkan, klinisiAtauPemilik, saringKlinis, statusTautanPasien, terbitkanKodeTaut, tebusKodeTaut, tertautKe, timDariJejakKlinis, bukaAksesDarurat, aksesDaruratBerlaku } from './domains/clinical-records/aksesKlinis.js'
 import { pemeriksaanTetapSama, persetujuanDitolak, terapkanSimpanRekam, tandaTanganDitolak, tutupKunjungan } from './domains/clinical-records/rekamKlinis.js'
 import { edukasiBolehDilihatPasien, klinisUntukPasien, pulihkanYangDitahan, rekamBertandaTangan, rekamUntukPasien, rekamYangDitunggu } from './domains/clinical-records/drafUntukPasien.js'
@@ -230,6 +230,7 @@ import { fetchLeagueScoreboard, fetchF1Info, fetchMotoGpInfo, LEAGUES, UNAVAILAB
 import { checkPrayerReminder } from './domains/lifestyle/salat.js'
 import { lingkunganKota, cariPanganDariSumber } from './domains/lifestyle/lingkungan.js'
 import { jalankanAturanNotif, detakMesinAturan } from './domains/push/aturanNotif.js'
+import { REFERENCE_PATHS, referenceQueryGuard } from './domains/security/referenceQueryGuard.js'
 import { searchPubmed } from './domains/medical-reference/pubmed.js'
 import { fetchQuote, fetchQuotes, searchSymbols, INSTRUMENTS, UNGGULAN, WATCHLIST_MAX, RANGES, isValidSymbol, type Range } from './domains/payments/markets.js'
 import { searchTrials } from './domains/medical-reference/trials.js'
@@ -316,14 +317,18 @@ app.use(
 // so uptime monitors don't get throttled.
 const globalLimiter = rateLimit({
   windowMs: 60_000, max: 300, standardHeaders: true, legacyHeaders: false,
-  skip: (req) => req.path === '/api/health',
+  // Dipasang di '/api', jadi req.path sudah tanpa awalan itu.
+  skip: (req) => req.baseUrl === '/api' && req.path === '/health',
   message: { error: 'rate_limited' },
 })
 const authLimiter = rateLimit({
   windowMs: 15 * 60_000, max: 30, standardHeaders: true, legacyHeaders: false,
   // Ending a session must always be possible: a logout refused with 429 would leave the token valid while the app
   // already shows the person signed out. Logout is not a credential attempt; the global limiter still caps it.
-  skip: (req) => req.method === 'POST' && req.baseUrl === '/api/auth' && req.path === '/logout',
+  // Reading who is signed in is not a credential attempt either: every app start asks it, and counting it locked a whole clinic
+  // address out of signing in after 30 starts.
+  skip: (req) => req.baseUrl === '/api/auth'
+    && ((req.method === 'POST' && req.path === '/logout') || (req.method === 'GET' && req.path === '/me')),
   message: { error: 'rate_limited' },
 })
 app.use('/api', globalLimiter)
@@ -331,6 +336,7 @@ app.use('/api', globalLimiter)
 if ((process.env.PANACEA_DEPLOYMENT_PROFILE ?? 'public') !== 'public') {
   app.use('/api', (_req, res, next) => { res.setHeader('Cache-Control', 'private, no-store'); next() })
 }
+app.use(REFERENCE_PATHS, referenceQueryGuard)
 mountHttpMcp(app)
 app.use(express.json({ limit: '12mb' })) // allow base64 images for AI vision
 mountVisitRoutes(app)
@@ -380,7 +386,7 @@ app.get('/api/health', (_req, res) => {
     egress: { rute: egressPerRute(), vendor: ringkasanEgressKeluar(), mongo: statistikTulisMongo() },
     galatKlien: ringkasanGalatKlien(),
     simpan: { terakhirBerhasil: statusSimpan.terakhirBerhasil, gagalBeruntun: statusSimpan.gagalBeruntun, mendekatiBatas: statusSimpan.mendekatiBatas },
-    features: { google: features.googleLive, payments: features.paymentsLive, ai: features.aiLive, push: features.pushLive, email: features.emailLive, payout: features.payoutLive, otpEmail: emailOtpLive },
+    features: { google: features.googleLive, payments: features.paymentsLive, ai: features.aiLive, clinicalAi: clinicalAiConfigured(), push: features.pushLive, email: features.emailLive, payout: features.payoutLive, otpEmail: emailOtpLive },
     /*
      * KEMAMPUAN SERVER, supaya aplikasi dapat membedakan SERVER YANG BELUM
      * DIPERBARUI dari kegagalan yang sesungguhnya.
@@ -515,7 +521,7 @@ app.get('/api/translate/languages', (_req, res) => {
 })
 
 app.post('/api/translate', requireAuth, async (req, res) => {
-  if (!aiConfigured()) return res.status(503).json({ error: 'ai_not_configured' })
+  if (!clinicalAiConfigured()) return res.status(503).json({ error: 'ai_not_configured' })
   const { text, from, to, register, terms } = req.body ?? {}
   if (typeof text !== 'string' || !text.trim()) return res.status(400).json({ error: 'text wajib diisi' })
   if (text.length > 12000) return res.status(413).json({ error: 'Teks terlalu panjang (maks 12.000 karakter)' })
@@ -1506,12 +1512,13 @@ app.post('/api/second-opinion/:id/complete', requireAuth, requireVerifiedDoctor,
 // --- clinical (patients + EMR + vitals/supportive + education) ---
 // Siapa boleh membaca/menulis rekam klinis pasien tertentu (lihat domains/clinical-records/aksesKlinis.ts).
 // Klinisi hanya melihat pasien dalam tim perawatannya (penugasan eksplisit); pemilik melihat semua, setiap akses diaudit.
-const bolehPasien = (u: User, patientId: string) => bolehAksesPasien(u, patientId, isOwner(u), findUserBySelfPatientId, (pid) => tertautKe(u, pid, getTautan()), (pid) => dalamTimPerawatan(pid, u.id) || aksesDaruratBerlaku(riwayatAksesDarurat(), pid, u.id, new Date()))
+const aksesDaruratAktif = (u: User, pid: string) => !pasienRumahSakitLain(pid, u.id) && aksesDaruratBerlaku(riwayatAksesDarurat(), pid, u.id, new Date())
+const bolehPasien = (u: User, patientId: string) => bolehAksesPasien(u, patientId, isOwner(u), findUserBySelfPatientId, (pid) => tertautKe(u, pid, getTautan()), (pid) => dalamTimPerawatan(pid, u.id) || aksesDaruratAktif(u, pid))
 // Pembaca pasien = akses lewat rekam diri/tautan, bukan lewat tim perawatan atau akses darurat. Draf yang belum
 // ditandatangani ditahan dari sesi ini di SEMUA jalur baca (lihat domains/clinical-records/drafUntukPasien.ts).
 const rekamMilikSendiri = (u: User, pid: string) => tertautKe(u, pid, getTautan()) || findUserBySelfPatientId(pid)?.id === u.id
 const dibacaSebagaiPasien = (u: User, pid: string) => !aksesSeluruhPasien(u, isOwner(u))
-  && !(u.role === 'dokter' && (dalamTimPerawatan(pid, u.id) || aksesDaruratBerlaku(riwayatAksesDarurat(), pid, u.id, new Date())))
+  && !(u.role === 'dokter' && (dalamTimPerawatan(pid, u.id) || aksesDaruratAktif(u, pid)))
 const untukPembaca = <R,>(u: User, pid: string, rekam: R): R => dibacaSebagaiPasien(u, pid) ? rekamUntukPasien(rekam, u.id, getRecordHistory(pid), findUserBySelfPatientId(pid)?.id === u.id) : rekam
 app.get('/api/clinical', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
@@ -1685,7 +1692,8 @@ app.post('/api/clinical/break-glass', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
   const c = getClinical()
   const h = bukaAksesDarurat((req.body ?? {}) as Record<string, unknown>, u, new Date(), riwayatAksesDarurat(),
-    (pid) => c.patients.some((p) => p?.id === pid) || Object.prototype.hasOwnProperty.call(c.records, pid))
+    // Pasien rumah sakit lain dijawab sama dengan pasien yang tidak ada: keberadaannya pun tidak dibocorkan.
+    (pid) => !pasienRumahSakitLain(pid, u.id) && (c.patients.some((p) => p?.id === pid) || Object.prototype.hasOwnProperty.call(c.records, pid)))
   if (!h.ok) { addAudit(u, `emr.break_glass.rejected:${h.alasan}`, typeof req.body?.patientId === 'string' ? req.body.patientId.slice(0, 96) : undefined); return res.status(h.status).json({ error: h.alasan }) }
   simpanAksesDarurat(h.akses)
   addAudit(u, `emr.break_glass:${h.akses.alasan}`, h.akses.patientId)
@@ -2433,7 +2441,8 @@ app.get('/api/ai/codemax/environment', requireAuth, (req, res) => {
 // Kesiapan AI mengikuti runtime yang berlaku (profil rumah sakit: lokal atau mati), bukan sekadar adanya kunci cloud.
 function statusLingkunganCodeMax() {
   const mentah = resolveCodeMaxEnvironmentStatus({ satusehatReady: satusehatConfigured(), icd11Ready: Boolean(icd11Configured) })
-  return { ...mentah, aiProviderConfigured: aiConfigured(), primaryModel: aiRuntimeModelLabel() ?? mentah.primaryModel }
+  const siap = clinicalAiConfigured()
+  return { ...mentah, aiProviderConfigured: siap, providerBackend: siap ? mentah.providerBackend : 'deterministic_offline_only' as const, primaryModel: aiRuntimeModelLabel() }
 }
 app.post('/api/ai/codemax/doctor-emr', requireAuth, async (req, res) => {
   const u = (req as express.Request & { user: User }).user
@@ -2448,7 +2457,7 @@ app.post('/api/ai/codemax/doctor-emr', requireAuth, async (req, res) => {
     clinicianId: u.id,
     clinicianStrVerified: u.role === 'dokter',
     envStatus,
-    invokeModel: aiConfigured() ? panggilModel : undefined,
+    invokeModel: clinicalAiConfigured() ? panggilModel : undefined,
   })
   addAudit(u, 'codemax.doctor_emr.evaluate', `${result.encounterId} · ${result.modelRouteUsed}`)
   return res.json({ ok: true, result })
@@ -3092,7 +3101,8 @@ const idStaf = (v: unknown) => (typeof v === 'string' && v.length > 0 && v.lengt
 app.get('/api/owner/staff', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
   if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
-  res.json({ staff: daftarStaf().map((x) => ({ id: x.id, name: x.name, email: x.email, role: x.role, patientIds: pasienDitugaskan(x.id) })) })
+  res.json({ staff: daftarStaf().map((x) => ({ id: x.id, name: x.name, email: x.email, role: x.role, hospital: x.rumahSakit ?? null, patientIds: pasienDitugaskan(x.id) })),
+    doctors: daftarDokter().map((x) => ({ id: x.id, name: x.name, email: x.email, hospital: x.rumahSakit ?? null })) })
 })
 app.post('/api/owner/staff-role', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
@@ -3107,6 +3117,19 @@ app.post('/api/owner/staff-role', requireAuth, (req, res) => {
   addAudit(u, `staff.role:${b.role}`, userId)
   res.json({ ok: true, id: userId, role: b.role })
 })
+// Batas antar rumah sakit: pemilik menetapkan tempat kerja dokter, perawat, atau lab. null = tanpa rumah sakit.
+app.post('/api/owner/staff-hospital', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
+  const b = (req.body ?? {}) as { userId?: unknown; hospital?: unknown }
+  const userId = idStaf(b.userId)
+  const hospital = b.hospital === null ? null : typeof b.hospital === 'string' ? kunciRumahSakit(b.hospital) : ''
+  // 'default' adalah antrean bersama tanpa rumah sakit, jadi bukan nama rumah sakit yang sah.
+  if (!userId || hospital === '' || (hospital && (hospital.length > 60 || hospital === 'default'))) return res.status(400).json({ error: 'invalid-input' })
+  if (!setRumahSakitStaf(userId, hospital)) return res.status(404).json({ error: 'not-found' })
+  addAudit(u, `staff.hospital:${hospital ?? 'none'}`, userId)
+  res.json({ ok: true, id: userId, hospital })
+})
 app.post('/api/owner/staff-assignments', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
   if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
@@ -3116,6 +3139,7 @@ app.post('/api/owner/staff-assignments', requireAuth, (req, res) => {
   const target = getUser(userId)
   if (!target || !CARE_TEAM_ROLES.includes(target.role)) return res.status(404).json({ error: 'not-found' })
   const changed = b.revoke === true ? cabutStaf(patientId, userId) : tugaskanStaf(patientId, userId)
+  if (b.revoke !== true && !changed && !dalamTimPerawatan(patientId, userId)) { addAudit(u, 'staff.assign.rejected:other-hospital', `${userId}:${patientId}`); return res.status(409).json({ error: 'other-hospital' }) }
   addAudit(u, b.revoke === true ? 'staff.unassign' : 'staff.assign', `${userId}:${patientId}`)
   res.json({ ok: true, changed })
 })

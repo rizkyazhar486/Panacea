@@ -1,0 +1,39 @@
+name: Settings tutorial video
+# Real browser + real app + real API, synthetic account. Google Chrome from the runner image, because the video is H.264.
+on:
+  pull_request:
+    paths:
+      - 'src/pages/dashboard/Settings.tsx'
+      - 'public/media/tutorial-video*'
+      - 'scripts/qa/settings-tutorial-video-journey.mjs'
+      - '.github/workflows/settings-tutorial-video.yml'
+permissions:
+  contents: read
+jobs:
+  settings-tutorial-video:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm ci
+        working-directory: server
+      - run: npm install --no-save --no-package-lock @playwright/test@1.55.0
+      - name: Build frontend against the local API
+        run: VITE_API_URL=http://127.0.0.1:18790 npx vite build
+      - name: Open Settings and play the video
+        run: |
+          (cd server && OWNER_EMAIL=owner-video@example.com ALLOW_DEV_LOGIN=true CORS_ORIGINS=http://localhost:5190 \
+            PANACEA_DATA_FILE="$RUNNER_TEMP/video-data.json" PORT=18790 npx tsx src/index.ts > "$RUNNER_TEMP/server.log" 2>&1) &
+          npx vite preview --host 127.0.0.1 --port 5190 --strictPort > "$RUNNER_TEMP/preview.log" 2>&1 &
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:18790/api/health >/dev/null && curl -fsS http://127.0.0.1:5190/ >/dev/null; then break; fi
+            sleep 1
+          done
+          PLAYWRIGHT_MODULE=@playwright/test QA_URL=http://localhost:5190/ node scripts/qa/settings-tutorial-video-journey.mjs

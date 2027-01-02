@@ -58,24 +58,31 @@ const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions'
 const CHAT_MODEL = process.env.AI_CHAT_MODEL || 'google/gemini-3.5-flash'
 const EMR_MODEL = process.env.AI_EMR_MODEL || 'z-ai/glm-5.2'
 
+/**
+ * Clinical inference runs on this hospital's own model or not at all, in every deployment profile. Cloud keys, an
+ * 'external' runtime, a stopped local model or a wrong setting never open a way out: there is no fallback.
+ */
+export function clinicalAiConfigured(): boolean {
+  return aiRuntime.mode === 'local-only'
+}
+
+/** Only for the owner's operations prompts below, which carry totals and never a person's words. */
 export function aiConfigured(): boolean {
   if (aiRuntime.mode !== 'external') return aiRuntime.mode === 'local-only'
   return Boolean(process.env.ANTHROPIC_API_KEY || OPENROUTER_KEY)
 }
 
-/** Label model aktif untuk jejak klinis bila runtime dibatasi kebijakan; undefined = profil publik/eksternal. */
-export function aiRuntimeModelLabel(): string | undefined {
-  if (aiRuntime.mode === 'local-only') return `local/${aiRuntime.model}`
-  if (aiRuntime.mode === 'disabled') return 'disabled-by-policy'
-  return undefined
+/** Label model klinis untuk jejak: model lokal, atau mati. Penyedia luar tidak pernah menjadi model klinis. */
+export function aiRuntimeModelLabel(): string {
+  return aiRuntime.mode === 'local-only' ? `local/${aiRuntime.model}` : 'disabled-by-policy'
 }
 
 // Human-readable summary of the active AI provider/models (for startup logging).
 export function aiStatus(): string {
   if (aiRuntime.mode === 'local-only') return 'local-only (loopback; no external fallback)'
   if (aiRuntime.mode === 'disabled') return 'disabled by server policy'
-  if (OPENROUTER_KEY) return `LIVE via OpenRouter — chat: ${CHAT_MODEL}, EMR/edu: ${EMR_MODEL}`
-  if (process.env.ANTHROPIC_API_KEY) return 'LIVE via Anthropic (server key)'
+  if (OPENROUTER_KEY) return `clinical AI off (no local model); owner operations via OpenRouter — ${CHAT_MODEL}`
+  if (process.env.ANTHROPIC_API_KEY) return 'clinical AI off (no local model); owner operations via Anthropic'
   return 'off (clients use own key / demo)'
 }
 
@@ -127,12 +134,18 @@ async function callOpenRouter(model: string, system: string, messages: Msg[], ma
   return data.choices?.[0]?.message?.content ?? ''
 }
 
-// Shared AI call. Routes to OpenRouter when configured (heavier "opus" requests
-// → AI-EMR model/GLM, others → fast chat model/Gemini), else to Anthropic.
-async function callAnthropic(model: string, system: string, messages: Msg[], maxTokens: number, json = false): Promise<string> {
+/** Everything a user wrote, said, photographed or that describes a patient goes through here, and only here. */
+async function callClinicalModel(system: string, messages: Msg[], maxTokens: number, json = false): Promise<string> {
+  if (aiRuntime.mode !== 'local-only') throw new Error('ai_runtime_disabled')
+  return callLoopbackModel(aiRuntime, system, messages, maxTokens, json)
+}
+
+/** The only caller of an external provider. `context` is built by this server from totals, never from user text. */
+async function callOperationsModel(system: string, context: string, maxTokens: number): Promise<string> {
+  const messages: Msg[] = [{ role: 'user', content: context }]
   return dispatchAiRuntime(aiRuntime,
-    (local) => callLoopbackModel(local, system, messages, maxTokens, json),
-    () => callExternalAi(model, system, messages, maxTokens, json),
+    (local) => callLoopbackModel(local, system, messages, maxTokens, false),
+    () => callExternalAi(CLAUDE_MODELS.standard, system, messages, maxTokens, false),
   )
 }
 
@@ -180,13 +193,11 @@ async function callExternalAi(requested: string, system: string, messages: Msg[]
 }
 
 /**
- * Panggilan model umum untuk modul lain (mis. penerjemah), supaya mereka tidak
- * perlu tahu penyedia mana yang aktif atau bagaimana kuncinya disimpan.
- * `json: true` mengarahkannya ke model penalaran — balasan yang harus diurai
- * mesin tidak boleh dijawab model cepat yang bebas membungkusnya dengan prosa.
+ * Panggilan model untuk modul lain (penerjemah, CodeMax). Teksnya bisa berisi data
+ * pasien, jadi hanya model lokal; tanpa model lokal panggilan ini gagal.
  */
 export async function panggilModel(system: string, prompt: string, maxTokens: number, json = true): Promise<string> {
-  return callAnthropic(CLAUDE_MODELS.reasoning, system, [{ role: 'user', content: prompt }], maxTokens, json)
+  return callClinicalModel(system, [{ role: 'user', content: prompt }], maxTokens, json)
 }
 
 // Vision: supports both bedside clinical photographs (skin/eye/wound, etc.)
@@ -206,7 +217,7 @@ Jawab dalam bahasa pengguna bila dapat ditentukan dari prompt; bila tidak, gunak
 Jika sebuah diagnosis tidak mempunyai satu gold standard, katakan demikian dan jelaskan cara diagnosis ditegakkan serta pemeriksaan konfirmasi yang paling berguna. Bedakan dengan tegas fakta dari citra vs inferensi. Semua kesimpulan klinis tetap draf untuk diverifikasi dokter/radiolog/kardiolog/klinisi terkait.`
 
 export async function aiVision(req: Request, res: Response) {
-  if (!aiConfigured()) return res.status(503).json({ error: 'ai_not_configured' })
+  if (!clinicalAiConfigured()) return res.status(503).json({ error: 'ai_not_configured' })
   const user = (req as Request & { user: User }).user
   if (rateLimited(user.id)) return res.status(429).json({ error: 'rate_limited' })
   const { image, prompt } = req.body as { image?: string; prompt?: string }
@@ -228,8 +239,7 @@ export async function aiVision(req: Request, res: Response) {
     return res.status(checked.status).json({ error: checked.error, reason: checked.reason })
   }
   try {
-    const text = await callAnthropic(
-      CLAUDE_MODELS.clinical,
+    const text = await callClinicalModel(
       checked.value.system,
       checked.value.messages as Msg[],
       checked.value.maxTokens,
@@ -241,7 +251,7 @@ export async function aiVision(req: Request, res: Response) {
 }
 
 export async function aiMessages(req: Request, res: Response) {
-  if (!aiConfigured()) return res.status(503).json({ error: 'ai_not_configured' })
+  if (!clinicalAiConfigured()) return res.status(503).json({ error: 'ai_not_configured' })
   const user = (req as Request & { user: User }).user
   if (rateLimited(user.id)) return res.status(429).json({ error: 'rate_limited' })
 
@@ -283,8 +293,7 @@ export async function aiMessages(req: Request, res: Response) {
       }
     }
 
-    const text = await callAnthropic(
-      body.model || CLAUDE_MODELS.standard,
+    const text = await callClinicalModel(
       system,
       body.messages as Msg[],
       body.maxTokens,
@@ -302,7 +311,7 @@ const CONSULT_SYSTEM = `Anda adalah AI co-physician longevity Panaceamed. Berdas
 **Ringkasan Keluhan**, **Analisis & Kemungkinan (diferensial)**, **Pemeriksaan Penunjang yang Disarankan**, **Rencana Gaya Hidup & Longevity**, **Tanda Bahaya (segera ke dokter/IGD)**. Akurat, ringkas, dan tidak memberi diagnosis final atau resep obat.`
 
 export async function aiConsult(req: Request, res: Response) {
-  if (!aiConfigured()) return res.status(503).json({ error: 'ai_not_configured' })
+  if (!clinicalAiConfigured()) return res.status(503).json({ error: 'ai_not_configured' })
   const user = (req as Request & { user: User }).user
   const price = config.aiConsultPnc
   const body = (req.body ?? {}) as { messages?: unknown; idempotencyKey?: unknown }
@@ -344,8 +353,7 @@ export async function aiConsult(req: Request, res: Response) {
 
   const consultId = reserved.record.id
   try {
-    const text = await callAnthropic(
-      CLAUDE_MODELS.clinical,
+    const text = await callClinicalModel(
       checked.value.system,
       checked.value.messages as Msg[],
       checked.value.maxTokens,
@@ -369,10 +377,10 @@ export async function aiConsult(req: Request, res: Response) {
 
 // AI-Agent review of a professional onboarding application (credentials).
 export async function reviewApplicationText(info: string): Promise<string> {
-  if (!aiConfigured()) return 'AI nonaktif — mohon tinjau manual.'
+  if (!clinicalAiConfigured()) return 'AI nonaktif — mohon tinjau manual.'
   const sys = `Anda AI verifikator kredensial Panaceamed. Tinjau data pendaftaran tenaga kesehatan/penulis/verifikator (STR, gelar, keahlian, universitas, tahun lulus, spesialis/subspesialis, dokumen). Beri penilaian SINGKAT (2–3 kalimat) berbahasa Indonesia: kelengkapan & kewajaran data, lalu rekomendasi diakhiri salah satu label: [LAYAK DITINJAU] atau [PERLU DOKUMEN TAMBAHAN]. Ini bukan keputusan final.`
   try {
-    return await callAnthropic(CLAUDE_MODELS.standard, sys, [{ role: 'user', content: info }], 400)
+    return await callClinicalModel(sys, [{ role: 'user', content: info }], 400)
   } catch {
     return 'Gagal meninjau otomatis — mohon tinjau manual.'
   }
@@ -384,12 +392,12 @@ export async function reviewApplicationText(info: string): Promise<string> {
 // before the patient ever sees it — the same human-in-the-loop pattern
 // already used for AI-EMR (AI drafts, doctor signs off).
 export async function draftSecondOpinion(caseInfo: string): Promise<string> {
-  if (!aiConfigured()) return 'AI belum aktif — dokter akan meninjau kasus ini secara manual sepenuhnya.'
+  if (!clinicalAiConfigured()) return 'AI belum aktif — dokter akan meninjau kasus ini secara manual sepenuhnya.'
   const sys = `Anda AI co-physician yang membantu menyusun DRAF pendapat kedua (second opinion) untuk seorang dokter berlisensi meninjau — pasien TIDAK melihat draf ini secara langsung. Berdasarkan ringkasan kasus dari pasien (diagnosis/pengobatan saat ini, gejala, riwayat), susun draf berbahasa Indonesia dengan judul tebal markdown:
 **Ringkasan Kasus** (parafrase singkat apa yang disampaikan pasien), **Poin yang Sejalan dengan Diagnosis Saat Ini**, **Poin yang Perlu Diklarifikasi atau Dipertimbangkan Ulang** (pertanyaan/red flag yang layak dokter tinjau, bukan tuduhan bahwa diagnosis salah), **Saran Pemeriksaan Tambahan (jika relevan)**, **Catatan untuk Dokter Peninjau** (ringkas, poin-poin yang perlu diverifikasi/diedit).
 WAJIB: ini draf mentah untuk dokter, tegaskan bahwa keputusan akhir sepenuhnya di tangan dokter peninjau, dan jangan menyusun kalimat final yang ditujukan langsung ke pasien.`
   try {
-    return await callAnthropic(CLAUDE_MODELS.clinical, sys, [{ role: 'user', content: caseInfo }], 900)
+    return await callClinicalModel(sys, [{ role: 'user', content: caseInfo }], 900)
   } catch {
     return 'Draf AI gagal dibuat — dokter akan meninjau kasus ini secara manual sepenuhnya.'
   }
@@ -452,7 +460,7 @@ function buildOperatorContext(): { context: string; pending: { topups: number; t
 // daily-email cron). Returns the markdown text + pending counts.
 export async function generateOperatorBriefing(): Promise<{ text: string; pending: { topups: number; topupIdr: number; doctors: number } }> {
   const { context, pending } = buildOperatorContext()
-  const text = await callAnthropic(CLAUDE_MODELS.standard, OPERATOR_SYSTEM, [{ role: 'user', content: context }], 1600)
+  const text = await callOperationsModel(OPERATOR_SYSTEM, context, 1600)
   return { text, pending }
 }
 
@@ -469,7 +477,7 @@ export async function aiOperator(req: Request, res: Response) {
 
   if (mode === 'content') {
     try {
-      const text = await callAnthropic(CLAUDE_MODELS.standard, CONTENT_SYSTEM, [{ role: 'user', content: 'Buat satu artikel hidup sehat untuk feed hari ini.' }], 800)
+      const text = await callOperationsModel(CONTENT_SYSTEM, 'Buat satu artikel hidup sehat untuk feed hari ini.', 800)
       return res.json({ text, mode })
     } catch (e) {
       return respondWithSafeAiFailure(res, e)
@@ -478,7 +486,7 @@ export async function aiOperator(req: Request, res: Response) {
   if (typeof mode === 'string' && Object.hasOwn(DEPARTMENT_SYSTEM, mode)) {
     try {
       const { context } = buildOperatorContext()
-      const text = await callAnthropic(CLAUDE_MODELS.standard, DEPARTMENT_SYSTEM[mode], [{ role: 'user', content: context }], 1600)
+      const text = await callOperationsModel(DEPARTMENT_SYSTEM[mode], context, 1600)
       return res.json({ text, mode })
     } catch (e) {
       return respondWithSafeAiFailure(res, e)

@@ -1,24 +1,10 @@
-// A recorded consultation: remove known identifiers, then merge the AI draft
-// into the open note without touching anything a person wrote.
+// A recorded consultation stays on this device. Below: how a draft from the hospital's own model joins an open note
+// without touching anything a person wrote.
 import type { Anamnesis, EMRRecord, PlanItem } from '../../../lib/types'
 import type { EMRDraft } from '../../../lib/ai'
 
-/** Keeps the request under the server's text limit (about 50 minutes of talk). */
+/** About 50 minutes of talk; beyond that the screen asks to continue in a new part. */
 export const MAX_TRANSCRIPT_CHARS = 40_000
-
-const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
-/**
- * Replaces the patient's own name, emails and long numbers (phone, NIK, record number).
- * It cannot recognise other people's names said aloud; the screen says so.
- */
-export function redactTranscript(text: string, patientName: string): string {
-  const names = patientName.split(/\s+/).map((n) => n.replace(/[^\p{L}'-]/gu, '')).filter((n) => n.length >= 3)
-  const withoutContacts = text
-    .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, '[email]')
-    .replace(/(?:\+?\d[\s.-]?){8,}/g, '[nomor] ')
-  return names.reduce((out, name) => out.replace(new RegExp(`(?<!\\p{L})${escape(name)}(?!\\p{L})`, 'giu'), '[pasien]'), withoutContacts)
-}
 
 const ANAMNESIS: (keyof Anamnesis)[] = [
   'keluhanUtama', 'rps', 'rpd', 'rpk', 'riwayatKehamilan', 'riwayatPengobatan', 'riwayatAlergi',
