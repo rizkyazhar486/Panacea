@@ -256,15 +256,16 @@ for (const r of evidence) {
   assert.equal(r.failure, undefined, `${r.viewport} webgl=${r.webgl}: ${r.failure}`)
   assert.deepEqual(r.pageErrors, [], `${r.viewport}: galat halaman`)
   const picker = Object.fromEntries(r.steps.filter((s) => s.scene === 'picker').map((s) => [s.level, s]))
-  assert.equal(picker.tissue.empty, 'jaringan', `${r.viewport}: jaringan ginjal harus kosong, bukan ${picker.tissue.specimen}`)
+  assert.equal(picker.tissue.empty, null, `${r.viewport}: jaringan ginjal punya spesimen sendiri, bukan langkah kosong`)
   assert.equal(picker.cell.empty, 'sel', `${r.viewport}: sel ginjal harus kosong, bukan ${picker.cell.specimen}`)
   if (r.webgl) {
+    assert.equal(picker.tissue.specimen, 'tissue-kidney')
     assert.equal(picker.organelle.specimen, 'organelle-kidney-cortex')
     assert.equal(picker.molecule.specimen, 'atp')
   }
   const path = r.steps.filter((s) => s.scene === 'path')
   for (const s of path) assert.equal(s.active, s.id === 'tubuh' ? 'tubuh' : s.id, `${r.viewport}: langkah aktif ${s.id}`)
-  for (const s of path.filter((x) => ['nefron', 'jaringan', 'sel'].includes(x.id))) assert.equal(s.empty, s.id)
+  for (const s of path) assert.equal(s.empty, ['nefron', 'sel'].includes(s.id) ? s.id : null, `${r.viewport}: hanya nefron dan sel yang kosong (${s.id})`)
   // Korteks: model acuan HRA yang benar-benar dimuat; tanpa WebGL viewer menyatakannya, bukan menampilkan tubuh.
   const cortex = path.find((s) => s.id === 'korteks')
   assert.deepEqual([cortex?.specimen, cortex?.status, cortex?.empty], ['region-kidney-cortex', r.webgl ? 'ready' : 'no-webgl', null], `${r.viewport}: korteks`)

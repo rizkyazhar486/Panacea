@@ -33,6 +33,8 @@ services:
       # Google OAuth Client ID is public (shipped to the browser) — safe to commit.
       - key: GOOGLE_CLIENT_ID
         value: 271592823595-bsseftegtunc8hh4cn8dm0ljqga7t5oc.apps.googleusercontent.com
+      - key: QRIS_PAYLOAD
+        sync: false
       - key: MIDTRANS_SERVER_KEY
         sync: false
       - key: MIDTRANS_CLIENT_KEY
