@@ -33,10 +33,22 @@ try {
   await form.getByLabel('Clinical Order Description').fill('Synthetic prescription')
   await send(); await says('Enter the generic name of the medicine')
 
-  // The recorded allergy itself is refused, and there is nothing to tick.
+  // The recorded allergy itself stops the order. Only the doctor can go on, with a written reason.
   await form.getByLabel('Medicine (generic name)').fill('amoxicillin')
-  await send(); await says('Order refused. This medicine is on the patient’s allergy list.')
+  await send(); await says('This medicine is on the patient’s allergy list')
   assert.equal(await form.getByLabel(/I checked these allergies/).count(), 0)
+  const override = form.getByLabel(/I still want to give this medicine/)
+  assert.equal(await override.isChecked(), false)
+  await override.check(); await send(); await says('Write why this patient should still have it')
+  assert.equal((await orders('order-e2e-allergic')).length, 0)
+  await form.getByLabel('Why this patient should still have it').fill('Supervised desensitisation')
+  if (process.env.QA_SHOT) await form.screenshot({ path: process.env.QA_SHOT })
+  await send(); await says('Clinician-authorized care task created')
+  await says('Doctor decided to give it: Supervised desensitisation')
+  assert.deepEqual((await orders('order-e2e-allergic'))[0].allergyCheck, { known: ['Amoxicillin'], statement: 'doctor-override', note: 'Supervised desensitisation' })
+  await form.getByLabel('Authorized Patient ID').fill('order-e2e-allergic')
+  await form.getByLabel('Order Category').selectOption('pharmacy')
+  await form.getByLabel('Clinical Order Description').fill('Synthetic prescription')
 
   // Another medicine: the doctor sees the list, nothing is ticked in advance.
   await form.getByLabel('Medicine (generic name)').fill('cefadroxil')
@@ -44,7 +56,7 @@ try {
   const reviewed = form.getByLabel(/I checked these allergies/)
   assert.equal(await reviewed.isChecked(), false)
   await send(); await says('This patient has allergies on record')
-  assert.equal((await orders('order-e2e-allergic')).length, 0, 'nothing is sent before the doctor confirms')
+  assert.equal((await orders('order-e2e-allergic')).length, 1, 'nothing more is sent before the doctor confirms')
   await reviewed.check(); await send(); await says('Clinician-authorized care task created')
   await says('Allergies: Amoxicillin')
 
@@ -59,7 +71,7 @@ try {
   await form.getByLabel('Why they could not be asked').fill('Unconscious, no family present')
   await send(); await says('Clinician-authorized care task created')
 
-  const [first] = await orders('order-e2e-allergic'); const [second] = await orders('order-e2e-unknown')
+  const first = (await orders('order-e2e-allergic')).find((o) => o.medicationGeneric === 'cefadroxil'); const [second] = await orders('order-e2e-unknown')
   assert.deepEqual(first.allergyCheck, { known: ['Amoxicillin'], statement: 'reviewed' })
   assert.deepEqual(second.allergyCheck, { known: [], statement: 'emergency-not-assessed', note: 'Unconscious, no family present' })
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth), false, 'no sideways scrolling at 390 px')

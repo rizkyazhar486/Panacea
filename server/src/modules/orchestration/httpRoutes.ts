@@ -414,7 +414,7 @@ export function mountOrchestrationRoutes(app: Express) {
     })
     if (!r.ok) {
       // The doctor needs to see what is on record to decide, so the refusal carries it.
-      const aboutAllergy = /allergy|emergency_reason/.test(r.error)
+      const aboutAllergy = /allergy|emergency_reason|override_reason/.test(r.error)
       return res.status(r.status).json(aboutAllergy ? { error: r.error, knownAllergies: patientAllergies } : { error: r.error })
     }
     persistRt()

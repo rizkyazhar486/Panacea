@@ -7,12 +7,14 @@
  *
  * This compares names only. It does not know drug classes or cross-reactions, so whenever an
  * allergy is on record the doctor sees it and decides; the server does not call the order safe.
+ * A medicine that is itself on the list stops the order until the treating doctor writes why this patient
+ * should still have it. That reason stays on the order for whoever dispenses.
  */
 
 /** What the ordering doctor states. There is no default. */
-export type AllergyStatement = 'reviewed' | 'asked-none-known' | 'emergency-not-assessed'
+export type AllergyStatement = 'reviewed' | 'asked-none-known' | 'emergency-not-assessed' | 'doctor-override'
 
-const STATEMENTS: readonly AllergyStatement[] = ['reviewed', 'asked-none-known', 'emergency-not-assessed']
+const STATEMENTS: readonly AllergyStatement[] = ['reviewed', 'asked-none-known', 'emergency-not-assessed', 'doctor-override']
 
 export function parseAllergyStatement(raw: unknown): AllergyStatement | undefined {
   return STATEMENTS.find((s) => s === raw)
@@ -57,7 +59,10 @@ export function checkMedicationAllergy(input: {
   const known = cleanAllergies(input.known)
   const note = input.note?.trim().slice(0, 500)
   if (known.some((allergy) => sameMedicineName(input.medication, allergy))) {
-    return { ok: false, error: 'medication_allergy_contraindication', known }
+    if (input.statement !== 'doctor-override') return { ok: false, error: 'medication_allergy_contraindication', known }
+    return note
+      ? { ok: true, check: { known, statement: 'doctor-override', note } }
+      : { ok: false, error: 'override_reason_required', known }
   }
   if (known.length > 0) {
     return input.statement === 'reviewed'
