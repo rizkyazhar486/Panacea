@@ -56,8 +56,11 @@ check('security.satusehat-isolation', () => {
   const shIdx = srv.indexOf("app.post('/api/satusehat/encounter'")
   if (shIdx === -1) throw new Error('missing /api/satusehat/encounter route')
   const block = srv.slice(shIdx, shIdx + 1100)
-  if (!block.includes('requireAuth')) throw new Error('SATUSEHAT encounter missing requireAuth')
-  if (!block.includes("u.role !== 'dokter'")) throw new Error('SATUSEHAT encounter missing clinician role gate')
+  // Stricter than the earlier "doctor or owner" check: only a doctor with a verified licence sends a record.
+  if (!block.startsWith("app.post('/api/satusehat/encounter', requireAuth, requireVerifiedDoctor, ")) throw new Error('SATUSEHAT encounter must run requireAuth and then requireVerifiedDoctor')
+  const auth = read('server/src/auth.ts')
+  const gate = auth.slice(auth.indexOf('export function requireVerifiedDoctor('), auth.indexOf('export const devLoginEnabled'))
+  if (!gate.includes('if (!isVerifiedDoctor(getUser(id), getSettings(id))) return res.status(403)')) throw new Error('requireVerifiedDoctor must refuse anyone who is not a verified doctor')
   if (block.includes('detail: String(e)')) throw new Error('SATUSEHAT encounter leaks raw exception detail')
   const statusIdx = srv.indexOf("app.get('/api/satusehat/status'")
   const statusBlock = srv.slice(statusIdx, statusIdx + 400)

@@ -19,6 +19,18 @@ export interface FacilityPriceSubmission {
   at: string
 }
 
+/** Hak pemilik atas datanya (server/src/modules/accountData). Semua tanggal dan jumlah berasal dari server. */
+export interface PermintaanDataAkun { dimintaPada: string; jatuhTempo: string; dijalankanPada?: string }
+export interface AccountDataStatus {
+  /** false = permintaan dicatat, tetapi server belum menghapus apa pun. */
+  penghapusanAktif: boolean
+  masaTungguHari: number
+  hapusAkun: PermintaanDataAkun | null
+  persetujuanKesehatanDitarik: PermintaanDataAkun | null
+  ditahan: Record<string, number>
+  tidakDapatDihapusSendiri: 'owner_account' | 'account_managed_by_institution' | null
+}
+
 export interface MarketInstrument { symbol: string; label: string; group: string; unggulan?: boolean }
 export interface KatalogMetrik { kunci: string; label: string; kategori: string; satuan: string }
 export interface SyncFinding { level: 'error' | 'warn' | 'ok'; judul: string; detail: string; setelan?: string; ubahKe?: string }
@@ -104,7 +116,7 @@ export interface MarketQuote {
 
 import type { Role, Account, Patient, VitalSign, SupportiveResult, EMRRecord, EducationSheet, MedReminder } from './types'
 
-import { galatDariRespons } from './galatApi'
+import { galatDariRespons, SesiBerubah } from './galatApi'
 import { resolveApiOrigin } from '../domains/identity/apiOrigin'
 export { GalatApi, galatDariRespons } from './galatApi'
 
@@ -230,8 +242,11 @@ let authToken: string | null = (() => {
   }
 })()
 let authGeneration = 0
-/** Berubah pada tiap login/logout; dipakai pengirim antrean untuk berhenti saat akun berganti. */
-export const penandaLogin = () => authGeneration
+const authSessionListeners = new Set<() => void>()
+export function subscribeAuthSessionChanges(listener: () => void): () => void {
+  authSessionListeners.add(listener)
+  return () => { authSessionListeners.delete(listener) }
+}
 export function setAuthToken(token: string | null) {
   authGeneration += 1
   authToken = token
@@ -241,6 +256,7 @@ export function setAuthToken(token: string | null) {
   } catch {
     /* ignore */
   }
+  for (const listener of authSessionListeners) { try { listener() } catch { /* independent UI observer */ } }
 }
 
 // A tab must never send its old bearer under a replacement remembered login.
@@ -248,17 +264,59 @@ export function setAuthToken(token: string | null) {
 function requestIdentity(): string {
   try {
     const rememberedToken = localStorage.getItem(TOKEN_KEY)
-    if (rememberedToken !== authToken) throw new Error('Session changed; reload before retrying.')
+    if (rememberedToken !== authToken) throw new SesiBerubah('Session changed; reload before retrying.')
     return JSON.stringify([authGeneration, authToken, localStorage.getItem('panaceamed.session.v1')])
   } catch {
-    throw new Error('Session changed or unavailable; reload before retrying.')
+    throw new SesiBerubah('Session changed or unavailable; reload before retrying.')
+  }
+}
+
+/**
+ * Ikat pengiriman yang ditunda ke sesi `akun` SAAT INI. Token dibaca saat permintaan berangkat, jadi antrean milik dokter A
+ * yang baru mendapat giliran setelah dokter B masuk akan berangkat dengan token B. Panggil hasilnya tepat sebelum setiap
+ * permintaan; ia melempar SesiBerubah (sementara, tulisan tetap diantre) bila sesinya bukan lagi sesi itu.
+ */
+export function ikatSesi(akun: string | undefined): () => void {
+  const identitasAkun = () => {
+    const identitas = requestIdentity()
+    let masuk: unknown
+    try { masuk = JSON.parse(localStorage.getItem('panaceamed.session.v1') ?? 'null')?.account?.id } catch { /* tidak terbaca: bukan sesi akun ini */ }
+    if (!akun || masuk !== akun) throw new SesiBerubah('Another account is signed in; this change waits for its author.')
+    return identitas
+  }
+  let awal: string | null = null
+  try { awal = identitasAkun() } catch { /* sesi sudah berganti: pengiriman ini tidak pernah berangkat */ }
+  return () => {
+    if (identitasAkun() !== awal) throw new SesiBerubah('Session changed; this change waits for its author.')
+  }
+}
+
+/** Pengirim antrean yang terikat ke sesi penulisnya: sesi diikat sekarang dan diperiksa tepat sebelum setiap kiriman. */
+export function kirimDalamSesi<A, H>(akun: string | undefined, kirim: (a: A) => Promise<H>): (a: A) => Promise<H> {
+  const pastikanSesi = ikatSesi(akun)
+  let terverifikasi = false
+  return async (a) => {
+    pastikanSesi()
+    if (!terverifikasi) {
+      // Local account/token metadata alone is not proof of the server principal.
+      // An unavailable identity check must keep the clinical write pending, not
+      // classify its clinical contents as rejected or attribute it to another account.
+      try {
+        const principal = await api.me()
+        pastikanSesi()
+        if (!akun || principal.id !== akun) throw new SesiBerubah('Server account does not match the clinical author.')
+        terverifikasi = true
+      } catch { throw new SesiBerubah('Clinical author could not be verified; the change waits for its author.') }
+    }
+    pastikanSesi()
+    return kirim(a)
   }
 }
 
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
   const identity = requestIdentity()
   const ensureCurrent = () => {
-    if (requestIdentity() !== identity) throw new Error('Session changed; reload before retrying.')
+    if (requestIdentity() !== identity) throw new SesiBerubah('Session changed; reload before retrying.')
   }
   const publicConsult = path.startsWith('/api/visual-consult/shared/')
   const res = await fetch(API + path, {
@@ -309,7 +367,9 @@ export const api = {
   labResultCreate: (body: { patientId: string; item: { name: string; value: number; unit?: string; collectedAt: string }; source: 'lab-intake' | 'manual-entry' }) =>
     req<unknown>('/api/lab-results', { method: 'POST', body: JSON.stringify(body) }),
   staffMine: () => req<{ patientIds: string[] }>('/api/staff/assignments').then((r) => r.patientIds),
-  ownerStaff: () => req<{ staff: { id: string; name: string; email: string; role: Role; patientIds: string[] }[] }>('/api/owner/staff').then((r) => r.staff),
+  ownerStaff: () => req<{ staff: { id: string; name: string; email: string; role: Role; hospital?: string | null; patientIds: string[] }[]; doctors?: { id: string; name: string; hospital: string | null }[] }>('/api/owner/staff'),
+  ownerStaffHospital: (userId: string, hospital: string | null) =>
+    req<{ hospital: string | null }>('/api/owner/staff-hospital', { method: 'POST', body: JSON.stringify({ userId, hospital }) }),
   ownerStaffRole: (userId: string, role: 'perawat' | 'lab' | 'pasien') =>
     req<unknown>('/api/owner/staff-role', { method: 'POST', body: JSON.stringify({ userId, role }) }),
   ownerStaffAssign: (userId: string, patientId: string, revoke = false) =>
@@ -374,6 +434,7 @@ export const api = {
     req<{ ok: boolean }>('/api/payments/confirm', { method: 'POST', body: JSON.stringify({ orderId }) }),
   paymentStatus: (orderId: string) =>
     req<{ status: 'pending' | 'paid' | 'failed' }>(`/api/payments/status/${orderId}`),
+  myInstitutions: () => req<InstitutionBilling>('/api/institutions/mine'),
   topupRequest: (amountPnc: number) =>
     req<{ ok: boolean; request: ManualTopup }>('/api/wallet/topup-request', { method: 'POST', body: JSON.stringify({ amountPnc }) }),
   listTopups: () => req<{ requests: ManualTopup[] }>('/api/wallet/topups').then((r) => r.requests),
@@ -418,6 +479,7 @@ export const api = {
       { method: 'POST', body: JSON.stringify({ patient, record }) },
     ),
   doctors: () => req<{ doctors: DoctorRow[] }>('/api/doctors').then((r) => r.doctors),
+  amVerifiedDoctor: () => req<{ verifiedDoctor: boolean }>('/api/doctors/me').then((r) => r.verifiedDoctor),
   verifyDoctor: (id: string, status: 'verified' | 'pending' = 'verified') =>
     req<{ ok: boolean }>(`/api/doctors/${id}/verify`, { method: 'POST', body: JSON.stringify({ status }) }),
   satusehatStatus: () => req<{ configured: boolean; env: string; note: string }>('/api/satusehat/status'),
@@ -576,6 +638,12 @@ export const api = {
   getSettings: () => req<{ settings: Record<string, unknown> }>('/api/settings').then((r) => r.settings),
   saveSettings: (settings: Record<string, unknown>) =>
     req<{ ok: boolean }>('/api/settings', { method: 'PUT', body: JSON.stringify({ settings }) }),
+  accountData: () => req<AccountDataStatus>('/api/account/data'),
+  accountExport: () => req<Record<string, unknown>>('/api/account/export'),
+  requestAccountDeletion: () => req<unknown>('/api/account/deletion', { method: 'POST', body: JSON.stringify({ konfirmasi: 'HAPUS' }) }),
+  cancelAccountDeletion: () => req<unknown>('/api/account/deletion', { method: 'DELETE' }),
+  withdrawHealthConsent: () => req<unknown>('/api/account/health-consent/withdraw', { method: 'POST', body: '{}' }),
+  restoreHealthConsent: () => req<unknown>('/api/account/health-consent/restore', { method: 'POST', body: '{}' }),
   posts: () => req<{ posts: BackendPost[] }>('/api/posts').then((r) => r.posts),
   // Shared provider price board — see FacilityPriceSubmission above.
   facilityPrices: (facilityId: string, diagnosisCode?: string) =>
@@ -959,6 +1027,12 @@ export interface AuditEntry {
   userEmail: string
   action: string
   target?: string
+}
+
+export interface InstitutionBilling {
+  institutions: { id: string; name: string; invoices: { number: string; status: 'issued' | 'paid' | 'void'; totalIdr: number; seats: number; months: number; dueAt: string }[] }[]
+  /** The owner's merchant QR; only sent while an invoice is waiting to be paid. */
+  payment: { method: 'qris'; payload: string; merchantName: string } | null
 }
 
 export interface ManualTopup {

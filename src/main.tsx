@@ -10,7 +10,8 @@ import { buatPrefetcher, hematDataAktif, pasangPrefetchTautan, prefetchSaatSengg
 import { getUsageCounts } from './lib/usage'
 import { pasangPelaporGalat } from './lib/laporGalatKlien'
 import { API_BASE } from './lib/api'
-import { HashRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { Route, Navigate } from 'react-router-dom'
+import { AppRoutes as Routes, StartupRouter } from './app/AppRoutes'
 import './index.css'
 import './styles/responsive-density-v1.css'
 import './styles/production-readability-v1.css'
@@ -218,7 +219,7 @@ createRoot(document.getElementById('root')!).render(
     <LongitudinalStateProvider>
       <AppStatus />
       <OfflineBanner />
-      <HashRouter>
+      <StartupRouter>
         <Shell edenChat={EdenChat}>
           <RouteErrorBoundary>
           <QaCrashProbe />
@@ -456,6 +457,8 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/shape-forming" element={<Navigate to="/latihan?t=bentuk" replace />} />
               <Route path="/consult" element={<Consult />} />
               <Route path="/visit-os" element={<VisitOS />} />
+              {/* Preserve legacy links while keeping one canonical VisitOS page. */}
+              <Route path="/visit" element={<Navigate to="/visit-os" replace />} />
               <Route path="/service-os" element={<ServiceOrchestrationHub />} />
               <Route path="/intake-prakonsultasi/:token" element={<IntakePraKonsultasi />} />
               <Route path="/poli" element={<VisitOS />} />
@@ -484,7 +487,7 @@ createRoot(document.getElementById('root')!).render(
           </Suspense>
           </RouteErrorBoundary>
         </Shell>
-      </HashRouter>
+      </StartupRouter>
     </LongitudinalStateProvider>
     </StoreProvider>
     </ErrorBoundary>

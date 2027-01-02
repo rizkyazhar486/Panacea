@@ -17,4 +17,4 @@ jobs:
         with:
           node-version: "24.x"
       - name: Execute Full 110/110 Omnicausalis Verification Suite
-        run: node --test scripts/uji/omnicausalis-full-suite.test.mjs
+        run: node --test scripts/uji/omnicausalis-full-suite.test.mjs scripts/uji/argon-p0-p3-production-verification.test.mjs scripts/uji/panaceamed-next-gen-cortex-spine.test.mjs scripts/uji/panaceamed-sovereign-e2e.test.mjs scripts/uji/keyed-lhid-v2.test.mjs

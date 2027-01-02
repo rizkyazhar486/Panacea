@@ -17,7 +17,7 @@ try{for(const [width,route] of plans){
  let stage='initial route'
  try{
   await ctx.route('**/*',r=>{const u=new URL(r.request().url());if(blockAtlas&&u.pathname.endsWith('/home/atlas-body-front.webp'))return r.abort();return [APP.origin,API.origin].includes(u.origin)||['blob:','data:'].includes(u.protocol)?r.continue():r.abort()})
-  await ctx.addInitScript(([email,token])=>{localStorage.setItem('panaceamed.session.v1',JSON.stringify({loginAt:Date.now(),account:{email,name:'Synthetic QA',role:'pasien',isOwner:false,isSubscriber:false,loggedAt:new Date().toISOString()}}));localStorage.setItem('pmd-token',token);localStorage.setItem('panacea_onboarded_v1','1');localStorage.setItem('panacea_assessment_prompt_v1','1')},[email,token])
+  await ctx.addInitScript(([email,token])=>{localStorage.setItem('panacea.simpleStart.v1', '0'); localStorage.setItem('panaceamed.session.v1',JSON.stringify({loginAt:Date.now(),account:{email,name:'Synthetic QA',role:'pasien',isOwner:false,isSubscriber:false,loggedAt:new Date().toISOString()}}));localStorage.setItem('pmd-token',token);localStorage.setItem('panacea_onboarded_v1','1');localStorage.setItem('panacea_assessment_prompt_v1','1')},[email,token])
   const page=await ctx.newPage();page.on('pageerror',()=>errors.push('pageerror'));page.on('request',r=>{const path=new URL(r.url()).pathname;if(path.endsWith('/home/atlas-body-front.webp'))requests.push({stage,type:r.resourceType(),method:r.method()});if(/\/featureMap-[^/]+\.js$/.test(path))catalogRequests.push(stage)})
   assert.equal((await page.goto(new URL(route,APP).href,{waitUntil:'load'})).status(),200)
   await page.getByRole('navigation',{name:'Home sections'}).waitFor({state:'visible'})

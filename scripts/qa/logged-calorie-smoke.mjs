@@ -35,6 +35,7 @@ try {
       const id = 'calorie-test', subject = 'self-calorie-test', now = new Date()
       const day = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`
       const account = { id, patientId: subject, email: 'calorie@localhost.test', name: 'Synthetic Calories', role: 'pasien' }
+      localStorage.setItem('panacea.simpleStart.v1', '0')
       localStorage.setItem('panaceamed.session.v1', JSON.stringify({ account, loginAt: Date.now() }))
       localStorage.setItem('panaceamed.state.v3', JSON.stringify({ foods: foodValues.map((kcal, i) => ({ id: `food-${i}`, date: day, name: 'Synthetic food', grams: 100, kcal, carbs: 0, protein: 0, fat: 0 })) }))
       localStorage.setItem(`pmd_workouts_v1:scope_v1:${encodeURIComponent(JSON.stringify([id,subject]))}`, JSON.stringify({ version: 1, ownerAccountId: id, subjectId: subject, items: workoutValues.map((kcal,i) => ({ id:`workout-${i}`, nama:'Synthetic workout', mulai:now.toISOString(), selesai:now.toISOString(), durasi:0, kcal, hr:[], pemulihan:[] })) }))

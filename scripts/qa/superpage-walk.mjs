@@ -55,6 +55,7 @@ async function context(role, viewport, options = {}) {
   const ctx = await browser.newContext({ viewport: VIEWPORTS[viewport], acceptDownloads: true, ...options })
   await ctx.addInitScript(([session, token]) => {
     if (location.origin === 'null') return // about:blank between pages has no storage; the app is not loaded there
+    localStorage.setItem('panacea.simpleStart.v1', '0')
     localStorage.setItem('panaceamed.session.v1', session)
     localStorage.setItem('pmd-token', token)
     localStorage.setItem('panacea_onboarded_v1', '1')

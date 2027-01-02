@@ -254,7 +254,8 @@ const REGION_GROUPS: ReadonlySet<string> = new Set([
 
 /** Kidney-path steps below the organ, with the address each one gets. */
 const RENAL_BELOW_ORGAN: Readonly<Partial<Record<RenalStepId, string>>> = {
-  'korteks-nefron': 'kidney-cortex-nephron',
+  korteks: 'kidney-cortex',
+  nefron: 'kidney-nephron',
   jaringan: 'kidney-tissue',
   sel: 'kidney-cell',
   organel: 'kidney-organelle',
@@ -262,7 +263,8 @@ const RENAL_BELOW_ORGAN: Readonly<Partial<Record<RenalStepId, string>>> = {
 }
 
 const SCALE_EYEBROW: Readonly<Partial<Record<RenalStepId, string>>> = {
-  'korteks-nefron': 'Kidney · Region',
+  korteks: 'Kidney · Region',
+  nefron: 'Kidney · Functional unit',
   jaringan: 'Kidney · Tissue',
   sel: 'Kidney · Cell',
   organel: 'Kidney · Organelle',
@@ -336,12 +338,15 @@ export function atlasGraph(): AtlasGraph {
   return cached
 }
 
+/** Addresses shared before a place was split or renamed; they open the place that took over. */
+const FORMER_ID: Readonly<Record<string, string>> = { 'kidney-cortex-nephron': 'kidney-cortex' }
+
 const ID_SHAPE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
 /** The place an address names, or the whole body for anything unknown or malformed. */
 export function resolveNode(raw: unknown, graph: AtlasGraph = atlasGraph()): AtlasNode {
   const id = typeof raw === 'string' ? raw.trim().toLowerCase() : ''
-  const found = ID_SHAPE.test(id) ? graph.nodes.get(id) : undefined
+  const found = ID_SHAPE.test(id) ? graph.nodes.get(FORMER_ID[id] ?? id) : undefined
   return found ?? graph.nodes.get(BODY_NODE_ID)!
 }
 

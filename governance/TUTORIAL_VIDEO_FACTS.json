@@ -1,0 +1,16 @@
+{
+  "_": "Measured facts about the published tutorial video. scripts/qa/tutorial-video-facts.test.mjs reads them back from the file itself. They describe the file; they do not settle any rights question and do not change D8.",
+  "file": "public/media/tutorial-video.mp4",
+  "sha256": "83f9ff9daa606743d7f00c451a921cf402ae687f2c6ab5e96a16dfba38863d08",
+  "bytes": 3971716,
+  "durationSeconds": 60.233,
+  "width": 1080,
+  "height": 1920,
+  "videoTracks": 1,
+  "audioTracks": 0,
+  "otherTracks": 0,
+  "sourceCommit": "7b1094746120960508b1f95d30fc4538f3e151cb",
+  "recorder": "scripts/media/record-tutorial.mjs",
+  "signInChapter": "Demonstration only. The email-code box was switched on for the recording, the 'code sent' answer was given locally, no mail was sent, and the code 123456 was typed but never submitted or checked. It is not evidence that live sign-in works.",
+  "data": "Synthetic accounts and a synthetic patient. Not clinical evidence."
+}

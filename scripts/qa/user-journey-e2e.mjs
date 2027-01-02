@@ -393,6 +393,7 @@ try {
       await ctx.addInitScript(([s, t, k1, k2]) => {
         if (sessionStorage.getItem('__f1_dokter_init')) return
         sessionStorage.setItem('__f1_dokter_init', '1')
+        localStorage.setItem('panacea.simpleStart.v1', '0')
         localStorage.setItem(k1, s); localStorage.setItem(k2, t)
         localStorage.setItem('panacea_onboarded_v1', '1'); localStorage.setItem('panacea_assessment_prompt_v1', '1')
       }, [

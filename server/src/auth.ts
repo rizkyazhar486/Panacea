@@ -7,7 +7,7 @@ import { OAuth2Client } from 'google-auth-library'
 import { config, features } from './config.js'
 import { cabutToken, tokenDicabut, upsertUser, getUser, getUserByEmail, getSettings, type Role, type User } from './store.js'
 import { sendWelcome } from './domains/identity/email.js'
-import { effectiveRoleForRequest, roleForLogin } from './domains/identity/accessControl.js'
+import { effectiveRoleForRequest, isVerifiedDoctor, roleForLogin } from './domains/identity/accessControl.js'
 
 const googleClient = new OAuth2Client(config.googleClientId)
 const COOKIE = 'pmd_session'
@@ -105,6 +105,13 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
   }
   const effectiveUser = effectiveRole === u.role ? u : { ...u, role: effectiveRole }
   ;(req as Request & { user: User }).user = effectiveUser
+  next()
+}
+
+/** Use after requireAuth, for an act that only a verified doctor may do. */
+export function requireVerifiedDoctor(req: Request, res: Response, next: NextFunction) {
+  const { id } = (req as Request & { user: User }).user
+  if (!isVerifiedDoctor(getUser(id), getSettings(id))) return res.status(403).json({ error: 'verified_doctor_required' })
   next()
 }
 

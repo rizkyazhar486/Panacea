@@ -7,6 +7,8 @@ import { buatAlurKembali } from '../../lib/alurHalaman'
 import { tr } from '../../lib/i18n'
 import { useBahasa } from '../../lib/useBahasa'
 import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef, lazy, Suspense, type ComponentType, type ReactNode } from 'react'
+import { modeRumahSakit } from '../../lib/governance/transkripKlinisBrowser'
+import { DailyQuoteBanner } from '../DailyQuoteBanner'
 import { createPortal } from 'react-dom'
 import { LogoMark } from '../Logo'
 import { kirimRingkasan } from '../../lib/ringkasan'
@@ -60,7 +62,6 @@ const NotificationBell = lazy(() => import('../NotificationBell').then((m) => ({
 const EdenPanel = lazy(() => import('../EdenPanel').then((m) => ({ default: m.EdenPanel })))
 const InstallBanner = lazy(() => import('../InstallApp').then((m) => ({ default: m.InstallBanner })))
 const PeringatanPenyimpanan = lazy(() => import('../PeringatanPenyimpanan').then((m) => ({ default: m.PeringatanPenyimpanan })))
-const DailyQuoteBanner = lazy(() => import('../DailyQuoteBanner').then((m) => ({ default: m.DailyQuoteBanner })))
 const OnboardingTour = lazy(() => import('../OnboardingTour').then((m) => ({ default: m.OnboardingTour })))
 const AssessmentPrompt = lazy(() => import('../OnboardingTour').then((m) => ({ default: m.AssessmentPrompt })))
 import { api, backendEnabled } from '../../lib/api'
@@ -77,6 +78,7 @@ import { judulRute } from '../../lib/judulRute'
 import '../../styles/command-bar.css'
 import '../../styles/superpage-convergence.css'
 
+const DictationButton = lazy(() => import('../voice/DictationButton').then((m) => ({ default: m.DictationButton })))
 const QrHealthPassModal = lazy(() =>
   import('../QrHealthPassModal').then((m) => ({ default: m.QrHealthPassModal })),
 )
@@ -1096,11 +1098,8 @@ export function Shell({ children, edenChat }: { children: ReactNode; edenChat?: 
           </div>
         )}
 
-        {onHome && (
-          <Suspense fallback={null}>
-            <DailyQuoteBanner />
-          </Suspense>
-        )}
+        {/* Loaded with Home, not lazily: a card that arrives later pushes the whole page down. */}
+        {onHome && <DailyQuoteBanner />}
 
         {/* Isi halaman mengikuti jari saat digeser, lalu memantul pulih. Kelas
             transisi hanya dipasang SETELAH jari diangkat — bila dipasang selagi
@@ -1141,6 +1140,10 @@ export function Shell({ children, edenChat }: { children: ReactNode; edenChat?: 
           </div>
         </main>
       </div>
+
+      <Suspense fallback={null}>
+        <DictationButton deviceOnly={account.role !== 'pasien' || modeRumahSakit()} />
+      </Suspense>
 
       {/* Navigasi: satu tombol melayang yang dapat dipindah, menggantikan bilah
           selebar layar.

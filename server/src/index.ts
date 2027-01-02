@@ -113,6 +113,13 @@ import {
   allReminders,
   findUserBySelfPatientId,
   getUserByEmail,
+  addInstitution,
+  getInstitution,
+  listInstitutions,
+  listInstitutionsForAdmin,
+  listInstitutionsWithMember,
+  allInvoiceNumbers,
+  putInstitution,
   activeCreatorSubs,
   addManualTopup,
   listManualTopups,
@@ -157,7 +164,8 @@ import {
   modePenyimpanan,
   modeIrisan,
 } from './store.js'
-import { googleLogin, devLogin, currentUser, clearSession, revokeSessionToken, requireAuth, SESSION_COOKIE_NAME } from './auth.js'
+import { isVerifiedDoctor } from './domains/identity/accessControl.js'
+import { googleLogin, devLogin, currentUser, clearSession, revokeSessionToken, requireAuth, requireVerifiedDoctor, SESSION_COOKIE_NAME } from './auth.js'
 import { emailOtpStart, emailOtpVerify, emailOtpLive } from './domains/identity/otp.js'
 import { putusanPengingat } from './domains/lifestyle/jadwal.js'
 import { aiMessages, aiConsult, aiVision, aiOperator, reviewApplicationText, draftSecondOpinion, generateOperatorBriefing, aiConfigured, aiStatus, aiRuntimeModelLabel } from './ai.js'
@@ -184,6 +192,8 @@ import { validateDraft as validateIntakeDraft, validateAnswers as validateIntake
 import { addVisualConsult, getVisualConsult, getVisualConsultByToken, listVisualConsultsFor, putVisualConsult } from './store.js'
 import { addPreConsultationIntake, getPreConsultationIntake, getPreConsultationIntakeByToken, listPreConsultationIntakesFor, putPreConsultationIntake } from './store.js'
 import { SUBSCRIPTION_PLANS, planPricePnc, entitlementsFrom } from './domains/payments/subscriptions.js'
+import { readMerchantQr } from './domains/payments/qris.js'
+import { INSTITUTION_LIMITS, adminView, issueInvoice, openInvoice, reconcileInvoice, seatGrants, setMembers, validateInstitutionRequest, voidInvoice, type InstitutionAccount } from './domains/payments/institutionBilling.js'
 import { disburse, irisLive, PayoutError } from './iris.js'
 import { parseIdempotencyKey, type WithdrawalStatus } from './domains/payments/walletWithdrawal.js'
 import { KATALOG, KATEGORI } from './domains/push/healthMetrics.js'
@@ -204,8 +214,10 @@ import {
   type ServerBedTransitionAction,
 } from './domains/facility-architect/facilityStore.js'
 import { pasangRuteReviewManusia } from './modules/humanReview/http/routes.js'
+import { pasangRuteDataAkun } from './modules/accountData/http/routes.js'
+import { batalkanPermintaanData, catatPermintaanData, dataDitahan, eksporDataAkun, jalankanPenghapusanData, permintaanData } from './store.js'
 import { parseMeetCoordinates } from './modules/meets/domain/coordinates.js'
-import { repoHasilLab, repoRujukan, pasienDitugaskan, tugaskanStaf, cabutStaf, setStaffRole, STAFF_ROLES, CARE_TEAM_ROLES, dalamTimPerawatan, isiAwalTimPerawatan, riwayatAksesDarurat, simpanAksesDarurat, daftarStaf, getUser } from './store.js'
+import { repoHasilLab, repoRujukan, kunciRumahSakit, daftarDokter, pasienRumahSakitLain, setRumahSakitStaf, pasienDitugaskan, tugaskanStaf, cabutStaf, setStaffRole, STAFF_ROLES, CARE_TEAM_ROLES, dalamTimPerawatan, isiAwalTimPerawatan, riwayatAksesDarurat, simpanAksesDarurat, daftarStaf, getUser } from './store.js'
 import { aksesSeluruhPasien, bolehAksesPasien, idPasienDiri, idPasienDicadangkan, klinisiAtauPemilik, saringKlinis, statusTautanPasien, terbitkanKodeTaut, tebusKodeTaut, tertautKe, timDariJejakKlinis, bukaAksesDarurat, aksesDaruratBerlaku } from './domains/clinical-records/aksesKlinis.js'
 import { pemeriksaanTetapSama, persetujuanDitolak, terapkanSimpanRekam, tandaTanganDitolak, tutupKunjungan } from './domains/clinical-records/rekamKlinis.js'
 import { edukasiBolehDilihatPasien, klinisUntukPasien, pulihkanYangDitahan, rekamBertandaTangan, rekamUntukPasien, rekamYangDitunggu } from './domains/clinical-records/drafUntukPasien.js'
@@ -304,14 +316,18 @@ app.use(
 // so uptime monitors don't get throttled.
 const globalLimiter = rateLimit({
   windowMs: 60_000, max: 300, standardHeaders: true, legacyHeaders: false,
-  skip: (req) => req.path === '/api/health',
+  // Dipasang di '/api', jadi req.path sudah tanpa awalan itu.
+  skip: (req) => req.baseUrl === '/api' && req.path === '/health',
   message: { error: 'rate_limited' },
 })
 const authLimiter = rateLimit({
   windowMs: 15 * 60_000, max: 30, standardHeaders: true, legacyHeaders: false,
   // Ending a session must always be possible: a logout refused with 429 would leave the token valid while the app
   // already shows the person signed out. Logout is not a credential attempt; the global limiter still caps it.
-  skip: (req) => req.method === 'POST' && req.baseUrl === '/api/auth' && req.path === '/logout',
+  // Reading who is signed in is not a credential attempt either: every app start asks it, and counting it locked a whole clinic
+  // address out of signing in after 30 starts.
+  skip: (req) => req.baseUrl === '/api/auth'
+    && ((req.method === 'POST' && req.path === '/logout') || (req.method === 'GET' && req.path === '/me')),
   message: { error: 'rate_limited' },
 })
 app.use('/api', globalLimiter)
@@ -326,6 +342,24 @@ mountOrchestrationRoutes(app)
 mountScientificFoundationModelRoutes(app)
 mountSpatialFindingRoutes(app)
 app.use(['/api/auth', '/api/login', '/api/dev-login'], authLimiter)
+
+// Salinan data, hapus akun, dan penarikan persetujuan (E4). Harus sebelum rute data kesehatan: penjaganya ada di sini.
+pasangRuteDataAkun(app, {
+  requireAuth, currentUser, isOwner,
+  limiter: rateLimit({ windowMs: 60_000, max: 10, standardHeaders: true, legacyHeaders: false, message: { error: 'rate_limited' } }),
+  profilInstitusi: () => (process.env.PANACEA_DEPLOYMENT_PROFILE ?? 'public') !== 'public',
+  permintaan: permintaanData, catat: catatPermintaanData, batalkan: batalkanPermintaanData, ditahan: dataDitahan, ekspor: eksporDataAkun,
+  eksporTambahan: (u) => ({
+    // Hanya rekam milik pemanggil sebagai pasien, dan selalu lewat penyaring draf yang sama dengan layar pasien.
+    rekamMedis: klinisUntukPasien(saringKlinis(getClinical(), (pid) => rekamMilikSendiri(u, pid)), u.id, () => true, (pid) => findUserBySelfPatientId(pid)?.id === u.id),
+    rencanaPerawatan: listSignedCarePlans().filter((p) => p.pasienEmail === u.email),
+    tinjauanLab: listLabReviews(u.email),
+    connect: ringkasanSaya(u.email),
+  }),
+  catatAudit: (u, aksi) => addAudit(u, aksi),
+  kabari: (u, title, body) => { void notify(u.id, { title, body, url: '/settings' }).catch((e) => console.warn('[account] notify failed', (e as Error).message)) },
+  now: () => new Date(),
+})
 
 // --- health / capability discovery ---
 pasangHealthRingan(app) // probe 2 byte untuk healthCheckPath Render; /api/health di bawah tetap penuh
@@ -705,6 +739,8 @@ app.post('/api/pre-consultation/shared/:token/answers', preConsultationPublicLim
 app.get('/api/subscriptions/me', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
   const plans = Object.values(SUBSCRIPTION_PLANS).map((p) => ({ id: p.id, name: p.name, priceIdr: p.priceIdr, pricePnc: planPricePnc(p, config.tokenToIdr) ?? null, days: p.days }))
+  // A seat bought by an institution reaches the member the first time they look, even if they signed up after payment.
+  for (const a of listInstitutionsWithMember(u.email)) applySeatGrants(a, u)
   res.json({ accountId: u.id, ...entitlementsFrom(getSettings(u.id), new Date()), plans, balance: balance(u.id) })
 })
 const purchasePnc = async (req: express.Request, res: express.Response) => {
@@ -999,6 +1035,141 @@ app.post('/api/wallet/topups/decide', requireAuth, async (req, res) => {
     notify(t.userId, { title: 'Top-up declined', body: `Your ${t.amountPnc} PNC top-up was not approved. Contact an admin if you have questions.`, url: './#/billing' }, 'notifTransactions').catch(() => {})
   }
   res.json({ ok: true, request: out.request, balance: out.balance })
+})
+
+// --- institutional plans: manual invoice + the owner's own QR (no payment gateway) ---
+// The institution asks; the owner issues a tagihan; the institution scans the
+// merchant QR and pays the exact total; the owner records the payment, and only
+// then do the listed seats get the plan until the end of the paid period.
+const merchantQr = readMerchantQr(config.qrisPayload)
+if (config.qrisPayload && !merchantQr) console.warn('[billing] QRIS_PAYLOAD is not a valid reusable rupiah merchant code; institutional invoices are off')
+function applySeatGrants(a: InstitutionAccount, actor: User): { granted: number; waitingForAccount: number } {
+  const now = new Date()
+  const plan = seatGrants(a, now, (email, key) => {
+    const member = getUserByEmail(email)
+    if (!member) return null
+    return (getSettings(member.id)[key] as string | undefined) ?? undefined
+  })
+  if (!plan) return { granted: 0, waitingForAccount: 0 }
+  let granted = 0
+  const inv = a.invoices.find((i) => i.number === plan.invoiceNumber)!
+  for (const g of plan.grants) {
+    const member = getUserByEmail(g.email)
+    if (!member) continue
+    saveSettings(member.id, { [g.settingKey]: g.expires })
+    if (!(inv.grantedEmails ??= []).includes(g.email)) inv.grantedEmails.push(g.email)
+    granted++
+  }
+  if (granted) {
+    putInstitution(a)
+    addAudit(actor, 'institution.seat_grant', `${a.name} · ${inv.number} · ${granted} kursi`)
+  }
+  return { granted, waitingForAccount: plan.waitingForAccount }
+}
+function notifyOwner(title: string, body: string) {
+  const owner = getUserByEmail(config.ownerEmail)
+  if (owner) notify(owner.id, { title, body, url: './#/billing' }, 'notifTransactions').catch(() => {})
+}
+const fmtIdr = (n: number) => `Rp${n.toLocaleString('id-ID')}`
+
+app.post('/api/institutions', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  const v = validateInstitutionRequest(req.body)
+  if (!v.ok) return res.status(v.status).json({ error: v.error })
+  if (listInstitutionsForAdmin(u.id).length >= INSTITUTION_LIMITS.maxAccountsPerUser) return res.status(429).json({ error: 'too_many_institutions' })
+  const row = addInstitution({
+    id: uid(), adminUserId: u.id, adminEmail: u.email.toLowerCase(), ...v.value,
+    status: 'requested', createdAt: new Date().toISOString(), invoices: [],
+  })
+  addAudit(u, 'institution.request', `${row.name} · ${row.plan} × ${row.seats} kursi × ${row.months} bln`)
+  notifyOwner('🏥 Permintaan paket institusi', `${row.name} (${row.city}) meminta ${row.seats} kursi ${row.plan} untuk ${row.months} bulan.`)
+  res.json({ ok: true, institution: adminView(row) })
+})
+app.get('/api/institutions/mine', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  const mine = listInstitutionsForAdmin(u.id)
+  res.json({ institutions: mine.map(adminView), payment: mine.some(openInvoice) ? merchantQr : null })
+})
+app.put('/api/institutions/:id/members', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  const a = getInstitution(req.params.id)
+  if (!a || a.adminUserId !== u.id) return res.status(404).json({ error: 'not_found' })
+  const r = setMembers(a, (req.body as { members?: unknown })?.members, new Date())
+  if (!r.ok) return res.status(r.status).json({ error: r.error })
+  a.members = r.members
+  putInstitution(a)
+  applySeatGrants(a, u)
+  addAudit(u, 'institution.members', `${a.name} · ${a.members.length}/${a.seats}`)
+  res.json({ ok: true, institution: adminView(a) })
+})
+
+// Owner side: review, invoice, record the transfer, keep seats in sync.
+app.get('/api/institutions', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
+  res.json({ institutions: listInstitutions() })
+})
+app.post('/api/institutions/:id/invoice', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
+  const a = getInstitution(req.params.id)
+  if (!a) return res.status(404).json({ error: 'not_found' })
+  if (!merchantQr) return res.status(503).json({ error: 'merchant_qr_not_configured' })
+  const r = issueInvoice(a, allInvoiceNumbers(), new Date())
+  if (!r.ok) return res.status(r.status).json({ error: r.error })
+  a.invoices.unshift(r.invoice)
+  if (a.status === 'requested') a.status = 'invoiced'
+  putInstitution(a)
+  addAudit(u, 'institution.invoice_issue', `${a.name} · ${r.invoice.number} · ${fmtIdr(r.invoice.totalIdr)}`)
+  notify(a.adminUserId, { title: `Tagihan ${r.invoice.number}`, body: `${fmtIdr(r.invoice.totalIdr)} untuk ${r.invoice.seats} kursi ${r.invoice.plan} × ${r.invoice.months} bulan. Pindai QR resmi di menu Billing dan bayar persis sebesar itu sebelum ${r.invoice.dueAt.slice(0, 10)}.`, url: './#/billing' }, 'notifTransactions').catch(() => {})
+  res.json({ ok: true, institution: a })
+})
+app.post('/api/institutions/:id/reject', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
+  const a = getInstitution(req.params.id)
+  if (!a) return res.status(404).json({ error: 'not_found' })
+  if (a.status !== 'requested') return res.status(409).json({ error: 'not_requested' })
+  a.status = 'rejected'
+  putInstitution(a)
+  addAudit(u, 'institution.reject', a.name)
+  res.json({ ok: true, institution: a })
+})
+app.post('/api/institutions/:id/invoices/:number/void', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
+  const a = getInstitution(req.params.id)
+  if (!a) return res.status(404).json({ error: 'not_found' })
+  const r = voidInvoice(a, req.params.number, new Date())
+  if (!r.ok) return res.status(r.status).json({ error: r.error })
+  a.invoices = a.invoices.map((i) => (i.number === r.invoice.number ? r.invoice : i))
+  if (a.status === 'invoiced' && !a.invoices.some((i) => i.status !== 'void')) a.status = 'requested'
+  putInstitution(a)
+  addAudit(u, 'institution.invoice_void', `${a.name} · ${r.invoice.number}`)
+  res.json({ ok: true, institution: a })
+})
+app.post('/api/institutions/:id/invoices/:number/reconcile', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
+  const a = getInstitution(req.params.id)
+  if (!a) return res.status(404).json({ error: 'not_found' })
+  const b = (req.body ?? {}) as { paidAmountIdr?: unknown; transferRef?: unknown }
+  const r = reconcileInvoice(a, req.params.number, b, new Date())
+  if (!r.ok) return res.status(r.status).json({ error: r.error })
+  a.invoices = a.invoices.map((i) => (i.number === r.invoice.number ? r.invoice : i))
+  a.status = 'active'
+  putInstitution(a)
+  addAudit(u, 'institution.invoice_paid', `${a.name} · ${r.invoice.number} · ${fmtIdr(r.invoice.paidAmountIdr!)} · ref ${r.invoice.transferRef}`)
+  const seats = applySeatGrants(a, u)
+  notify(a.adminUserId, { title: `Pembayaran ${r.invoice.number} diterima ✅`, body: `Paket ${r.invoice.plan} aktif untuk anggota sampai ${r.invoice.periodEnd!.slice(0, 10)}.`, url: './#/billing' }, 'notifTransactions').catch(() => {})
+  res.json({ ok: true, institution: a, seats })
+})
+app.post('/api/institutions/:id/sync', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
+  const a = getInstitution(req.params.id)
+  if (!a) return res.status(404).json({ error: 'not_found' })
+  res.json({ ok: true, seats: applySeatGrants(a, u) })
 })
 
 // --- professional onboarding applications (doctor/writer/verifier) ---
@@ -1326,9 +1497,8 @@ app.get('/api/second-opinion', requireAuth, (req, res) => {
   const mine = listSecondOpinionsForPatient(u.email).map((s) => ({ ...s, aiDraft: undefined }))
   res.json({ requests: mine })
 })
-app.post('/api/second-opinion/:id/complete', requireAuth, (req, res) => {
+app.post('/api/second-opinion/:id/complete', requireAuth, requireVerifiedDoctor, (req, res) => {
   const u = (req as express.Request & { user: User }).user
-  if (u.role !== 'dokter' && u.role !== 'owner') return res.status(403).json({ error: 'forbidden' })
   const finalOpinion = String((req.body as { finalOpinion?: string }).finalOpinion || '').slice(0, 4000)
   if (!finalOpinion.trim()) return res.status(400).json({ error: 'missing_opinion' })
   const s = completeSecondOpinion(req.params.id, { email: u.email, name: u.name }, finalOpinion)
@@ -1340,12 +1510,13 @@ app.post('/api/second-opinion/:id/complete', requireAuth, (req, res) => {
 // --- clinical (patients + EMR + vitals/supportive + education) ---
 // Siapa boleh membaca/menulis rekam klinis pasien tertentu (lihat domains/clinical-records/aksesKlinis.ts).
 // Klinisi hanya melihat pasien dalam tim perawatannya (penugasan eksplisit); pemilik melihat semua, setiap akses diaudit.
-const bolehPasien = (u: User, patientId: string) => bolehAksesPasien(u, patientId, isOwner(u), findUserBySelfPatientId, (pid) => tertautKe(u, pid, getTautan()), (pid) => dalamTimPerawatan(pid, u.id) || aksesDaruratBerlaku(riwayatAksesDarurat(), pid, u.id, new Date()))
+const aksesDaruratAktif = (u: User, pid: string) => !pasienRumahSakitLain(pid, u.id) && aksesDaruratBerlaku(riwayatAksesDarurat(), pid, u.id, new Date())
+const bolehPasien = (u: User, patientId: string) => bolehAksesPasien(u, patientId, isOwner(u), findUserBySelfPatientId, (pid) => tertautKe(u, pid, getTautan()), (pid) => dalamTimPerawatan(pid, u.id) || aksesDaruratAktif(u, pid))
 // Pembaca pasien = akses lewat rekam diri/tautan, bukan lewat tim perawatan atau akses darurat. Draf yang belum
 // ditandatangani ditahan dari sesi ini di SEMUA jalur baca (lihat domains/clinical-records/drafUntukPasien.ts).
 const rekamMilikSendiri = (u: User, pid: string) => tertautKe(u, pid, getTautan()) || findUserBySelfPatientId(pid)?.id === u.id
 const dibacaSebagaiPasien = (u: User, pid: string) => !aksesSeluruhPasien(u, isOwner(u))
-  && !(u.role === 'dokter' && (dalamTimPerawatan(pid, u.id) || aksesDaruratBerlaku(riwayatAksesDarurat(), pid, u.id, new Date())))
+  && !(u.role === 'dokter' && (dalamTimPerawatan(pid, u.id) || aksesDaruratAktif(u, pid)))
 const untukPembaca = <R,>(u: User, pid: string, rekam: R): R => dibacaSebagaiPasien(u, pid) ? rekamUntukPasien(rekam, u.id, getRecordHistory(pid), findUserBySelfPatientId(pid)?.id === u.id) : rekam
 app.get('/api/clinical', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
@@ -1519,7 +1690,8 @@ app.post('/api/clinical/break-glass', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
   const c = getClinical()
   const h = bukaAksesDarurat((req.body ?? {}) as Record<string, unknown>, u, new Date(), riwayatAksesDarurat(),
-    (pid) => c.patients.some((p) => p?.id === pid) || Object.prototype.hasOwnProperty.call(c.records, pid))
+    // Pasien rumah sakit lain dijawab sama dengan pasien yang tidak ada: keberadaannya pun tidak dibocorkan.
+    (pid) => !pasienRumahSakitLain(pid, u.id) && (c.patients.some((p) => p?.id === pid) || Object.prototype.hasOwnProperty.call(c.records, pid)))
   if (!h.ok) { addAudit(u, `emr.break_glass.rejected:${h.alasan}`, typeof req.body?.patientId === 'string' ? req.body.patientId.slice(0, 96) : undefined); return res.status(h.status).json({ error: h.alasan }) }
   simpanAksesDarurat(h.akses)
   addAudit(u, `emr.break_glass:${h.akses.alasan}`, h.akses.patientId)
@@ -2280,7 +2452,7 @@ app.post('/api/ai/codemax/doctor-emr', requireAuth, async (req, res) => {
   const result = await evaluateServerCodeMaxEncounter({
     request: parsed.value,
     clinicianId: u.id,
-    clinicianStrVerified: u.role === 'dokter' || isOwner(u),
+    clinicianStrVerified: u.role === 'dokter',
     envStatus,
     invokeModel: aiConfigured() ? panggilModel : undefined,
   })
@@ -2906,6 +3078,11 @@ app.get('/api/doctors', requireAuth, (req, res) => {
   if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
   res.json({ doctors: listDoctors() })
 })
+// Lets a screen explain in advance why a doctor-only step is closed; the steps themselves check again.
+app.get('/api/doctors/me', requireAuth, (req, res) => {
+  const { id } = (req as express.Request & { user: User }).user
+  res.json({ verifiedDoctor: isVerifiedDoctor(getUser(id), getSettings(id)) })
+})
 app.post('/api/doctors/:id/verify', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
   if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
@@ -2921,7 +3098,8 @@ const idStaf = (v: unknown) => (typeof v === 'string' && v.length > 0 && v.lengt
 app.get('/api/owner/staff', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
   if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
-  res.json({ staff: daftarStaf().map((x) => ({ id: x.id, name: x.name, email: x.email, role: x.role, patientIds: pasienDitugaskan(x.id) })) })
+  res.json({ staff: daftarStaf().map((x) => ({ id: x.id, name: x.name, email: x.email, role: x.role, hospital: x.rumahSakit ?? null, patientIds: pasienDitugaskan(x.id) })),
+    doctors: daftarDokter().map((x) => ({ id: x.id, name: x.name, email: x.email, hospital: x.rumahSakit ?? null })) })
 })
 app.post('/api/owner/staff-role', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
@@ -2936,6 +3114,19 @@ app.post('/api/owner/staff-role', requireAuth, (req, res) => {
   addAudit(u, `staff.role:${b.role}`, userId)
   res.json({ ok: true, id: userId, role: b.role })
 })
+// Batas antar rumah sakit: pemilik menetapkan tempat kerja dokter, perawat, atau lab. null = tanpa rumah sakit.
+app.post('/api/owner/staff-hospital', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
+  const b = (req.body ?? {}) as { userId?: unknown; hospital?: unknown }
+  const userId = idStaf(b.userId)
+  const hospital = b.hospital === null ? null : typeof b.hospital === 'string' ? kunciRumahSakit(b.hospital) : ''
+  // 'default' adalah antrean bersama tanpa rumah sakit, jadi bukan nama rumah sakit yang sah.
+  if (!userId || hospital === '' || (hospital && (hospital.length > 60 || hospital === 'default'))) return res.status(400).json({ error: 'invalid-input' })
+  if (!setRumahSakitStaf(userId, hospital)) return res.status(404).json({ error: 'not-found' })
+  addAudit(u, `staff.hospital:${hospital ?? 'none'}`, userId)
+  res.json({ ok: true, id: userId, hospital })
+})
 app.post('/api/owner/staff-assignments', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
   if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
@@ -2945,6 +3136,7 @@ app.post('/api/owner/staff-assignments', requireAuth, (req, res) => {
   const target = getUser(userId)
   if (!target || !CARE_TEAM_ROLES.includes(target.role)) return res.status(404).json({ error: 'not-found' })
   const changed = b.revoke === true ? cabutStaf(patientId, userId) : tugaskanStaf(patientId, userId)
+  if (b.revoke !== true && !changed && !dalamTimPerawatan(patientId, userId)) { addAudit(u, 'staff.assign.rejected:other-hospital', `${userId}:${patientId}`); return res.status(409).json({ error: 'other-hospital' }) }
   addAudit(u, b.revoke === true ? 'staff.unassign' : 'staff.assign', `${userId}:${patientId}`)
   res.json({ ok: true, changed })
 })
@@ -2956,17 +3148,26 @@ app.get('/api/staff/assignments', requireAuth, (req, res) => {
   res.json({ patientIds: pasienDitugaskan(u.id) })
 })
 
-// --- SATUSEHAT: submit an EMR as a FHIR R4 Bundle (dokter/owner) ---
-app.post('/api/satusehat/encounter', requireAuth, async (req, res) => {
+// --- SATUSEHAT: submit an EMR as a FHIR R4 Bundle (verified doctors only) ---
+app.post('/api/satusehat/encounter', requireAuth, requireVerifiedDoctor, async (req, res) => {
   const u = (req as express.Request & { user: User }).user
-  if (u.role !== 'dokter' && !isOwner(u)) return res.status(403).json({ error: 'forbidden' })
   const { patient, record } = req.body as { patient?: unknown; record?: unknown }
   if (!patient || !record) return res.status(400).json({ error: 'missing_data' })
   // Kirim ke SATUSEHAT hanya untuk pasien dalam tim perawatan pengirim (id pasien wajib, tidak boleh pasien lain).
   const pidSatusehat = String((patient as { id?: unknown })?.id ?? '')
   if (!pidSatusehat || !bolehPasien(u, pidSatusehat)) return res.status(403).json({ error: 'no access to this patient record' })
+  // Yang dikirim adalah catatan bertanda tangan di server, bukan isi kiriman klien: draf atau usulan AI yang belum
+  // ditandatangani tidak boleh menjadi kunjungan "finished" di rekam nasional.
+  const pasienTersimpan = getClinical().patients.find((p) => p?.id === pidSatusehat)
+  const idRekam = String((record as { id?: unknown })?.id ?? '')
+  const rekamTersimpan = idRekam ? getRecord(pidSatusehat, idRekam) : undefined
+  if (!pasienTersimpan) return res.status(404).json({ error: 'no-patient' })
+  if (!rekamBertandaTangan(rekamTersimpan)) {
+    addAudit(u, 'satusehat.submit_refused:unsigned', pidSatusehat)
+    return res.status(409).json({ error: 'signed_record_required' })
+  }
   try {
-    const out = await submitEmr(patient, record, u.name)
+    const out = await submitEmr(pasienTersimpan, { ...rekamTersimpan, vitals: getClinical().vitals[pidSatusehat] ?? [] }, String(rekamTersimpan.signedBy ?? ''))
     addAudit(u, 'satusehat.submit', (patient as { id?: string })?.id)
     res.json({ ok: true, ...out })
   } catch {
@@ -3122,6 +3323,17 @@ setInterval(() => {
     console.log('[connect] akun dihapus karena kredit di bawah ambang:', penandaLog(config.jwtSecret, email))
   }
 }, 3600_000)
+
+// Hapus akun dan penarikan persetujuan yang masa tunggunya lewat (E4). Tidak menghapus apa pun selama MASA_TUNGGU.active = false.
+// Dijalankan juga saat boot: server yang sering
+// dinyalakan ulang tidak boleh menunda penghapusan tanpa batas.
+function sapuPenghapusanData() {
+  try {
+    for (const h of jalankanPenghapusanData(new Date())) console.log(`[account] ${h.jenis} dihapus:`, penandaLog(config.jwtSecret, h.userId), `koleksi=${Object.keys(h.dihapus).length}`)
+  } catch (e) { alertOwner('Account data deletion failed', (e as Error).message) }
+}
+sapuPenghapusanData()
+setInterval(sapuPenghapusanData, 3600_000)
 
 setInterval(() => { pollSportsFavorites().catch((e) => console.log('[sports] poll error:', (e as Error).message)) }, 90_000)
 // Medication reminder scheduler — checked every minute; a reminder is due

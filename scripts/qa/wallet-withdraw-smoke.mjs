@@ -10,6 +10,7 @@ try {
   await page.goto(origin, { waitUntil: 'domcontentloaded' })
   await page.evaluate(() => {
     localStorage.clear()
+    localStorage.setItem('panacea.simpleStart.v1', '0')
     localStorage.setItem('panaceamed.session.v1', JSON.stringify({ account: { id: 'wallet-test', patientId: 'self-wallet-test', email: 'wallet@localhost.test', name: 'Synthetic Wallet', role: 'pasien', isSubscriber: false }, loginAt: Date.now() }))
     localStorage.setItem('panaceamed.state.v3', JSON.stringify({ wallet: { balance: 100, transactions: [] } }))
     localStorage.setItem('panacea_onboarded_v1', '1')

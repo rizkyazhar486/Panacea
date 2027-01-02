@@ -37,11 +37,11 @@ for (const t of targets) {
   else assert.equal(parts, 0, `${t.key}: tanpa mesh hanya bila berkas memang tidak memuatnya`)
 }
 
-// 2. Jumlah tempat: tubuh + sistem + kelompok organ tanpa halaman bersitasi + struktur bersitasi + lima langkah ginjal.
+// 2. Jumlah tempat: tubuh + sistem + kelompok organ tanpa halaman bersitasi + struktur bersitasi + enam langkah ginjal.
 const kinds = { body: 0, system: 0, organ: 0, structure: 0, scale: 0 }
 for (const id of graph.order) kinds[graph.nodes.get(id)!.kind] += 1
 assert.equal(kinds.body, 1); assert.equal(kinds.system, BODY_SYSTEM_SOURCE_WAVE.length)
-assert.equal(kinds.structure, ALL_EXPLANATIONS.length); assert.equal(kinds.scale, 5)
+assert.equal(kinds.structure, ALL_EXPLANATIONS.length); assert.equal(kinds.scale, 6)
 const SKELETAL_NAMES = new Set(SKELETAL_EXPLANATIONS.flatMap((x) => x.names))
 // Setiap kelompok organ sampai ke satu tempat: halaman bersitasinya, atau tempatnya sendiri tanpa halaman.
 for (const sys of BODY_SYSTEM_SOURCE_WAVE) for (const t of sys.targets) {
@@ -79,8 +79,9 @@ for (const bad of [undefined, null, '', 'xyz', '../kidney', 'KIDNEY ', 'kidney<s
 const kidney = resolveNode('kidney')
 assert.equal(kidney.parent, systemNodeId('urinary'))
 assert.deepEqual(kidney.action, { kind: 'structure', mesh: 'Kidney.l', layer: 'visceral' })
-assert.equal(nextAfter('kidney')?.id, 'kidney-cortex-nephron')
-const below = ['kidney-cortex-nephron', 'kidney-tissue', 'kidney-cell', 'kidney-organelle', 'kidney-molecule']
+assert.equal(nextAfter('kidney')?.id, 'kidney-cortex')
+assert.equal(nextAfter('kidney-cortex')?.id, 'kidney-nephron')
+const below = ['kidney-cortex', 'kidney-nephron', 'kidney-tissue', 'kidney-cell', 'kidney-organelle', 'kidney-molecule']
 for (let i = 0; i < below.length; i += 1) {
   const node = resolveNode(below[i])
   assert.equal(node.kind, 'scale')
@@ -117,7 +118,11 @@ const digestive = relatedTo(systemNodeId('digestive'))
 assert.equal(digestive.items.length, RELATED_LIMIT)
 assert.ok(digestive.more > 0, 'sistem pencernaan punya lebih dari delapan struktur')
 assert.ok(!relatedTo('kidney').items.some((n) => n.id === 'kidney'), 'tempat tidak menyebut dirinya sendiri')
-assert.equal(relatedTo('kidney').items[0]!.id, 'kidney-cortex-nephron')
+assert.equal(relatedTo('kidney').items[0]!.id, 'kidney-cortex')
+// Alamat lama yang sudah dibagikan tetap membuka korteks, dan tidak muncul sebagai tempat kedua.
+assert.equal(resolveNode('kidney-cortex-nephron').id, 'kidney-cortex')
+assert.ok(!graph.nodes.has('kidney-cortex-nephron'))
+assert.equal(searchNodes('korteks')[0]!.id, 'kidney-cortex'); assert.equal(searchNodes('nefron')[0]!.id, 'kidney-nephron')
 // Pankreas dibaca sebagai pencernaan dan endokrin oleh aturan klik 3D; ia muncul di keduanya.
 assert.ok(childrenOf(systemNodeId('endocrine')).some((n) => n.id === 'pancreas'))
 assert.ok(childrenOf(systemNodeId('digestive')).some((n) => n.id === 'pancreas'))

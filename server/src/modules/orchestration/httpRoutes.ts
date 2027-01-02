@@ -1,5 +1,5 @@
 import type { Express, Request, Response } from 'express'
-import { requireAuth } from '../../auth.js'
+import { currentUser, requireAuth, requireVerifiedDoctor } from '../../auth.js'
 import { config } from '../../config.js'
 import {
   aksesDaruratBerlaku,
@@ -19,7 +19,10 @@ import {
   getOrchestrationSnapshot,
   getSettings,
   getTautan,
+  pasienRumahSakitLain,
   riwayatAksesDarurat,
+  rumahSakitStaf,
+  rumahSakitTerdaftar,
   saveOrchestrationSnapshot,
   type User,
 } from '../../store.js'
@@ -41,6 +44,7 @@ import {
   type HandoverState,
   type InterdepartmentalWorkflowSnapshot,
   type ManuscriptRecord,
+  type OrderStep,
   type OrderType,
   type PublishingVerifierSnapshot,
   type SurgerySchedulerSnapshot,
@@ -102,8 +106,19 @@ export function canAccessCareTeamPatient(u: User, rawPatientId: string, now: Dat
   if (candidates.some((candidateId) => dalamTimPerawatan(candidateId, u.id))) return true
   if (u.role !== 'dokter') return false
   const grants = riwayatAksesDarurat()
-  return candidates.some((candidateId) => aksesDaruratBerlaku(grants, candidateId, u.id, now))
+  return candidates.some((candidateId) => !pasienRumahSakitLain(candidateId, u.id) && aksesDaruratBerlaku(grants, candidateId, u.id, now))
 }
+
+/** Staf rumah sakit hanya bekerja di rumah sakitnya; staf tanpa rumah sakit tidak menyentuh rumah sakit yang terdaftar. */
+function worksInHospital(u: User, organizationId: string): boolean {
+  if (isOwnerUser(u)) return true
+  const own = rumahSakitStaf(u.id)
+  return own ? organizationId === own : !rumahSakitTerdaftar(organizationId)
+}
+
+/** Satu pasien bisa berobat di dua rumah sakit, jadi akses ke pasien saja tidak cukup untuk membuka satu baris data. */
+const canAccessRow = (u: User, row: { patientUserId: string; organizationId: string }) =>
+  worksInHospital(u, row.organizationId) && canAccessCareTeamPatient(u, row.patientUserId)
 
 /** Allergies on every record this patient has here (own account and linked practice record). */
 function recordedAllergies(patientId: string): string[] {
@@ -162,6 +177,24 @@ export function mountOrchestrationRoutes(app: Express) {
       publishing: rt.publishing.exportSnapshot(),
     })
   }
+
+  // Rumah sakit staf diambil dari akunnya. Yang tertulis di permintaan hanya boleh sama, tidak pernah memilih.
+  app.use('/api/orchestration', (req, res, next) => {
+    const u = currentUser(req)
+    if (!u || isOwnerUser(u) || !CLINICAL_STAFF_ROLES.has(u.role)) return next()
+    const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : undefined
+    const asked = [req.query.organizationId, body?.organizationId].filter((id) => id !== undefined)
+    if (asked.some((id) => typeof id !== 'string' || !worksInHospital(u, id))) {
+      addAudit(u, 'orchestration.other_hospital_denied')
+      return res.status(403).json({ error: 'other_hospital' })
+    }
+    const own = rumahSakitStaf(u.id)
+    if (own) {
+      req.query.organizationId = own
+      if (body) body.organizationId = own
+    }
+    next()
+  })
 
   app.get('/api/orchestration/providers', requireAuth, (req, res) => {
     const r = ensureRt()
@@ -254,7 +287,7 @@ export function mountOrchestrationRoutes(app: Express) {
     if (appt.patientUserId !== u.id && !isStaff) {
       return res.status(403).json({ error: 'appointment_access_denied' })
     }
-    if (isStaff && !canAccessCareTeamPatient(u, appt.patientUserId)) {
+    if (isStaff && !canAccessRow(u, appt)) {
       return denyCareTeam(u, res, 'orchestration.appointment_care_team_denied')
     }
     const nextState = String(req.body?.nextState ?? '') as AppointmentState
@@ -335,13 +368,13 @@ export function mountOrchestrationRoutes(app: Express) {
         if (!canAccessCareTeamPatient(u, patientId)) {
           return denyCareTeam(u, res, 'orchestration.orders_read_care_team_denied')
         }
-        return res.json({ orders: runtime.workflow.listPatientTasks(patientId) })
+        return res.json({ orders: runtime.workflow.listPatientTasks(patientId).filter((t) => canAccessRow(u, t)) })
       }
       const orgId = typeof req.query.organizationId === 'string' ? req.query.organizationId : 'default'
       // Without a department the list covers all of them: a prescription must not vanish because it went to the pharmacy.
       const dept = typeof req.query.department === 'string' ? (req.query.department as ClinicalDepartment) : undefined
       return res.json({
-        orders: runtime.workflow.listDepartmentWorklist(orgId, dept).filter((t) => canAccessCareTeamPatient(u, t.patientUserId)),
+        orders: runtime.workflow.listDepartmentWorklist(orgId, dept).filter((t) => canAccessRow(u, t)),
       })
     }
     return res.json({ orders: runtime.workflow.listPatientTasks(u.id) })
@@ -394,14 +427,14 @@ export function mountOrchestrationRoutes(app: Express) {
     const u = (req as AuthedReq).user
     if (!CLINICAL_STAFF_ROLES.has(u.role)) return res.status(403).json({ error: 'clinical_staff_required' })
     const b = (req.body ?? {}) as Record<string, unknown>
-    const nextState = String(b.nextState ?? '') as 'RESULT_VERIFIED' | 'PHYSICIAN_ACKNOWLEDGED' | 'DISPENSED' | 'COMPLETED'
+    const nextState = String(b.nextState ?? '') as OrderStep
     if (nextState === 'PHYSICIAN_ACKNOWLEDGED' && u.role !== 'dokter') {
       return res.status(403).json({ error: 'physician_acknowledgment_required' })
     }
     const runtime = ensureRt()
     const existingTask = runtime.workflow.getTask(req.params.id)
     if (!existingTask) return res.status(404).json({ error: 'task_not_found' })
-    if (!canAccessCareTeamPatient(u, existingTask.patientUserId)) {
+    if (!canAccessRow(u, existingTask)) {
       return denyCareTeam(u, res, 'orchestration.order_transition_care_team_denied')
     }
     const r = runtime.workflow.completeLabOrPharmacyTask({
@@ -429,7 +462,7 @@ export function mountOrchestrationRoutes(app: Express) {
       }
       const handovers = runtime.workflow
         .listHandovers({ organizationId: orgId, patientUserId: patientId || undefined })
-        .filter((h) => canAccessCareTeamPatient(u, h.patientUserId))
+        .filter((h) => canAccessRow(u, h))
       return res.json({ handovers })
     }
     return res.json({ handovers: runtime.workflow.listHandovers({ patientUserId: u.id }) })
@@ -466,7 +499,7 @@ export function mountOrchestrationRoutes(app: Express) {
     const runtime = ensureRt()
     const existingHandover = runtime.workflow.getHandover(req.params.id)
     if (!existingHandover) return res.status(404).json({ error: 'handover_not_found' })
-    if (!canAccessCareTeamPatient(u, existingHandover.patientUserId)) {
+    if (!canAccessRow(u, existingHandover)) {
       return denyCareTeam(u, res, 'orchestration.handover_transition_care_team_denied')
     }
     const nextState = String(req.body?.nextState ?? '') as HandoverState
@@ -488,22 +521,21 @@ export function mountOrchestrationRoutes(app: Express) {
       }
       const cases = runtime.surgery
         .listCases({ organizationId: orgId, patientUserId: patientId || undefined })
-        .filter((c) => canAccessCareTeamPatient(u, c.patientUserId))
+        .filter((c) => canAccessRow(u, c))
       const proposals = runtime.surgery
         .listProposals(orgId)
         .filter(
           (p) =>
             (!patientId || p.emergencyCaseInput.patientUserId === patientId) &&
-            canAccessCareTeamPatient(u, p.emergencyCaseInput.patientUserId),
+            canAccessRow(u, p.emergencyCaseInput),
         )
       return res.json({ cases, proposals })
     }
     return res.json({ cases: runtime.surgery.listCases({ patientUserId: u.id }), proposals: [] })
   })
 
-  app.post('/api/orchestration/surgeries', requireAuth, (req, res) => {
+  app.post('/api/orchestration/surgeries', requireAuth, requireVerifiedDoctor, (req, res) => {
     const u = (req as AuthedReq).user
-    if (u.role !== 'dokter' && !isOwnerUser(u)) return res.status(403).json({ error: 'clinician_authorization_required' })
     const b = (req.body ?? {}) as Record<string, unknown>
     const patientUserId = String(b.patientUserId ?? '').trim()
     if (!patientUserId) return res.status(400).json({ error: 'patient_user_id_required' })
@@ -535,9 +567,8 @@ export function mountOrchestrationRoutes(app: Express) {
     return res.status(201).json({ surgicalCase: r.data })
   })
 
-  app.post('/api/orchestration/surgeries/emergency-proposals', requireAuth, (req, res) => {
+  app.post('/api/orchestration/surgeries/emergency-proposals', requireAuth, requireVerifiedDoctor, (req, res) => {
     const u = (req as AuthedReq).user
-    if (u.role !== 'dokter' && !isOwnerUser(u)) return res.status(403).json({ error: 'clinician_authorization_required' })
     const b = (req.body ?? {}) as Record<string, unknown>
     const patientUserId = String(b.patientUserId ?? '').trim()
     if (!patientUserId) return res.status(400).json({ error: 'patient_user_id_required' })
@@ -560,13 +591,12 @@ export function mountOrchestrationRoutes(app: Express) {
     return res.status(201).json({ proposal })
   })
 
-  app.post('/api/orchestration/surgeries/emergency-proposals/:id/confirm', requireAuth, (req, res) => {
+  app.post('/api/orchestration/surgeries/emergency-proposals/:id/confirm', requireAuth, requireVerifiedDoctor, (req, res) => {
     const u = (req as AuthedReq).user
-    if (u.role !== 'dokter' && !isOwnerUser(u)) return res.status(403).json({ error: 'clinician_authorization_required' })
     const runtime = ensureRt()
     const proposal = runtime.surgery.getProposal(req.params.id)
     if (!proposal) return res.status(404).json({ error: 'proposal_not_found' })
-    if (!canAccessCareTeamPatient(u, proposal.emergencyCaseInput.patientUserId)) {
+    if (!canAccessRow(u, proposal.emergencyCaseInput)) {
       return denyCareTeam(u, res, 'orchestration.emergency_confirm_care_team_denied')
     }
     const r = runtime.surgery.confirmEmergencyProposal(req.params.id, u.id)
@@ -582,7 +612,7 @@ export function mountOrchestrationRoutes(app: Express) {
     const runtime = ensureRt()
     const surgicalCase = runtime.surgery.getCase(req.params.id)
     if (!surgicalCase) return res.status(404).json({ error: 'surgical_case_not_found' })
-    if (!canAccessCareTeamPatient(u, surgicalCase.patientUserId)) {
+    if (!canAccessRow(u, surgicalCase)) {
       return denyCareTeam(u, res, 'orchestration.surgery_readiness_care_team_denied')
     }
     const b = (req.body ?? {}) as Record<string, unknown>
@@ -609,7 +639,7 @@ export function mountOrchestrationRoutes(app: Express) {
     const runtime = ensureRt()
     const surgicalCase = runtime.surgery.getCase(req.params.id)
     if (!surgicalCase) return res.status(404).json({ error: 'surgical_case_not_found' })
-    if (!canAccessCareTeamPatient(u, surgicalCase.patientUserId)) {
+    if (!canAccessRow(u, surgicalCase)) {
       return denyCareTeam(u, res, 'orchestration.surgery_who_care_team_denied')
     }
     const verifiedItems = Array.isArray(b.verifiedItems) ? b.verifiedItems.map(String) : []

@@ -12,6 +12,8 @@ import { sendChat, draftEMR, aiAvailable, type PatientContext } from '../../lib/
 import { api, backendEnabled } from '../../lib/api'
 import { compressImage, readAsDataUrl } from '../../lib/upload'
 import { Portal } from '../../components/Portal'
+import { speechLanguage, speechMessage, startSpeech, type SpeechSession } from '../../domains/voice/index.ts'
+import { getLang } from '../../lib/i18n'
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
 import { clinicalClaimDisclosure, clinicalClaimLabel, clinicalClaimMaturity } from '../../lib/clinicalClaimMaturity'
 import type { ChatMessage, EMRRecord, PlanItem } from '../../lib/types'
@@ -222,7 +224,8 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
   const [listening, setListening] = useState(false)
   const [voiceOut, setVoiceOut] = useState(false)
   const [showAttach, setShowAttach] = useState(false)
-  const recogRef = useRef<any>(null)
+  const speechRef = useRef<SpeechSession | null>(null)
+  useEffect(() => () => speechRef.current?.stop(), [])
   const scrollRef = useRef<HTMLDivElement>(null)
   const attachRef = useRef<HTMLDivElement>(null)
   const imageRef = useRef<HTMLInputElement>(null)
@@ -266,28 +269,16 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
   }
 
   function toggleMic() {
-    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
-    if (!SR) { setError('Your browser does not support voice input. Try Chrome or Edge.'); return }
-    if (listening) { recogRef.current?.stop(); return }
+    if (listening) { speechRef.current?.stop(); return }
     setError('')
-    const r = new SR(); r.lang = 'en-US'; r.interimResults = false; r.continuous = false
-    r.onresult = (e: any) => setInput((p) => (p ? p + ' ' : '') + e.results[0][0].transcript)
-    r.onend = () => setListening(false)
-    r.onerror = (e: any) => {
-      setListening(false)
-      const msgs: Record<string, string> = {
-        'not-allowed': 'Microphone access was denied. Allow mic permission in your browser settings and try again.',
-        'permission-denied': 'Microphone access was denied. Allow mic permission in your browser settings and try again.',
-        'no-speech': 'No speech detected. Try again and speak right after tapping the mic.',
-        'audio-capture': 'No microphone was found on this device.',
-        network: 'A network error interrupted voice recognition. Check your connection and try again.',
-        aborted: '',
-      }
-      const text = msgs[e?.error] ?? 'Voice recording failed. Please try again.'
-      if (text) setError(text)
-    }
-    recogRef.current = r; setListening(true)
-    try { r.start() } catch { setListening(false); setError('Voice recording failed to start. Please try again.') }
+    const lang = getLang()
+    // A clinician's chat can carry a patient's voice, so it may only be recognized on this device.
+    const deviceOnly = state.account?.role !== 'pasien' || modeRumahSakit()
+    speechRef.current = startSpeech({ lang: speechLanguage(lang), deviceOnly }, {
+      onText: (text) => setInput((p) => (p ? `${p} ${text}` : text)),
+      onState: (next) => setListening(next !== 'stopped'),
+      onProblem: (problem) => setError(speechMessage(problem, lang)),
+    })
   }
 
   async function analyzeImage(file?: File) {
@@ -493,7 +484,7 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
         {/* Chat Area */}
         <div className="relative min-h-0 flex-1">
           <div ref={scrollRef} onScroll={handleScroll} className="h-full space-y-5 overflow-y-auto px-5 py-6">
-            {messages.length === 0 && <Welcome name={activePatient.name} keyed={keyed} />}
+            {messages.length === 0 && <Welcome name={activePatient.name} keyed={keyed} onPick={(s) => setInput(s)} />}
             {messages.map((m, idx) => {
               const isLastAi = m.role === 'assistant' && !messages.slice(idx + 1).some(mm => mm.role === 'assistant')
               return (<Bubble key={m.id} msg={m} isLastAi={isLastAi} copiedId={copiedId} feedback={feedbackMap[m.id]} onCopy={copyText} onFeedback={toggleFeedback} onRegenerate={regenerate} />)
@@ -572,6 +563,7 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
             </div>
 
             <textarea
+              data-no-dictation
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}
@@ -583,6 +575,8 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
             <button
               onClick={toggleMic}
               title="Voice input"
+              aria-label="Voice input"
+              aria-pressed={listening}
               className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl text-base transition ${listening ? 'animate-pulse text-accent' : 'text-neutral-500 hover:bg-neutral-200 hover:text-neutral-600'}`}
             >
               🎤
@@ -644,7 +638,7 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
   )
 }
 
-function Welcome({ name, keyed }: { name: string; keyed: boolean }) {
+function Welcome({ name, keyed, onPick }: { name: string; keyed: boolean; onPick: (suggestion: string) => void }) {
   const suggestions = ['I have had chest pain for 2 days', 'I have been feeling dizzy and weak lately', 'Shortness of breath during light activity']
   return (
     <div className="mx-auto max-w-xl py-12 text-center">
@@ -654,7 +648,7 @@ function Welcome({ name, keyed }: { name: string; keyed: boolean }) {
       {!keyed && <p className="mt-2 text-xs text-accent">AI limited — connect a server or add an API key in Settings.</p>}
       <div className="mt-8 grid gap-2.5 max-w-md mx-auto">
         {suggestions.map((s) => (
-          <button key={s} onClick={() => {}} className="rounded-xl border border-black/5 bg-neutral-50/50 px-4 py-3 text-left text-xs text-neutral-600 transition hover:border-brand/30 hover:bg-brand-50/40 hover:text-brand-dark">
+          <button key={s} type="button" onClick={() => onPick(s)} className="min-h-[44px] rounded-xl border border-black/5 bg-neutral-50/50 px-4 py-3 text-left text-xs text-neutral-600 transition hover:border-brand/30 hover:bg-brand-50/40 hover:text-brand-dark">
             {s}
           </button>
         ))}
