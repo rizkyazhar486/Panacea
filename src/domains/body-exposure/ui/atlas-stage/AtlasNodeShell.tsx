@@ -35,11 +35,11 @@ export interface AtlasNodeNavProps {
 }
 
 /** Back (to the parent place) and Whole body; hidden at the whole body, where there is nowhere to go back to. */
-export function AtlasNodeBar({ node, onGo }: AtlasNodeNavProps) {
+export function AtlasNodeBar({ node, onGo, onBack }: AtlasNodeNavProps & { onBack: () => void }) {
   if (node.id === BODY_NODE_ID) return null
   return (
     <div data-atlas-node-bar style={{ display: 'flex', gap: 6 }}>
-      <button type="button" className="as-focus as-hover as-fade" style={pill} onClick={() => onGo(node.parent ?? BODY_NODE_ID)} aria-label="Back">
+      <button type="button" className="as-focus as-hover as-fade" style={pill} onClick={onBack} aria-label="Back">
         <span aria-hidden>‹</span> Back
       </button>
       <button type="button" className="as-focus as-hover as-fade" style={pill} onClick={() => onGo(BODY_NODE_ID)}>Whole body</button>
