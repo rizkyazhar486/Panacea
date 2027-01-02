@@ -16,7 +16,7 @@ test('the local defaults are accepted', () => {
 
 test('every address that is not plainly this computer is refused', () => {
   for (const bad of ['https://panaceamed.id/', 'http://panaceamed.id:80/', 'https://localhost:5190/', 'http://0.0.0.0:5190/', 'http://192.168.1.10:5190/',
-    'http://localhost.example.com:5190/', 'http://localhost:5190@panaceamed.id/', 'http://user:secret@localhost:5190/', 'http://localhost/', 'file:///etc/hosts', 'localhost:5190', '', undefined]) {
+    'http://localhost.example.com:5190/', 'http://localhost:5190@remote.test/', 'http://user:secret@localhost:5190/', 'http://localhost/', 'file:///etc/hosts', 'localhost:5190', '', undefined]) {
     assert.throws(() => assertLocalUrl('QA_URL', bad), Error, `accepted ${bad}`)
     assert.throws(() => assertRecordingTargets({ ...LOCAL, api: bad }), Error, `accepted API ${bad}`)
     assert.throws(() => assertRecordingTargets({ ...LOCAL, app: bad }), Error, `accepted app ${bad}`)
@@ -24,7 +24,7 @@ test('every address that is not plainly this computer is refused', () => {
 })
 
 test('a real looking owner address is refused', () => {
-  for (const bad of ['owner@panaceamed.id', 'someone@gmail.com', 'a@example.com.evil.org', 'x@y@example.com', '', undefined]) {
+  for (const bad of ['owner@example.org', 'owner@example.net', 'owner@example.com.test', '@example.com', 'not an address', '', undefined]) {
     assert.throws(() => assertRecordingTargets({ ...LOCAL, owner: bad }), Error, `accepted ${bad}`)
   }
 })
