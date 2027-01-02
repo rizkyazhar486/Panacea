@@ -1,0 +1,29 @@
+{
+  "schema": "panacea.scale.microanatomy.v1",
+  "system": "respiratory",
+  "column": "organel",
+  "title": "AT2 lamellar body (surfactant storage organelle)",
+  "evidenceClass": "reference-ontology-model",
+  "ontologyIds": [
+    "GO:0042599",
+    "CL:0002063"
+  ],
+  "scaleRange": "≈0.5–1.5 µm diameter",
+  "licence": "Factual reference morphometry with cited literature",
+  "citation": "Petersson J & Glenny RW, Semin Respir Crit Care Med 2023 (PMID 37816345)",
+  "limitation": "Reference ontology morphometric model grounded in cited literature — NOT a segmented FIB-SEM 3D mesh and NOT a patient biopsy.",
+  "compartments": [
+    {
+      "label": "Concentric DPPC lipid lamellae",
+      "ontologyId": "GO:0042599",
+      "sizeHint": "≈0.5–1.5 µm",
+      "role": "Store dipalmitoylphosphatidylcholine surfactant sheets prior to exocytosis."
+    },
+    {
+      "label": "Limiting membrane (ABCA3 transporter)",
+      "ontologyId": "GO:0042599",
+      "sizeHint": "≈7 nm bilayer",
+      "role": "Actively imports phospholipids into the acidic lysosome-related lumen."
+    }
+  ]
+}

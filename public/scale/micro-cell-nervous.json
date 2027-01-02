@@ -1,0 +1,36 @@
+{
+  "schema": "panacea.scale.microanatomy.v1",
+  "system": "nervous",
+  "column": "sel",
+  "title": "Cortical pyramidal neuron (reference architecture)",
+  "evidenceClass": "reference-ontology-model",
+  "ontologyIds": [
+    "CL:0000540",
+    "CL:0000598",
+    "GO:0030425"
+  ],
+  "scaleRange": "≈20–50 µm soma; mm–cm axon",
+  "licence": "Factual reference morphometry with cited literature",
+  "citation": "Hodgkin AL & Huxley AF, J Physiol 1952 (PMID 12991237); Doyle DA et al., Science 1998 (PMID 9525859)",
+  "limitation": "Reference ontology morphometric model grounded in cited literature — NOT a segmented FIB-SEM 3D mesh and NOT a patient biopsy.",
+  "compartments": [
+    {
+      "label": "Dendritic arbor",
+      "ontologyId": "GO:0030425",
+      "sizeHint": "≈100–500 µm span",
+      "role": "Integrates excitatory and inhibitory postsynaptic potentials across cortical layers."
+    },
+    {
+      "label": "Soma & axon initial segment",
+      "ontologyId": "GO:0043194",
+      "sizeHint": "≈20–50 µm soma",
+      "role": "Dense Nav/Kv channel clustering initiates all-or-none action potentials."
+    },
+    {
+      "label": "Myelinated axon & synaptic bouton",
+      "ontologyId": "GO:0030424",
+      "sizeHint": "≈0.5–3 µm diameter",
+      "role": "Saltatory propagation conveys chemical/electrical signaling to target synapses."
+    }
+  ]
+}
