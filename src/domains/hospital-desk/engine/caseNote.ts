@@ -1,6 +1,6 @@
 // Meja kerja rumah sakit: satu catatan pasien diketik sekali, semua keluaran disusun dari situ.
 // Murni dan deterministik: tanpa AI, jaringan, atau penyimpanan. Yang kosong tetap kosong; tidak ada isi yang dikarang.
-import { KARDEKS_SIMRS_DICTIONARY } from '../../medstudyhub/engine/kardeksFormularyEngine.ts'
+import { KARDEKS_SIMRS_DICTIONARY } from '../../medstudyhub/index.ts'
 
 export const CARE_TYPES = {
   igd: 'IGD', jalan: 'Rawat jalan', inap: 'Rawat inap', bedah: 'Bedah', ponek: 'Persalinan (PONEK)', intensif: 'ICU / HCU / NICU / PICU',
