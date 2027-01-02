@@ -1,4 +1,5 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react'
+import { speechMessage, startSpeech, type SpeechSession } from '../../domains/voice'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import {
   INITIAL_REALITY_STATE,
@@ -144,6 +145,9 @@ export function PanaceaRealityEngine() {
   const [cameraState, setCameraState] = useState<'off' | 'starting' | 'live' | 'error'>('off')
   const [cameraMessage, setCameraMessage] = useState('Camera is optional. The simulation works without it.')
   const [voiceMessage, setVoiceMessage] = useState('Voice optional')
+  const [voiceProblem, setVoiceProblem] = useState('')
+  const speech = useRef<SpeechSession | null>(null)
+  useEffect(() => () => speech.current?.abort(), [])
   const [demoRunning, setDemoRunning] = useState(false)
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -213,24 +217,13 @@ export function PanaceaRealityEngine() {
   }, [])
 
   const startVoice = useCallback(() => {
-    const Recognition = (window as typeof window & { SpeechRecognition?: new () => any; webkitSpeechRecognition?: new () => any }).SpeechRecognition
-      ?? (window as typeof window & { webkitSpeechRecognition?: new () => any }).webkitSpeechRecognition
-    if (!Recognition) {
-      setVoiceMessage('Speech recognition unavailable — use command chips/text.')
-      return
-    }
-    const recognition = new Recognition()
-    recognition.lang = 'en-US'
-    recognition.interimResults = false
-    recognition.maxAlternatives = 1
-    recognition.onstart = () => setVoiceMessage('Listening for one Reality command…')
-    recognition.onerror = () => setVoiceMessage('Voice command failed — text/chips remain available.')
-    recognition.onend = () => setVoiceMessage('Voice optional')
-    recognition.onresult = (event: any) => {
-      const transcript = String(event.results?.[0]?.[0]?.transcript ?? '')
-      if (transcript) runCommand(transcript)
-    }
-    recognition.start()
+    speech.current?.abort()
+    speech.current = startSpeech({ lang: 'en-US' }, {
+      onText: (text) => { speech.current?.abort(); runCommand(text) },
+      onState: (state) => setVoiceMessage(state === 'stopped' ? 'Voice optional' : 'Listening for one Reality command…'),
+      onProblem: (problem) => setVoiceProblem(speechMessage(problem, 'en')),
+    })
+    setVoiceProblem('')
   }, [runCommand])
 
   const runViralDemo = useCallback(() => {
@@ -322,7 +315,7 @@ export function PanaceaRealityEngine() {
               <button className="min-h-10 rounded-xl bg-white px-3 text-[10px] font-black text-black">Run</button>
               <button type="button" onClick={startVoice} aria-label="Speak one Reality command" className="min-h-10 min-w-10 rounded-xl border border-white/10 bg-white/[.05] text-sm">◉</button>
             </div>
-            <div className="mt-1.5 px-1 text-[9px] text-white/35">{voiceMessage}</div>
+            <div className="mt-1.5 px-1 text-[9px] text-white/35">{voiceProblem || voiceMessage}</div>
           </form>
 
           <div className="rounded-2xl border border-white/10 bg-black/20 p-3">

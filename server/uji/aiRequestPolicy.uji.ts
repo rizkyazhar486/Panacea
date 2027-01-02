@@ -129,7 +129,7 @@ assert.match(
   const consultSrc = routeSection(aiSource, 'export async function aiConsult', 'export async function reviewApplicationText')
   assert.ok(
     consultSrc.indexOf('await reserveAiConsultDurable(') > 0
-      && consultSrc.indexOf('await reserveAiConsultDurable(') < consultSrc.indexOf('await callAnthropic('),
+      && consultSrc.indexOf('await reserveAiConsultDurable(') < consultSrc.indexOf('await callClinicalModel('),
     'aiConsult must durably reserve funds BEFORE awaiting upstream generation',
   )
   assert.match(consultSrc, /targetStatus:\s*'settled'/, 'aiConsult must durably settle reservation after success')
@@ -291,9 +291,9 @@ console.log('AI proxy validates bounded content, keeps synthetic RAG out of pati
     assert.equal(contactLeak.reason, 'direct_patient_contact_phi')
   }
 
-  // Defense-in-depth: BOTH callOpenRouter and callAnthropic must invoke inspectExternalAiEgress
+  // Defense-in-depth: BOTH callOpenRouter and callExternalAi must invoke inspectExternalAiEgress
   const egressCalls = aiSource.match(/inspectExternalAiEgress\(system,\s*messages\)/g) ?? []
-  assert.ok(egressCalls.length >= 2, `Expected >= 2 inspectExternalAiEgress calls (callOpenRouter + callAnthropic), found ${egressCalls.length}`)
+  assert.ok(egressCalls.length >= 2, `Expected >= 2 inspectExternalAiEgress calls (callOpenRouter + callExternalAi), found ${egressCalls.length}`)
 }
 
 // ── White-hat SEC-AI-01 Bypass Regression & Non-False-Positive Tests ────────

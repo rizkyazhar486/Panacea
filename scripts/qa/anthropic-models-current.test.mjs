@@ -121,7 +121,7 @@ test('a call that carries a picture never reaches the 30-day-retention model', (
   assert.match(read('server/src/ai.ts'), /const model = modelForContent\(requested, messages\)/)
 })
 
-test('vision, consult, second opinion and clinical evidence use the clinical model; other routes do not', () => {
+test('everything that may describe a person uses the local clinical model only; outside providers get fixed owner prompts', () => {
   const ai = read('server/src/ai.ts')
   const fnBody = (name) => {
     const start = ai.indexOf(`export async function ${name}(`)
@@ -129,9 +129,20 @@ test('vision, consult, second opinion and clinical evidence use the clinical mod
     const next = ai.indexOf('\nexport ', start + 1)
     return ai.slice(start, next < 0 ? undefined : next)
   }
-  for (const name of ['aiVision', 'aiConsult', 'draftSecondOpinion']) assert.match(fnBody(name), /CLAUDE_MODELS\.clinical/, name)
-  for (const name of ['panggilModel', 'reviewApplicationText']) assert.doesNotMatch(fnBody(name), /CLAUDE_MODELS\.clinical/, name)
-  assert.match(read('src/lib/evidence.ts'), /model: 'claude-fable-5-2'/)
+  for (const name of ['aiVision', 'aiConsult', 'aiMessages', 'draftSecondOpinion', 'panggilModel', 'reviewApplicationText']) {
+    assert.match(fnBody(name), /callClinicalModel\(/, name)
+    assert.doesNotMatch(fnBody(name), /CLAUDE_MODELS|callOperationsModel|callExternalAi|callOpenRouter|fetch\(/, name)
+  }
+  const clinical = ai.slice(ai.indexOf('async function callClinicalModel('), ai.indexOf('/** The only caller of an external provider.'))
+  assert.match(clinical, /if \(aiRuntime\.mode !== 'local-only'\) throw new Error\('ai_runtime_disabled'\)\s+return callLoopbackModel\(/)
+  assert.doesNotMatch(clinical, /callExternalAi|callOpenRouter|dispatchAiRuntime/)
+  // One definition and one caller of the external transport; its callers pass server-built text only.
+  assert.equal(ai.match(/callExternalAi\(/g).length, 2)
+  assert.deepEqual(ai.match(/await callOperationsModel\([^)]*\)/g), [
+    'await callOperationsModel(OPERATOR_SYSTEM, context, 1600)',
+    "await callOperationsModel(CONTENT_SYSTEM, 'Buat satu artikel hidup sehat untuk feed hari ini.', 800)",
+    'await callOperationsModel(DEPARTMENT_SYSTEM[mode], context, 1600)',
+  ])
   // On the OpenRouter path the clinical model must still reach the reasoning model, not the chat model.
   assert.match(ai, /model === CLAUDE_MODELS\.clinical \? EMR_MODEL : CHAT_MODEL/)
   // The retry logs the status and model names only, never the request body.

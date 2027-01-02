@@ -1,10 +1,8 @@
-// Speech to text through the browser's own recognizer.
+// Speech to text, on this device only, for everyone.
 //
-// The default recognizer in Chrome sends the microphone audio to its maker's
-// servers. That is the user's own choice for their own notes, but a clinician's
-// microphone carries a patient's voice, so `deviceOnly` sessions run only when
-// recognition happens on this device and otherwise refuse to start.
-// No audio is ever stored: the recognizer returns text and nothing else is kept.
+// A browser's default recognizer may send the microphone to its maker's servers. Here recognition starts only after
+// the browser confirms that it runs on the device; otherwise nothing is heard and the person types. There is no
+// other path. No audio is ever stored: the recognizer returns text and nothing else is kept.
 
 export type SpeechProblem = 'unsupported' | 'not-on-device' | 'download-failed' | 'denied' | 'no-microphone' | 'silent' | 'network' | 'failed'
 export type SpeechState = 'preparing' | 'listening' | 'stopped'
@@ -39,11 +37,23 @@ export interface SpeechHandlers {
   onState(state: SpeechState): void
   onProblem(problem: SpeechProblem): void
 }
-export interface SpeechSession { stop(): void }
+export interface SpeechSession {
+  /** Ends listening; the last words still arrive. */
+  stop(): void
+  /** Ends listening and drops everything still on its way: another account, patient or note, or consent withdrawn. */
+  abort(): void
+}
 
 export function recognitionClass(scope: unknown = globalThis): RecognitionClass | undefined {
   const w = scope as { SpeechRecognition?: RecognitionClass; webkitSpeechRecognition?: RecognitionClass }
   return w.SpeechRecognition ?? w.webkitSpeechRecognition
+}
+
+type OnDeviceClass = RecognitionClass & Required<Pick<RecognitionClass, 'available' | 'install'>>
+
+/** Whether this browser can promise recognition on the device at all. Without that promise no microphone is offered. */
+export function hearsOnDevice(Recognizer: RecognitionClass | undefined): Recognizer is OnDeviceClass {
+  return Boolean(Recognizer?.available && Recognizer.install && 'processLocally' in Recognizer.prototype)
 }
 
 export const speechLanguage = (lang: string): string => (lang === 'id' ? 'id-ID' : 'en-US')
@@ -60,7 +70,7 @@ const MICROPHONE_WAIT_MS = 8000
 
 /** Make sure this language runs on the device, downloading its pack once if needed. Returns the reason if it cannot. */
 async function prepareOnDevice(Recognizer: RecognitionClass, lang: string): Promise<SpeechProblem | null> {
-  if (!Recognizer.available || !Recognizer.install || !('processLocally' in Recognizer.prototype)) return 'not-on-device'
+  if (!hearsOnDevice(Recognizer)) return 'not-on-device'
   const options = { langs: [lang], processLocally: true }
   try {
     const status = await Recognizer.available(options)
@@ -73,10 +83,10 @@ async function prepareOnDevice(Recognizer: RecognitionClass, lang: string): Prom
 }
 
 export function startSpeech(
-  options: { lang: string; deviceOnly: boolean; Recognizer?: RecognitionClass; now?: () => number; microphoneWaitMs?: number },
+  options: { lang: string; Recognizer?: RecognitionClass; now?: () => number; microphoneWaitMs?: number },
   handlers: SpeechHandlers,
 ): SpeechSession {
-  const { lang, deviceOnly, Recognizer = recognitionClass(), now = Date.now, microphoneWaitMs = MICROPHONE_WAIT_MS } = options
+  const { lang, Recognizer = recognitionClass(), now = Date.now, microphoneWaitMs = MICROPHONE_WAIT_MS } = options
   let recognizer: Recognition | null = null
   let active = true
   let finished = false
@@ -102,7 +112,8 @@ export function startSpeech(
     current.lang = lang
     current.continuous = true
     current.interimResults = true
-    if (deviceOnly) current.processLocally = true
+    current.processLocally = true
+    if (current.processLocally !== true) return finish('not-on-device')
     // Only now is anything being heard; saying so earlier could hide a dead microphone.
     current.onaudiostart = () => {
       clearTimeout(waiting)
@@ -111,6 +122,7 @@ export function startSpeech(
       handlers.onState('listening')
     }
     current.onresult = (event) => {
+      if (finished) return
       let interim = ''
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const result = event.results[i]!
@@ -138,7 +150,7 @@ export function startSpeech(
   void (async () => {
     if (!Recognizer) return finish('unsupported')
     handlers.onState('preparing')
-    const problem = deviceOnly ? await prepareOnDevice(Recognizer, lang) : null
+    const problem = await prepareOnDevice(Recognizer, lang)
     if (problem) return finish(problem)
     if (!active) return
     waiting = setTimeout(() => finish('silent'), microphoneWaitMs)
@@ -154,13 +166,22 @@ export function startSpeech(
       if (recognizer) recognizer.stop()
       else handlers.onState('stopped')
     },
+    abort() {
+      if (finished) return
+      active = false
+      finished = true
+      clearTimeout(waiting)
+      recognizer?.abort()
+      handlers.onInterim?.('')
+      handlers.onState('stopped')
+    },
   }
 }
 
 const MESSAGES: Record<SpeechProblem, { id: string; en: string }> = {
-  unsupported: { id: 'Peramban ini belum mendukung suara ke teks. Gunakan mikrofon di papan ketik ponsel, atau Chrome di komputer.', en: 'This browser cannot turn speech into text. Use the microphone on your phone keyboard, or Chrome on a computer.' },
-  'not-on-device': { id: 'Suara pasien hanya boleh diproses di perangkat ini, dan peramban ini belum bisa. Gunakan Chrome versi baru di komputer.', en: 'Patient speech may only be processed on this device, and this browser cannot do that. Use a recent Chrome on a computer.' },
-  'download-failed': { id: 'Paket bahasa belum berhasil diunduh. Periksa internet, lalu coba lagi.', en: 'The language pack could not be downloaded. Check your connection, then try again.' },
+  unsupported: { id: 'Peramban ini belum bisa mengubah suara menjadi teks. Silakan ketik.', en: 'This browser cannot turn speech into text. Please type.' },
+  'not-on-device': { id: 'Suara hanya boleh diproses di perangkat ini, dan peramban ini belum bisa. Silakan ketik.', en: 'Speech may only be processed on this device, and this browser cannot do that. Please type.' },
+  'download-failed': { id: 'Paket bahasa belum berhasil diunduh. Periksa internet, lalu coba lagi, atau ketik.', en: 'The language pack could not be downloaded. Check your connection and try again, or type.' },
   denied: { id: 'Izin mikrofon ditolak. Izinkan di pengaturan peramban, lalu coba lagi.', en: 'Microphone access was denied. Allow it in the browser settings, then try again.' },
   'no-microphone': { id: 'Mikrofon tidak ditemukan di perangkat ini.', en: 'No microphone was found on this device.' },
   silent: { id: 'Mikrofon tidak memberi suara, jadi tidak ada yang terekam. Periksa izin mikrofon untuk peramban di pengaturan perangkat, lalu coba lagi.', en: 'The microphone gave no sound, so nothing was recorded. Check microphone access for the browser in the device settings, then try again.' },
