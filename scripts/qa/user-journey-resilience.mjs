@@ -84,7 +84,7 @@ try {
     const teks = (page) => page.evaluate(() => document.body.innerText)
     for (const peran of PERAN) {
       const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height } })
-      await ctx.addInitScript(([s, t, k1, k2]) => { localStorage.setItem(k1, s); localStorage.setItem(k2, t); localStorage.setItem('panacea_onboarded_v1', '1'); localStorage.setItem('panacea_assessment_prompt_v1', '1') },
+      await ctx.addInitScript(([s, t, k1, k2]) => { localStorage.setItem('panacea.simpleStart.v1', '0'); localStorage.setItem(k1, s); localStorage.setItem(k2, t); localStorage.setItem('panacea_onboarded_v1', '1'); localStorage.setItem('panacea_assessment_prompt_v1', '1') },
         [JSON.stringify({ loginAt: Date.now(), account: { isOwner: false, isSubscriber: false, ...peran.akun, loggedAt: new Date().toISOString() } }), peran.token, SESSION_KEY, TOKEN_KEY])
       if (SABOTASE) await ctx.addInitScript({ content: SKRIP_SABOTASE[SABOTASE] })
       const page = await ctx.newPage(); const errors = []

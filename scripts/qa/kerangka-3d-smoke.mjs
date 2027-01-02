@@ -48,6 +48,7 @@ await context.addInitScript(() => {
   // loginAt HARUS sekarang: store.tsx membuang sesi yang lebih tua dari
   // SESSION_TTL, dan `loginAt: 1` (1970) membuat peramban mendarat di halaman
   // masuk — kanvas tidak pernah ada dan ujinya menguji halaman yang salah.
+  localStorage.setItem('panacea.simpleStart.v1', '0')
   localStorage.setItem('panaceamed.session.v1', JSON.stringify({ account, loginAt: Date.now() }))
   localStorage.setItem('panacea_onboarded_v1', '1')
   localStorage.setItem('panacea_assessment_prompt_v1', '1')

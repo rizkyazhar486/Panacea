@@ -27,6 +27,7 @@ await context.addInitScript(() => {
   // loginAt harus SEKARANG: sesi tersimpan kedaluwarsa setelah tujuh hari
   // (src/lib/store.tsx), jadi tanda waktu tetap di masa lalu membuat QA
   // terlempar ke halaman masuk dan panelnya tidak pernah muncul.
+  localStorage.setItem('panacea.simpleStart.v1', '0')
   localStorage.setItem('panaceamed.session.v1', JSON.stringify({ account, loginAt: Date.now() }))
   localStorage.setItem('panacea_onboarded_v1', '1')
   localStorage.setItem('panacea_assessment_prompt_v1', '1')

@@ -11,6 +11,7 @@ try {
     await page.evaluate(known => {
       localStorage.clear()
       const id = 'summary-test', subject = 'self-summary-test', now = new Date().toISOString()
+      localStorage.setItem('panacea.simpleStart.v1', '0')
       localStorage.setItem('panaceamed.session.v1', JSON.stringify({ account: { id, patientId: subject, email: 'summary@localhost.test', role: 'pasien', name: 'Synthetic Summary' }, loginAt: Date.now() }))
       const items = [{ id:'unknown', nama:'Unknown summary', mulai:now, selesai:now, durasi:1800, durationSource:'unknown', jarakKm:3, hr:[], pemulihan:[] }]
       if (known) items.push({ id:'known', nama:'Known summary', mulai:now, selesai:now, durasi:1800, durationSource:'source_field', jarakKm:3, hr:[], pemulihan:[] })
