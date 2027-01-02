@@ -144,6 +144,8 @@ export function edukasiBolehDilihatPasien(lembar: any, aktif: readonly any[], ri
   const semua = [...aktif, ...riwayat]
   if (!cap?.id && rekamDiri && !semua.some((v) => adaPenulisLain(v, pembacaId))) return true
   if (!Array.isArray(cap?.menungguRekam) || !cap?.pada) return aktif.length > 0 && aktif.every(rekamBertandaTangan)
+  // Lembar yang disimpan sebelum ada rekam tidak menunggu apa pun; itu belum berarti dokter pernah menandatangani.
+  if (!cap.menungguRekam.length) return semua.some(rekamBertandaTangan)
   return cap.menungguRekam.every((id: string) => semua.some((v) => (v?.id === id || v?.recordId === id || v?.encounterId === id) && rekamBertandaTangan(v) && String(v.signedAt) >= String(cap.pada)))
 }
 

@@ -24,6 +24,8 @@ export const config = {
     clientKey: process.env.MIDTRANS_CLIENT_KEY || '',
     isProduction: process.env.MIDTRANS_IS_PRODUCTION === 'true',
   },
+  /** The owner's own merchant QR text, as issued by the bank. Empty or damaged: institutional invoices cannot be issued. */
+  qrisPayload: process.env.QRIS_PAYLOAD || '',
   tokenToIdr: Number(process.env.TOKEN_TO_IDR) || 1000,
   aiConsultPnc: Number(process.env.AI_CONSULT_PNC) || 49,
   creatorSubPnc: Number(process.env.CREATOR_SUB_PNC) || 100, // monthly creator subscription
