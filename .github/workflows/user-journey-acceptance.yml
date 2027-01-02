@@ -14,6 +14,9 @@ on:
       - 'scripts/qa/paperclinis-journey.mjs'
       - 'scripts/qa/contributor-draft-journey.mjs'
       - 'scripts/qa/held-clinical-notes-journey.mjs'
+      - 'scripts/qa/account-data-journey.mjs'
+      - 'src/components/settings/AccountDataCard.tsx'
+      - 'server/src/modules/accountData/**'
       - 'src/domains/offline-care/**'
       - 'src/lib/antreanKlinis.ts'
       - 'src/pages/medstudy/Editor.tsx'
@@ -132,6 +135,9 @@ jobs:
           # Catatan yang ditulis offline lalu aplikasi dibuka ulang: hanya dokter penulisnya yang dapat membaca dan mengirimnya.
           fresh_server held-notes
           QA_OUT="$RUNNER_TEMP/held-clinical-notes-evidence.json" QA_URL=http://localhost:5190/ OWNER_EMAIL=owner-f1@example.com node scripts/qa/held-clinical-notes-journey.mjs || rc=1
+          # Pengaturan > data akun: pasien mengunduh datanya, menarik persetujuan, serta meminta dan membatalkan hapus akun.
+          fresh_server account-data
+          QA_OUT="$RUNNER_TEMP/account-data-evidence.json" QA_URL=http://localhost:5190/ node scripts/qa/account-data-journey.mjs || rc=1
           fresh_server resilience
           QA_OUT="$RUNNER_TEMP/user-journey-resilience-evidence.json" QA_URL=http://localhost:5190/ node scripts/qa/user-journey-resilience.mjs || rc=1
           for mode in bocor overflow; do
@@ -186,6 +192,7 @@ jobs:
             ${{ runner.temp }}/user-journey-staff-evidence.json
             ${{ runner.temp }}/account-switch-evidence.json
             ${{ runner.temp }}/held-clinical-notes-evidence.json
+            ${{ runner.temp }}/account-data-evidence.json
             ${{ runner.temp }}/user-journey-spatial-evidence.json
             ${{ runner.temp }}/oblique-panel-mobile-evidence.json
             ${{ runner.temp }}/pre-consultation-intake-evidence.json

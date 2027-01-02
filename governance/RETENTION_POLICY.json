@@ -2,5 +2,14 @@
   "schemaVersion": 1,
   "status": "unset",
   "rules": {},
-  "audit": { "maxAgeDays": null }
+  "audit": {
+    "maxAgeDays": null
+  },
+  "accountDeletion": {
+    "active": false,
+    "waitDays": 30,
+    "approvedBy": "owner",
+    "approvedAt": "2026-12-22",
+    "decisionRef": "Jawaban pemilik 2026-12-22 (E4 setuju): 30 hari setelah akun dihapus atau persetujuan ditarik; rekam klinis menunggu penasihat hukum"
+  }
 }
