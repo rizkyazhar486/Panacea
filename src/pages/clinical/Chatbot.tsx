@@ -474,10 +474,9 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
         <span><b>Important:</b> This AI is <b>educational &amp; supportive</b>, not a replacement for a doctor. In an emergency, use <b>Emergency SOS</b> immediately.</span>
       </div>
       <BatasKlaimKesehatan permukaan="care.ai-chat" />
-      {clinicalAi === false && (
+      {clinicalAi === false && messages.length > 0 && (
         <p role="status" data-clinical-ai-off style={{ margin: 0, padding: '12px 16px', borderRadius: 16, background: '#0b1016', color: '#fff', fontSize: 16, lineHeight: 1.5 }}>
-          {tr('AI answers are off. What you tell us about your health is not sent to outside AI companies.')}{' '}
-          <Link to="/consult" style={{ color: '#93c5fd', textDecoration: 'underline' }}>{tr('Ask a doctor')}</Link>
+          <AiOffText linkColor="#93c5fd" />
         </p>
       )}
       {topup && (
@@ -526,7 +525,7 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
         {/* Chat Area */}
         <div className="relative min-h-0 flex-1">
           <div ref={scrollRef} onScroll={handleScroll} className="h-full space-y-5 overflow-y-auto px-5 py-6">
-            {messages.length === 0 && <Welcome name={activePatient.name} keyed={keyed} onPick={(s) => setInput(s)} />}
+            {messages.length === 0 && <Welcome name={activePatient.name} keyed={keyed} aiOff={clinicalAi === false} onPick={(s) => setInput(s)} />}
             {messages.map((m, idx) => {
               const isLastAi = m.role === 'assistant' && !messages.slice(idx + 1).some(mm => mm.role === 'assistant')
               return (<Bubble key={m.id} msg={m} isLastAi={isLastAi} copiedId={copiedId} feedback={feedbackMap[m.id]} onCopy={copyText} onFeedback={toggleFeedback} onRegenerate={regenerate} />)
@@ -680,14 +679,26 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
   )
 }
 
-function Welcome({ name, keyed, onPick }: { name: string; keyed: boolean; onPick: (suggestion: string) => void }) {
+function AiOffText({ linkColor }: { linkColor?: string }) {
+  return (
+    <>
+      {tr('AI answers are off. What you tell us about your health is not sent to outside AI companies.')}{' '}
+      <Link to="/consult" style={{ color: linkColor, textDecoration: 'underline' }}>{tr('Ask a doctor')}</Link>
+    </>
+  )
+}
+
+function Welcome({ name, keyed, aiOff, onPick }: { name: string; keyed: boolean; aiOff: boolean; onPick: (suggestion: string) => void }) {
   const suggestions = ['I have had chest pain for 2 days', 'I have been feeling dizzy and weak lately', 'Shortness of breath during light activity']
   return (
     <div className="mx-auto max-w-xl py-12 text-center">
       <LogoMark size={52} className="mx-auto" />
       <h3 className="mt-5 text-xl font-bold">Welcome, {name}</h3>
-      <p className="mt-2 text-sm text-neutral-500 max-w-md mx-auto">Start the anamnesis by writing the chief complaint below, or pick one of the suggestions.</p>
-      {!keyed && <p className="mt-2 text-xs text-accent">AI limited — connect a server or add an API key in Settings.</p>}
+      {/* Dalam obrolan kosong, kabar ini menggantikan kalimat pembuka supaya tidak menyita ruang di layar kecil. */}
+      {aiOff
+        ? <p role="status" data-clinical-ai-off className="mt-2 text-sm text-neutral-500 max-w-md mx-auto"><AiOffText /></p>
+        : <p className="mt-2 text-sm text-neutral-500 max-w-md mx-auto">Start the anamnesis by writing the chief complaint below, or pick one of the suggestions.</p>}
+      {!keyed && !aiOff && <p className="mt-2 text-xs text-accent">AI limited — connect a server or add an API key in Settings.</p>}
       <div className="mt-8 grid gap-2.5 max-w-md mx-auto">
         {suggestions.map((s) => (
           <button key={s} type="button" onClick={() => onPick(s)} className="min-h-[44px] rounded-xl border border-black/5 bg-neutral-50/50 px-4 py-3 text-left text-xs text-neutral-600 transition hover:border-brand/30 hover:bg-brand-50/40 hover:text-brand-dark">
