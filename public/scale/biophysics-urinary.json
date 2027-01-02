@@ -1,0 +1,34 @@
+{
+  "schema": "panacea.scale.biophysics.v1",
+  "system": "urinary",
+  "label": "Urinary",
+  "licence": "Factual reference spectroscopic/biophysical constants with cited literature",
+  "limitation": "Reference physical-chemistry / spectroscopic model grounded in cited experimental literature — NOT a measured patient quantum state.",
+  "title": "Mg-ATP phosphoanhydride hydrolysis energetics in tubular transport",
+  "mechanism": "Hydrolysis of ATP to ADP + Pi relieves electrostatic repulsion among gamma/beta phosphate groups and stabilizes resonance in inorganic phosphate, releasing standard free energy to pump 3 Na+ out and 2 K+ in per ATP.",
+  "evidenceClass": "reference-biophysical-model",
+  "unit": "eV",
+  "bands": [
+    {
+      "state": "ATP -> ADP + Pi (standard pH 7)",
+      "label": "Magnitude |ΔG°′| (-30.5 kJ/mol, 298 K)",
+      "wavelengthNm": null,
+      "energyEv": 0.316,
+      "note": "Exergonic: signed ΔG°′ = −30.5 kJ/mol at 298.15 K, pH 7, c° = 1 M (pMg/I unadjusted)"
+    },
+    {
+      "state": "ATP -> ADP + Pi (intracellular)",
+      "label": "Magnitude |ΔG| (≈ −50 kJ/mol)",
+      "wavelengthNm": null,
+      "energyEv": 0.518,
+      "note": "Exergonic: signed ΔG ≈ −50 kJ/mol (varies with cellular [ADP][Pi]/[ATP] at 310.15 K)"
+    },
+    {
+      "state": "Proton motive force (inner mito)",
+      "label": "Oxidative phosphorylation (~180 mV)",
+      "wavelengthNm": null,
+      "energyEv": 0.18
+    }
+  ],
+  "citation": "Bhargava P & Schnellmann RG, Nat Rev Nephrol 2017 (PMID 28804120); Mitchell P, Nature 1961 (PMID 13771349)"
+}

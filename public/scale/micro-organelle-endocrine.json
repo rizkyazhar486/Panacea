@@ -1,0 +1,29 @@
+{
+  "schema": "panacea.scale.microanatomy.v1",
+  "system": "endocrine",
+  "column": "organel",
+  "title": "Dense-core 2Zn2+-insulin secretory granule",
+  "evidenceClass": "reference-ontology-model",
+  "ontologyIds": [
+    "GO:0030141",
+    "CL:0000169"
+  ],
+  "scaleRange": "≈200–350 nm diameter",
+  "licence": "Factual reference morphometry with cited literature",
+  "citation": "Baker EN et al., Philos Trans R Soc Lond B 1988 (PMID 2905485)",
+  "limitation": "Reference ontology morphometric model grounded in cited literature — NOT a segmented FIB-SEM 3D mesh and NOT a patient biopsy.",
+  "compartments": [
+    {
+      "label": "Crystalline Zn2+-insulin hexamer core",
+      "ontologyId": "GO:0030141",
+      "sizeHint": "≈150–250 nm core",
+      "role": "Condenses insulin at high density in acidic pH (~5.5) with two coordinating Zn2+ ions."
+    },
+    {
+      "label": "Halo matrix (C-peptide)",
+      "ontologyId": "GO:0030141",
+      "sizeHint": "≈200–350 nm total",
+      "role": "Co-secreted equimolar with active insulin during glucose-stimulated exocytosis."
+    }
+  ]
+}

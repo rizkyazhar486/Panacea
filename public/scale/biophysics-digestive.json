@@ -1,0 +1,32 @@
+{
+  "schema": "panacea.scale.biophysics.v1",
+  "system": "digestive",
+  "label": "Digestive",
+  "licence": "Factual reference spectroscopic/biophysical constants with cited literature",
+  "limitation": "Reference physical-chemistry / spectroscopic model grounded in cited experimental literature — NOT a measured patient quantum state.",
+  "title": "NADH / NAD+ hydride redox & 340 nm electronic transition",
+  "mechanism": "Hepatic and mucosal dehydrogenases transfer a two-electron hydride between substrates and NAD+/NADH. Reduction creates the dihydropyridine chromophore absorbing at 340 nm, widely used in clinical AST/ALT enzyme assays.",
+  "evidenceClass": "reference-spectroscopic-model",
+  "unit": "nm",
+  "bands": [
+    {
+      "state": "NAD+ (oxidized)",
+      "label": "Adenine ring UV peak",
+      "wavelengthNm": 260,
+      "energyEv": 4.77
+    },
+    {
+      "state": "NADH (reduced)",
+      "label": "Nicotinamide pi -> pi* peak",
+      "wavelengthNm": 340,
+      "energyEv": 3.65
+    },
+    {
+      "state": "NADH fluorescence emission",
+      "label": "Cellular autofluorescence",
+      "wavelengthNm": 460,
+      "energyEv": 2.7
+    }
+  ],
+  "citation": "Engevik AC et al., Physiol Rev 2020 (PMID 31670611); Kalra A et al., StatPearls (PMID 30571059)"
+}

@@ -55,7 +55,19 @@ export function compareEntry(entry, summary) {
   if (!sameTitle(entry.title, summary.title)) fail('daring-judul-berbeda', `ledger says "${entry.title}", NCBI says "${summary.title}"`)
   const ledgerFirst = String(entry.authors ?? '').split(',')[0]
   const ncbiFirst = summary.sortfirstauthor || summary.authors?.[0]?.name || ''
-  if (tokens(ledgerFirst).join(' ') !== tokens(ncbiFirst).join(' ')) fail('daring-penulis-berbeda', `ledger says first author "${ledgerFirst.trim()}", NCBI says "${ncbiFirst}"`)
+  // Publikasi konsorsium/task force kadang dikembalikan PubMed dengan `authors: []` dan `sortfirstauthor: ""`.
+  // Only the reviewed group credit on PMID 8598068 is supported by this exception.
+  const collectiveMatch = entry.pmid === '8598068' && summary.uid === entry.pmid &&
+    summary.sortfirstauthor === '' && Array.isArray(summary.authors) && summary.authors.length === 0 &&
+    entry.authors === 'Task Force of the European Society of Cardiology and the North American Society of Pacing and Electrophysiology'
+  const unsignedNews = entry.authors === '[No authors listed]' && entry.publicationType === 'News'
+  if (unsignedNews && (summary.uid !== entry.pmid || summary.sortfirstauthor !== '' ||
+      !Array.isArray(summary.authors) || summary.authors.length !== 0 || !summary.pubtype?.includes('News') ||
+      !entry.doi || !summary.articleids?.some(id => id.idtype === 'doi' && id.value === entry.doi) ||
+      summary.source !== entry.source || summary.title !== entry.title)) {
+    fail('daring-berita', 'unsigned news must match the complete NCBI news record')
+  }
+  if (!unsignedNews && !collectiveMatch && tokens(ledgerFirst).join(' ') !== tokens(ncbiFirst).join(' ')) fail('daring-penulis-berbeda', `ledger says first author "${ledgerFirst.trim()}", NCBI says "${ncbiFirst}"`)
   const isBook = typeof entry.book === 'string'
   // Bab buku (StatPearls) diperbarui terus; tahunnya bergerak, jadi tidak dibandingkan.
   if (!isBook && yearOf(entry.pubDate) !== yearOf(summary.pubdate)) fail('daring-tahun-berbeda', `ledger says ${yearOf(entry.pubDate)}, NCBI says "${summary.pubdate}"`)
@@ -70,8 +82,8 @@ export function compareEntry(entry, summary) {
 }
 
 /** Ambil ringkasan NCBI untuk sekumpulan PMID; jaringan gagal, 429 dan 5xx dicoba ulang dengan jeda membesar. */
-async function summariesFor(pmids, { fetchJson, sleep, attempts }) {
-  const url = `${ESUMMARY}?db=pubmed&retmode=json&tool=${TOOL}&id=${pmids.join(',')}`
+async function summariesFor(pmids, { fetchJson, sleep, attempts }, database = 'pubmed') {
+  const url = `${ESUMMARY}?db=${database}&retmode=json&tool=${TOOL}&id=${pmids.join(',')}`
   let reason = ''
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     try {
@@ -127,6 +139,23 @@ export async function verifyLedger({ ledger, fetchJson, sleep, batchSize = 100, 
       mismatches.push(...compareEntry(entry, body.result[entry.pmid]))
     }
   }
+  const books = ledger?.bookshelf ?? []
+  if (books.length) {
+    await sleep(400)
+    const { body, reason } = await summariesFor(books.map(b => b.booksUid), { fetchJson, sleep, attempts }, 'books')
+    for (const b of books) {
+      if (!body) {
+        inconclusive.push({ nbk: b.nbk, reason })
+        continue
+      }
+      checked++
+      const record = body.result[b.booksUid]
+      if (!record || record.error || record.uid !== b.booksUid || record.accessionid !== b.nbk ||
+          record.bookaccessionid !== b.bookAccession || record.title !== b.title) {
+        mismatches.push({ rule: 'daring-bookshelf', nbk: b.nbk, message: 'Bookshelf identity mismatch for ' + b.nbk })
+      }
+    }
+  }
   return { checked, mismatches, inconclusive }
 }
 
@@ -147,7 +176,7 @@ export async function run({ ledger, fetchJson, sleep, log, error }) {
   if (result.inconclusive.length > 0) error(`citation-ledger-online: daring-tidak-terputuskan: ${result.inconclusive.length} entries could not be checked (${result.inconclusive[0].reason}) — this is NOT a pass`)
   if (canary.state === 'lolos') error(`citation-ledger-online: daring-kenari-lolos: a pairing known to be wrong (PMID ${CANARY.pmid} as "${CANARY.title}") was not caught — ${canary.reason}. A clean result cannot be trusted.`)
   if (canary.state === 'tidak-terputuskan') error(`citation-ledger-online: daring-tidak-terputuskan: the canary could not be checked (${canary.reason}) — this is NOT a pass`)
-  log(`citation-ledger-online: ${result.checked}/${ledger.entries.length} entries re-resolved against NCBI, ${result.mismatches.length} mismatches, ${result.inconclusive.length} inconclusive; known-wrong canary: ${canary.state}`)
+  log(`citation-ledger-online: ${result.checked}/${ledger.entries.length + (ledger.bookshelf?.length ?? 0)} entries re-resolved against NCBI, ${result.mismatches.length} mismatches, ${result.inconclusive.length} inconclusive; known-wrong canary: ${canary.state}`)
   return exitCodeOf(result, canary)
 }
 

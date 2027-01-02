@@ -1,0 +1,29 @@
+{
+  "schema": "panacea.scale.microanatomy.v1",
+  "system": "musculoskeletal",
+  "column": "organel",
+  "title": "Sarcomere & sarcoplasmic reticulum triad",
+  "evidenceClass": "reference-ontology-model",
+  "ontologyIds": [
+    "GO:0030017",
+    "GO:0016529"
+  ],
+  "scaleRange": "≈2.0–2.2 µm sarcomere length",
+  "licence": "Factual reference morphometry with cited literature",
+  "citation": "Baldo AP et al., J Phys Chem B 2020 (PMID 33136401); Bolaños P & Calderón JC, Front Physiol 2022 (PMID 36117698)",
+  "limitation": "Reference ontology morphometric model grounded in cited literature — NOT a segmented FIB-SEM 3D mesh and NOT a patient biopsy.",
+  "compartments": [
+    {
+      "label": "Thick/thin filament overlap (A-band)",
+      "ontologyId": "GO:0030017",
+      "sizeHint": "≈1.6 µm A-band",
+      "role": "Myosin II heads cycle ATP hydrolysis to pull actin filaments toward the M-line."
+    },
+    {
+      "label": "Terminal cisternae (RyR1) & T-tubule triad",
+      "ontologyId": "GO:0016529",
+      "sizeHint": "≈12 nm junctional gap",
+      "role": "Direct mechanical DHPR–RyR1 coupling releases stored Ca2+ in milliseconds."
+    }
+  ]
+}

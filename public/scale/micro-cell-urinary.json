@@ -1,0 +1,26 @@
+{
+  "schema": "panacea.scale.microanatomy.v1",
+  "system": "urinary",
+  "column": "sel",
+  "title": "Glomerular podocyte & renal corpuscle (HuBMAP HRA 2D FTU)",
+  "evidenceClass": "reference-hra-2d-ftu",
+  "ontologyIds": [
+    "CL:0000653",
+    "UBERON:0001229"
+  ],
+  "scaleRange": "≈150–250 µm corpuscle",
+  "ftuImage": "/scale/ftu-kidney-renal-corpuscle.png",
+  "ftuAlt": "HuBMAP Human Reference Atlas 2D illustration of the renal corpuscle and podocytes",
+  "ftuSource": "HuBMAP HRA 2D FTU kidney-renal-corpuscle v1.4 (CC BY 4.0, resized to 1200px width)",
+  "licence": "CC BY 4.0 (HuBMAP HRA 2D FTU)",
+  "citation": "Kestilä M et al., Mol Cell 1998 (PMID 9660941); Bhargava P & Schnellmann RG, Nat Rev Nephrol 2017 (PMID 28804120)",
+  "limitation": "Reference HuBMAP HRA 2D FTU illustration & ontology morphometric model — NOT a segmented FIB-SEM 3D mesh and NOT a patient biopsy. Note: open kidney FIB-SEM crops are < 3 µm; the renal path separately ships cell-podocyte-hra.glb as a modelled reference cell (not EM).",
+  "compartments": [
+    {
+      "label": "Glomerular podocyte (nephrin slit diaphragm)",
+      "ontologyId": "CL:0000653",
+      "sizeHint": "≈25–40 nm slit",
+      "role": "Interdigitating foot processes retain albumin while permitting ultrafiltration."
+    }
+  ]
+}

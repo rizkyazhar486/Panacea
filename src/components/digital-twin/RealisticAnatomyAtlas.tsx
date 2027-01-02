@@ -462,7 +462,7 @@ export function RealisticAnatomyAtlas() {
             const clone = source.clone(true)
             clone.traverse((obj) => {
               const raw = obj.userData.originalName as string | undefined
-              if (raw?.startsWith('HOW TO')) obj.visible = false
+              if (raw && /^(HOW TO|Take a picture)/i.test(raw.trim())) obj.visible = false
               if (raw && (raw.toLowerCase().includes('heart') || raw.toLowerCase().includes('atrium') || raw.toLowerCase().includes('ventricle'))) {
                 obj.userData.realisticBaseScale = obj.scale.clone()
                 animationRef.current.heart.push(obj)

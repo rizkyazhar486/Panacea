@@ -1,0 +1,39 @@
+{
+  "schema": "panacea.scale.microanatomy.v1",
+  "system": "respiratory",
+  "column": "jaringan",
+  "title": "Pulmonary alveolus functional tissue unit (2D FTU)",
+  "evidenceClass": "reference-hra-2d-ftu",
+  "ontologyIds": [
+    "UBERON:0002299",
+    "CL:0002062",
+    "CL:0002063"
+  ],
+  "scaleRange": "≈200–300 µm diameter",
+  "ftuImage": "/scale/ftu-lung-pulmonary-alveolus.png",
+  "ftuAlt": "HuBMAP Human Reference Atlas 2D illustration of the pulmonary alveolus",
+  "ftuSource": "HuBMAP HRA 2D FTU lung-pulmonary-alveolus v1.5 (CC BY 4.0)",
+  "licence": "CC BY 4.0 (HuBMAP HRA 2D FTU)",
+  "citation": "Petersson J & Glenny RW, Semin Respir Crit Care Med 2023 (PMID 37816345)",
+  "limitation": "Reference HuBMAP HRA 2D FTU illustration & ontology morphometric model — NOT a segmented FIB-SEM 3D mesh and NOT a patient biopsy.",
+  "compartments": [
+    {
+      "label": "Alveolar epithelium (AT1 barrier)",
+      "ontologyId": "CL:0002062",
+      "sizeHint": "≈0.2–0.5 µm thick",
+      "role": "Squamous epithelial monolayer forming ~95% of gas-exchange surface area."
+    },
+    {
+      "label": "Type II pneumocytes (AT2)",
+      "ontologyId": "CL:0002063",
+      "sizeHint": "≈10 µm cuboidal",
+      "role": "Secrete pulmonary surfactant phospholipid and serve as progenitor cells."
+    },
+    {
+      "label": "Alveolar capillary endothelium",
+      "ontologyId": "UBERON:0001982",
+      "sizeHint": "≈6–8 µm lumen",
+      "role": "Fused basement membrane enables rapid Fick diffusion of O2 and CO2."
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "schema": "panacea.scale.biophysics.v1",
+  "system": "lymphatic-immune",
+  "label": "Lymphatic / Immune",
+  "licence": "Factual reference spectroscopic/biophysical constants with cited literature",
+  "limitation": "Reference physical-chemistry / spectroscopic model grounded in cited experimental literature — NOT a measured patient quantum state.",
+  "title": "Myeloperoxidase Compound I/II Soret transitions & HOCl oxidation",
+  "mechanism": "H2O2 oxidizes native ferric MPO (Fe3+, Soret ~430 nm) by two electrons to Compound I, an oxyferryl Fe(IV)=O porphyrin pi-cation radical (Soret stays near ~430 nm, hypochromic, with a weak ~625–630 nm radical band). Compound I either oxidizes Cl- directly to HOCl or accepts one electron to form Compound II (Fe(IV)=O, red-shifted Soret ~456–458 nm).",
+  "evidenceClass": "reference-spectroscopic-model",
+  "unit": "nm",
+  "bands": [
+    {
+      "state": "Native ferric MPO (Fe3+)",
+      "label": "Soret absorption peak",
+      "wavelengthNm": 430,
+      "energyEv": 2.88
+    },
+    {
+      "state": "MPO Compound I (FeIV=O, pi+.)",
+      "label": "Hypochromic Soret (~625-630 nm band)",
+      "wavelengthNm": 430,
+      "energyEv": 2.88,
+      "note": "Two-electron oxidized intermediate stays near ~430 nm"
+    },
+    {
+      "state": "MPO Compound II (FeIV=O)",
+      "label": "Red-shifted Soret (1e- reduced)",
+      "wavelengthNm": 458,
+      "energyEv": 2.71,
+      "note": "One-electron reduced state (456–458 nm)"
+    },
+    {
+      "state": "HOCl/Cl- (pH 7, 2e- couple)",
+      "label": "Midpoint reduction potential",
+      "wavelengthNm": null,
+      "energyEv": 1.28,
+      "note": "E0'(HOCl/Cl-, pH 7) ≈ +1.28 V (pH 0 E0 = +1.48 V); O2.-/H2O2 ≈ +0.94 V; O2/O2.- ≈ -0.16 V (1 M O2)"
+    }
+  ],
+  "citation": "Furtmüller PG et al., Biochemistry 1998 (PMID 9922160); Murphy MP, Biochem J 2009 (PMID 19061483)"
+}
