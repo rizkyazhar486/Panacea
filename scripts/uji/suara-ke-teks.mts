@@ -5,13 +5,13 @@ import { acceptsDictation, insertSpoken } from '../../src/domains/voice/engine/t
 import { mergeConsultDraft, redactTranscript } from '../../src/domains/voice/engine/consultTranscript.ts'
 
 const settle = () => new Promise((r) => setTimeout(r, 0))
-function recognizer(status: string | null, install = true) {
+function recognizer(status: string | null, install = true, mute = false) {
   const made: any[] = []
   class Fake {
     lang = ''; continuous = false; interimResults = false; started = 0
-    onresult: any = null; onerror: any = null; onend: any = null
+    onresult: any = null; onerror: any = null; onend: any = null; onaudiostart: any = null
     constructor() { made.push(this) }
-    start() { this.started++ }
+    start() { this.started++; if (!mute) this.onaudiostart?.() }
     stop() { this.onend?.() }
     abort() { this.onend?.() }
     say(text: string, isFinal = true) { this.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: text }], { isFinal })] }) }
@@ -21,7 +21,7 @@ function recognizer(status: string | null, install = true) {
 }
 function run(r: ReturnType<typeof recognizer> | undefined, deviceOnly: boolean, now = () => 0) {
   const log = { text: [] as string[], interim: '', states: [] as SpeechState[], problems: [] as SpeechProblem[] }
-  const session = startSpeech({ lang: 'id-ID', deviceOnly, Recognizer: r?.Recognizer, now }, { onText: (t) => log.text.push(t), onInterim: (t) => { log.interim = t }, onState: (s) => log.states.push(s), onProblem: (p) => log.problems.push(p) })
+  const session = startSpeech({ lang: 'id-ID', deviceOnly, Recognizer: r?.Recognizer, now, microphoneWaitMs: 30 }, { onText: (t) => log.text.push(t), onInterim: (t) => { log.interim = t }, onState: (s) => log.states.push(s), onProblem: (p) => log.problems.push(p) })
   return { log, session }
 }
 
@@ -51,6 +51,9 @@ for (const status of ['available', 'downloadable']) {
 // Pengenal yang langsung mati berulang tidak berputar tanpa akhir.
 { const r = recognizer('available'), { log } = run(r, true); await settle(); for (let i = 0; i < 20 && !log.problems.length; i++) r.made.at(-1).onend()
   assert.deepEqual(log.problems, ['failed']); assert.ok(r.made.length <= 5) }
+// Mikrofon macet: tidak pernah mengaku merekam, lalu memberi tahu.
+{ const r = recognizer('available', true, true), { log } = run(r, true); await new Promise((d) => setTimeout(d, 60)); assert.deepEqual(log.problems, ['silent']); assert.deepEqual(log.states, ['preparing', 'stopped']); assert.equal(r.made.length, 1) }
+{ const r = recognizer('available'), { log } = run(r, true); await new Promise((d) => setTimeout(d, 60)); assert.deepEqual(log.problems, [], 'mikrofon hidup tidak dihentikan oleh batas tunggu'); assert.equal(log.states.at(-1), 'listening') }
 // Dihentikan saat paket bahasa diunduh: mikrofon tidak menyala belakangan.
 { const r = recognizer('downloadable'), { log, session } = run(r, true); session.stop(); await settle(); assert.equal(r.made.length, 0); assert.equal(log.states.at(-1), 'stopped') }
 

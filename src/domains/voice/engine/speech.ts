@@ -6,7 +6,7 @@
 // recognition happens on this device and otherwise refuse to start.
 // No audio is ever stored: the recognizer returns text and nothing else is kept.
 
-export type SpeechProblem = 'unsupported' | 'not-on-device' | 'download-failed' | 'denied' | 'no-microphone' | 'network' | 'failed'
+export type SpeechProblem = 'unsupported' | 'not-on-device' | 'download-failed' | 'denied' | 'no-microphone' | 'silent' | 'network' | 'failed'
 export type SpeechState = 'preparing' | 'listening' | 'stopped'
 
 interface RecognitionEvent {
@@ -18,6 +18,7 @@ interface Recognition {
   continuous: boolean
   interimResults: boolean
   processLocally?: boolean
+  onaudiostart: (() => void) | null
   onresult: ((event: RecognitionEvent) => void) | null
   onerror: ((event: { error?: string }) => void) | null
   onend: (() => void) | null
@@ -54,6 +55,8 @@ const FATAL: Record<string, SpeechProblem> = {
 /** A recognizer that keeps ending at once would otherwise restart forever. */
 const MAX_QUICK_ENDS = 5
 const QUICK_END_MS = 1000
+/** A microphone that is blocked or stuck reports nothing at all, so silence here is treated as a failure. */
+const MICROPHONE_WAIT_MS = 8000
 
 /** Make sure this language runs on the device, downloading its pack once if needed. Returns the reason if it cannot. */
 async function prepareOnDevice(Recognizer: RecognitionClass, lang: string): Promise<SpeechProblem | null> {
@@ -70,20 +73,26 @@ async function prepareOnDevice(Recognizer: RecognitionClass, lang: string): Prom
 }
 
 export function startSpeech(
-  options: { lang: string; deviceOnly: boolean; Recognizer?: RecognitionClass; now?: () => number },
+  options: { lang: string; deviceOnly: boolean; Recognizer?: RecognitionClass; now?: () => number; microphoneWaitMs?: number },
   handlers: SpeechHandlers,
 ): SpeechSession {
-  const { lang, deviceOnly, Recognizer = recognitionClass(), now = Date.now } = options
+  const { lang, deviceOnly, Recognizer = recognitionClass(), now = Date.now, microphoneWaitMs = MICROPHONE_WAIT_MS } = options
   let recognizer: Recognition | null = null
   let active = true
+  let finished = false
   let startedAt = 0
   let quickEnds = 0
+  let heardMicrophone = false
+  let waiting: ReturnType<typeof setTimeout> | undefined
 
   function finish(problem?: SpeechProblem): void {
     if (!active) return
     active = false
+    clearTimeout(waiting)
+    finished = true
     if (problem) handlers.onProblem(problem)
     handlers.onState('stopped')
+    recognizer?.abort()
   }
 
   function listen(): void {
@@ -94,6 +103,13 @@ export function startSpeech(
     current.continuous = true
     current.interimResults = true
     if (deviceOnly) current.processLocally = true
+    // Only now is anything being heard; saying so earlier could hide a dead microphone.
+    current.onaudiostart = () => {
+      clearTimeout(waiting)
+      if (!active || heardMicrophone) return
+      heardMicrophone = true
+      handlers.onState('listening')
+    }
     current.onresult = (event) => {
       let interim = ''
       for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -110,7 +126,7 @@ export function startSpeech(
     }
     current.onend = () => {
       handlers.onInterim?.('')
-      if (!active) return handlers.onState('stopped')
+      if (!active) { if (!finished) { finished = true; handlers.onState('stopped') } return }
       quickEnds = now() - startedAt < QUICK_END_MS ? quickEnds + 1 : 0
       if (quickEnds >= MAX_QUICK_ENDS) finish('failed')
       else listen()
@@ -125,7 +141,7 @@ export function startSpeech(
     const problem = deviceOnly ? await prepareOnDevice(Recognizer, lang) : null
     if (problem) return finish(problem)
     if (!active) return
-    handlers.onState('listening')
+    waiting = setTimeout(() => finish('silent'), microphoneWaitMs)
     listen()
   })()
 
@@ -133,6 +149,7 @@ export function startSpeech(
     stop() {
       if (!active) return
       active = false
+      clearTimeout(waiting)
       // `stop` still delivers the last words, then `onend` reports the stop.
       if (recognizer) recognizer.stop()
       else handlers.onState('stopped')
@@ -146,6 +163,7 @@ const MESSAGES: Record<SpeechProblem, { id: string; en: string }> = {
   'download-failed': { id: 'Paket bahasa belum berhasil diunduh. Periksa internet, lalu coba lagi.', en: 'The language pack could not be downloaded. Check your connection, then try again.' },
   denied: { id: 'Izin mikrofon ditolak. Izinkan di pengaturan peramban, lalu coba lagi.', en: 'Microphone access was denied. Allow it in the browser settings, then try again.' },
   'no-microphone': { id: 'Mikrofon tidak ditemukan di perangkat ini.', en: 'No microphone was found on this device.' },
+  silent: { id: 'Mikrofon tidak memberi suara, jadi tidak ada yang terekam. Periksa izin mikrofon untuk peramban di pengaturan perangkat, lalu coba lagi.', en: 'The microphone gave no sound, so nothing was recorded. Check microphone access for the browser in the device settings, then try again.' },
   network: { id: 'Koneksi terputus saat mengenali suara. Coba lagi.', en: 'The connection dropped while recognizing speech. Try again.' },
   failed: { id: 'Suara tidak dapat dikenali saat ini. Coba lagi.', en: 'Speech could not be recognized right now. Try again.' },
 }
