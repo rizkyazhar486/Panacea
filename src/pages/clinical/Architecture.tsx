@@ -1,224 +1,142 @@
-import { Card, SectionTitle, Badge } from '../../components/ui'
-import { Prosa } from '../../components/Prosa'
-import { IconShield, IconSparkle, IconEMR, IconBook, IconCheck } from '../../components/icons'
-import { WEIGHTS, S_THRESHOLD } from '../../lib/cdss'
+import { useState } from 'react'
+import registerJson from '../../../governance/SECURITY_CONTROL_REGISTER.json' with { type: 'json' }
 import { BatasKlaimKesehatan } from '../../components/BatasKlaimKesehatan'
+import { LiveAttack } from '../../components/trust/LiveAttack'
+import { DATA_PATH, LAWS, NEXT_STEPS, SOURCES, controlsByStatus, plainControl, type Control, type ControlStatus, type Say } from '../../domains/trust'
+import { getLang } from '../../lib/i18n'
+import { useStore } from '../../lib/store'
+import { useBahasa } from '../../lib/useBahasa'
 
-const MODULES = [
-  ['EHR & Data Ingest', 'HL7/FHIR connectors — medication list, labs, allergies, vitals. Input normalization.'],
-  ['Patient Context Engine', 'Socioeconomic factors, language, adherence history, medication availability & cost.'],
-  ['Vertical Reasoner', 'Rule engine + guidelines: dosing, renal/hepatic adjustment, contraindications (Ministry of Health/WHO/NICE). Deterministic output + score.'],
-  ['DDI & Pharmacovigilance', 'Curated interaction database + ML predictor (severity + evidence), real-time alerts.'],
-  ['Biomedical Knowledge Graph', 'Structured drug–disease–lab–mechanism relationships for lateral association & traceability.'],
-  ['Generative LLM Lateral', 'Domain-aligned LLM (Med-PaLM style) — differential diagnosis, alternative therapies, educational text, with provenance.'],
-  ['Safety Filter / Hard Constraints', 'Rule-based gate rejects prescriptions that violate contraindications/DDI/dose margins. Overrides require justification & are logged.'],
-  ['Ensemble & Scoring', 'Combines vertical + lateral outputs into a ranked plan (see formula).'],
-  ['Explainability & Rationale', 'Explanations for clinicians (guideline citations) & a plain-language version for patients.'],
-  ['Audit, Logging & M&M', 'Full traceability, model versioning, outcome tracking.'],
-  ['Federated Learning Orchestrator', 'Cross-hospital model updates without sharing raw data (DP + secure aggregation).'],
-  ['Clinician & Patient UI', 'SMART on FHIR embed for clinicians + patient education/reminder app.'],
-]
+const GROUPS = controlsByStatus(registerJson.controls as Control[])
+/** What a patient asks first; everything else is for the hospital view. */
+const FOR_EVERYONE = ['SEC-AC-02', 'SEC-AC-03', 'SEC-AUD-01', 'SEC-AI-02']
 
-const FLOW = [
-  'Clinician opens the record → FHIR data goes to Data Ingest.',
-  'Vertical Reasoner: guideline matching, dose calculation, renal/hepatic adjustment, allergy check → recommendation + risk flag.',
-  'DDI Engine: checks current medications vs. proposed → severity + references.',
-  'LLM Lateral: structured prompt (context + vertical output + KG) → alternatives & draft education + rationale.',
-  'Ensemble & Scoring: combined ranking (formula below).',
-  'Safety Filter: blocks unsafe candidates; clinician sees remaining options + explanation.',
-  'Clinician selects/edits → AI records the decision, triggers patient education, schedules follow-up, logs audit trail.',
-  'Federated Orchestrator: aggregates model updates across sites — raw data stays within the institution.',
-]
+const STATUS: Record<ControlStatus, { mark: string; color: string; name: Say }> = {
+  enforced: { mark: '✓', color: '#15803d', name: { id: 'Sudah jalan', en: 'Working' } },
+  partial: { mark: '◐', color: '#b45309', name: { id: 'Sebagian', en: 'Partly' } },
+  missing: { mark: '✕', color: '#b91c1c', name: { id: 'Belum ada', en: 'Not yet' } },
+}
+const ORDER: readonly ControlStatus[] = ['enforced', 'partial', 'missing']
 
-const ROADMAP = [
-  ['MVP · 0–6 mo', 'Vertical rule engine + DDI engine + clinician UI; audit logging; pilot at 1 hospital.', 'high'],
-  ['Phase 2 · 6–12 mo', 'Lateral LLM (read-only suggestions) + explainability + RAG with KG & guideline DB.', 'normal'],
-  ['Phase 3 · 12–24 mo', 'Federated learning, personalized patient education, regulatory submission, multi-site rollout.', 'brand'],
-] as const
-
-const METRICS = [
-  ['Safety-first', 'Hard-constraint violations (target 0), DDI false negatives, contraindication-detection sensitivity.'],
-  ['Clinical utility', 'Clinician acceptance rate, time-to-decision, guideline-concordant prescription rate.'],
-  ['Patient outcomes', 'Adherence, ADE incidents, 30-day readmission.'],
-  ['Trust/Explainability', 'Explanation usefulness score (Likert), post-deployment monitoring.'],
-]
-
-const REG = [
-  'Clarify medical device status (Ministry of Health/BPOM) — register if required; label as "decision support," not autonomous prescribing.',
-  'Audit logs, model cards, dataset cards.',
-  'Local IRB for clinical validation; prospective pilot before production.',
-  'Incident-reporting & M&M process for AI-related events.',
-]
-
-export function Architecture() {
-  return (
-    <div className="space-y-6">
-      <Card>
-        <SectionTitle
-          icon={<IconShield size={20} />}
-          title="Hybrid CDSS Architecture — Lateral + Vertical"
-          subtitle="The foundation of Panaceamed.id: safe prescribing support (a doctor stays in the loop) + personalised patient education"
-        />
-        <BatasKlaimKesehatan permukaan="care.cdss-architecture" />
-        <div className="flex flex-wrap gap-2">
-          <Badge tone="brand">The doctor stays in the loop</Badge>
-          <Badge tone="brand">SMART on FHIR</Badge>
-          <Badge tone="brand">RAG + Knowledge Graph</Badge>
-          <Badge tone="brand">Federated Learning + DP</Badge>
-          <Badge tone="high">AI = decision support, not autonomous prescribing</Badge>
-        </div>
-      </Card>
-
-      {/* Ensemble formula */}
-      <Card className="border-2 border-brand/20">
-        <SectionTitle icon={<IconSparkle size={18} />} title="Ensemble & Safety Gate" />
-        <div className="rounded-2xl bg-ink p-5 text-center font-mono text-white">
-          <div className="text-lg">
-            CombinedScore<sub>i</sub> = α·V<sub>i</sub> + β·L<sub>i</sub> + γ·S<sub>i</sub>
-          </div>
-          <div className="mt-2 text-sm text-ink/70">
-            α={WEIGHTS.alpha} · β={WEIGHTS.beta} · γ={WEIGHTS.gamma}
-          </div>
-          <div className="mt-4 text-base">
-            FinalScore<sub>i</sub> = CombinedScore<sub>i</sub> &nbsp;if&nbsp; S<sub>i</sub> ≥ {S_THRESHOLD};
-            &nbsp; otherwise <span className="text-accent">BLOCKED</span>
-          </div>
-        </div>
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          <Legend tag="V" title="Vertical" desc="Guideline concordance, dosing correctness; hard contraindication ⇒ V=0." color="#0b7a4b" />
-          <Legend tag="L" title="Lateral" desc="Calibrated LLM confidence, context relevance, benefit of alternatives." color="#3b82f6" />
-          <Legend tag="S" title="Safety" desc="DDI severity, allergies, renal/hepatic margin; absolute contraindication ⇒ S=0." color="#00BF63" />
-        </div>
-        <pre className="mt-4 overflow-x-auto rounded-xl bg-neutral-900 p-4 text-xs leading-relaxed text-neutral-100">
-{`function evaluate_candidate(plan, patient):
-    V = compute_vertical_score(plan, patient)
-    L = compute_lateral_score(plan, patient)
-    S = compute_safety_score(plan, patient)   # DDI, allergy, renal/hepatic
-    combined = α*V + β*L + γ*S
-    if S < S_threshold:
-        reject_with_reason("Safety gate: DDI/allergy/contraindication")
-    else:
-        return {score: combined, V, L, S, evidence: collate_evidence(plan)}
-# Overriding a rejected plan ⇒ requires clinician justification (recorded in the audit log).`}
-        </pre>
-        <p className="mt-2 text-xs text-neutral-500">
-          → Implemented directly in the <b>Planning</b> module (CDSS Safety Engine).
-        </p>
-      </Card>
-
-      {/* Modules */}
-      <Card>
-        <SectionTitle icon={<IconEMR size={18} />} title="Modules (Microservices)" subtitle="12 core services" />
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {MODULES.map(([t, d], i) => (
-            <div key={t} className="rounded-xl border border-neutral-100 p-3">
-              <div className="mb-1 flex items-center gap-2">
-                <span className="grid h-6 w-6 place-items-center rounded-lg bg-brand text-xs font-bold text-white">
-                  {i + 1}
-                </span>
-                <h4 className="text-sm font-bold leading-tight">{t}</h4>
-              </div>
-              <p className="text-xs text-neutral-500">{d}</p>
-            </div>
-          ))}
-        </div>
-      </Card>
-
-      {/* Data flow */}
-      <Card>
-        <SectionTitle title="Data Flow" subtitle="EHR → reasoning → DDI → lateral LLM → ensemble → safety gate → clinician" />
-        <ol className="space-y-2">
-          {FLOW.map((f, i) => (
-            <li key={i} className="flex gap-3 text-sm">
-              <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-50 text-xs font-bold text-brand-dark">
-                {i + 1}
-              </span>
-              <span className="text-neutral-600">{f}</span>
-            </li>
-          ))}
-        </ol>
-      </Card>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* Roadmap */}
-        <Card>
-          <SectionTitle title="Roadmap: MVP → Scale" />
-          <div className="space-y-3">
-            {ROADMAP.map(([phase, desc, tone]) => (
-              <div key={phase} className="rounded-xl border border-neutral-100 p-3">
-                <Badge tone={tone}>{phase}</Badge>
-                <p className="mt-1.5 text-sm text-neutral-600">{desc}</p>
-              </div>
-            ))}
-          </div>
-        </Card>
-
-        {/* Eval metrics */}
-        <Card>
-          <SectionTitle icon={<IconBook size={18} />} title="Evaluation Metrics" />
-          <div className="space-y-2.5">
-            {METRICS.map(([t, d]) => (
-              <div key={t}>
-                <div className="text-sm font-bold">{t}</div>
-                <p className="text-xs text-neutral-500">{d}</p>
-              </div>
-            ))}
-          </div>
-        </Card>
-      </div>
-
-      {/* Synchronized Scientific Foundation Models & Spatial Reality Maturity Ledger (Section 25) */}
-      <Card>
-        <SectionTitle
-          icon={<IconSparkle size={18} />}
-          title="Scientific Foundation Models &amp; Spatial Reality Control Map"
-          subtitle="Synchronized with governance/SCIENTIFIC_CAPABILITY_INVENTORY.json — never equates code presence with clinical validation"
-        />
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {[
-            ['CellGemma (google/cellgemma-e4b)', 'BLOCKED · UNCONFIGURED', 'Broker + HGNC snapshot + CellLab UI + CRISPR/IgE panel verified; external GPU adapter unprovisioned.'],
-            ['AlphaGenome 2 (alphagenome)', 'BLOCKED · UNCONFIGURED', 'GRCh38/mm10 1 Mb bounds + 6-link provenance + Atlas UI verified; research entitlement & adapter pending.'],
-            ['MedGemma 2 (E4B / 26B MoE)', 'BLOCKED · UNCONFIGURED', '5-layer 10-modality gates + PHI egress + deterministic EMR auditor verified; clinicallyValidated=false.'],
-            ['Spatial Reality / Slice-AR Engine', 'VERIFIED (Browser)', 'DICOM + NIfTI-1 + 6-DoF oblique voxel slice + 3D region-grow cm³ volume + EMR finding handoff active.'],
-            ['3D Virtual Bronchoscopy POV', 'VERIFIED (Educational)', 'Endobronchial camera along visceral.glb 18 segmental bronchi + exact 1/r⁴ Poiseuille model.'],
-            ['Illumetry IO &amp; ARKit Hardware', 'BLOCKED (Hardware)', 'Authenticated pose-sync & tracking-loss freeze protocol verified; physical hardware acceptance pending.'],
-          ].map(([title, status, detail]) => (
-            <div key={title} className="rounded-xl border border-neutral-200 p-3">
-              <div className="text-xs font-bold text-ink">{title}</div>
-              <div className="mt-1 font-mono text-[10px] font-black text-amber-700">{status}</div>
-              <p className="mt-1 text-xs text-neutral-600">{detail}</p>
-            </div>
-          ))}
-        </div>
-      </Card>
-
-      {/* Regulatory */}
-      <Card>
-        <SectionTitle icon={<IconShield size={18} />} title="Regulatory & Deployment Checklist" />
-        <ul className="space-y-2">
-          {REG.map((r) => (
-            <li key={r} className="flex gap-2 text-sm text-neutral-600">
-              <IconCheck size={16} className="mt-0.5 shrink-0 text-brand" />
-              {r}
-            </li>
-          ))}
-        </ul>
-        <Prosa kelas="mt-3 text-xs text-neutral-500">Privacy & model training: federated learning for LLM adapter updates & the drug-interaction estimator; data stays on-device, combined with Differential Privacy & secure aggregation. Tested on a safety-focused evaluation set before rollout, with version numbering & a rollback path.</Prosa>
-      </Card>
-    </div>
-  )
+const ICON: Record<(typeof DATA_PATH)[number]['icon'], string> = {
+  person: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21a8 8 0 0 1 16 0',
+  phone: 'M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2ZM11 18h2',
+  shield: 'M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5l8-3ZM9 12l2 2 4-4',
+  store: 'M4 6c0-2 16-2 16 0v12c0 2-16 2-16 0V6ZM4 6c0 2 16 2 16 0M4 12c0 2 16 2 16 0',
+  spark: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2 2-6Z',
 }
 
-function Legend({ tag, title, desc, color }: { tag: string; title: string; desc: string; color: string }) {
+/** The shared letterhead is fixed and covers the top of every page after the first. */
+const PRINT = '@media print{.print-letterhead{position:static!important}body{padding-top:0!important}[data-pmd-assistive]{display:none!important}li{break-inside:avoid}}'
+
+const box = { border: '1px solid var(--border-subtle, rgba(120,130,140,.3))', borderRadius: 16, padding: 16 } as const
+const heading = { margin: '0 0 12px', color: 'var(--text-primary)' } as const
+const body = { margin: 0, color: 'var(--text-secondary)' } as const
+
+/** How the OS keeps data safe: one picture for everyone, and the proof and open work for a hospital. */
+export function Architecture() {
+  useBahasa()
+  const lang = getLang() === 'id' ? 'id' : 'en'
+  const t = (say: Say) => say[lang]
+  const { account } = useStore()
+  const mayShowHospital = Boolean(account?.isOwner || account?.role === 'owner' || account?.role === 'admin')
+  const [hospital, setHospital] = useState(false)
+  const [step, setStep] = useState(2)
+  const all = ORDER.flatMap((status) => GROUPS[status].map((control) => ({ control, status })))
+  const shown = hospital ? all : all.filter(({ control }) => FOR_EVERYONE.includes(control.id))
+  const total = all.length
+
   return (
-    <div className="rounded-xl border border-neutral-100 p-3">
-      <div className="flex items-center gap-2">
-        <span className="grid h-6 w-6 place-items-center rounded-lg text-xs font-bold text-ink" style={{ background: color }}>
-          {tag}
-        </span>
-        <span className="text-sm font-bold">{title}</span>
+    <div className="mx-auto w-full max-w-3xl space-y-6 pb-28" data-pmd-unclamped="true" data-pmd-liquid="off">
+      <style>{PRINT}</style>
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight" style={{ ...heading, marginBottom: 4 }}>{t({ id: 'Bagaimana data Anda dijaga', en: 'How your data is kept safe' })}</h1>
+        <BatasKlaimKesehatan permukaan="care.cdss-architecture" />
       </div>
-      <p className="mt-1 text-xs text-neutral-500">{desc}</p>
+
+      {mayShowHospital && (
+        <div className="flex flex-wrap gap-2 print:hidden">
+          {[false, true].map((value) => (
+            <button key={String(value)} type="button" data-pmd-native="true" aria-pressed={hospital === value} onClick={() => setHospital(value)} className="min-h-[48px] rounded-xl px-4 text-base font-bold"
+              style={hospital === value ? { background: '#15803d', color: '#fff' } : { background: 'transparent', color: 'var(--text-primary)', border: '1px solid currentColor' }}>
+              {value ? t({ id: 'Untuk rumah sakit', en: 'For hospitals' }) : t({ id: 'Untuk semua orang', en: 'For everyone' })}
+            </button>
+          ))}
+          <button type="button" data-pmd-native="true" onClick={() => window.print()} className="min-h-[48px] px-3 text-base font-semibold" style={{ color: 'var(--text-primary)' }}>{t({ id: 'Cetak atau simpan PDF', en: 'Print or save PDF' })}</button>
+        </div>
+      )}
+
+      {mayShowHospital && <LiveAttack lang={lang} owner={Boolean(account?.isOwner)} />}
+
+      <section style={box} aria-labelledby="path-title">
+        <h2 id="path-title" className="text-lg font-bold" style={heading}>{t({ id: 'Perjalanan data', en: 'Where data goes' })}</h2>
+        <div className="flex items-start" style={{ gap: 2 }}>
+          {DATA_PATH.map((place, index) => (
+            <button key={place.icon} type="button" data-pmd-native="true" aria-pressed={step === index} onClick={() => setStep(index)} className="flex min-w-0 flex-1 flex-col items-center gap-1 text-center" style={{ background: 'transparent', color: 'var(--text-primary)', padding: '4px 0' }}>
+              <span className="grid place-items-center" style={{ width: 52, height: 52, borderRadius: 16, background: step === index ? '#15803d' : 'transparent', color: step === index ? '#fff' : 'inherit', border: `2px ${place.icon === 'spark' ? 'dashed' : 'solid'} ${step === index ? '#15803d' : 'currentColor'}` }}>
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICON[place.icon]} /></svg>
+              </span>
+              <span className="text-xs font-bold" style={{ overflowWrap: 'anywhere' }}>{t(place.name)}</span>
+            </button>
+          ))}
+        </div>
+        <div aria-live="polite" className="mt-3">
+          <p className="text-base font-bold" style={{ ...body, color: 'var(--text-primary)' }}>{t(DATA_PATH[step].name)} · {t(DATA_PATH[step].host)}</p>
+          <p className="text-base" style={body}>{t(DATA_PATH[step].text)}</p>
+        </div>
+      </section>
+
+      <section style={box} aria-labelledby="guard-title">
+        <h2 id="guard-title" className="text-lg font-bold" style={heading}>{hospital ? t({ id: `${total} penjaga keamanan`, en: `${total} safety controls` }) : t({ id: 'Yang sudah kami pasang', en: 'What is in place' })}</h2>
+        {hospital && (
+          <>
+            <div className="flex overflow-hidden" style={{ height: 14, borderRadius: 7, gap: 2 }} aria-hidden="true">
+              {ORDER.map((status) => <span key={status} style={{ flex: GROUPS[status].length, background: STATUS[status].color }} />)}
+            </div>
+            <div className="text-sm font-semibold" style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 16px', marginTop: 8, color: 'var(--text-primary)' }}>
+              {ORDER.map((status) => <span key={status}><span aria-hidden="true">{STATUS[status].mark}</span> {t(STATUS[status].name)} {GROUPS[status].length}</span>)}
+            </div>
+          </>
+        )}
+        <ul className="mt-2 space-y-3" style={{ listStyle: 'none', padding: 0, marginBottom: 0 }}>
+          {shown.map(({ control, status }) => (
+            <li key={control.id} style={{ marginTop: 12 }}><div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+              <span role="img" aria-label={t(STATUS[status].name)} className="grid shrink-0 place-items-center text-sm font-bold" style={{ width: 26, height: 26, borderRadius: 13, background: STATUS[status].color, color: '#fff' }}>{STATUS[status].mark}</span>
+              <span className="min-w-0 text-base" style={{ color: 'var(--text-primary)' }}>
+                {t(plainControl(control))}
+                {hospital && <span className="block text-xs" style={{ color: 'var(--text-secondary)', overflowWrap: 'anywhere' }}>{control.id} · {control.tests?.[0] ?? control.evidence?.[0] ?? t({ id: 'belum ada bukti uji', en: 'no test evidence yet' })}</span>}
+              </span>
+            </div></li>
+          ))}
+        </ul>
+        {!hospital && <p className="text-base" style={{ ...body, marginTop: 16 }}>{t({ id: 'Yang belum: pemilik platform masih bisa membuka rekam medis, dan setiap pembukaan tercatat.', en: 'Not yet: the platform owner can still open medical records, and each access is logged.' })}</p>}
+        {hospital && <p className="text-xs" style={{ ...body, marginTop: 16 }}>{t({ id: `Penilaian sendiri per ${registerJson.asOf}, bukan sertifikat.`, en: `Self-assessment as of ${registerJson.asOf}, not a certificate.` })}</p>}
+      </section>
+
+      {hospital && (
+        <>
+          <section style={box} aria-labelledby="next-title">
+            <h2 id="next-title" className="text-lg font-bold" style={heading}>{t({ id: 'Harus beres sebelum memakai data pasien rumah sakit', en: 'To finish before using a hospital’s patient data' })}</h2>
+            <ol className="space-y-3" style={{ margin: 0, paddingLeft: 24, color: 'var(--text-primary)', listStyle: 'decimal' }}>
+              {NEXT_STEPS.map((item) => <li key={item.title.en} className="text-base">{t(item.title)}<span className="block text-sm" style={{ color: 'var(--text-secondary)' }}>{t(item.who)}</span></li>)}
+            </ol>
+          </section>
+          <section style={box} aria-labelledby="law-title">
+            <h2 id="law-title" className="text-lg font-bold" style={heading}>{t({ id: 'Aturan yang berlaku', en: 'Rules that apply' })}</h2>
+            <ul className="space-y-3" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+              {LAWS.map((law) => <li key={law.name} className="text-base" style={{ ...body, marginTop: 12 }}><a href={law.url} target="_blank" rel="noreferrer" className="font-bold underline" style={{ color: 'var(--text-primary)' }}>{law.name}</a><span className="block">{t(law.text)}</span></li>)}
+            </ul>
+            <p className="text-xs" style={{ ...body, marginTop: 12 }}>{t({ id: 'Ringkasan, bukan nasihat hukum. Pastikan dengan pengacara.', en: 'A summary, not legal advice. Confirm with a lawyer.' })}</p>
+          </section>
+        </>
+      )}
+
+      <section style={box} aria-labelledby="source-title">
+        <h2 id="source-title" className="text-lg font-bold" style={heading}>{t({ id: 'Dari mana gambar tubuhnya', en: 'Where the body images come from' })}</h2>
+        <ul className="space-y-2" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+          {SOURCES.map((source) => <li key={source.name} className="text-base" style={body}>{t(source.text)}: <a href={source.url} target="_blank" rel="noreferrer" className="font-semibold underline" style={{ color: 'var(--text-primary)' }}>{source.name}</a> ({source.licence})</li>)}
+        </ul>
+      </section>
     </div>
   )
 }
