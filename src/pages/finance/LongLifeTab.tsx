@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type PointerEvent } from 'react'
+import { Prosa } from '../../components/Prosa'
 import { Card, Field, SectionTitle, inputClass } from '../../components/ui'
 import { IconToken } from '../../components/icons'
 import { formatIdr, parseMoney, parseRatePct } from '../../lib/finance'
@@ -96,7 +97,7 @@ export function LongLifeTab() {
             {text('swing', 'How much growth swings (% a year)')}
             {text('medicalExtra', 'Medical costs rise faster than other prices by (% a year)')}
           </div>
-          <p className="mt-3 text-[11px] leading-relaxed text-neutral-500">The starting values are examples, not forecasts. Taxes, fees and insurance are not included. This is arithmetic on your own numbers, not financial advice.</p>
+          <Prosa kelas="mt-3 text-[11px] leading-relaxed text-neutral-500">The starting values are examples, not forecasts. Taxes, fees and insurance are not included. This is arithmetic on your own numbers, not financial advice.</Prosa>
         </details>
       </Card>
     </>
