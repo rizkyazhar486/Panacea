@@ -43,10 +43,11 @@ import { routePick } from '../engine/atlas-stage/pickRoute'
 import { createPlaceMemory } from '../engine/atlas-stage/placeMemory'
 import type { CameraView } from '../engine/cameraViews'
 import type { AtlasCameraCommand, AtlasCameraReader, AtlasViewerComponent } from '../engine/atlas-stage/viewerContract'
-import { moleculeChoices, provenanceLine, specimenFor, type ScaleLevelId } from '../engine/scale/scaleLadder'
+import { moleculeChoices, provenanceLine, specimenFor, tissueChoices, type ScaleLevelId } from '../engine/scale/scaleLadder'
 import { REGION_SPECIMENS } from '../engine/scale/regionSpecimens'
 import { isRenalRegionStep, isRenalStructure, renalStepForLevel, RENAL_PATH, type RenalStep, type RenalStepId } from '../engine/scale/renalPath'
 import { RenalEmptyStage, RenalPathPanel, RenalPathStart } from './atlas-stage/RenalPathPanel'
+import { RenalNephronFtuStage } from './atlas-stage/RenalNephronFtuStage'
 import { AtlasExploreMenu, AtlasKeyFacts, AtlasKeys, AtlasNodeBar, AtlasNodeList, AtlasSearchDialog } from './atlas-stage/AtlasNodeShell'
 import { BODY_NODE_ID, atlasGraph, resolveNode, systemNodeId, type AtlasNode } from '../engine/atlas-graph/atlasGraph'
 import { explanationFor } from '../data/anatomyExplanations'
@@ -174,6 +175,7 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
   // Below the body: one level at a time, each a real specimen. 'body' is the atlas above.
   const [scale, setScale] = useState<ScaleLevelId>('body')
   const [moleculeChoice, setMoleculeChoice] = useState<string | null>(null)
+  const [tissueChoice, setTissueChoice] = useState<string | null>(null)
   const [hiddenClasses, setHiddenClasses] = useState<ReadonlySet<string>>(() => new Set())
   // Jalur ginjal: langkah yang terakhir dibuka, atau null bila jalur belum/tidak dibuka.
   const [renalStep, setRenalStep] = useState<RenalStepId | null>(null)
@@ -615,15 +617,18 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
   const resetButton = <CameraButton label="Reset to whole body" onPress={resetView}><ResetGlyph /></CameraButton>
   // Wilayah di dalam ginjal (korteks) atau celahnya (nefron): bukan tingkat skala, jadi dibaca dari langkah jalur.
   const regionStep = ScaleViewer && scale === 'body' && isRenalRegionStep(renalStep) ? RENAL_PATH.find((s) => s.id === renalStep) ?? null : null
+  const regionFtu = regionStep?.action.kind === 'ftu' ? regionStep : null
   const specimen = !ScaleViewer ? null
     : regionStep ? (regionStep.action.kind === 'spesimen' ? REGION_SPECIMENS[regionStep.action.specimen] ?? null : null)
-    : specimenFor(scale, selectedStructure?.cleanName ?? null, moleculeChoice)
+    : specimenFor(scale, selectedStructure?.cleanName ?? null, moleculeChoice, tissueChoice)
   const atomStyle = scale === 'atom' ? 'element' : 'chain'
   // Di jalur ginjal, tingkat tanpa spesimen ginjal tampil kosong dengan alasannya, bukan tubuh atau organ lain.
-  const renalGap = !ScaleViewer || specimen ? null : regionStep ?? (scale !== 'body' && renalSelected ? renalStepForLevel(scale) : null)
-  const choices = specimen && <ScaleChoices specimen={specimen} molecules={moleculeChoices(selectedStructure?.cleanName ?? null)} hiddenClasses={hiddenClasses} onToggleClass={toggleClass} onMolecule={setMoleculeChoice} />
+  const renalGap = !ScaleViewer || specimen || regionFtu ? null : regionStep ?? (scale !== 'body' && renalSelected ? renalStepForLevel(scale) : null)
+  const genericScaleGap = !ScaleViewer || specimen || regionFtu || renalGap || scale === 'body' ? null : (selectedStructure?.cleanName ?? 'This structure')
+  const availableTissues = scale === 'tissue' ? tissueChoices(selectedStructure?.cleanName ?? null) : []
+  const choices = specimen && <ScaleChoices specimen={specimen} molecules={moleculeChoices(selectedStructure?.cleanName ?? null)} tissues={availableTissues} hiddenClasses={hiddenClasses} onToggleClass={toggleClass} onMolecule={setMoleculeChoice} onTissue={setTissueChoice} />
   // The whole-body card says nothing about a specimen, and beside one it reads as its caption. An organ's own card stays.
-  const hideBodyCard = Boolean(specimen || renalGap) && node.id === BODY_NODE_ID
+  const hideBodyCard = Boolean(specimen || regionFtu || renalGap || genericScaleGap) && node.id === BODY_NODE_ID
   const wideClearance = hideBodyCard ? WIDE_CLEARANCE_NO_CARD : WIDE_CLEARANCE
   const clearance = isDesktop ? wideClearance : undefined
   // Below the body the stage shows the specimen: its legend where the region chips were, its source in the inspector.
@@ -641,6 +646,17 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
       inspectorHeader: <ScaleSource specimen={specimen} atomStyle={atomStyle} latestLab={latestLab} />,
       inspectorBody: renalPanel,
     }),
+    ...(regionFtu && {
+      nodeNav: null,
+      nodeFacts: null,
+      viewer: <RenalNephronFtuStage clearance={clearance} />,
+      rail: null,
+      regionChips: null,
+      referenceChip: <span data-scale-provenance style={{ display: 'block', fontSize: 11, color: TONE.dim, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Reference 2D FTU, not this body · Human (HuBMAP HRA v1.3) · CC BY 4.0</span>,
+      simulation: undefined,
+      inspectorHeader: null,
+      inspectorBody: renalPanel,
+    }),
     ...(renalGap && {
       viewer: <RenalEmptyStage step={renalGap} clearance={clearance} reason={isDesktop && !isSidePanelOpen} />,
       rail: null,
@@ -649,6 +665,19 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
       simulation: undefined,
       inspectorHeader: null,
       inspectorBody: renalPanel,
+    }),
+    ...(genericScaleGap && {
+      viewer: (
+        <div data-scale-empty={scale} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', padding: 24, textAlign: 'center', color: TONE.dim, gap: 8 }}>
+          <strong style={{ color: TONE.text, fontSize: 15 }}>No matched {scale} specimen for {genericScaleGap}</strong>
+          <span style={{ maxWidth: 420, fontSize: 12 }}>Panacea does not substitute unrelated organs, fetal placenta, or cancer cell lines for missing {scale}-level data. Choose another scale or clear the selection to inspect the general reference specimen.</span>
+        </div>
+      ),
+      rail: null,
+      regionChips: null,
+      referenceChip: <span data-scale-provenance style={{ display: 'block', fontSize: 11, color: TONE.dim }}>No matched {scale} specimen (fail-closed)</span>,
+      simulation: undefined,
+      inspectorHeader: null,
     }),
   }
 
@@ -660,7 +689,7 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
         caption={`${ATLAS_LAYERS.length} source layers · Z-Anatomy`}
         panelOpen={isSidePanelOpen}
         onTogglePanel={() => setIsSidePanelOpen((open) => !open)}
-        cameraButtons={specimen || renalGap ? resetButton : <>
+        cameraButtons={specimen || regionFtu || renalGap || genericScaleGap ? resetButton : <>
           <CameraButton label="Zoom in" onPress={() => sendCamera({ action: 'zoomIn' })}><span aria-hidden style={{ fontSize: 20, lineHeight: 1 }}>+</span></CameraButton>
           <CameraButton label="Zoom out" onPress={() => sendCamera({ action: 'zoomOut' })}><span aria-hidden style={{ fontSize: 20, lineHeight: 1 }}>−</span></CameraButton>
           <CameraButton label="Front view" onPress={() => sendCamera({ action: 'front' })}><span aria-hidden style={{ fontSize: 11, fontWeight: 800 }}>FRONT</span></CameraButton>
@@ -678,9 +707,9 @@ export function BodyExposureAtlasHome({ Viewer, sendCamera, ScaleViewer, latestL
       sheet={sheet}
       onSheet={setSheet}
       resetButton={resetButton}
-      depthWords={specimen ? choices : renalGap ? null : <DepthRail layers={ATLAS_LAYERS} depth={depth} labelled row onDepth={changeDepth} />}
-      depthBadge={!specimen && !renalGap && depthLayer && <DepthBadge layer={depthLayer} count={ATLAS_LAYERS.length} />}
-      peekTitle={specimen ? specimen.name : renalGap ? renalGap.label : selectedStructure ? <>{selectedStructure.cleanName}{selectedStructure.side && <span style={{ color: TONE.dim, fontWeight: 600 }}> · {selectedStructure.side}</span>}</> : node.id !== BODY_NODE_ID ? node.title : 'Tap any structure'}
+      depthWords={specimen ? choices : renalGap || genericScaleGap ? null : <DepthRail layers={ATLAS_LAYERS} depth={depth} labelled row onDepth={changeDepth} />}
+      depthBadge={!specimen && !renalGap && !genericScaleGap && depthLayer && <DepthBadge layer={depthLayer} count={ATLAS_LAYERS.length} />}
+      peekTitle={specimen ? specimen.name : renalGap ? renalGap.label : genericScaleGap ? `No ${scale} match` : selectedStructure ? <>{selectedStructure.cleanName}{selectedStructure.side && <span style={{ color: TONE.dim, fontWeight: 600 }}> · {selectedStructure.side}</span>}</> : node.id !== BODY_NODE_ID ? node.title : 'Tap any structure'}
       peekAction={!specimen && selectedStructure && (
         <button type="button" onClick={focusSelected} aria-label="Focus on this structure" className="as-focus as-fade" style={{ ...primaryButton, width: 'auto', minHeight: TOUCH, padding: '0 14px', flex: 'none' }}>Focus</button>
       )}

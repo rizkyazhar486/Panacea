@@ -10,6 +10,10 @@ import {
 } from '../../engine/scale/scaleLadder'
 import { classStyle } from '../../engine/scale/regionSpecimens'
 import { clinicalTests } from '../../engine/scale/clinicalLinks'
+import { ElementalBiophysicsPanel } from './ElementalBiophysicsPanel'
+import { ScientificScaleCard } from './ScientificScaleCard'
+import { MicroanatomyReferencePanel } from './MicroanatomyReferencePanel'
+import { systemForSpecimenId } from '../../multiscale/systemScaleRepresentations'
 import type { LatestLab } from '../../engine/scale/scaleViewerContract'
 import { TONE, TOUCH, eyebrow, glass, paragraph } from './stageTokens'
 
@@ -43,26 +47,44 @@ interface ScaleChoicesProps {
   specimen: ScaleSpecimen
   /** Molecule ids to offer, the selected structure's own proteins first (moleculeChoices). */
   molecules: readonly string[]
+  /** Optional tissue specimen variants when a structure holds a specialized receptor (e.g. Skin -> Meissner axons). */
+  tissues?: readonly string[]
   hiddenClasses: ReadonlySet<string>
   onToggleClass: (cls: string) => void
   onMolecule: (id: string) => void
+  onTissue?: (id: string) => void
 }
 
-export function ScaleChoices({ specimen, molecules, hiddenClasses, onToggleClass, onMolecule }: ScaleChoicesProps) {
+export function ScaleChoices({ specimen, molecules, tissues = [], hiddenClasses, onToggleClass, onMolecule, onTissue }: ScaleChoicesProps) {
   if (specimen.kind === 'mesh') {
     return (
-      <div role="group" aria-label="Show or hide" data-scale-legend style={{ display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none' }}>
-        {(specimen.classes ?? []).map((cls) => {
-          const style = classStyle(cls)
-          const on = !hiddenClasses.has(cls)
-          return (
-            <button key={cls} type="button" aria-pressed={on} onClick={() => onToggleClass(cls)} className="as-focus as-fade"
-              style={{ ...chip, background: on ? 'rgba(255,255,255,0.08)' : 'transparent', border: `1px solid ${on ? TONE.lineStrong : TONE.line}`, color: on ? TONE.text : TONE.faint }}>
-              <span aria-hidden style={{ width: 10, height: 10, borderRadius: 5, background: style?.color ?? '#bbb', opacity: on ? 1 : 0.35 }} />
-              {style?.label ?? cls}
-            </button>
-          )
-        })}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {tissues.length > 1 && onTissue && (
+          <div role="radiogroup" aria-label="Tissue specimen" data-scale-tissues style={{ display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none' }}>
+            {tissues.map((id) => {
+              const on = specimen.id === id
+              return (
+                <button key={id} type="button" role="radio" data-tissue={id} aria-checked={on} onClick={() => onTissue(id)} className="as-focus as-fade"
+                  style={{ ...chip, background: on ? 'rgba(0, 191, 99, 0.14)' : 'transparent', border: `1px solid ${on ? TONE.live : TONE.line}`, color: on ? TONE.liveText : TONE.dim }}>
+                  {SPECIMENS[id].name}
+                </button>
+              )
+            })}
+          </div>
+        )}
+        <div role="group" aria-label="Show or hide" data-scale-legend style={{ display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none' }}>
+          {(specimen.classes ?? []).map((cls) => {
+            const style = classStyle(cls)
+            const on = !hiddenClasses.has(cls)
+            return (
+              <button key={cls} type="button" aria-pressed={on} onClick={() => onToggleClass(cls)} className="as-focus as-fade"
+                style={{ ...chip, background: on ? 'rgba(255,255,255,0.08)' : 'transparent', border: `1px solid ${on ? TONE.lineStrong : TONE.line}`, color: on ? TONE.text : TONE.faint }}>
+                <span aria-hidden style={{ width: 10, height: 10, borderRadius: 5, background: style?.color ?? '#bbb', opacity: on ? 1 : 0.35 }} />
+                {style?.label ?? cls}
+              </button>
+            )
+          })}
+        </div>
       </div>
     )
   }
@@ -113,6 +135,11 @@ export function ScaleSource({ specimen, atomStyle, latestLab }: { specimen: Scal
         </p>
       )}
       <InTheClinic specimenId={specimen.id} latestLab={latestLab} />
+      <ElementalBiophysicsPanel key={`el-${specimen.id}`} specimenId={specimen.id} />
+      <ScientificScaleCard key={`sci-${specimen.id}`} specimenId={specimen.id} />
+      {systemForSpecimenId(specimen.id) && (
+        <MicroanatomyReferencePanel key={`micro-${specimen.id}`} system={systemForSpecimenId(specimen.id)!} />
+      )}
       <p style={{ ...paragraph, fontSize: 12 }}>Moving between levels is a link by meaning, not a zoom into this body. The specimen itself says nothing about any person.</p>
     </div>
   )
