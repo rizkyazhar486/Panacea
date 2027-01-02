@@ -1,0 +1,542 @@
+# Panacea LW-500 specification
+
+The 500 longevity, mindfulness, anti-aging, wealth and wellness capabilities requested on 2027-01-02, in the owner's own wording. Status, page and safety rules per item live in `ledgers/OPUS_LW500_LEDGER.json`.
+
+## How this fits the product as it is
+
+- **Four superpages stay as they are:** Home, Body, Clinical, For You (`src/lib/superPages.ts`). The request names a fourth page "Open 3D"; here that is the 3D body inside Body, so no route is added.
+- **For You stays separate from Clinical.** Items that need records live in Clinical.
+- **PM-1000 links are not filled in.** The PM-1000 ledger is not on `main` and lists 2 verified items, so most kernels the request expects to reuse do not exist yet. An item names the real file it uses once it is built.
+- **Evidence tiers are not guessed.** A tier is recorded with its source when an item is built.
+
+## When an item may be marked VERIFIED
+
+1. Its calculation is real, rejects missing or impossible input, and never fills in a value the person did not give.
+2. A screen on its superpage uses it.
+3. A test names the item and passes, including its safety rules.
+4. VERIFIED is an engineering status. Clinical use still needs a clinician's recorded review.
+
+## Safety rules
+
+| Rule | Meaning |
+|---|---|
+| `clock_uncertainty` | Shows the range and says it is a research marker, not a diagnosis |
+| `clinical_hard_stop` | Refuses when a stated contraindication applies |
+| `mental_crisis` | Shows local emergency help first when danger is stated |
+| `fiduciary_boundary` | Arithmetic on the person's own numbers; no product or investment advice |
+| `local_only` | Never leaves the device |
+
+## Longevity and healthspan (LW-001 to LW-100)
+
+- **LW-001 Multi-Clock Harmonizer**: Normalizes `DunedinPACE`, `PC GrimAge`, `GrimAge v2`, `PC PhenoAge`, and `SystemsAge` onto one timeline.
+- **LW-002 Epistemic Clock Uncertainty Band**: Renders confidence intervals and assay batch-effect warnings so clocks remain prognostic, not diagnostic.
+- **LW-003 Same-Clock Longitudinal Lock**: Enforces consistent clock methodology across repeat draws to prevent false biological-age swings.
+- **LW-004 Organ-Specific Aging Radar**: Computes separate biological ages for heart, brain, liver, kidney, immune, lung, and musculoskeletal systems.
+- **LW-005 3D Organ-Age Heatmap**: Projects organ-specific age acceleration onto the `BodyExposure` WebGPU 3D digital twin.
+- **LW-006 Pace-of-Aging Speedometer**: Tracks real-time aging velocity (years aged per chronological year) with intervention delta alerts.
+- **LW-007 PhenoAge Blood-Panel Estimator**: Calculates low-cost phenotypic biological age from standard CBC, CRP, albumin, creatinine, and glucose labs.
+- **LW-008 Multi-Omic Fusion Index**: Combines DNA methylation, proteomics, metabolomics, and clinical chemistry into a composite risk vector.
+- **LW-009 Shallow-Seq Cost Optimizer**: Recommends cost-effective shallow methylation testing schedules (`TIME-Seq` class) based on intervention cadence.
+- **LW-010 Remaining-Healthspan Projector**: Models disability-free years remaining using transcriptomic and functional inputs.
+- **LW-011 Pro-Aging Event Annotator**: Flags acute illness, surgery, travel, or bereavement on timelines to explain transient epigenetic spikes.
+- **LW-012 Lifestyle vs. Pharmacologic Attribution**: Separates clock shifts driven by diet/exercise from prescription longevity therapies.
+- **LW-013 Intrinsic Capacity Composite**: Tracks WHO intrinsic capacity (locomotion, vitality, cognition, psychology, sensory) alongside inflammatory aging.
+- **LW-014 Mobility-Decline Early Warning**: Detects preclinical gait-speed and balance drift correlated with accelerated epigenetic aging.
+- **LW-015 Inflammaging Index (`iAge`)**: Quantifies chronic low-grade cytokine burden (hs-CRP, IL-6, TNF-alpha, GlycA) over decades.
+- **LW-016 Telomere Attrition Context Engine**: Contextualizes leukocyte telomere length against percentile curves without overclaiming reversibility.
+- **LW-017 All-Cause Mortality Hazard Curve**: Translates $\text{VO}_2\text{ max}$, grip strength, ApoB, HbA1c, and blood pressure into modifiable hazard ratios.
+- **LW-018 Centenarian Decathlon Planner**: Reverse-engineers physical benchmarks needed at age 40–60 to stay independent at age 90–100.
+- **LW-019 Healthspan-Lifespan Gap Meter**: Quantifies and tracks compression of morbidity (narrowing years lived in poor health).
+- **LW-020 Genetic Risk Stratifier (PRS)**: Integrates polygenic risk scores (CAD, T2DM, Alzheimer's, breast/prostate cancer) into screening cadence.
+- **LW-021 APOE4 Precision Guardrail**: Adjusts lipid, sleep, alcohol, and omega-3 targets dynamically for APOE4 carriers.
+- **LW-022 Heritable Longevity Pedigree Tree**: Maps multi-generational family disease onset ages onto proactive screening triggers.
+- **LW-023 Counterfactual Aging Simulator**: Runs Monte Carlo "what-if" trajectories for quitting smoking, adding Zone 2, or lowering ApoB.
+- **LW-024 Longevity Evidence Grader**: Tags every protocol with live evidence tiers (RCT human, observational, preclinical, speculative).
+- **LW-025 N-of-1 Crossover Trial Runner**: Structures blinded or timed personal experiments with baseline, washout, and statistical significance testing.
+- **LW-026 $\text{VO}_2\text{ Max}$ Longevity Percentile Engine**: Ranks cardiorespiratory fitness by age/sex decile and projects mortality-risk drops.
+- **LW-027 ApoB & Lp(a) Lifetime Exposure Calculator**: Models cumulative atherogenic particle-years across decades to guide early prevention.
+- **LW-028 CAC & CTCA Plaque Visualizer**: Overlays coronary calcium scores and soft-plaque burden onto the 3D coronary tree.
+- **LW-029 Ambulatory BP Nocturnal Dipping Tracker**: Analyzes 24-hour blood pressure variability and non-dipping cardiovascular risk.
+- **LW-030 Endothelial Pulse-Wave Velocity Monitor**: Estimates arterial stiffness progression from wearable PPG and cuff tonometry.
+- **LW-031 Continuous Glucose Glycemic-Variability Engine**: Scores time-in-tight-range (70–110 mg/dL), MAGE, and postprandial excursions.
+- **LW-032 HOMA-IR & Fasting Insulin Early Detector**: Flags hyperinsulinemia 5–10 years before HbA1c crosses prediabetic thresholds.
+- **LW-033 Metabolic Flexibility Switch Analyzer**: Tracks fat-oxidation vs. carbohydrate-oxidation transition via RQ, lactate, or fasting ketones.
+- **LW-034 Visceral Adipose Tissue (VAT) 3D Tracker**: Maps DEXA/MRI visceral fat volume onto the abdominal 3D twin.
+- **LW-035 Appendicular Lean Mass (ALMI) Shield**: Monitors skeletal muscle mass index against sarcopenia cutoff thresholds.
+- **LW-036 Bone Mineral Density (DEXA) Trajectory**: Tracks femoral neck and lumbar T-scores with osteogenic loading recommendations.
+- **LW-037 Grip-Strength & Hang-Time Benchmark**: Logs bilateral dynamometer symmetry as a high-signal frailty and mortality proxy.
+- **LW-038 Sit-to-Rise & Single-Leg Balance Scorer**: Uses smartphone pose estimation to score musculoskeletal agility and fall resistance.
+- **LW-039 Gait-Speed & Stride-Symmetry Sentinel**: Passively detects subtle walking-speed drops via phone/watch accelerometry.
+- **LW-040 Pulmonary Reserve (`FEV1`/`FVC`) Tracker**: Tracks lung capacity decline curves to preserve respiratory reserve into late life.
+- **LW-041 Renal eGFR Cystatin-C Slope Monitor**: Uses Cystatin-C alongside creatinine to catch early kidney filtration decline in muscular users.
+- **LW-042 Hepatic Fibrosis & MASLD Risk Engine**: Computes FIB-4, liver enzyme trends, and ultrasound elastography scores.
+- **LW-043 Thyroid & Endocrine Axis Longitudinal Panel**: Tracks Free T3/T4, TSH, cortisol rhythm, DHEA-S, and sex-hormone curves.
+- **LW-044 Women's Perimenopause & Healthspan Engine**: Models hormonal transition effects on bone, lipids, cognition, and cardiometabolic risk.
+- **LW-045 Male Andropause & Vascular Sentinel**: Correlates free testosterone, SHBG, sleep apnea risk, and endothelial function.
+- **LW-046 Uric Acid & Gout-Metabolic Linker**: Tracks serum uric acid as a dual driver of joint flares and endothelial oxidative stress.
+- **LW-047 Homocysteine & Methylation Cofactor Engine**: Links homocysteine levels with folate, B12, B6, and MTHFR status.
+- **LW-048 Iron-Overload & Ferritin Longevity Guard**: Monitors ferritin and transferrin saturation to avoid both anemia and oxidative iron excess.
+- **LW-049 Omega-3 Index & Erythrocyte Fatty-Acid Tracker**: Tracks EPA/DHA red-blood-cell percentage against cognitive and cardiac targets.
+- **LW-050 Micronutrient Optimal-Range Overlay**: Compares lab values against longevity-optimal quartiles rather than broad diseased-population ranges.
+- **LW-051 Personalized Cancer-Screening Scheduler**: Dynamically schedules colonoscopy, mammography, low-dose CT, Pap/HPV, and PSA by risk profile.
+- **LW-052 Multi-Cancer Early Detection (MCED) Vault**: Stores liquid biopsy (ctDNA) results with false-positive/negative Bayes interpretation.
+- **LW-053 Whole-Body MRI Incidentaloma Triage**: Organizes serial whole-body MRI findings into benign watchlists vs. urgent follow-ups.
+- **LW-054 Serial Dermoscopy Lesion Tracker**: Uses guided macro photos to track mole asymmetry, border, color, and diameter changes over years.
+- **LW-055 Neuro-Degeneration Biomarker Hub**: Tracks plasma p-tau217, NfL, and GFAP trends alongside cognitive baselines.
+- **LW-056 Retinal Vascular Micro-Aging Scanner**: Ingests OCT and fundus scans to assess microvascular and neuro-retinal biological age.
+- **LW-057 Presbycusis & High-Frequency Hearing Tracker**: Monitors annual audiograms because untreated hearing loss accelerates dementia risk.
+- **LW-058 Olfactory Threshold Sentinel**: Logs periodic smell-identification tests as an ultra-early neurodegenerative screening signal.
+- **LW-059 Oral-Systemic Periodontal Risk Linker**: Connects periodontal inflammation and dental checkups to cardiovascular and Alzheimer's risk.
+- **LW-060 Gut Microbiome Diversity & SCFA Engine**: Tracks alpha diversity, butyrate producers, and barrier-integrity markers across stool tests.
+- **LW-061 Vaccine & Immunosenescence Scheduler**: Manages adult boosters (shingles, RSV, pneumococcal, flu) calibrated to immune aging.
+- **LW-062 Sleep-Apnea & Nocturnal Hypoxemia Screener**: Flags nocturnal SpO2 desaturations and snoring acoustics warranting polysomnography.
+- **LW-063 Environmental Toxin & Heavy-Metal Log**: Tracks blood lead, mercury, arsenic, PFAS, and air-quality PM2.5 cumulative exposure.
+- **LW-064 Jakarta/Urban Air-Quality Lung-Load Calculator**: Converts local AQI/PM2.5 hours into equivalent cigarette-years and HEPA/mask alerts.
+- **LW-065 Radiation Cumulative-Dose Ledger**: Tallies lifetime medical imaging millisieverts (CT, X-ray, DEXA) and high-altitude flight doses.
+- **LW-066 Occupational Hazard & Shift-Work Compensator**: Generates circadian and cardiometabolic counter-protocols for night-shift workers.
+- **LW-067 Travel Jet-Lag & Thrombosis Shield**: Automates light, melatonin, hydration, and movement protocols for long-haul flights.
+- **LW-068 Microplastic & Endocrine-Disruptor Audit**: Identifies high-exposure food packaging, cookware, and receipt habits with practical swaps.
+- **LW-069 Sun-UV vs. Vitamin D Synthesizer**: Balances UV index exposure for cutaneous Vitamin D against photoaging and melanoma risk.
+- **LW-070 Water-Quality & Mineral Balance Checker**: Tracks local drinking water hardness, fluoride, heavy metals, and filtration maintenance.
+- **LW-071 Radon & Indoor VOC Air-Sensor Bridge**: Ingests home CO2, PM2.5, VOC, and humidity telemetry into respiratory longevity scores.
+- **LW-072 Antimicrobial Stewardship Ledger**: Tracks lifetime antibiotic courses and schedules targeted post-course microbiome restoration.
+- **LW-073 Polypharmacy Deprescribing Advisor**: Flags redundant medications and anticholinergic burden scores linked to cognitive decline.
+- **LW-074 Geroprotector Eligibility Screener**: Evaluates clinical suitability and contraindications for physician-guided metformin, statins, SGLT2i, or GLP-1s.
+- **LW-075 Longevity Physician Handoff Brief**: Exports a 1-page FHIR R4 / SATUSEHAT-compliant longitudinal summary for specialist consults.
+- **LW-076 Quarterly Biomarker Cadence Engine**: Auto-generates optimal lab-draw calendars eliminating redundant tests and minimizing blood volume.
+- **LW-077 Fasted Pre-Lab Preparation Checklist**: Guides hydration, caffeine, exercise pause, and supplement washout 48 hours before blood draws.
+- **LW-078 Lab-Unit & Assay Harmonizer**: Auto-converts SI vs. US units and flags reference-range shifts when switching laboratories.
+- **LW-079 OCR Longitudinal Lab Importer**: Extracts historical paper/PDF hospital labs into structured FHIR Observations with human verification.
+- **LW-080 Anomaly & Delta-Check Verifier**: Detects probable lab errors (hemolyzed potassium, sample mix-up) before triggering alarm states.
+- **LW-081 Longevity Protocol Version Control**: Git-style diffing of supplement, drug, and training stacks across every quarter of life.
+- **LW-082 Stack Synergy & Antagonism Matrix**: Detects nutrient-drug and supplement-supplement interactions (e.g., zinc-copper, statin-CoQ10).
+- **LW-083 Minimum Effective Dose (MED) Optimizer**: Finds the smallest lifestyle or pharmacologic input yielding 80% of the longevity return.
+- **LW-084 Longevity ROI Prioritizer**: Ranks interventions by expected QALYs gained per hour and dollar invested, cutting low-yield hype.
+- **LW-085 Fall-Risk Home-Safety Audit**: Guides lighting, grab-bar, rug, and stair upgrades to protect independence for aging users.
+- **LW-086 Wearable Ring & Watch Fall-Emergency Bridge**: Integrates real-time fall detection and SOS routing to family caregivers and EMS.
+- **LW-087 Elderly One-Tap Guardian Interface**: Switches PanaceaMed OS into an ultra-simple, high-contrast mode for older family members.
+- **LW-088 Multi-Generational Family Longevity Hub**: Lets adult children monitor consented vitality trends of aging parents in one dashboard.
+- **LW-089 Advance Care & Longevity Directive Vault**: Stores encrypted DNR, healthcare proxy, and resuscitation preferences for emergency access.
+- **LW-090 Post-Hospitalization Recovery Accelerator**: Tracks step-count, protein, and delirium prevention metrics after hospital discharge.
+- **LW-091 Surgical Prehabilitation Engine**: Builds 6-week pre-op strength, nutrition, and anemia-correction protocols to cut surgical complications.
+- **LW-092 Rural 3T Offline Longevity Protocol Pack**: Runs core cardiovascular, metabolic, and preventive calculators completely offline with delta sync.
+- **LW-093 Bahasa Indonesia & Regional Longevity Localization**: Translates clinical longevity terms into culturally relevant local diet and habit equivalents.
+- **LW-094 Seasonal & Monsoon Healthspan Adapter**: Adjusts outdoor cardio, vector-borne disease alerts, and indoor humidity protocols seasonally.
+- **LW-095 Biobank & Sample Storage Tracker**: Catalogs stored cord blood, stem cells, frozen serum, or DNA sequencing files with retrieval keys.
+- **LW-096 Clinical Trial Eligibility Matcher**: Matches user biomarker and genetic profiles against active Phase II/III longevity and prevention trials.
+- **LW-097 Longevity Cohort Anonymized Benchmarking**: Compares biomarkers against age-matched peers using differential privacy without exposing raw data.
+- **LW-098 Digital Twin Heritage Archive**: Exports an anonymized, inheritable physiological risk model so future generations inherit preventive wisdom.
+- **LW-099 Hippocratic Longevity Safety Gate**: Hard-blocks unproven extreme regimens (unmonitored peptides, dangerous fasting) with clinical explanations.
+- **LW-100 Annual Century-Review Dossier**: Generates a year-end biological-age, functional-reserve, and next-year strategy report.
+
+## Mindfulness and cognition (LW-101 to LW-200)
+
+- **LW-101 Real-Time HRV Resonance Breath Pacer**: Dynamically tunes inhale/exhale ratios to each user's exact resonant frequency (typically 4.5–6.5 breaths/min).
+- **LW-102 Physiological Sigh Instant De-Escalator**: One-tap 90-second double-inhale, extended-exhale guided protocol for acute sympathetic spikes.
+- **LW-103 Vagal-Tone Longitudinal Tracker**: Maps nocturnal RMSSD and respiratory sinus arrhythmia trends as autonomic resilience markers.
+- **LW-104 Sympathetic-Parasympathetic Balance HUD**: Visualizes autonomic shift live on the 3D `BodyExposure` vagus nerve and heart model.
+- **LW-105 Micro-Stress Acoustic & Typing Sentinel**: Optional on-device voice-prosody and cadence check flagging rising tension before burnout hits.
+- **LW-106 Box-Breathing Tactical Calm Engine**: Audio-haptic 4-4-4-4 pacing designed for high-stakes clinical, executive, or emergency shifts.
+- **LW-107 Non-Sleep Deep Rest (NSDR) Library**: Structured 10- to 20-minute Yoga Nidra and body-scan sessions for mid-day dopamine and memory reset.
+- **LW-108 CO2 Tolerance & BOLT Score Trainer**: Tracks breath-hold tolerance and delivers gentle nasal-breathing drills to reduce air-hunger anxiety.
+- **LW-109 Interoceptive Accuracy Trainer**: Heartbeat-counting biofeedback games that sharpen awareness of internal bodily signals.
+- **LW-110 Somatic Tension Body-Map Logger**: Lets users tap 3D anatomical regions (jaw, trapezius, gut) to correlate physical tension with stressors.
+- **LW-111 Progressive Muscle Relaxation (PMR) Sequencer**: Guides systematic contract-release cycles synced to heart-rate deceleration.
+- **LW-112 Bilateral Stimulation Calming Audio**: Gentle alternating left-right auditory/haptic tones for down-regulating hyperarousal.
+- **LW-113 Cold-Face Dive-Reflex Protocol**: Guided 30-second cold-water facial immersion instructions for rapid vagal heart-rate slowing.
+- **LW-114 Panic-Loop Grounding Mode**: Zero-clutter 5-4-3-2-1 sensory anchor screen with slow pulsing light for acute distress episodes.
+- **LW-115 Cortisol Awakening Response (CAR) Alignment**: Matches morning light, breath, and delayed caffeine to stabilize morning stress curves.
+- **LW-116 Evening Down-Regulation Transition Ritual**: Automated 45-minute sunset wind-down shifting device acoustics, UI warmth, and breath cadence.
+- **LW-117 Wearable-Triggered Stress Micro-Breaks**: Fires a silent 60-second haptic breath cue when HR exceeds resting baseline without movement.
+- **LW-118 Electrodermal Activity (EDA) Trigger Mapper**: Pairs galvanic skin response spikes with calendar events to expose hidden stress sources.
+- **LW-119 Heart-Rate Recovery (HRR) Stress Test**: Measures how quickly heart rate normalizes after mental arithmetic or emotional stressors.
+- **LW-120 Thermal Biofeedback Hand-Warming Trainer**: Uses wearable skin-temperature sensors to teach peripheral vasodilation relaxation.
+- **LW-121 Posture-Breathing Diaphragm Coach**: Flags thoracic shallow breathing and slumped posture during desk work.
+- **LW-122 Commute Decompression Audio**: Adapts calming breath/reflection sessions to real-time Jakarta/urban traffic duration.
+- **LW-123 Pre-Sleep Cognitive Offload Dump**: Captures intrusive midnight thoughts via voice-to-structured-tasks so the mind releases rumination.
+- **LW-124 Autonomic Burnout Early-Warning Score**: Combines multi-week HRV suppression, resting HR drift, and mood flatness into a burnout index.
+- **LW-125 Safe-State Somatic Anchor Builder**: Trains repeatable physical/olfactory/auditory cues conditioned to verified calm HRV states.
+- **LW-126 Adaptive Meditation Curriculum**: Routes users across Vipassana, Samatha, Metta, open-monitoring, or secular mindfulness by temperament.
+- **LW-127 Trauma-Informed Practice Safeguards**: Offers eyes-open, movement-based, and external-anchor mindfulness options for users uncomfortable with silent stillness.
+- **LW-128 Attention-Span Baseline & Recovery Tracker**: Measures sustained-focus duration and tracks gains from daily contemplative training.
+- **LW-129 Mind-Wandering Recovery Counter**: Simple haptic-tap counter during meditation celebrating every moment of noticing and returning attention.
+- **LW-130 Binaural & Isochronic Focus Soundscapes**: Science-informed brown noise, pink noise, and rhythmic acoustic beds tuned for flow states.
+- **LW-131 Walking Meditation Cadence Guide**: Synchronizes footsteps, nasal breath, and peripheral visual awareness during outdoor walks.
+- **LW-132 Mindful Eating Pacing Companion**: Gentle meal-duration and chew-awareness cues linking satiety hormones to slower eating.
+- **LW-133 Visual-Focus & Panoramic-Gaze Alternator**: Guides focal-vision work sprints followed by wide-horizon gaze shifts to release ocular/mental strain.
+- **LW-134 Micro-Meditation Habit Stacker**: Attaches 2-minute mindfulness pauses to existing triggers (coffee brew, elevator ride, hand washing).
+- **LW-135 Loving-Kindness (Metta) Social Warmth Lab**: Structured compassion drills tracked alongside loneliness and prosocial mood markers.
+- **LW-136 Gratitude Specificity Journal**: Prompts concrete, novel gratitude entries (avoiding repetitive cliches) to sustain hedonic adaptation resistance.
+- **LW-137 Spiritual & Cultural Contemplation Mode**: Respectfully supports prayer reflection, dhikr/zikir pacing, stoic reflection, or secular awe practices.
+- **LW-138 Nature-Awe Dose Prescriber**: Logs green-space and blue-space exposure minutes (targeting 120 min/week) correlated with cortisol reduction.
+- **LW-139 Digital Sabbath & Dopamine Detox Scheduler**: Plans low-stimulation blocks with clear phone-free rules and rebound-craving coaching.
+- **LW-140 Silent Retreat Prep & Integration Planner**: Guides preparation before and gradual re-entry after multi-day silent retreats.
+- **LW-141 EEG Headband Meditation Bridge**: Connects consumer EEG headbands (Muse/OpenBCI) to visualize alpha/theta stability offline.
+- **LW-142 Contemplative Consistency Without Streak Shame**: Uses rolling 14-day stability metrics instead of punishing streak resets that cause drop-off.
+- **LW-143 Micro-Awe Photo & Sensory Vault**: Curates personal moments of wonder to counter negativity bias during stressful weeks.
+- **LW-144 Single-Tasking Sanctuary Timer**: Locks notifications and measures context-switching frequency during deep creative blocks.
+- **LW-145 Active-Listening Presence Coach**: Pre-meeting 30-second centering prompt to improve relational presence with patients, family, or teams.
+- **LW-146 Death-Awareness & Memento Mori Perspective**: Grounded stoic mortality reflection prompts calibrated to clarify life priorities without morbidity.
+- **LW-147 Ego-Depletion & Decision-Fatigue Meter**: Tracks daily high-stakes decisions and recommends simplification when cognitive reserve dips.
+- **LW-148 Boredom-Tolerance Creativity Incubator**: Schedules intentional 10-minute zero-input walks to activate the default-mode network for insight.
+- **LW-149 Pre-Performance Mental Rehearsal Studio**: Guided motor and clinical visualization scripts for surgeries, exams, sports, or public speaking.
+- **LW-150 Mindful Transition Gateways**: Creates 60-second psychological airlocks between work mode, family mode, and rest mode.
+- **LW-151 Granular Emotion Wheel Logger**: Expands "stressed/bad" into precise emotional granularity, proven to lower amygdala reactivity.
+- **LW-152 Cognitive Distortion Spotter (CBT)**: Gently helps users reframe catastrophizing, all-or-nothing thinking, and mind-reading in journal entries.
+- **LW-153 ACT Values-Alignment Compass**: Compares weekly calendar hours against stated core life values to surface silent misalignment.
+- **LW-154 Rumination Circuit-Breaker**: Detects repetitive negative journal loops and shifts the user into concrete problem-solving or somatic action.
+- **LW-155 Psychological Flexibility Scorecard**: Tracks acceptance, defusion, and committed action across difficult life transitions.
+- **LW-156 Anger & Irritability Precursor Tracker**: Correlates short-fuse episodes with sleep debt, hypoglycemia, caffeine, and workload.
+- **LW-157 Imposter-Syndrome & Status-Anxiety Reframer**: Separates intrinsic worth and steadiness from external credential/prestige chasing.
+- **LW-158 Grief & Life-Transition Companion**: Paced, compassionate reflection structure for loss, relocation, or career pivots.
+- **LW-159 Boundary-Setting Script Sandbox**: Practices clear, empathetic "no" scripts to protect cognitive bandwidth and prevent resentment.
+- **LW-160 Relational Attachment & Repair Journal**: Tracks recurring conflict triggers and structured post-argument repair conversations.
+- **LW-161 Social-Battery & Connection Balance Meter**: Balances solitude recovery with high-quality in-person social bonding (a top longevity predictor).
+- **LW-162 Loneliness Biomarker Bridge**: Connects subjective social-isolation scores with sleep fragmentation and inflammatory risk alerts.
+- **LW-163 Compassion-Fatigue Shield for Clinicians**: Tailored emotional-decompression protocol after difficult patient cases or night shifts.
+- **LW-164 Fear-Setting (Stoic Pre-Mortem) Worksheet**: Defines worst-case scenarios, prevention steps, and repair plans to dissolve paralysis.
+- **LW-165 Self-Compassion Counter-Critic Engine**: Converts harsh inner-critic statements into objective, peer-level coaching language.
+- **LW-166 Post-Failure Learning Extractor**: Turns setbacks into structured root-cause lessons without emotional spiraling.
+- **LW-167 Envying & Social-Comparison Detox**: Audits social-media triggers that spike inadequacy and substitutes real-world skill metrics.
+- **LW-168 Play & Curiosity Quota Tracker**: Schedules non-monetized hobbies and playful exploration to protect adult neuroplasticity.
+- **LW-169 Purpose & Ikigai Longitudinal Pulse**: Quarterly check-in on meaning, mastery, and contribution—linked directly to lower mortality.
+- **LW-170 Therapy Session Prep & Continuity Binder**: Summarizes mood trends, triggers, and homework cleanly for licensed psychologists/psychiatrists.
+- **LW-171 Validated Mental-Health Screener Suite**: Periodically administers PHQ-9, GAD-7, ISI, and PSS-10 with clear longitudinal curves.
+- **LW-172 Crisis & Safety Escalation Protocol**: Instant, non-judgmental routing to verified local emergency helplines and trusted contacts when severe distress is detected.
+- **LW-173 Emotional Contagion & Environment Audit**: Maps which environments, meetings, and news feeds reliably drain or restore mood.
+- **LW-174 Forgiveness & Resentment Release Protocol**: Structured multi-week reflective framework to lower chronic sympathetic rumination.
+- **LW-175 Weekly Emotional Weather Forecast**: Predicts vulnerable stress windows from upcoming calendar load and sleep debt.
+- **LW-176 Biometric-Calendar Focus Sync**: Auto-blocks peak cognitive calendar slots using circadian alertness and HRV recovery data.
+- **LW-177 Ultradian 90-Minute Work-Rest Orchestrator**: Aligns deep work sprints with natural 90-minute basic rest-activity cycles (BRAC).
+- **LW-178 Reaction-Time & Psychomotor Vigilance Test**: 2-minute daily tap test quantifying true cognitive sharpness vs. subjective fatigue.
+- **LW-179 Working-Memory & Dual-N-Back Benchmark**: Tracks executive function longitudinally across sleep, diet, and aging interventions.
+- **LW-180 Processing-Speed & Trail-Making Tracker**: Digital cognitive battery detecting early executive slowing decades before clinical dementia.
+- **LW-181 Cognitive Reserve Builder**: Prescribes novel skill acquisition (new language, instrument, complex motor sport) to build synaptic density.
+- **LW-182 Spaced-Repetition Memory Consolidation Bridge**: Schedules review sessions right before sleep to leverage slow-wave memory consolidation.
+- **LW-183 BDNF Neuroplasticity Protocol Tracker**: Combines high-intensity intervals, sauna, omega-3s, and novel learning to maximize BDNF windows.
+- **LW-184 Brain-Fog Root-Cause Differential**: Correlates foggy days with sleep architecture, glycemic swings, hydration, allergens, and iron/B12.
+- **LW-185 Caffeine Half-Life & Adenosine Clearance Curve**: Models real-time circulating caffeine milligrams to protect deep sleep and afternoon clarity.
+- **LW-186 Nootropic Evidence & Safety Evaluator**: Audits cognitive supplements (creatine, L-theanine, citicoline, lion's mane) for evidence and interactions.
+- **LW-187 Eye-Strain & 20-20-20 Blink-Rate Protector**: Prevents digital asthenopia and tension headaches during heavy coding or clinical screen days.
+- **LW-188 Blue-Light Spectral Circadian Manager**: Schedules morning bright-light exposure and evening melanopic-lux reduction.
+- **LW-189 Acoustic Environment & Noise-Pollution Shield**: Tracks decibel exposure that elevates cortisol and degrades working memory.
+- **LW-190 Attention-Residue Clearing Ritual**: 2-minute structured shutdown log between projects to eliminate cognitive drag.
+- **LW-191 Bilingual & Multilingual Cognitive-Gym**: Leverages code-switching exercises shown to delay cognitive decline.
+- **LW-192 Creative-Insight Capture & Incubation Log**: Links morning hypnopompic ideas and shower thoughts directly to a searchable personal graph.
+- **LW-193 Reading-Depth & Long-Form Focus Trainer**: Rebuilds deep linear-reading endurance eroded by short-form algorithmic feeds.
+- **LW-194 Information-Diet Signal-to-Noise Filter**: Audits daily media consumption hours against measurable mood and productivity impact.
+- **LW-195 Neuro-Nutrition Mind-Diet Scorer**: Tracks daily MIND-diet neuroprotective foods (berries, leafy greens, fatty fish, olive oil, nuts).
+- **LW-196 Glymphatic Clearance Sleep Optimizer**: Prioritizes deep slow-wave sleep and side-sleeping posture habits linked to brain waste clearance.
+- **LW-197 Concussion & Head-Impact Longitudinal Log**: Records lifetime sports/accident head impacts with symptom tracking and neuro-check triggers.
+- **LW-198 Women's Brain-Health & Neuro-Endocrine Tracker**: Tracks perimenopausal brain fog, migraine cycles, and neuroprotective lifestyle buffers.
+- **LW-199 Cognitive-Bias Decision Journal**: Logs major life/career decisions alongside physiological state (hungry, tired, stressed) to expose bias patterns.
+- **LW-200 Annual Neuro-Sovereignty Audit**: Synthesizes cognitive test trends, stress resilience, sleep quality, and attention freedom into one yearly blueprint.
+
+## Anti-aging (LW-201 to LW-300)
+
+- **LW-201 Twelve Hallmarks of Aging Dashboard**: Maps user biomarkers and habits directly onto all 12 biological hallmarks of aging.
+- **LW-202 Autophagy & Fasting-Mimicking Tracker**: Models glycogen depletion and autophagy-window probability across intermittent and periodic fasts.
+- **LW-203 mTOR / AMPK Nutrient-Sensing Balancer**: Balances anabolic mTOR muscle-building days with catabolic AMPK cellular-cleanup cycles.
+- **LW-204 NAD+ Precursor & Salvage-Pathway Log**: Tracks NR/NMN/niacinamide protocols alongside whole-blood NAD+ assays and methylation support.
+- **LW-205 Senescence & Senolytic Evidence Monitor**: Tracks intermittent fisetin/quercetin trials while flagging inconsistent human epigenetic-clock responses.
+- **LW-206 SASP Inflammatory-Signature Tracker**: Monitors senescence-associated secretory phenotype proxies (IL-6, MCP-1, hs-CRP) over time.
+- **LW-207 Mitochondrial Biogenesis & Dynamics Engine**: Correlates Zone 2 volume, lactate clearance, Urolithin A, and cold/heat stress on mitochondrial output.
+- **LW-208 Oxidative-Stress & Antioxidant Balance**: Tracks 8-OHdG, GGT, glutathione, and uric acid without blunting beneficial exercise hormesis.
+- **LW-209 Advanced Glycation End-Products (AGEs) Guard**: Scores dietary AGE load (charring/frying) alongside HbA1c and skin autofluorescence.
+- **LW-210 Proteostasis & Heat-Shock Protein Stimulator**: Schedules sauna thermal-stress protocols targeting HSP70/HSP90 protein-folding resilience.
+- **LW-211 Stem-Cell Exhaustion Protective Index**: Tracks hematopoietic CBC stability (RDW, MCV, lymphocyte-to-neutrophil ratio) as aging proxies.
+- **LW-212 RDW (Red Cell Distribution Width) Sentinel**: Flags subtle RDW creeps—one of the strongest low-cost predictors of biological aging.
+- **LW-213 Neutrophil-to-Lymphocyte Ratio (NLR) Tracker**: Monitors innate vs. adaptive immune balance across infections and recovery.
+- **LW-214 Immunosenescence & Thymic-Reserve Guide**: Tracks naive vs. memory T-cell markers (when available) alongside zinc, sleep, and exercise.
+- **LW-215 Gut-Barrier & Endotoxemia (LPS) Protector**: Connects fiber diversity, polyphenol load, and zonulin/calprotectin labs to systemic inflammaging.
+- **LW-216 Circadian Clock-Gene Alignment Score**: Aligns feeding, light, and temperature rhythms to stabilize peripheral organ `BMAL1`/`CLOCK` expression.
+- **LW-217 Epigenetic Drift Methyl-Donor Auditor**: Ensures balanced choline, betaine, folate, and B12 intake supporting stable DNA methylation.
+- **LW-218 DNA-Damage & UV/Toxin Repair Support**: Tracks carcinogen exposure reduction and cruciferous sulforaphane/Nrf2 activation habits.
+- **LW-219 Klotho & Longevity-Protein Literature Radar**: Curates peer-reviewed breakthroughs in Klotho, partial reprogramming, and plasma proteomics.
+- **LW-220 GlycanAge IgG Glycosylation Integrator**: Ingests IgG glycan profiles to quantify immune-system biological aging independently of DNAm.
+- **LW-221 Proteomic Aging-Clock Connector**: Ready-to-ingest schema for SomaScan/Olink organ-specific plasma proteome aging scores.
+- **LW-222 Metabolomic Aging Signature Vault**: Tracks amino-acid, acylcarnitine, and lipidomic shifts linked to cellular aging.
+- **LW-223 Hormesis Dose-Response Curve**: Ensures cold plunge, sauna, fasting, and HIIT stay in the adaptive sweet spot rather than overtraining.
+- **LW-224 Post-Infection Epigenetic Recovery Protocol**: Guides targeted anti-inflammatory and sleep recovery after viral illnesses to reverse biological-age spikes.
+- **LW-225 Cellular-Aging 3D Twin Overlay**: Visualizes vascular, dermal, mitochondrial, and musculoskeletal aging layers directly in `Open 3D`.
+- **LW-226 Standardized Facial-Aging Longitudinal Twin**: Captures lighting-calibrated front/profile photos to measure objective skin texture and laxity changes.
+- **LW-227 UV Photoaging Cumulative Budget**: Tracks daily UV index, SPF reapplication windows, and UVA/PA++++ protection compliance.
+- **LW-228 Retinoid Tolerance & Titration Scheduler**: Guides evidence-based tretinoin/adapalene/retinal ramp-up while preventing skin-barrier dermatitis.
+- **LW-229 Skin-Barrier & TEWL Protection Tracker**: Balances active exfoliants (AHA/BHA) with ceramide, niacinamide, and humidity recovery nights.
+- **LW-230 Collagen-Synthesis Cofactor Optimizer**: Coordinates Vitamin C, glycine/proline, hydrolyzed collagen peptides, and mechanical load timing.
+- **LW-231 Dermal Glycation & Sugar-Sag Monitor**: Correlates high-glycemic spikes with skin inflammation, acne flares, and elastin crosslinking.
+- **LW-232 Red-Light / Near-Infrared Photobiomodulation Log**: Tracks wavelength (630–660nm, 810–850nm), irradiance, distance, and total Joules/cm2 dose.
+- **LW-233 Tropical-Climate Skincare Adapter**: Calibrates humectants, sebum control, and sweat-resistant sunscreen for high-humidity equatorial climates.
+- **LW-234 Hair-Follicle Density & Alopecia Tracker**: Standardized scalp-crown/hairline photography tracking shedding, ferritin, thyroid, and evidence-based topicals.
+- **LW-235 Nail-Bed & Micro-Circulation Signifier**: Logs nail ridging, brittleness, and capillary refill changes tied to micronutrient or vascular status.
+- **LW-236 Neck, Hand & Decollete Photoaging Guard**: Extends SPF and retinoid reminders to high-exposure areas that reveal biological age early.
+- **LW-237 Periorbital Micro-Aging & Sleep-Puffiness Log**: Links dark circles and eye-area edema to sodium, allergy burden, and sleep position.
+- **LW-238 Sleep-Wrinkle & Pillow-Friction Advisor**: Tracks side-sleep facial compression habits alongside airway/snoring trade-offs.
+- **LW-239 Oral-Facial Bone & Dental-Arch Preservation**: Connects orthodontic stability, bruxism night-guards, and gum health to lower-face structural aging.
+- **LW-240 Aesthetic Procedure Ledger & Safety Log**: Records dermatologist lasers, microneedling, peels, or injectables with downtime and complication checks.
+- **LW-241 Skincare Ingredient Conflict Checker**: Prevents stacking incompatible actives (e.g., benzoyl peroxide degrading tretinoin or over-exfoliation).
+- **LW-242 Post-Inflammatory Hyperpigmentation (PIH) Protocol**: Tailored melanin-safe brightening schedules (azelaic acid, tranexamic acid, tinted iron-oxide SPF) for Fitzpatrick III–VI skin.
+- **LW-243 Sweat-Microbiome & Post-Workout Skin Care**: Prevents exercise-induced folliculitis and barrier disruption after intense gym/sauna sessions.
+- **LW-244 Lip & Mucosa Photoprotection Reminder**: Flags high-UV outdoor sessions requiring SPF lip protection against actinic cheilitis.
+- **LW-245 Indoor Air-Conditioning Hydration Compensator**: Adjusts skin moisturizer occlusion and hydration when spending 10+ hours in dry AC offices.
+- **LW-246 Cosmetic Product Hype vs. Evidence Scorer**: Scores skincare formulations by peer-reviewed active concentrations rather than marketing claims.
+- **LW-247 Facial Posture & Cervical Alignment Coach**: Addresses forward-head "tech neck" accelerating platysmal banding and cervical disc aging.
+- **LW-248 Wound-Healing Velocity Tracker**: Logs minor cut/abrasion closure speed as a real-world tissue-regeneration benchmark.
+- **LW-249 Scar-Remodeling Timeline Guide**: Schedules silicone sheeting, sun avoidance, and massage windows across the 12-month collagen remodeling arc.
+- **LW-250 Aesthetic-Internal Health Mirror**: Links sudden skin dullness, hair shedding, or brittle nails directly back to internal labs (iron, zinc, thyroid, sleep).
+- **LW-251 Cartilage-Preservation Load Calculator**: Balances joint-nourishing cyclic compression with overload prevention for knees, hips, and spine.
+- **LW-252 Tendon Stiffness & Isometric Loading Engine**: Schedules heavy slow resistance and collagen+Vit C pre-loading to reverse tendon degeneration.
+- **LW-253 Intervertebral Disc Hydration & Decompression**: Guides morning spine-sparing movement and midday decompression to slow disc height loss.
+- **LW-254 Rotational & Thoracic Mobility Age Scorer**: Tracks spinal rotation and overhead shoulder flexion against youthful range-of-motion norms.
+- **LW-255 Hip-Capsule & Ankle-Dorsiflexion Preservation**: Prevents the stiffness cascade that causes late-life falls and knee osteoarthritis.
+- **LW-256 Fast-Twitch (Type II) Fiber Power Guard**: Programs low-volume explosive power work (jumps, med-ball, sprints) because Type II fibers atrophy fastest with age.
+- **LW-257 Sarcopenia Early-Interception Alert**: Triggers progressive overload and leucine-threshold protein boosts whenever lean mass dips.
+- **LW-258 Osteogenic Impact-Loading Prescriber**: Schedules multidirectional impact and axial loading calibrated to DEXA bone density.
+- **LW-259 Foot-Intrinsic Strength & Arch Longevity**: Trains toe splay and foot stability to protect balance and gait mechanics across decades.
+- **LW-260 Kinematic Symmetry 3D Motion Analyzer**: Integrates `WHAM`/pose reconstruction to detect subtle left-right compensations before injury occurs.
+- **LW-261 Joint-Inflammation Weather & Load Correlator**: Connects morning stiffness duration to training volume, barometric shifts, and inflammatory diet triggers.
+- **LW-262 Rotator-Cuff & Scapular Longevity Routine**: 8-minute preventive shoulder armor for lifters, swimmers, and desk workers.
+- **LW-263 Posterior-Chain & Glute-Amnesia Reverser**: Counteracts prolonged sitting to preserve hip extension power and lumbar integrity.
+- **LW-264 Grip-to-Bodyweight Functional Ratio**: Tracks farmer-carry and dead-hang performance scaled to body mass over decades.
+- **LW-265 Eccentric-Braking Strength Trainer**: Builds controlled eccentric quadriceps strength essential for safe stair descent and fall arrest.
+- **LW-266 Vestibular & Proprioceptive Anti-Aging Drills**: Eyes-closed balance and head-turn gaze stabilization exercises preserving balance systems.
+- **LW-267 Knee-OA Preventive Biomarker & Load Map**: Tracks quad-to-hamstring ratio, body composition, and step impact for high-risk knees.
+- **LW-268 Calisthenics Relative-Strength Benchmark**: Tracks pull-up, dip, pistol-squat, and L-sit retention as age-proof functional milestones.
+- **LW-269 Fascia Hydration & Mobility Micro-Dosing**: Injects 3-minute movement snacks every 60 minutes of sedentary coding or study.
+- **LW-270 Post-Injury Return-to-Play Tissue Clock**: Enforces biological healing timelines (ligament, tendon, muscle, bone) so users avoid premature reinjury.
+- **LW-271 Ergonomic Workstation Geometry Scanner**: Uses phone camera angles to audit desk height, monitor eye-line, and lumbar support.
+- **LW-272 Footwear Drop & Toe-Box Rotation Tracker**: Tracks shoe mileage and midsole degradation to prevent repetitive lower-limb microtrauma.
+- **LW-273 Creatine & HMB Muscle-Preservation Protocol**: Calculates weight-adjusted creatine dosing for both lean-mass retention and brain energy.
+- **LW-274 Protein-Leucine Threshold Meal Verifier**: Ensures each main meal hits 2.5–3g leucine to overcome age-related anabolic resistance.
+- **LW-275 Structural-Aging 3D Skeleton Timeline**: Animates projected posture, bone density, and muscle-volume curves under current vs. optimized habits.
+- **LW-276 Presbyopia & Ocular-Accommodation Guard**: Tracks near-point visual fatigue, lutein/zeaxanthin intake, and outdoor natural-light time.
+- **LW-277 Macular-Degeneration Protective Nutrition**: Monitors carotenoid, zinc, and omega-3 intake plus smoking/UV elimination for retinal longevity.
+- **LW-278 Dry-Eye & Meibomian-Gland Care Routine**: Warm-compress and blink-hygiene reminders to preserve tear-film stability with age.
+- **LW-279 Voice-Box & Presbyphonia Preservation**: Hydration, reflux control, and vocal-cord resonance exercises keeping vocal strength clear into old age.
+- **LW-280 Microvascular Nitric-Oxide Optimizer**: Tracks dietary nitrates (beets, arugula), nasal breathing (sinus NO), and oral-microbiome-safe mouthwash choices.
+- **LW-281 Cold-Thermogenesis Brown-Fat Activator**: Safe, progressive cold-exposure scheduling avoiding post-hypertrophy blunting windows.
+- **LW-282 Finnish-Sauna Cardiovascular Protocol**: Tracks heat duration (15–20 min, 80–90 C), heart-rate zone, and electrolyte replacement.
+- **LW-283 Contrast-Therapy Vascular-Elasticity Timer**: Alternates heat vasodilation and cold vasoconstriction with safe BP guardrails.
+- **LW-284 Polyphenol & Green-Mediterranean Scorer**: Scores daily olive oil, green tea, walnuts, dark cocoa, and culinary herbs shown to slow epigenetic clocks.
+- **LW-285 Caloric-Restriction Without Malnutrition Guard**: Monitors nutrient density and bone/muscle safety during intentional energy-deficit cycles.
+- **LW-286 Time-Restricted Eating Circadian Window**: Aligns 8–10 hour eating windows earlier in the day to maximize metabolic clock benefits.
+- **LW-287 Alcohol Aging-Cost Calculator**: Translates weekly drink units into quantified sleep-REM loss, HRV drop, and biological-age acceleration.
+- **LW-288 Smoking & Vaping Reversal Milestone Clock**: Visualizes endothelial, pulmonary, and GrimAge methylation recovery after cessation.
+- **LW-289 Peptide & Off-Label Anti-Aging Risk Auditor**: Flags unregulated peptide fads, purity risks, and missing human RCT data transparently.
+- **LW-290 Supplement Third-Party Purity Registry**: Logs USP, NSF, ConsumerLab, or COA batch verification for every bottle in a user's cabinet.
+- **LW-291 Supplement Cycle & Washout Scheduler**: Automates on/off cycling to prevent receptor desensitization and test whether a compound actually works.
+- **LW-292 Heavy-Metal Contamination Risk Scanner**: Warns about high-risk supplement categories (protein powders, greens, Ayurvedic herbs) lacking COAs.
+- **LW-293 Biogerontology Preprint-to-Clinic Filter**: Translates new aging papers (Nature Aging, Aging Cell) into plain clinical reality without mouse-study hype.
+- **LW-294 Blood-Donation Iron & Viscosity Tracker**: Logs periodic blood donations (where eligible) alongside ferritin and hematocrit trends.
+- **LW-295 Hyperbaric & Phototherapy Evidence Log**: Tracks adjunctive clinic sessions against objective cognitive, inflammatory, or wound benchmarks.
+- **LW-296 Sleep-Architecture Anti-Aging Targeter**: Protects slow-wave sleep (growth hormone release) and REM sleep (emotional/neural repair).
+- **LW-297 Reproductive & Ovarian-Aging Preservation Hub**: Tracks AMH/AFC trends, fertility-window education, and ovarian-longevity research updates.
+- **LW-298 Biological-Age Peer-Group Challenge Engine**: Privacy-preserving quarterly challenges focused on verified $\text{VO}_2\text{ max}$, sleep, and ApoB gains.
+- **LW-299 Anti-Aging Placebo & Cost-Waste Detector**: Flags expensive protocols showing zero movement across 2+ objective biomarker cycles.
+- **LW-300 Integrated Rejuvenation Master Ledger**: Unifies cellular, dermal, musculoskeletal, and sensory trajectories into one slow-aging score.
+
+## Wealth and health capital (LW-301 to LW-400)
+
+- **LW-301 100-Year Horizon Cash-Flow Simulator**: Stress-tests retirement portfolios for 95- to 110-year lifespans so users do not outlive capital.
+- **LW-302 Healthspan-Adjusted Actuarial Engine**: Dynamically updates financial horizon models using the user's real biological age and hazard profile.
+- **LW-303 Longevity-Dividend Career Extension Model**: Quantifies extra compounding wealth earned by staying healthy and productive 10–15 years longer.
+- **LW-304 Healthcare-Inflation Monte Carlo Stress Test**: Models medical cost inflation (typically 2–3x general CPI) across late-life decades.
+- **LW-305 Caregiving Career-Break Financial Shield**: Quantifies the ~29% retirement-savings drag of a 5-year caregiving pause and builds counter-buffers.
+- **LW-306 Long-Term Care (LTC) Self-Insure vs. Policy Calculator**: Compares hybrid LTC insurance against earmarked liquid health-endowment funds.
+- **LW-307 Morbidity-Cost Avoidance Estimator**: Calculates projected lifetime medical dollars saved by keeping HbA1c, BP, and ApoB in optimal zones.
+- **LW-308 Human-Capital Valuation Meter**: Treats energy, cognition, and physical vitality as a depreciable or compounding income-producing asset.
+- **LW-309 Multi-Stage Career & Sabbatical Planner**: Models 3-stage vs. 5-stage longevity careers (learn, build, sabbatical, pivot, mentor).
+- **LW-310 Coast-FI & Barista-FI Health-First Calculator**: Models lower-stress work transitions that preserve both cash flow and nervous-system longevity.
+- **LW-311 Sequence-of-Returns Health-Shock Simulator**: Tests portfolio survival when a market crash coincides with a major family medical emergency.
+- **LW-312 Emergency Medical Liquidity Runway**: Calculates optimal instant-access cash reserves covering deductibles, evacuation, and out-of-network care.
+- **LW-313 Tax-Advantaged Health Account Optimizer**: Maximizes HSA/FSA, regional tax-deductible insurance, or BPJS/private-rider combinations.
+- **LW-314 BPJS Kesehatan + Private Rider Gap Analyzer**: Maps Indonesian national coverage against private hospital room, critical-illness, and overseas evacuation gaps.
+- **LW-315 Insurance Policy Clause & Exclusion Auditor**: Parses health/life/critical-illness PDFs to highlight waiting periods, co-pays, and hidden caps.
+- **LW-316 Health-Tiered Life Insurance Re-Rating Alert**: Notifies users when improved lipids, BMI, or smoking cessation qualify them for lower premiums.
+- **LW-317 Disability & Own-Occupation Income Shield**: Evaluates income-replacement coverage tailored to physicians, engineers, and founders.
+- **LW-318 Critical-Illness Lump-Sum Adequacy Checker**: Benchmarks CI coverage against real oncology, cardiac, and neuro-rehab out-of-pocket costs.
+- **LW-319 Cross-Border Medical Tourism Cost Comparator**: Compares accredited hospital procedure pricing across Jakarta, Singapore, Penang, Bangkok, and Tokyo.
+- **LW-320 Medical-Bill & Hospital-Invoice Auditor**: Flags duplicate billing codes, upcoding, and non-formulary markups on hospital itemized receipts.
+- **LW-321 Claim-Reimbursement Tracker & Appeal Drafter**: Tracks pending insurance claims and drafts structured clinical-necessity appeal letters.
+- **LW-322 Multi-Currency Longevity Reserve Planner**: Diversifies long-term healthcare reserves across IDR, USD, SGD, and inflation-hedged assets.
+- **LW-323 Generational Health-Trust Blueprint**: Structures family health emergency funds so one parent's illness does not bankrupt the next generation.
+- **LW-324 Estate, Digital-Vault & Beneficiary Readiness**: Tracks wills, POA, insurance beneficiaries, and encrypted asset-access instructions.
+- **LW-325 Women's Wealth-Health Gap Compensator**: Models longer female life expectancy, caregiving probability, and higher health-cost years.
+- **LW-326 Cost-Per-Biomarker-Gain Dashboard**: Ranks every gym, lab, food, and supplement expense by actual biological improvement achieved.
+- **LW-327 Supplement-Cabinet Subscription Pruner**: Audits monthly recurring supplement spend and flags overlapping or low-evidence bottles.
+- **LW-328 Lab-Panel Price-Shopping & Bundler**: Compares diagnostics pricing across labs and suggests smart bundles to cut annual testing costs 30–50%.
+- **LW-329 Generic vs. Brand Medication Savings Finder**: Identifies bioequivalent generics and therapeutic alternatives for chronic preventive meds.
+- **LW-330 Wellness-Budget Zero-Based Allocator**: Divides monthly health budget into Food Quality, Diagnostics, Training, Recovery, and Insurance buckets.
+- **LW-331 Nutrition Cost-Per-Gram-of-Protein Analyzer**: Ranks local grocery and eatery protein sources by cost, micronutrient density, and metabolic impact.
+- **LW-332 Home-Cook vs. Delivery Health-Wealth Delta**: Shows monthly cash and sodium/seed-oil savings from shifting even 4 meals/week to planned prep.
+- **LW-333 Gym & Wearable Utilization Auditor**: Calculates true cost-per-workout across memberships, classes, and subscriptions (WHOOP, Garmin, apps).
+- **LW-334 Longevity Clinic Due-Diligence Scorecard**: Evaluates high-ticket longevity clinics by physician credentials, evidence rigor, and transparent pricing.
+- **LW-335 Biohacking Gadget Depreciating-Asset Check**: Compares upfront cost of red-light panels, saunas, or cold plunges against rental/club alternatives.
+- **LW-336 Preventive-Dental vs. Restorative Cost Model**: Quantifies how regular cleanings prevent 10x–20x implant and root-canal costs later.
+- **LW-337 Sleep-Debt Productivity-Loss Calculator**: Estimates lost billable output and decision-error costs caused by chronic under-sleeping.
+- **LW-338 Commute Time-Money-Stress Optimizer**: Weighs toll/fuel/ride-hailing spend against recovered sleep, workout, and deep-work hours.
+- **LW-339 Air-Purifier & Water-Filter TCO Tracker**: Tracks upfront device cost plus filter replacement schedules per clean-air/clean-water day.
+- **LW-340 Preventive-Health Tax & Corporate Benefit Maximizer**: Flags unused employer wellness stipends, corporate MCU credits, and ergonomic allowances.
+- **LW-341 QRIS/Card Health-Spend Auto-Categorizer**: Tags pharmacy, lab, clinic, cafe, gym, and healthy-grocery receipts into a clean health P&L.
+- **LW-342 Vice-to-Wealth Reallocation Engine**: Redirects money saved from cutting alcohol, smoking, or impulse delivery straight into an index/health fund.
+- **LW-343 Micro-Luxury Guilt-Free Wellness Allowance**: Carves out a capped monthly budget for massages, specialty coffee, or recovery so discipline stays sustainable.
+- **LW-344 Medical-Device Resale & Warranty Vault**: Stores receipts, warranties, and battery-health cycles for wearables, CPAPs, and home diagnostics.
+- **LW-345 Family Bulk-Diagnostic Group Negotiator**: Coordinates annual family bloodwork packages to unlock group preventive discounts.
+- **LW-346 Free-High-ROI Protocol Highlight**: Surfaces zero-cost longevity titans (sunlight, walking, sleep, Zone 2, breathwork) before paid add-ons.
+- **LW-347 Longevity Lifestyle-Creep Guardrail**: Prevents rising income from automatically inflating unproven wellness luxury spending.
+- **LW-348 Annual Health-Capital Balance Sheet**: Summarizes annual health spending vs. measurable biomarker, fitness, and sick-day reductions.
+- **LW-349 Medical Debt Prevention & Negotiation Guide**: Structured checklists for hospital financial-assistance programs and zero-interest payment plans.
+- **LW-350 Philanthropic Health-Impact Tracker**: Tracks donations or pro-bono clinical hours supporting rural 3T preventive healthcare access.
+- **LW-351 Financial-Stress Cortisol Correlator**: Connects portfolio volatility, bill deadlines, and cash-flow dips to nocturnal HRV and sleep disruption.
+- **LW-352 Biometric Impulse-Spend Circuit Breaker**: Prompts a 24-hour cooling-off pause when late-night shopping collides with high stress or sleep debt.
+- **LW-353 Automated DCA Calm-Investing Scheduler**: Structures rules-based Dollar-Cost Averaging across equities/crypto/bonds to eliminate emotional chart-checking.
+- **LW-354 Portfolio-Check Addiction Limiter**: Reduces cortisol-spiking market checks via scheduled weekly digest summaries.
+- **LW-355 Sleep-Well-At-Night (SWAN) Risk Calibrator**: Matches asset-allocation volatility to physiological stress tolerance, not just abstract questionnaires.
+- **LW-356 Money-Script & Scarcity-Mindset Journal**: Uncovers childhood financial beliefs driving either burnout overwork or avoidant overspending.
+- **LW-357 Status-Spending vs. Freedom-Buying Visualizer**: Converts luxury purchases into "months of financial runway" or "years of freedom" traded away.
+- **LW-358 Cash-Flow Peace-of-Mind Ratio**: Measures fixed monthly obligations divided by passive + reliable baseline income as an anxiety metric.
+- **LW-359 Debt-Snowball vs. Avalanche Stress Model**: Picks debt-payoff order balancing mathematical interest savings against rapid psychological relief.
+- **LW-360 Net-Worth & Health-Worth Dual Trajectory**: Plots financial net worth side-by-side with biological reserve so wealth never cannibalizes health.
+- **LW-361 Burnout-Paycheck Trap Detector**: Flags high-income roles whose chronic sleep/HRV damage destroys long-term earning longevity.
+- **LW-362 Time-Affluence vs. Material-Affluence Audit**: Identifies low-joy chores worth outsourcing to buy back 5+ hours/week for training and family.
+- **LW-363 Transparent Partner Money-Alignment Check**: Quarterly guided financial-values conversation reducing relationship money friction.
+- **LW-364 Windfall & Bonus Pre-Commitment Rules**: Pre-allocates bonuses (e.g., 50% investments, 20% health/education, 20% family, 10% joy) before arrival.
+- **LW-365 Subscription Zombie-Hunter**: Flags unused digital, media, and wellness subscriptions draining monthly compounding capacity.
+- **LW-366 Career-Optionality "Walk-Away" Fund Meter**: Tracks liquid months of runway giving users leverage to exit toxic workplaces.
+- **LW-367 Financial-Literacy Micro-Modules**: 3-minute evidence-based lessons on compounding, inflation, tax efficiency, and risk management.
+- **LW-368 Cognitive-Aging Financial-Protection Guard**: Dual-key approval rules and anomaly alerts protecting aging parents from financial scams and dementia errors.
+- **LW-369 Longevity-Economy Sector Learning Hub**: Educational tracker on healthcare AI, biotech, AgeTech, and preventive infrastructure macro trends.
+- **LW-370 Opportunity-Cost Energy Calculator**: Evaluates side-hustles and projects by return per unit of cognitive and physical recovery spent.
+- **LW-371 Hourly Effective-Wage Realist**: Factors in commute, prep, recovery, and work-related spending to reveal true net hourly value.
+- **LW-372 Inflation-Adjusted Purchasing-Power Sentinel**: Tracks real (post-inflation) savings growth in emerging and developed currencies.
+- **LW-373 Emergency-Document & Asset Map**: Encrypted offline-accessible directory of bank accounts, insurance, NPWP, and contacts.
+- **LW-374 Tax-Season Calm Preparation Vault**: Year-round tagging of deductible medical, educational, and business receipts eliminating last-minute panic.
+- **LW-375 Mindful Spending Weekly Reflection**: 5-minute Sunday check rating top 3 purchases that brought genuine vitality vs. regret.
+- **LW-376 Skill-Compounding Portfolio Map**: Balances durable high-leverage skills (clinical, AI engineering, strategy) against automation risk.
+- **LW-377 Energy-Aligned Revenue-Hour Tracker**: Maps highest-earning creative hours against biological chronotype and wearable readiness.
+- **LW-378 Founder & Clinician Pacing Governor**: Caps consecutive high-strain sprint weeks with mandatory deload weeks to sustain decade-scale output.
+- **LW-379 Dual-Track Career Scenario Planner**: Compares institutional/public-service tracks against commercial entrepreneurship across risk, impact, and wealth.
+- **LW-380 Intellectual-Property & Asset-Creation Ledger**: Tracks shift from trading hours-for-money to building compounding software, clinical, or media assets.
+- **LW-381 Strategic Network Vitality CRM**: Gentle reminders to nurture high-trust mentors, peers, and collaborators without transactional spam.
+- **LW-382 Negotiation Readiness & Bio-Calm Prep**: Combines salary/contract anchor prep with pre-call HRV calming to prevent nervous concessions.
+- **LW-383 Geographic-Arbitrage Health-Wealth Matrix**: Compares cities by air quality, healthcare access, walkability, tax rate, and cost of living.
+- **LW-384 Home-Adaptation Capital-Reserve Planner**: Budgets future aging-in-place upgrades (smart sensors, accessibility, air/water systems) early.
+- **LW-385 Family Education & Health-Endowment Splitter**: Balances children's education savings with parents' longevity security ("put on your own oxygen mask first").
+- **LW-386 Micro-Sabbatical Savings Bucket**: Automates small monthly transfers funding one restorative 2-week recharge every 12–18 months.
+- **LW-387 Passive-Income Coverage Ratio**: Tracks dividend, rental, or royalty income covering core monthly health, food, and shelter minimums.
+- **LW-388 Crisis-Resilient Income Diversification Score**: Measures single-employer dependency and maps realistic secondary skill/income hedges.
+- **LW-389 Vehicle & Mobility TCO vs. Health Trade-Off**: Compares car ownership costs against transit, walking steps gained, and commute stress.
+- **LW-390 Housing Stress-Ratio & Sanctuary Score**: Evaluates housing cost burden alongside noise, daylight, green space, and sleep-environment quality.
+- **LW-391 Travel-Health-Budget Optimizer**: Plans restorative travel maximizing biological recovery without debt hangovers.
+- **LW-392 Retirement Withdrawal-Rate Adaptive Engine**: Adjusts safe withdrawal percentages dynamically across healthy active years ("go-go") and late-care years ("no-go").
+- **LW-393 Annuity vs. Liquid-Portfolio Longevity Floor**: Models securing a guaranteed lifetime income floor covering essential food, housing, and medical baselines.
+- **LW-394 Intergenerational Wealth-Health Transfer Checklist**: Coordinates family briefings on both medical history and financial literacy before crises occur.
+- **LW-395 Charitable Legacy & Impact-Investing Screener**: Aligns surplus capital with measurable human-health and environmental longevity outcomes.
+- **LW-396 Business-Health Continuity Key-Person Plan**: Ensures a founder's sudden illness triggers automated operational handoffs and cash protection.
+- **LW-397 Financial-Advisor Fiduciary Verification Checklist**: Helps users vet fee-only advisors and avoid high-commission insurance/investment traps.
+- **LW-398 Fraud & Social-Engineering Alert Shield**: Periodically trains users and older relatives against deepfake, phishing, and crypto-scam scripts.
+- **LW-399 Hippocratic Wealth-Safety Guardrail**: Strictly enforces educational financial modeling with clear non-fiduciary disclaimers and zero speculative hype.
+- **LW-400 Integrated Wealth-Health Sovereignty Score**: Combines liquid runway, biological reserve, protected time, and low-stress autonomy into one master index.
+
+## Wellness and recovery (LW-401 to LW-500)
+
+- **LW-401 Sleep-Consistency Social-Jetlag Meter**: Tracks bedtime/wake-time standard deviation across weekdays and weekends.
+- **LW-402 Circadian Phase-Response Light Planner**: Calculates exact morning sunlight duration and evening blue-light cutoff by local sunrise/sunset.
+- **LW-403 Multi-Wearable Sleep-Stage Harmonizer**: Normalizes WHOOP, Garmin, Apple Watch, Oura, and Amazfit sleep stages into one canonical schema.
+- **LW-404 Sleep-Debt Recovery Curve**: Models realistic multi-night catch-up schedules instead of binge-sleeping that wrecks Monday circadian rhythm.
+- **LW-405 Core-Body-Temperature Sleep-Onset Guide**: Schedules warm pre-bed shower timing (90 min prior) and 16–19 C bedroom cooling targets.
+- **LW-406 Strategic Power-Nap Calculator**: Limits naps to 20 minutes or full 90-minute cycles before the afternoon adenosine cutoff.
+- **LW-407 Last-Meal-to-Sleep Gap Analyzer**: Correlates late dinners with elevated nocturnal heart rate and blunted HRV recovery.
+- **LW-408 Nocturnal Respiratory-Rate Illness Sentinel**: Flags 2+ consecutive nights of elevated sleeping breaths/min as an early infection signal.
+- **LW-409 Overnight Skin-Temperature Deviation Alert**: Tracks wrist/ring temperature baselines for early illness detection and luteal-phase tracking.
+- **LW-410 Smart-Alarm Light-Sleep Window**: Triggers gentle wake-ups during light sleep within a chosen 25-minute morning window.
+- **LW-411 Bedroom Acoustic & Light-Leak Audit**: Uses phone microphone/lux sensor to score sleep-sanctuary darkness and noise floor.
+- **LW-412 CBT-I Insomnia Self-Guided Protocol**: Implements gold-standard sleep restriction, stimulus control, and cognitive reframing for chronic insomnia.
+- **LW-413 Nocturia & Evening Hydration Taper**: Schedules front-loaded daytime fluids and evening taper to eliminate 3 AM bathroom awakenings.
+- **LW-414 Chronotype Work-Life Alignment Guide**: Identifies Lion, Bear, Wolf, or Dolphin tendencies and adapts daily deep-work and workout windows.
+- **LW-415 Night-Shift Circadian Anchor Protocol**: Protects shift workers with structured light glasses, blackout sleep blocks, and strategic melatonin timing.
+- **LW-416 Partner Sleep-Compatibility Optimizer**: Addresses snoring, temperature preferences, and staggered wake times without sacrificing intimacy.
+- **LW-417 Mattress & Pillow Ergonomic Replacement Log**: Tracks spinal alignment comfort and allergen/dust-mite refresh intervals.
+- **LW-418 Travel Hotel-Room Sleep-Kit Checklist**: Auto-packs earplugs, eye mask, portable white noise, and tape for LED light leaks.
+- **LW-419 Sleep-Supplement Minimalist Evaluator**: Tests magnesium glycinate, glycine, or L-theanine individually via N-of-1 sleep-latency tracking.
+- **LW-420 Nightmare & Fragmentation Stress Linker**: Correlates restless REM nights with late-evening screens, alcohol, medications, or unresolved conflict.
+- **LW-421 Morning Grogginess (Sleep-Inertia) Cleared**: Combines immediate bright light, hydration, and 3-minute light movement to clear inertia fast.
+- **LW-422 Dream-Pattern & Emotional-Processing Log**: Optional voice capture for recurring themes linked to daytime stress load.
+- **LW-423 Weekend-Recovery Guardrail**: Preserves Saturday/Sunday relaxation without shifting wake times more than 45 minutes.
+- **LW-424 Sleep-Apnea Positional-Therapy Coach**: Tracks snoring/desaturation differences between supine and lateral sleep positions.
+- **LW-425 Monthly Sleep-Efficiency Scoreboard**: Tracks total sleep time divided by time in bed (targeting 85–92%) with actionable bottlenecks.
+- **LW-426 Polarized 80/20 Cardio Engine**: Balances Zone 2 aerobic base sessions with high-intensity Zone 5 $\text{VO}_2\text{ max}$ intervals.
+- **LW-427 Heart-Rate-Zone Personalized Calibrator**: Sets true lactate-threshold and max-HR zones instead of inaccurate `220 - age` formulas.
+- **LW-428 Hypertrophy & Strength Progressive-Overload Log**: Auto-tracks volume, RPE/RIR, and double-progression targets across gym and calisthenics lifts.
+- **LW-429 Readiness-Gated Daily Training Auto-Regulator**: Scales workout intensity up or down based on morning HRV, RHR, sleep, and soreness.
+- **LW-430 Acute-to-Chronic Workload Ratio (ACWR) Guard**: Prevents overuse injuries by flagging sudden weekly volume spikes exceeding 1.3x baseline.
+- **LW-431 Muscle-Group Recovery Heatmap (3D Twin)**: Colors fatigued vs. recovered muscle groups directly on the `BodyExposure` 3D avatar.
+- **LW-432 Minimum-Time Travel/Busy-Day Micro-Workouts**: Generates 15-minute hotel-room or bodyweight maintenance sessions when schedules implode.
+- **LW-433 NEAT & Daily Step-Velocity Tracker**: Monitors non-exercise activity thermogenesis and brisk-walking minutes beyond formal gym sessions.
+- **LW-434 Post-Meal 10-Minute Glucose-Walk Cue**: Triggers a light walk after carb-heavy meals to flatten glucose spikes by 20–30%.
+- **LW-435 Calisthenics Skill-Tree Progression Engine**: Breaks muscle-ups, handstands, front levers, and pistol squats into joint-safe progressions.
+- **LW-436 Aerobic-Decoupling Efficiency Meter**: Measures heart-rate drift at constant pace/power to quantify true endurance adaptation.
+- **LW-437 Deload-Week Auto-Scheduler**: Inserts planned 40% volume deload weeks every 4–6 weeks to consolidate gains and spare CNS fatigue.
+- **LW-438 Heat-Acclimation & Tropical-Training Scaler**: Adjusts target pace and fluid/sodium intake for high heat-index outdoor training.
+- **LW-439 Menstrual-Cycle & Perimenopause Training Sync**: Adapts strength, recovery, and thermal load across hormonal phases for female users.
+- **LW-440 Pre-Workout Dynamic Warm-Up Generator**: Builds 6-minute joint-specific ramp-up drills tailored to that day's exact lifts.
+- **LW-441 Post-Workout Down-Regulation Breath Cooldown**: Shifts the nervous system from sympathetic training mode back to parasympathetic recovery in 3 minutes.
+- **LW-442 Hybrid Athlete Interference Manager**: Spaces heavy leg hypertrophy and high-intensity running to minimize concurrent-training interference.
+- **LW-443 Swimming, Diving & Breath-Hold Conditioning**: Logs aquatic lap efficiency, ear-equalization care, and safe surface-interval habits.
+- **LW-444 Active-Recovery Day Prescriber**: Replaces guilt-ridden rest days with restorative mobility, easy cycling, or nature walks.
+- **LW-445 Wearable Sensor-Fusion Conflict Resolver**: Reconciles step, calorie, and HR discrepancies across phone, ring, watch, and chest strap.
+- **LW-446 Overtraining Syndrome (OTS) Sentinel**: Distinguishes functional overreaching from maladaptive multi-week performance/mood collapse.
+- **LW-447 Sports-Specific Injury Prevention Modules**: Tailored ACL, hamstring, ankle, and shoulder armor for football, running, and lifting.
+- **LW-448 Gym-Equipment Substitution Engine**: Instantly swaps crowded machines for biomechanically equivalent free-weight or cable movements.
+- **LW-449 Outdoor UV, Air-Quality & Rain Route Picker**: Recommends indoor vs. outdoor cardio automatically based on real-time AQI and weather.
+- **LW-450 Annual Athletic-Longevity Performance Review**: Benchmarks annual $\text{VO}_2\text{ max}$, strength-to-bodyweight, and injury-free training weeks.
+- **LW-451 Photo-to-Macro & Micronutrient Estimator**: Logs meals via camera with portion calibration for both Western and Indonesian/Asian dishes.
+- **LW-452 Local-Eatery Smart Ordering Guide**: Translates real-world menus (warteg, Padang, soto, cafes) into high-protein, lower-glycemic picks.
+- **LW-453 Personalized Protein & Fiber Floor Tracker**: Focuses on hitting daily protein (1.6–2.2 g/kg lean mass) and fiber (30–40g) targets without obsessive dieting.
+- **LW-454 30-Plants-Per-Week Microbiome Gamifier**: Counts unique herbs, spices, vegetables, legumes, nuts, and fruits to boost gut diversity.
+- **LW-455 Sweat-Rate & Electrolyte Precision Calculator**: Estimates sodium, potassium, and fluid replacement by workout duration, heat, and sweat saltiness.
+- **LW-456 Glycemic-Order Meal-Sequencing Coach**: Prompts fiber/vegetables and protein before refined starches to blunt post-meal glucose excursions.
+- **LW-457 Ultra-Processed Food (NOVA-4) Audit**: Scores weekly diet share of NOVA-4 foods and recommends high-convenience whole-food swaps.
+- **LW-458 Fermented-Food Daily Diversity Tracker**: Logs tempeh, kefir, kimchi, yogurt, and kombucha intake linked to lower inflammatory markers.
+- **LW-459 Symptom-to-Food Elimination Investigator**: Structured low-FODMAP, lactose, gluten, or histamine trial tracker isolating true triggers.
+- **LW-460 Pre- and Post-Workout Fuel Timing Engine**: Scales carbohydrate and protein windows around heavy training vs. rest days.
+- **LW-461 Energy-Balance & Body-Recomposition Curve**: Tracks 7-day rolling weight average against waist circumference and DEXA trends.
+- **LW-462 Anti-Inflammatory Pantry & Grocery Builder**: Auto-generates weekly shopping lists optimized for micronutrient gaps in recent bloodwork.
+- **LW-463 Cooking-Oil Smoke-Point & Oxidation Guide**: Matches culinary oils (extra-virgin olive, avocado, coconut) cleanly to cooking temperatures.
+- **LW-464 Caffeine, Alcohol & Sugar Hidden-Load Scanner**: Surfaces stealth sugar and caffeine in iced coffees, sauces, and sports drinks.
+- **LW-465 Fasting-Safety & Contraindication Guard**: Blocks extended fasts for underweight users, pregnancy, eating-disorder history, or sulfonylurea/insulin meds.
+- **LW-466 Traditional-Medicine & Modern-Nutrition Bridge**: Integrates evidence-checked jamu/TCM warming-cooling culinary patterns alongside ICD-11/clinical nutrition.
+- **LW-467 Gut-Transit & Bristol-Stool Rhythm Log**: Fast, private 1-tap digestive tracking correlating motility with hydration, travel, and stress.
+- **LW-468 Reflux & GERD Evening Trigger Shield**: Tracks trigger foods, meal-to-lie-down interval, and left-side sleep positioning.
+- **LW-469 Satiety-Index Meal Designer**: Prioritizes high-volume, high-protein, high-fiber meals that control appetite effortlessly during fat loss.
+- **LW-470 Iron-Absorption Enhancer & Inhibitor Guide**: Pairs plant iron with Vitamin C and separates iron supplements from coffee/tea polyphenols.
+- **LW-471 Dining-Out Social-Flexibility Buffer**: Plans lighter surrounding meals so social dinners stay joyful without derailing weekly trends.
+- **LW-472 Batch-Prep 60-Minute Sunday Planner**: Generates zero-waste weekly meal-prep timelines requiring minimal kitchen friction.
+- **LW-473 Hydration-Color & Electrolyte Reminder**: Adapts water reminders to ambient heat, AC dryness, and caffeine intake without spammy alerts.
+- **LW-474 Food-Allergy & Anaphylaxis Emergency Card**: Multi-language allergy cards (Indonesian, English, Japanese, Mandarin) for safe international dining.
+- **LW-475 Nutritional-Deficiency Lab-to-Plate Loop**: Directly converts low Vitamin D, B12, magnesium, or omega-3 labs into 14-day food plans.
+- **LW-476 Morning Anchor 15-Minute Launchpad**: Combines hydration, outdoor light, 2-minute mobility, and 1 priority intention into a frictionless start.
+- **LW-477 Habit-Friction Redesign Assistant**: Uses implementation intentions ("When X, I will Y") to make healthy defaults effortless.
+- **LW-478 Relapse-Proof "Never Miss Twice" Recovery**: Re-engages users compassionately after travel, illness, or exam weeks with a 3-day ramp-back.
+- **LW-479 Home-Environment Vitality Scorecard**: Audits lighting spectrum, air quality, water filtration, ergonomics, and clutter room-by-room.
+- **LW-480 Biophilic Workspace Optimizer**: Recommends natural light angles, greenery, and acoustic damping to lower workday stress.
+- **LW-481 Posture & Ergonomic Micro-Reset Pings**: Context-aware cues during extended laptop coding sessions preventing cervical and lumbar strain.
+- **LW-482 Social-Fitness Accountability Pods**: Small, private 3-to-6 person circles sharing step, sleep, or Zone 2 consistency without toxic leaderboards.
+- **LW-483 Couple & Family Shared-Wellness Sync**: Coordinates shared meal planning, walk dates, and family health checkups effortlessly.
+- **LW-484 Pet-Assisted Movement & Stress Tracker**: Logs dog walks and pet interaction moments correlated with daily step counts and lower blood pressure.
+- **LW-485 Seasonal Allergy & Pollen Forecast Shield**: Pre-emptively adjusts outdoor workouts, nasal rinses, and HEPA schedules on high-allergen days.
+- **LW-486 Nasal-Hygiene & Upper-Respiratory Defense**: Guides saline rinses, indoor humidity (40–50%), and hand hygiene during flu/travel surges.
+- **LW-487 Immune-Readiness Travel Checklist**: Pre-flight sleep banking, hydration, mask readiness, and destination vaccination/clinic mapping.
+- **LW-488 First-Aid & Home-Medicine Cabinet Inventory**: Tracks expiration dates and stock levels for essential OTCs, ORS, thermometer, and pulse oximeter.
+- **LW-489 Grooming, Oral & Hygiene Ritual Sync**: Ties flossing, water-flossing, tongue-scraping, and skincare seamlessly into existing morning/night anchors.
+- **LW-490 Sun, Heat & Dehydration Outdoor Safety Alert**: Real-time Wet-Bulb Globe Temperature (WBGT) warnings for tropical runs and sports.
+- **LW-491 Digital-Wellbeing Notification Diet**: Audits app interruptions and enforces batch-notification windows protecting mental serenity.
+- **LW-492 Weekend Restoration vs. Depletion Ratio**: Ensures weekends genuinely restore HRV and joy rather than creating Monday recovery deficits.
+- **LW-493 Life-Stage Wellness Mode Switcher**: Adapts priorities seamlessly across student, intern/resident, founder, new-parent, and senior life phases.
+- **LW-494 Energy-Leak Weekly Detective**: Cross-correlates low-vitality days across sleep, food, mood, calendar, and spending to expose top 2 energy drains.
+- **LW-495 Micro-Joy & Music-Therapy Mood Booster**: Tracks personalized playlists that measurably lift mood and pre-workout readiness.
+- **LW-496 Progressive-Disclosure 3-Layer Wellness UI**: Layer 1 shows one simple daily vitality ring; Layer 2 shows 5-pillar dials; Layer 3 exposes full clinical telemetry.
+- **LW-497 Zero-Nag Calm Notification Philosophy**: Strictly limits proactive pings to high-signal actionable moments, silencing guilt-inducing nudges.
+- **LW-498 Offline-First Daily Wellness Capture**: Logs meals, workouts, mood, and breathwork with zero internet and deterministic conflict-free sync.
+- **LW-499 Privacy-First Local-Inference Wellness Coach**: Runs sensitive journal, mood, and financial-stress correlations locally before any cloud call.
+- **LW-500 Unified Panacea Vitality Compass**: Synthesizes Longevity, Mindfulness, Anti-Aging, Wealth-Health, and Wellness into one intuitive daily life-steering signal.

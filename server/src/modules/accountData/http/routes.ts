@@ -64,6 +64,7 @@ export function pasangRuteDataAkun(app: Express, d: DepDataAkun): void {
         'Draf dokter yang belum disahkan.',
         'Hasil lab dan rujukan dari modul klinis: buka layarnya, karena aksesnya diatur per rekam.',
         'Data pasien lain yang Anda tangani sebagai tenaga kesehatan.',
+        'Paket dan tagihan institusi: lihat di halaman Billing.',
         'Jejak audit keamanan.',
       ],
     })

@@ -1,4 +1,5 @@
-import { KUNCI_ANTREAN, type ButirAntrean, type HasilKirim, type Kirim } from './antreanCekHarian.ts'
+import { KUNCI_ANTREAN, careReportOwnedBy, isServerCareAccountId, type ButirAntrean, type HasilKirim, type Kirim } from './antreanCekHarian.ts'
+import { GalatApi, galatSementara } from './galatApi.ts'
 
 const DB_NAME = 'panacea-secure-care-outbox-v1'
 const DB_VERSION = 1
@@ -15,6 +16,7 @@ interface EncryptedQueueRecord {
   queuedAt: string
   ivB64: string
   ciphertextB64: string
+  reviewRequired?: true
 }
 
 export interface SecureCareReceipt {
@@ -27,6 +29,7 @@ export interface SecureDrainResult {
   terkirim: number
   ditolak: string[]
   sisa: number
+  reconciliationPending?: number
 }
 
 export function secureCareOutboxSupported(): boolean {
@@ -130,6 +133,7 @@ async function encryptItem(key: CryptoKey, item: ButirAntrean): Promise<Encrypte
     queuedAt: new Date().toISOString(),
     ivB64: b64(iv),
     ciphertextB64: b64(new Uint8Array(ciphertext)),
+    ...(item.reviewRequired ? { reviewRequired: true as const } : {}),
   }
 }
 
@@ -220,8 +224,25 @@ export async function queueEncryptedCareReport(item: ButirAntrean): Promise<void
   try {
     const key = await encryptionKey(db)
     const record = await encryptItem(key, item)
+    // Check an occupied slot without interpreting it as belonging to the
+    // current account. Compare the encrypted snapshot again in the write
+    // transaction so a concurrent replacement cannot be discarded.
+    const readTx = db.transaction(QUEUE_STORE, 'readonly')
+    const prior = await requestResult(readTx.objectStore(QUEUE_STORE).get(record.slot)) as EncryptedQueueRecord | undefined
+    await txDone(readTx)
+    if (prior) {
+      const existing = await decryptItem(key, prior)
+      if (existing.clientId === item.clientId && JSON.stringify(existing) === JSON.stringify(item)) return
+      if (existing.clientId === item.clientId || existing.reviewRequired || !careReportOwnedBy(existing, item.akun)) {
+        throw new Error('A saved check-in requires review before replacement.')
+      }
+    }
     const tx = db.transaction(QUEUE_STORE, 'readwrite')
-    tx.objectStore(QUEUE_STORE).put(record) // slot key replaces same plan/day deterministically
+    const store = tx.objectStore(QUEUE_STORE)
+    const current = await requestResult(store.get(record.slot)) as EncryptedQueueRecord | undefined
+    const unchanged = prior ? current?.clientId === prior.clientId && current.ciphertextB64 === prior.ciphertextB64 && current.ivB64 === prior.ivB64 : !current
+    if (!unchanged) { await txDone(tx); throw new Error('Check-in queue changed; retry without replacing another answer.') }
+    store.put(record)
     await txDone(tx)
   } finally {
     db.close()
@@ -243,12 +264,38 @@ export async function readEncryptedCareQueue(): Promise<ButirAntrean[]> {
   }
 }
 
+/** Only return a verified account's encrypted reports to its UI. Legacy/unowned rows remain quarantined. */
+export async function readOwnedEncryptedCareQueue(verifiedAccountId?: string): Promise<ButirAntrean[]> {
+  if (!isServerCareAccountId(verifiedAccountId)) return []
+  return (await readEncryptedCareQueue()).filter(item => careReportOwnedBy(item, verifiedAccountId))
+}
+
+const careRefusalMessage = (error: unknown) => {
+  const code = error instanceof GalatApi && Number.isInteger(error.status) && error.status >= 100 && error.status <= 599 ? ` (HTTP ${error.status})` : ''
+  return `Check-in could not be accepted; answers need review${code}.`
+}
+const acknowledgedInMemory = new Set<string>()
+async function reviewEncryptedCareReport(item: ButirAntrean): Promise<void> {
+  const db = await openDb()
+  try {
+    const key = await encryptionKey(db)
+    const record = await encryptItem(key, { ...item, reviewRequired: true })
+    const tx = db.transaction(QUEUE_STORE, 'readwrite')
+    const store = tx.objectStore(QUEUE_STORE)
+    const current = await requestResult(store.get(record.slot)) as EncryptedQueueRecord | undefined
+    if (current?.clientId === item.clientId) store.put(record)
+    await txDone(tx)
+  } finally { db.close() }
+}
+
 async function removeEncryptedCareReport(item: ButirAntrean, acknowledged: boolean): Promise<void> {
   const db = await openDb()
   try {
     const slot = await slotFor(item)
     const tx = db.transaction(QUEUE_STORE, 'readwrite')
-    tx.objectStore(QUEUE_STORE).delete(slot)
+    const store = tx.objectStore(QUEUE_STORE)
+    const current = await requestResult(store.get(slot)) as EncryptedQueueRecord | undefined
+    if (current?.clientId === item.clientId) store.delete(slot)
     await txDone(tx)
     if (acknowledged) {
       try { await putReceipt(db, item.clientId) } catch {
@@ -273,16 +320,16 @@ export async function encryptedCareOutboxCount(): Promise<number> {
   }
 }
 
-const networkFailure = (error: unknown) => error instanceof TypeError
-
 export async function sendOrQueueEncryptedCareReport(
   item: ButirAntrean,
   send: Kirim,
+  verifiedAccountId?: string,
 ): Promise<HasilKirim> {
+  if (!careReportOwnedBy(item, verifiedAccountId)) return { status: 'ditolak', pesan: 'A verified account is required to send this check-in.' }
   try {
     await send(item)
   } catch (error) {
-    if (!networkFailure(error)) return { status: 'ditolak', pesan: (error as Error).message }
+    if (!galatSementara(error)) return { status: 'ditolak', pesan: careRefusalMessage(error) }
     if (!secureCareOutboxSupported()) {
       return {
         status: 'ditolak',
@@ -313,27 +360,34 @@ export async function sendOrQueueEncryptedCareReport(
   return { status: 'terkirim' }
 }
 
-export async function drainEncryptedCareOutbox(send: Kirim): Promise<SecureDrainResult> {
-  if (!secureCareOutboxSupported()) return { terkirim: 0, ditolak: [], sisa: 0 }
-  const items = await readEncryptedCareQueue()
-  let terkirim = 0
+/** Explicit server-verified account scope is required on every replay. No default ownership. */
+export async function drainEncryptedCareOutbox(send: Kirim, verifiedAccountId?: string): Promise<SecureDrainResult> {
+  if (!secureCareOutboxSupported() || !isServerCareAccountId(verifiedAccountId)) return { terkirim: 0, ditolak: [], sisa: 0 }
+  const pending = async () => (await readOwnedEncryptedCareQueue(verifiedAccountId)).filter(item => !item.reviewRequired && !acknowledgedInMemory.has(item.clientId))
+  const items = await pending()
+  let terkirim = 0, reconciliationPending = 0
   const ditolak: string[] = []
 
   for (const item of items) {
-    try {
-      await send(item)
-      terkirim++
-      await removeEncryptedCareReport(item, true)
-    } catch (error) {
-      if (networkFailure(error)) break
-      ditolak.push((error as Error).message)
-      // A deterministic server rejection (revoked plan, invalid schema) will
-      // never succeed by replaying forever; remove the encrypted item.
-      await removeEncryptedCareReport(item, false)
+    try { await send(item) } catch (error) {
+      if (galatSementara(error)) break
+      ditolak.push(careRefusalMessage(error))
+      // Preserve the encrypted refusal; a newer replacement is never overwritten.
+      try { await reviewEncryptedCareReport(item) } catch { acknowledgedInMemory.add(item.clientId); reconciliationPending++ }
+      continue
+    }
+    terkirim++
+    acknowledgedInMemory.add(item.clientId)
+    try { await removeEncryptedCareReport(item, true); acknowledgedInMemory.delete(item.clientId) } catch {
+      // Canonical acknowledgement is still successful. The same clientId is
+      // idempotent on the server if cleanup could not be persisted across reload.
+      reconciliationPending++
+      try { await reviewEncryptedCareReport(item); acknowledgedInMemory.delete(item.clientId) } catch { /* retained for this session */ }
     }
   }
 
-  return { terkirim, ditolak, sisa: await encryptedCareOutboxCount() }
+  const result = { terkirim, ditolak, sisa: (await pending()).length }
+  return reconciliationPending ? { ...result, reconciliationPending } : result
 }
 
 export const SECURE_CARE_OUTBOX_CONTRACT =

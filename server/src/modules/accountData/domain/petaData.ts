@@ -60,6 +60,7 @@ export const PETA_DATA_AKUN: Readonly<Record<string, KeputusanKoleksi>> = {
   subscriptionReceipts: { nasib: 'tahan', alasan: 'bukti pembelian' },
   aiConsultHolds: { nasib: 'tahan', alasan: 'bukti pembayaran konsultasi' },
   walletWithdrawals: { nasib: 'tahan', alasan: 'bukti penarikan dana' },
+  institutions: { nasib: 'tahan', alasan: 'paket dan tagihan institusi' },
   facilityLayouts: { nasib: 'tahan', alasan: 'denah fasilitas milik institusi' },
   // Bukan data pribadi
   tokenDicabut: { nasib: 'teknis', alasan: 'hash token yang habis sendiri' },
@@ -114,6 +115,7 @@ export function hitungDitahan(db: Keadaan, p: PemilikData): Record<string, numbe
   saring('humanReviews', (x) => x?.authorUserId === p.id)
   saring('creatorSubs', (x) => x?.subscriberId === p.id || sama(x?.authorEmail, p.email))
   for (const k of ['applications', 'audit', 'txs', 'orders', 'manualTopups', 'aiConsultHolds', 'walletWithdrawals']) saring(k, (x) => x?.userId === p.id)
+  saring('institutions', (x) => x?.adminUserId === p.id || daftar(x?.members).some((m) => sama(m, p.email)))
   catat('subscriptionReceipts', Object.keys(objek(db.subscriptionReceipts)).filter((k) => k.startsWith(`${JSON.stringify([p.id]).slice(0, -1)},`)).length)
   catat('offlineSync', Object.values(objek(db.offlineSync?.devices)).filter((d) => d?.userId === p.id).length)
   catat('wallets', Object.prototype.hasOwnProperty.call(objek(db.wallets), p.id) ? 1 : 0)

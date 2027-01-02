@@ -188,9 +188,9 @@ export function UniversalCompactBodyCockpit() {
           </div>
         </div>
         <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1">
-          <a href="/medscihub-4d-anatomy-emr.html" className="inline-flex min-h-[44px] items-center text-xs font-semibold text-[#047857] hover:underline dark:text-cyan-300">4D Anatomy &amp; EMR ↗</a>
-          <a href="/deep-human-lab/medscihub-3d-multiscale-simulation.html" className="inline-flex min-h-[44px] items-center text-xs font-semibold text-[#047857] hover:underline dark:text-emerald-300">3D Multiscale Lab ↗</a>
-          <a href="/cellular-spacetime-debugger-os.html" className="inline-flex min-h-[44px] items-center text-xs font-semibold text-[#047857] hover:underline dark:text-cyan-200">Bio-GDB Cellular ↗</a>
+          <Link to="/body-exposure" className="inline-flex min-h-[44px] items-center text-xs font-semibold text-[#047857] hover:underline dark:text-cyan-300">Body Exposure 3D →</Link>
+          <Link to="/scan" className="inline-flex min-h-[44px] items-center text-xs font-semibold text-[#047857] hover:underline dark:text-emerald-300">Solvers &amp; Scan Lab →</Link>
+          <Link to="/bio-simulators" className="inline-flex min-h-[44px] items-center text-xs font-semibold text-[#047857] hover:underline dark:text-cyan-200">Bio-Simulators →</Link>
           <Link to="/tubuh?tab=pulih" className="inline-flex min-h-[44px] items-center text-xs font-semibold text-amber-700 hover:underline dark:text-amber-300">5-Modality Recovery →</Link>
         </div>
       </details>

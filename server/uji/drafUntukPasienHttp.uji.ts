@@ -13,6 +13,10 @@ try {
   await assignCareTeam(call, owner.token, doctor.user.id, [patientId])
   const save = (token: string, record: any) => call('POST', '/api/clinical/record', token, { patientId, record })
   const RAHASIA = 'SYNTHETIC-UNSIGNED-DRAFT'
+  // A sheet saved before any record exists waits for nothing, but no doctor has signed anything yet either.
+  const earlySheet = await call('POST', '/api/clinical/education', doctor.token, { patientId, sheet: { diagnosis: RAHASIA } })
+  assert.equal(earlySheet.status, 200)
+  assert.equal(JSON.stringify((await call('GET', '/api/clinical', patient.token)).body).includes(RAHASIA), false, 'an education sheet with no signed record reached the patient')
   const consent = (agreed: boolean) => [{ stage: 'Tindakan/Operasi', agreed }]
   const draft = await save(doctor.token, {
     id: 'gate', patientId, updatedAt: '2026-12-22T07:00:00Z', anamnesis: { keluhanUtama: 'Synthetic' }, physicalExam: {}, references: [],

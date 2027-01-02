@@ -113,6 +113,13 @@ import {
   allReminders,
   findUserBySelfPatientId,
   getUserByEmail,
+  addInstitution,
+  getInstitution,
+  listInstitutions,
+  listInstitutionsForAdmin,
+  listInstitutionsWithMember,
+  allInvoiceNumbers,
+  putInstitution,
   activeCreatorSubs,
   addManualTopup,
   listManualTopups,
@@ -157,7 +164,8 @@ import {
   modePenyimpanan,
   modeIrisan,
 } from './store.js'
-import { googleLogin, devLogin, currentUser, clearSession, revokeSessionToken, requireAuth, SESSION_COOKIE_NAME } from './auth.js'
+import { isVerifiedDoctor } from './domains/identity/accessControl.js'
+import { googleLogin, devLogin, currentUser, clearSession, revokeSessionToken, requireAuth, requireVerifiedDoctor, SESSION_COOKIE_NAME } from './auth.js'
 import { emailOtpStart, emailOtpVerify, emailOtpLive } from './domains/identity/otp.js'
 import { putusanPengingat } from './domains/lifestyle/jadwal.js'
 import { aiMessages, aiConsult, aiVision, aiOperator, reviewApplicationText, draftSecondOpinion, generateOperatorBriefing, aiConfigured, aiStatus, aiRuntimeModelLabel } from './ai.js'
@@ -184,6 +192,8 @@ import { validateDraft as validateIntakeDraft, validateAnswers as validateIntake
 import { addVisualConsult, getVisualConsult, getVisualConsultByToken, listVisualConsultsFor, putVisualConsult } from './store.js'
 import { addPreConsultationIntake, getPreConsultationIntake, getPreConsultationIntakeByToken, listPreConsultationIntakesFor, putPreConsultationIntake } from './store.js'
 import { SUBSCRIPTION_PLANS, planPricePnc, entitlementsFrom } from './domains/payments/subscriptions.js'
+import { readMerchantQr } from './domains/payments/qris.js'
+import { INSTITUTION_LIMITS, adminView, issueInvoice, openInvoice, reconcileInvoice, seatGrants, setMembers, validateInstitutionRequest, voidInvoice, type InstitutionAccount } from './domains/payments/institutionBilling.js'
 import { disburse, irisLive, PayoutError } from './iris.js'
 import { parseIdempotencyKey, type WithdrawalStatus } from './domains/payments/walletWithdrawal.js'
 import { KATALOG, KATEGORI } from './domains/push/healthMetrics.js'
@@ -725,6 +735,8 @@ app.post('/api/pre-consultation/shared/:token/answers', preConsultationPublicLim
 app.get('/api/subscriptions/me', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
   const plans = Object.values(SUBSCRIPTION_PLANS).map((p) => ({ id: p.id, name: p.name, priceIdr: p.priceIdr, pricePnc: planPricePnc(p, config.tokenToIdr) ?? null, days: p.days }))
+  // A seat bought by an institution reaches the member the first time they look, even if they signed up after payment.
+  for (const a of listInstitutionsWithMember(u.email)) applySeatGrants(a, u)
   res.json({ accountId: u.id, ...entitlementsFrom(getSettings(u.id), new Date()), plans, balance: balance(u.id) })
 })
 const purchasePnc = async (req: express.Request, res: express.Response) => {
@@ -1019,6 +1031,141 @@ app.post('/api/wallet/topups/decide', requireAuth, async (req, res) => {
     notify(t.userId, { title: 'Top-up declined', body: `Your ${t.amountPnc} PNC top-up was not approved. Contact an admin if you have questions.`, url: './#/billing' }, 'notifTransactions').catch(() => {})
   }
   res.json({ ok: true, request: out.request, balance: out.balance })
+})
+
+// --- institutional plans: manual invoice + the owner's own QR (no payment gateway) ---
+// The institution asks; the owner issues a tagihan; the institution scans the
+// merchant QR and pays the exact total; the owner records the payment, and only
+// then do the listed seats get the plan until the end of the paid period.
+const merchantQr = readMerchantQr(config.qrisPayload)
+if (config.qrisPayload && !merchantQr) console.warn('[billing] QRIS_PAYLOAD is not a valid reusable rupiah merchant code; institutional invoices are off')
+function applySeatGrants(a: InstitutionAccount, actor: User): { granted: number; waitingForAccount: number } {
+  const now = new Date()
+  const plan = seatGrants(a, now, (email, key) => {
+    const member = getUserByEmail(email)
+    if (!member) return null
+    return (getSettings(member.id)[key] as string | undefined) ?? undefined
+  })
+  if (!plan) return { granted: 0, waitingForAccount: 0 }
+  let granted = 0
+  const inv = a.invoices.find((i) => i.number === plan.invoiceNumber)!
+  for (const g of plan.grants) {
+    const member = getUserByEmail(g.email)
+    if (!member) continue
+    saveSettings(member.id, { [g.settingKey]: g.expires })
+    if (!(inv.grantedEmails ??= []).includes(g.email)) inv.grantedEmails.push(g.email)
+    granted++
+  }
+  if (granted) {
+    putInstitution(a)
+    addAudit(actor, 'institution.seat_grant', `${a.name} · ${inv.number} · ${granted} kursi`)
+  }
+  return { granted, waitingForAccount: plan.waitingForAccount }
+}
+function notifyOwner(title: string, body: string) {
+  const owner = getUserByEmail(config.ownerEmail)
+  if (owner) notify(owner.id, { title, body, url: './#/billing' }, 'notifTransactions').catch(() => {})
+}
+const fmtIdr = (n: number) => `Rp${n.toLocaleString('id-ID')}`
+
+app.post('/api/institutions', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  const v = validateInstitutionRequest(req.body)
+  if (!v.ok) return res.status(v.status).json({ error: v.error })
+  if (listInstitutionsForAdmin(u.id).length >= INSTITUTION_LIMITS.maxAccountsPerUser) return res.status(429).json({ error: 'too_many_institutions' })
+  const row = addInstitution({
+    id: uid(), adminUserId: u.id, adminEmail: u.email.toLowerCase(), ...v.value,
+    status: 'requested', createdAt: new Date().toISOString(), invoices: [],
+  })
+  addAudit(u, 'institution.request', `${row.name} · ${row.plan} × ${row.seats} kursi × ${row.months} bln`)
+  notifyOwner('🏥 Permintaan paket institusi', `${row.name} (${row.city}) meminta ${row.seats} kursi ${row.plan} untuk ${row.months} bulan.`)
+  res.json({ ok: true, institution: adminView(row) })
+})
+app.get('/api/institutions/mine', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  const mine = listInstitutionsForAdmin(u.id)
+  res.json({ institutions: mine.map(adminView), payment: mine.some(openInvoice) ? merchantQr : null })
+})
+app.put('/api/institutions/:id/members', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  const a = getInstitution(req.params.id)
+  if (!a || a.adminUserId !== u.id) return res.status(404).json({ error: 'not_found' })
+  const r = setMembers(a, (req.body as { members?: unknown })?.members, new Date())
+  if (!r.ok) return res.status(r.status).json({ error: r.error })
+  a.members = r.members
+  putInstitution(a)
+  applySeatGrants(a, u)
+  addAudit(u, 'institution.members', `${a.name} · ${a.members.length}/${a.seats}`)
+  res.json({ ok: true, institution: adminView(a) })
+})
+
+// Owner side: review, invoice, record the transfer, keep seats in sync.
+app.get('/api/institutions', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
+  res.json({ institutions: listInstitutions() })
+})
+app.post('/api/institutions/:id/invoice', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
+  const a = getInstitution(req.params.id)
+  if (!a) return res.status(404).json({ error: 'not_found' })
+  if (!merchantQr) return res.status(503).json({ error: 'merchant_qr_not_configured' })
+  const r = issueInvoice(a, allInvoiceNumbers(), new Date())
+  if (!r.ok) return res.status(r.status).json({ error: r.error })
+  a.invoices.unshift(r.invoice)
+  if (a.status === 'requested') a.status = 'invoiced'
+  putInstitution(a)
+  addAudit(u, 'institution.invoice_issue', `${a.name} · ${r.invoice.number} · ${fmtIdr(r.invoice.totalIdr)}`)
+  notify(a.adminUserId, { title: `Tagihan ${r.invoice.number}`, body: `${fmtIdr(r.invoice.totalIdr)} untuk ${r.invoice.seats} kursi ${r.invoice.plan} × ${r.invoice.months} bulan. Pindai QR resmi di menu Billing dan bayar persis sebesar itu sebelum ${r.invoice.dueAt.slice(0, 10)}.`, url: './#/billing' }, 'notifTransactions').catch(() => {})
+  res.json({ ok: true, institution: a })
+})
+app.post('/api/institutions/:id/reject', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
+  const a = getInstitution(req.params.id)
+  if (!a) return res.status(404).json({ error: 'not_found' })
+  if (a.status !== 'requested') return res.status(409).json({ error: 'not_requested' })
+  a.status = 'rejected'
+  putInstitution(a)
+  addAudit(u, 'institution.reject', a.name)
+  res.json({ ok: true, institution: a })
+})
+app.post('/api/institutions/:id/invoices/:number/void', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
+  const a = getInstitution(req.params.id)
+  if (!a) return res.status(404).json({ error: 'not_found' })
+  const r = voidInvoice(a, req.params.number, new Date())
+  if (!r.ok) return res.status(r.status).json({ error: r.error })
+  a.invoices = a.invoices.map((i) => (i.number === r.invoice.number ? r.invoice : i))
+  if (a.status === 'invoiced' && !a.invoices.some((i) => i.status !== 'void')) a.status = 'requested'
+  putInstitution(a)
+  addAudit(u, 'institution.invoice_void', `${a.name} · ${r.invoice.number}`)
+  res.json({ ok: true, institution: a })
+})
+app.post('/api/institutions/:id/invoices/:number/reconcile', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
+  const a = getInstitution(req.params.id)
+  if (!a) return res.status(404).json({ error: 'not_found' })
+  const b = (req.body ?? {}) as { paidAmountIdr?: unknown; transferRef?: unknown }
+  const r = reconcileInvoice(a, req.params.number, b, new Date())
+  if (!r.ok) return res.status(r.status).json({ error: r.error })
+  a.invoices = a.invoices.map((i) => (i.number === r.invoice.number ? r.invoice : i))
+  a.status = 'active'
+  putInstitution(a)
+  addAudit(u, 'institution.invoice_paid', `${a.name} · ${r.invoice.number} · ${fmtIdr(r.invoice.paidAmountIdr!)} · ref ${r.invoice.transferRef}`)
+  const seats = applySeatGrants(a, u)
+  notify(a.adminUserId, { title: `Pembayaran ${r.invoice.number} diterima ✅`, body: `Paket ${r.invoice.plan} aktif untuk anggota sampai ${r.invoice.periodEnd!.slice(0, 10)}.`, url: './#/billing' }, 'notifTransactions').catch(() => {})
+  res.json({ ok: true, institution: a, seats })
+})
+app.post('/api/institutions/:id/sync', requireAuth, (req, res) => {
+  const u = (req as express.Request & { user: User }).user
+  if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
+  const a = getInstitution(req.params.id)
+  if (!a) return res.status(404).json({ error: 'not_found' })
+  res.json({ ok: true, seats: applySeatGrants(a, u) })
 })
 
 // --- professional onboarding applications (doctor/writer/verifier) ---
@@ -1346,9 +1493,8 @@ app.get('/api/second-opinion', requireAuth, (req, res) => {
   const mine = listSecondOpinionsForPatient(u.email).map((s) => ({ ...s, aiDraft: undefined }))
   res.json({ requests: mine })
 })
-app.post('/api/second-opinion/:id/complete', requireAuth, (req, res) => {
+app.post('/api/second-opinion/:id/complete', requireAuth, requireVerifiedDoctor, (req, res) => {
   const u = (req as express.Request & { user: User }).user
-  if (u.role !== 'dokter' && u.role !== 'owner') return res.status(403).json({ error: 'forbidden' })
   const finalOpinion = String((req.body as { finalOpinion?: string }).finalOpinion || '').slice(0, 4000)
   if (!finalOpinion.trim()) return res.status(400).json({ error: 'missing_opinion' })
   const s = completeSecondOpinion(req.params.id, { email: u.email, name: u.name }, finalOpinion)
@@ -2300,7 +2446,7 @@ app.post('/api/ai/codemax/doctor-emr', requireAuth, async (req, res) => {
   const result = await evaluateServerCodeMaxEncounter({
     request: parsed.value,
     clinicianId: u.id,
-    clinicianStrVerified: u.role === 'dokter' || isOwner(u),
+    clinicianStrVerified: u.role === 'dokter',
     envStatus,
     invokeModel: aiConfigured() ? panggilModel : undefined,
   })
@@ -2926,6 +3072,11 @@ app.get('/api/doctors', requireAuth, (req, res) => {
   if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
   res.json({ doctors: listDoctors() })
 })
+// Lets a screen explain in advance why a doctor-only step is closed; the steps themselves check again.
+app.get('/api/doctors/me', requireAuth, (req, res) => {
+  const { id } = (req as express.Request & { user: User }).user
+  res.json({ verifiedDoctor: isVerifiedDoctor(getUser(id), getSettings(id)) })
+})
 app.post('/api/doctors/:id/verify', requireAuth, (req, res) => {
   const u = (req as express.Request & { user: User }).user
   if (!isOwner(u)) return res.status(403).json({ error: 'forbidden' })
@@ -2976,17 +3127,26 @@ app.get('/api/staff/assignments', requireAuth, (req, res) => {
   res.json({ patientIds: pasienDitugaskan(u.id) })
 })
 
-// --- SATUSEHAT: submit an EMR as a FHIR R4 Bundle (dokter/owner) ---
-app.post('/api/satusehat/encounter', requireAuth, async (req, res) => {
+// --- SATUSEHAT: submit an EMR as a FHIR R4 Bundle (verified doctors only) ---
+app.post('/api/satusehat/encounter', requireAuth, requireVerifiedDoctor, async (req, res) => {
   const u = (req as express.Request & { user: User }).user
-  if (u.role !== 'dokter' && !isOwner(u)) return res.status(403).json({ error: 'forbidden' })
   const { patient, record } = req.body as { patient?: unknown; record?: unknown }
   if (!patient || !record) return res.status(400).json({ error: 'missing_data' })
   // Kirim ke SATUSEHAT hanya untuk pasien dalam tim perawatan pengirim (id pasien wajib, tidak boleh pasien lain).
   const pidSatusehat = String((patient as { id?: unknown })?.id ?? '')
   if (!pidSatusehat || !bolehPasien(u, pidSatusehat)) return res.status(403).json({ error: 'no access to this patient record' })
+  // Yang dikirim adalah catatan bertanda tangan di server, bukan isi kiriman klien: draf atau usulan AI yang belum
+  // ditandatangani tidak boleh menjadi kunjungan "finished" di rekam nasional.
+  const pasienTersimpan = getClinical().patients.find((p) => p?.id === pidSatusehat)
+  const idRekam = String((record as { id?: unknown })?.id ?? '')
+  const rekamTersimpan = idRekam ? getRecord(pidSatusehat, idRekam) : undefined
+  if (!pasienTersimpan) return res.status(404).json({ error: 'no-patient' })
+  if (!rekamBertandaTangan(rekamTersimpan)) {
+    addAudit(u, 'satusehat.submit_refused:unsigned', pidSatusehat)
+    return res.status(409).json({ error: 'signed_record_required' })
+  }
   try {
-    const out = await submitEmr(patient, record, u.name)
+    const out = await submitEmr(pasienTersimpan, { ...rekamTersimpan, vitals: getClinical().vitals[pidSatusehat] ?? [] }, String(rekamTersimpan.signedBy ?? ''))
     addAudit(u, 'satusehat.submit', (patient as { id?: string })?.id)
     res.json({ ok: true, ...out })
   } catch {
