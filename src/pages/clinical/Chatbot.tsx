@@ -261,12 +261,17 @@ export function Chatbot({ embedded = false }: { embedded?: boolean } = {}) {
   const [salinanLama] = useState(() => (rs ? hitungSalinanLama() : 0))
 
   useEffect(() => { setHistory(getHistory(activePatient.id)) }, [activePatient.id])
+  const scrollReady = useRef(false)
   useEffect(() => {
     const el = scrollRef.current
     if (!el) return
+    const firstRun = !scrollReady.current
+    scrollReady.current = true
     // An empty or newly reset chat introduces the user at the top. Only
     // ongoing work or a conversation should follow the latest content.
     if (messages.length === 0 && !busy && !consulting) {
+      // A box that was just created is already at the top; scrolling it would force a full layout during the first render.
+      if (firstRun) return
       el.scrollTo({ top: 0, behavior: 'instant' })
       return
     }
