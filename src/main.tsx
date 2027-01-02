@@ -215,6 +215,9 @@ captureFoldsPreference()
 // Gambar pertama membangun seluruh rangka sekaligus. Sebagai transisi, React memberi giliran ke masukan dan lukisan peramban
 // setiap beberapa milidetik alih-alih menahan utas utama dalam satu tugas panjang.
 const root = createRoot(document.getElementById('root')!)
+// Router menulis nomor riwayat ini saat ia pertama digambar. Gambar pertama kini dipecah, jadi tulisan itu jatuh sesudah halaman siap
+// dan muat ulang yang langsung menyusul bisa kembali ke alamat lama. Ditulis di sini, sebelum halaman siap, router tidak menulisnya lagi.
+if (window.history.state?.idx == null) window.history.replaceState({ ...window.history.state, idx: 0 }, '')
 startTransition(() => root.render(
   <StrictMode>
     <ErrorBoundary>
