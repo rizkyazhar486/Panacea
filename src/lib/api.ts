@@ -420,6 +420,7 @@ export const api = {
     req<{ ok: boolean }>('/api/payments/confirm', { method: 'POST', body: JSON.stringify({ orderId }) }),
   paymentStatus: (orderId: string) =>
     req<{ status: 'pending' | 'paid' | 'failed' }>(`/api/payments/status/${orderId}`),
+  myInstitutions: () => req<InstitutionBilling>('/api/institutions/mine'),
   topupRequest: (amountPnc: number) =>
     req<{ ok: boolean; request: ManualTopup }>('/api/wallet/topup-request', { method: 'POST', body: JSON.stringify({ amountPnc }) }),
   listTopups: () => req<{ requests: ManualTopup[] }>('/api/wallet/topups').then((r) => r.requests),
@@ -1006,6 +1007,12 @@ export interface AuditEntry {
   userEmail: string
   action: string
   target?: string
+}
+
+export interface InstitutionBilling {
+  institutions: { id: string; name: string; invoices: { number: string; status: 'issued' | 'paid' | 'void'; totalIdr: number; seats: number; months: number; dueAt: string }[] }[]
+  /** The owner's merchant QR; only sent while an invoice is waiting to be paid. */
+  payment: { method: 'qris'; payload: string; merchantName: string } | null
 }
 
 export interface ManualTopup {
