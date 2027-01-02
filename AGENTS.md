@@ -9,6 +9,15 @@
 > Before any architectural design, shader work, EMR change, or UI commit, read and enforce [`docs/PANACEAMED_OS_CONSTITUTION.md`](docs/PANACEAMED_OS_CONSTITUTION.md). Never violate the Seven Immutable Constitutional Laws or the 5 Verification Gates.
 
 
+## One OS, one repository, no duplicate work (owner, 2027-01-02)
+
+Claude, ChatGPT/Codex, Gemini and every other agent build the same unified, simple system in this repository.
+
+1. **Look before you build.** Search `main`, the open pull requests and the feature catalog for the same capability first. If it exists, improve it in place. Never add a second page, engine or store for the same job.
+2. **Work on GitHub.** Commit to a branch here and let CI build and test. Do not keep clones, worktrees, builds or unsent commits on the owner's laptop. Use local storage only while GitHub is at its limit; afterwards move the work here and delete the local copy once the commit is confirmed on GitHub.
+3. **Say what you are working on.** Open a draft pull request at the start, so no other agent does the same work.
+4. **This repository is public.** Never upload secrets, patient data or assets without a clear licence.
+
 ## Frontier biomedical discovery directive — mandatory (owner, 2026-10-13)
 
 Every current and future agent must read and apply [`PANACEA_FRONTIER_BIOMEDICAL_DISCOVERY_DIRECTIVE.md`](PANACEA_FRONTIER_BIOMEDICAL_DISCOVERY_DIRECTIVE.md) for long-horizon strategy, scientific research, physiology modeling, vision restoration, neurotechnology, regenerative medicine, AI discovery, and broad autonomous continuation. PanaceaMed's ambition is **verified clinical outcome delivery today plus original, independently validated biomedical science tomorrow**. Its scientific discovery mission is an evidence-gated parallel lane, **not** permission to destabilize the clinical wedge, perform unapproved experiments, claim treatment efficacy, or multiply shallow features. Follow its falsifiable-hypothesis, permissioned-data, reproducibility, external-validation, partnership and translational stage gates. Preserve all Constitution and exact-head CI/review requirements.
