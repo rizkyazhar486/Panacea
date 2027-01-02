@@ -7,6 +7,7 @@ import { buatAlurKembali } from '../../lib/alurHalaman'
 import { tr } from '../../lib/i18n'
 import { useBahasa } from '../../lib/useBahasa'
 import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef, lazy, Suspense, type ComponentType, type ReactNode } from 'react'
+import { modeRumahSakit } from '../../lib/governance/transkripKlinisBrowser'
 import { DailyQuoteBanner } from '../DailyQuoteBanner'
 import { createPortal } from 'react-dom'
 import { LogoMark } from '../Logo'
@@ -78,6 +79,7 @@ import { judulRute } from '../../lib/judulRute'
 import '../../styles/command-bar.css'
 import '../../styles/superpage-convergence.css'
 
+const DictationButton = lazy(() => import('../voice/DictationButton').then((m) => ({ default: m.DictationButton })))
 const QrHealthPassModal = lazy(() =>
   import('../QrHealthPassModal').then((m) => ({ default: m.QrHealthPassModal })),
 )
@@ -1145,6 +1147,10 @@ export function Shell({ children, edenChat }: { children: ReactNode; edenChat?: 
           </div>
         </main>
       </div>
+
+      <Suspense fallback={null}>
+        <DictationButton deviceOnly={account.role !== 'pasien' || modeRumahSakit()} />
+      </Suspense>
 
       {/* Navigasi: satu tombol melayang yang dapat dipindah, menggantikan bilah
           selebar layar.
