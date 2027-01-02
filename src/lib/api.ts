@@ -452,6 +452,7 @@ export const api = {
     }),
   // compliance — audit log (owner-only) & SATUSEHAT integration status
   audit: () => req<{ entries: AuditEntry[] }>('/api/audit').then((r) => r.entries),
+  verifyAudit: () => req<{ ok: boolean; diperiksa: number }>('/api/audit/verify'),
   stats: () => req<Stats>('/api/stats'),
   ownerUsers: () => req<{ users: UserDirectoryRow[] }>('/api/owner/users').then((r) => r.users),
   submitFeedback: (kind: FeedbackKind, text: string) =>

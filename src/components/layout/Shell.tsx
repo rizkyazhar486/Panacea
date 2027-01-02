@@ -243,7 +243,7 @@ const KATALOG: Nav[] = [
   { to: '/verification', label: 'Verification', icon: IconShield, roles: ['verifikator'], group: 'Content' },
   { to: '/admin', label: 'Admin', icon: IconStethoscope, roles: ['admin'], group: 'Manage' },
   { to: '/owner', label: 'Owner', icon: IconChartUp, roles: ['owner'], group: 'Manage' },
-  { to: '/architecture', label: 'Architecture', icon: IconArchitecture, roles: ['admin'], group: 'Manage' },
+  { to: '/architecture', label: 'Data safety', icon: IconArchitecture, roles: ['owner', 'admin'], group: 'Manage' },
   { to: '/billing', label: 'Billing', icon: IconWallet, roles: ALL, group: 'Account' },
   { to: '/scripture', label: 'Scripture', icon: IconShield, roles: ALL, group: 'Account' },
   { to: '/hadith', label: 'Hadith', icon: IconShield, roles: ALL, group: 'Account' },

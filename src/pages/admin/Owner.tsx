@@ -1,5 +1,6 @@
 import './OwnerMilestone.css'
 import { useEffect, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { useStore, uid, PLATFORM_FEE, TOKEN_TO_IDR, OWNER_EMAIL } from '../../lib/store'
 import { Card, SectionTitle, Badge, Button, inputClass, SkeletonRows } from '../../components/ui'
 import { IconChartUp, IconToken, IconUsers, IconStore, IconShield, IconPlus, IconLock, IconCheck, IconBell, IconSend, IconSparkle } from '../../components/icons'
@@ -28,6 +29,10 @@ export function Owner() {
 
   return (
     <div className="space-y-5 pb-8 sm:space-y-6">
+      <Link to="/architecture" className="block rounded-2xl p-5" style={{ background: '#15803d', color: '#fff' }}>
+        <span className="block text-lg font-bold">{tr('How your data is kept safe')}</span>
+        <span className="block text-base">{tr('Show this to hospitals and patients')}</span>
+      </Link>
       <Card>
         <SectionTitle
           icon={<IconChartUp size={20} />}
