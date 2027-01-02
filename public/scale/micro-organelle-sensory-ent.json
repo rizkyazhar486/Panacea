@@ -1,0 +1,29 @@
+{
+  "schema": "panacea.scale.microanatomy.v1",
+  "system": "sensory-ent",
+  "column": "organel",
+  "title": "Rod photoreceptor outer-segment disc stack",
+  "evidenceClass": "reference-ontology-model",
+  "ontologyIds": [
+    "GO:0001750",
+    "GO:0097381"
+  ],
+  "scaleRange": "≈1–2 µm diameter; ≈25–30 µm stack",
+  "licence": "Factual reference morphometry with cited literature",
+  "citation": "Palczewski K et al., Science 2000 (PMID 10926528)",
+  "limitation": "Reference ontology morphometric model grounded in cited literature — NOT a segmented FIB-SEM 3D mesh and NOT a patient biopsy.",
+  "compartments": [
+    {
+      "label": "Stacked rhodopsin lipid discs",
+      "ontologyId": "GO:0097381",
+      "sizeHint": "≈16 nm thickness",
+      "role": "Densify 11-cis-retinal-bound rhodopsin GPCRs for single-photon capture."
+    },
+    {
+      "label": "Connecting cilium",
+      "ontologyId": "GO:0032391",
+      "sizeHint": "≈0.2 µm bridge",
+      "role": "Traffics opsin and phototransduction proteins from inner to outer segment."
+    }
+  ]
+}

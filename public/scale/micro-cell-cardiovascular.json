@@ -1,0 +1,36 @@
+{
+  "schema": "panacea.scale.microanatomy.v1",
+  "system": "cardiovascular",
+  "column": "sel",
+  "title": "Ventricular cardiomyocyte (reference architecture)",
+  "evidenceClass": "reference-ontology-model",
+  "ontologyIds": [
+    "CL:0000746",
+    "GO:0030018",
+    "GO:0016529"
+  ],
+  "scaleRange": "≈100–150 × 20–30 µm",
+  "licence": "Factual reference morphometry with cited literature",
+  "citation": "Bers DM, Nature 2002 (PMID 11805843)",
+  "limitation": "Reference ontology morphometric model grounded in cited literature — NOT a segmented FIB-SEM 3D mesh and NOT a patient biopsy.",
+  "compartments": [
+    {
+      "label": "Sarcolemma & T-tubule network",
+      "ontologyId": "GO:0030315",
+      "sizeHint": "≈200–300 nm lumen",
+      "role": "Propagates action potentials deep inside the fiber to trigger L-type Ca2+ influx."
+    },
+    {
+      "label": "Sarcoplasmic reticulum (RyR2/SERCA2a)",
+      "ontologyId": "GO:0016529",
+      "sizeHint": "≈10–15 nm dyad cleft",
+      "role": "Releases systolic Ca2+ spark transients and re-sequesters Ca2+ during diastole."
+    },
+    {
+      "label": "Intercalated disc (Cx43)",
+      "ontologyId": "GO:0014704",
+      "sizeHint": "≈15–25 µm cross-section (individual plaques ≈1–2 µm)",
+      "role": "Low-resistance electrical and mechanical coupling across neighboring myocytes."
+    }
+  ]
+}

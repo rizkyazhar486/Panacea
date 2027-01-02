@@ -1,0 +1,51 @@
+{
+  "schema": "panacea.scale.elements.v1",
+  "system": "cardiovascular",
+  "label": "Cardiovascular",
+  "licence": "Public domain / CC0 1.0 reference data (PubChem/NIST) with cited literature",
+  "evidenceClass": "reference-elemental-context",
+  "limitation": "Reference physiological elemental context from PubChem/NIST reference data and cited literature — NOT a patient serum electrolyte measurement.",
+  "reference": "Bers DM, Nature 2002 (PMID 11805843); Nitzan M et al., Sensors 2020 (PMID 32867184)",
+  "elements": [
+    {
+      "symbol": "Fe",
+      "atomicNumber": 26,
+      "name": "Iron",
+      "standardWeight": 55.84,
+      "cpkColor": "#E06633",
+      "state": "Fe2+ (heme)",
+      "coordinatingContext": "Hemoglobin (PDB 4HHB) & cardiac cytochromes",
+      "physiologicalRole": "Reversible O2 binding in heme b; oxidation to Fe3+ forms methemoglobin."
+    },
+    {
+      "symbol": "Ca",
+      "atomicNumber": 20,
+      "name": "Calcium",
+      "standardWeight": 40.08,
+      "cpkColor": "#3DFF00",
+      "state": "Ca2+ (ion)",
+      "coordinatingContext": "Troponin C & ryanodine receptor (RyR2)",
+      "physiologicalRole": "Triggers cardiac excitation–contraction coupling (Bers, PMID 11805843)."
+    },
+    {
+      "symbol": "Na",
+      "atomicNumber": 11,
+      "name": "Sodium",
+      "standardWeight": 22.9897693,
+      "cpkColor": "#AB5CF2",
+      "state": "Na+ (ion)",
+      "coordinatingContext": "SCN5A / Nav1.5 sodium channel",
+      "physiologicalRole": "Drives Phase 0 rapid depolarization of the ventricular action potential."
+    },
+    {
+      "symbol": "K",
+      "atomicNumber": 19,
+      "name": "Potassium",
+      "standardWeight": 39.0983,
+      "cpkColor": "#8F40D4",
+      "state": "K+ (ion)",
+      "coordinatingContext": "Cardiac delayed-rectifier K+ channels",
+      "physiologicalRole": "Restores resting membrane potential during repolarization."
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "schema": "panacea.scale.microanatomy.v1",
+  "system": "endocrine",
+  "column": "sel",
+  "title": "Pancreatic beta cell & islet (HuBMAP HRA 2D FTU)",
+  "evidenceClass": "reference-hra-2d-ftu",
+  "ontologyIds": [
+    "CL:0000169",
+    "UBERON:0000006"
+  ],
+  "scaleRange": "≈10–15 µm beta cell",
+  "ftuImage": "/scale/ftu-pancreas-endocrine.png",
+  "ftuAlt": "HuBMAP Human Reference Atlas 2D illustration of the endocrine pancreatic islet",
+  "ftuSource": "HuBMAP HRA 2D FTU pancreas-endocrine-pancreas v1.1 (CC BY 4.0)",
+  "licence": "CC BY 4.0 (HuBMAP HRA 2D FTU)",
+  "citation": "Baker EN et al., Philos Trans R Soc Lond B 1988 (PMID 2905485)",
+  "limitation": "Reference HuBMAP HRA 2D FTU illustration & ontology morphometric model — NOT a segmented FIB-SEM 3D mesh and NOT a patient biopsy.",
+  "compartments": [
+    {
+      "label": "Beta cell (glucose-sensing)",
+      "ontologyId": "CL:0000169",
+      "sizeHint": "≈10–15 µm",
+      "role": "Closes K_ATP channels on rising ATP/ADP ratio to trigger insulin granule exocytosis."
+    },
+    {
+      "label": "Islet of Langerhans microvasculature",
+      "ontologyId": "UBERON:0000006",
+      "sizeHint": "≈50–300 µm islet",
+      "role": "Fenestrated capillaries deliver secreted insulin directly to portal circulation."
+    }
+  ]
+}

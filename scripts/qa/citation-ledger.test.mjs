@@ -232,3 +232,13 @@ test('repo nyata: ledger sah, setiap sitasi terdaftar dan terikat, utang tidak m
   assert.ok(ledger.entries.length >= 96, `ledger shrank to ${ledger.entries.length} verified works`)
   assert.ok(debt.identifiers.length <= DEBT_CEILING, `unverified citations grew to ${debt.identifiers.length}, ceiling is ${DEBT_CEILING}`)
 })
+
+test('standalone Bookshelf records cannot mask an unrelated title, orphan or duplicate', () => {
+  const book = { nbk: 'NBK11079', booksUid: '1628704', bookAccession: 'NBK10799', title: 'The Formation of Images on the Retina', verifiedOn: '2026-12-27' }
+  const ledger = { schemaVersion: 1, entries: [], bookshelf: [book] }
+  const audit = text => auditCitations({ sources: [{ path: 'eye.ts', text }], ledger, debt: { identifiers: [] } }).violations
+  assert.deepEqual(audit('NBK11079 ' + book.title), [])
+  assert.ok(audit('NBK11079 Wrong chapter').length)
+  assert.ok(audit('').length)
+  assert.ok(validateLedger({ ...ledger, bookshelf: [book, book] }, { today: '2026-12-27' }).length)
+})

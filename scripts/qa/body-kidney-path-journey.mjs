@@ -21,7 +21,9 @@ const BEFORE_URL = process.env.BEFORE_URL || ''
 const AFTER_URL = process.env.AFTER_URL || 'http://127.0.0.1:5180'
 await mkdir(OUT, { recursive: true })
 
-const ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-webgl', '--enable-unsafe-swiftshader']
+const ARGS = process.env.QA_SWIFTSHADER === '1'
+  ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-webgl', '--enable-unsafe-swiftshader']
+  : ['--enable-webgl', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
 const VIEWPORTS = [
   { name: 'desktop-1440x900', width: 1440, height: 900, isMobile: false, deviceScaleFactor: 1 },
   { name: 'mobile-390x844', width: 390, height: 844, isMobile: true, deviceScaleFactor: 3 },
@@ -257,18 +259,28 @@ for (const r of evidence) {
   assert.deepEqual(r.pageErrors, [], `${r.viewport}: galat halaman`)
   const picker = Object.fromEntries(r.steps.filter((s) => s.scene === 'picker').map((s) => [s.level, s]))
   assert.equal(picker.tissue.empty, null, `${r.viewport}: jaringan ginjal punya spesimen sendiri, bukan langkah kosong`)
-  assert.equal(picker.cell.empty, 'sel', `${r.viewport}: sel ginjal harus kosong, bukan ${picker.cell.specimen}`)
+  assert.equal(picker.cell.empty, null, `${r.viewport}: sel ginjal punya model podosit HRA, bukan langkah kosong`)
   if (r.webgl) {
     assert.equal(picker.tissue.specimen, 'tissue-kidney')
+    assert.equal(picker.cell.specimen, 'cell-podocyte-hra')
     assert.equal(picker.organelle.specimen, 'organelle-kidney-cortex')
     assert.equal(picker.molecule.specimen, 'atp')
   }
   const path = r.steps.filter((s) => s.scene === 'path')
   for (const s of path) assert.equal(s.active, s.id === 'tubuh' ? 'tubuh' : s.id, `${r.viewport}: langkah aktif ${s.id}`)
-  for (const s of path) assert.equal(s.empty, ['nefron', 'sel'].includes(s.id) ? s.id : null, `${r.viewport}: hanya nefron dan sel yang kosong (${s.id})`)
+  for (const s of path) assert.equal(s.empty, null, `${r.viewport}: semua 9 langkah kini punya aset (${s.id})`)
   // Korteks: model acuan HRA yang benar-benar dimuat; tanpa WebGL viewer menyatakannya, bukan menampilkan tubuh.
   const cortex = path.find((s) => s.id === 'korteks')
   assert.deepEqual([cortex?.specimen, cortex?.status, cortex?.empty], ['region-kidney-cortex', r.webgl ? 'ready' : 'no-webgl', null], `${r.viewport}: korteks`)
+  // Nefron: ilustrasi acuan 2D FTU HuBMAP HRA v1.3 (tampil dengan atau tanpa WebGL).
+  const nephron = path.find((s) => s.id === 'nefron')
+  assert.deepEqual([nephron?.specimen, nephron?.status, nephron?.empty], ['ftu-kidney-nephron', 'ready', null], `${r.viewport}: nefron`)
+  // Sel ginjal: model acuan 3D podosit HuBMAP HRA v1.0; tanpa WebGL viewer menyatakannya.
+  const cell = path.find((s) => s.id === 'sel')
+  assert.deepEqual([cell?.specimen, cell?.status, cell?.empty], ['cell-podocyte-hra', r.webgl ? 'ready' : 'no-webgl', null], `${r.viewport}: sel`)
+  // Jaringan ginjal: spesimen OpenOrganelle jrc_mus-kidney-3; tanpa WebGL viewer menyatakannya.
+  const tissue = path.find((s) => s.id === 'jaringan')
+  assert.deepEqual([tissue?.specimen, tissue?.status, tissue?.empty], ['tissue-kidney', r.webgl ? 'ready' : 'no-webgl', null], `${r.viewport}: jaringan`)
   assert.deepEqual(r.clippedLabels, [], `${r.viewport}: label terpotong`)
   assert.deepEqual(r.backToBody, { level: 'body', pathPanel: 0 }, `${r.viewport}: kembali ke seluruh tubuh`)
 }

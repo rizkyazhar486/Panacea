@@ -1,0 +1,36 @@
+{
+  "schema": "panacea.scale.microanatomy.v1",
+  "system": "musculoskeletal",
+  "column": "jaringan",
+  "title": "Skeletal muscle fascicle & sarcomere organization",
+  "evidenceClass": "reference-ontology-model",
+  "ontologyIds": [
+    "UBERON:0001134",
+    "UBERON:0011900",
+    "GO:0030017"
+  ],
+  "scaleRange": "≈100–1000 µm fascicle",
+  "licence": "Factual reference morphometry with cited literature",
+  "citation": "Bolaños P & Calderón JC, Front Physiol 2022 (PMID 36117698); Baldo AP et al., J Phys Chem B 2020 (PMID 33136401)",
+  "limitation": "Reference ontology morphometric model grounded in cited literature — NOT a segmented FIB-SEM 3D mesh and NOT a patient biopsy.",
+  "compartments": [
+    {
+      "label": "Perimysium fascicle bundle",
+      "ontologyId": "UBERON:0011900",
+      "sizeHint": "≈100–1000 µm",
+      "role": "Connective tissue sheath grouping parallel striated muscle fibers."
+    },
+    {
+      "label": "Endomysium & capillary bed",
+      "ontologyId": "UBERON:0011898",
+      "sizeHint": "≈1–5 µm gap",
+      "role": "Delivers oxygen and glucose directly around individual myofibers."
+    },
+    {
+      "label": "Striated myofibril banding",
+      "ontologyId": "GO:0030017",
+      "sizeHint": "≈2.0–2.2 µm sarcomere",
+      "role": "Repeating A-band (myosin) and I-band (actin) lattice producing axial tension."
+    }
+  ]
+}

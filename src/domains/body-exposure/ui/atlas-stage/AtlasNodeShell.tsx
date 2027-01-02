@@ -239,7 +239,7 @@ export function AtlasSearchDialog({ open, onClose, onGo }: AtlasSearchDialogProp
   const choose = (node: AtlasNode | undefined) => { if (!node) return; onClose(); onGo(node.id) }
   return (
     <div role="dialog" aria-modal="true" aria-label="Explore anatomy" data-atlas-search-dialog onClick={onClose}
-      style={{ position: 'absolute', inset: 0, zIndex: 20, display: 'grid', placeItems: 'start center', paddingTop: '10%', background: 'rgba(2, 6, 12, 0.55)' }}>
+      style={{ position: 'absolute', inset: 0, zIndex: 30, display: 'grid', placeItems: 'start center', paddingTop: '10%', background: 'rgba(2, 6, 12, 0.55)' }}>
       <div onClick={(e) => e.stopPropagation()} style={{ ...glass, background: TONE.panelSolid, width: 'min(520px, calc(100% - 24px))', padding: 12 }}>
         <input
           ref={inputRef}

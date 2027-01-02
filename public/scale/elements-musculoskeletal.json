@@ -1,0 +1,51 @@
+{
+  "schema": "panacea.scale.elements.v1",
+  "system": "musculoskeletal",
+  "label": "Musculoskeletal",
+  "licence": "Public domain / CC0 1.0 reference data (PubChem/NIST) with cited literature",
+  "evidenceClass": "reference-elemental-context",
+  "limitation": "Reference physiological elemental context from PubChem/NIST reference data and cited literature — NOT a patient serum electrolyte measurement.",
+  "reference": "Kenkre JS & Bassett JHD, Ann Clin Biochem 2018 (PMID 29368538); Baldo AP et al., J Phys Chem B 2020 (PMID 33136401)",
+  "elements": [
+    {
+      "symbol": "Ca",
+      "atomicNumber": 20,
+      "name": "Calcium",
+      "standardWeight": 40.08,
+      "cpkColor": "#3DFF00",
+      "state": "Ca2+ (ion / mineral)",
+      "coordinatingContext": "Hydroxyapatite bone & sarcomere troponin",
+      "physiologicalRole": "Structural mineral Ca10(PO4)6(OH)2 (Kenkre & Bassett, PMID 29368538) and contractile trigger (Bolaños & Calderón, PMID 36117698)."
+    },
+    {
+      "symbol": "P",
+      "atomicNumber": 15,
+      "name": "Phosphorus",
+      "standardWeight": 30.973762,
+      "cpkColor": "#FF8000",
+      "state": "PO4^3- (phosphate)",
+      "coordinatingContext": "Hydroxyapatite & phosphocreatine / ATP",
+      "physiologicalRole": "Mineral crystal backbone and fast anaerobic ATP buffering."
+    },
+    {
+      "symbol": "Mg",
+      "atomicNumber": 12,
+      "name": "Magnesium",
+      "standardWeight": 24.305,
+      "cpkColor": "#8AFF00",
+      "state": "Mg2+ (cofactor)",
+      "coordinatingContext": "Myosin ATPase (Mg-ATP)",
+      "physiologicalRole": "Essential for actin-activated myosin head ATP hydrolysis (Baldo AP et al., PMID 33136401)."
+    },
+    {
+      "symbol": "Fe",
+      "atomicNumber": 26,
+      "name": "Iron",
+      "standardWeight": 55.84,
+      "cpkColor": "#E06633",
+      "state": "Fe2+ (physiological) / Fe3+ (crystal 3RGK)",
+      "coordinatingContext": "Myoglobin (PDB 3RGK, aquomet K45R/C110A)",
+      "physiologicalRole": "Intracellular O2 reservoir in oxidative skeletal muscle fibers (Fe2+ in vivo; PDB 3RGK crystal is oxidized Fe3+ aquometmyoglobin)."
+    }
+  ]
+}

@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import {
-  MOLECULE_CHOICES, ORGANELLE_STYLE, SCALE_LEVELS, SPECIMENS, moleculeChoices, provenanceLine, specimenFor,
+  MOLECULE_CHOICES, ORGANELLE_STYLE, SCALE_LEVELS, SPECIMENS, isComputed, isReferenceModel, moleculeChoices, provenanceLine, specimenFor,
 } from '../../src/domains/body-exposure/engine/scale/scaleLadder.ts'
 import { clinicalTests } from '../../src/domains/body-exposure/engine/scale/clinicalLinks.ts'
 import { UKURAN } from '../../src/lib/fhir.ts'
@@ -59,57 +59,107 @@ gagal('protein-milik-organ-ditawarkan-hanya-di-organ-itu', () => {
   assert.equal(specimenFor('molecule', 'Lens', 'renin')?.id, 'crystallin')
   assert.equal(specimenFor('molecule', 'Kidney', 'crystallin')?.id, 'atp')
   assert.equal(specimenFor('molecule', 'Lens', 'dna')?.id, 'dna')
+  assert.deepEqual(specimenFor('tissue', 'Skin', null, 'tissue-meissner')?.id, 'tissue-meissner')
+  assert.deepEqual(specimenFor('tissue', 'Liver', null, 'tissue-meissner')?.id, 'tissue-liver')
+  assert.equal(specimenFor('tissue', 'Palm')?.id, 'tissue-meissner')
+  assert.equal(specimenFor('tissue', 'Epigastric region')?.id, 'tissue-skin')
+  assert.equal(specimenFor('molecule', 'Epigastric region', 'dna-p63')?.id, 'dna-p63')
+  assert.equal(specimenFor('tissue', 'Brainstem region'), null)
+  assert.equal(moleculeChoices('Brainstem region').includes('dna-p63'), false)
+  assert.equal(moleculeChoices('Thyroid gland').includes('dna-hnf1a'), false)
+  assert.equal(moleculeChoices('Thyroid gland').includes('dna-pdx1'), false)
+  assert.equal(moleculeChoices('Cochlea').includes('dna-pax6'), false)
+  assert.equal(moleculeChoices('Iris sphincter muscle').includes('myoglobin'), false)
 })
 
 gagal('jaringan-dan-organel-mengikuti-organ-bukan-potongan-kata', () => {
-  const kasus: [string, string, string][] = [
+  const kasus: [string, string | null, string | null][] = [
     ['Heart', 'tissue-heart', 'organelle-heart-crop423'],
     ['Left ventricle of heart', 'tissue-heart', 'organelle-heart-crop423'],
     ['Right atrium', 'tissue-heart', 'organelle-heart-crop423'],
-    ['Hippocampus', 'tissue-hippocampus', 'mitochondrion'],
-    ['Skin of face', 'tissue-skin', 'mitochondrion'],
-    ['Skin of finger', 'tissue-meissner', 'mitochondrion'],
-    ['Epididymis', 'tissue-epididymis', 'mitochondrion'],
-    ['Thymus', 'tissue-thymus', 'mitochondrion'],
-    ['Pancreas', 'tissue-pancreas', 'mitochondrion'],
+    ['Hippocampus', 'tissue-hippocampus', 'organelle-human-pyramidal-mito'],
+    ['Brain', 'tissue-hippocampus', null],
+    ['Skin of face', 'tissue-skin', 'organelle-skin-nuclei'],
+    ['Skin of finger', 'tissue-meissner', 'organelle-meissner-nuclei'],
+    ['Superior lobe of left lung', 'tissue-alveolar-human-hpcls', 'organelle-airway-nuclei'],
+    ['Trachea', 'tissue-airway', 'organelle-airway-nuclei'],
+    ['Epididymis', 'tissue-epididymis', 'organelle-epididymis-nuclei'],
+    ['Thymus', 'tissue-thymus', null],
+    ['Pancreas', 'tissue-pancreas', 'organelle-beta-granules'],
     ['Liver', 'tissue-liver', 'organelle-liver-crop267'],
-    // Yang TIDAK boleh meminjam spesimen organ lain: jatuh ke spesimen umum yang berlabel asalnya sendiri.
-    ['Ear', 'tissue-liver', 'mitochondrion'],
-    ['Eyeball', 'tissue-liver', 'mitochondrion'],
-    ['Left lateral ventricle', 'tissue-liver', 'mitochondrion'],
-    ['Atrium of left lateral ventricle', 'tissue-liver', 'mitochondrion'],
-    ['Brain ventricle', 'tissue-liver', 'mitochondrion'],
-    ['Adrenal cortex', 'tissue-liver', 'mitochondrion'],
-    ['Cerebral cortex', 'tissue-liver', 'mitochondrion'],
-    ['Parahippocampal gyrus', 'tissue-liver', 'mitochondrion'],
-    ['Thyroid gland', 'tissue-liver', 'mitochondrion'],
-    ['Spleen', 'tissue-liver', 'mitochondrion'],
-    ['Stomach', 'tissue-liver', 'mitochondrion'],
-    ['Pericardial artery', 'tissue-liver', 'mitochondrion'],
-    ['Artery to tail of pancreas', 'tissue-liver', 'mitochondrion'],
-    ['Aorta', 'tissue-liver', 'mitochondrion'],
+    ['Soleus muscle', 'tissue-skeletal-muscle', 'organelle-muscle-human'],
+    ['Biceps brachii muscle', 'tissue-skeletal-muscle', 'organelle-muscle-human'],
+    ['Iris sphincter muscle', null, null],
+    ['Cardiac muscle', 'tissue-heart', 'organelle-heart-crop423'],
+    ['Nerve to piriformis muscle', null, null],
+    ['Femur', 'tissue-trabecular-bone', null],
+    ['Vertebra L1', 'tissue-trabecular-bone', null],
+    // Unmatched named organs fail closed on tissue, cell & organelle (never substitute mouse liver or THP-1 leukemia).
+    ['Ear', null, null],
+    ['Eyeball', null, null],
+    ['Left lateral ventricle', null, null],
+    ['Atrium of left lateral ventricle', null, null],
+    ['Brain ventricle', null, null],
+    ['Adrenal cortex', null, null],
+    ['Cerebral cortex', null, 'organelle-human-pyramidal-mito'],
+    ['Parahippocampal gyrus', null, null],
+    ['Thyroid gland', null, null],
+    ['Spleen', null, null],
+    ['Stomach', null, null],
+    ['Pericardial artery', null, null],
+    ['Artery to tail of pancreas', null, null],
+    ['Aorta', null, null],
+    ['Uterus', null, null],
+    ['Ovary', null, null],
   ]
   for (const [nama, jaringan, organel] of kasus) {
-    assert.equal(specimenFor('tissue', nama)?.id, jaringan, `jaringan: ${nama}`)
-    assert.equal(specimenFor('organelle', nama)?.id, organel, `organel: ${nama}`)
+    assert.equal(specimenFor('tissue', nama)?.id ?? null, jaringan, `jaringan: ${nama}`)
+    assert.equal(specimenFor('organelle', nama)?.id ?? null, organel, `organel: ${nama}`)
   }
-})
-
-gagal('koklea-membuka-jaringan-dan-selnya-sendiri', () => {
-  for (const nama of ['Left cochlea', 'Right cochlea']) {
-    assert.equal(specimenFor('tissue', nama)?.id, 'tissue-cochlea-ihc-sgn-mouse')
-    assert.equal(specimenFor('cell', nama)?.id, 'cell-cochlear-ihc-mouse')
-  }
-  // Saraf koklea bukan jaringan koklea, dan struktur lain tetap seperti semula.
-  for (const nama of ['Left cochlear nerve', 'Left trochlear nerve', 'Femur', null]) assert.equal(specimenFor('tissue', nama)?.id, 'tissue-liver', String(nama))
+  assert.equal(specimenFor('cell', 'Skin of face')?.id, 'cell-csc')
+  assert.equal(specimenFor('cell', 'Palm')?.id, 'cell-lamellar')
+  assert.equal(specimenFor('cell', 'Skin of finger')?.id, 'cell-lamellar')
+  assert.equal(specimenFor('cell', 'Pancreas')?.id, 'cell-beta-pancreas')
+  assert.equal(specimenFor('cell', 'Liver')?.id, 'cell-hepatocyte-lean-6461')
+  assert.equal(specimenFor('cell', 'Placenta')?.id, 'cell-cytotrophoblast-human')
+  assert.equal(specimenFor('cell', 'Hippocampus')?.id, 'cell-pyramidal-neuron-human')
+  assert.equal(specimenFor('cell', 'Cerebral cortex')?.id, 'cell-pyramidal-neuron-human')
+  assert.equal(specimenFor('cell', 'Temporal lobe')?.id, 'cell-neuron-h01-human')
+  assert.equal(specimenFor('cell', 'Cerebellar tonsil')?.id, 'cell-pyramidal-neuron-human')
+  assert.equal(specimenFor('cell', 'Tonsil of cerebellum')?.id, 'cell-pyramidal-neuron-human')
+  assert.equal(specimenFor('cell', 'Palatine tonsil')?.id, 'cell-ctl-mouse')
+  assert.equal(specimenFor('cell', 'Choroid plexus artery'), null)
+  assert.equal(specimenFor('cell', 'Articular cartilage')?.id, 'cell-chondrocyte-sibole')
+  assert.equal(specimenFor('cell', 'Superior lobe of left lung')?.id, 'cell-at2-pneumocyte-human')
+  assert.equal(specimenFor('cell', 'Alveolus')?.id, 'cell-at2-pneumocyte-human')
+  assert.equal(specimenFor('cell', 'Pyramidal lobe of thyroid gland'), null)
+  assert.equal(specimenFor('cell', 'Choroid plexus')?.id, 'cell-choroid-plexus')
+  // Never substitute fetal placenta or THP-1 leukemia for normal lymphoid, male, or non-pregnant reproductive organs.
+  assert.equal(specimenFor('cell', 'Uterus'), null)
+  assert.equal(specimenFor('cell', 'Epididymis'), null)
+  assert.equal(specimenFor('cell', 'Prostate'), null)
+  assert.equal(specimenFor('cell', 'Femur')?.id, 'cell-chondrocyte-sibole')
+  assert.equal(specimenFor('cell', 'Spleen')?.id, 'cell-ctl-mouse')
+  assert.equal(specimenFor('cell', 'Thymus')?.id, 'cell-ctl-mouse')
+  assert.equal(specimenFor('cell', 'Lymph node')?.id, 'cell-ctl-mouse')
+  assert.equal(specimenFor('cell', 'Hepatic lymph node')?.id, 'cell-ctl-mouse')
+  assert.equal(specimenFor('cell', 'Lymph node artery'), null)
+  assert.equal(specimenFor('cell', 'Bone marrow'), null)
+  assert.equal(specimenFor('cell', 'Left ventricle')?.id, 'cell-ventricular-315')
+  assert.equal(specimenFor('cell', 'Right atrium'), null)
+  assert.equal(specimenFor('cell', 'Cardiac valve'), null)
+  assert.equal(specimenFor('cell', 'Macrophage')?.id, 'cell-macrophage')
+  assert.equal(specimenFor('cell', 'Cochlea')?.id, 'cell-cochlear-ihc-mouse')
+  assert.equal(specimenFor('cell', 'T cell')?.id, 'cell-ctl-mouse')
+  assert.equal(specimenFor('cell', null)?.id, 'cell-ctl-mouse')
 })
 
 gagal('setiap-spesimen-jujur-tentang-asal-dan-lisensi', () => {
   for (const s of Object.values(SPECIMENS)) {
     assert.ok(s.source && s.licence && s.organism && s.evidence && s.extent && s.relation, s.id)
-    assert.match(s.licence, /^(CC BY 4\.0|CC0 1\.0|Public domain \(US Government work\))$/, s.id)
-    // A computed conformer is never called a real sample; everything measured is.
-    assert.ok(provenanceLine(s).startsWith(s.evidence.startsWith('Computed') ? 'Computed structure, not this body' : 'Real sample, not this body'), s.id)
+    assert.match(s.licence, s.id === 'cell-ventricular-315' ? /^CC BY-SA 4\.0$/ : /^(CC BY 4\.0|CC0 1\.0|Public domain \(US Government work\))$/, s.id)
+    // A computed conformer or modelled reference organ is never called a real sample; everything measured is.
+    assert.ok(provenanceLine(s).startsWith(isComputed(s) ? 'Computed structure, not this body' : isReferenceModel(s) ? 'Reference model, not this body' : 'Real sample, not this body'), s.id)
     if (s.licence.startsWith('Public domain')) assert.match(s.source, /^NCBI PubChem CID \d+$/, `${s.id}: domain publik hanya untuk PubChem`)
     if (s.kind === 'mesh') {
       assert.ok(s.classes?.length, `${s.id}: kelas legenda`)
@@ -149,7 +199,10 @@ gagal('berkas-aset-ada-dan-sesuai-klaim', () => {
       const glb = readFileSync(path)
       assert.equal(glb.toString('ascii', 0, 4), 'glTF', s.id)
       const json = JSON.parse(glb.toString('utf8', 20, 20 + glb.readUInt32LE(12)))
-      assert.match(json.asset.copyright, s.source.includes('S-BIAD4285') ? /S-BIAD4285.*CC BY 4\.0/ : /OpenOrganelle.*CC-BY-4\.0/, s.id)
+      assert.match(json.asset.copyright, s.id === 'cell-ventricular-315' ? /doi\.org\/10\.5281\/zenodo\.16362349.*CC BY-SA 4\.0/ : s.id === 'cell-pyramidal-neuron-human' ? /CC BY 4\.0.*10\.7554\/eLife\.18167.*NeuroMorpho\.Org NMO_107146/ : s.id === 'cell-neuron-h01-human' ? /H01.*CC BY 4\.0/ : s.id === 'cell-at2-pneumocyte-human' || s.id === 'tissue-alveolar-human-hpcls' ? /BioImage Archive S-BIAD3785.*10\.6019\/S-BIAD3785.*CC BY 4\.0/ : s.id === 'cell-cochlear-ihc-mouse' || s.id === 'tissue-cochlea-ihc-sgn-mouse' ? /BioImage Archive S-BIAD4285.*10\.6019\/S-BIAD4285.*CC BY 4\.0/ : s.id === 'organelle-human-pyramidal-mito' ? /BioImage Archive S-BIAD2808.*10\.6019\/S-BIAD2808.*CC0 1\.0/ : isReferenceModel(s) ? /HuBMAP.*CC BY 4\.0/ : /(OpenOrganelle|Zenodo(?::?\s+)10\.5281\/zenodo\.(8114392|5873883|5874143|11061947)|BioImage Archive S-BIAD3408).*CC[- ]BY[- ]4\.0|EMPIAR-(10070|10791|13420).*CC0[- ]1\.0/, s.id)
+      if (['tissue-skeletal-muscle', 'cell-cytotrophoblast-human', 'cell-ventricular-315', 'cell-hepatocyte-lean-6461', 'organelle-macrophage-human', 'cell-ctl-mouse', 'cell-pyramidal-neuron-human', 'cell-neuron-h01-human', 'cell-chondrocyte-sibole', 'cell-at2-pneumocyte-human', 'tissue-alveolar-human-hpcls', 'cell-cochlear-ihc-mouse', 'tissue-cochlea-ihc-sgn-mouse', 'organelle-human-pyramidal-mito'].includes(s.id)) {
+        assert.equal(json.scenes?.[0]?.extras?.unit, 'micrometre', `${s.id}: physical EM GLB must declare scenes[0].extras.unit='micrometre'`)
+      }
       const kelas = new Set(json.nodes.map((n: { extras?: { class?: string } }) => n.extras?.class).filter(Boolean))
       assert.deepEqual([...kelas].sort(), [...(s.classes ?? [])].sort(), `${s.id}: kelas di berkas`)
     }

@@ -1,0 +1,97 @@
+{
+  "schema": "panacea.scale.microanatomy.v1",
+  "system": "urinary",
+  "column": "nefron",
+  "title": "Kidney nephron (HuBMAP HRA 2D FTU v1.3)",
+  "evidenceClass": "reference-hra-2d-ftu",
+  "ontologyIds": [
+    "UBERON:0001285",
+    "UBERON:0001229",
+    "UBERON:0004196",
+    "UBERON:0004197",
+    "UBERON:0001290",
+    "UBERON:0005096",
+    "UBERON:0004193",
+    "UBERON:0001291",
+    "CL:1000850",
+    "UBERON:0001292",
+    "UBERON:0005097"
+  ],
+  "scaleRange": "≈200 µm corpuscle · ≈1–2 cm tubule path",
+  "ftuImage": "/scale/ftu-kidney-nephron.png",
+  "ftuAlt": "HuBMAP Human Reference Atlas 2D illustration of the kidney nephron and downstream collecting ducts",
+  "ftuSource": "HuBMAP HRA 2D FTU kidney-nephron v1.3 (https://purl.humanatlas.io/2d-ftu/kidney-nephron, CC BY 4.0, published 2026-12-10, resized to max 1600 px)",
+  "licence": "CC BY 4.0 (HuBMAP HRA 2D FTU)",
+  "citation": "Garza FA & Leslie SW, StatPearls: Kidneys (PMID 29494007); Ogobuiro I & Tuma F, StatPearls: Physiology, Renal (PMID 30855923); Bhargava P & Schnellmann RG, Nat Rev Nephrol 2017 (PMID 28804120)",
+  "limitation": "HuBMAP HRA 2D Nephron FTU reference illustration (v1.3, CC BY 4.0) — NOT a 3D nephron mesh and NOT a patient scan. Collecting ducts are shown separately as downstream collecting-system context and are not classified as intrinsic nephron segments.",
+  "nephronSegments": [
+    {
+      "label": "Renal corpuscle (glomerulus & Bowman's capsule)",
+      "ontologyId": "UBERON:0001229",
+      "cellTypes": ["CL:0000653"],
+      "role": "Ultrafiltration barrier formed by fenestrated glomerular capillaries, basement membrane, and podocytes inside Bowman's capsule."
+    },
+    {
+      "label": "Proximal convoluted tubule segment 1 (S1)",
+      "ontologyId": "UBERON:0004196",
+      "cellTypes": ["CL:0002306"],
+      "role": "High-capacity reabsorption of filtered glucose, amino acids, bicarbonate, water, and solutes."
+    },
+    {
+      "label": "Proximal convoluted tubule segment 2 (S2)",
+      "ontologyId": "UBERON:0004197",
+      "role": "Continues active solute reabsorption and organic acid/base secretion in the renal cortex."
+    },
+    {
+      "label": "Proximal straight tubule (S3)",
+      "ontologyId": "UBERON:0001290",
+      "role": "Descends through the outer stripe of the outer medulla toward the thin limb of Henle."
+    },
+    {
+      "label": "Descending thin limb of loop of Henle",
+      "ontologyId": "UBERON:0005096",
+      "role": "Water-permeable passive segment descending into the hyperosmolar renal medulla."
+    },
+    {
+      "label": "Ascending thin limb of loop of Henle",
+      "ontologyId": "UBERON:0004193",
+      "role": "Water-impermeable medullary segment allowing passive NaCl efflux."
+    },
+    {
+      "label": "Thick ascending limb of loop of Henle & macula densa",
+      "ontologyId": "UBERON:0001291",
+      "cellTypes": ["CL:1000850"],
+      "role": "Water-impermeable active Na-K-2Cl reabsorption driving countercurrent multiplication; macula densa senses luminal NaCl for tubuloglomerular feedback."
+    },
+    {
+      "label": "Distal convoluted tubule",
+      "ontologyId": "UBERON:0001292",
+      "role": "Fine-tunes NaCl and Ca2+ reabsorption in the cortex downstream of the macula densa."
+    },
+    {
+      "label": "Connecting tubule",
+      "ontologyId": "UBERON:0005097",
+      "role": "Transitional cortical segment linking the distal convoluted tubule to the cortical collecting duct."
+    }
+  ],
+  "collectingSystemContext": [
+    {
+      "label": "Cortical collecting duct (collecting system, non-nephron)",
+      "ontologyId": "UBERON:0004203",
+      "cellTypes": ["CL:1000714"],
+      "role": "Receives filtrate from multiple nephrons; principal and intercalated cells regulate water, Na+, K+, and acid-base balance."
+    },
+    {
+      "label": "Outer medullary collecting duct (collecting system, non-nephron)",
+      "ontologyId": "UBERON:0004204",
+      "cellTypes": ["CL:1000716"],
+      "role": "Continues aldosterone- and ADH-modulated water and electrolyte concentration across the outer medulla."
+    },
+    {
+      "label": "Inner medullary collecting duct (collecting system, non-nephron)",
+      "ontologyId": "UBERON:0004205",
+      "cellTypes": ["CL:1000718"],
+      "role": "Final site of urea/water equilibration and urine concentration before draining into the renal papilla."
+    }
+  ]
+}

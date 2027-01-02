@@ -1,0 +1,29 @@
+{
+  "schema": "panacea.scale.microanatomy.v1",
+  "system": "musculoskeletal",
+  "column": "sel",
+  "title": "Multinucleated skeletal myofiber (reference architecture)",
+  "evidenceClass": "reference-ontology-model",
+  "ontologyIds": [
+    "CL:0000188",
+    "GO:0030017"
+  ],
+  "scaleRange": "≈10–100 µm diameter; mm–cm length",
+  "licence": "Factual reference morphometry with cited literature",
+  "citation": "Bolaños P & Calderón JC, Front Physiol 2022 (PMID 36117698)",
+  "limitation": "Reference ontology morphometric model grounded in cited literature — NOT a segmented FIB-SEM 3D mesh and NOT a patient biopsy.",
+  "compartments": [
+    {
+      "label": "Sarcolemma & peripheral myonuclei",
+      "ontologyId": "CL:0000188",
+      "sizeHint": "≈10–100 µm width",
+      "role": "Syncytial fiber houses hundreds of subsarcolemmal nuclei supplying sarcomere proteins."
+    },
+    {
+      "label": "Packed myofibrils",
+      "ontologyId": "GO:0030017",
+      "sizeHint": "≈1–2 µm diameter",
+      "role": "Occupy ~80% of cell volume, translating neural activation into axial force."
+    }
+  ]
+}
