@@ -1,0 +1,34 @@
+{
+  "schema": "panacea.scale.biophysics.v1",
+  "system": "endocrine",
+  "label": "Endocrine",
+  "licence": "Factual reference spectroscopic/biophysical constants with cited literature",
+  "limitation": "Reference physical-chemistry / spectroscopic model grounded in cited experimental literature — NOT a measured patient quantum state.",
+  "title": "Zn2+ d10 His-B10 coordination geometry & C–I thyroid hormone electronics",
+  "mechanism": "Closed-shell Zn2+ (3d10) exhibits zero crystal-field stabilization preference, enabling rapid switching between octahedral T6 and tetrahedral R6 His-B10 coordination geometries during insulin granule storage (cf. 2Zn pig insulin PDB 4INS) and monomeric bloodstream release.",
+  "evidenceClass": "reference-biophysical-model",
+  "unit": "eV",
+  "bands": [
+    {
+      "state": "Zn2+ 3d10 closed shell",
+      "label": "No d-d visible transition",
+      "wavelengthNm": null,
+      "energyEv": 0,
+      "note": "Diamagnetic, labile ligand exchange"
+    },
+    {
+      "state": "Aryl C(sp2)–I bond in T4 / T3",
+      "label": "Homolytic bond dissociation",
+      "wavelengthNm": null,
+      "energyEv": 2.82,
+      "note": "≈272 kJ/mol typical aryl C–I BDE (270–281 kJ/mol range; T4 gas-phase ≈280.8 ± 5.9 kJ/mol), stronger than alkyl C–I (~230 kJ/mol)"
+    },
+    {
+      "state": "Aromatic Tyr / T4 ring",
+      "label": "UV pi -> pi* band",
+      "wavelengthNm": 280,
+      "energyEv": 4.43
+    }
+  ],
+  "citation": "Baker EN et al., Philos Trans R Soc Lond B 1988 (PMID 2905485); Young C & Arvan P, FASEB J 2026 (PMID 41979536)"
+}

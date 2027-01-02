@@ -31,7 +31,7 @@ export function installBody3dSourceNodeCapture() {
         const names = (rawNodes ?? [])
           .map((node) => node.name)
           .filter((name): name is string => typeof name === 'string' && Boolean(name.trim()))
-          .filter((name) => !name.trim().startsWith('HOW TO'))
+          .filter((name) => !/^(HOW TO|Take a picture)/i.test(name.trim()))
         publishAnatomySourceNodes(file, names)
         onLoad(gltf)
       },

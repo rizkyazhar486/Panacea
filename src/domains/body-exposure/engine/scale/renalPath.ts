@@ -31,6 +31,8 @@ export type RenalStepAction =
   | { kind: 'atlas'; mesh: string; layer: 'visceral' }
   /** Wilayah di dalam organ: model acuan tersendiri dari regionSpecimens.ts. */
   | { kind: 'spesimen'; specimen: string }
+  /** Unit jaringan fungsional 2D teranotasi (mis. HuBMAP HRA 2D Nephron FTU, bukan mesh 3D). */
+  | { kind: 'ftu'; specimen: string }
   /** Celah yang dinyatakan: viewer menampilkan alasannya, bukan bentuk pengganti. */
   | { kind: 'celah' }
   | { kind: 'skala'; level: ScaleLevelId }
@@ -80,9 +82,9 @@ export const RENAL_PATH: readonly RenalStep[] = [
   {
     id: 'nefron', label: 'Nefron',
     ontology: [{ id: 'UBERON:0001285', label: 'nephron', checked: 'web-2026-12-17' }],
-    relation: 'berada di korteks dan medula', status: 'kosong', truth: 'referensi',
-    action: { kind: 'celah' },
-    note: 'Belum ada mesh nefron dengan asal dan lisensi terverifikasi di repo: atlas tubuh hanya memuat permukaan ginjal, dan model korteks berhenti di piramida dan papila. Yang dibutuhkan: satu nefron manusia utuh (glomerulus sampai duktus kolektivus) dengan sumber dan lisensi terbuka.',
+    relation: 'berada di korteks dan medula', status: 'tersedia', truth: 'referensi',
+    action: { kind: 'ftu', specimen: 'ftu-kidney-nephron' },
+    note: 'Ilustrasi acuan 2D Functional Tissue Unit nefron Human Reference Atlas v1.3 (CC BY 4.0): korpuskulus renalis, tubulus proksimal (S1–S3), lengkung Henle, tubulus distal dan konektor. Duktus kolektivus ditampilkan terpisah sebagai konteks sistem pengumpul hilir (bukan segmen intrinsik nefron). Ini ilustrasi acuan 2D, bukan mesh 3D atau pindaian pasien.',
   },
   {
     id: 'jaringan', label: 'Jaringan ginjal', ontology: [], relation: 'menyusun korteks', status: 'tersedia', truth: 'referensi',
@@ -90,9 +92,11 @@ export const RENAL_PATH: readonly RenalStep[] = [
     note: '20 nukleus tersegmentasi dari jaringan ginjal tikus (OpenOrganelle jrc_mus-kidney-3, segmentasi machine-learning FIB-SEM, CC BY 4.0, bukan jaringan manusia).',
   },
   {
-    id: 'sel', label: 'Sel ginjal', ontology: [], relation: 'menyusun jaringan', status: 'kosong', truth: 'referensi',
+    id: 'sel', label: 'Sel ginjal',
+    ontology: [{ id: 'CL:0000653', label: 'podocyte', checked: 'data-repo' }],
+    relation: 'menyusun korpuskulus ginjal', status: 'tersedia', truth: 'referensi',
     action: { kind: 'skala', level: 'cell' },
-    note: 'Anotasi manual korteks ginjal yang tersedia adalah potongan sekitar 2 µm, lebih kecil dari satu sel utuh, dan jenis selnya tidak dinyatakan sumber.',
+    note: 'Model acuan 3D podosit glomerulus manusia (podocyte_12) dari HuBMAP HRA 3D Glomerulus FTU v1.0 (DOI 10.48539/HBM926.ZRGW.252, ditinjau S. Jain, CC BY 4.0). Ini model anatomi referensi 3D, bukan pindaian FIB-SEM (potongan FIB-SEM ginjal terbuka yang tersedia < 3 µm) dan bukan biopsi pasien.',
   },
   {
     id: 'organel', label: 'Organel',
@@ -145,10 +149,10 @@ export function isRenalStructure(name: string | null | undefined): boolean {
   return /\bkidney\b|\brenal (pelvis|sinus)\b/i.test(name) && !/suprarenal|impression|\b(arter(y|ies)|veins?|nerves?|plexus)\b/i.test(name)
 }
 
-/** Langkah yang tampil di tempat tubuh tanpa menjadi tingkat skala: wilayah di dalam ginjal, atau celahnya. */
+/** Langkah yang tampil di tempat tubuh tanpa menjadi tingkat skala: wilayah di dalam ginjal, FTU 2D, atau celahnya. */
 export function isRenalRegionStep(id: RenalStepId | null): boolean {
   const kind = RENAL_PATH.find((s) => s.id === id)?.action.kind
-  return kind === 'spesimen' || kind === 'celah'
+  return kind === 'spesimen' || kind === 'ftu' || kind === 'celah'
 }
 
 /** Langkah jalur ginjal yang dicapai sebuah tingkat skala di bawah tubuh, atau null untuk 'body'. */
@@ -161,8 +165,9 @@ export function renalStepForLevel(level: ScaleLevelId): RenalStep | null {
 /** Spesimen tingkat di jalur ginjal: id spesimen, atau null untuk tingkat yang sengaja kosong. */
 export function renalSpecimenId(level: ScaleLevelId, moleculeChoice: string | null): string | null {
   switch (level) {
-    case 'body': case 'cell': return null
+    case 'body': return null
     case 'tissue': return 'tissue-kidney'
+    case 'cell': return 'cell-podocyte-hra'
     case 'organelle': return 'organelle-kidney-cortex'
     case 'molecule': case 'atom': return moleculeChoice ?? 'atp'
   }

@@ -98,6 +98,7 @@ const PART_NAMES: Readonly<Record<string, string>> = {
   nucleus_seg: 'Nucleus', mito_seg: 'Mitochondrion', er_seg: 'Endoplasmic reticulum', golgi_seg: 'Golgi apparatus', pm_seg: 'Plasma membrane',
   'outer cortex of kidney': 'Outer cortex of kidney', 'renal column': 'Renal columns', 'renal pyramid': 'Renal pyramid', 'renal papilla': 'Renal papilla',
   'hilum of kidney': 'Hilum of kidney', 'kidney capsule': 'Kidney capsule',
+  podocyte_hra: 'Glomerular podocyte',
 }
 
 export function partName(cls: string, nodeName: string): string {

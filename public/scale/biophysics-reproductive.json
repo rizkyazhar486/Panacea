@@ -1,0 +1,33 @@
+{
+  "schema": "panacea.scale.biophysics.v1",
+  "system": "reproductive",
+  "label": "Reproductive",
+  "licence": "Factual reference spectroscopic/biophysical constants with cited literature",
+  "limitation": "Reference physical-chemistry / spectroscopic model grounded in cited experimental literature — NOT a measured patient quantum state.",
+  "title": "Estradiol phenolic A-ring pi-system electronic transition",
+  "mechanism": "The aromatic phenolic A-ring of estradiol establishes directional H-bonding and pi–pi stacking inside the ERalpha ligand-binding cavity and produces a characteristic near-UV pi -> pi* absorption band around 280 nm.",
+  "evidenceClass": "reference-spectroscopic-model",
+  "unit": "nm",
+  "bands": [
+    {
+      "state": "Estradiol phenolic A-ring",
+      "label": "Near-UV pi -> pi* band",
+      "wavelengthNm": 280,
+      "energyEv": 4.43
+    },
+    {
+      "state": "Estradiol fluorescence emission",
+      "label": "Aromatic emission peak",
+      "wavelengthNm": 310,
+      "energyEv": 4
+    },
+    {
+      "state": "C3-OH hydrogen bond",
+      "label": "Pocket H-bond stabilization",
+      "wavelengthNm": null,
+      "energyEv": 0.22,
+      "note": "Exergonic stabilization: signed ΔH ≈ −21 kJ/mol order (magnitude plotted)"
+    }
+  ],
+  "citation": "Anstead GM et al., Steroids 1997 (PMID 9071738); Schwabe JW et al., Cell 1993 (PMID 8221895)"
+}

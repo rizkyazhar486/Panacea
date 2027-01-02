@@ -1,0 +1,51 @@
+{
+  "schema": "panacea.scale.elements.v1",
+  "system": "endocrine",
+  "label": "Endocrine",
+  "licence": "Public domain / CC0 1.0 reference data (PubChem/NIST) with cited literature",
+  "evidenceClass": "reference-elemental-context",
+  "limitation": "Reference physiological elemental context from PubChem/NIST reference data and cited literature — NOT a patient serum electrolyte measurement.",
+  "reference": "Baker EN et al., Philos Trans R Soc Lond B 1988 (PMID 2905485); Young C & Arvan P, FASEB J 2026 (PMID 41979536)",
+  "elements": [
+    {
+      "symbol": "I",
+      "atomicNumber": 53,
+      "name": "Iodine",
+      "standardWeight": 126.9045,
+      "cpkColor": "#940094",
+      "state": "I- (free) / aryl C–I (0)",
+      "coordinatingContext": "Thyroxine (T4) & triiodothyronine (T3)",
+      "physiologicalRole": "Free iodide (I-, formal charge -1) is organified to neutral aryl C–I bonds (formal charge 0) for thyroid hormone synthesis (Young & Arvan, PMID 41979536)."
+    },
+    {
+      "symbol": "Zn",
+      "atomicNumber": 30,
+      "name": "Zinc",
+      "standardWeight": 65.4,
+      "cpkColor": "#7D80B0",
+      "state": "Zn2+ (d10 ion)",
+      "coordinatingContext": "2Zn pig insulin hexamer His-B10 (PDB 4INS)",
+      "physiologicalRole": "Coordinates three B10 histidine side chains per Zn2+ ion to stabilize stored 2Zn insulin hexamers (Baker EN et al., 2Zn pig insulin, PMID 2905485)."
+    },
+    {
+      "symbol": "Se",
+      "atomicNumber": 34,
+      "name": "Selenium",
+      "standardWeight": 78.97,
+      "cpkColor": "#FFA100",
+      "state": "Se (selenocysteine)",
+      "coordinatingContext": "Deiodinases (DIO1/DIO2/DIO3) & GPx (distinct)",
+      "physiologicalRole": "Iodothyronine deiodinases (DIO1/DIO2) catalyze T4 -> active T3 outer-ring deiodination; glutathione peroxidases (GPx) are distinct antioxidant selenoenzymes, not deiodinases."
+    },
+    {
+      "symbol": "Ca",
+      "atomicNumber": 20,
+      "name": "Calcium",
+      "standardWeight": 40.08,
+      "cpkColor": "#3DFF00",
+      "state": "Ca2+ (ion)",
+      "coordinatingContext": "Parathyroid CaSR & secretory granules",
+      "physiologicalRole": "Regulates PTH secretion and insulin exocytosis."
+    }
+  ]
+}

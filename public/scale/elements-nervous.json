@@ -1,0 +1,51 @@
+{
+  "schema": "panacea.scale.elements.v1",
+  "system": "nervous",
+  "label": "Nervous",
+  "licence": "Public domain / CC0 1.0 reference data (PubChem/NIST) with cited literature",
+  "evidenceClass": "reference-elemental-context",
+  "limitation": "Reference physiological elemental context from PubChem/NIST reference data and cited literature — NOT a patient serum electrolyte measurement.",
+  "reference": "Hodgkin AL & Huxley AF, J Physiol 1952 (PMID 12991237); Doyle DA et al., Science 1998 (PMID 9525859)",
+  "elements": [
+    {
+      "symbol": "Na",
+      "atomicNumber": 11,
+      "name": "Sodium",
+      "standardWeight": 22.9897693,
+      "cpkColor": "#AB5CF2",
+      "state": "Na+ (ion)",
+      "coordinatingContext": "Voltage-gated Na+ channels",
+      "physiologicalRole": "Depolarizing inward current initiating action potentials (Hodgkin & Huxley, PMID 12991237)."
+    },
+    {
+      "symbol": "K",
+      "atomicNumber": 19,
+      "name": "Potassium",
+      "standardWeight": 39.0983,
+      "cpkColor": "#8F40D4",
+      "state": "K+ (ion)",
+      "coordinatingContext": "K+ selectivity filter (TVGYG carbonyls)",
+      "physiologicalRole": "Electrostatic carbonyl-cage coordination confers >1000:1 K+/Na+ selectivity (Doyle DA et al., PMID 9525859)."
+    },
+    {
+      "symbol": "Ca",
+      "atomicNumber": 20,
+      "name": "Calcium",
+      "standardWeight": 40.08,
+      "cpkColor": "#3DFF00",
+      "state": "Ca2+ (ion)",
+      "coordinatingContext": "Presynaptic CaV2 channels & synaptotagmin",
+      "physiologicalRole": "Couples membrane depolarization to synaptic vesicle fusion."
+    },
+    {
+      "symbol": "Cl",
+      "atomicNumber": 17,
+      "name": "Chlorine",
+      "standardWeight": 35.45,
+      "cpkColor": "#1FF01F",
+      "state": "Cl- (ion)",
+      "coordinatingContext": "GABA-A receptor chloride pore",
+      "physiologicalRole": "Mediates fast inhibitory hyperpolarization / shunting in the CNS."
+    }
+  ]
+}

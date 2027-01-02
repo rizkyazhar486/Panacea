@@ -1,0 +1,29 @@
+{
+  "schema": "panacea.scale.microanatomy.v1",
+  "system": "integumentary-surface",
+  "column": "organel",
+  "title": "Melanosome & epidermal lamellar granule",
+  "evidenceClass": "reference-ontology-model",
+  "ontologyIds": [
+    "GO:0042470",
+    "GO:0042599"
+  ],
+  "scaleRange": "≈0.2–0.5 µm organelle",
+  "licence": "Factual reference morphometry with cited literature",
+  "citation": "Proksch E et al., Exp Dermatol 2008 (PMID 19043850); Holick MF, Adv Exp Med Biol 2020 (PMID 32918212)",
+  "limitation": "Reference ontology morphometric model grounded in cited literature — NOT a segmented FIB-SEM 3D mesh and NOT a patient biopsy.",
+  "compartments": [
+    {
+      "label": "Melanosome (stage I–IV)",
+      "ontologyId": "GO:0042470",
+      "sizeHint": "≈0.3–0.5 µm",
+      "role": "Synthesizes eumelanin/pheomelanin pigment protecting keratinocyte nuclear DNA from UV photons."
+    },
+    {
+      "label": "Odland lamellar body",
+      "ontologyId": "GO:0042599",
+      "sizeHint": "≈0.2–0.3 µm",
+      "role": "Extrudes ceramides, cholesterol, and free fatty acids to assemble the stratum corneum barrier."
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "schema": "panacea.scale.microanatomy.v1",
+  "system": "digestive",
+  "column": "sel",
+  "title": "Hepatocyte & hepatic lobule (HuBMAP HRA 2D FTU)",
+  "evidenceClass": "reference-hra-2d-ftu",
+  "ontologyIds": [
+    "CL:0000182",
+    "UBERON:0004647"
+  ],
+  "scaleRange": "≈20–30 µm hepatocyte",
+  "ftuImage": "/scale/ftu-liver-lobule.png",
+  "ftuAlt": "HuBMAP Human Reference Atlas 2D illustration of the hepatic lobule and hepatocytes",
+  "ftuSource": "HuBMAP HRA 2D FTU liver-liver-lobule v1.5 (CC BY 4.0, resized to 1200px width)",
+  "licence": "CC BY 4.0 (HuBMAP HRA 2D FTU)",
+  "citation": "Kalra A et al., StatPearls (PMID 30571059)",
+  "limitation": "Reference HuBMAP HRA 2D FTU illustration & ontology morphometric model — NOT a segmented FIB-SEM 3D mesh and NOT a patient biopsy.",
+  "compartments": [
+    {
+      "label": "Hepatocyte sinusoidal pole",
+      "ontologyId": "CL:0000182",
+      "sizeHint": "≈20–30 µm polyhedral",
+      "role": "Exchanges plasma solutes across the space of Disse for metabolism and detoxification."
+    },
+    {
+      "label": "Hepatic lobule zonation (zones 1–3)",
+      "ontologyId": "UBERON:0004647",
+      "sizeHint": "≈1–2 mm lobule",
+      "role": "Oxygen and substrate gradients divide periportal gluconeogenesis from pericentral CYP450 activity."
+    }
+  ]
+}

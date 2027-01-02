@@ -1,0 +1,51 @@
+{
+  "schema": "panacea.scale.elements.v1",
+  "system": "integumentary-surface",
+  "label": "Integumentary / Surface",
+  "licence": "Public domain / CC0 1.0 reference data (PubChem/NIST) with cited literature",
+  "evidenceClass": "reference-elemental-context",
+  "limitation": "Reference physiological elemental context from PubChem/NIST reference data and cited literature — NOT a patient serum electrolyte measurement.",
+  "reference": "Holick MF, Adv Exp Med Biol 2020 (PMID 32918212); Proksch E et al., Exp Dermatol 2008 (PMID 19043850)",
+  "elements": [
+    {
+      "symbol": "C",
+      "atomicNumber": 6,
+      "name": "Carbon",
+      "standardWeight": 12.011,
+      "cpkColor": "#909090",
+      "state": "C (sterol / lipid)",
+      "coordinatingContext": "7-Dehydrocholesterol & stratum corneum ceramides",
+      "physiologicalRole": "Forms epidermal barrier and serves as vitamin D3 photochemical precursor."
+    },
+    {
+      "symbol": "Zn",
+      "atomicNumber": 30,
+      "name": "Zinc",
+      "standardWeight": 65.4,
+      "cpkColor": "#7D80B0",
+      "state": "Zn2+ (ion)",
+      "coordinatingContext": "p63 DBD (PDB 3QYN) & wound repair",
+      "physiologicalRole": "Essential cofactor for epidermal stratification and barrier maintenance."
+    },
+    {
+      "symbol": "S",
+      "atomicNumber": 16,
+      "name": "Sulfur",
+      "standardWeight": 32.07,
+      "cpkColor": "#FFFF30",
+      "state": "S (disulfide cross-links)",
+      "coordinatingContext": "Keratin-1/Keratin-10 (PDB 4ZRY)",
+      "physiologicalRole": "Cysteine-rich keratin filaments confer mechanical resilience."
+    },
+    {
+      "symbol": "Ca",
+      "atomicNumber": 20,
+      "name": "Calcium",
+      "standardWeight": 40.08,
+      "cpkColor": "#3DFF00",
+      "state": "Ca2+ (gradient)",
+      "coordinatingContext": "Epidermal differentiation gradient",
+      "physiologicalRole": "Signals transition from basal keratinocytes to cornified envelope."
+    }
+  ]
+}

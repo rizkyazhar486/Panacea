@@ -1,0 +1,51 @@
+{
+  "schema": "panacea.scale.elements.v1",
+  "system": "respiratory",
+  "label": "Respiratory",
+  "licence": "Public domain / CC0 1.0 reference data (PubChem/NIST) with cited literature",
+  "evidenceClass": "reference-elemental-context",
+  "limitation": "Reference physiological elemental context from PubChem/NIST reference data and cited literature — NOT a patient serum electrolyte measurement.",
+  "reference": "Petersson J & Glenny RW, Semin Respir Crit Care Med 2023 (PMID 37816345); Rrmoku D, Cureus 2025 (PMID 41431579)",
+  "elements": [
+    {
+      "symbol": "O",
+      "atomicNumber": 8,
+      "name": "Oxygen",
+      "standardWeight": 15.999,
+      "cpkColor": "#FF0D0D",
+      "state": "O2 (triplet molecule)",
+      "coordinatingContext": "Alveolar-capillary membrane & hemoglobin",
+      "physiologicalRole": "Paramagnetic triplet ground state (3Sigma_g-) diffuses down alveolar-to-venous PO2 gradient (P_AO2 − P_vO2; Petersson & Glenny, PMID 37816345)."
+    },
+    {
+      "symbol": "C",
+      "atomicNumber": 6,
+      "name": "Carbon",
+      "standardWeight": 12.011,
+      "cpkColor": "#909090",
+      "state": "CO2 / HCO3- (carbon)",
+      "coordinatingContext": "Bicarbonate buffer & carbonic anhydrase",
+      "physiologicalRole": "Couples pulmonary ventilation to systemic acid–base balance."
+    },
+    {
+      "symbol": "Cl",
+      "atomicNumber": 17,
+      "name": "Chlorine",
+      "standardWeight": 35.45,
+      "cpkColor": "#1FF01F",
+      "state": "Cl- (ion)",
+      "coordinatingContext": "CFTR airway epithelial channel",
+      "physiologicalRole": "Maintains airway surface liquid hydration and mucociliary clearance."
+    },
+    {
+      "symbol": "N",
+      "atomicNumber": 7,
+      "name": "Nitrogen",
+      "standardWeight": 14.007,
+      "cpkColor": "#3050F8",
+      "state": "N2 (inert gas)",
+      "coordinatingContext": "Alveolar gas mixture",
+      "physiologicalRole": "Comprises ~78% of dry inspired air and preserves alveolar volume."
+    }
+  ]
+}
