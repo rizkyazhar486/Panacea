@@ -34,7 +34,7 @@ if(selection.selected.length===0){console.log('No measured timing violations to 
     let modelRequests=0,pageErrors=0
     await context.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin===API.origin&&u.pathname.startsWith('/api/ai/')){modelRequests++;return r.abort()}return [APP.origin,API.origin].includes(u.origin)||['data:','blob:'].includes(u.protocol)?r.continue():r.abort()})
     await context.addInitScript({content:collector})
-    if(c.signedIn)await context.addInitScript(([user,token])=>{localStorage.setItem('panaceamed.session.v1',JSON.stringify({loginAt:Date.now(),account:{...user,isOwner:false,isSubscriber:false,loggedAt:new Date().toISOString()}}));localStorage.setItem('pmd-token',token);localStorage.setItem('panacea_onboarded_v1','1');localStorage.setItem('panacea_assessment_prompt_v1','1')},[user,token])
+    if(c.signedIn)await context.addInitScript(([user,token])=>{localStorage.setItem('panacea.simpleStart.v1', '0'); localStorage.setItem('panaceamed.session.v1',JSON.stringify({loginAt:Date.now(),account:{...user,isOwner:false,isSubscriber:false,loggedAt:new Date().toISOString()}}));localStorage.setItem('pmd-token',token);localStorage.setItem('panacea_onboarded_v1','1');localStorage.setItem('panacea_assessment_prompt_v1','1')},[user,token])
     const page=await context.newPage();page.on('pageerror',()=>pageErrors++)
     const cdp=await context.newCDPSession(page)
     if(c.cpu>1)await cdp.send('Emulation.setCPUThrottlingRate',{rate:c.cpu})

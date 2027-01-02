@@ -34,7 +34,7 @@ const hasil = []
 try {
   for (const vp of VIEWPORTS) {
     const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, colorScheme: 'light', reducedMotion: 'reduce' })
-    await ctx.addInitScript(([s, t]) => { localStorage.setItem('panaceamed.session.v1', s); localStorage.setItem('pmd-token', t); localStorage.setItem('panacea_onboarded_v1', '1'); localStorage.setItem('panacea_assessment_prompt_v1', '1'); localStorage.setItem('pmd-theme', 'light') }, [session, login.token])
+    await ctx.addInitScript(([s, t]) => { localStorage.setItem('panacea.simpleStart.v1', '0'); localStorage.setItem('panaceamed.session.v1', s); localStorage.setItem('pmd-token', t); localStorage.setItem('panacea_onboarded_v1', '1'); localStorage.setItem('panacea_assessment_prompt_v1', '1'); localStorage.setItem('pmd-theme', 'light') }, [session, login.token])
     const page = await ctx.newPage()
     for (const rute of PAGES) {
       await openF2AuditRoute(page, APP, rute, 'keyboard-audit@example.com', login.token, 1500)
