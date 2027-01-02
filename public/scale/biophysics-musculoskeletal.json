@@ -1,0 +1,33 @@
+{
+  "schema": "panacea.scale.biophysics.v1",
+  "system": "musculoskeletal",
+  "label": "Musculoskeletal",
+  "licence": "Factual reference spectroscopic/biophysical constants with cited literature",
+  "limitation": "Reference physical-chemistry / spectroscopic model grounded in cited experimental literature — NOT a measured patient quantum state.",
+  "title": "Actomyosin Mg-ATP mechanochemical coupling & myoglobin heme",
+  "mechanism": "Myosin II converts chemical free energy from Mg-ATP hydrolysis into a lever-arm recovery stroke and power stroke against actin filaments, while intracellular myoglobin Fe(II) heme stores oxygen for sustained aerobic cycling.",
+  "evidenceClass": "reference-biophysical-model",
+  "unit": "eV",
+  "bands": [
+    {
+      "state": "Mg-ATP hydrolysis (in muscle)",
+      "label": "Magnitude |ΔG| per cross-bridge cycle",
+      "wavelengthNm": null,
+      "energyEv": 0.56,
+      "note": "Exergonic: signed ΔG ≈ −50 to −60 kJ/mol intracellular (298.15 K ΔG°′ = −30.5 kJ/mol baseline)"
+    },
+    {
+      "state": "Oxymyoglobin (MbO2)",
+      "label": "Soret absorption peak",
+      "wavelengthNm": 418,
+      "energyEv": 2.97
+    },
+    {
+      "state": "Deoxymyoglobin (Mb)",
+      "label": "Soret absorption peak",
+      "wavelengthNm": 435,
+      "energyEv": 2.85
+    }
+  ],
+  "citation": "Baldo AP et al., J Phys Chem B 2020 (PMID 33136401); Bolaños P & Calderón JC, Front Physiol 2022 (PMID 36117698)"
+}

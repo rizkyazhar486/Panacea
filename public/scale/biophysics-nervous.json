@@ -1,0 +1,35 @@
+{
+  "schema": "panacea.scale.biophysics.v1",
+  "system": "nervous",
+  "label": "Nervous",
+  "licence": "Factual reference spectroscopic/biophysical constants with cited literature",
+  "limitation": "Reference physical-chemistry / spectroscopic model grounded in cited experimental literature — NOT a measured patient quantum state.",
+  "title": "K+ selectivity-filter electrostatic coordination & Nernst energetics",
+  "mechanism": "Dehydrated K+ ions (ionic radius 133 pm) fit squarely between four layers of backbone carbonyl oxygen dipoles inside the TVGYG selectivity filter, offsetting desolvation enthalpy; smaller Na+ cannot coordinate symmetrically.",
+  "evidenceClass": "reference-biophysical-model",
+  "unit": "eV",
+  "bands": [
+    {
+      "state": "Hydrated K+ bulk -> filter",
+      "label": "Carbonyl coordination offset",
+      "wavelengthNm": null,
+      "energyEv": 3.1,
+      "note": "Schematic hydration balance (≈300 kJ/mol order)"
+    },
+    {
+      "state": "Membrane potential (resting)",
+      "label": "Field magnitude |e·V_m|",
+      "wavelengthNm": null,
+      "energyEv": 0.07,
+      "note": "Magnitude of ≈ −70 mV resting potential (negative inside)"
+    },
+    {
+      "state": "Action potential swing (ΔV)",
+      "label": "Depolarization swing |e·ΔV|",
+      "wavelengthNm": null,
+      "energyEv": 0.11,
+      "note": "Magnitude of ≈ −70 mV → +40 mV depolarization swing (ΔV = +110 mV, not peak +40 mV)"
+    }
+  ],
+  "citation": "Doyle DA et al., Science 1998 (PMID 9525859); Hodgkin AL & Huxley AF, J Physiol 1952 (PMID 12991237)"
+}

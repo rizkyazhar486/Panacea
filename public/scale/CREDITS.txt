@@ -21,6 +21,7 @@ cell-macrophage.glb
   evidence: FIB-SEM volume EM, machine-learning segmentation
   sha256: 2e99b1dc59b9a4fc5c204baf418437c7eaaa64108c41ef2bfdfb5c3c03fad3b3
 
+  note: jrc_macrophage-2 is human THP-1 acute monocytic leukemia cell line (immortalized cancer line; pathology hold).
 mitochondrion.glb
   level: Organelle
   content: jrc_macrophage-2: mito_seg 380, LOD 1; 40 nm vertex clustering
@@ -29,6 +30,7 @@ mitochondrion.glb
   evidence: FIB-SEM volume EM, machine-learning segmentation
   sha256: 1461034316a7eadd0c3a95357e817d3a3b5aa5694b8c462d1bc51d95f2504276
 
+  note: jrc_macrophage-2 is human THP-1 acute monocytic leukemia cell line (immortalized cancer line; pathology hold).
 hemoglobin-4hhb.json
   level: Molecule/Atom
   content: PDB 4HHB, waters removed, altloc A
@@ -97,7 +99,7 @@ amylase-1hny.json
 
 myoglobin-3rgk.json
   level: Molecule/Atom
-  content: PDB 3RGK, waters removed, altloc A; as deposited; the entry is the K45R laboratory variant of human myoglobin
+  content: PDB 3RGK, waters removed, altloc A; as deposited; double mutant K45R/C110A (truncated 1-149/153, oxidized Fe3+ aquomet, 0 CYS) of human myoglobin
   source: RCSB PDB, https://www.rcsb.org/structure/3RGK
   downloaded from: the wwPDB archive snapshot 20250101 (https://pdbsnapshots.s3.us-west-2.amazonaws.com), original sha256 5fdba6be63ee6d857f3d31cf639452ade4db527c6b14289a13b6a3aa11660f2a
   licence: CC0 1.0
@@ -131,7 +133,7 @@ elements.json
   source: PubChem periodic table, https://pubchem.ncbi.nlm.nih.gov/rest/pug/periodictable/JSON
   licence: not stated in the file; NCBI data-use policy applies (https://www.ncbi.nlm.nih.gov/home/about/policies/)
   evidence: Reference data
-  sha256: 5ff37cd373a48950ea2791fa083deac3e9270efe7917eb7a654857cb0831d243
+  sha256: 719c38ce3646c0cc21849f4cf94b2a1b4b473511c2e5f8cb908ed13e57d74961
 
 organelle-kidney-cortex.glb
   level: Organelle (kidney path)
@@ -261,6 +263,865 @@ organelle-heart-crop423.glb
   retrieved: 2026-12-22
   sha256: ecfead2376672279c6a7caff94fc9a119076757f68133bfbfaa9d793e77a4d8b
 
+organelle-cortex-mito.glb
+  level: Organelle (nervous path)
+  content: jrc_mus-cortex-2, manual ground-truth annotation crop1117/mito: 12 largest mitochondrial segments;
+           35 nm vertex clustering. About 3.1 × 3.1 × 3.1 µm across: sub-cellular region, not a whole neuron.
+  tissue: cerebral cortex of a mouse (Mus musculus; dataset jrc_mus-cortex-2); species is mouse, not human.
+  source: OpenOrganelle, Janelia COSEM / CellMap, https://registry.opendata.aws/janelia-cosem
+  licence: CC BY 4.0
+  evidence: FIB-SEM volume EM, manual ground-truth mitochondrial annotation (crop1117/mito)
+  built with: SEL_NM=35 node scripts/bangun/ekstrak-sel-openorganelle.mjs jrc_mus-cortex-2 <out> 'groundtruth/crop1117/mito=mito_seg:*12'
+  retrieved: 2026-12-22
+  sha256: b7fc69bf9053920494f5c2423b4d01b14a042b86eada4a583de1bfa3c832c0ae
+
+organelle-epididymis-nuclei.glb
+  level: Organelle (reproductive / normal epithelial nuclei)
+  content: jrc_mus-epididymis-2, semantic nucleus segmentation (recon-1/labels/inference/segmentations/nuc, s1 128 nm):
+           3 largest interior non-touching 6-connected nucleus components (nucleus_seg.4, .28, .36; 7,068 verts, 14,132 tris).
+           Calibrated extent 3.33 × 16.46 × 15.72 µm; sub-cellular nuclear cluster, not a whole cell.
+  tissue: normal healthy mouse epididymis (Mus musculus; age not stated in zarr metadata); NOT human tissue and NOT a cancer cell line (replaces HeLa as default normal reproductive organelle reference).
+  source: OpenOrganelle, Janelia COSEM / CellMap, https://registry.opendata.aws/janelia-cosem
+  licence: CC BY 4.0
+  evidence: FIB-SEM volume EM, machine-learning inferred nucleus segmentation (s1, 128 nm isotropic voxels; 3D 6-connected components)
+  built with: node scripts/bangun/ekstrak-zarr-nukleus.mjs jrc_mus-epididymis-2 jrc_mus-epididymis-2.zarr/recon-1/labels/inference/segmentations/nuc s1 public/scale/organelle-epididymis-nuclei.glb 3 80 1 nucleus_seg "" --semantic-cc
+  chunks: 0/0/0:c4f6efc808ca, 0/1/0:b2f3ac49f6f3, 1/0/0:83e56d1b2e0e, 1/1/0:2740906a3817
+  retrieved: 2026-12-27
+  sha256: 37b3c788693a81575747a15c0014c9ddc0aa8511237b4eacc34b5de4817b66d8
+
+organelle-meissner-nuclei.glb
+  level: Organelle (sensory-ent / Meissner corpuscle nuclei)
+  content: jrc_mus-meissner-corpuscle-2, instance nucleus segmentation (recon-1/labels/inference/segmentations/nuc, s1 192 nm):
+           3 largest interior non-touching nucleus components (42 total IDs, 15 interior).
+           Calibrated extent 20.55 × 16.12 × 18.76 µm; sub-cellular nuclear cluster, not a whole cell.
+  tissue: mouse Meissner corpuscle (Mus musculus, cutaneous sensory mechanoreceptor; age/sex not stated in zarr metadata); NOT human tissue.
+  source: OpenOrganelle, Janelia COSEM / CellMap, https://registry.opendata.aws/janelia-cosem
+  licence: CC BY 4.0
+  evidence: FIB-SEM volume EM, machine-learning inferred instance nucleus segmentation (s1, 192 nm isotropic voxels)
+  built with: node scripts/bangun/ekstrak-zarr-nukleus.mjs jrc_mus-meissner-corpuscle-2 jrc_mus-meissner-corpuscle-2.zarr/recon-1/labels/inference/segmentations/nuc s1 public/scale/organelle-meissner-nuclei.glb 3 250 1 nucleus_seg "1/1/2,1/2/2,2/1/2,2/2/2,1/1/3,1/2/3,2/1/3,2/2/3"
+  chunks: 1/1/2:2346b300b76a, 1/2/2:56ff4ed07256, 2/1/2:6edf26d1e9b8, 2/2/2:095275b11d0e, 1/1/3:aff01603d89f, 1/2/3:694686d0bd10, 2/1/3:e6a210fba291, 2/2/3:78dfd73aef92
+  retrieved: 2026-12-27
+  sha256: fee5b8966f9bcef0cd330379bd701f2ced27f58e489c70bdb24c00e893a284f9
+
+dna-nkx25-3rkq.json
+  level: DNA/RNA (cardiovascular)
+  content: PDB 3RKQ, waters removed, altloc A; NKX2.5 homeodomain dimer bound to ANF-242 DNA (Homo sapiens, 1.7 Å) (PMID 22849347)
+  source: RCSB PDB, https://www.rcsb.org/structure/3RKQ
+  downloaded from: https://files.rcsb.org/download/3RKQ.pdb (retrieved 2026-12-26), original sha256 239fc8d6008ac9b4651cbf98bd119d93776b44e285719ef0abd687892d9ba6c0
+  licence: CC0 1.0
+  evidence: X-ray crystallography
+  fields: element, chain, residue, resSeq, atomName, xyz (centred, ångström)
+  sha256: 919e00febe1593ee83fcdf1528bf0acbd8c785d5f9f0ce2d66f20614af5cb566
+
+dna-neurod1-2ql2.json
+  level: DNA/RNA (nervous)
+  content: PDB 2QL2, waters removed, altloc A; E47-NeuroD1/BETA2 bHLH heterodimer bound to DNA (Mus musculus, 2.5 Å) (PMID 18069799)
+  source: RCSB PDB, https://www.rcsb.org/structure/2QL2
+  downloaded from: https://files.rcsb.org/download/2QL2.pdb (retrieved 2026-12-26), original sha256 3f2faa5f6463548691b97dbe07491f32560ab528f2e3971112937bd94debbfed
+  licence: CC0 1.0
+  evidence: X-ray crystallography
+  fields: element, chain, residue, resSeq, atomName, xyz (centred, ångström)
+  sha256: 8a10e2dd38675a22e0b3c51400226eb5fcecfa25f85ad4d4e901ae7e1d04234f
+
+dna-nkx21-36nb.json
+  level: DNA/RNA (respiratory)
+  content: PDB 36NB, waters removed, altloc A; NKX2-1 homeodomain bound to palindromic DNA (Homo sapiens, 3.26 Å) (PMID 42565819)
+  source: RCSB PDB, https://www.rcsb.org/structure/36NB
+  downloaded from: https://files.rcsb.org/download/36NB.pdb (retrieved 2026-12-26), original sha256 c98c9976b56c6cdf83df295fd32006a95f5441673683ae3eac04d2f8880f5963
+  licence: CC0 1.0
+  evidence: X-ray crystallography
+  fields: element, chain, residue, resSeq, atomName, xyz (centred, ångström)
+  sha256: 763ba7416a77d4a6c4571b8c9b7e8f386e4e3a24125a936dc5603f5c7e2d8f46
+
+dna-hnf4a-3cbb.json
+  level: DNA/RNA (digestive)
+  content: PDB 3CBB, waters removed, altloc A; HNF4alpha DNA-binding domain bound to promoter DNA (Homo sapiens, 2 Å) (PMID 18829458)
+  source: RCSB PDB, https://www.rcsb.org/structure/3CBB
+  downloaded from: https://files.rcsb.org/download/3CBB.pdb (retrieved 2026-12-26), original sha256 5e9f7ef569de25e8b083612a0b741d7fe06d2aeefc406b4a1b10fc4c4b89ee61
+  licence: CC0 1.0
+  evidence: X-ray crystallography
+  fields: element, chain, residue, resSeq, atomName, xyz (centred, ångström)
+  sha256: 9f6f113e4dcc791de9eafffdca2d2883da372681223af59cf333fcc1a1188585
+
+dna-wt1-6b0o.json
+  level: DNA/RNA (urinary)
+  content: PDB 6B0O, waters removed, altloc A; WT1(-KTS) zinc finger domain bound to DNA (Homo sapiens, 1.55 Å) (PMID 29294058)
+  source: RCSB PDB, https://www.rcsb.org/structure/6B0O
+  downloaded from: https://files.rcsb.org/download/6B0O.pdb (retrieved 2026-12-26), original sha256 948ca7378d67a0feffa761c042d854ce3d338e2f7f1566531cc130253434aa3e
+  licence: CC0 1.0
+  evidence: X-ray crystallography
+  fields: element, chain, residue, resSeq, atomName, xyz (centred, ångström)
+  sha256: 01386d314e67b329500eb2a1261fe7e2c53c141a59adb27d37998c1adf79f70e
+
+dna-pdx1-2h1k.json
+  level: DNA/RNA (endocrine)
+  content: PDB 2H1K, waters removed, altloc A; PDX1 homeodomain bound to DNA (Mesocricetus auratus, 2.42 Å) (PMID 17315980)
+  source: RCSB PDB, https://www.rcsb.org/structure/2H1K
+  downloaded from: https://files.rcsb.org/download/2H1K.pdb (retrieved 2026-12-26), original sha256 19e2a61c2c375b946d375f6ad90bf44a45fc2d117c3cb28697b55d14d86de0e7
+  licence: CC0 1.0
+  evidence: X-ray crystallography
+  fields: element, chain, residue, resSeq, atomName, xyz (centred, ångström)
+  sha256: 9615f474664c4ec780d67b990582a98e448f0b934a9bf9d7decb760974a2e8ba
+
+dna-esr1-1hcq.json
+  level: DNA/RNA (reproductive)
+  content: PDB 1HCQ, waters removed, altloc A; Estrogen receptor alpha DNA-binding domain bound to ERE DNA (Homo sapiens, 2.4 Å) (PMID 8221895)
+  source: RCSB PDB, https://www.rcsb.org/structure/1HCQ
+  downloaded from: https://files.rcsb.org/download/1HCQ.pdb (retrieved 2026-12-26), original sha256 6a9f68a7183673e36efe97150fac753167259c813d64d57ca4388f1ccc8c458b
+  licence: CC0 1.0
+  evidence: X-ray crystallography
+  fields: element, chain, residue, resSeq, atomName, xyz (centred, ångström)
+  sha256: f2390ec1e4ef853978e3eeafa9f562adecc65fd61a18f07fa16996b9f928f888
+
+dna-nfkb-1vkx.json
+  level: DNA/RNA (lymphatic-immune)
+  content: PDB 1VKX, waters removed, altloc A; NF-kappaB p50/p65 heterodimer bound to Ig kappaB DNA (Mus musculus, 2.9 Å) (PMID 9450761)
+  source: RCSB PDB, https://www.rcsb.org/structure/1VKX
+  downloaded from: https://files.rcsb.org/download/1VKX.pdb (retrieved 2026-12-26), original sha256 faf713e5ba07ba07577307d16456c8115bd1a1de1cc103dccdd96237bde09e87
+  licence: CC0 1.0
+  evidence: X-ray crystallography
+  fields: element, chain, residue, resSeq, atomName, xyz (centred, ångström)
+  sha256: 05ac6bd934915f8bbb1df9954488f5e95ddbafc3fa8ebf020bf5f3bbdb2fbbbe
+
+dna-myod-1mdy.json
+  level: DNA/RNA (musculoskeletal)
+  content: PDB 1MDY, waters removed, altloc A; MyoD bHLH domain bound to DNA (Mus musculus, 2.8 Å) (PMID 8181063)
+  source: RCSB PDB, https://www.rcsb.org/structure/1MDY
+  downloaded from: https://files.rcsb.org/download/1MDY.pdb (retrieved 2026-12-26), original sha256 716debcea9903b6f281b2997e463a9d745ffc66798b6e1663ac532b631a4d325
+  licence: CC0 1.0
+  evidence: X-ray crystallography
+  fields: element, chain, residue, resSeq, atomName, xyz (centred, ångström)
+  sha256: f9613805789e855f52549e7a4f8e2ba908b04f28becbf95cc4cb5b9f5f9eaa5c
+
+dna-pax6-6pax.json
+  level: DNA/RNA (sensory-ent)
+  content: PDB 6PAX, waters removed, altloc A; PAX6 paired domain bound to DNA (Homo sapiens, 2.5 Å) (PMID 10346815)
+  source: RCSB PDB, https://www.rcsb.org/structure/6PAX
+  downloaded from: https://files.rcsb.org/download/6PAX.pdb (retrieved 2026-12-26), original sha256 f986b341354f0d7bacee014057e7e4153432fa09e60dfb5bc1e37251a5092861
+  licence: CC0 1.0
+  evidence: X-ray crystallography
+  fields: element, chain, residue, resSeq, atomName, xyz (centred, ångström)
+  sha256: e2554e154752b28aa121b722d507e37c2e420509bdb849d692708052e42d9deb
+
+dna-p63-3qyn.json
+  level: DNA/RNA (integumentary-surface)
+  content: PDB 3QYN, waters removed, altloc A; p63 DNA-binding domain bound to 22 bp A/T-rich response element DNA (Homo sapiens, 2.5 Å) (PMID 21464285)
+  source: RCSB PDB, https://www.rcsb.org/structure/3QYN
+  downloaded from: https://files.rcsb.org/download/3QYN.pdb (retrieved 2026-12-26), original sha256 2c14db4ac519089e79ccf621f77ffe67af97e93cbcbe1af6962636314a72059d
+  licence: CC0 1.0
+  evidence: X-ray crystallography
+  fields: element, chain, residue, resSeq, atomName, xyz (centred, ångström)
+  sha256: 141947cca65048c9e6eb397ed5e3663f39e13fe79ffed4890f4f7fecedad8ad1
+
+cell-choroid-plexus.glb
+  level: Cell (nervous / choroid plexus epithelium)
+  content: jrc_choroid-plexus-2: pm_seg (51), nucleus_seg (24), mito_seg (1, 10, 1000, 1001, 1002), endo_seg (1), clipped ±11 µm around nucleus; 180 nm vertex clustering. Extent 7.4 × 7.4 × 3.5 µm (5 segments retained).
+  tissue: embryonic mouse choroid plexus epithelial cell (Mus musculus; dataset jrc_choroid-plexus-2, DOI 10.25378/janelia.13123427); mouse, not adult human neuron.
+  source: OpenOrganelle, Janelia COSEM, https://registry.opendata.aws/janelia-cosem
+  licence: CC BY 4.0
+  evidence: FIB-SEM volume EM at 8 nm voxels, machine-learning segmentation
+  built with: SEKITAR="nucleus_seg:11" SEL_NM=180 node scripts/bangun/ekstrak-sel-openorganelle.mjs jrc_choroid-plexus-2 public/scale/cell-choroid-plexus.glb 'pm_seg:51' 'nucleus_seg:24' 'mito_seg:1,10,1000,1001,1002' 'endo_seg:1'
+  retrieved: 2026-12-26
+  sha256: 99dfc26e8ab2ca3a6c3af5f8d816d7da7f56c11a60596e6acb19f3e20d3d2b8f
+
+cell-hela.glb
+  level: Cell (reproductive / cultured cervical carcinoma cell line)
+  content: jrc_hela-2: pm_seg (2), nucleus_seg (1), golgi_seg (3), mito_seg (1, 10, 100, 101, 102, 103), clipped ±10 µm around nucleus; 160 nm vertex clustering. Extent 20.0 × 6.1 × 19.9 µm (6 segments retained).
+  tissue: cultured human HeLa cervical carcinoma cell line (not normal uterine, cervical or ovarian tissue).
+  source: OpenOrganelle, Janelia COSEM, https://registry.opendata.aws/janelia-cosem
+  licence: CC BY 4.0
+  evidence: FIB-SEM volume EM, machine-learning segmentation (Xu et al., Nature 2021)
+  built with: SEKITAR="nucleus_seg:10" SEL_NM=160 node scripts/bangun/ekstrak-sel-openorganelle.mjs jrc_hela-2 public/scale/cell-hela.glb 'pm_seg:2' 'nucleus_seg:1' 'golgi_seg:3' 'er_seg:11,12' 'mito_seg:1,10,100,101,102,103'
+  retrieved: 2026-12-26
+  sha256: 15c1ed49d9c9f8745aea3d60665d466eb5524ddd104aae9a0d25c548ba9987d6
+
+organelle-hela.glb
+  level: Organelle (reproductive / cultured cervical carcinoma cell line)
+  content: jrc_hela-2: golgi_seg (3), mito_seg (1, 10, 100, 101, 102, 103), clipped ±4 µm around Golgi; 50 nm vertex clustering. Extent 7.9 × 1.5 × 7.9 µm (2 segments retained).
+  tissue: cultured human HeLa cervical carcinoma cell line (not normal uterine, cervical or ovarian tissue).
+  source: OpenOrganelle, Janelia COSEM, https://registry.opendata.aws/janelia-cosem
+  licence: CC BY 4.0
+  evidence: FIB-SEM volume EM, machine-learning segmentation (Xu et al., Nature 2021)
+  built with: SEKITAR="golgi_seg:4" SEL_NM=50 node scripts/bangun/ekstrak-sel-openorganelle.mjs jrc_hela-2 public/scale/organelle-hela.glb 'golgi_seg:3' 'er_seg:11,12' 'mito_seg:1,10,100,101,102,103'
+  retrieved: 2026-12-26
+  sha256: c2f72c7b1682764d8439caa533627a11bc89f824072a92a3714328266da57fee
+
+organelle-beta-granules.glb
+  level: Organelle (endocrine / primary mouse pancreatic beta cell)
+  content: Zenodo 10.5281/zenodo.8114392 data_granules/val/masks/high_c1_label_corrected_region_2.tif (172x172x172, 16 nm isotropic voxels): 18 largest fully interior human-corrected insulin secretory granule instances (granule_seg); dual Surface Nets at 32 nm grid with 4-pass Taubin smoothing. Extent 2.52 × 2.26 × 2.66 µm.
+  tissue: primary mouse pancreatic beta cell (Mus musculus, high_c1); mouse, not human, and a sub-cellular crop, not a whole cell.
+  source: Zenodo 10.5281/zenodo.8114392, https://doi.org/10.5281/zenodo.8114392 (Müller et al., Nat Protoc 2024, PMID 38424188; J Cell Biol 2021, PMID 33326005)
+  downloaded from: https://zenodo.org/api/records/8114392/files/data_granules.zip/content (retrieved 2026-12-27), zip sha256 890c903c4df7a16e9f2a84d2ae1fb6b9cd1d81ee39d497d560737933cb5c59bc, raw TIFF sha256 3926cf36dce2c6caa3fd87d940b1d85dfe355d84cd56fa127c7cd00053080dc8
+  licence: CC BY 4.0
+  evidence: FIB-SEM volume EM at 16 nm isotropic voxels, human-corrected instance segmentation
+  built with: node scripts/bangun/ekstrak-tiff-granul-beta.mjs high_c1_label_corrected_region_2.tif public/scale/organelle-beta-granules.glb 16 18 800 granule_seg
+  retrieved: 2026-12-27
+  sha256: 234910f200e1b97072bd6f701cc83580b94030c26c86973588d459f9618a857a
+
+tissue-airway.glb
+  level: Tissue (respiratory / human airway epithelium)
+  content: jrc_hum-airway-14953vc (s2, 512 nm voxels): nucleus_seg (20 largest fully interior segments of 854 interior / 1,047 total); dual Surface Nets with 4-pass Taubin smoothing. Extent 140.32 × 90.65 × 108.91 µm.
+  tissue: human airway epithelium (Homo sapiens; age, sex, and exact airway segment not stated in S3 prefix).
+  source: OpenOrganelle, Janelia COSEM, https://registry.opendata.aws/janelia-cosem (AWS Open Data registry License: CC-BY-4.0)
+  licence: CC BY 4.0
+  evidence: FIB-SEM volume EM at 8 nm voxels; machine-learning inferred nucleus segmentation read at s2 (512 nm)
+  built with: node scripts/bangun/ekstrak-zarr-nukleus.mjs jrc_hum-airway-14953vc jrc_hum-airway-14953vc.zarr/recon-1/labels/inference/segmentations/nucleus s2 public/scale/tissue-airway.glb 20 80 1 nucleus_seg
+  retrieved: 2026-12-27
+  sha256: 2586fae5049e5b3238ec60101185b83bc338a7307a8003d175e6b5268bfb2c3d
+
+  note: jrc_hum-airway-14953vc is 28-day ALI-differentiated hTERT-immortalized BCi-NS1.1 human bronchial basal cell line (not native biopsy).
+organelle-airway-nuclei.glb
+  level: Organelle (respiratory / human airway epithelium nuclei)
+  content: jrc_hum-airway-14953vc (s1 chunk 0/0/0, 256 nm voxels): nucleus_seg (3 largest fully interior segments of 57 interior / 101 total); dual Surface Nets with 4-pass Taubin smoothing. Extent 21.78 × 21.26 × 22.03 µm.
+  tissue: human airway epithelium (Homo sapiens; age, sex, and exact airway segment not stated in S3 prefix); sub-tissue cluster of 3 nuclei, not a whole cell.
+  source: OpenOrganelle, Janelia COSEM, https://registry.opendata.aws/janelia-cosem (AWS Open Data registry License: CC-BY-4.0)
+  licence: CC BY 4.0
+  evidence: FIB-SEM volume EM at 8 nm voxels; machine-learning inferred nucleus segmentation read at s1 (256 nm)
+  built with: node scripts/bangun/ekstrak-zarr-nukleus.mjs jrc_hum-airway-14953vc jrc_hum-airway-14953vc.zarr/recon-1/labels/inference/segmentations/nucleus s1 public/scale/organelle-airway-nuclei.glb 3 200 1 nucleus_seg 0/0/0
+  retrieved: 2026-12-27
+  sha256: a549770f727f7557e65ed99d9f6c8c11dfb03a909faec45eaed7247af50eabc2
+
+  note: jrc_hum-airway-14953vc is 28-day ALI-differentiated hTERT-immortalized BCi-NS1.1 human bronchial basal cell line (not native biopsy).
+organelle-skin-nuclei.glb
+  level: Organelle (integumentary-surface / mouse guard hair follicle skin nuclei)
+  content: jrc_mus-guard-hair-follicle (s1 chunk 0/0/0, 192 nm voxels): nucleus_seg (2 fully interior segments of 2 interior / 13 total); dual Surface Nets with 4-pass Taubin smoothing. Extent 15.50 × 9.94 × 8.59 µm.
+  tissue: mouse guard hair follicle skin (Mus musculus; age and sex not stated in S3 prefix); mouse, not human, and a pair of nuclei, not a whole cell.
+  source: OpenOrganelle, Janelia COSEM, https://registry.opendata.aws/janelia-cosem (AWS Open Data registry License: CC-BY-4.0)
+  licence: CC BY 4.0
+  evidence: FIB-SEM volume EM at 6 nm voxels; machine-learning inferred nucleus segmentation read at s1 (192 nm)
+  built with: node scripts/bangun/ekstrak-zarr-nukleus.mjs jrc_mus-guard-hair-follicle jrc_mus-guard-hair-follicle.zarr/recon-1/labels/inference/segmentations/nuc s1 public/scale/organelle-skin-nuclei.glb 3 150 1 nucleus_seg 0/0/0
+  retrieved: 2026-12-27
+  sha256: 7b69248e28052e8a3e3020b9fa6fdd86d6af4be66f130df256223b8adc978254
+
+cell-csc.glb
+  level: Cell (integumentary-surface)
+  content: jrc_mus-guard-hair-follicle: CSC.2 terminal Schwann cell; 250 nm vertex clustering; 57.6 × 54.8 × 19.0 µm
+  source: OpenOrganelle, Janelia COSEM, https://registry.opendata.aws/janelia-cosem
+  licence: CC BY 4.0
+  evidence: FIB-SEM volume EM, segmented cell (mouse guard hair follicle; age/sex not stated)
+  built with: SEL_NM=250 node scripts/bangun/ekstrak-sel-openorganelle.mjs jrc_mus-guard-hair-follicle public/scale/cell-csc.glb 'CSC:*1'
+  retrieved: 2026-12-26
+  sha256: 5971fd21bf12ecd063f6d4caa10e8115e1bcce626126eb4337d5b5c1d0d00dea
+
+cell-lamellar.glb
+  level: Cell (sensory-ent)
+  content: jrc_mus-meissner-corpuscle-2: Lamellar.3 tactile lamellar cell; 250 nm vertex clustering; 12.5 × 19.0 × 25.4 µm
+  source: OpenOrganelle, Janelia COSEM, https://registry.opendata.aws/janelia-cosem
+  licence: CC BY 4.0
+  evidence: FIB-SEM volume EM, segmented cell (mouse Meissner corpuscle; age/sex not stated)
+  built with: SEL_NM=250 node scripts/bangun/ekstrak-sel-openorganelle.mjs jrc_mus-meissner-corpuscle-2 public/scale/cell-lamellar.glb 'Lamellar:*1'
+  retrieved: 2026-12-26
+  sha256: ee100049ce2a421b0424a64a3e7ec218efad273c9ca3aa2325f19ea656a09359
+
+ftu-lung-pulmonary-alveolus.png
+  level: Tissue / Cell (respiratory, HuBMAP HRA 2D FTU)
+  content: HuBMAP Human Reference Atlas 2D Functional Tissue Unit: lung-pulmonary-alveolus v1.5 (895x640 PNG)
+  source: HuBMAP Human Reference Atlas, https://purl.humanatlas.io/2d-ftu/lung-pulmonary-alveolus (v1.5)
+  licence: CC BY 4.0
+  evidence: Expert-curated 2D Functional Tissue Unit reference illustration (NOT a FIB-SEM volume or patient biopsy)
+  retrieved: 2026-12-27
+  sha256: aeb828a1883af0af07dfc0f5e4587faa4170a21b95c8e1e4dce61fdba20b5120
+
+ftu-liver-lobule.png
+  level: Cell (digestive, HuBMAP HRA 2D FTU)
+  content: HuBMAP Human Reference Atlas 2D Functional Tissue Unit: liver-liver-lobule v1.5 (resized from 6348x3401 to max 1200px width via sips)
+  source: HuBMAP Human Reference Atlas, https://purl.humanatlas.io/2d-ftu/liver-liver-lobule (v1.5)
+  licence: CC BY 4.0
+  evidence: Expert-curated 2D Functional Tissue Unit reference illustration (NOT a FIB-SEM volume or patient biopsy)
+  retrieved: 2026-12-27
+  sha256: 56e9a1d91f1dad8ff9cb98558e3b8e59d0e3d0b83fdcd2d0451ec59bd483fe68
+
+ftu-kidney-renal-corpuscle.png
+  level: Cell (urinary, HuBMAP HRA 2D FTU)
+  content: HuBMAP Human Reference Atlas 2D Functional Tissue Unit: kidney-renal-corpuscle v1.4 (resized from 4031x3037 to max 1200px width via sips)
+  source: HuBMAP Human Reference Atlas, https://purl.humanatlas.io/2d-ftu/kidney-renal-corpuscle (v1.4)
+  licence: CC BY 4.0
+  evidence: Expert-curated 2D Functional Tissue Unit reference illustration (NOT a FIB-SEM volume or patient biopsy)
+  retrieved: 2026-12-27
+  sha256: 43fe8597b2f091439b8508584094e5e4c90961d38c6818883a8976aadd05ff6a
+
+ftu-pancreas-endocrine.png
+  level: Cell (endocrine, HuBMAP HRA 2D FTU)
+  content: HuBMAP Human Reference Atlas 2D Functional Tissue Unit: pancreas-endocrine-pancreas v1.1 (701x528 PNG)
+  source: HuBMAP Human Reference Atlas, https://purl.humanatlas.io/2d-ftu/pancreas-endocrine-pancreas (v1.1)
+  licence: CC BY 4.0
+  evidence: Expert-curated 2D Functional Tissue Unit reference illustration (NOT a FIB-SEM volume or patient biopsy)
+  retrieved: 2026-12-27
+  sha256: 60cb52561ce89d34fe9d8892c6cc229dd6a4be220ecebe6496323895bddd9d25
+
+micro-cell-cardiovascular.json
+  level: sel (cardiovascular)
+  content: Ventricular cardiomyocyte (reference architecture) (CL:0000746, GO:0030018, GO:0016529)
+  source: Bers DM, Nature 2002 (PMID 11805843)
+  licence: Factual reference morphometry with cited literature
+  evidence: reference-ontology-model — Reference ontology morphometric model grounded in cited literature — NOT a segmented FIB-SEM 3D mesh and NOT a patient biopsy.
+  retrieved: 2026-12-27
+  sha256: 19f108ad37b2cf466f57e10691c14e33f3217922b9df7d052d2f2e62ca22779d
+
+micro-cell-digestive.json
+  level: sel (digestive)
+  content: Hepatocyte & hepatic lobule (HuBMAP HRA 2D FTU) (CL:0000182, UBERON:0004647)
+  source: Kalra A et al., StatPearls (PMID 30571059)
+  licence: CC BY 4.0 (HuBMAP HRA 2D FTU)
+  evidence: reference-hra-2d-ftu — Reference HuBMAP HRA 2D FTU illustration & ontology morphometric model — NOT a segmented FIB-SEM 3D mesh and NOT a patient biopsy.
+  retrieved: 2026-12-27
+  sha256: 7b5b2eda51130a299e8f30f652683a8b478f33baddc8f41bb3aba601fb0726a2
+
+micro-cell-endocrine.json
+  level: sel (endocrine)
+  content: Pancreatic beta cell & islet (HuBMAP HRA 2D FTU) (CL:0000169, UBERON:0000006)
+  source: Baker EN et al., Philos Trans R Soc Lond B 1988 (PMID 2905485)
+  licence: CC BY 4.0 (HuBMAP HRA 2D FTU)
+  evidence: reference-hra-2d-ftu — Reference HuBMAP HRA 2D FTU illustration & ontology morphometric model — NOT a segmented FIB-SEM 3D mesh and NOT a patient biopsy.
+  retrieved: 2026-12-27
+  sha256: 8f7c7596ea19ae5219932c355b8c302fd477aec02390c868e8232c63d517e23a
+
+micro-cell-musculoskeletal.json
+  level: sel (musculoskeletal)
+  content: Multinucleated skeletal myofiber (reference architecture) (CL:0000188, GO:0030017)
+  source: Bolaños P & Calderón JC, Front Physiol 2022 (PMID 36117698)
+  licence: Factual reference morphometry with cited literature
+  evidence: reference-ontology-model — Reference ontology morphometric model grounded in cited literature — NOT a segmented FIB-SEM 3D mesh and NOT a patient biopsy.
+  retrieved: 2026-12-27
+  sha256: 7f17595d6251590da8e69c4799a7b81567f6517626ef34a1e52dea8e69bb286b
+
+micro-cell-nervous.json
+  level: sel (nervous)
+  content: Cortical pyramidal neuron (reference architecture) (CL:0000540, CL:0000598, GO:0030425)
+  source: Hodgkin AL & Huxley AF, J Physiol 1952 (PMID 12991237); Doyle DA et al., Science 1998 (PMID 9525859)
+  licence: Factual reference morphometry with cited literature
+  evidence: reference-ontology-model — Reference ontology morphometric model grounded in cited literature — NOT a segmented FIB-SEM 3D mesh and NOT a patient biopsy.
+  retrieved: 2026-12-27
+  sha256: 1656f5a32917723cb1310921029fa8bdf506b482d3e39ac1395a3d5c93513607
+
+micro-cell-respiratory.json
+  level: sel (respiratory)
+  content: Alveolar pneumocytes AT1 & AT2 (HuBMAP HRA 2D FTU) (CL:0002062, CL:0002063, UBERON:0002299)
+  source: Petersson J & Glenny RW, Semin Respir Crit Care Med 2023 (PMID 37816345)
+  licence: CC BY 4.0 (HuBMAP HRA 2D FTU)
+  evidence: reference-hra-2d-ftu — Reference HuBMAP HRA 2D FTU illustration & ontology morphometric model — NOT a segmented FIB-SEM 3D mesh and NOT a patient biopsy.
+  retrieved: 2026-12-27
+  sha256: ecd565a7d5ab0391d0fb1f73452ca5c839eb54519581827ab7f5404b979be4de
+
+micro-cell-urinary.json
+  level: sel (urinary)
+  content: Glomerular podocyte & renal corpuscle (HuBMAP HRA 2D FTU) (CL:0000653, UBERON:0001229)
+  source: Kestilä M et al., Mol Cell 1998 (PMID 9660941); Bhargava P & Schnellmann RG, Nat Rev Nephrol 2017 (PMID 28804120)
+  licence: CC BY 4.0 (HuBMAP HRA 2D FTU)
+  evidence: reference-hra-2d-ftu — Reference HuBMAP HRA 2D FTU illustration & ontology morphometric model — NOT a segmented FIB-SEM 3D mesh and NOT a patient biopsy. Note: open kidney FIB-SEM crops are < 3 µm; the renal path separately ships cell-podocyte-hra.glb as a modelled reference cell (not EM).
+  retrieved: 2026-12-27
+  sha256: 91d686044044bd3217c149a8e4f98cff43b825d96936c0e3fb40e1625f2e836f
+
+micro-organelle-endocrine.json
+  level: organel (endocrine)
+  content: Dense-core 2Zn2+-insulin secretory granule (GO:0030141, CL:0000169)
+  source: Baker EN et al., Philos Trans R Soc Lond B 1988 (PMID 2905485)
+  licence: Factual reference morphometry with cited literature
+  evidence: reference-ontology-model — Reference ontology morphometric model grounded in cited literature — NOT a segmented FIB-SEM 3D mesh and NOT a patient biopsy.
+  retrieved: 2026-12-27
+  sha256: 78f455e6faf4b0115980dd31f743312612f122c9e5c8cdde614a1ee165c7b447
+
+micro-organelle-integumentary-surface.json
+  level: organel (integumentary-surface)
+  content: Melanosome & epidermal lamellar granule (GO:0042470, GO:0042599)
+  source: Proksch E et al., Exp Dermatol 2008 (PMID 19043850); Holick MF, Adv Exp Med Biol 2020 (PMID 32918212)
+  licence: Factual reference morphometry with cited literature
+  evidence: reference-ontology-model — Reference ontology morphometric model grounded in cited literature — NOT a segmented FIB-SEM 3D mesh and NOT a patient biopsy.
+  retrieved: 2026-12-27
+  sha256: 991bfbe67815bb56b7969a382e26b917712024b6cd33921256ae6d1415768c4b
+
+micro-organelle-musculoskeletal.json
+  level: organel (musculoskeletal)
+  content: Sarcomere & sarcoplasmic reticulum triad (GO:0030017, GO:0016529)
+  source: Baldo AP et al., J Phys Chem B 2020 (PMID 33136401); Bolaños P & Calderón JC, Front Physiol 2022 (PMID 36117698)
+  licence: Factual reference morphometry with cited literature
+  evidence: reference-ontology-model — Reference ontology morphometric model grounded in cited literature — NOT a segmented FIB-SEM 3D mesh and NOT a patient biopsy.
+  retrieved: 2026-12-27
+  sha256: 100ba459c9efc70a7eeea19b61b806d176bed8a6cb1665104bf8f2547d353bf8
+
+micro-organelle-respiratory.json
+  level: organel (respiratory)
+  content: AT2 lamellar body (surfactant storage organelle) (GO:0042599, CL:0002063)
+  source: Petersson J & Glenny RW, Semin Respir Crit Care Med 2023 (PMID 37816345)
+  licence: Factual reference morphometry with cited literature
+  evidence: reference-ontology-model — Reference ontology morphometric model grounded in cited literature — NOT a segmented FIB-SEM 3D mesh and NOT a patient biopsy.
+  retrieved: 2026-12-27
+  sha256: ad764749f190958608d3d9ce3e57448f3dc63fc6ce3d2a18bd9d395a388c5bf6
+
+micro-organelle-sensory-ent.json
+  level: organel (sensory-ent)
+  content: Rod photoreceptor outer-segment disc stack (GO:0001750, GO:0097381)
+  source: Palczewski K et al., Science 2000 (PMID 10926528)
+  licence: Factual reference morphometry with cited literature
+  evidence: reference-ontology-model — Reference ontology morphometric model grounded in cited literature — NOT a segmented FIB-SEM 3D mesh and NOT a patient biopsy.
+  retrieved: 2026-12-27
+  sha256: 76224fb2f4c6cc8936892c6fd1300fc054d16d30cbb4f53b40b2da32732df673
+
+micro-tissue-musculoskeletal.json
+  level: jaringan (musculoskeletal)
+  content: Skeletal muscle fascicle & sarcomere organization (UBERON:0001134, UBERON:0011900, GO:0030017)
+  source: Bolaños P & Calderón JC, Front Physiol 2022 (PMID 36117698); Baldo AP et al., J Phys Chem B 2020 (PMID 33136401)
+  licence: Factual reference morphometry with cited literature
+  evidence: reference-ontology-model — Reference ontology morphometric model grounded in cited literature — NOT a segmented FIB-SEM 3D mesh and NOT a patient biopsy.
+  retrieved: 2026-12-27
+  sha256: 924b26d23f69b999960ab1472e0d1404aee2003a4aba4f306136a86cc6d507b3
+
+micro-tissue-respiratory.json
+  level: jaringan (respiratory)
+  content: Pulmonary alveolus functional tissue unit (2D FTU) (UBERON:0002299, CL:0002062, CL:0002063)
+  source: Petersson J & Glenny RW, Semin Respir Crit Care Med 2023 (PMID 37816345)
+  licence: CC BY 4.0 (HuBMAP HRA 2D FTU)
+  evidence: reference-hra-2d-ftu — Reference HuBMAP HRA 2D FTU illustration & ontology morphometric model — NOT a segmented FIB-SEM 3D mesh and NOT a patient biopsy.
+  retrieved: 2026-12-27
+  sha256: 6c0025082a6f300ca3a9134f1d92f9cfeaaec74ccc061ec1e43a7f0ac2d0a00e
+
+cell-podocyte-hra.glb
+  level: Cell (urinary — human glomerular podocyte, CL:0000653)
+  content: HuBMAP HRA 3D Glomerulus FTU v1.0, node podocyte_12 (46,280 vertices, 23,142 triangles, centred at origin, uncalibrated Maya reference units — scene.extras.unit intentionally omitted)
+  source: HuBMAP Consortium, Human Reference Atlas 3D Glomerulus FTU v1.0 (https://cdn.humanatlas.io/digital-objects/3d-ftu/glomerulus/v1.0/assets/glomerulus.glb, DOI 10.48539/HBM926.ZRGW.252, NIH 3D 3DPX-023604 v2; creator H. Schlehlein, lead K. Börner, reviewer S. Jain)
+  licence: CC BY 4.0
+  evidence: Reference 3D anatomical model (NOT a FIB-SEM volume EM scan and NOT a patient biopsy)
+  built with: node scripts/bangun/ekstrak-ginjal-hra.mjs
+  retrieved: 2026-12-27
+  sha256: 71e6fa31009021f492668229a721f895df92c0ff28d9d63bf4eb57209b631ad1
+
+ftu-kidney-nephron.png
+  level: Nephron (urinary — 2D FTU, UBERON:0001285)
+  content: HuBMAP HRA 2D Nephron Functional Tissue Unit illustration v1.3, resized to 1232 × 1600 px (max 1600 px) via macOS sips
+  source: HuBMAP Consortium, Human Reference Atlas 2D FTU kidney-nephron v1.3 (https://purl.humanatlas.io/2d-ftu/kidney-nephron, published 2026-12-10)
+  licence: CC BY 4.0
+  evidence: Reference 2D FTU illustration (NOT a 3D nephron mesh and NOT a patient scan)
+  built with: node scripts/bangun/ekstrak-ginjal-hra.mjs
+  retrieved: 2026-12-27
+  sha256: 788619917a46a377857f3e3e1219a16814330aa514b55b1c975c74361e7a4eb2
+
+micro-nephron-urinary.json
+  level: Nephron (urinary — UBERON:0001285, collecting system context separated)
+  content: Structured nephron segment definitions (9 nephron-proper segments) and downstream collecting-system context (3 collecting duct entries, explicitly non-nephron) linked to ftu-kidney-nephron.png
+  source: HuBMAP HRA 2D FTU kidney-nephron v1.3 graph.json; Garza FA & Leslie SW (PMID 29494007); Ogobuiro I & Tuma F (PMID 30855923); Bhargava P & Schnellmann RG (PMID 28804120)
+  licence: CC BY 4.0 (HuBMAP HRA 2D FTU)
+  evidence: reference-hra-2d-ftu — Reference 2D FTU illustration & ontology breakdown (NOT a 3D nephron mesh and NOT a patient scan)
+  retrieved: 2026-12-27
+  sha256: cb3f1504002ec6606df72aaa7aa8b938388c74711d826149b3e2679ada5fa8f2
+
+elements-cardiovascular.json
+  level: Elements (cardiovascular)
+  content: Reference elemental/ionic stoichiometry context for Cardiovascular (Fe, Ca, Na, K)
+  source: PubChem periodic table (https://pubchem.ncbi.nlm.nih.gov/rest/pug/periodictable/JSON); Bers DM, Nature 2002 (PMID 11805843); Nitzan M et al., Sensors 2020 (PMID 32867184)
+  licence: Public domain (US Government reference data) / factual scientific constants
+  evidence: Reference physiological data (NOT a patient serum electrolyte measurement)
+  sha256: 3527d7bfb7b442813110df2bcedce84f1559ad310c37f7f1bd8c005ae297e92c
+
+biophysics-cardiovascular.json
+  level: Biophysics / Quantum (cardiovascular)
+  content: Heme Fe(II) spin-state & optical absorption transitions (oximetry)
+  source: Brunelle JA et al., Scand J Clin Lab Invest Suppl 1996 (PMID 8865420); Nitzan M et al., Sensors 2020 (PMID 32867184)
+  licence: Factual scientific constants / cited experimental literature
+  evidence: reference-spectroscopic-model (NOT a measured patient quantum state)
+  sha256: e6d20eb1850f60c3d476d0db055e75f12190dcfa999cec07a760938dc2740458
+
+elements-nervous.json
+  level: Elements (nervous)
+  content: Reference elemental/ionic stoichiometry context for Nervous (Na, K, Ca, Cl)
+  source: PubChem periodic table (https://pubchem.ncbi.nlm.nih.gov/rest/pug/periodictable/JSON); Hodgkin AL & Huxley AF, J Physiol 1952 (PMID 12991237); Doyle DA et al., Science 1998 (PMID 9525859)
+  licence: Public domain (US Government reference data) / factual scientific constants
+  evidence: Reference physiological data (NOT a patient serum electrolyte measurement)
+  sha256: 23d6470828915b6a518ccc1611bd9da8c52d27c9d41a1c2a24e99c2ebd9ed9f7
+
+biophysics-nervous.json
+  level: Biophysics / Quantum (nervous)
+  content: K+ selectivity-filter electrostatic coordination & Nernst energetics
+  source: Doyle DA et al., Science 1998 (PMID 9525859); Hodgkin AL & Huxley AF, J Physiol 1952 (PMID 12991237)
+  licence: Factual scientific constants / cited experimental literature
+  evidence: reference-biophysical-model (NOT a measured patient quantum state)
+  sha256: f176a88d17b20f006f4ae5ac11c8aaf70156091d42e90f985aef1c187a7d78b7
+
+elements-respiratory.json
+  level: Elements (respiratory)
+  content: Reference elemental/ionic stoichiometry context for Respiratory (O, C, Cl, N)
+  source: PubChem periodic table (https://pubchem.ncbi.nlm.nih.gov/rest/pug/periodictable/JSON); Petersson J & Glenny RW, Semin Respir Crit Care Med 2023 (PMID 37816345); Rrmoku D, Cureus 2025 (PMID 41431579)
+  licence: Public domain (US Government reference data) / factual scientific constants
+  evidence: Reference physiological data (NOT a patient serum electrolyte measurement)
+  sha256: 43e252004d8ad97513aa5ac8a31deb0ddd1a8af1f19f6f3179937ea8d82ecaf3
+
+biophysics-respiratory.json
+  level: Biophysics / Quantum (respiratory)
+  content: CO2 vibrational infrared absorption (clinical NDIR capnography)
+  source: Rrmoku D, Cureus 2025 (PMID 41431579); Petersson J & Glenny RW, Semin Respir Crit Care Med 2023 (PMID 37816345)
+  licence: Factual scientific constants / cited experimental literature
+  evidence: reference-spectroscopic-model (NOT a measured patient quantum state)
+  sha256: 8db42ad2736145b481bc0b54baa29f31c2870e84553112c32b3460a769ce270e
+
+elements-digestive.json
+  level: Elements (digestive)
+  content: Reference elemental/ionic stoichiometry context for Digestive (H, Cl, P, Zn)
+  source: PubChem periodic table (https://pubchem.ncbi.nlm.nih.gov/rest/pug/periodictable/JSON); Engevik AC et al., Physiol Rev 2020 (PMID 31670611); Kalra A et al., StatPearls (PMID 30571059)
+  licence: Public domain (US Government reference data) / factual scientific constants
+  evidence: Reference physiological data (NOT a patient serum electrolyte measurement)
+  sha256: f28706addc7678e3b67f9ff2b011fe4df794c73a557eccddaa62f6706b917b26
+
+biophysics-digestive.json
+  level: Biophysics / Quantum (digestive)
+  content: NADH / NAD+ hydride redox & 340 nm electronic transition
+  source: Engevik AC et al., Physiol Rev 2020 (PMID 31670611); Kalra A et al., StatPearls (PMID 30571059)
+  licence: Factual scientific constants / cited experimental literature
+  evidence: reference-spectroscopic-model (NOT a measured patient quantum state)
+  sha256: 6db2a2dd945493136ce6c0da87622729369e27e033403b9e4048714485e94778
+
+elements-urinary.json
+  level: Elements (urinary)
+  content: Reference elemental/ionic stoichiometry context for Urinary (Na, K, P, Mg)
+  source: PubChem periodic table (https://pubchem.ncbi.nlm.nih.gov/rest/pug/periodictable/JSON); Bhargava P & Schnellmann RG, Nat Rev Nephrol 2017 (PMID 28804120); Ogobuiro I & Tuma F, StatPearls (PMID 30855923)
+  licence: Public domain (US Government reference data) / factual scientific constants
+  evidence: Reference physiological data (NOT a patient serum electrolyte measurement)
+  sha256: 166d033c22e57b1f833a078de55d4023e78ea58e99516bf96f8aeb3f144e2195
+
+biophysics-urinary.json
+  level: Biophysics / Quantum (urinary)
+  content: Mg-ATP phosphoanhydride hydrolysis energetics in tubular transport
+  source: Bhargava P & Schnellmann RG, Nat Rev Nephrol 2017 (PMID 28804120); Mitchell P, Nature 1961 (PMID 13771349)
+  licence: Factual scientific constants / cited experimental literature
+  evidence: reference-biophysical-model (NOT a measured patient quantum state)
+  sha256: b1989af78c039874b61dcaf077e7e1c9abc2ddcc0b45c93a35660fa0672567bc
+
+elements-endocrine.json
+  level: Elements (endocrine)
+  content: Reference elemental/ionic stoichiometry context for Endocrine (I, Zn, Se, Ca)
+  source: PubChem periodic table (https://pubchem.ncbi.nlm.nih.gov/rest/pug/periodictable/JSON); Baker EN et al., Philos Trans R Soc Lond B 1988 (PMID 2905485); Young C & Arvan P, FASEB J 2026 (PMID 41979536)
+  licence: Public domain (US Government reference data) / factual scientific constants
+  evidence: Reference physiological data (NOT a patient serum electrolyte measurement)
+  sha256: dfd7f5249f9ee62cba37ddb60f65b9515e0d8beed595a3c0ad5c6b732701fce9
+
+biophysics-endocrine.json
+  level: Biophysics / Quantum (endocrine)
+  content: Zn2+ d10 His-B10 coordination geometry & C–I thyroid hormone electronics
+  source: Baker EN et al., Philos Trans R Soc Lond B 1988 (PMID 2905485); Young C & Arvan P, FASEB J 2026 (PMID 41979536)
+  licence: Factual scientific constants / cited experimental literature
+  evidence: reference-biophysical-model (NOT a measured patient quantum state)
+  sha256: 1d240baadc57178b62617b2e618b1476771f5066b706ca07f21323a756e899f7
+
+elements-reproductive.json
+  level: Elements (reproductive)
+  content: Reference elemental/ionic stoichiometry context for Reproductive (Zn, C, O, Ca)
+  source: PubChem periodic table (https://pubchem.ncbi.nlm.nih.gov/rest/pug/periodictable/JSON); Schwabe JW et al., Cell 1993 (PMID 8221895); Anstead GM et al., Steroids 1997 (PMID 9071738)
+  licence: Public domain (US Government reference data) / factual scientific constants
+  evidence: Reference physiological data (NOT a patient serum electrolyte measurement)
+  sha256: 28d32ad82f04caa95bbc7d5ef84d0de85a48e1c6d49d40e659d7f8ea92175b85
+
+biophysics-reproductive.json
+  level: Biophysics / Quantum (reproductive)
+  content: Estradiol phenolic A-ring pi-system electronic transition
+  source: Anstead GM et al., Steroids 1997 (PMID 9071738); Schwabe JW et al., Cell 1993 (PMID 8221895)
+  licence: Factual scientific constants / cited experimental literature
+  evidence: reference-spectroscopic-model (NOT a measured patient quantum state)
+  sha256: 887730dfa0614b0aa7c5080fbe3ccd94b1ed76a5a8dcf824d075262e55355f98
+
+elements-lymphatic-immune.json
+  level: Elements (lymphatic-immune)
+  content: Reference elemental/ionic stoichiometry context for Lymphatic / Immune (Fe, Cl, Zn, Cu)
+  source: PubChem periodic table (https://pubchem.ncbi.nlm.nih.gov/rest/pug/periodictable/JSON); Furtmüller PG et al., Biochemistry 1998 (PMID 9922160); Murphy MP, Biochem J 2009 (PMID 19061483)
+  licence: Public domain (US Government reference data) / factual scientific constants
+  evidence: Reference physiological data (NOT a patient serum electrolyte measurement)
+  sha256: 85bbdea665c2440757e33d468eefd76072825b99c8c6126e57beab4ed50eacb1
+
+biophysics-lymphatic-immune.json
+  level: Biophysics / Quantum (lymphatic-immune)
+  content: Myeloperoxidase Compound I Fe(IV)=O pi-cation radical electron transfer
+  source: Furtmüller PG et al., Biochemistry 1998 (PMID 9922160); Murphy MP, Biochem J 2009 (PMID 19061483)
+  licence: Factual scientific constants / cited experimental literature
+  evidence: reference-spectroscopic-model (NOT a measured patient quantum state)
+  sha256: 24b3a704738a922f04a11227cdfd7d08070293453af23095a472ac6d900317ff
+
+elements-musculoskeletal.json
+  level: Elements (musculoskeletal)
+  content: Reference elemental/ionic stoichiometry context for Musculoskeletal (Ca, P, Mg, Fe)
+  source: PubChem periodic table (https://pubchem.ncbi.nlm.nih.gov/rest/pug/periodictable/JSON); Kenkre JS & Bassett JHD, Ann Clin Biochem 2018 (PMID 29368538); Baldo AP et al., J Phys Chem B 2020 (PMID 33136401)
+  licence: Public domain (US Government reference data) / factual scientific constants
+  evidence: Reference physiological data (NOT a patient serum electrolyte measurement)
+  sha256: 759de4043cdb2cf321b60378dde6ea5f504bd509e2aa20920803a6aad4d4e49a
+
+biophysics-musculoskeletal.json
+  level: Biophysics / Quantum (musculoskeletal)
+  content: Actomyosin Mg-ATP mechanochemical coupling & myoglobin heme
+  source: Baldo AP et al., J Phys Chem B 2020 (PMID 33136401); Bolaños P & Calderón JC, Front Physiol 2022 (PMID 36117698)
+  licence: Factual scientific constants / cited experimental literature
+  evidence: reference-biophysical-model (NOT a measured patient quantum state)
+  sha256: 61cfdadc92b22f02b0ef7593408e2cdacdaa7aac43785de002b65a78c70024a9
+
+elements-sensory-ent.json
+  level: Elements (sensory-ent)
+  content: Reference elemental/ionic stoichiometry context for Sensory / ENT (C, N, K, Ca)
+  source: PubChem periodic table (https://pubchem.ncbi.nlm.nih.gov/rest/pug/periodictable/JSON); Palczewski K et al., Science 2000 (PMID 10926528); Ó Maoiléidigh D & Ricci AJ, Trends Neurosci 2019 (PMID 30661717)
+  licence: Public domain (US Government reference data) / factual scientific constants
+  evidence: Reference physiological data (NOT a patient serum electrolyte measurement)
+  sha256: cc586060d0fdc22a678bc7f0c1554924f39870bcd1ec5e149ec906637713cf7e
+
+biophysics-sensory-ent.json
+  level: Biophysics / Quantum (sensory-ent)
+  content: 11-cis -> all-trans retinal photoisomerization in rhodopsin
+  source: Palczewski K et al., Science 2000 (PMID 10926528); Mannu GS, Neurosciences 2014 (PMID 25274585)
+  licence: Factual scientific constants / cited experimental literature
+  evidence: reference-spectroscopic-model (NOT a measured patient quantum state)
+  sha256: a9cb7598b733afebca888f7a9e5132acd93a81437009dc3866784080cb612643
+
+elements-integumentary-surface.json
+  level: Elements (integumentary-surface)
+  content: Reference elemental/ionic stoichiometry context for Integumentary / Surface (C, Zn, S, Ca)
+  source: PubChem periodic table (https://pubchem.ncbi.nlm.nih.gov/rest/pug/periodictable/JSON); Holick MF, Adv Exp Med Biol 2020 (PMID 32918212); Proksch E et al., Exp Dermatol 2008 (PMID 19043850)
+  licence: Public domain (US Government reference data) / factual scientific constants
+  evidence: Reference physiological data (NOT a patient serum electrolyte measurement)
+  sha256: 10af1a63ab6fcf158203226107d500a809403a3a7a60677154332d41450732d2
+
+biophysics-integumentary-surface.json
+  level: Biophysics / Quantum (integumentary-surface)
+  content: UV-B electrocyclic photolysis of 7-dehydrocholesterol -> previtamin D3
+  source: Holick MF, Adv Exp Med Biol 2020 (PMID 32918212); Proksch E et al., Exp Dermatol 2008 (PMID 19043850)
+  licence: Factual scientific constants / cited experimental literature
+  evidence: reference-spectroscopic-model (NOT a measured patient quantum state)
+  sha256: c0a2e0fdd54b23395275de4f2ca3104d5b564eb69d75a41b988489660e48c3cc
+
+cell-beta-pancreas.glb
+  level: Cell (endocrine / primary mouse pancreatic beta cell, high_c1)
+  content: Zenodo 10.5281/zenodo.8114392 high_c1.zip (aligned 760x699x1097 masks, 16 nm isotropic voxels; 4x downsample of 3041x2797x5093 4 nm source volume): pm_seg (1, 352 nm grid), nucleus_seg (1, 288 nm grid), golgi_seg (4, 288 nm grid), mito_seg (12 largest components, 288 nm grid), granule_seg (20 largest interior insulin granules, 96 nm grid); dual Surface Nets with 4-pass Taubin smoothing. 38 meshes, 451,456 bytes, extent 11.78 × 11.04 × 17.14 µm.
+  tissue: primary mouse pancreatic beta cell (Mus musculus, high_c1, high-glucose stimulated); mouse, not human tissue and not taken from the reference body.
+  source: Zenodo 10.5281/zenodo.8114392, https://doi.org/10.5281/zenodo.8114392 (Müller et al., Nat Protoc 2024, PMID 38424188; J Cell Biol 2021, PMID 33326005)
+  downloaded from: https://zenodo.org/api/records/8114392/files/high_c1.zip/content (retrieved 2026-12-27), zip sha256 fb2b84c712c15b3ad80e898c1342a6e37429f44b1863bb9ff8345663df7789e0; TIFF masks: high_c1_membrane_full_mask.tif sha256 e30dc914cf69788146583e65579f2c3f8f9970e7323c9a1916a90e2e773caeb4, high_c1_nucleus_mask.tif sha256 3638e7f2e6e28a20c5fbceb78596a72320726237375b8a083760b063479890f8, high_c1_golgi_corrected.tif sha256 f9eed89e5ac2474161f4e6458be0ded72d6488d92844e34db2aa8a7b9f35e5d1, high_c1_mitochondria_mask.tif sha256 2e234191256f4806edcaf41e584d67419951c5fe45e786b73621c0fe2956c7a2, high_c1_granules.tif sha256 91ed37d076362ce624bc040bf9d729b07335d70252b159e130a73b6454ae1b02
+  licence: CC BY 4.0
+  evidence: FIB-SEM volume EM at 16 nm isotropic voxels, human-corrected full-cell and organelle segmentation masks
+  built with: PM_STRIDE=22 ORG_STRIDE=18 GRAN_STRIDE=6 MAX_MITO=12 MAX_GRANULES=20 node scripts/bangun/ekstrak-sel-beta-zenodo.mjs <high_c1_dir> public/scale/cell-beta-pancreas.glb
+  retrieved: 2026-12-27
+  sha256: b44edfd9a1795c7c7fa56b674f7d78f6cb8a05e0882f87456f9699e184f9b9f2
+
+cell-hepatocyte.glb
+  level: Cell (digestive / mouse liver hepatocyte, cell ID 5)
+  content: jrc_mus-liver-6 (cell/s5 & mito/s5 at 256 nm, nuc_mem/s3 at 64 nm dilated, orthogonal 2D slice-wise + 3D exterior flood-fill sealed and eroded 3x on 128 nm grid, downsampled to 512 nm): pm_seg (1, 512 nm grid, cutaway caps dropped), nucleus_seg (1 solid-filled closed genus-0 nucleus, 339.9 µm³, equiv Ø 8.66 µm), mito_seg (16 largest interior clusters outside nucleus, 256 nm grid); dual Surface Nets with 4-pass Taubin smoothing. 18 meshes, 311,348 bytes, crop 24.8 × 26.6 × 24.6 µm, extent 24.18 × 26.05 × 24.03 µm.
+  tissue: mouse liver hepatocyte (Mus musculus, jrc_mus-liver-6, cell 5; age and sex not stated in S3 prefix); mouse, not human tissue, clipped window around nucleus, and not taken from the reference body.
+  source: OpenOrganelle, Janelia COSEM, https://registry.opendata.aws/janelia-cosem (AWS Open Data registry License: CC-BY-4.0)
+  chunks (sha256 prefix 12): cell/s5/0/0/0:11da7f05f70e, mito/s5/0/0/0:2fef421dea08, cell/s5/0/0/1:d59302cbe87d, mito/s5/0/0/1:f92b7cf737f8, cell/s5/0/1/0:71948d906985, mito/s5/0/1/0:b34ccc166c2e, cell/s5/0/1/1:46fadbad6a50, mito/s5/0/1/1:bc1645c683fd, nuc_mem/s3/0/3/5:79145e9b68fd, nuc_mem/s3/0/3/6:292db3f839dc, nuc_mem/s3/0/4/5:e40fa23a97dd, nuc_mem/s3/0/4/6:1ad2d0e8157a, nuc_mem/s3/1/3/5:cf9fb92964b0, nuc_mem/s3/1/3/6:e00d639406c8, nuc_mem/s3/1/4/5:a96d588f3880, nuc_mem/s3/1/4/6:f584e72191a2, nuc_mem/s3/1/5/5:d5aac7f94275, nuc_mem/s3/1/5/6:7ab87dc41c4b, nuc_mem/s3/2/3/4:7bcf09f408ce, nuc_mem/s3/2/3/5:2629f9755654, nuc_mem/s3/2/3/6:aeef0edd1dca, nuc_mem/s3/2/4/5:f6c08929b41f, nuc_mem/s3/2/4/6:c2e88f747409
+  licence: CC BY 4.0
+  evidence: FIB-SEM volume EM; machine-learning inferred cell (s5, 256 nm), mitochondria (s5, 256 nm), and nuclear envelope (s3, 64 nm filled) segmentations
+  built with: node scripts/bangun/ekstrak-zarr-sel-hati.mjs public/scale/cell-hepatocyte.glb
+  retrieved: 2026-12-28
+  sha256: 73b774dbbc4531265fbedcd00378e254be758740095d7ea01040b7e52e198c20
+
+  note: jrc_mus-liver-6 is leptin-deficient B6 ob/ob steatotic mouse liver (pathology hold; not healthy WT).
+organelle-muscle-human.glb
+  level: Organelle (musculoskeletal / human vastus lateralis skeletal muscle)
+  content: Zenodo 10.5281/zenodo.5873883 Human Skeletal Muscle 1 of 6.zip (22yo-Male-Cauc-GT_073/Segmentations/A3/GT073_A3_Mito.tif & GT073_A3_Z-disk.tif, 451x390x155, 30 nm isotropic voxels): mito_seg (16 largest 3D 6-connected mitochondrial reticulum components) and zdisk_seg (12 largest sarcomere Z-disk components); dual Surface Nets on 120 nm stride-4 grid with 4-pass Taubin smoothing. 28 meshes, 1,008,464 bytes, 49,800 verts, 98,806 tris, calibrated extent 13.56 × 11.76 × 4.68 µm.
+  tissue: human vastus lateralis skeletal muscle biopsy (Homo sapiens, 22-year-old male, GT_073/A3, Baltimore Longitudinal Study of Aging, NIA/NIH); subcellular myofiber volume, not a whole myofiber and not taken from the reference body.
+  source: Zenodo 10.5281/zenodo.5873883, https://doi.org/10.5281/zenodo.5873883 (Caffrey BJ, Maltsev A, Gonzalez-Freire M, Hartnell LM, Ferrucci L, Subramaniam S, J Struct Biol 2019, DOI 10.1016/j.jsb.2019.03.008, PMID 30914296)
+  downloaded from: https://zenodo.org/api/records/5873883/files/Human%20Skeletal%20Muscle%201%20of%206.zip/content (HTTP Range extraction of A3 segmentation TIFFs, retrieved 2026-12-28); GT073_A3_Mito.tif sha256 fe7e27cbb9998b52f0490a74f88ebc24f644d5e1c0db944ca2d709576edeb4cc (CRC32 a0f5dc67), GT073_A3_Z-disk.tif sha256 9290165589459505e653dc4ccbb635f5eac81eedc484d6bc9dd3e7f71349dded (CRC32 678afd3b)
+  licence: CC BY 4.0
+  evidence: FIB-SEM volume electron microscopy at 30 nm isotropic voxels, Weka semi-automated 3D segmentation
+  built with: node scripts/bangun/ekstrak-tiff-otot-zenodo.mjs GT073_A3_Mito.tif GT073_A3_Z-disk.tif public/scale/organelle-muscle-human.glb 30 4 16 12
+  retrieved: 2026-12-28
+  sha256: f6da701578708f3720ce7acb8acbff1d4ad67e72bc916f98534aafb0c66fa8ce
+
+tissue-trabecular-bone.glb
+  level: Tissue (musculoskeletal / micro-CT trabecular bone, species and skeletal site not stated)
+  content: Zenodo 10.5281/zenodo.11061947 BMLPL_001_REF_17_SEG_SUB.nii (100x100x100 int16 NIfTI-1 mask, 17.41 µm isotropic voxels in header pixdim; deposit summary cites 17.59 µm; BV/TV 29.29%): bone_trabecular (1 connected 3D network component, dual Surface Nets on stride-2 grid with 4-pass Taubin smoothing). 1 mesh, 597,808 bytes, 31,103 verts, 57,948 tris, extent 1,742.2 × 1,742.1 × 1,741.9 µm (≈1.74 × 1.74 × 1.74 mm).
+  tissue: Trabecular bone tissue imaged by Xradia micro-CT (University of Calgary, ORMIR_XCT). Species and exact skeletal site are NOT stated in Zenodo 11061947 deposit metadata; never labeled as human. Not taken from the reference body.
+  source: Zenodo 10.5281/zenodo.11061947, https://doi.org/10.5281/zenodo.11061947 (Kuczynski MT, University of Calgary, ORMIR_XCT; JOSS 10.21105/joss.06084)
+  downloaded from: https://zenodo.org/api/records/11061947/files/BMLPL_001_REF_17_SEG_SUB.nii/content (retrieved 2026-12-28); input md5 39237bd37918dd1be02da408368e7393, input sha256 b52e275cb5e56b58393626fcaf6d81b1ae9b1fd039d20db09f38a60b0db3ff7c
+  licence: CC BY 4.0
+  evidence: Xradia micro-CT 3D binary trabecular bone segmentation (NIfTI-1 int16 mask, BV/TV 29.29%; species/skeletal site unstated in source metadata)
+  built with: node scripts/bangun/ekstrak-nii-tulang-zenodo.mjs BMLPL_001_REF_17_SEG_SUB.nii public/scale/tissue-trabecular-bone.glb 2 12 40
+  retrieved: 2026-12-28
+  sha256: 46302dbb19d88e1b20dc9fe6687330164853d4485c2e18e3e64a859cacf28147
+
+ftu-prostate-glandular-acinus.png
+  level: Cell (reproductive / normal human prostate glandular acinus, HuBMAP HRA 2D FTU)
+  content: HuBMAP Human Reference Atlas 2D Functional Tissue Unit: prostate-prostate-glandular-acinus v1.3 (PNG, 284,339 bytes, dateCreated 2026-12-10; luminal, basal, neuroendocrine, fibroblast, smooth muscle, endothelial, and pericyte cells mapped in official crosswalk.csv)
+  source: HuBMAP Human Reference Atlas, https://lod.humanatlas.io/2d-ftu/prostate-prostate-glandular-acinus/v1.3 (CC BY 4.0)
+  licence: CC BY 4.0
+  evidence: Expert-curated 2D Functional Tissue Unit reference illustration of normal healthy human prostate glandular acinus (NOT a FIB-SEM 3D mesh and NOT a patient biopsy)
+  retrieved: 2026-12-28
+  sha256: 52e183f256b4ddf8ab6b6c69c0b543a2636420bd4193cde97bf6afe4cdc8c1e2
+
+micro-cell-reproductive.json
+  level: sel (reproductive)
+  content: Prostate glandular acinus (normal human HuBMAP HRA 2D FTU v1.3) (UBERON:0002367, UBERON:0004179, CL:0002340, CL:0002341, CL:0017002, CL:1000301, CL:0000669)
+  source: Cunha GR et al., Differentiation 2018 (PMID 30224091); Jain S et al., Nat Cell Biol 2023 (PMID 37468756); Bidanta S et al., bioRxiv 2023 (PMID 37905079)
+  licence: CC BY 4.0 (HuBMAP HRA 2D FTU v1.3)
+  evidence: reference-hra-2d-ftu — Reference HuBMAP HRA 2D FTU illustration & ontology morphometric model of normal healthy human prostate glandular acinus — NOT a segmented FIB-SEM 3D mesh and NOT a patient biopsy. V1 cell-hela.glb remains held separately strictly for cervical carcinoma research.
+  retrieved: 2026-12-28
+  sha256: b5664dd1d9a2c404821193a3d072ed2bb491507223361f2508aff6c63c7848ea
+
+tissue-skeletal-muscle.glb
+  level: Tissue (musculoskeletal / paravascular murine skeletal muscle)
+  content: EMPIAR-10070 Figure1 STL reconstructions: SurfaceNucleusCyan.stl (nucleus_seg.1: 8,598 verts, 18,252 tris), SurfaceVesselMagenta.stl (vessel_seg.1: 12,996 verts, 26,272 tris), SurfaceRBCRed.stl (rbc_seg.1: 2,713 verts, 5,408 tris); spatial vertex clustering at 0.14 µm, centered bbox in µm, KHR_mesh_quantization. 3 meshes, 496,584 bytes, extent 11.47 × 16.78 × 3.19 µm.
+  tissue: murine skeletal muscle paravascular region (Mus musculus; age, sex, and exact muscle belly not stated in EMPIAR-10070 XML); mouse, not human tissue and not taken from the reference body.
+  source: EBI EMPIAR-10070, https://www.ebi.ac.uk/empiar/EMPIAR-10070/ (DOI 10.6019/EMPIAR-10070; Glancy et al., Nature 2015;523(7562):617-620, DOI 10.1038/nature14614)
+  downloaded from: https://ftp.ebi.ac.uk/empiar/world_availability/10070/data/Figure1/ (retrieved 2026-12-28); raw STL sha256: SurfaceNucleusCyan.stl 0539618b848e0a15200d2a60a11b053c155fa718d5913f31a662f2ec3df14cdc, SurfaceVesselMagenta.stl 023aa207b6b420016d4708bbc1f93d814440a78b0b04f51db4d6f4a49963a74d, SurfaceRBCRed.stl 4fc18e8aa509f9fb113bc20f4b1a711dcbdb1659d69b221b4e9e364197f14b0c
+  calibration: 15.0 nm isotropic (0.015 µm/voxel) verified from b3talongmusc20130301.mrc header (nx=1675, ny=1595, nz=291, cella=251250x239250x43650 Å; capillary diameter ~349 vox = 5.24 µm). Note: 10070.xml lists pixelWidth=50.0 while stating Z thickness ~15 nm; MRC header governs physical scaling.
+  licence: CC0 1.0 (EMBL-EBI EMPIAR public domain dedication, https://www.ebi.ac.uk/empiar/policies/)
+  evidence: FIB-SEM volume EM at 15 nm isotropic voxels, ImageJ/TrakEM2 3D surface reconstructions
+  built with: node scripts/bangun/ekstrak-stl-empiar-10070.mjs public/scale/tissue-skeletal-muscle.glb 0.14 nucleus_seg:nucleus_seg.1:SurfaceNucleusCyan.stl vessel_seg:vessel_seg.1:SurfaceVesselMagenta.stl rbc_seg:rbc_seg.1:SurfaceRBCRed.stl
+  retrieved: 2026-12-28
+  sha256: 43156a5d87c714288680174d2ac6362e0c37c9f533f7f6246da83905c4d5beb4
+
+cell-cytotrophoblast-human.glb
+  level: Cell (reproductive / normal healthy full-term human placental cytotrophoblast)
+  content: BioImage Archive S-BIAD3408 Placenta2_arraytomography_CTBannotation_AcharyaFisher.mod (IMOD V1.2): pm_seg.cytotrophoblast (7,371 verts, 14,738 tris, 12.44 × 12.52 × 6.56 µm), nucleus_seg.cyto_nucleus (4,321 verts, 8,638 tris, 7.70 × 5.79 × 5.92 µm), mito_seg.all_cytomito (6,479 verts, 12,653 tris, 10.97 × 9.97 × 6.00 µm). Centered on pm_seg bbox in µm, KHR_mesh_quantization. 3 meshes, 364,308 bytes, extent 12.44 × 12.52 × 6.56 µm (top Z slice z=187.5/189 approaches stack edge).
+  tissue: human placental villous tissue from healthy full-term pregnancy (Homo sapiens, Placenta2; age/gestational week beyond "full-term" not stated in BioStudies metadata). Not taken from the reference body. cell-hela.glb remains archived separately as cervical carcinoma reference.
+  source: EBI BioImage Archive S-BIAD3408, https://www.ebi.ac.uk/biostudies/bioimages/studies/S-BIAD3408 (Acharya S, Hanssen E, Botha VB, et al., Nat Commun 2026 Jul 8, DOI 10.1038/s41467-026-75408-8, PMID 42420306, PMC13473558)
+  downloaded from: http://ftp.ebi.ac.uk/biostudies/fire/S-BIAD/408/S-BIAD3408/Files/AT/Placenta2_arraytomography_CTBannotation_AcharyaFisher.mod (1,152,837 bytes, sha256 7bbfd25a5d93e7f09c4068e742838004b67adea1bb64b6662510c1eef6d4a14d, retrieved 2026-12-28)
+  calibration: 24.000 × 24.000 × 80.000 nm (0.024 × 0.024 × 0.080 µm/voxel) verified from Placenta2_arraytomography_AcharyaFisher.mrc header (nx=1536, ny=1536, nz=189, cella=368639.78×368639.78×151200 Å) and IMOD header (pixsize=0.024 µm, zscale=3.333).
+  licence: CC BY 4.0
+  evidence: FEI Teneo VolumeScope array tomography SEM (80 nm serial sections, 24 nm XY binned), manual IMOD V1.2 surface reconstruction
+  built with: node scripts/bangun/ekstrak-imod-s-biad3408.mjs public/scale/cell-cytotrophoblast-human.glb
+  retrieved: 2026-12-28
+  sha256: c7cc48ab5de5093614566e5068fd18f53685e3f69479d578bfb1366923d672cc
+
+ventricular-315.glb
+  level: Cell (cardiovascular / healthy human ventricular cardiomyocyte, label #315)
+  content: Zenodo 10.5281/zenodo.16362349 v3 human.zip -> human/test/labels/160129_2.nrrd label 315 (0.2 um isotropic confocal; 4x block average, Gaussian sigma 0.65, Lewiner marching cubes 0.5, centered). 47,776 triangles, watertight 2-manifold, 0 stack-boundary clipping, extent 47.04 x 100.07 x 36.48 um, mesh volume 35.648 pL vs source 35.898 pL (-0.70%).
+  tissue: healthy human ventricular myocardium (Homo sapiens; side and donor age/sex unstated). Not taken from the reference body.
+  source: Greiner J, Frangiamore F, Sonak F, Madl J, Seidel T, Kohl P, Rog-Zielinska EA — A Deep Learning-Enabled Toolkit for the 3D Segmentation of Ventricular Cardiomyocytes v3, https://doi.org/10.5281/zenodo.16362349 (J Physiol 2026 Jul, DOI 10.1113/JP288557, PMID 41031902; DataCite creator order/given names corrected to PubMed)
+  licence: CC BY-SA 4.0 — https://creativecommons.org/licenses/by-sa/4.0/ (ShareAlike applies to this adapted GLB; d8CounselStatus PENDING_COUNSEL_SHAREALIKE)
+  evidence: Confocal 3D deep-learning-enabled segmentation mask (200 nm isotropic voxels per publication)
+  built with: scripts/bangun/ekstrak-cardiomyocyte-zenodo-16362349.py
+  retrieved: 2026-12-29
+  raw-extraction-sha256: e4a2185bd2ce04191f9d7c32b170303e652196f02f91e5d3e5f9ae4febbb1271 (qa315/results.json)
+  metadata-note: JSON chunk adds scenes[0].extras.unit=micrometre, nodes[0].extras.class=pm_seg, and PMID 41031902 author correction; BIN geometry chunk byte-identical (cd121f2c3896c814f16b78b8212a5b4beae99c0e3377e8579edf436473773553)
+  sha256: 02684b3eb7b76f69559d01026e169c3d3f20035830a278588a7014085937887e
+
+cell-hepatocyte-lean-6461.glb
+  level: Cell (digestive / healthy lean fed wild-type mouse hepatocyte, label #66)
+  content: EBI EMPIAR-10791 6461 Lean Plasma Membrane.zip label #66 (8 nm isotropic FIB-SEM; 16x NEAREST crop 128 nm iso -> largest connected component 99.994% -> 2x block avg 256 nm iso -> Gaussian sigma 0.7 -> Lewiner 0.5, centered). 47,232 triangles, closed 2-manifold (non-manifold=0), 0 clipping on all 6 faces, extent 26.10 x 26.16 x 16.47 um, mesh 1.1989 pL vs source 1.2128 pL (-1.15%).
+  tissue: healthy lean fed wild-type C57BL/6 mouse liver (Mus musculus; not human tissue and not ob/ob steatotic model). Not taken from the reference body.
+  source: Parlakgül G, Arruda AP, Pang S, Cagampan E, Min N, Güney E, Lee GY, Inouye K, Hess HF, Xu CS, Hotamışlıgil GS — Regulation of liver subcellular architecture controls metabolic homeostasis, EBI EMPIAR-10791 (Nature 2022 Mar, DOI 10.1038/s41586-022-04488-5, PMID 35264794)
+  licence: CC0 1.0 — https://creativecommons.org/publicdomain/zero/1.0/
+  evidence: Enhanced FIB-SEM 8 nm isotropic deep-learning plasma membrane segmentation (solid cell mask)
+  built with: scripts/bangun/ekstrak-hepatocyte-empiar-10791.py
+  retrieved: 2026-12-29
+  sha256: 048b85e2d16607b60ed4a5a4a8cddd2b5b9f1cf29dd5b8ca1fae9b2545bc0143
+
+organelle-macrophage-human.glb
+  level: Organelle (lymphatic-immune / primary human macrophage control medium)
+  content: EBI EMPIAR-13420 Labels_240801_HumanMP_Control_combined.model (sha256 e15e5211a3d4fc636d34b9144bb0693af1f08c6cb5c25baea0d433b88a168028; 6x6x12 nm FIB-SEM, perinuclear ROI z=912..2520 x=1152..4032 y=0..1032, block-avg 144 nm iso, Gaussian sigma 0.65, Lewiner 0.45, centered). 4 closed 2-manifold classes (nm=0, 134,126 tris total, 2.42 MB): nucleus_seg (1/1, 284.29 vs 275.71 um^3), golgi_seg (8/10, 11.64 vs 11.97 um^3), mito_seg (63/136, 22.72 vs 33.47 um^3), ld_seg (138/166, 5.48 vs 8.08 um^3). Class 6 (ER2 other cells) excluded; class 3 (ER) omitted for compact rendering.
+  tissue: primary human monocyte-derived macrophage grown in control differentiation medium (Homo sapiens; not THP-1 leukemia; no whole-cell plasma membrane mask). Not taken from the reference body.
+  source: Szkalisity Á, Vanharanta L, Saito H, Vörös C, Li S, Isomäki A, Tomberg T, Strachan C, Belevich I, Jokitalo E, Ikonen E — Nuclear envelope-associated lipid droplets are enriched in cholesteryl esters and increase during inflammatory signaling, EBI EMPIAR-13420 (EMBO J 2025 May, DOI 10.1038/s44318-025-00423-2, PMID 40195500)
+  licence: CC0 1.0 — https://creativecommons.org/publicdomain/zero/1.0/
+  evidence: FIB-SEM 6x6x12 nm Microscopy Image Browser semantic organelle segmentation
+  built with: scripts/bangun/ekstrak-macrophage-empiar-13420.py
+  retrieved: 2026-12-29
+  sha256: bfead4432934e5ca91abf31f7a033fb72aa9d6488bae0896883d82869f55ae2b
+
+cell-ctl-mouse.glb
+  level: Cell (lymphatic-immune / primary wild-type OT-I mouse CD8+ cytotoxic T lymphocyte, cell_seg #2)
+  content: OpenOrganelle jrc_ctl-id8-2.n5 labels/ariadne/{cell_seg,nucleus_seg,mito_seg,golgi_seg,lyso_seg} (8 nm isotropic FIB-SEM; ID8 ovarian cancer target cell #1 strictly masked out, 0 target voxels retained). 5 closed 2-manifold classes (nm=0, 106,676 tris total, 1.93 MB, shared pm_seg center, extent 13.87 x 7.49 x 18.59 um, 0 boundary clipping on all 6 faces): pm_seg (s4 2x 256 nm, 1/96 cc, 593.110 vs 601.958 um^3, -1.5%), nucleus_seg (s3 2x 128 nm nuclear envelope membrane sheet, unfilled, 1/311 cc 98.2% vox, 14.340 vs 12.700 um^3, +12.9%), mito_seg (s4 128 nm, 27/28 cc, 12.873 vs 13.497 um^3, -4.6%), golgi_seg (s3 2x 128 nm, 9/208 cc 91.7% vox, 1.172 vs 1.536 um^3, -23.7%), lyso_seg (s4 128 nm, 15/15 cc, 26.640 vs 26.655 um^3, -0.1%).
+  tissue: primary wild-type OT-I TCR transgenic mouse CD8+ cytotoxic T lymphocyte (Mus musculus; not human tissue and not THP-1 leukemia; effector cell interacting with target cell #1 which is excluded). Not taken from the reference body.
+  source: Ritter AT, Shtengel G, Xu CS, Weigel A, Hoffman DP, Freeman M, Iyer N, Alivodej N, Ackerman D, Voskoboinik I, Trapani J, Hess HF, Mellman I — OpenOrganelle, Janelia COSEM dataset jrc_ctl-id8-2 (Science 2022 Apr 22;376(6591):377-382, DOI 10.1126/science.abl3855, PMID 35446649)
+  licence: CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/
+  evidence: FIB-SEM 8 nm isotropic Ariadne segmentation masks (cent_seg omitted at 0.014 um^3 / 53 voxels at s3)
+  built with: scripts/bangun/ekstrak-ctl-openorganelle.py
+  retrieved: 2026-12-29
+  sha256: b6d624fa201834c34e9beab7545b5789fddcefb9b01faa757079b2cbfc9b5fed
+
+dna-foxp2-2a07.json
+  level: DNA/RNA (nervous / human FOXP2 forkhead domain bound to DNA)
+  content: PDB 2A07 (subset chains A, B, F, G of decameric ASU A-D,F-K; 2,230 atoms; E. coli expr, synthetic DNA, 2 buffer MG HETATMs; engineered D502I unmodeled per REMARK 465 [F starts Val503, G starts Pro506; missing tails F:11 aa, G:14 aa]; 1.9 Å X-ray, shipped A,B,F,G CA mean B 39.1 Å² / all-atom 39.0 Å²; raw 6-chain F-K CA 36.3 Å²)
+  source: Stroud JC et al., Structure 2006 (PMID 16407075); RCSB PDB 2A07
+  licence: CC0 1.0 (wwPDB) — replaces archived mouse ortholog dna-neurod1-2ql2.json
+  evidence: X-ray crystal structure, 1.9 Å (PDB 2A07; chains A, B, F, G; Homo sapiens)
+  retrieved: 2026-12-29
+  sha256: 78ef7797b8daf992acceb08fa45ad4b188f6b0a41f89113a4b3ca20dd8c44928
+
+dna-hnf1a-8pi8.json
+  level: DNA/RNA (endocrine / human HNF-1A DBD bound to P2-HNF4A promoter DNA)
+  content: PDB 8PI8 (3,648 atoms; E. coli BL21(DE3) Rosetta, unmodeled Gly82 tag, 58/396 missing protein residues [A:24, B:34, incl. linkers A:182-199, B:180-200], 2 buffer GOL HETATMs; 2.3 Å X-ray, CA mean B 64.8 Å² / all-atom 67.5 Å²)
+  source: Kind L et al., JCI Insight 2024 (PMID 38855865); RCSB PDB 8PI8
+  licence: CC0 1.0 (wwPDB) — replaces archived hamster ortholog dna-pdx1-2h1k.json
+  evidence: X-ray crystal structure, 2.3 Å (PDB 8PI8; Homo sapiens)
+  retrieved: 2026-12-29
+  sha256: 22a498d109fead1dcfb6bdf97741efdfa32865e72411d31116f56234698a8032
+
+dna-nfkb-1svc.json
+  level: DNA/RNA (lymphatic-immune / human NF-kB p50 subunit bound to kB DNA)
+  content: PDB 1SVC (2,840 atoms; ASU monomer + 19-nt single strand of 19-bp duplex paired by crystallographic symmetry, engineered C62A resolved, 54/365 missing residues [Ala2-Pro42, Asp354-Lys366]; 2.6 Å X-ray, CA mean B 71.7 Å² / all-atom 71.5 Å²)
+  source: Muller CW et al., Nature 1995 (PMID 7830764); RCSB PDB 1SVC
+  licence: CC0 1.0 (wwPDB) — replaces archived mouse ortholog dna-nfkb-1vkx.json
+  evidence: X-ray crystal structure, 2.6 Å (PDB 1SVC; Homo sapiens)
+  retrieved: 2026-12-29
+  sha256: cec5f2b067423be5cfee0da2652f3e45c9f32327393afac99678198e98ad25a3
+
+dna-mef2a-1egw.json
+  level: DNA/RNA (musculoskeletal / human WT MEF2A core homodimer bound to DNA)
+  content: PDB 1EGW (chains A, B, E, F; core fragment 2-78/507 aa, 1,841 atoms, 0 SEQADV, E. coli/synthetic DNA, 11 missing C-term res [A:73-78, B:74-78], altloc A selected from 1,588 pairs; 1.5 Å X-ray, CA mean B 21.2 Å² / all-atom 22.4 Å²)
+  source: Santelli E & Richmond TJ, J Mol Biol 2000 (PMID 10715212); RCSB PDB 1EGW
+  licence: CC0 1.0 (wwPDB) — replaces archived mouse ortholog dna-myod-1mdy.json
+  evidence: X-ray crystal structure, 1.5 Å (PDB 1EGW; chains A, B, E, F; Homo sapiens)
+  retrieved: 2026-12-29
+  sha256: 4e719ecf4f470cb5efe6ddb4a20afa98fd6df6f52cec673b32e1356b2daa25d4
+
+cell-pyramidal-neuron-human.glb
+  level: Cell (nervous / adult human layer 2-3 neocortical pyramidal neuron)
+  content: NeuroMorpho.Org NMO_107146 (Fig1b_140312-1rm6_pyr.CNG.swc; 22,892 nodes, 22,889 raw / 13,644 RDP-simplified edges, 0 missing parents; 4 named nodes: soma [362v/720t, r=9.342 µm], apical_dendrite [13,230v/26,256t], basal_dendrites [34,464v/68,400t], axon [31,872v/62,500t]; total 79,928 verts / 157,876 tris, 0 degenerate tris, 0 bad normals; scenes[0].extras.unit=micrometre + caveat + sourceSwcSha256). Extent 1,285.63 × 1,237.88 × 276.15 µm (disclosed display radius floor axon≥0.85 µm, dendrites≥1.2 µm; true SWC medians: axon 0.145 µm, basal 0.29 µm, apical 0.29 µm, soma 9.342 µm); total arbor length 40,154.3 µm (from NeuroMorpho morphometry API); Dendrites & Axon Complete.
+  tissue: Homo sapiens adult female (40–66 yr cohort), Control neocortex layer 2/3, biocytin whole-cell filled in acute surgical-access slice removed for deep-brain tumor surgery (University of Szeged Ethical Committee, written informed consent; Molnár et al., eLife 2016). Limitations: tubular SWC reconstruction (not EM plasma membrane surface); visual radius floor applied for sub-pixel legibility across 1.28 mm span; cross-regional cortical proxy for hippocampal/cerebellar queries; shrinkage not reported/corrected; NeuroMorpho lists slicing_thickness 70 µm whereas eLife Methods reports 60 µm gelatin-embedded sections.
+  source: Molnár G et al., eLife 2016 (DOI 10.7554/eLife.18167, PMID 27536876, PMC4999310) via NeuroMorpho.Org NMO_107146 (RRID:SCR_002145; Tecuatl C, Ljungquist B, Ascoli GA, FASEB Bioadv. 2024, 6(7):207-221, doi:10.1096/fba.2024-00048)
+  downloaded from: https://neuromorpho.org/dableFiles/tamas/CNG%20version/Fig1b_140312-1rm6_pyr.CNG.swc (retrieved 2026-12-29), raw SWC sha256 1e219220af7c1398a6fd72b993d6c85b46a6a159375ddf4ad32e267eb3f47efe
+  licence: CC BY 4.0 (both original eLife 2016 paper and NeuroMorpho.Org repository)
+  evidence: 100× oil Neurolucida 3D light-microscopic reconstruction from biocytin-stained acute human neocortical slice (calibrated µm coordinates, # SCALE 1.0 1.0 1.0)
+  built with: node scripts/bangun/bangun-neuron-swc.mjs Fig1b_140312-1rm6_pyr.CNG.swc public/scale/cell-pyramidal-neuron-human.glb
+  retrieved: 2026-12-29
+  sha256: 2d1cc2e7f7df27226a76a5ab239bd9c91505a6708255e715e20b1b97538ea69a
+
+cell-neuron-h01-human.glb
+  level: Cell (nervous / adult Homo sapiens temporal cortex Layer 2 pyramidal neuron, segment 955432427)
+  content: Harvard/Google H01 1 mm^3 human temporal cortex release (proofread_104/mesh/00b.shard, neuroglancer_multilod_draco LOD 2, transform [16,16,33] nm -> um, 12/12 fragments decoded, 49,802 vertices, 94,168 triangles, 2.33 MB, scenes[0].extras.unit=micrometre). Extent 186.50 x 276.90 x 60.09 um, surface area 6,081.5 um^2. Open multi-component LOD2 mesh (isWatertight=false, 3,340 boundary edges, 1,009 components, |A_open|=0.68 um^2): enclosed mesh volume is NOT computed or reported; published H01 proofread voxel volume is 2,042.51 um^3 (NVx 967,096,507 * 8*8*33 nm^3). Published H01 segment table tags: [L2, pyramidal, neuron]; 422 incoming / 47 outgoing synapses, 428 dendritic spine nodes. Distal axonal/dendritic processes reach the cortical EM ROI boundary.
+  tissue: adult Homo sapiens temporal cortex (not taken from the reference body). Companion EM plasma-membrane surface routed specifically for temporal cortex queries alongside complete-arbor SWC neuron cell-pyramidal-neuron-human.glb; choroid plexus remains routed strictly to cell-choroid-plexus.glb.
+  source: Shapson-Coe A, Januszewski M, Berger DR, Pope A, Wu Y, Blakely T, Schalek RL, Li PH et al. — A petavoxel fragment of human cerebral cortex reconstructed at nanoscale resolution (Science 2024 May 10;384(6696):eadk4858, DOI 10.1126/science.adk4858, PMID 38723085, gs://h01-release/data/20210601/proofread_104/mesh/00b.shard)
+  licence: CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/
+  evidence: Nanoscale serial-section EM reconstruction, proofread neuron mesh (LOD 2)
+  built with: scripts/bangun/ekstrak-neuron-h01.mjs
+  retrieved: 2026-12-29
+  sha256: 1bf2f2dc2f65fa5ba17f87f773e59e66634494e49f15012769544dc4cd706336
+
+cell-chondrocyte-sibole.glb
+  level: Cell (musculoskeletal / live articular cartilage chondrocyte + pericellular matrix halo)
+  content: Zenodo 5874143 dat/2018-06-13/region_1 (Olympus FVMPE-RS two-photon XYZ, 0.159 x 0.159 x 1.000 um/voxel, 44 x 800 x 800, 2 channels). Isolated unclipped live chondrocyte origin (22,96,340): C001 Calcein red-orange intracellular cytoplasm (Otsu nonzero=1275.0, 23,846 voxels, 19,220 tris, 9,612 verts, closed 2-manifold nm=0, bnd=0, 0 boundary clipping on all 6 faces, 8.19 x 13.72 x 13.00 um, mesh 599.50 vs raw 602.85 um^3, -0.56%) + C002 DTAF pericellular matrix halo (1.87x outer-ring enrichment, 75,716 tris, 37,738 verts, nm=0, bnd=0, 2,213.81 um^3). 2.28 MB total, scenes[0].extras.unit=micrometre.
+  tissue: live articular cartilage chondrocyte with pericellular matrix (exact donor species/sex/joint not stated in Zenodo metadata or PubMed abstract; not a skeletal myofiber; not taken from the reference body).
+  source: Sibole SC, Moo EK, Federico S, Herzog W — The Protective Function of Directed Asymmetry in the Pericellular Matrix Enveloping Chondrocytes (Ann Biomed Eng 2022 Jan, DOI 10.1007/s10439-021-02900-1, PMID 34993700, Zenodo 10.5281/zenodo.5874143)
+  licence: CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/
+  evidence: Two-photon laser scanning microscopy (Calcein red-orange + DTAF dual-channel 3D stack)
+  built with: scripts/bangun/ekstrak-chondrocyte-sibole.py
+  retrieved: 2026-12-29
+  sha256: 569b3cdc97e759e39f75c684ed88edea3474e0ab873991dcd970aab06ca91bfc
+
+cell-at2-pneumocyte-human.glb
+  level: Cell (respiratory / primary Homo sapiens alveolar type 2 pneumocyte, CL:0002063)
+  content: BioImage Archive S-BIAD3785 hPCLS_alveolar epithelium.tif (1,417,876,003 B, SHA-256 ed4c65df0ef781e560f6041165f8bb33e796e14e84faabed2975bb1d0a746409; Nikon W1 Spinning Disk Confocal SoRA 20x Plan Apochromat lambda Ph2 Air, 0.6500002 x 0.6500002 x 0.900000 um/voxel, ZCYX uint16 169x4x1024x1024). Isolated unclipped single-nucleus cell at z=[122,146), y=[934,949), x=[644,658): AT2_Pneumocyte_HT2_280 (CH1 AF488, thr=2000, maskSigma=[0.4,0.6,0.6], surfaceSigma=[0.40,0.55,0.55], iso=0.45940, 1,363 vox, 2,540 tris, 1,272 verts, closed 2-manifold nm=0 bnd=0, clippedFaces=0, 9.00 x 9.76 x 21.33 um, mesh 518.28 vs raw 518.28 um^3, 0.00%; +/-20% sweep 1600=903.09 / 2000=518.28 / 2400=298.12 um^3) + 1 associated AT2_Nucleus_DAPI (CH0 405 nm, thr=2800, iso=0.44089, 427 vox, 988 tris, 496 verts, nm=0 bnd=0, 162.37 vs 162.37 um^3, 0.00%, overlap 115.60 um^3 / 71.2%; basal pole protrudes past apical HT2-280 cap). 89,376 B, scenes[0].extras.unit=micrometre.
+  tissue: control primary Homo sapiens (NCBITaxon_9606) precision-cut lung slice (hPCLS), cultured 5 days ex vivo, 4% PFA fixed; donor age/sex/lobe unstated. Caveats: apical-enriched HT2-280 antibody (basal pole closed morphologically), 20x Air axial PSF elongation (21.33 um apparent Z extent inside 400 um slice).
+  source: BioImage Archive S-BIAD3785 — "Biological Visions: lung architecture" (DOI: 10.6019/S-BIAD3785, ReleaseDate 2026-07-27), Isabel Uwagboe, King's College London Nikon Imaging Centre
+  licence: CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/
+  evidence: Spinning disk confocal microscopy (FBbi_00000253); CH0=DAPI, CH1=Anti-HT2-280/AF488, CH2=Anti-HT1-56/AF647, CH3=Phalloidin-AF568
+  built with: scripts/bangun/ekstrak-at2-sbiad3785.py
+  retrieved: 2026-12-30
+  sha256: d08e94289e4b61ed154eea2d7a3bbcf5e76e7a392bfc2004b3eb36bcc1daddd2
+
+tissue-alveolar-human-hpcls.glb
+  level: Tissue (respiratory / primary Homo sapiens alveolar septal bifurcation, UBERON:0002299)
+  content: BioImage Archive S-BIAD3785 hPCLS_alveolar epithelium.tif interior crop z=[48,120), y=[420,590), x=[420,590) (110.52 x 110.51 x 64.82 um). 3 named nodes: Alveolar_Wall_HT1_56 (CH2 AF647, p86=12751, 62,290 tris), AT2_Cells_HT2_280 (CH1 AF488, p97.5=2163, 22,382 tris), Alveolar_Nuclei_DAPI (CH0, p96.5=3854, 49,232 tris). 133,904 tris, 66,996 verts, 3,219,428 B, nm=0, scenes[0].extras.unit=micrometre. cropBoundaryClipped=true (excised sub-volume faces disclosed).
+  tissue: control primary Homo sapiens (NCBITaxon_9606) hPCLS cultured 5 days ex vivo; donor age/sex/lobe unstated. Conducting-airway tissue-airway.glb retained separately for trachea/bronchus ALI.
+  source: BioImage Archive S-BIAD3785 — "Biological Visions: lung architecture" (DOI: 10.6019/S-BIAD3785, ReleaseDate 2026-07-27), Isabel Uwagboe, King's College London Nikon Imaging Centre
+  licence: CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/
+  evidence: Spinning disk confocal microscopy (FBbi_00000253)
+  built with: scripts/bangun/ekstrak-at2-sbiad3785.py
+  retrieved: 2026-12-30
+  sha256: 7b93c03ebd0da39584471f2e08509ce09fa868e2075f63615c29212b9c16241c
+
+renin-3k1w.json
+  level: Protein (urinary / Homo sapiens WT renin, UNP P00797, chain B)
+  content: RCSB PDB 3K1W chain B (2,655 heavy atoms, 344 CA [1..341 + insertion numbering], 0 engineered mutations, 0 UNK, HIS B 341 expression tag, 4 missing loop residues GLU167-GLN170, CA mean B 25.55 A^2, HETATM ligands BFX [38 atoms, renin inhibitor] + CL [1] + FMT [3] + HSQ [14, glycosylated ASN 75 site; NAG resides on chain A and is not in shipped chain B]). 6.4 x 4.3 x 5.5 nm, 98,156 B.
+  organism: Homo sapiens (expression host: Homo sapiens cells) — upgrades over archived renin-2v0z.json (2.20 A, CHO hamster host).
+  source: Remen L, Bezencon O, Richard-Bildstein S et al., Bioorg Med Chem Lett 2009;19:6762-6765 (PMID 19853442, DOI 10.1016/j.bmcl.2009.09.104), RCSB PDB 3K1W (original SHA-256 106e4430605148e918bd7a124deb5741153591aad3addefbc18d830dfc7cfa29)
+  licence: CC0 1.0 (wwPDB) — https://creativecommons.org/publicdomain/zero/1.0/
+  evidence: X-ray diffraction, 1.50 A
+  built with: scripts/bangun/ekstrak-molekul-pdb.mjs 3K1W public/scale/renin-3k1w.json --rantai=B
+  retrieved: 2026-12-30
+  sha256: 347809871fc50a69e64b1b442d4927df2896924f1d71c946faa518b45206b80e
+
 cell-cochlear-ihc-mouse.glb
   level: Cell (sensory-ent / Mus musculus cochlear inner hair cell, Vglut3+, UBERON:0001844)
   content: BioImage Archive S-BIAD4285 M_IHC.ome.zarr.zip (s0 0.38 um isotropic, shape [4148,4020,4382], 682 instances, median 1,894.7 um^3). Isolated unclipped single-component cell ID=137: 34,530 voxels, 5,220 tris, 2,612 verts, closed 2-manifold nm=0 bnd=0, clippedFaces=0, 12.97 x 22.83 x 20.16 um, mesh 1,893.93 vs raw 1,894.73 um^3 (-0.04%), iso=0.4823. 127,272 B, scenes[0].extras.unit=micrometre.
@@ -271,6 +1132,17 @@ cell-cochlear-ihc-mouse.glb
   built with: scripts/bangun/ekstrak-cochlea-ihc-sbiad4285.py
   retrieved: 2026-12-30
   sha256: 06757905cc7841b73403d60328c06a0d1d65d9099b73937968ed6737c4fbb26a
+
+organelle-human-pyramidal-mito.glb
+  level: Organelle (nervous / adult Homo sapiens cerebral pyramidal neuron mitochondria, 16 segments)
+  content: BioImage Archive S-BIAD2808 MitoEM 2.0 Dataset006_ME2-Pyra/labelsTr/me2-pyra_train01.nii (250 MB, SHA-256 63c69790460041d3857df8ecb26a9ce7fd22cebdc78d533cd8b7f0584e2d54e8; 512x512x500 uint16, 321 instances; NIfTI header byte 123 reports xyzt_units='mm' quirk, physical voxel spacing 8 x 8 x 30 nm verified via file_list_images6.tsv & dataset.json). 16 largest unclipped completely interior single-component mitochondria (IDs: 1938, 3209, 686, 15, 3899, 902, 1963, 19, 16149, 4312, 3546, 2130, 3609, 455, 16026, 2856): 60,607 verts, 121,154 tris, closed 2-manifold nm=0 bnd=0, clippedFaces=0, 4.04 x 3.81 x 11.46 um, mesh 2.7918 vs raw 2.7944 um^3 (-0.09%). 2,910,616 B, scenes[0].extras.unit=micrometre.
+  tissue: adult Homo sapiens cerebrum pyramidal neuron (native tissue, non-diseased; donor age/sex/race unstated).
+  source: BioImage Archive S-BIAD2808 (DOI: 10.6019/S-BIAD2808), Liu P et al. — MitoEM 2.0 (DOI: 10.1101/2025.11.12.687478)
+  licence: CC0 1.0 — https://creativecommons.org/publicdomain/zero/1.0/ (note: auto-generated nnU-Net dataset.json lists 'Unknown', study submission license is CC0 1.0)
+  evidence: Serial-section SEM (ssSEM, 30 nm section thickness, 8x8x30 nm); annotation confidence level 5 expert-proofread instance masks
+  built with: scripts/bangun/ekstrak-mitoem2-pyra.py
+  retrieved: 2026-12-30
+  sha256: ca5c96ec254903d77e8f8d6b1e5b31be897900b4174cf700a60f43704fc4535a
 
 tissue-cochlea-ihc-sgn-mouse.glb
   level: Tissue (sensory-ent / Mus musculus co-registered cochlear IHC + SGN turn, UBERON:0001844)

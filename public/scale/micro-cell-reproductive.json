@@ -1,0 +1,55 @@
+{
+  "schema": "panacea.scale.microanatomy.v1",
+  "system": "reproductive",
+  "column": "sel",
+  "title": "Prostate glandular acinus (normal human HuBMAP HRA 2D FTU)",
+  "evidenceClass": "reference-hra-2d-ftu",
+  "ontologyIds": [
+    "UBERON:0002367",
+    "UBERON:0004179",
+    "CL:0002340",
+    "CL:0002341",
+    "CL:0017002",
+    "CL:1000301",
+    "CL:0000669"
+  ],
+  "scaleRange": "≈100–300 µm acinar lumen (epithelial height ≈15–30 µm)",
+  "ftuImage": "/scale/ftu-prostate-glandular-acinus.png",
+  "ftuAlt": "HuBMAP Human Reference Atlas 2D illustration of a normal human prostate glandular acinus showing luminal, basal, neuroendocrine, and stromal cells",
+  "ftuSource": "HuBMAP HRA 2D FTU prostate-prostate-glandular-acinus v1.3 (CC BY 4.0, https://lod.humanatlas.io/2d-ftu/prostate-prostate-glandular-acinus/v1.3)",
+  "licence": "CC BY 4.0 (HuBMAP HRA 2D FTU v1.3)",
+  "citation": "Cunha GR et al., Differentiation 2018 (PMID 30224091); Jain S et al., Nat Cell Biol 2023 (PMID 37468756); Bidanta S et al., bioRxiv 2023 (PMID 37905079)",
+  "limitation": "Reference HuBMAP HRA 2D FTU illustration & ontology morphometric model of normal healthy human prostate glandular acinus — NOT a segmented FIB-SEM 3D mesh and NOT a patient biopsy. Replaces HeLa cervical carcinoma line for default V2 reproductive cell visualization; V1 HeLa (cell-hela.glb) remains held separately strictly for cervical carcinoma research.",
+  "compartments": [
+    {
+      "label": "Luminal cell of prostate epithelium",
+      "ontologyId": "CL:0002340",
+      "sizeHint": "≈20–30 µm tall",
+      "role": "Columnar secretory epithelial cells lining the acinar lumen; produce prostatic fluid proteins."
+    },
+    {
+      "label": "Basal cell of prostate epithelium",
+      "ontologyId": "CL:0002341",
+      "sizeHint": "≈8–12 µm flattened",
+      "role": "Progenitor/anchoring epithelial layer along the basement membrane beneath luminal cells."
+    },
+    {
+      "label": "Prostate neuroendocrine cell",
+      "ontologyId": "CL:0017002",
+      "sizeHint": "≈10–15 µm scattered",
+      "role": "Rare paracrine regulatory cells interspersed within the acinar epithelium."
+    },
+    {
+      "label": "Fibroblast of subepithelial connective tissue of prostatic gland",
+      "ontologyId": "CL:1000301",
+      "sizeHint": "≈15–30 µm spindle",
+      "role": "Stromal extracellular-matrix support cells adjacent to the prostatic acinar basement membrane."
+    },
+    {
+      "label": "Pericyte",
+      "ontologyId": "CL:0000669",
+      "sizeHint": "≈10–20 µm perivascular",
+      "role": "Mural cells wrapping stromal microvessels supplying the glandular acinus."
+    }
+  ]
+}

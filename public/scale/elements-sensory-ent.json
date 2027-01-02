@@ -1,0 +1,51 @@
+{
+  "schema": "panacea.scale.elements.v1",
+  "system": "sensory-ent",
+  "label": "Sensory / ENT",
+  "licence": "Public domain / CC0 1.0 reference data (PubChem/NIST) with cited literature",
+  "evidenceClass": "reference-elemental-context",
+  "limitation": "Reference physiological elemental context from PubChem/NIST reference data and cited literature — NOT a patient serum electrolyte measurement.",
+  "reference": "Palczewski K et al., Science 2000 (PMID 10926528); Ó Maoiléidigh D & Ricci AJ, Trends Neurosci 2019 (PMID 30661717)",
+  "elements": [
+    {
+      "symbol": "C",
+      "atomicNumber": 6,
+      "name": "Carbon",
+      "standardWeight": 12.011,
+      "cpkColor": "#909090",
+      "state": "C (polyene chromophore)",
+      "coordinatingContext": "11-cis-retinal (PubChem CID 5280490, shipped retinal-11-cis.sdf) & photoproduct all-trans CID 638015 (retinal.sdf)",
+      "physiologicalRole": "Conjugated polyene chain whose pi -> pi* excitation drives vision."
+    },
+    {
+      "symbol": "N",
+      "atomicNumber": 7,
+      "name": "Nitrogen",
+      "standardWeight": 14.007,
+      "cpkColor": "#3050F8",
+      "state": "N (protonated Schiff base)",
+      "coordinatingContext": "Rhodopsin Lys296 linkage",
+      "physiologicalRole": "Electrostatic tuning shifts retinal absorption from UV into the visible green-blue (~498 nm)."
+    },
+    {
+      "symbol": "K",
+      "atomicNumber": 19,
+      "name": "Potassium",
+      "standardWeight": 39.0983,
+      "cpkColor": "#8F40D4",
+      "state": "K+ (ion)",
+      "coordinatingContext": "Cochlear endolymph (~150 mM)",
+      "physiologicalRole": "Drives hair-cell mechanotransduction receptor current (Ó Maoiléidigh & Ricci, PMID 30661717)."
+    },
+    {
+      "symbol": "Ca",
+      "atomicNumber": 20,
+      "name": "Calcium",
+      "standardWeight": 40.08,
+      "cpkColor": "#3DFF00",
+      "state": "Ca2+ (ion)",
+      "coordinatingContext": "Photoreceptor & hair-cell adaptation",
+      "physiologicalRole": "Modulates cyclic-GMP sensitivity and tip-link adaptation."
+    }
+  ]
+}

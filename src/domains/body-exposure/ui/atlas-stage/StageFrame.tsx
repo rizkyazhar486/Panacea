@@ -136,22 +136,22 @@ export function WideStage({ plate, depth, viewer, search, rail, regionChips, ref
           <div style={{ display: 'grid', gridTemplateColumns: panelOpen ? 'minmax(0, 1fr) clamp(360px, 30vw, 460px)' : 'minmax(0, 1fr)', minHeight: 0 }}>
             <div style={{ position: 'relative', minWidth: 0, minHeight: 0, background: TONE.bg }}>
               {/* The canvas ends above the bottom strip, so the feet are never underneath a control. */}
-              <div style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: WIDE_STRIP }}>{viewer}</div>
-              <div aria-hidden style={stageGlow} />
-              <div style={{ position: 'absolute', top: 14, left: 14, right: 14, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, pointerEvents: 'none' }}>
+              <div data-atlas-viewer-layer style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: WIDE_STRIP, zIndex: 0, isolation: 'isolate', overflow: 'hidden' }}>{viewer}</div>
+              <div aria-hidden style={{ ...stageGlow, zIndex: 1 }} />
+              <div data-atlas-topbar style={{ position: 'absolute', top: 14, left: 14, right: 14, zIndex: 15, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, pointerEvents: 'none' }}>
                 <div style={{ pointerEvents: 'auto', maxWidth: '60%', display: 'flex', alignItems: 'center', gap: 8 }}>{nodeBar}{search}</div>
                 <div style={{ pointerEvents: 'auto', display: 'flex', gap: 6 }}>{scaleControl}{cameraButtons}</div>
               </div>
               {/* The place list and the depth rail sit side by side, so neither squeezes the other to a sliver. */}
-              <div style={{ position: 'absolute', left: 14, top: 72, bottom: WIDE_STRIP + 8 + (overviewMap ?? 0), display: 'flex', alignItems: nodeNav ? 'flex-start' : 'center', gap: 10, pointerEvents: 'none' }}>
+              <div data-atlas-left-rail style={{ position: 'absolute', left: 14, top: 72, bottom: WIDE_STRIP + 8 + (overviewMap ?? 0), zIndex: 10, display: 'flex', alignItems: nodeNav ? 'flex-start' : 'center', gap: 10, pointerEvents: 'none' }}>
                 {nodeNav && <div style={{ pointerEvents: 'auto', maxHeight: '100%', display: 'flex' }}>{nodeNav}</div>}
                 <div style={{ pointerEvents: 'auto', alignSelf: 'center' }}>{rail}</div>
               </div>
               {nodeFacts && (
-                <div className="as-panel-scroll" style={{ position: 'absolute', right: SPATIAL_GUTTER, top: 72, maxHeight: `calc(100% - ${72 + WIDE_STRIP + 16}px)`, overflowY: 'auto', pointerEvents: 'auto' }}>{nodeFacts}</div>
+                <div className="as-panel-scroll" style={{ position: 'absolute', right: SPATIAL_GUTTER, top: 72, zIndex: 12, maxHeight: `calc(100% - ${72 + WIDE_STRIP + 16}px)`, overflowY: 'auto', pointerEvents: 'auto' }}>{nodeFacts}</div>
               )}
               {overlay}
-              <div style={{ position: 'absolute', left: 14, right: 14, bottom: 14, display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, pointerEvents: 'none' }}>
+              <div style={{ position: 'absolute', left: 14, right: 14, bottom: 14, zIndex: 8, display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, pointerEvents: 'none' }}>
                 <div style={{ ...glass, borderRadius: 12, padding: '6px 10px', pointerEvents: 'auto' }}>{referenceChip}</div>
                 <div style={{ pointerEvents: 'auto', minWidth: 0 }}>{regionChips}</div>
               </div>
@@ -232,7 +232,9 @@ export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, re
     onSheet(Math.abs(gesture.moved) < TAP_SLOP ? nextSnap(gesture.from) : snapAfterDrag(gesture.from, gesture.moved, stageHeight, SHEET_PEEK))
   }
 
-  const height = sheetHeight(sheet, stageHeight, SHEET_PEEK) ?? SHEET_PEEK
+  const rawHeight = sheetHeight(sheet, stageHeight, SHEET_PEEK) ?? SHEET_PEEK
+  // Keep top control pills (10px top + 44px touch target + 6px gap) accessible even on short landscape viewports.
+  const height = sheet === 'full' ? Math.max(SHEET_PEEK, Math.min(rawHeight, stageHeight - 60)) : rawHeight
   // The canvas takes the room above the sheet (peek or half), in one step, so whatever was framed stays in
   // view when the inspector opens. At 'full' it keeps the half size: it is covered anyway.
   const canvasInset = sheet === 'peek' ? SHEET_PEEK : sheetHeight('half', stageHeight, SHEET_PEEK) ?? SHEET_PEEK
@@ -242,15 +244,16 @@ export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, re
       <style>{STAGE_CSS}</style>
       <div className={STAGE_ROOT_CLASS}>
         <div ref={stageRef} style={{ ...rootFrame, height: 'clamp(540px, calc(100dvh - 160px), 720px)', minHeight: 540, position: 'relative', background: TONE.bg }}>
-          <div style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: canvasInset }}><AtlasSpatialControlsHost.Provider value={spatialHost}>{viewer}</AtlasSpatialControlsHost.Provider></div>
+          {/* Isolated stacking context keeps viewer overlays (.sv-map, spatial toolbar) strictly beneath the inspector sheet. */}
+          <div data-atlas-viewer-layer style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: canvasInset, zIndex: 0, isolation: 'isolate', overflow: 'hidden' }}><AtlasSpatialControlsHost.Provider value={spatialHost}>{viewer}</AtlasSpatialControlsHost.Provider></div>
           {/* The HUD layer lies over the canvas; only its controls take pointer events, so taps and drags reach the body. */}
-          <div style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: SHEET_PEEK, pointerEvents: 'none' }}>
+          <div data-atlas-hud-layer style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: SHEET_PEEK, zIndex: 10, pointerEvents: 'none' }}>
             <div aria-hidden style={stageGlow} />
             {more && (
               <>
               {/* The search has a full row of its own under the controls: in one row with them it was either
                   covered by the level picker or squeezed to no width, both found by a real tap on a 390 px phone. */}
-              <div style={{ position: 'absolute', top: 62, left: 10, right: 10, display: 'flex', pointerEvents: 'none' }}>
+              <div data-atlas-phone-search style={{ position: 'absolute', top: 62, left: 10, right: 10, zIndex: 15, display: 'flex', pointerEvents: 'none' }}>
                 <div style={{ pointerEvents: 'auto', flex: 1, minWidth: 0, display: 'flex' }}>{search}</div>
               </div>
               <div style={{ position: 'absolute', left: 10, top: 116, bottom: 62, display: 'flex', alignItems: 'center', pointerEvents: 'none' }}>
@@ -279,7 +282,7 @@ export function PhoneStage({ plate, depth, viewer, search, rail, regionChips, re
             data-testid="atlas-side-panel"
             data-atlas-sheet={sheet}
             className="as-move"
-            style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height, display: 'flex', flexDirection: 'column', background: TONE.panelSolid, borderTop: `1px solid ${TONE.lineStrong}`, borderRadius: '20px 20px 0 0', boxShadow: '0 -18px 40px rgba(0, 0, 0, 0.5)' }}
+            style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height, zIndex: 20, isolation: 'isolate', display: 'flex', flexDirection: 'column', background: TONE.panelSolid, borderTop: `1px solid ${TONE.lineStrong}`, borderRadius: '20px 20px 0 0', boxShadow: '0 -18px 40px rgba(0, 0, 0, 0.5)' }}
           >
             <button
               type="button"

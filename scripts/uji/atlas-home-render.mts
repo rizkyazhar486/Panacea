@@ -94,7 +94,7 @@ if (lama.navigator) Object.defineProperty(globalThis, 'navigator', lama.navigato
 gagal('ponsel-proyeksi-lembar-mengintip', () => {
   assert.match(ponsel, /data-atlas-projection="phone"/); assert.match(ponsel, /data-atlas-sheet="peek"/)
   assert.match(ponsel, /data-atlas-sheet="peek"[^>]*style="[^"]*height:148px/, 'lembar mengintip setinggi 148px')
-  assert.match(ponsel, /bottom:148px"><div data-stub-viewer=/, 'kanvas berakhir tepat di atas lembar yang mengintip'); assert.match(ponsel, /Tap any structure/)
+  assert.match(ponsel, /data-atlas-viewer-layer[^>]*style="[^"]*bottom:148px;z-index:0;isolation:isolate;overflow:hidden"><div data-stub-viewer=/, 'kanvas berakhir tepat di atas lembar yang mengintip dan terisolasi di z-index:0'); assert.match(ponsel, /Tap any structure/)
   assert.match(ponsel, /aria-label="Open the inspector" aria-expanded="false"/)
 })
 gagal('ponsel-panggung-sederhana-tubuh-tidak-tertutup', () => {
