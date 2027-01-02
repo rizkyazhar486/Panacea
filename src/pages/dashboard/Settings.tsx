@@ -114,7 +114,8 @@ function TutorialVideoCard() {
   const [view, setView] = useState<'still' | 'video' | 'failed'>('still')
   const video = useRef<HTMLVideoElement>(null)
   // The pressed button is replaced by the video, so the keyboard focus moves there instead of getting lost. Centred, so the
-  // bottom menu on a phone does not cover the player's controls.
+  // bottom menu on a phone does not cover the player's controls. That needs the fixed height below: until the file has
+  // loaded, a video without one is 0 px high and would grow past the edge of the screen after the scroll.
   useEffect(() => {
     if (view !== 'video') return
     video.current?.focus({ preventScroll: true })
@@ -141,7 +142,8 @@ function TutorialVideoCard() {
           tabIndex={0}
           aria-label="Tutorial video: how to use PanaceaMed"
           onError={() => setView('failed')}
-          className="mx-auto mb-3 block aspect-[9/16] max-h-[55vh] max-w-full rounded-2xl bg-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+          style={{ height: '55vh' }}
+          className="mx-auto mb-3 block aspect-[9/16] max-w-full rounded-2xl bg-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
         />
       )}
       {view === 'failed' && (
