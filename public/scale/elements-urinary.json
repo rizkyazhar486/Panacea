@@ -1,0 +1,51 @@
+{
+  "schema": "panacea.scale.elements.v1",
+  "system": "urinary",
+  "label": "Urinary",
+  "licence": "Public domain / CC0 1.0 reference data (PubChem/NIST) with cited literature",
+  "evidenceClass": "reference-elemental-context",
+  "limitation": "Reference physiological elemental context from PubChem/NIST reference data and cited literature — NOT a patient serum electrolyte measurement.",
+  "reference": "Bhargava P & Schnellmann RG, Nat Rev Nephrol 2017 (PMID 28804120); Ogobuiro I & Tuma F, StatPearls (PMID 30855923)",
+  "elements": [
+    {
+      "symbol": "Na",
+      "atomicNumber": 11,
+      "name": "Sodium",
+      "standardWeight": 22.9897693,
+      "cpkColor": "#AB5CF2",
+      "state": "Na+ (ion)",
+      "coordinatingContext": "Proximal & distal nephron Na+/K+-ATPase",
+      "physiologicalRole": "Reabsorption accounts for the majority of renal cortical ATP consumption (Bhargava & Schnellmann, PMID 28804120)."
+    },
+    {
+      "symbol": "K",
+      "atomicNumber": 19,
+      "name": "Potassium",
+      "standardWeight": 39.0983,
+      "cpkColor": "#8F40D4",
+      "state": "K+ (ion)",
+      "coordinatingContext": "Collecting-duct ROMK & principal cells",
+      "physiologicalRole": "Tightly regulated urinary potassium excretion maintains cardiac excitability."
+    },
+    {
+      "symbol": "P",
+      "atomicNumber": 15,
+      "name": "Phosphorus",
+      "standardWeight": 30.973762,
+      "cpkColor": "#FF8000",
+      "state": "PO4^3- / ATP",
+      "coordinatingContext": "ATP phosphoanhydride bonds (PubChem CID 5957)",
+      "physiologicalRole": "Primary chemical energy currency fueling tubular active transport."
+    },
+    {
+      "symbol": "Mg",
+      "atomicNumber": 12,
+      "name": "Magnesium",
+      "standardWeight": 24.305,
+      "cpkColor": "#8AFF00",
+      "state": "Mg2+ (cofactor)",
+      "coordinatingContext": "Mg-ATP complex",
+      "physiologicalRole": "Shields triphosphate negative charges for ATPase catalysis."
+    }
+  ]
+}

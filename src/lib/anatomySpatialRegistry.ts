@@ -161,7 +161,7 @@ export function extractAnatomySpatialNodes(root: THREE.Object3D, file: string): 
     const rawName = typeof object.userData.originalName === 'string'
       ? object.userData.originalName.trim()
       : ''
-    if (rawName && !rawName.startsWith('HOW TO') && /[A-Za-z]/.test(rawName) && !seenNames.has(rawName)) {
+    if (rawName && !/^(HOW TO|Take a picture)/i.test(rawName) && /[A-Za-z]/.test(rawName) && !seenNames.has(rawName)) {
       seenNames.add(rawName)
       const center = aggregate.getCenter(new THREE.Vector3())
       const size = aggregate.getSize(new THREE.Vector3())

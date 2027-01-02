@@ -1,0 +1,33 @@
+{
+  "schema": "panacea.scale.biophysics.v1",
+  "system": "integumentary-surface",
+  "label": "Integumentary / Surface",
+  "licence": "Factual reference spectroscopic/biophysical constants with cited literature",
+  "limitation": "Reference physical-chemistry / spectroscopic model grounded in cited experimental literature — NOT a measured patient quantum state.",
+  "title": "UV-B electrocyclic photolysis of 7-dehydrocholesterol -> previtamin D3",
+  "mechanism": "Solar UV-B photons (290–315 nm, peak action ≈297 nm, ≈4.17 eV) excite the conjugated 5,7-diene in epidermal 7-dehydrocholesterol, inducing a conrotatory electrocyclic B-ring opening to previtamin D3, followed by thermal isomerization to cholecalciferol.",
+  "evidenceClass": "reference-spectroscopic-model",
+  "unit": "nm",
+  "bands": [
+    {
+      "state": "7-Dehydrocholesterol (epidermis)",
+      "label": "Previtamin D3 UV-B action peak",
+      "wavelengthNm": 297,
+      "energyEv": 4.17
+    },
+    {
+      "state": "UV-B effective window",
+      "label": "Long-wavelength cutoff",
+      "wavelengthNm": 315,
+      "energyEv": 3.94
+    },
+    {
+      "state": "Melanin broadband UV-vis filter",
+      "label": "Monotonic decay (340 nm sample)",
+      "wavelengthNm": 340,
+      "energyEv": 3.65,
+      "note": "Broadband monotonic absorption decreasing toward visible (no discrete 340 nm peak)"
+    }
+  ],
+  "citation": "Holick MF, Adv Exp Med Biol 2020 (PMID 32918212); Proksch E et al., Exp Dermatol 2008 (PMID 19043850)"
+}

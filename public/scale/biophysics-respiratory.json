@@ -1,0 +1,32 @@
+{
+  "schema": "panacea.scale.biophysics.v1",
+  "system": "respiratory",
+  "label": "Respiratory",
+  "licence": "Factual reference spectroscopic/biophysical constants with cited literature",
+  "limitation": "Reference physical-chemistry / spectroscopic model grounded in cited experimental literature — NOT a measured patient quantum state.",
+  "title": "CO2 vibrational infrared absorption (clinical NDIR capnography)",
+  "mechanism": "The linear triatomic CO2 asymmetric stretching vibration (nu3) absorbs strongly in the mid-infrared at 4.26 µm (2349 cm-1), forming the physical basis of real-time nondispersive infrared (NDIR) end-tidal CO2 monitoring.",
+  "evidenceClass": "reference-spectroscopic-model",
+  "unit": "nm",
+  "bands": [
+    {
+      "state": "CO2 (nu3 asymmetric stretch)",
+      "label": "Clinical capnography IR band",
+      "wavelengthNm": 4260,
+      "energyEv": 0.291
+    },
+    {
+      "state": "CO2 (nu2 bending mode)",
+      "label": "Mid-IR bend mode",
+      "wavelengthNm": 14990,
+      "energyEv": 0.083
+    },
+    {
+      "state": "O2 triplet (3Sigma_g- -> 1Delta_g)",
+      "label": "Singlet oxygen transition",
+      "wavelengthNm": 1268,
+      "energyEv": 0.977
+    }
+  ],
+  "citation": "Rrmoku D, Cureus 2025 (PMID 41431579); Petersson J & Glenny RW, Semin Respir Crit Care Med 2023 (PMID 37816345)"
+}
